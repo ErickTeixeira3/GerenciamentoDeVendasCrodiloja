@@ -7,7 +7,8 @@ import {
   Plus, 
   LogOut,
   Sun,
-  Moon
+  Moon,
+  Sliders
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../services/firebase';
@@ -96,7 +97,7 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* Seletor do Evento Atual */}
+      {/* Seletor da Origem Atual */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
@@ -108,7 +109,7 @@ export default function Navbar({
         maxWidth: '100%'
       }}>
         <Calendar size={16} color="var(--primary)" />
-        <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Evento:</span>
+        <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Origem:</span>
         
         {sortedEvents.length > 0 ? (
           <select 
@@ -142,13 +143,13 @@ export default function Navbar({
               padding: '4px 6px'
             }}
           >
-            + Criar 1º Evento
+            + Criar 1ª Origem
           </button>
         )}
 
         <button 
           onClick={onOpenNewEventModal}
-          title="Adicionar novo evento"
+          title="Adicionar nova origem"
           style={{
             background: 'var(--bg-surface-hover)',
             color: 'var(--text-primary)',
@@ -228,6 +229,24 @@ export default function Navbar({
           >
             <Package size={16} />
             <span>Produtos</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('regras')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 14px',
+              borderRadius: 'var(--radius-sm)',
+              fontSize: '13px',
+              fontWeight: 600,
+              background: activeTab === 'regras' ? 'var(--primary)' : 'transparent',
+              color: activeTab === 'regras' ? '#fff' : 'var(--text-secondary)'
+            }}
+          >
+            <Sliders size={16} />
+            <span>Regras de Preço</span>
           </button>
         </nav>
 

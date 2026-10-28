@@ -56,7 +56,7 @@ export default function VendasList({
   const [selectedCollectionFilters, setSelectedCollectionFilters] = useState([]);
   const [editingSale, setEditingSale] = useState(null);
 
-  // Eventos ordenados alfabeticamente
+  // Origens ordenadas alfabeticamente
   const sortedEvents = useMemo(() => {
     return [...events].sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' }));
   }, [events]);
@@ -87,11 +87,11 @@ export default function VendasList({
     return map;
   }, [products]);
 
-  // Filtragem por evento, intervalo de datas, categorias e coleções selecionadas
+  // Filtragem por origem, intervalo de datas, categorias e coleções selecionadas
   const filteredSales = useMemo(() => {
     return sales.filter((s) => {
-      // 1. Filtro por Evento
-      const matchEvent = filterEventId === 'ALL' || s.eventoId === filterEventId;
+      // 1. Filtro por Origem
+      const matchEvent = filterEventId === 'ALL' || s.origemId === filterEventId || s.eventoId === filterEventId;
       if (!matchEvent) return false;
 
       // 2. Filtro por Data
@@ -250,7 +250,7 @@ export default function VendasList({
         )}
       </div>
 
-      {/* Barra de Filtros: Eventos, Categorias, Coleções e Período */}
+      {/* Barra de Filtros: Origens, Categorias, Coleções e Período */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
@@ -264,7 +264,7 @@ export default function VendasList({
         flexWrap: 'wrap'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1 }}>
-          {/* Filtro de Evento */}
+          {/* Filtro de Origem */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Filter size={15} color="var(--text-muted)" />
             <select
@@ -282,7 +282,7 @@ export default function VendasList({
                 outline: 'none'
               }}
             >
-              <option value="ALL">Todos os Eventos</option>
+              <option value="ALL">Todas as Origens</option>
               {sortedEvents.map((ev) => (
                 <option key={ev.id} value={ev.id} style={{ background: 'var(--bg-surface)', color: 'var(--text-primary)' }}>
                   {ev.nome}
@@ -365,7 +365,7 @@ export default function VendasList({
         </div>
       </div>
 
-      {/* Cards de Métricas do Evento */}
+      {/* Cards de Métricas da Origem / Período */}
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
@@ -464,7 +464,7 @@ export default function VendasList({
           <p style={{ color: 'var(--text-secondary)', fontSize: '13px', marginTop: '4px' }}>
             {sales.length === 0 
               ? 'Faça sua primeira venda na aba PDV para ver os pedidos aqui!' 
-              : 'Tente alterar o período, evento, categorias ou coleções selecionadas.'}
+              : 'Tente alterar o período, origem, categorias ou coleções selecionadas.'}
           </p>
           {sales.length > 0 && (filterEventId !== 'ALL' || selectedCategoryFilters.length > 0 || selectedCollectionFilters.length > 0) && (
             <button
@@ -520,7 +520,7 @@ export default function VendasList({
                     {sale.formaPagamento?.toUpperCase() || 'PAGAMENTO'}
                   </span>
                   <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    • {sale.eventoNome || 'Evento'}
+                    • {sale.origemNome || sale.eventoNome || 'Origem'}
                   </span>
                 </div>
 

@@ -14,12 +14,14 @@ import {
   ArrowRight, 
   X, 
   Tag,
-  Layers,
   ChevronDown,
   ChevronUp,
-  Check
+  Check,
+  Warehouse,
+  Sliders,
+  Image as ImageIcon
 } from 'lucide-react';
-import { createSale, addProduct, addCategory } from '../../services/firestoreService';
+import { createSale, addProduct, addCategory, getEffectiveProductPrice } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 
 // Funções para identificação de categorias dos descontos padrões
@@ -60,10 +62,22 @@ const isBottonsPequenos = (catName, prodName = '') => {
   return false;
 };
 
+const getSaleDateObj = (timestamp) => {
+  if (!timestamp) return null;
+  if (timestamp.toDate) return timestamp.toDate();
+  if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
+  const d = new Date(timestamp);
+  return isNaN(d.getTime()) ? null : d;
+};
+
 export default function PDVView({ 
   products, 
   categories, 
   collections = [],
+  events = [],
+  deposits = [],
+  priceRules = [],
+  sales = [],
   currentEvent, 
   user,
   onGoToProducts,
@@ -75,6 +89,22 @@ export default function PDVView({
   const [selectedCategoryIds, setSelectedCategoryIds] = useState([]);
   const [isCategoriesExpanded, setIsCategoriesExpanded] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  // Identificação do depósito vinculado à origem atual
+  const currentEventDeposit = useMemo(() => {
+    if (!currentEvent?.depositoId) return null;
+    return deposits.find(d => d.id === currentEvent.depositoId) || null;
+  }, [currentEvent, deposits]);
+
+  const defaultDeposit = useMemo(() => {
+    return deposits.find(d => d.padrao) || deposits[0] || null;
+  }, [deposits]);
+
+  // Identificação da regra de preço ativa vinculada à origem atual
+  const currentPriceRule = useMemo(() => {
+    if (!currentEvent?.id) return null;
+    return priceRules.find(r => (r.origemId === currentEvent.id || r.eventoId === currentEvent.id) && r.ativo !== false) || null;
+  }, [currentEvent, priceRules]);
   
   // Carrinho da venda atual
   const [cart, setCart] = useState([]);
@@ -92,7 +122,51 @@ export default function PDVView({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successSale, setSuccessSale] = useState(null);
 
-  // Manipulação de scroll e touch para esconder/mostrar headers suavemente
+  // Modal de foto expandida
+  const [expandedPhoto, setExpandedPhoto] = useState(null); // { url, nome }
+
+  // Fechar foto expandida com a tecla Escape
+  useEffect(() => {
+    if (!expandedPhoto) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setExpandedPhoto(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [expandedPhoto]);
+
+  // Helper para verificar se a tela atual é EXATAMENTE um celular de lado (smartphone em modo landscape)
+  const isPhoneLandscape = () => {
+    if (typeof window === 'undefined') return false;
+    const isLandscape = window.innerWidth > window.innerHeight || 
+      (window.matchMedia && window.matchMedia('(orientation: landscape)').matches);
+    // Smartphones deitados têm altura de viewport reduzida (geralmente <= 550px) e largura mobile (geralmente <= 1050px)
+    const isPhoneHeight = window.innerHeight <= 550;
+    const isPhoneWidth = window.innerWidth <= 1050;
+    return isLandscape && isPhoneHeight && isPhoneWidth;
+  };
+
+  // Garante que o header NUNCA fique oculto fora do modo celular de lado (ao redimensionar ou girar a tela)
+  useEffect(() => {
+    const handleScreenChange = () => {
+      if (!isPhoneLandscape() && isHeaderHiddenRef.current) {
+        setIsHeaderHidden(false);
+      }
+    };
+
+    window.addEventListener('resize', handleScreenChange);
+    window.addEventListener('orientationchange', handleScreenChange);
+    handleScreenChange();
+
+    return () => {
+      window.removeEventListener('resize', handleScreenChange);
+      window.removeEventListener('orientationchange', handleScreenChange);
+    };
+  }, [setIsHeaderHidden]);
+
+  // Manipulação de scroll e touch para esconder/mostrar headers suavemente SOMENTE em celular deitado
   const productsScrollRef = useRef(null);
   const lastProductsScrollTopRef = useRef(0);
   const touchStartYRef = useRef(0);
@@ -100,6 +174,14 @@ export default function PDVView({
   isHeaderHiddenRef.current = isHeaderHidden;
 
   const handleProductsScroll = (e) => {
+    // SOMENTE ativa o comportamento se for celular deitado
+    if (!isPhoneLandscape()) {
+      if (isHeaderHiddenRef.current) {
+        setIsHeaderHidden(false);
+      }
+      return;
+    }
+
     const currentScrollTop = e.currentTarget.scrollTop;
     const diff = currentScrollTop - lastProductsScrollTopRef.current;
 
@@ -123,6 +205,14 @@ export default function PDVView({
   };
 
   const handleTouchMove = (e) => {
+    // SOMENTE ativa o comportamento se for celular deitado
+    if (!isPhoneLandscape()) {
+      if (isHeaderHiddenRef.current) {
+        setIsHeaderHidden(false);
+      }
+      return;
+    }
+
     const currentY = e.touches[0].clientY;
     const deltaY = currentY - touchStartYRef.current;
     const scrollTop = e.currentTarget.scrollTop;
@@ -143,6 +233,14 @@ export default function PDVView({
   };
 
   const handleWheel = (e) => {
+    // SOMENTE ativa o comportamento se for celular deitado
+    if (!isPhoneLandscape()) {
+      if (isHeaderHiddenRef.current) {
+        setIsHeaderHidden(false);
+      }
+      return;
+    }
+
     if (e.deltaY > 5) {
       if (!isHeaderHiddenRef.current) {
         setIsHeaderHidden(true);
@@ -237,9 +335,45 @@ export default function PDVView({
     return products.filter((p) => p.ativo !== false);
   }, [products]);
 
+  // Mapeamento da quantidade de vendas por categoria nos últimos 6 meses
+  const categorySalesMap = useMemo(() => {
+    const map = {};
+    if (!sales || sales.length === 0) return map;
+
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+
+    sales.forEach((s) => {
+      const saleDate = getSaleDateObj(s.criadoEm);
+      if (!saleDate || saleDate < sixMonthsAgo) return;
+
+      (s.itens || []).forEach((item) => {
+        const catId = item.categoriaId || productCategoryMap[item.produtoId];
+        if (catId) {
+          const qty = Number(item.quantidade || 0);
+          map[catId] = (map[catId] || 0) + qty;
+        }
+      });
+    });
+
+    return map;
+  }, [sales, productCategoryMap]);
+
+  // Ordenação das categorias por quantidade vendida nos últimos 6 meses (desempate em ordem alfabética)
   const sortedCategories = useMemo(() => {
-    return [...categories].sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' }));
-  }, [categories]);
+    return [...categories].sort((a, b) => {
+      const salesA = categorySalesMap[a.id] || 0;
+      const salesB = categorySalesMap[b.id] || 0;
+
+      // 1. Mais vendidas nos últimos 6 meses no topo
+      if (salesB !== salesA) {
+        return salesB - salesA;
+      }
+
+      // 2. Desempate por ordem alfabética
+      return (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' });
+    });
+  }, [categories, categorySalesMap]);
 
   // Agrupamento dos produtos por categoria para exibição dividida
   const groupedProducts = useMemo(() => {
@@ -292,6 +426,7 @@ export default function PDVView({
 
   // Manipulação do Carrinho
   const addToCart = (product) => {
+    const effectivePrice = getEffectiveProductPrice(product, currentPriceRule);
     setCart((prev) => {
       const existing = prev.find((item) => item.produtoId === product.id);
       if (existing) {
@@ -306,12 +441,13 @@ export default function PDVView({
         {
           produtoId: product.id,
           nome: product.nome,
-          precoUnitario: product.preco,
+          precoUnitario: effectivePrice,
+          precoOriginal: product.preco,
           precoCusto: product.precoCusto || 0,
           categoriaId: product.categoriaId || '',
           colecaoId: product.colecaoId || '',
           quantidade: 1,
-          subtotal: product.preco
+          subtotal: effectivePrice
         }
       ];
     });
@@ -368,16 +504,32 @@ export default function PDVView({
   const handleFinalizeSale = async () => {
     if (cart.length === 0) return;
     if (!currentEvent) {
-      toast.warning("Por favor, crie ou selecione um evento no topo antes de registrar a venda!");
+      toast.warning("Por favor, crie ou selecione uma origem no topo antes de registrar a venda!");
       return;
     }
 
     try {
       setIsSubmitting(true);
 
+      // Calcular comissão se a regra de preço estipular
+      let comissaoCalculada = 0;
+      if (currentPriceRule?.comissaoPadrao?.valor > 0) {
+        if (currentPriceRule.comissaoPadrao.tipo === 'pct') {
+          comissaoCalculada = Number(((totalFinal * currentPriceRule.comissaoPadrao.valor) / 100).toFixed(2));
+        } else {
+          comissaoCalculada = Number(currentPriceRule.comissaoPadrao.valor.toFixed(2));
+        }
+      }
+
       const salePayload = {
         eventoId: currentEvent.id,
         eventoNome: currentEvent.nome,
+        origemId: currentEvent.id,
+        origemNome: currentEvent.nome,
+        depositoId: currentEvent?.depositoId || defaultDeposit?.id || null,
+        depositoNome: currentEventDeposit?.nome || defaultDeposit?.nome || null,
+        regraPrecoId: currentPriceRule?.id || null,
+        comissao: comissaoCalculada,
         itens: cart,
         subtotal: Number(subtotal.toFixed(2)),
         desconto: Number(discountValue.toFixed(2)),
@@ -463,13 +615,54 @@ export default function PDVView({
           transition: 'all 0.28s cubic-bezier(0.4, 0, 0.2, 1)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <ShoppingBag size={20} color="var(--primary)" />
           <h2 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
             Venda Atual
           </h2>
           {totalItemsCount > 0 && (
             <span className="badge badge-primary">{totalItemsCount}</span>
+          )}
+          {currentEventDeposit && (
+            <span 
+              title={`Baixa de estoque vinculada ao depósito: ${currentEventDeposit.nome}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '2px 8px',
+                fontSize: '11px',
+                fontWeight: 600,
+                borderRadius: '999px',
+                background: 'rgba(217, 70, 239, 0.12)',
+                color: 'var(--primary)',
+                border: '1px solid rgba(217, 70, 239, 0.3)'
+              }}
+            >
+              <Warehouse size={12} />
+              {currentEventDeposit.nome}
+            </span>
+          )}
+
+          {currentPriceRule && (
+            <span 
+              title={`Regra de preço ativa para ${currentEvent.nome}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '2px 8px',
+                fontSize: '11px',
+                fontWeight: 600,
+                borderRadius: '999px',
+                background: 'rgba(59, 130, 246, 0.12)',
+                color: '#3b82f6',
+                border: '1px solid rgba(59, 130, 246, 0.3)'
+              }}
+            >
+              <Sliders size={12} />
+              Regra Ativa
+            </span>
           )}
         </div>
 
@@ -622,11 +815,35 @@ export default function PDVView({
           }}
         >
           {/* Desconto */}
-          <div className={`cart-discount-row ${discountValue > 0 ? 'has-discount' : 'no-discount'}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <div className={`cart-discount-row ${discountValue > 0 ? 'has-discount' : 'no-discount'}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '13px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
               <Percent size={14} /> Desconto:
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {currentPriceRule?.descontoPadrao?.valor > 0 && discount === 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    isManuallyEditedRef.current = true;
+                    setDiscountType(currentPriceRule.descontoPadrao.tipo || 'pct');
+                    setDiscount(currentPriceRule.descontoPadrao.valor);
+                    toast.info("Desconto padrão da regra aplicado!");
+                  }}
+                  title="Clique para aplicar o desconto configurado na regra de preço da origem"
+                  style={{
+                    background: 'rgba(234, 179, 8, 0.15)',
+                    border: '1px solid rgba(234, 179, 8, 0.3)',
+                    color: '#ca8a04',
+                    borderRadius: '4px',
+                    padding: '3px 6px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  ⚡ Aplicar {currentPriceRule.descontoPadrao.tipo === 'pct' ? `${currentPriceRule.descontoPadrao.valor}%` : `R$ ${currentPriceRule.descontoPadrao.valor}`}
+                </button>
+              )}
               <button
                 onClick={() => setDiscountType(discountType === 'val' ? 'pct' : 'val')}
                 style={{
@@ -885,11 +1102,13 @@ export default function PDVView({
               {sortedCategories.map((cat) => {
                 const isSelected = selectedCategoryIds.includes(cat.id);
                 const count = activeProducts.filter(p => p.categoriaId === cat.id).length;
+                const salesCount = categorySalesMap[cat.id] || 0;
                 return (
                   <button
                     key={cat.id}
                     type="button"
                     onClick={() => handleToggleCategory(cat.id)}
+                    title={salesCount > 0 ? `${cat.nome}: ${salesCount} vendida(s) nos últimos 6 meses` : `${cat.nome}: sem vendas nos últimos 6 meses`}
                     style={{
                       padding: '7px 14px',
                       borderRadius: 'var(--radius-full)',
@@ -1071,12 +1290,13 @@ export default function PDVView({
                   {/* Grade de Produtos da Categoria */}
                   <div style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
                     gap: '12px'
                   }}>
                     {group.products.map((product) => {
                       const itemInCart = cart.find(c => c.produtoId === product.id);
                       const qty = itemInCart ? itemInCart.quantidade : 0;
+                      const foto = product.fotoUrl || product.foto || product.imagemUrl || product.imagem || null;
 
                       return (
                         <div
@@ -1086,16 +1306,16 @@ export default function PDVView({
                             background: 'var(--bg-surface)',
                             borderRadius: 'var(--radius-md)',
                             border: qty > 0 ? '2px solid var(--primary)' : '1px solid var(--border-subtle)',
-                            padding: '14px',
+                            padding: '12px 14px',
                             display: 'flex',
                             flexDirection: 'column',
                             justifyContent: 'space-between',
                             position: 'relative',
                             cursor: 'pointer',
                             transition: 'transform 0.1s ease, box-shadow 0.1s ease',
-                            minHeight: '120px'
+                            minHeight: '130px'
                           }}
-                          onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.97)'}
+                          onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.98)'}
                           onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
                         >
                           {/* Badge de Quantidade no Carrinho */}
@@ -1115,122 +1335,174 @@ export default function PDVView({
                               alignItems: 'center',
                               justifyContent: 'center',
                               padding: '0 6px',
-                              boxShadow: '0 2px 8px rgba(56, 189, 248, 0.5)'
+                              boxShadow: '0 2px 8px rgba(56, 189, 248, 0.5)',
+                              zIndex: 2
                             }}>
                               {qty}
                             </div>
                           )}
 
-                          {/* Nome do Produto */}
-                          <div>
+                          {/* 1. TOPO: TÍTULO DO PRODUTO */}
+                          <div style={{ marginBottom: '10px' }}>
                             <div style={{
                               fontWeight: 700,
-                              fontSize: '15px',
+                              fontSize: '14px',
                               color: 'var(--text-primary)',
                               lineHeight: '1.25',
-                              marginBottom: '6px'
-                            }}>
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                              wordBreak: 'break-word'
+                            }} title={product.nome}>
                               {product.nome}
-                            </div>
-
-                            {product.colecaoId && (
-                              <div style={{
-                                fontSize: '11px',
-                                color: '#a855f7',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                marginBottom: '4px'
-                              }}>
-                                <Layers size={11} />
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {collections.find(c => c.id === product.colecaoId)?.nome || 'Coleção'}
-                                </span>
-                              </div>
-                            )}
-                            
-                            {product.precoCusto > 0 && (
-                              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                                Custo: R$ {product.precoCusto.toFixed(2).replace('.', ',')}
-                              </div>
-                            )}
-
-                            {/* Indicador de Estoque */}
-                            <div style={{
-                              fontSize: '11px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              marginTop: '3px'
-                            }}>
-                              <span style={{ color: 'var(--text-muted)' }}>Estoque:</span>
-                              <span style={{
-                                fontWeight: 700,
-                                color: (product.estoque || 0) < 0 ? 'var(--danger)' : 'var(--text-secondary)'
-                              }}>
-                                {product.estoque ?? 0} un
-                              </span>
                             </div>
                           </div>
 
-                          {/* Preço de Venda e Botões de Quantidade */}
+                          {/* 2. BASE DO CARD: FOTO À ESQUERDA | - + E PREÇO À DIREITA */}
                           <div style={{
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            marginTop: '10px'
+                            gap: '10px',
+                            marginTop: 'auto'
                           }}>
-                            <div style={{
-                              fontWeight: 800,
-                              fontSize: '17px',
-                              color: 'var(--primary)'
-                            }}>
-                              R$ {product.preco.toFixed(2).replace('.', ',')}
-                            </div>
-
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              {qty > 0 && (
-                                <button
-                                  type="button"
-                                  title="Remover 1 unidade do carrinho"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    updateQuantity(product.id, -1);
-                                  }}
-                                  onMouseDown={(e) => e.stopPropagation()}
-                                  onTouchStart={(e) => e.stopPropagation()}
-                                  style={{
-                                    width: '28px',
-                                    height: '28px',
-                                    borderRadius: 'var(--radius-full)',
-                                    background: 'rgba(239, 68, 68, 0.15)',
-                                    border: '1px solid rgba(239, 68, 68, 0.35)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    color: '#ef4444',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease'
-                                  }}
-                                >
-                                  <Minus size={15} />
-                                </button>
-                              )}
-
-                              <div style={{
-                                width: '28px',
-                                height: '28px',
-                                borderRadius: 'var(--radius-full)',
-                                background: qty > 0 ? 'var(--primary)' : 'var(--bg-surface-elevated)',
+                            {/* Quadrado da Foto (ou Placeholder) */}
+                            <div 
+                              onClick={foto ? (e) => {
+                                e.stopPropagation();
+                                setExpandedPhoto({
+                                  url: foto,
+                                  nome: product.nome
+                                });
+                              } : undefined}
+                              title={foto ? "Ver foto ampliada" : undefined}
+                              style={{
+                                width: '56px',
+                                height: '56px',
+                                minWidth: '56px',
+                                borderRadius: 'var(--radius-sm)',
+                                overflow: 'hidden',
+                                background: 'var(--bg-surface-elevated)',
+                                border: '1px solid var(--border-subtle)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                color: qty > 0 ? '#fff' : 'var(--text-primary)',
-                                boxShadow: qty > 0 ? '0 2px 6px rgba(56, 189, 248, 0.35)' : 'none',
-                                transition: 'all 0.15s ease'
-                              }}>
-                                <Plus size={16} />
+                                flexShrink: 0,
+                                cursor: foto ? 'zoom-in' : 'pointer',
+                                transition: 'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease'
+                              }}
+                              onMouseEnter={(e) => {
+                                if (foto) {
+                                  e.currentTarget.style.transform = 'scale(1.05)';
+                                  e.currentTarget.style.borderColor = 'var(--primary)';
+                                  e.currentTarget.style.boxShadow = '0 4px 10px rgba(0,0,0,0.12)';
+                                }
+                              }}
+                              onMouseLeave={(e) => {
+                                if (foto) {
+                                  e.currentTarget.style.transform = 'scale(1)';
+                                  e.currentTarget.style.borderColor = 'var(--border-subtle)';
+                                  e.currentTarget.style.boxShadow = 'none';
+                                }
+                              }}
+                            >
+                              {foto ? (
+                                <img 
+                                  src={foto} 
+                                  alt={product.nome}
+                                  style={{
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover'
+                                  }}
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <ImageIcon size={22} color="var(--text-muted)" style={{ opacity: 0.45 }} />
+                              )}
+                            </div>
+
+                            {/* Coluna Direita: Controles (- / +) e Preço */}
+                            <div style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'flex-end',
+                              justifyContent: 'space-between',
+                              height: '56px',
+                              flex: 1
+                            }}>
+                              {/* Botões - e + */}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                {qty > 0 && (
+                                  <button
+                                    type="button"
+                                    title="Remover 1 unidade do carrinho"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      updateQuantity(product.id, -1);
+                                    }}
+                                    onMouseDown={(e) => e.stopPropagation()}
+                                    onTouchStart={(e) => e.stopPropagation()}
+                                    style={{
+                                      width: '26px',
+                                      height: '26px',
+                                      borderRadius: 'var(--radius-full)',
+                                      background: 'rgba(239, 68, 68, 0.15)',
+                                      border: '1px solid rgba(239, 68, 68, 0.35)',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      color: '#ef4444',
+                                      cursor: 'pointer',
+                                      transition: 'all 0.15s ease'
+                                    }}
+                                  >
+                                    <Minus size={14} />
+                                  </button>
+                                )}
+
+                                <div 
+                                  style={{
+                                    width: '26px',
+                                    height: '26px',
+                                    borderRadius: 'var(--radius-full)',
+                                    background: qty > 0 ? 'var(--primary)' : 'var(--bg-surface-elevated)',
+                                    border: qty > 0 ? 'none' : '1px solid var(--border-strong)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: qty > 0 ? '#fff' : 'var(--text-primary)',
+                                    boxShadow: qty > 0 ? '0 2px 6px rgba(56, 189, 248, 0.35)' : 'none',
+                                    transition: 'all 0.15s ease'
+                                  }}
+                                >
+                                  <Plus size={15} />
+                                </div>
                               </div>
+
+                              {/* Preço de Venda */}
+                              {(() => {
+                                const effectivePrice = getEffectiveProductPrice(product, currentPriceRule);
+                                const hasCustomPrice = effectivePrice !== (product.preco || 0);
+
+                                return (
+                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: '1.1' }}>
+                                    {hasCustomPrice && (
+                                      <span style={{ fontSize: '10px', textDecoration: 'line-through', color: 'var(--text-muted)' }}>
+                                        R$ {(product.preco || 0).toFixed(2).replace('.', ',')}
+                                      </span>
+                                    )}
+                                    <div style={{
+                                      fontWeight: 800,
+                                      fontSize: '15px',
+                                      color: 'var(--primary)'
+                                    }}>
+                                      R$ {effectivePrice.toFixed(2).replace('.', ',')}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
                         </div>
@@ -1442,6 +1714,110 @@ export default function PDVView({
             >
               Nova Venda (Próximo Cliente)
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE FOTO EXPANDIDA (LIGHTBOX) */}
+      {expandedPhoto && (
+        <div 
+          onClick={() => setExpandedPhoto(null)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
+            zIndex: 100,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+          className="animate-fade-in"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-strong)',
+              borderRadius: '20px',
+              maxWidth: '480px',
+              width: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08)',
+              position: 'relative'
+            }}
+            className="animate-slide-up"
+          >
+            {/* Header: Nome do Produto e Botão Fechar */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '14px 18px',
+              borderBottom: '1px solid var(--border-subtle)',
+              gap: '12px'
+            }}>
+              <span style={{
+                fontSize: '16px',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }} title={expandedPhoto.nome}>
+                {expandedPhoto.nome}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setExpandedPhoto(null)}
+                style={{
+                  background: 'var(--bg-surface-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                  borderRadius: 'var(--radius-full)',
+                  width: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Imagem do Produto */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px',
+              background: 'var(--bg-app)',
+              maxHeight: '70vh',
+              overflow: 'hidden'
+            }}>
+              <img 
+                src={expandedPhoto.url} 
+                alt={expandedPhoto.nome}
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: '65vh',
+                  objectFit: 'contain',
+                  borderRadius: '12px',
+                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)'
+                }}
+              />
+            </div>
           </div>
         </div>
       )}

@@ -101,27 +101,29 @@ export const addColecao = addCollectionDoc;
 export const updateColecao = updateCollectionDoc;
 export const deleteColecao = deleteCollectionDoc;
 
-// --- EVENTOS ---
+// --- ORIGENS (COLEÇÃO FIRESTORE LEGADA: EVENTOS) ---
 export function subscribeEvents(callback) {
   const colRef = collection(db, "Eventos");
   return onSnapshot(colRef, (snapshot) => {
     const list = snapshot.docs.map((docSnap) => ({
       id: docSnap.id,
       ...docSnap.data(),
-      nome: docSnap.data().nome || docSnap.data().Nome || "Evento sem nome"
+      nome: docSnap.data().nome || docSnap.data().Nome || "Origem sem nome",
+      depositoId: docSnap.data().depositoId || null
     }));
     // Ordem alfabética por padrão
     list.sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR", { sensitivity: "base" }));
     callback(list);
   }, (error) => {
-    console.error("Erro ao escutar Eventos:", error);
+    console.error("Erro ao escutar Origens:", error);
     callback([]);
   });
 }
 
-export async function addEvent(nome) {
+export async function addEvent(nome, depositoId = null) {
   return await addDoc(collection(db, "Eventos"), {
     nome: nome,
+    depositoId: depositoId || null,
     criadoEm: serverTimestamp(),
     atualizadoEm: serverTimestamp(),
     criadoPor: "vendedor",
@@ -129,17 +131,94 @@ export async function addEvent(nome) {
   });
 }
 
-export async function updateEvent(id, nome) {
+export async function updateEvent(id, nome, depositoId) {
   const docRef = doc(db, "Eventos", id);
-  return await updateDoc(docRef, {
+  const payload = {
     nome: nome,
     atualizadoEm: serverTimestamp(),
     atualizadoPor: "vendedor"
+  };
+  if (depositoId !== undefined) {
+    payload.depositoId = depositoId || null;
+  }
+  return await updateDoc(docRef, payload);
+}
+
+export async function setEventDeposit(eventId, depositoId) {
+  const docRef = doc(db, "Eventos", eventId);
+  return await updateDoc(docRef, {
+    depositoId: depositoId || null,
+    atualizadoEm: serverTimestamp()
   });
 }
 
 export async function deleteEvent(id) {
   const docRef = doc(db, "Eventos", id);
+  return await deleteDoc(docRef);
+}
+
+// Aliases para semântica de "Origens"
+export const subscribeOrigens = subscribeEvents;
+export const addOrigem = addEvent;
+export const updateOrigem = updateEvent;
+export const setOrigemDeposit = setEventDeposit;
+export const deleteOrigem = deleteEvent;
+
+// --- DEPÓSITOS / MULTI-CDS ---
+export function subscribeDeposits(callback) {
+  const colRef = collection(db, "Depositos");
+  return onSnapshot(colRef, (snapshot) => {
+    const list = snapshot.docs.map((docSnap) => {
+      const data = docSnap.data();
+      return {
+        id: docSnap.id,
+        ...data,
+        nome: data.nome || data.Nome || "Depósito sem nome",
+        descricao: data.descricao || "",
+        padrao: Boolean(data.padrao)
+      };
+    });
+    // Ordem: depósito padrão primeiro, depois alfabético
+    list.sort((a, b) => {
+      if (a.padrao && !b.padrao) return -1;
+      if (!a.padrao && b.padrao) return 1;
+      return (a.nome || "").localeCompare(b.nome || "", "pt-BR", { sensitivity: "base" });
+    });
+    callback(list);
+  }, (error) => {
+    console.error("Erro ao escutar Depósitos:", error);
+    callback([]);
+  });
+}
+
+export async function addDeposit(data) {
+  const nome = typeof data === 'string' ? data : (data.nome || "");
+  const descricao = typeof data === 'object' ? (data.descricao || "") : "";
+  const padrao = typeof data === 'object' ? Boolean(data.padrao) : false;
+
+  return await addDoc(collection(db, "Depositos"), {
+    nome: nome.trim(),
+    descricao: descricao.trim(),
+    padrao: padrao,
+    criadoEm: serverTimestamp(),
+    atualizadoEm: serverTimestamp()
+  });
+}
+
+export async function updateDeposit(id, data) {
+  const docRef = doc(db, "Depositos", id);
+  const payload = {
+    atualizadoEm: serverTimestamp()
+  };
+  if (data.nome !== undefined) payload.nome = data.nome.trim();
+  if (data.descricao !== undefined) payload.descricao = data.descricao.trim();
+  if (data.padrao !== undefined) payload.padrao = Boolean(data.padrao);
+
+  return await updateDoc(docRef, payload);
+}
+
+export async function deleteDeposit(id) {
+  const docRef = doc(db, "Depositos", id);
   return await deleteDoc(docRef);
 }
 
@@ -165,7 +244,9 @@ export function subscribeProducts(callback) {
           : (typeof data.categoria === "string" ? data.categoria : ""),
         colecaoId: colecaoId,
         ativo: data.ativo !== false, // Padrão é true (ativo)
-        estoque: typeof data.estoque === "number" ? data.estoque : (Number(data.estoque) || 0)
+        fotoUrl: data.fotoUrl || data.foto || data.imagemUrl || data.imagem || "",
+        estoque: typeof data.estoque === "number" ? data.estoque : (Number(data.estoque) || 0),
+        estoquePorDeposito: data.estoquePorDeposito || {}
       };
     });
     // Ordem alfabética por padrão
@@ -189,6 +270,7 @@ export async function addProduct(product) {
     fotoUrl: product.fotoUrl || "",
     ativo: (product.ativo === null || product.ativo === undefined || product.ativo === '') ? null : (product.ativo !== false),
     estoque: Number(product.estoque || 0),
+    estoquePorDeposito: product.estoquePorDeposito || {},
     criadoEm: serverTimestamp(),
     atualizadoEm: serverTimestamp(),
     criadoPor: "vendedor",
@@ -226,6 +308,9 @@ export async function updateProduct(id, product) {
   if (product.estoque !== undefined) {
     payload.estoque = Number(product.estoque);
   }
+  if (product.estoquePorDeposito !== undefined) {
+    payload.estoquePorDeposito = product.estoquePorDeposito;
+  }
 
   // Se houver colecaoId, salva como DocumentReference (tipo Reference no Firebase)
   if (product.colecaoId) {
@@ -245,25 +330,54 @@ export async function toggleProductActive(id, currentStatus) {
   });
 }
 
-export async function updateProductStock(id, newStock) {
+export async function updateProductStock(id, newStock, depositoId = null, currentDepositStock = null) {
   const docRef = doc(db, "Produtos", id);
-  return await updateDoc(docRef, {
-    estoque: Number(newStock),
+  const num = Number(newStock);
+  const updateFields = {
     atualizadoEm: serverTimestamp()
-  });
+  };
+
+  if (depositoId && depositoId !== 'all') {
+    updateFields[`estoquePorDeposito.${depositoId}`] = num;
+    if (typeof currentDepositStock === 'number') {
+      const diff = num - currentDepositStock;
+      updateFields.estoque = increment(diff);
+    }
+  } else {
+    updateFields.estoque = num;
+  }
+
+  return await updateDoc(docRef, updateFields);
 }
 
-export async function replenishStockBatch(replenishments) {
+export async function adjustProductStock(id, delta, depositoId = null) {
+  const docRef = doc(db, "Produtos", id);
+  const step = Number(delta);
+  const updateFields = {
+    estoque: increment(step),
+    atualizadoEm: serverTimestamp()
+  };
+  if (depositoId && depositoId !== 'all') {
+    updateFields[`estoquePorDeposito.${depositoId}`] = increment(step);
+  }
+  return await updateDoc(docRef, updateFields);
+}
+
+export async function replenishStockBatch(replenishments, depositoId = null) {
   // replenishments: array de { produtoId, quantidade }
   const batch = writeBatch(db);
   for (const item of replenishments) {
     const qty = Number(item.quantidade);
     if (item.produtoId && !isNaN(qty) && qty !== 0) {
       const prodRef = doc(db, "Produtos", item.produtoId);
-      batch.update(prodRef, {
+      const updateFields = {
         estoque: increment(qty),
         atualizadoEm: serverTimestamp()
-      });
+      };
+      if (depositoId && depositoId !== 'all') {
+        updateFields[`estoquePorDeposito.${depositoId}`] = increment(qty);
+      }
+      batch.update(prodRef, updateFields);
     }
   }
   return await batch.commit();
@@ -314,10 +428,14 @@ export async function createSale(saleData) {
       if (item.produtoId) {
         const prodRef = doc(db, "Produtos", item.produtoId);
         const qty = Number(item.quantidade || 1);
-        batch.update(prodRef, {
+        const updateFields = {
           estoque: increment(-qty),
           atualizadoEm: serverTimestamp()
-        });
+        };
+        if (saleData.depositoId) {
+          updateFields[`estoquePorDeposito.${saleData.depositoId}`] = increment(-qty);
+        }
+        batch.update(prodRef, updateFields);
       }
     }
   }
@@ -345,6 +463,8 @@ export async function updateSale(saleId, originalSale, updatedSaleData) {
     atualizadoEm: serverTimestamp()
   });
 
+  const depositoId = updatedSaleData?.depositoId || orig?.depositoId || null;
+
   // 2. Calcula a diferença de estoque por produto:
   // delta = originalQty - newQty
   // delta > 0: o usuário reduziu quantidade ou removeu o item -> estorna (+delta) para o estoque
@@ -370,10 +490,14 @@ export async function updateSale(saleId, originalSale, updatedSaleData) {
       const prodRef = doc(db, "Produtos", produtoId);
       const prodSnap = await getDoc(prodRef);
       if (prodSnap.exists()) {
-        batch.update(prodRef, {
+        const updateFields = {
           estoque: increment(delta),
           atualizadoEm: serverTimestamp()
-        });
+        };
+        if (depositoId) {
+          updateFields[`estoquePorDeposito.${depositoId}`] = increment(delta);
+        }
+        batch.update(prodRef, updateFields);
       }
     }
   }
@@ -384,13 +508,16 @@ export async function updateSale(saleId, originalSale, updatedSaleData) {
 export async function deleteSale(saleOrId, maybeItens) {
   const saleId = typeof saleOrId === 'object' ? saleOrId.id : saleOrId;
   let itens = typeof saleOrId === 'object' ? saleOrId.itens : maybeItens;
+  let depositoId = typeof saleOrId === 'object' ? saleOrId.depositoId : null;
 
   const saleDocRef = doc(db, "Vendas", saleId);
 
-  if (!itens) {
+  if (!itens || depositoId === undefined) {
     const saleSnap = await getDoc(saleDocRef);
     if (saleSnap.exists()) {
-      itens = saleSnap.data().itens || [];
+      const data = saleSnap.data();
+      if (!itens) itens = data.itens || [];
+      if (!depositoId) depositoId = data.depositoId || null;
     }
   }
 
@@ -406,10 +533,14 @@ export async function deleteSale(saleOrId, maybeItens) {
           const prodRef = doc(db, "Produtos", item.produtoId);
           const prodSnap = await getDoc(prodRef);
           if (prodSnap.exists()) {
-            batch.update(prodRef, {
+            const updateFields = {
               estoque: increment(qty),
               atualizadoEm: serverTimestamp()
-            });
+            };
+            if (depositoId) {
+              updateFields[`estoquePorDeposito.${depositoId}`] = increment(qty);
+            }
+            batch.update(prodRef, updateFields);
           }
         }
       }
@@ -419,3 +550,113 @@ export async function deleteSale(saleOrId, maybeItens) {
   return await batch.commit();
 }
 
+// --- HELPER: CÁLCULO DE ESTOQUE POR DEPÓSITO OU TOTAL ---
+export function getProductStock(product, depositoId, defaultDepositId = null) {
+  if (!product) return 0;
+  const estoquePorDep = product.estoquePorDeposito || {};
+  const depKeys = Object.keys(estoquePorDep);
+
+  // Se o seletor for "all" ou sem depósito específico:
+  if (!depositoId || depositoId === 'all') {
+    if (depKeys.length > 0) {
+      // Soma de todos os depósitos
+      return depKeys.reduce((acc, k) => acc + (Number(estoquePorDep[k]) || 0), 0);
+    }
+    // Fallback para estoque legado se estoquePorDeposito ainda estiver vazio
+    return typeof product.estoque === 'number' ? product.estoque : (Number(product.estoque) || 0);
+  }
+
+  // Se houver registro explícito para o depósito:
+  if (estoquePorDep[depositoId] !== undefined) {
+    return Number(estoquePorDep[depositoId]) || 0;
+  }
+
+  // Se for o depósito padrão e não houver map explícito para ele:
+  if (defaultDepositId && depositoId === defaultDepositId) {
+    const outrosDepTotal = Object.entries(estoquePorDep)
+      .filter(([k]) => k !== defaultDepositId)
+      .reduce((acc, [_, v]) => acc + (Number(v) || 0), 0);
+    const legado = typeof product.estoque === 'number' ? product.estoque : (Number(product.estoque) || 0);
+    return Math.max(0, legado - outrosDepTotal);
+  }
+
+  return 0;
+}
+
+// --- REGRAS DE PREÇO POR ORIGEM ---
+export function subscribePriceRules(callback) {
+  const colRef = collection(db, "RegrasPreco");
+  return onSnapshot(colRef, (snapshot) => {
+    const list = snapshot.docs.map((docSnap) => ({
+      id: docSnap.id,
+      ...docSnap.data()
+    }));
+    callback(list);
+  }, (error) => {
+    console.error("Erro ao escutar Regras de Preço:", error);
+    callback([]);
+  });
+}
+
+export async function addPriceRule(ruleData) {
+  return await addDoc(collection(db, "RegrasPreco"), {
+    ...ruleData,
+    ativo: ruleData.ativo !== undefined ? ruleData.ativo : true,
+    criadoEm: serverTimestamp(),
+    atualizadoEm: serverTimestamp()
+  });
+}
+
+export async function updatePriceRule(id, ruleData) {
+  const docRef = doc(db, "RegrasPreco", id);
+  return await updateDoc(docRef, {
+    ...ruleData,
+    atualizadoEm: serverTimestamp()
+  });
+}
+
+export async function togglePriceRuleActive(id, currentActive) {
+  const docRef = doc(db, "RegrasPreco", id);
+  return await updateDoc(docRef, {
+    ativo: !currentActive,
+    atualizadoEm: serverTimestamp()
+  });
+}
+
+export async function deletePriceRule(id) {
+  const docRef = doc(db, "RegrasPreco", id);
+  return await deleteDoc(docRef);
+}
+
+// Helper: Obter preço efetivo do produto considerando regras da origem
+export function getEffectiveProductPrice(product, priceRule) {
+  if (!product) return 0;
+  const basePrice = typeof product.preco === 'number' ? product.preco : (Number(product.preco) || 0);
+  if (!priceRule || priceRule.ativo === false) {
+    return basePrice;
+  }
+
+  // 1. Prioridade Máxima: Preço específico configurado para este produto
+  if (priceRule.precosPorProduto && priceRule.precosPorProduto[product.id] !== undefined) {
+    const custom = Number(priceRule.precosPorProduto[product.id]);
+    if (!isNaN(custom) && custom >= 0) return custom;
+  }
+
+  // 2. Segunda Prioridade: Preço padrão configurado para a coleção do produto
+  if (product.colecaoId && priceRule.precosPorColecao && priceRule.precosPorColecao[product.colecaoId] !== undefined) {
+    const custom = Number(priceRule.precosPorColecao[product.colecaoId]);
+    if (!isNaN(custom) && custom >= 0) return custom;
+  }
+
+  // 3. Terceira Prioridade: Preço padrão configurado para a categoria do produto
+  if (product.categoriaId && priceRule.precosPorCategoria && priceRule.precosPorCategoria[product.categoriaId] !== undefined) {
+    const custom = Number(priceRule.precosPorCategoria[product.categoriaId]);
+    if (!isNaN(custom) && custom >= 0) return custom;
+  }
+
+  // Se nenhuma regra se aplicar, retorna o preço original de venda do produto
+  return basePrice;
+}
+
+// --- IMAGENS / STORAGE ---
+export { convertImageToWebP, uploadProductImage, deleteProductImage } from "./storageService";

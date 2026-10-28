@@ -49,7 +49,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
     }
   }, [sale]);
 
-  // Eventos ordenados alfabeticamente
+  // Origens ordenadas alfabeticamente
   const sortedEvents = useMemo(() => {
     return [...events].sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' }));
   }, [events]);
@@ -207,7 +207,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
     }
 
     if (!eventoId) {
-      toast.error("Por favor, selecione um evento/feira para a venda.");
+      toast.error("Por favor, selecione uma origem/feira para a venda.");
       return;
     }
 
@@ -217,7 +217,9 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
       const selectedEvent = events.find((ev) => ev.id === eventoId);
       const updatedData = {
         eventoId: eventoId,
-        eventoNome: selectedEvent?.nome || sale.eventoNome || 'Evento',
+        eventoNome: selectedEvent?.nome || sale.origemNome || sale.eventoNome || 'Origem',
+        origemId: eventoId,
+        origemNome: selectedEvent?.nome || sale.origemNome || sale.eventoNome || 'Origem',
         formaPagamento: formaPagamento,
         observacoes: observacoes.trim(),
         desconto: Math.round(Number(desconto || 0) * 100) / 100,
@@ -322,7 +324,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* Seção 1: Evento e Pagamento */}
+          {/* Seção 1: Origem e Pagamento */}
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
@@ -332,10 +334,10 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
             borderRadius: 'var(--radius-md)',
             border: '1px solid var(--border-subtle)'
           }}>
-            {/* Evento */}
+            {/* Origem */}
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                Evento / Feira:
+                Origem / Feira:
               </label>
               <select
                 value={eventoId}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Package, 
   Plus, 
@@ -14,7 +14,12 @@ import {
   AlertTriangle,
   TrendingUp,
   Box,
-  RotateCcw
+  RotateCcw,
+  Warehouse,
+  UploadCloud,
+  Image as ImageIcon,
+  Loader2,
+  DollarSign
 } from 'lucide-react';
 import { 
   addProduct, 
@@ -28,11 +33,16 @@ import {
   deleteCollectionDoc,
   toggleProductActive,
   updateProductStock,
-  replenishStockBatch
+  adjustProductStock,
+  replenishStockBatch,
+  getProductStock,
+  convertImageToWebP,
+  uploadProductImage
 } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { confirmDialog } from '../Common/ConfirmModal';
 import MultiSelectDropdown from '../Common/MultiSelectDropdown';
+import DepositosModal from './DepositosModal';
 
 // Helpers para formatação de moeda em tempo real no próprio campo
 const parseCurrencyInput = (val) => {
@@ -179,7 +189,13 @@ const groupProducts = (productList, categoriesList, collectionsList, groupBy = '
   }
 };
 
-export default function ProdutosManager({ products = [], categories = [], collections = [] }) {
+export default function ProdutosManager({ 
+  products = [], 
+  categories = [], 
+  collections = [],
+  events = [],
+  deposits = []
+}) {
   // Aba interna: 'produtos', 'estoque', 'categorias' ou 'colecoes'
   const [activeSection, setActiveSection] = useState('produtos');
 
@@ -195,6 +211,25 @@ export default function ProdutosManager({ products = [], categories = [], collec
   const [colecaoId, setColecaoId] = useState('');
   const [ativo, setAtivo] = useState(true);
   const [estoque, setEstoque] = useState('0');
+  const [fotoUrl, setFotoUrl] = useState('');
+  const [imageFileBlob, setImageFileBlob] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const [imageInfo, setImageInfo] = useState(null);
+  const [isConvertingImage, setIsConvertingImage] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [expandedPhoto, setExpandedPhoto] = useState(null); // { url, nome }
+
+  // Fechar foto expandida com a tecla Escape
+  useEffect(() => {
+    if (!expandedPhoto) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setExpandedPhoto(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [expandedPhoto]);
 
   // Filtros avançados para a lista de produtos (múltipla seleção)
   const [productSearch, setProductSearch] = useState('');
@@ -222,6 +257,42 @@ export default function ProdutosManager({ products = [], categories = [], collec
   const [stockGroupBy, setStockGroupBy] = useState('categoria'); // 'categoria' ou 'colecao'
   const [editingStockId, setEditingStockId] = useState(null);
   const [editingStockVal, setEditingStockVal] = useState('');
+
+  // Seletor de Depósito ativo na tela de Estoque ('all' = Todos os depósitos, ou id do depósito)
+  const [selectedDepositId, setSelectedDepositId] = useState(() => {
+    return localStorage.getItem('crodiloja_selected_deposit') || 'all';
+  });
+
+  // Salva depósito selecionado no localStorage
+  useEffect(() => {
+    localStorage.setItem('crodiloja_selected_deposit', selectedDepositId);
+  }, [selectedDepositId]);
+
+  // Modal de Gestão de Depósitos
+  const [isDepositsModalOpen, setIsDepositsModalOpen] = useState(false);
+
+  // Depósito padrão (padrao: true ou o primeiro)
+  const defaultDeposit = useMemo(() => {
+    return deposits.find(d => d.padrao) || deposits[0] || null;
+  }, [deposits]);
+
+  const selectedDeposit = useMemo(() => {
+    if (selectedDepositId === 'all') return null;
+    return deposits.find(d => d.id === selectedDepositId) || null;
+  }, [deposits, selectedDepositId]);
+
+  // Valor total em estoque: soma de (estoque * preco_venda) de todos os produtos ativos
+  const totalStockValue = useMemo(() => {
+    return products
+      .filter(p => p.ativo !== false)
+      .reduce((acc, p) => {
+        const est = getProductStock(p, selectedDepositId, defaultDeposit?.id);
+        return acc + (est > 0 ? (est * (p.preco || 0)) : 0);
+      }, 0);
+  }, [products, selectedDepositId, defaultDeposit]);
+
+  // Depósito alvo na reposição em lote
+  const [targetReplenishDepositId, setTargetReplenishDepositId] = useState('');
 
   // Modal de Reposição em Lote (múltipla seleção)
   const [isReplenishModalOpen, setIsReplenishModalOpen] = useState(false);
@@ -302,6 +373,10 @@ export default function ProdutosManager({ products = [], categories = [], collec
     setColecaoId(sortedCollections[0]?.id || '');
     setAtivo(true);
     setEstoque('0');
+    setFotoUrl('');
+    setImageFileBlob(null);
+    setImagePreview('');
+    setImageInfo(null);
     setIsModalOpen(true);
   };
 
@@ -314,7 +389,40 @@ export default function ProdutosManager({ products = [], categories = [], collec
     setColecaoId(product.colecaoId || sortedCollections[0]?.id || '');
     setAtivo(product.ativo !== false);
     setEstoque(String(product.estoque ?? 0));
+    setFotoUrl(product.fotoUrl || '');
+    setImageFileBlob(null);
+    setImagePreview(product.fotoUrl || '');
+    setImageInfo(null);
     setIsModalOpen(true);
+  };
+
+  const handleImageSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setIsConvertingImage(true);
+      const result = await convertImageToWebP(file, 600, 0.82);
+      setImageFileBlob(result.blob);
+      setImagePreview(result.dataUrl);
+      setImageInfo({
+        formattedSize: result.formattedSize,
+        originalName: file.name
+      });
+      toast.info("Foto anexada");
+    } catch (err) {
+      toast.error(err.message || 'Erro ao processar imagem.');
+    } finally {
+      setIsConvertingImage(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImageFileBlob(null);
+    setImagePreview('');
+    setImageInfo(null);
+    setFotoUrl('');
   };
 
   const handleSaveProduct = async (e) => {
@@ -328,6 +436,14 @@ export default function ProdutosManager({ products = [], categories = [], collec
     }
 
     try {
+      setIsUploadingImage(true);
+      let finalFotoUrl = fotoUrl;
+
+      // Salva a imagem WebP diretamente no documento
+      if (imageFileBlob) {
+        finalFotoUrl = imagePreview;
+      }
+
       const payload = {
         nome: nome.trim(),
         preco: parsedPreco,
@@ -335,6 +451,7 @@ export default function ProdutosManager({ products = [], categories = [], collec
         categoriaId: categoriaId || "",
         colecaoId: colecaoId || "",
         ativo: ativo,
+        fotoUrl: finalFotoUrl || "",
         estoque: Number(estoque) || 0
       };
 
@@ -349,6 +466,8 @@ export default function ProdutosManager({ products = [], categories = [], collec
       setIsModalOpen(false);
     } catch (err) {
       toast.error("Erro ao salvar produto: " + err.message);
+    } finally {
+      setIsUploadingImage(false);
     }
   };
 
@@ -389,7 +508,9 @@ export default function ProdutosManager({ products = [], categories = [], collec
       return;
     }
     try {
-      await updateProductStock(prodId, num);
+      const p = products.find(prod => prod.id === prodId);
+      const currentDepStock = getProductStock(p, selectedDepositId, defaultDeposit?.id);
+      await updateProductStock(prodId, num, selectedDepositId, currentDepStock);
       setEditingStockId(null);
       toast.success("Estoque atualizado com sucesso!");
     } catch (err) {
@@ -398,10 +519,8 @@ export default function ProdutosManager({ products = [], categories = [], collec
   };
 
   const handleQuickStockStep = async (product, delta) => {
-    const current = product.estoque ?? 0;
-    const nextVal = current + delta;
     try {
-      await updateProductStock(product.id, nextVal);
+      await adjustProductStock(product.id, delta, selectedDepositId);
     } catch (err) {
       toast.error("Erro ao atualizar estoque: " + err.message);
     }
@@ -413,6 +532,7 @@ export default function ProdutosManager({ products = [], categories = [], collec
     setReplenishSearch('');
     setReplenishCategoryFilters([]);
     setReplenishCollectionFilters([]);
+    setTargetReplenishDepositId(selectedDepositId !== 'all' ? selectedDepositId : (defaultDeposit?.id || deposits[0]?.id || ''));
     setIsReplenishModalOpen(true);
   };
 
@@ -457,9 +577,17 @@ export default function ProdutosManager({ products = [], categories = [], collec
 
     const totalUnidades = entries.reduce((acc, [_, qty]) => acc + Number(qty), 0);
 
+    if (deposits.length > 0 && !targetReplenishDepositId) {
+      toast.warning("Selecione o depósito que receberá a reposição.");
+      return;
+    }
+
+    const targetDepObj = deposits.find(d => d.id === targetReplenishDepositId);
+    const depMsg = targetDepObj ? ` no depósito "${targetDepObj.nome}"` : '';
+
     const confirmed = await confirmDialog({
       title: "Confirmar Reposição em Lote",
-      message: `Deseja adicionar +${totalUnidades} unidade(s) distribuídas em ${entries.length} produto(s)?`,
+      message: `Deseja adicionar +${totalUnidades} unidade(s) distribuídas em ${entries.length} produto(s)${depMsg}?`,
       confirmText: `Confirmar (+${totalUnidades} un)`,
       cancelText: "Cancelar",
       danger: false
@@ -471,10 +599,10 @@ export default function ProdutosManager({ products = [], categories = [], collec
 
     try {
       setIsReplenishing(true);
-      await replenishStockBatch(batchList);
+      await replenishStockBatch(batchList, targetReplenishDepositId || null);
       setIsReplenishModalOpen(false);
       setReplenishMap({});
-      toast.success(`Reposição de +${totalUnidades} unidades concluída com sucesso!`);
+      toast.success(`Reposição de +${totalUnidades} unidades concluída com sucesso${depMsg}!`);
     } catch (err) {
       toast.error("Erro ao realizar reposição em lote: " + err.message);
     } finally {
@@ -615,7 +743,7 @@ export default function ProdutosManager({ products = [], categories = [], collec
       // 5. Filtro de Nível de Estoque (Com estoque / Zerados / Negativos) - combinável
       let matchLevel = true;
       if (selectedLevels.length > 0 && selectedLevels.length < 3) {
-        const est = p.estoque || 0;
+        const est = getProductStock(p, selectedDepositId, defaultDeposit?.id);
         matchLevel = selectedLevels.some(lvl => {
           if (lvl === 'com_estoque') return est > 0;
           if (lvl === 'zerados') return est === 0;
@@ -626,7 +754,7 @@ export default function ProdutosManager({ products = [], categories = [], collec
 
       return matchStatus && matchLevel;
     });
-  }, [sortedProducts, stockSearch, stockFilters, stockCategoryFilters, stockCollectionFilters]);
+  }, [sortedProducts, stockSearch, stockFilters, stockCategoryFilters, stockCollectionFilters, selectedDepositId, defaultDeposit]);
 
   const stockGrouped = useMemo(() => {
     return groupProducts(stockFilteredProducts, sortedCategories, sortedCollections, stockGroupBy);
@@ -664,131 +792,136 @@ export default function ProdutosManager({ products = [], categories = [], collec
       margin: '0 auto',
       width: '100%'
     }}>
-      {/* Topo com Alternador de Seção */}
+      {/* Topo com Título */}
+      <div style={{ marginBottom: '16px' }}>
+        <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+          Catálogo & Categorias
+        </h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '13px', marginTop: '2px' }}>
+          Gerencie preços, custos, produtos, categorias e coleções da Crodiloja
+        </p>
+      </div>
+
+      {/* Barra de Abas e Ação Principal */}
       <div style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '12px',
-        marginBottom: '20px'
+        marginBottom: '20px',
+        width: '100%'
       }}>
-        <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-            Catálogo & Categorias
-          </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '13px', marginTop: '2px' }}>
-            Gerencie preços, custos, produtos, categorias e coleções da Crodiloja
-          </p>
+        {/* Abas */}
+        <div style={{
+          display: 'flex',
+          background: 'var(--bg-surface-elevated)',
+          padding: '4px',
+          borderRadius: 'var(--radius-md)',
+          border: '1px solid var(--border-strong)',
+          gap: '4px',
+          flexWrap: 'wrap'
+        }}>
+          <button
+            onClick={() => setActiveSection('produtos')}
+            style={{
+              padding: '6px 14px',
+              borderRadius: 'var(--radius-sm)',
+              fontSize: '13px',
+              fontWeight: 600,
+              background: activeSection === 'produtos' ? 'var(--primary)' : 'transparent',
+              color: activeSection === 'produtos' ? '#fff' : 'var(--text-secondary)'
+            }}
+          >
+            Produtos ({products.length})
+          </button>
+          <button
+            onClick={() => setActiveSection('estoque')}
+            style={{
+              padding: '6px 14px',
+              borderRadius: 'var(--radius-sm)',
+              fontSize: '13px',
+              fontWeight: 600,
+              background: activeSection === 'estoque' ? 'var(--primary)' : 'transparent',
+              color: activeSection === 'estoque' ? '#fff' : 'var(--text-secondary)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            <Box size={14} /> Estoque
+          </button>
+          <button
+            onClick={() => setActiveSection('categorias')}
+            style={{
+              padding: '6px 14px',
+              borderRadius: 'var(--radius-sm)',
+              fontSize: '13px',
+              fontWeight: 600,
+              background: activeSection === 'categorias' ? 'var(--primary)' : 'transparent',
+              color: activeSection === 'categorias' ? '#fff' : 'var(--text-secondary)'
+            }}
+          >
+            Categorias ({categories.length})
+          </button>
+          <button
+            onClick={() => setActiveSection('colecoes')}
+            style={{
+              padding: '6px 14px',
+              borderRadius: 'var(--radius-sm)',
+              fontSize: '13px',
+              fontWeight: 600,
+              background: activeSection === 'colecoes' ? 'var(--primary)' : 'transparent',
+              color: activeSection === 'colecoes' ? '#fff' : 'var(--text-secondary)'
+            }}
+          >
+            Coleções ({collections.length})
+          </button>
         </div>
 
-        {/* Abas Superiores */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <div style={{
-            display: 'flex',
-            background: 'var(--bg-surface-elevated)',
-            padding: '4px',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-strong)',
-            gap: '4px',
-            flexWrap: 'wrap'
-          }}>
-            <button
-              onClick={() => setActiveSection('produtos')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '13px',
-                fontWeight: 600,
-                background: activeSection === 'produtos' ? 'var(--primary)' : 'transparent',
-                color: activeSection === 'produtos' ? '#fff' : 'var(--text-secondary)'
-              }}
-            >
-              Produtos ({products.length})
-            </button>
-            <button
-              onClick={() => setActiveSection('estoque')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '13px',
-                fontWeight: 600,
-                background: activeSection === 'estoque' ? 'var(--primary)' : 'transparent',
-                color: activeSection === 'estoque' ? '#fff' : 'var(--text-secondary)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
-            >
-              <Box size={14} /> Estoque
-            </button>
-            <button
-              onClick={() => setActiveSection('categorias')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '13px',
-                fontWeight: 600,
-                background: activeSection === 'categorias' ? 'var(--primary)' : 'transparent',
-                color: activeSection === 'categorias' ? '#fff' : 'var(--text-secondary)'
-              }}
-            >
-              Categorias ({categories.length})
-            </button>
-            <button
-              onClick={() => setActiveSection('colecoes')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '13px',
-                fontWeight: 600,
-                background: activeSection === 'colecoes' ? 'var(--primary)' : 'transparent',
-                color: activeSection === 'colecoes' ? '#fff' : 'var(--text-secondary)'
-              }}
-            >
-              Coleções ({collections.length})
-            </button>
-          </div>
+        {/* Ação à direita */}
+        {activeSection === 'produtos' && (
+          <button
+            onClick={openNewModal}
+            style={{
+              marginLeft: 'auto',
+              background: 'var(--primary)',
+              color: '#fff',
+              padding: '10px 16px',
+              borderRadius: 'var(--radius-md)',
+              fontWeight: 700,
+              fontSize: '13px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              cursor: 'pointer'
+            }}
+          >
+            <Plus size={16} /> Novo Produto
+          </button>
+        )}
 
-          {activeSection === 'produtos' && (
-            <button
-              onClick={openNewModal}
-              style={{
-                background: 'var(--primary)',
-                color: '#fff',
-                padding: '10px 16px',
-                borderRadius: 'var(--radius-md)',
-                fontWeight: 700,
-                fontSize: '13px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
-            >
-              <Plus size={16} /> Novo Produto
-            </button>
-          )}
-
-          {activeSection === 'estoque' && (
-            <button
-              onClick={handleOpenReplenishModal}
-              style={{
-                background: 'linear-gradient(135deg, var(--primary), #6366f1)',
-                color: '#fff',
-                padding: '10px 16px',
-                borderRadius: 'var(--radius-md)',
-                fontWeight: 700,
-                fontSize: '13px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                boxShadow: '0 2px 10px rgba(56, 189, 248, 0.25)'
-              }}
-            >
-              <TrendingUp size={16} /> + Reposição de Estoque
-            </button>
-          )}
-        </div>
+        {activeSection === 'estoque' && (
+          <button
+            onClick={handleOpenReplenishModal}
+            style={{
+              marginLeft: 'auto',
+              background: 'linear-gradient(135deg, var(--primary), #6366f1)',
+              color: '#fff',
+              padding: '10px 16px',
+              borderRadius: 'var(--radius-md)',
+              fontWeight: 700,
+              fontSize: '13px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: '0 2px 10px rgba(56, 189, 248, 0.25)',
+              cursor: 'pointer'
+            }}
+          >
+            <TrendingUp size={16} /> + Reposição de Estoque
+          </button>
+        )}
       </div>
 
       {/* SEÇÃO 1: LISTA DE PRODUTOS */}
@@ -862,8 +995,51 @@ export default function ProdutosManager({ products = [], categories = [], collec
                   )}
                 </div>
 
-                <div style={{ fontWeight: 700, fontSize: '16px', color: 'var(--text-primary)', lineHeight: '1.3' }}>
-                  {p.nome}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  {/* Foto do Produto */}
+                  <div 
+                    onClick={p.fotoUrl ? (e) => {
+                      e.stopPropagation();
+                      setExpandedPhoto({ url: p.fotoUrl, nome: p.nome });
+                    } : undefined}
+                    title={p.fotoUrl ? "Ver foto ampliada" : undefined}
+                    style={{
+                      width: '44px',
+                      height: '44px',
+                      minWidth: '44px',
+                      borderRadius: '8px',
+                      overflow: 'hidden',
+                      background: 'var(--bg-surface-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      cursor: p.fotoUrl ? 'zoom-in' : 'default',
+                      transition: 'transform 0.15s ease, border-color 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => {
+                      if (p.fotoUrl) {
+                        e.currentTarget.style.transform = 'scale(1.08)';
+                        e.currentTarget.style.borderColor = 'var(--primary)';
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (p.fotoUrl) {
+                        e.currentTarget.style.transform = 'scale(1)';
+                        e.currentTarget.style.borderColor = 'var(--border-subtle)';
+                      }
+                    }}
+                  >
+                    {p.fotoUrl ? (
+                      <img src={p.fotoUrl} alt={p.nome} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" />
+                    ) : (
+                      <ImageIcon size={18} color="var(--text-muted)" style={{ opacity: 0.4 }} />
+                    )}
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: '15px', color: 'var(--text-primary)', lineHeight: '1.3' }}>
+                    {p.nome}
+                  </div>
                 </div>
 
                 {/* Badge de Estoque no Card de Produtos */}
@@ -1332,6 +1508,89 @@ export default function ProdutosManager({ products = [], categories = [], collec
       {/* SEÇÃO: GERENCIAMENTO DE ESTOQUE */}
       {activeSection === 'estoque' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* BARRA SELETORA DE DEPÓSITO */}
+          <div style={{
+            background: 'var(--bg-surface)',
+            borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-subtle)',
+            padding: '14px 18px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '14px',
+            boxShadow: 'var(--shadow-sm)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <div style={{
+                width: '42px',
+                height: '42px',
+                borderRadius: 'var(--radius-md)',
+                background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.15), rgba(99, 102, 241, 0.15))',
+                color: 'var(--primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <Warehouse size={22} />
+              </div>
+
+              <div>
+                <div style={{
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  color: 'var(--text-muted)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.6px'
+                }}>
+                  Visualizar Estoque do Depósito
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '3px', flexWrap: 'wrap' }}>
+                  <select
+                    value={selectedDepositId}
+                    onChange={(e) => setSelectedDepositId(e.target.value)}
+                    style={{
+                      fontWeight: 700,
+                      fontSize: '14px',
+                      padding: '6px 32px 6px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-strong)',
+                      background: 'var(--bg-surface-elevated)',
+                      color: 'var(--text-primary)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <option value="all">📦 Todos os depósitos</option>
+                    {deposits.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        🏢 {d.nome} {d.padrao ? '★' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setIsDepositsModalOpen(true)}
+              style={{
+                background: 'var(--bg-surface-elevated)',
+                border: '1px solid var(--border-strong)',
+                color: 'var(--text-primary)',
+                padding: '8px 14px',
+                borderRadius: 'var(--radius-md)',
+                fontWeight: 700,
+                fontSize: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                cursor: 'pointer'
+              }}
+            >
+              <Warehouse size={15} color="var(--primary)" /> Gerenciar Depósitos ({deposits.length})
+            </button>
+          </div>
           {/* Resumo de Estoque (KPIs - Apenas itens ativos) */}
           <div style={{
             display: 'grid',
@@ -1363,15 +1622,48 @@ export default function ProdutosManager({ products = [], categories = [], collec
               <div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>TOTAL EM ESTOQUE</div>
                 <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  {products.filter(p => p.ativo !== false).reduce((acc, p) => acc + (p.estoque || 0), 0)}{' '}
+                  {products.filter(p => p.ativo !== false).reduce((acc, p) => acc + getProductStock(p, selectedDepositId, defaultDeposit?.id), 0)}{' '}
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)' }}>unidades</span>
+                </div>
+              </div>
+            </div>
+
+            {/* 2. VALOR EM ESTOQUE (Soma dos valores de venda dos itens ativos) */}
+            <div style={{
+              background: 'var(--bg-surface)',
+              padding: '16px',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '14px'
+            }}>
+              <div style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: 'var(--radius-md)',
+                background: 'rgba(34, 197, 94, 0.15)',
+                color: '#22c55e',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                <DollarSign size={22} />
+              </div>
+              <div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>VALOR EM ESTOQUE</div>
+                <div style={{ fontSize: '20px', fontWeight: 800, color: '#22c55e' }}>
+                  R$ {totalStockValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  Preço de venda estimado
                 </div>
               </div>
             </div>
 
             {/* Estoque Negativo (Apenas itens ativos) */}
             {(() => {
-              const negativeCount = products.filter(p => p.ativo !== false && (p.estoque || 0) < 0).length;
+              const negativeCount = products.filter(p => p.ativo !== false && getProductStock(p, selectedDepositId, defaultDeposit?.id) < 0).length;
               return (
                 <div style={{
                   background: negativeCount > 0 ? 'rgba(239, 68, 68, 0.08)' : 'var(--bg-surface)',
@@ -1411,7 +1703,7 @@ export default function ProdutosManager({ products = [], categories = [], collec
 
             {/* Estoque Zerado (Apenas itens ativos) */}
             {(() => {
-              const zeroCount = products.filter(p => p.ativo !== false && (p.estoque || 0) === 0).length;
+              const zeroCount = products.filter(p => p.ativo !== false && getProductStock(p, selectedDepositId, defaultDeposit?.id) === 0).length;
               return (
                 <div style={{
                   background: 'var(--bg-surface)',
@@ -1446,41 +1738,6 @@ export default function ProdutosManager({ products = [], categories = [], collec
                 </div>
               );
             })()}
-
-            {/* Ação de Reposição */}
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.15), rgba(99, 102, 241, 0.15))',
-              padding: '16px',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid rgba(56, 189, 248, 0.3)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px'
-            }}>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                  Repor mercadorias
-                </div>
-              </div>
-              <button
-                onClick={handleOpenReplenishModal}
-                style={{
-                  background: 'var(--primary)',
-                  color: '#fff',
-                  padding: '8px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: 700,
-                  fontSize: '12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                <TrendingUp size={15} /> Repor
-              </button>
-            </div>
           </div>
 
           {/* Barra de Busca e Filtros de Estoque */}
@@ -1521,28 +1778,29 @@ export default function ProdutosManager({ products = [], categories = [], collec
                 id: 'com_estoque', 
                 label: 'Com estoque', 
                 isSelected: stockFilters.includes('com_estoque'),
-                badge: products.filter(p => (p.estoque || 0) > 0).length, 
+                badge: products.filter(p => p.ativo !== false && getProductStock(p, selectedDepositId, defaultDeposit?.id) > 0).length, 
                 badgeColor: 'var(--primary)' 
               },
               { 
                 id: 'zerados', 
                 label: 'Zerados', 
                 isSelected: stockFilters.includes('zerados'),
-                badge: products.filter(p => p.ativo !== false && (p.estoque || 0) === 0).length, 
+                badge: products.filter(p => p.ativo !== false && getProductStock(p, selectedDepositId, defaultDeposit?.id) === 0).length, 
                 badgeColor: '#f59e0b' 
               },
               { 
                 id: 'negativos', 
                 label: 'Negativos', 
                 isSelected: stockFilters.includes('negativos'),
-                badge: products.filter(p => p.ativo !== false && (p.estoque || 0) < 0).length, 
+                badge: products.filter(p => p.ativo !== false && getProductStock(p, selectedDepositId, defaultDeposit?.id) < 0).length, 
                 badgeColor: 'var(--danger)' 
               }
             ];
 
             const renderStockProductRow = (p) => {
-              const isNegative = (p.estoque || 0) < 0;
-              const isZero = (p.estoque || 0) === 0;
+              const currentStock = getProductStock(p, selectedDepositId, defaultDeposit?.id);
+              const isNegative = currentStock < 0;
+              const isZero = currentStock === 0;
               const categoryName = sortedCategories.find(c => c.id === p.categoriaId)?.nome || 'Sem Categoria';
               const collectionName = sortedCollections.find(c => c.id === p.colecaoId)?.nome;
               const isEditingThis = editingStockId === p.id;
@@ -1582,7 +1840,7 @@ export default function ProdutosManager({ products = [], categories = [], collec
                           padding: '2px 8px',
                           borderRadius: '4px'
                         }}>
-                          Inativo
+                          Inativo no PDV
                         </span>
                       ) : (
                         <span style={{
@@ -1631,9 +1889,18 @@ export default function ProdutosManager({ products = [], categories = [], collec
                         gap: '6px'
                       }}>
                         {isNegative && <AlertTriangle size={18} style={{ color: 'var(--danger)' }} />}
-                        <span>{p.estoque ?? 0}</span>
+                        <span>{currentStock}</span>
                         <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)' }}>un</span>
                       </div>
+                      {selectedDeposit ? (
+                        <div style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 600 }}>
+                          no {selectedDeposit.nome}
+                        </div>
+                      ) : deposits.length > 0 ? (
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>
+                          (total somado)
+                        </div>
+                      ) : null}
                     </div>
 
                     {/* Ajuste Direto / Rápido */}
@@ -1734,7 +2001,7 @@ export default function ProdutosManager({ products = [], categories = [], collec
                           <button
                             onClick={() => {
                               setEditingStockId(p.id);
-                              setEditingStockVal(String(p.estoque ?? 0));
+                              setEditingStockVal(String(currentStock));
                             }}
                             style={{
                               background: 'var(--bg-surface)',
@@ -2636,6 +2903,135 @@ export default function ProdutosManager({ products = [], categories = [], collec
             </div>
 
             <form onSubmit={handleSaveProduct} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {/* Foto do Produto */}
+              <div>
+                <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>
+                  Foto do Produto
+                </label>
+
+                {imagePreview ? (
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '10px 12px',
+                    background: 'var(--bg-surface-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 'var(--radius-md)'
+                  }}>
+                    {/* Thumbnail da foto */}
+                    <div 
+                      onClick={() => setExpandedPhoto({ url: imagePreview, nome: nome || 'Prévia' })}
+                      title="Ver foto ampliada"
+                      style={{
+                        width: '64px',
+                        height: '64px',
+                        minWidth: '64px',
+                        borderRadius: '8px',
+                        overflow: 'hidden',
+                        border: '1px solid var(--border-strong)',
+                        background: '#000',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        position: 'relative',
+                        cursor: 'zoom-in',
+                        transition: 'transform 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
+                      onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                    >
+                      <img 
+                        src={imagePreview} 
+                        alt="Preview" 
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                      />
+                    </div>
+
+                    {/* Informações e ações */}
+                    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      {imageInfo?.formattedSize && (
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                          {imageInfo.formattedSize}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px' }}>
+                        <label style={{
+                          cursor: 'pointer',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          color: 'var(--primary)',
+                          background: 'transparent',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}>
+                          <span>Trocar Foto</span>
+                          <input 
+                            type="file" 
+                            accept="image/*" 
+                            onChange={handleImageSelect} 
+                            style={{ display: 'none' }} 
+                          />
+                        </label>
+                        <span style={{ color: 'var(--border-strong)' }}>•</span>
+                        <button
+                          type="button"
+                          onClick={handleRemoveImage}
+                          style={{
+                            background: 'transparent',
+                            color: 'var(--danger)',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            padding: 0,
+                            cursor: 'pointer',
+                            border: 'none'
+                          }}
+                        >
+                          Remover
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <label style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '16px',
+                    borderRadius: 'var(--radius-md)',
+                    border: '2px dashed var(--border-strong)',
+                    background: 'var(--bg-surface-elevated)',
+                    cursor: isConvertingImage ? 'wait' : 'pointer',
+                    transition: 'all 0.2s ease',
+                    textAlign: 'center'
+                  }}>
+                    <input 
+                      type="file" 
+                      accept="image/*" 
+                      disabled={isConvertingImage}
+                      onChange={handleImageSelect} 
+                      style={{ display: 'none' }} 
+                    />
+                    {isConvertingImage ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', padding: '6px 0' }}>
+                        <Loader2 size={20} className="animate-spin" />
+                        <span style={{ fontSize: '13px', fontWeight: 600 }}>Carregando foto...</span>
+                      </div>
+                    ) : (
+                      <>
+                        <UploadCloud size={24} color="var(--primary)" style={{ marginBottom: '6px' }} />
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          Clique para adicionar foto
+                        </span>
+                      </>
+                    )}
+                  </label>
+                )}
+              </div>
+
               <div>
                 <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '4px' }}>
                   Nome do Produto *
@@ -2804,17 +3200,29 @@ export default function ProdutosManager({ products = [], categories = [], collec
 
               <button
                 type="submit"
+                disabled={isUploadingImage || isConvertingImage}
                 style={{
-                  background: 'var(--primary)',
+                  background: isUploadingImage ? 'var(--text-muted)' : 'var(--primary)',
                   color: '#fff',
                   padding: '14px',
                   borderRadius: 'var(--radius-md)',
                   fontWeight: 700,
                   fontSize: '15px',
-                  marginTop: '10px'
+                  marginTop: '10px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  cursor: (isUploadingImage || isConvertingImage) ? 'not-allowed' : 'pointer',
+                  opacity: (isUploadingImage || isConvertingImage) ? 0.7 : 1
                 }}
               >
-                {editingProduct ? 'Atualizar Produto' : 'Cadastrar Produto'}
+                {isUploadingImage && <Loader2 size={18} className="animate-spin" />}
+                {isUploadingImage 
+                  ? 'Salvando...' 
+                  : editingProduct 
+                    ? 'Atualizar Produto' 
+                    : 'Cadastrar Produto'}
               </button>
             </form>
           </div>
@@ -2868,6 +3276,49 @@ export default function ProdutosManager({ products = [], categories = [], collec
                 <X size={20} />
               </button>
             </div>
+
+            {/* Seletor de Depósito para Reposição */}
+            {deposits.length > 0 && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '8px',
+                background: 'rgba(56, 189, 248, 0.08)',
+                border: '1px solid rgba(56, 189, 248, 0.25)',
+                borderRadius: 'var(--radius-sm)',
+                padding: '8px 12px',
+                marginBottom: '12px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Warehouse size={15} color="var(--primary)" />
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Depósito de Destino:
+                  </span>
+                </div>
+                <select
+                  value={targetReplenishDepositId}
+                  onChange={(e) => setTargetReplenishDepositId(e.target.value)}
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    padding: '4px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border-strong)',
+                    background: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {deposits.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      🏢 {d.nome} {d.padrao ? '★' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             {/* Barra de Busca e Filtros para Reposição */}
             <div style={{
@@ -3093,7 +3544,7 @@ export default function ProdutosManager({ products = [], categories = [], collec
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             {subgroup.products.map((p) => {
                               const qtyToAdd = replenishMap[p.id] ?? '';
-                              const currentStock = p.estoque || 0;
+                              const currentStock = getProductStock(p, targetReplenishDepositId || selectedDepositId, defaultDeposit?.id);
                               const newProjectedStock = currentStock + (Number(qtyToAdd) || 0);
                               const isNegative = currentStock < 0;
 
@@ -3287,6 +3738,119 @@ export default function ProdutosManager({ products = [], categories = [], collec
                 </div>
               );
             })()}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE GESTÃO DE DEPÓSITOS */}
+      <DepositosModal
+        isOpen={isDepositsModalOpen}
+        onClose={() => setIsDepositsModalOpen(false)}
+        deposits={deposits}
+        events={events}
+        products={products}
+      />
+
+      {/* MODAL DE FOTO EXPANDIDA (LIGHTBOX) */}
+      {expandedPhoto && (
+        <div 
+          onClick={() => setExpandedPhoto(null)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+          className="animate-fade-in"
+        >
+          <div 
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-strong)',
+              borderRadius: '20px',
+              maxWidth: '480px',
+              width: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08)',
+              position: 'relative'
+            }}
+            className="animate-slide-up"
+          >
+            {/* Header: Nome do Produto e Botão Fechar */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '14px 18px',
+              borderBottom: '1px solid var(--border-subtle)',
+              gap: '12px'
+            }}>
+              <span style={{
+                fontSize: '16px',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap'
+              }} title={expandedPhoto.nome}>
+                {expandedPhoto.nome}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setExpandedPhoto(null)}
+                style={{
+                  background: 'var(--bg-surface-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                  borderRadius: 'var(--radius-full)',
+                  width: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Imagem do Produto */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px',
+              background: 'var(--bg-app)',
+              maxHeight: '70vh',
+              overflow: 'hidden'
+            }}>
+              <img 
+                src={expandedPhoto.url} 
+                alt={expandedPhoto.nome}
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: '65vh',
+                  objectFit: 'contain',
+                  borderRadius: '12px',
+                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)'
+                }}
+              />
+            </div>
           </div>
         </div>
       )}

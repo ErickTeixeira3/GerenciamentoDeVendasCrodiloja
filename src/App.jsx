@@ -3,6 +3,7 @@ import Navbar from './components/Navbar';
 import PDVView from './components/PDV/PDVView';
 import VendasList from './components/Vendas/VendasList';
 import ProdutosManager from './components/Produtos/ProdutosManager';
+import RegrasPrecoView from './components/RegrasPreco/RegrasPrecoView';
 import EventosModal from './components/Eventos/EventosModal';
 import LoginScreen from './components/Auth/LoginScreen';
 import ToastContainer from './components/Common/ToastContainer';
@@ -14,7 +15,9 @@ import {
   subscribeCollections,
   subscribeEvents, 
   subscribeProducts, 
-  subscribeSales 
+  subscribeSales,
+  subscribeDeposits,
+  subscribePriceRules
 } from './services/firestoreService';
 
 export default function App() {
@@ -27,10 +30,12 @@ export default function App() {
   const [categories, setCategories] = useState([]);
   const [collections, setCollections] = useState([]);
   const [events, setEvents] = useState([]);
+  const [deposits, setDeposits] = useState([]);
   const [products, setProducts] = useState([]);
   const [sales, setSales] = useState([]);
+  const [priceRules, setPriceRules] = useState([]);
 
-  // Evento selecionado
+  // Origem selecionada
   const [currentEventId, setCurrentEventId] = useState(() => {
     return localStorage.getItem('crodiloja_event_id') || '';
   });
@@ -47,6 +52,24 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('crodiloja_theme', theme);
   }, [theme]);
+
+  // Garante que o header nunca permaneça oculto fora de celular de lado (smartphone em landscape)
+  useEffect(() => {
+    const checkOrientationAndDevice = () => {
+      const isLandscape = window.innerWidth > window.innerHeight;
+      const isPhoneHeight = window.innerHeight <= 550;
+      const isPhoneWidth = window.innerWidth <= 1050;
+      if (!(isLandscape && isPhoneHeight && isPhoneWidth)) {
+        setIsHeaderHidden(false);
+      }
+    };
+    window.addEventListener('resize', checkOrientationAndDevice);
+    window.addEventListener('orientationchange', checkOrientationAndDevice);
+    return () => {
+      window.removeEventListener('resize', checkOrientationAndDevice);
+      window.removeEventListener('orientationchange', checkOrientationAndDevice);
+    };
+  }, []);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -73,19 +96,23 @@ export default function App() {
         setCurrentEventId(list[0].id);
       }
     });
+    const unsubDep = subscribeDeposits(setDeposits);
     const unsubProd = subscribeProducts(setProducts);
     const unsubSales = subscribeSales(setSales);
+    const unsubRules = subscribePriceRules(setPriceRules);
 
     return () => {
       unsubCat();
       unsubCol();
       unsubEv();
+      unsubDep();
       unsubProd();
       unsubSales();
+      unsubRules();
     };
   }, [user]);
 
-  // Salva o evento ativo no localStorage para não perder ao recarregar no tablet
+  // Salva a origem ativa no localStorage para não perder ao recarregar no tablet
   useEffect(() => {
     if (currentEventId) {
       localStorage.setItem('crodiloja_event_id', currentEventId);
@@ -172,6 +199,10 @@ export default function App() {
             products={products}
             categories={categories}
             collections={collections}
+            events={events}
+            deposits={deposits}
+            priceRules={priceRules}
+            sales={sales}
             currentEvent={currentEvent}
             user={user}
             onGoToProducts={() => handleTabChange('produtos')}
@@ -197,15 +228,32 @@ export default function App() {
             products={products}
             categories={categories}
             collections={collections}
+            events={events}
+            deposits={deposits}
+          />
+        )}
+
+        {activeTab === 'regras' && (
+          <RegrasPrecoView
+            priceRules={priceRules}
+            events={events}
+            categories={categories}
+            collections={collections}
+            products={products}
+            currentEventId={currentEventId}
+            setCurrentEventId={setCurrentEventId}
+            onGoToPDV={() => handleTabChange('pdv')}
+            onOpenNewEventModal={() => setIsEventModalOpen(true)}
           />
         )}
       </main>
 
-      {/* Modal de Gestão de Eventos */}
+      {/* Modal de Gestão de Origens */}
       <EventosModal
         isOpen={isEventModalOpen}
         onClose={() => setIsEventModalOpen(false)}
         events={events}
+        deposits={deposits}
         currentEventId={currentEventId}
         setCurrentEventId={setCurrentEventId}
       />

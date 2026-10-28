@@ -1,14 +1,22 @@
 import React, { useState, useMemo } from 'react';
-import { Calendar, Plus, X, Check, Edit3, Trash2, CheckCircle2 } from 'lucide-react';
-import { addEvent, updateEvent, deleteEvent } from '../../services/firestoreService';
+import { Calendar, Plus, X, Check, Edit3, Trash2, CheckCircle2, Warehouse } from 'lucide-react';
+import { addEvent, updateEvent, deleteEvent, setEventDeposit } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { confirmDialog } from '../Common/ConfirmModal';
 
-export default function EventosModal({ isOpen, onClose, events = [], currentEventId, setCurrentEventId }) {
+export default function EventosModal({ 
+  isOpen, 
+  onClose, 
+  events = [], 
+  deposits = [], 
+  currentEventId, 
+  setCurrentEventId 
+}) {
   const [nome, setNome] = useState('');
+  const [selectedDepositoId, setSelectedDepositoId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Edição de evento
+  // Edição de origem
   const [editingEventId, setEditingEventId] = useState(null);
   const [editingEventName, setEditingEventName] = useState('');
 
@@ -24,12 +32,13 @@ export default function EventosModal({ isOpen, onClose, events = [], currentEven
 
     try {
       setIsSubmitting(true);
-      const docRef = await addEvent(nome.trim());
+      const docRef = await addEvent(nome.trim(), selectedDepositoId || null);
       setCurrentEventId(docRef.id);
-      toast.success(`Evento "${nome.trim()}" criado com sucesso!`);
+      toast.success(`Origem "${nome.trim()}" criada com sucesso!`);
       setNome('');
+      setSelectedDepositoId('');
     } catch (err) {
-      toast.error("Erro ao cadastrar evento: " + err.message);
+      toast.error("Erro ao cadastrar origem: " + err.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -47,18 +56,18 @@ export default function EventosModal({ isOpen, onClose, events = [], currentEven
 
     try {
       await updateEvent(evId, editingEventName.trim());
-      toast.success("Evento atualizado!");
+      toast.success("Origem atualizada!");
       setEditingEventId(null);
     } catch (err) {
-      toast.error("Erro ao renomear evento: " + err.message);
+      toast.error("Erro ao renomear origem: " + err.message);
     }
   };
 
   const handleDelete = async (evId, evNome, e) => {
     e.stopPropagation();
     const confirmed = await confirmDialog({
-      title: "Excluir Evento",
-      message: `Tem certeza que deseja excluir o evento "${evNome}"?`,
+      title: "Excluir Origem",
+      message: `Tem certeza que deseja excluir a origem "${evNome}"?`,
       confirmText: "Sim, excluir",
       cancelText: "Cancelar",
       danger: true
@@ -71,9 +80,9 @@ export default function EventosModal({ isOpen, onClose, events = [], currentEven
           const remaining = events.filter(e => e.id !== evId);
           setCurrentEventId(remaining[0]?.id || '');
         }
-        toast.success(`Evento "${evNome}" excluído.`);
+        toast.success(`Origem "${evNome}" excluída.`);
       } catch (err) {
-        toast.error("Erro ao excluir evento: " + err.message);
+        toast.error("Erro ao excluir origem: " + err.message);
       }
     }
   };
@@ -98,7 +107,7 @@ export default function EventosModal({ isOpen, onClose, events = [], currentEven
         border: '1px solid var(--border-strong)',
         borderRadius: '20px',
         padding: '24px',
-        maxWidth: '460px',
+        maxWidth: '480px',
         width: '100%'
       }} className="animate-fade-in">
         {/* Cabeçalho */}
@@ -106,7 +115,7 @@ export default function EventosModal({ isOpen, onClose, events = [], currentEven
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Calendar size={20} color="var(--primary)" />
             <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-              Gerenciar Eventos / Feiras
+              Gerenciar Origens / Feiras
             </h2>
           </div>
           <button onClick={onClose} style={{ background: 'transparent', color: 'var(--text-muted)' }}>
@@ -114,16 +123,16 @@ export default function EventosModal({ isOpen, onClose, events = [], currentEven
           </button>
         </div>
 
-        {/* Formulário Novo Evento */}
-        <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '20px' }}>
+        {/* Formulário Nova Origem */}
+        <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
           <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-            Criar Novo Evento
+            Criar Nova Origem
           </label>
           <div style={{ display: 'flex', gap: '8px' }}>
             <input
               type="text"
               required
-              placeholder="Ex: Feira da Liberdade - Outubro"
+              placeholder="Ex: Shinobi Spirit"
               value={nome}
               onChange={(e) => setNome(e.target.value)}
               style={{ flex: 1 }}
@@ -145,22 +154,49 @@ export default function EventosModal({ isOpen, onClose, events = [], currentEven
               <Plus size={16} /> Criar
             </button>
           </div>
+
+          {deposits.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+              <Warehouse size={13} color="var(--text-muted)" />
+              <span style={{ color: 'var(--text-muted)' }}>Depósito de estoque:</span>
+              <select
+                value={selectedDepositoId}
+                onChange={(e) => setSelectedDepositoId(e.target.value)}
+                style={{
+                  padding: '4px 8px',
+                  fontSize: '12px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-surface-elevated)',
+                  color: 'var(--text-primary)'
+                }}
+              >
+                <option value="">Depósito Padrão</option>
+                {deposits.map(d => (
+                  <option key={d.id} value={d.id}>
+                    {d.nome} {d.padrao ? '(Padrão)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </form>
 
-        {/* Lista de Eventos Existentes */}
+        {/* Lista de Origens Existentes */}
         <div>
           <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px' }}>
-            EVENTOS CADASTRADOS (CLIQUE PARA SELECIONAR)
+            ORIGENS CADASTRADAS (CLIQUE PARA SELECIONAR)
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '260px', overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '280px', overflowY: 'auto' }}>
             {sortedEvents.length === 0 ? (
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', textAlign: 'center', padding: '16px' }}>
-                Nenhum evento criado ainda.
+                Nenhuma origem criada ainda.
               </div>
             ) : (
               sortedEvents.map((ev) => {
                 const isSelected = ev.id === currentEventId;
                 const isEditing = editingEventId === ev.id;
+                const linkedDeposit = deposits.find(d => d.id === ev.depositoId);
 
                 return (
                   <div
@@ -222,22 +258,61 @@ export default function EventosModal({ isOpen, onClose, events = [], currentEven
                       </div>
                     ) : (
                       <>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
-                          {isSelected && <CheckCircle2 size={16} color="var(--primary)" />}
-                          <span style={{
-                            fontWeight: 600,
-                            fontSize: '14px',
-                            color: isSelected ? 'var(--primary)' : 'var(--text-primary)'
-                          }}>
-                            {ev.nome}
-                          </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                          {isSelected && <CheckCircle2 size={16} color="var(--primary)" style={{ flexShrink: 0 }} />}
+                          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                            <span style={{
+                              fontWeight: 600,
+                              fontSize: '14px',
+                              color: isSelected ? 'var(--primary)' : 'var(--text-primary)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap'
+                            }}>
+                              {ev.nome}
+                            </span>
+                            {deposits.length > 0 && (
+                              <div 
+                                onClick={(e) => e.stopPropagation()} 
+                                style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}
+                              >
+                                <Warehouse size={11} color="var(--text-muted)" />
+                                <select
+                                  value={ev.depositoId || ''}
+                                  onChange={async (e) => {
+                                    const newDepId = e.target.value;
+                                    try {
+                                      await setEventDeposit(ev.id, newDepId || null);
+                                      toast.success(`Depósito de "${ev.nome}" atualizado!`);
+                                    } catch (err) {
+                                      toast.error("Erro ao alterar depósito: " + err.message);
+                                    }
+                                  }}
+                                  style={{
+                                    padding: '1px 6px',
+                                    fontSize: '11px',
+                                    borderRadius: '4px',
+                                    border: '1px solid var(--border-subtle)',
+                                    background: 'var(--bg-surface)',
+                                    color: linkedDeposit ? 'var(--primary)' : 'var(--text-muted)',
+                                    fontWeight: linkedDeposit ? 600 : 400
+                                  }}
+                                >
+                                  <option value="">Depósito Padrão</option>
+                                  {deposits.map(d => (
+                                    <option key={d.id} value={d.id}>{d.nome}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+                          </div>
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <button
                             type="button"
                             onClick={(e) => handleStartEdit(ev, e)}
-                            title="Renomear evento"
+                            title="Renomear origem"
                             style={{
                               background: 'transparent',
                               color: 'var(--text-muted)',
@@ -251,7 +326,7 @@ export default function EventosModal({ isOpen, onClose, events = [], currentEven
                           <button
                             type="button"
                             onClick={(e) => handleDelete(ev.id, ev.nome, e)}
-                            title="Excluir evento"
+                            title="Excluir origem"
                             style={{
                               background: 'transparent',
                               color: 'var(--danger)',
