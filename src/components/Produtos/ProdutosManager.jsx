@@ -266,6 +266,9 @@ export default function ProdutosManager({
   // Salva depósito selecionado no localStorage
   useEffect(() => {
     localStorage.setItem('crodiloja_selected_deposit', selectedDepositId);
+    if (selectedDepositId === 'all') {
+      setEditingStockId(null);
+    }
   }, [selectedDepositId]);
 
   // Modal de Gestão de Depósitos
@@ -502,6 +505,7 @@ export default function ProdutosManager({
 
   // Funções de Estoque
   const handleSaveDirectStock = async (prodId, val) => {
+    if (selectedDepositId === 'all') return;
     const num = parseInt(val, 10);
     if (isNaN(num)) {
       toast.warning("Informe um número inteiro válido para o estoque.");
@@ -519,8 +523,11 @@ export default function ProdutosManager({
   };
 
   const handleQuickStockStep = async (product, delta) => {
+    if (selectedDepositId === 'all') return;
     try {
-      await adjustProductStock(product.id, delta, selectedDepositId);
+      const currentDepStock = getProductStock(product, selectedDepositId, defaultDeposit?.id);
+      const hasSpecificStock = !!(product.estoquePorDeposito && product.estoquePorDeposito[selectedDepositId] !== undefined);
+      await adjustProductStock(product.id, delta, selectedDepositId, currentDepStock, hasSpecificStock);
     } catch (err) {
       toast.error("Erro ao atualizar estoque: " + err.message);
     }
@@ -570,10 +577,17 @@ export default function ProdutosManager({
       return;
     }
 
-    const batchList = entries.map(([produtoId, quantidade]) => ({
-      produtoId,
-      quantidade: Number(quantidade)
-    }));
+    const batchList = entries.map(([produtoId, quantidade]) => {
+      const prod = products.find(p => p.id === produtoId);
+      const hasExplicit = !!(prod?.estoquePorDeposito && prod.estoquePorDeposito[targetReplenishDepositId] !== undefined);
+      const curStock = getProductStock(prod, targetReplenishDepositId, defaultDeposit?.id);
+      return {
+        produtoId,
+        quantidade: Number(quantidade),
+        currentDepositStock: curStock,
+        hasExplicitDepositStock: hasExplicit
+      };
+    });
 
     const totalUnidades = entries.reduce((acc, [_, qty]) => acc + Number(qty), 0);
 
@@ -1903,125 +1917,127 @@ export default function ProdutosManager({
                       ) : null}
                     </div>
 
-                    {/* Ajuste Direto / Rápido */}
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      background: 'var(--bg-surface-elevated)',
-                      padding: '6px 8px',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-strong)'
-                    }}>
-                      {isEditingThis ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <input
-                            type="number"
-                            step="1"
-                            autoFocus
-                            value={editingStockVal}
-                            onChange={(e) => setEditingStockVal(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSaveDirectStock(p.id, editingStockVal);
-                              if (e.key === 'Escape') setEditingStockId(null);
-                            }}
-                            style={{
-                              width: '70px',
-                              padding: '4px 6px',
-                              textAlign: 'center',
-                              fontWeight: 700,
-                              fontSize: '14px'
-                            }}
-                          />
-                          <button
-                            onClick={() => handleSaveDirectStock(p.id, editingStockVal)}
-                            style={{
-                              background: 'var(--primary)',
-                              color: '#fff',
-                              padding: '6px 10px',
-                              borderRadius: 'var(--radius-sm)'
-                            }}
-                            title="Salvar quantidade"
-                          >
-                            <Check size={14} />
-                          </button>
-                          <button
-                            onClick={() => setEditingStockId(null)}
-                            style={{
-                              background: 'transparent',
-                              color: 'var(--text-muted)',
-                              padding: '6px'
-                            }}
-                            title="Cancelar"
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          {/* Botão Diminuir -1 */}
-                          <button
-                            onClick={() => handleQuickStockStep(p, -1)}
-                            style={{
-                              background: 'var(--bg-surface)',
-                              color: 'var(--text-primary)',
-                              border: '1px solid var(--border-subtle)',
-                              width: '30px',
-                              height: '30px',
-                              borderRadius: 'var(--radius-sm)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center'
-                            }}
-                            title="Diminuir 1 unidade"
-                          >
-                            <Minus size={14} />
-                          </button>
+                    {/* Ajuste Direto / Rápido - exibido apenas quando um depósito específico está selecionado */}
+                    {selectedDepositId !== 'all' && (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        background: 'var(--bg-surface-elevated)',
+                        padding: '6px 8px',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--border-strong)'
+                      }}>
+                        {isEditingThis ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <input
+                              type="number"
+                              step="1"
+                              autoFocus
+                              value={editingStockVal}
+                              onChange={(e) => setEditingStockVal(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleSaveDirectStock(p.id, editingStockVal);
+                                if (e.key === 'Escape') setEditingStockId(null);
+                              }}
+                              style={{
+                                width: '70px',
+                                padding: '4px 6px',
+                                textAlign: 'center',
+                                fontWeight: 700,
+                                fontSize: '14px'
+                              }}
+                            />
+                            <button
+                              onClick={() => handleSaveDirectStock(p.id, editingStockVal)}
+                              style={{
+                                background: 'var(--primary)',
+                                color: '#fff',
+                                padding: '6px 10px',
+                                borderRadius: 'var(--radius-sm)'
+                              }}
+                              title="Salvar quantidade"
+                            >
+                              <Check size={14} />
+                            </button>
+                            <button
+                              onClick={() => setEditingStockId(null)}
+                              style={{
+                                background: 'transparent',
+                                color: 'var(--text-muted)',
+                                padding: '6px'
+                              }}
+                              title="Cancelar"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            {/* Botão Diminuir -1 */}
+                            <button
+                              onClick={() => handleQuickStockStep(p, -1)}
+                              style={{
+                                background: 'var(--bg-surface)',
+                                color: 'var(--text-primary)',
+                                border: '1px solid var(--border-subtle)',
+                                width: '30px',
+                                height: '30px',
+                                borderRadius: 'var(--radius-sm)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                              }}
+                              title="Diminuir 1 unidade"
+                            >
+                              <Minus size={14} />
+                            </button>
 
-                          {/* Botão Aumentar +1 */}
-                          <button
-                            onClick={() => handleQuickStockStep(p, 1)}
-                            style={{
-                              background: 'var(--bg-surface)',
-                              color: 'var(--text-primary)',
-                              border: '1px solid var(--border-subtle)',
-                              width: '30px',
-                              height: '30px',
-                              borderRadius: 'var(--radius-sm)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center'
-                            }}
-                            title="Aumentar 1 unidade"
-                          >
-                            <Plus size={14} />
-                          </button>
+                            {/* Botão Aumentar +1 */}
+                            <button
+                              onClick={() => handleQuickStockStep(p, 1)}
+                              style={{
+                                background: 'var(--bg-surface)',
+                                color: 'var(--text-primary)',
+                                border: '1px solid var(--border-subtle)',
+                                width: '30px',
+                                height: '30px',
+                                borderRadius: 'var(--radius-sm)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                              }}
+                              title="Aumentar 1 unidade"
+                            >
+                              <Plus size={14} />
+                            </button>
 
-                          {/* Botão Definir como X */}
-                          <button
-                            onClick={() => {
-                              setEditingStockId(p.id);
-                              setEditingStockVal(String(currentStock));
-                            }}
-                            style={{
-                              background: 'var(--bg-surface)',
-                              color: 'var(--text-secondary)',
-                              border: '1px solid var(--border-subtle)',
-                              padding: '6px 10px',
-                              borderRadius: 'var(--radius-sm)',
-                              fontSize: '12px',
-                              fontWeight: 600,
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px'
-                            }}
-                            title="Definir quantidade exata (X)"
-                          >
-                            <Edit3 size={12} /> Definir X
-                          </button>
-                        </>
-                      )}
-                    </div>
+                            {/* Botão Definir como X */}
+                            <button
+                              onClick={() => {
+                                setEditingStockId(p.id);
+                                setEditingStockVal(String(currentStock));
+                              }}
+                              style={{
+                                background: 'var(--bg-surface)',
+                                color: 'var(--text-secondary)',
+                                border: '1px solid var(--border-subtle)',
+                                padding: '6px 10px',
+                                borderRadius: 'var(--radius-sm)',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px'
+                              }}
+                              title="Definir quantidade exata (X)"
+                            >
+                              <Edit3 size={12} /> Definir X
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );

@@ -350,21 +350,53 @@ export async function updateProductStock(id, newStock, depositoId = null, curren
   return await updateDoc(docRef, updateFields);
 }
 
-export async function adjustProductStock(id, delta, depositoId = null) {
+export async function adjustProductStock(
+  id, 
+  delta, 
+  depositoId = null, 
+  currentDepositStock = null, 
+  hasExplicitDepositStock = null
+) {
   const docRef = doc(db, "Produtos", id);
   const step = Number(delta);
   const updateFields = {
     estoque: increment(step),
     atualizadoEm: serverTimestamp()
   };
+
   if (depositoId && depositoId !== 'all') {
-    updateFields[`estoquePorDeposito.${depositoId}`] = increment(step);
+    let explicit = hasExplicitDepositStock;
+    let baseStock = currentDepositStock;
+
+    if (explicit === null || explicit === undefined) {
+      try {
+        const snap = await getDoc(docRef);
+        if (snap.exists()) {
+          const data = snap.data();
+          const depMap = data.estoquePorDeposito || {};
+          explicit = depMap[depositoId] !== undefined;
+          if (!explicit && typeof baseStock !== 'number') {
+            baseStock = typeof data.estoque === 'number' ? data.estoque : (Number(data.estoque) || 0);
+          }
+        }
+      } catch (e) {
+        console.warn("Aviso ao verificar estoque existente no Firestore:", e);
+      }
+    }
+
+    if (explicit) {
+      updateFields[`estoquePorDeposito.${depositoId}`] = increment(step);
+    } else {
+      const base = typeof baseStock === 'number' ? baseStock : 0;
+      updateFields[`estoquePorDeposito.${depositoId}`] = base + step;
+    }
   }
+
   return await updateDoc(docRef, updateFields);
 }
 
 export async function replenishStockBatch(replenishments, depositoId = null) {
-  // replenishments: array de { produtoId, quantidade }
+  // replenishments: array de { produtoId, quantidade, currentDepositStock?, hasExplicitDepositStock? }
   const batch = writeBatch(db);
   for (const item of replenishments) {
     const qty = Number(item.quantidade);
@@ -375,7 +407,11 @@ export async function replenishStockBatch(replenishments, depositoId = null) {
         atualizadoEm: serverTimestamp()
       };
       if (depositoId && depositoId !== 'all') {
-        updateFields[`estoquePorDeposito.${depositoId}`] = increment(qty);
+        if (item.hasExplicitDepositStock === false && typeof item.currentDepositStock === 'number') {
+          updateFields[`estoquePorDeposito.${depositoId}`] = item.currentDepositStock + qty;
+        } else {
+          updateFields[`estoquePorDeposito.${depositoId}`] = increment(qty);
+        }
       }
       batch.update(prodRef, updateFields);
     }
@@ -433,7 +469,23 @@ export async function createSale(saleData) {
           atualizadoEm: serverTimestamp()
         };
         if (saleData.depositoId) {
-          updateFields[`estoquePorDeposito.${saleData.depositoId}`] = increment(-qty);
+          try {
+            const prodSnap = await getDoc(prodRef);
+            if (prodSnap.exists()) {
+              const pData = prodSnap.data();
+              const depMap = pData.estoquePorDeposito || {};
+              if (depMap[saleData.depositoId] !== undefined) {
+                updateFields[`estoquePorDeposito.${saleData.depositoId}`] = increment(-qty);
+              } else {
+                const baseStock = typeof pData.estoque === 'number' ? pData.estoque : (Number(pData.estoque) || 0);
+                updateFields[`estoquePorDeposito.${saleData.depositoId}`] = baseStock - qty;
+              }
+            } else {
+              updateFields[`estoquePorDeposito.${saleData.depositoId}`] = increment(-qty);
+            }
+          } catch (e) {
+            updateFields[`estoquePorDeposito.${saleData.depositoId}`] = increment(-qty);
+          }
         }
         batch.update(prodRef, updateFields);
       }
@@ -495,7 +547,13 @@ export async function updateSale(saleId, originalSale, updatedSaleData) {
           atualizadoEm: serverTimestamp()
         };
         if (depositoId) {
-          updateFields[`estoquePorDeposito.${depositoId}`] = increment(delta);
+          const depMap = pData.estoquePorDeposito || {};
+          if (depMap[depositoId] !== undefined) {
+            updateFields[`estoquePorDeposito.${depositoId}`] = increment(delta);
+          } else {
+            const baseStock = typeof pData.estoque === 'number' ? pData.estoque : (Number(pData.estoque) || 0);
+            updateFields[`estoquePorDeposito.${depositoId}`] = baseStock + delta;
+          }
         }
         batch.update(prodRef, updateFields);
       }
@@ -538,7 +596,13 @@ export async function deleteSale(saleOrId, maybeItens) {
               atualizadoEm: serverTimestamp()
             };
             if (depositoId) {
-              updateFields[`estoquePorDeposito.${depositoId}`] = increment(qty);
+              const depMap = pData.estoquePorDeposito || {};
+              if (depMap[depositoId] !== undefined) {
+                updateFields[`estoquePorDeposito.${depositoId}`] = increment(qty);
+              } else {
+                const baseStock = typeof pData.estoque === 'number' ? pData.estoque : (Number(pData.estoque) || 0);
+                updateFields[`estoquePorDeposito.${depositoId}`] = baseStock + qty;
+              }
             }
             batch.update(prodRef, updateFields);
           }
