@@ -282,8 +282,8 @@
 | `src/assets/react.svg`, `vite.svg`, `hero.png` | Sem uso | **Descartar** | F0-T13 | planejado |
 | `public/icons.svg` | Sem uso | **Descartar** | F0-T13 | planejado |
 | `index.html` | Zoom bloqueado, `theme-color` fixo, Google Fonts, script anti-flash do tema | `index.html` (zoom liberado, `theme-color` por tema, fonte local, anti-flash mantido) | F9-T04, F9-T07 | planejado |
-| `firebase.json` | Só hosting | Hosting (cabeçalhos, predeploy), Firestore (regras e índices) e emuladores | F0-T05, F0-T11, F1-T09, F8-T05 | planejado |
-| (não existe) | Regras do Firestore (só no console) | `firestore.rules` + `tests/rules/` | F0-T07, F1-T01, F6-T06 | planejado |
+| `firebase.json` | Só hosting | Hosting (cabeçalhos, predeploy), Firestore (regras e índices) e emuladores | F1-T01, F0-T05, F0-T11, F1-T09, F8-T05 | em andamento (R-0006: seção `firestore.rules`) |
+| (não existe) | Regras do Firestore (só no console) | `firestore.rules` + `tests/rules/` | F1-T01, F6-T06 | em andamento (R-0006: regras provisórias de contenção) |
 | (não existe) | Índices | `firestore.indexes.json` | F0-T07, F9-T02 | planejado |
 | `package.json` | Scripts (`deploy` sem build) | Scripts `verify`, `test*`, `emu*`, `deploy:hml`, `deploy:prod` | F0-T09, F0-T11 | planejado |
 | `.oxlintrc.json` | Só `rules-of-hooks` como erro | Regras ampliadas + dependency-cruiser | F0-T09 | planejado |

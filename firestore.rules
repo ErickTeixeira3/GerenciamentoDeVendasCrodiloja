@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// REGRAS PROVISÓRIAS DE CONTENÇÃO
+// Tarefa F1-T01, registro R-0006, 2026-12-07. Contexto: diagnóstico §10.2.
+//
+// O que garantem:
+// - Só as contas conhecidas da equipe acessam o banco. As três são admin (Q-04).
+// - Ninguém exclui documentos definitivamente. O app só faz exclusão lógica (S-01).
+//
+// Serão substituídas pelas regras v2, com lojas, papéis e validação de schema
+// (plano §5.5, tarefas F6-T06 e F8-T02).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function contaConhecida() {
+      return request.auth != null && request.auth.uid in [
+        'Lul5uQB8UNNxoDjoSF8DfjFKvUE3', // mar…@gmail.com
+        'fnJCZrjfmma5cxMYS1PeC4bRq3b2', // cro…@gmail.com
+        'wItVVPfRweVF1eItgSFnXQOW1qk1'  // eri…@gmail.com
+      ];
+    }
+
+    match /{document=**} {
+      allow read, create, update: if contaConhecida();
+      allow delete: if false;
+    }
+  }
+}

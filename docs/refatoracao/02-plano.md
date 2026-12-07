@@ -846,7 +846,7 @@ service cloud.firestore {
     - leitura sem login é negada;
     - o app funciona com as contas confirmadas.
   - Reversão: reaplicar as regras anteriores (estão no backup) e reativar a conta.
-  - Status: aguardando confirmação.
+  - Status: concluída (R-0006).
 - **F1-T02 · Hotfix A7 e M21.** Resp.: IA.
   - Sem auto-seed de promoções.
   - Os botões de seed ("Carregar Promoções Padrões" e "Carregar Produtos de Teste") só aparecem fora de produção (D-23).
@@ -871,7 +871,7 @@ service cloud.firestore {
   - `index.html` com `no-cache`; `/assets/**` com `immutable` por um ano. Os tablets pegam a versão nova ao recarregar.
   - Status: planejada.
 - **F1-T10 · Proteção contra exclusão do banco.** Resp.: IA, com confirmação.
-  - Status: planejada.
+  - Status: concluída (R-0006).
 - **F1-T11 · Release R1.** Resp.: IA, com sua confirmação.
   - Passos:
     1. `hotfix/r1` a partir de `main`;

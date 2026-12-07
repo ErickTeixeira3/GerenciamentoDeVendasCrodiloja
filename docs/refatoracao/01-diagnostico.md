@@ -1008,6 +1008,12 @@ Alterações registradas depois de 22/11:
 
 Contenção proposta: tarefa F1-T01 do plano, que depende de confirmação.
 
+> **Atualização:** a contenção foi executada em 2026-12-07 às 19:59Z (registro R-0006):
+> - regras restritas às 3 contas da equipe, sem exclusão definitiva;
+> - conta desconhecida desabilitada;
+> - cadastro público desligado;
+> - proteção contra exclusão do banco ligada.
+
 #### Investigação complementar (registro R-0004, somente leitura)
 
 **Quando cada conta gerou seu último token**

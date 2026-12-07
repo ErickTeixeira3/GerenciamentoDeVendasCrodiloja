@@ -29,6 +29,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0003](#r-0003) | 2026-12-07 | F0-T00 | Commit do baseline `e08771e` e deploy em produção | **Sim** (hosting) |
 | [R-0004](#r-0004) | 2026-12-07 | F0-T00 | Investigação complementar do incidente de segurança | Leitura |
 | [R-0005](#r-0005) | 2026-12-07 | F0-T00, F0-T02 | Plano, diretrizes para IA, registro, mapa e `.gitignore` | Não |
+| [R-0006](#r-0006) | 2026-12-07 | F1-T01, F1-T10 | Contenção do incidente: regras restritas, conta desconhecida desabilitada, cadastro público desligado e proteção contra exclusão | **Sim** (regras, Auth, banco) |
 
 ## Modelo de entrada
 
@@ -214,3 +215,85 @@ Copie o bloco abaixo para cada entrada nova.
   - confirmação da F1-T01;
   - respostas urgentes: Q-04, Q-07, Q-09 e Q-12;
   - início da F0.
+
+## R-0006
+
+**2026-12-07 · F1-T01, F1-T10 · Contenção do incidente de segurança**
+
+- **Decisões e IDs:** A10, diagnóstico §10.2, Q-04 (as 3 contas da equipe são admin), Q-07 (conta `fir…` não reconhecida), Q-08 (as edições de 28/11 foram da equipe e ficam), S-01 (o app só faz exclusão lógica).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0006)` na mensagem.
+- **Ambiente:** PRODUÇÃO, confirmada pelo usuário em 2026-12-07, antes das 19:58Z (início do backup), em resposta à proposta de contenção: "1 - pode fazer, mas depois vamos pensar em um sistema melhor de login e cadastro de contas". Na mesma mensagem: Q-04 "pode dar admin pras 3", Q-07 "não reconheço", Q-08 "foi a equipe e pode manter tudo que ela alterou".
+- **O que foi feito**, nesta ordem:
+  1. **Backup completo, somente leitura** (`inspect-prod.mjs`, mesmo script do R-0002), de 2026-12-07T19:58:20Z a 19:58:28Z, em `C:\Users\erick\crodiloja-backups\2026-12-07-pre-contencao\` (19 arquivos).
+     - Contagens: Categorias 15, Colecoes 25, Configuracoes 1, Depositos 3, Eventos 8, Produtos 182, Promocoes 3, RegrasPreco 2, Vendas 118. São iguais às do R-0002.
+     - Inclui as regras anteriores, em `rules/cloud.firestore__firestore.rules` (publicadas em 2026-10-09T20:11Z): `allow read, write: if request.auth != null` para todo o banco.
+  2. **Regras novas** em `firestore.rules`, com a seção `"firestore": { "rules": "firestore.rules" }` no `firebase.json`:
+     - leitura, criação e alteração só para as 3 contas da equipe (lista fixa de UIDs);
+     - exclusão definitiva negada para todos;
+     - todo o resto negado, inclusive qualquer outra conta autenticada.
+  3. **Teste das regras sem publicar.** O script `rules-test.mjs` (pasta temporária da sessão; vai para `scripts/` em F0-T07) usa a API `projects:test` do Firebase Rules, que só avalia a fonte enviada. Resultado: **27/27 casos ok**:
+     - 3 contas da equipe × 6 casos (get, list, create, update e get em subcoleção permitidos; delete negado) = 18;
+     - conta desconhecida: get, list, create, update e delete negados = 5;
+     - sem login: get, list e create negados = 3;
+     - outro UID qualquer: get negado = 1.
+  4. **Realtime Database.** A API de gerenciamento respondeu 403 "has not been used in project crodiloja-599eb before or it is disabled". Ou seja, nunca houve instância de RTDB e não há regras dele para fechar.
+  5. **Publicação das regras:** `npx --no-install firebase deploy --only firestore:rules --project crodiloja-599eb --non-interactive` → "rules file firestore.rules compiled successfully" e "released rules firestore.rules to cloud.firestore". Release `cloud.firestore` atualizada em **2026-12-07T19:59:35.369502Z**.
+  6. **Auth e banco**, com `contencao.mjs <projeto> --confirmar F1-T01` (pasta temporária da sessão; aborta sem a flag de confirmação). Token da conta dona do projeto, só em memória:
+     - `POST identitytoolkit v1 accounts:update` com `{ localId: <UID da conta fir…>, disableUser: true }` → 200. A conta foi **desabilitada, não excluída**;
+     - `PATCH identitytoolkit admin/v2 projects/crodiloja-599eb/config?updateMask=client.permissions.disabledUserSignup` com `true` → 200. O **cadastro público** pelo SDK ficou **desligado**;
+     - `PATCH firestore v1 projects/crodiloja-599eb/databases/(default)?updateMask=deleteProtectionState` com `DELETE_PROTECTION_ENABLED` → 200. A operação foi aceita.
+- **Por quê:**
+  - Uma conta desconhecida (`fir…`) se cadastrou em 22/11 pelo cadastro público.
+  - As regras antigas davam leitura, escrita e exclusão de tudo a qualquer conta autenticada.
+  - O banco não tinha proteção contra exclusão nem PITR.
+- **Arquivos:**
+  - `firestore.rules` (novo) e `firebase.json` (seção `firestore`);
+  - `docs/refatoracao/02-plano.md`: F1-T01 e F1-T10 concluídas;
+  - `docs/refatoracao/01-diagnostico.md`: nota no §10.2;
+  - `docs/refatoracao/MAPA.md`: linhas de `firebase.json` e das regras;
+  - `AGENTS.md` §8;
+  - este registro.
+- **Como verificar** (verificação feita logo depois, no próprio `contencao.mjs`, só com leituras):
+  - `accounts:query`: conta `BjmRm6…` (`fir…`) com `disabled=true`; `Lul5uQ…` (`mar…`), `fnJCZr…` (`cro…`) e `wItVVP…` (`eri…`) com `disabled=false`;
+  - `admin/v2 config`: `client.permissions.disabledUserSignup = true`;
+  - banco `(default)`: `DELETE_PROTECTION_ENABLED` e `POINT_IN_TIME_RECOVERY_DISABLED`;
+  - release `cloud.firestore` de 19:59:35Z, com a função `contaConhecida` e `allow delete: if false`;
+  - leitura anônima pela REST (`GET .../documents/Produtos`, sem token) → **403**.
+  - Antes do commit: `npm run lint` → 0 erros e 53 avisos, como no baseline; `npm run build` → ok.
+  - Pelo console:
+    - Firestore → Regras;
+    - Authentication → Usuários (conta desabilitada);
+    - Authentication → Configurações → Ações do usuário ("Ativar criação" desmarcado);
+    - Firestore → configurações do banco (proteção contra exclusão).
+- **Impacto em dados de produção:**
+  - **Nenhum documento foi gravado, alterado ou excluído.** As contagens do backup são as mesmas do R-0002.
+  - O que mudou foi o **acesso**:
+    - só as 3 contas da equipe entram no banco;
+    - ninguém mais consegue criar conta pela tela do app;
+    - nenhuma exclusão definitiva passa.
+  - O app publicado (`e08771e`) não chama `deleteDoc` nem `batch.delete`: a busca em `src/` não encontrou nenhuma chamada. Por isso, ele segue funcionando igual.
+- **Riscos e pontos de atenção:**
+  - Um tablet que ainda esteja com a versão de 30/10 aberta e sem recarregar fazia exclusões definitivas. Nele, excluir agora dá erro de permissão. Recarregar a página resolve.
+  - **Para uma pessoa nova entrar na equipe**, até as regras v2:
+    1. criar a conta no console (o console continua podendo criar contas);
+    2. pôr o UID dela em `firestore.rules`;
+    3. publicar as regras, o que exige confirmação.
+  - As regras citam UIDs, que não são segredo: sem a senha, não dão acesso. Os e-mails aparecem só mascarados. O repositório é público por decisão do usuário (Q-12). A revisão final de segurança vai revisar isso.
+  - PITR continua desligado: exige o plano Blaze. O backup lógico (F0-T03) é a proteção no Spark.
+  - Não dá para saber se a conta `fir…` leu ou excluiu algo entre 22/11 19:07Z e cerca de 20:07Z (R-0004). Nenhuma escrita dela aparece nos dados.
+- **Como reverter.** Cada passo é independente, leva cerca de 1 minuto e, por ser escrita em produção, exige confirmação:
+  1. **Regras:**
+     - publicar de novo o conteúdo de `rules/cloud.firestore__firestore.rules` do backup; ou
+     - console → Firestore → Regras → histórico → restaurar a versão de 2026-10-09.
+  2. **Conta:**
+     - `accounts:update` com `disableUser: false`; ou
+     - console → Authentication → Usuários → ativar a conta.
+  3. **Cadastro público:** o mesmo `PATCH` de `config` com `disabledUserSignup: false`.
+  4. **Proteção contra exclusão:**
+     - `PATCH` do banco com `DELETE_PROTECTION_DISABLED`; ou
+     - `firebase firestore:databases:update "(default)" --delete-protection DISABLED`.
+- **Pendências geradas:**
+  - O usuário deve confirmar que a equipe segue entrando e vendendo normalmente.
+  - Exclusão da conta `fir…`, que hoje só está desabilitada, na F8-T07 (revisão final das contas), com confirmação.
+  - Sistema melhor de login e cadastro de contas, pedido pelo usuário. Vai para o plano no R-0007.
+  - Versionar `inspect-prod.mjs`, `rules-test.mjs` e `contencao.mjs` em `scripts/` (F0-T03 e F0-T07), sem tokens.

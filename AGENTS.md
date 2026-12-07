@@ -169,9 +169,11 @@ Responda "confirmo" para eu executar exatamente isso.
 
 Atualize esta seção ao fim de cada fase.
 
-- **Produção:** commit `e08771e` (R-0003). Versão para rollback: `39964d4e00eab0fe`.
-- **Branch de trabalho:** `refactor/arquitetura`. `origin/main` está em `892c4fb`; nada foi enviado ao GitHub.
-- **Próximos passos:** F1-T01 (contenção de segurança, aguardando confirmação) e F0.
-- **Urgências:**
-  - incidente de segurança (diagnóstico §10.2);
-  - perguntas Q-04, Q-07, Q-09 e Q-12 do plano.
+- **Produção:**
+  - app: commit `e08771e` (R-0003). Versão do Hosting para rollback: `39964d4e00eab0fe`;
+  - regras do Firestore: as de contenção, em `firestore.rules`, publicadas em 2026-12-07 às 19:59Z (R-0006). As anteriores estão no backup `2026-12-07-pre-contencao`;
+  - Auth: cadastro público desligado e conta desconhecida desabilitada (R-0006);
+  - banco: proteção contra exclusão ligada (R-0006).
+- **Branch de trabalho:** `refactor/arquitetura`. `origin/main` está em `892c4fb`.
+- **Próximos passos:** atualizar o plano com as respostas do usuário e com o requisito multi-loja; depois, a F0.
+- **Urgências:** nenhuma. O incidente de segurança foi contido (R-0006).
