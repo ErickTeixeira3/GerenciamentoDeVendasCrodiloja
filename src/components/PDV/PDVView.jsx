@@ -21,46 +21,15 @@ import {
   Sliders,
   Image as ImageIcon
 } from 'lucide-react';
-import { createSale, addProduct, addCategory, getEffectiveProductPrice } from '../../services/firestoreService';
+import { 
+  createSale, 
+  addProduct, 
+  addCategory, 
+  getEffectiveProductPrice,
+  getEffectiveProductPriceDetails,
+  calculateCartPromotions
+} from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
-
-// Funções para identificação de categorias dos descontos padrões
-const normalizeCategoryName = (str) => {
-  return (str || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
-};
-
-const isCartelaAdesivos = (catName, prodName = '') => {
-  const normCat = normalizeCategoryName(catName);
-  const normProd = normalizeCategoryName(prodName);
-  if (normCat.includes('cartela') && normCat.includes('adesiv')) return true;
-  if (normCat === 'cartela de adesivos' || normCat === 'cartelas de adesivos') return true;
-  if (normCat.includes('adesiv') && normProd.includes('cartela')) return true;
-  return false;
-};
-
-const isBottonsGrandes = (catName, prodName = '') => {
-  const normCat = normalizeCategoryName(catName);
-  const normProd = normalizeCategoryName(prodName);
-  const catIsBoton = normCat.includes('boton') || normCat.includes('botton') || normCat.includes('botom');
-  const catIsGrande = normCat.includes('grand') || normCat.includes(' g') || normCat.endsWith('g');
-  if (catIsBoton && catIsGrande) return true;
-  if (catIsBoton && (normProd.includes('grand') || normProd.includes('4.5') || normProd.includes('5.5') || normProd.includes('5cm') || normProd.includes('6cm'))) return true;
-  return false;
-};
-
-const isBottonsPequenos = (catName, prodName = '') => {
-  const normCat = normalizeCategoryName(catName);
-  const normProd = normalizeCategoryName(prodName);
-  const catIsBoton = normCat.includes('boton') || normCat.includes('botton') || normCat.includes('botom');
-  const catIsPequeno = normCat.includes('pequen') || normCat.includes(' p') || normCat.endsWith('p');
-  if (catIsBoton && catIsPequeno) return true;
-  if (catIsBoton && (normProd.includes('pequen') || normProd.includes('3.5') || normProd.includes('3cm') || normProd.includes('2.5') || normProd.includes('4cm'))) return true;
-  return false;
-};
 
 const getSaleDateObj = (timestamp) => {
   if (!timestamp) return null;
@@ -77,6 +46,8 @@ export default function PDVView({
   events = [],
   deposits = [],
   priceRules = [],
+  promotions = [],
+  paymentDiscounts = {},
   sales = [],
   currentEvent, 
   user,
@@ -113,9 +84,10 @@ export default function PDVView({
   const [paymentMethod, setPaymentMethod] = useState('pix'); // 'pix', 'dinheiro', 'debito', 'credito'
   const [notes, setNotes] = useState('');
 
-  // Controle de desconto padrão automático
+  // Controle de desconto padrão automático e origem do desconto
   const isManuallyEditedRef = useRef(false);
   const prevAutoDiscountRef = useRef(0);
+  const discountOriginModeRef = useRef('AUTO'); // 'AUTO' | 'MANUAL' | 'REGRA_ORIGEM'
   
   // Modal de sucesso ou finalização no mobile
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
@@ -269,55 +241,70 @@ export default function PDVView({
     return map;
   }, [products]);
 
-  // Cálculo dos descontos padrões automáticos:
-  // - 3 itens de "Cartela de adesivos" => - R$ 5
-  // - 3 itens de "bottons grandes" => - R$ 5
-  // - 5 itens de "bottons pequenos" => - R$ 5
-  const autoDiscountAmount = useMemo(() => {
-    let countCartelaAdesivos = 0;
-    let countBottonsGrandes = 0;
-    let countBottonsPequenos = 0;
+  // Cálculo automático das promoções ativas no carrinho
+  const promoCalculation = useMemo(() => {
+    return calculateCartPromotions(
+      cart,
+      promotions,
+      currentEvent?.id,
+      categories,
+      products
+    );
+  }, [cart, promotions, currentEvent?.id, categories, products]);
 
-    cart.forEach((item) => {
-      const catId = item.categoriaId || productCategoryMap[item.produtoId];
-      const catName = categoryMap[catId] || '';
-      const prodName = item.nome || '';
-      const qty = item.quantidade || 0;
+  const promoDiscountAmount = promoCalculation.totalDiscount;
 
-      if (isCartelaAdesivos(catName, prodName)) {
-        countCartelaAdesivos += qty;
-      } else if (isBottonsGrandes(catName, prodName)) {
-        countBottonsGrandes += qty;
-      } else if (isBottonsPequenos(catName, prodName)) {
-        countBottonsPequenos += qty;
-      }
-    });
+  // Cálculo automático do desconto por forma de pagamento
+  const paymentDiscountAmount = useMemo(() => {
+    const raw = paymentDiscounts?.[paymentMethod];
+    const config = raw?.desconto || raw;
+    if (!config || !config.ativo || !config.valor || config.valor <= 0) {
+      return 0;
+    }
 
-    const descAdesivos = Math.floor(countCartelaAdesivos / 3) * 5;
-    const descBottonsG = Math.floor(countBottonsGrandes / 3) * 5;
-    const descBottonsP = Math.floor(countBottonsPequenos / 5) * 5;
+    const cartSubtotal = cart.reduce((acc, it) => acc + (it.subtotal || 0), 0);
+    const subtotalAfterPromo = Math.max(0, cartSubtotal - promoDiscountAmount);
 
-    return descAdesivos + descBottonsG + descBottonsP;
-  }, [cart, categoryMap, productCategoryMap]);
+    if (config.tipo === 'pct') {
+      return Math.round((subtotalAfterPromo * (config.valor / 100)) * 100) / 100;
+    }
+    return Math.min(subtotalAfterPromo, config.valor);
+  }, [paymentDiscounts, paymentMethod, cart, promoDiscountAmount]);
 
-  // Aplica automaticamente o desconto padrão no campo
+  const totalAutoDiscount = useMemo(() => {
+    return Math.round((promoDiscountAmount + paymentDiscountAmount) * 100) / 100;
+  }, [promoDiscountAmount, paymentDiscountAmount]);
+
+  // Aplica automaticamente o desconto padrão / promoções / pagamento no campo
   useEffect(() => {
     if (cart.length === 0) {
       setDiscount(0);
       isManuallyEditedRef.current = false;
       prevAutoDiscountRef.current = 0;
+      discountOriginModeRef.current = 'AUTO';
       return;
     }
 
-    if (autoDiscountAmount !== prevAutoDiscountRef.current) {
-      if (!isManuallyEditedRef.current || autoDiscountAmount > prevAutoDiscountRef.current) {
-        setDiscount(autoDiscountAmount);
+    if (totalAutoDiscount !== prevAutoDiscountRef.current) {
+      if (!isManuallyEditedRef.current || totalAutoDiscount > prevAutoDiscountRef.current) {
+        setDiscount(totalAutoDiscount);
         setDiscountType('val');
         isManuallyEditedRef.current = false;
+        discountOriginModeRef.current = 'AUTO';
       }
-      prevAutoDiscountRef.current = autoDiscountAmount;
+      prevAutoDiscountRef.current = totalAutoDiscount;
     }
-  }, [autoDiscountAmount, cart.length]);
+  }, [totalAutoDiscount, cart.length]);
+
+  // Atualiza desconto quando troca a forma de pagamento (se não tiver editado manualmente)
+  useEffect(() => {
+    if (cart.length > 0 && !isManuallyEditedRef.current) {
+      setDiscount(totalAutoDiscount);
+      setDiscountType('val');
+      prevAutoDiscountRef.current = totalAutoDiscount;
+      discountOriginModeRef.current = 'AUTO';
+    }
+  }, [paymentMethod, totalAutoDiscount]);
 
   // Alterna seleção múltipla de categorias
   const handleToggleCategory = (catId) => {
@@ -426,13 +413,23 @@ export default function PDVView({
 
   // Manipulação do Carrinho
   const addToCart = (product) => {
-    const effectivePrice = getEffectiveProductPrice(product, currentPriceRule);
+    const priceDetails = getEffectiveProductPriceDetails(product, currentPriceRule);
+    const effectivePrice = priceDetails.precoEfetivo;
     setCart((prev) => {
       const existing = prev.find((item) => item.produtoId === product.id);
       if (existing) {
         return prev.map((item) => 
           item.produtoId === product.id 
-            ? { ...item, quantidade: item.quantidade + 1, subtotal: (item.quantidade + 1) * item.precoUnitario }
+            ? {
+                ...item,
+                precoUnitario: effectivePrice,
+                precoOriginal: priceDetails.precoOriginal,
+                origemPreco: priceDetails.origemPreco,
+                regraPrecoId: priceDetails.regraPrecoId,
+                regraPrecoNome: priceDetails.regraPrecoNome,
+                quantidade: item.quantidade + 1,
+                subtotal: (item.quantidade + 1) * effectivePrice
+              }
             : item
         );
       }
@@ -442,7 +439,10 @@ export default function PDVView({
           produtoId: product.id,
           nome: product.nome,
           precoUnitario: effectivePrice,
-          precoOriginal: product.preco,
+          precoOriginal: priceDetails.precoOriginal,
+          origemPreco: priceDetails.origemPreco,
+          regraPrecoId: priceDetails.regraPrecoId,
+          regraPrecoNome: priceDetails.regraPrecoNome,
           precoCusto: product.precoCusto || 0,
           categoriaId: product.categoriaId || '',
           colecaoId: product.colecaoId || '',
@@ -452,6 +452,27 @@ export default function PDVView({
       ];
     });
   };
+
+  // Recalcula preços do carrinho caso a origem ou regra de preço ativa mude
+  useEffect(() => {
+    if (cart.length === 0) return;
+    setCart((prev) =>
+      prev.map((item) => {
+        const prod = products.find((p) => p.id === item.produtoId);
+        if (!prod) return item;
+        const priceDetails = getEffectiveProductPriceDetails(prod, currentPriceRule);
+        return {
+          ...item,
+          precoUnitario: priceDetails.precoEfetivo,
+          precoOriginal: priceDetails.precoOriginal,
+          origemPreco: priceDetails.origemPreco,
+          regraPrecoId: priceDetails.regraPrecoId,
+          regraPrecoNome: priceDetails.regraPrecoNome,
+          subtotal: item.quantidade * priceDetails.precoEfetivo
+        };
+      })
+    );
+  }, [currentPriceRule]);
 
   const updateQuantity = (productId, delta) => {
     setCart((prev) => {
@@ -521,6 +542,71 @@ export default function PDVView({
         }
       }
 
+      // Calcular taxa da operadora de pagamento (se configurada)
+      const payRaw = paymentDiscounts?.[paymentMethod];
+      const taxaConf = payRaw?.taxa;
+      let taxaCalculada = 0;
+      if (taxaConf?.ativo && taxaConf.valor > 0) {
+        if (taxaConf.tipo === 'pct') {
+          taxaCalculada = Number(((totalFinal * taxaConf.valor) / 100).toFixed(2));
+        } else {
+          taxaCalculada = Number(taxaConf.valor.toFixed(2));
+        }
+      }
+
+      // Determinar a natureza/origem exata do desconto aplicado para auditoria
+      const finalDiscVal = Number(discountValue.toFixed(2));
+      const payDescConf = payRaw?.desconto || payRaw;
+      let naturezaDesconto = 'NENHUM';
+      if (finalDiscVal > 0) {
+        if (discountOriginModeRef.current === 'REGRA_ORIGEM') {
+          naturezaDesconto = 'REGRA_ORIGEM';
+        } else if (isManuallyEditedRef.current || discountOriginModeRef.current === 'MANUAL') {
+          naturezaDesconto = 'MANUAL';
+        } else if (promoDiscountAmount > 0 && paymentDiscountAmount > 0) {
+          naturezaDesconto = 'COMBINADO';
+        } else if (promoDiscountAmount > 0) {
+          naturezaDesconto = 'PROMOCAO_AUTOMATICA';
+        } else if (paymentDiscountAmount > 0) {
+          naturezaDesconto = 'FORMA_PAGAMENTO';
+        } else {
+          naturezaDesconto = 'MANUAL';
+        }
+      }
+
+      const auditoriaDesconto = {
+        valorTotalDesconto: finalDiscVal,
+        natureza: naturezaDesconto,
+        foiEditadoManualmente: Boolean(isManuallyEditedRef.current || discountOriginModeRef.current === 'MANUAL'),
+        valorCalculadoAutomatico: Number(totalAutoDiscount.toFixed(2)),
+        inputInformado: {
+          tipo: discountType,
+          valor: Number(discount) || 0
+        },
+        promocoesAplicadas: (promoCalculation.appliedPromotions || []).map((p) => ({
+          id: p.id,
+          nome: p.nome,
+          desconto: p.discount,
+          qtdItens: p.matchingQty
+        })),
+        descontoFormaPagamento: payDescConf?.ativo && payDescConf.valor > 0
+          ? {
+              forma: paymentMethod,
+              tipo: payDescConf.tipo,
+              valorConfigurado: payDescConf.valor,
+              descontoCalculado: paymentDiscountAmount
+            }
+          : null,
+        descontoRegraOrigem: discountOriginModeRef.current === 'REGRA_ORIGEM' && currentPriceRule?.descontoPadrao
+          ? {
+              regraId: currentPriceRule.id,
+              origemNome: currentPriceRule.origemNome || currentEvent.nome,
+              tipo: currentPriceRule.descontoPadrao.tipo,
+              valorConfigurado: currentPriceRule.descontoPadrao.valor
+            }
+          : null
+      };
+
       const salePayload = {
         eventoId: currentEvent.id,
         eventoNome: currentEvent.nome,
@@ -530,13 +616,17 @@ export default function PDVView({
         depositoNome: currentEventDeposit?.nome || defaultDeposit?.nome || null,
         regraPrecoId: currentPriceRule?.id || null,
         comissao: comissaoCalculada,
+        taxaPagamento: taxaCalculada,
+        taxaPagamentoConfig: taxaConf?.ativo && taxaConf.valor > 0 ? { tipo: taxaConf.tipo, valor: taxaConf.valor } : null,
+        valorLiquido: Number((totalFinal - taxaCalculada).toFixed(2)),
         itens: cart,
         subtotal: Number(subtotal.toFixed(2)),
-        desconto: Number(discountValue.toFixed(2)),
+        desconto: finalDiscVal,
+        auditoriaDesconto,
         valorTotal: Number(totalFinal.toFixed(2)),
         formaPagamento: paymentMethod,
         observacoes: notes || "",
-        criadoPor: user?.email || "vendedor"
+        criadoPor: user?.email || "sistema"
       };
 
       const docRef = await createSale(salePayload);
@@ -820,11 +910,36 @@ export default function PDVView({
               <Percent size={14} /> Desconto:
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {isManuallyEditedRef.current && totalAutoDiscount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    isManuallyEditedRef.current = false;
+                    discountOriginModeRef.current = 'AUTO';
+                    setDiscount(totalAutoDiscount);
+                    setDiscountType('val');
+                  }}
+                  title="Restaurar desconto automático calculado"
+                  style={{
+                    background: 'rgba(34, 197, 94, 0.12)',
+                    border: '1px solid rgba(34, 197, 94, 0.3)',
+                    color: '#16a34a',
+                    borderRadius: '4px',
+                    padding: '3px 6px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  ⚡ Auto (R$ {totalAutoDiscount.toFixed(2).replace('.', ',')})
+                </button>
+              )}
               {currentPriceRule?.descontoPadrao?.valor > 0 && discount === 0 && (
                 <button
                   type="button"
                   onClick={() => {
                     isManuallyEditedRef.current = true;
+                    discountOriginModeRef.current = 'REGRA_ORIGEM';
                     setDiscountType(currentPriceRule.descontoPadrao.tipo || 'pct');
                     setDiscount(currentPriceRule.descontoPadrao.valor);
                     toast.info("Desconto padrão da regra aplicado!");
@@ -845,7 +960,11 @@ export default function PDVView({
                 </button>
               )}
               <button
-                onClick={() => setDiscountType(discountType === 'val' ? 'pct' : 'val')}
+                onClick={() => {
+                  isManuallyEditedRef.current = true;
+                  discountOriginModeRef.current = 'MANUAL';
+                  setDiscountType(discountType === 'val' ? 'pct' : 'val');
+                }}
                 style={{
                   padding: '4px 8px',
                   borderRadius: 'var(--radius-sm)',
@@ -865,6 +984,7 @@ export default function PDVView({
                 value={discount || ''}
                 onChange={(e) => {
                   isManuallyEditedRef.current = true;
+                  discountOriginModeRef.current = 'MANUAL';
                   setDiscount(Math.max(0, Number(e.target.value)));
                 }}
                 style={{
@@ -892,6 +1012,13 @@ export default function PDVView({
               ].map((m) => {
                 const Icon = m.icon;
                 const isSelected = paymentMethod === m.id;
+                const payRaw = paymentDiscounts?.[m.id];
+                const payDesc = payRaw?.desconto || payRaw;
+                const hasDiscount = payDesc?.ativo && payDesc.valor > 0;
+                const discountLabel = hasDiscount
+                  ? (payDesc.tipo === 'pct' ? `-${payDesc.valor}%` : `-R$${payDesc.valor}`)
+                  : null;
+
                 return (
                   <button
                     key={m.id}
@@ -907,13 +1034,25 @@ export default function PDVView({
                       background: isSelected ? m.color : 'var(--bg-surface-elevated)',
                       color: isSelected ? '#fff' : 'var(--text-secondary)',
                       border: isSelected ? `1px solid ${m.color}` : '1px solid var(--border-strong)',
-                      gap: '4px',
+                      gap: '3px',
                       fontWeight: 600,
                       fontSize: '12px'
                     }}
                   >
                     <Icon size={16} />
                     <span>{m.label}</span>
+                    {discountLabel && (
+                      <span style={{
+                        fontSize: '9px',
+                        fontWeight: 700,
+                        background: isSelected ? 'rgba(255, 255, 255, 0.28)' : 'rgba(34, 197, 94, 0.15)',
+                        color: isSelected ? '#fff' : '#16a34a',
+                        padding: '1px 4px',
+                        borderRadius: '3px'
+                      }}>
+                        {discountLabel}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -935,8 +1074,24 @@ export default function PDVView({
               </div>
               {discountValue > 0 && (
                 <div className="cart-discount-summary-row" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: 'var(--danger)', marginTop: '3px' }}>
-                  <span>Desconto aplicado:</span>
+                  <span>Desconto:</span>
                   <span>- R$ {discountValue.toFixed(2).replace('.', ',')}</span>
+                </div>
+              )}
+              {promoCalculation.appliedPromotions.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '2px' }}>
+                  {promoCalculation.appliedPromotions.map((p, idx) => (
+                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#16a34a' }}>
+                      <span>{p.nome}:</span>
+                      <span>- R$ {p.discount.toFixed(2).replace('.', ',')}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {paymentDiscountAmount > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#16a34a', marginTop: '2px' }}>
+                  <span>{paymentMethod.toUpperCase()} ({paymentDiscounts[paymentMethod]?.tipo === 'pct' ? `${paymentDiscounts[paymentMethod].valor}%` : `R$ ${paymentDiscounts[paymentMethod]?.valor}`}):</span>
+                  <span>- R$ {paymentDiscountAmount.toFixed(2).replace('.', ',')}</span>
                 </div>
               )}
               <div className="cart-total-row" style={{

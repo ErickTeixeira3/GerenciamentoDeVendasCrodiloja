@@ -381,9 +381,6 @@ export default function RegraPrecoModal({
               <h2 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
                 {rule ? 'Editar Regra de Preço' : 'Nova Regra de Preço por Origem'}
               </h2>
-              <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
-                Configure comissão, descontos e preços personalizados para esta origem
-              </p>
             </div>
           </div>
 
@@ -586,9 +583,6 @@ export default function RegraPrecoModal({
                     <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <TrendingUp size={16} color="var(--primary)" /> Comissão Padrão das Vendas
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                      Percentual (%) ou valor fixo (R$) registrado como comissão por venda nesta origem
-                    </div>
                   </div>
 
                   <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
@@ -703,9 +697,6 @@ export default function RegraPrecoModal({
                     <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <Percent size={16} color="var(--primary)" /> Desconto Padrão no PDV
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                      Desconto sugerido ou pré-carregado no carrinho em todas as vendas desta origem
-                    </div>
                   </div>
 
                   <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
@@ -810,18 +801,6 @@ export default function RegraPrecoModal({
           {/* ABA 2: PREÇOS POR CATEGORIA */}
           {activeTab === 'categorias' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{
-                padding: '12px 16px',
-                borderRadius: 'var(--radius-md)',
-                background: 'rgba(217, 70, 239, 0.08)',
-                border: '1px solid rgba(217, 70, 239, 0.25)',
-                fontSize: '13px',
-                color: 'var(--text-secondary)',
-                lineHeight: '1.4'
-              }}>
-                <strong>Preço Padrão por Categoria:</strong> Define um valor de venda fixo para todos os produtos daquela categoria na origem. Deixe em branco caso queira manter os preços padrão individuais dos produtos.
-              </div>
-
               {sortedCategories.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
                   Nenhuma categoria cadastrada ainda no sistema.
@@ -913,18 +892,6 @@ export default function RegraPrecoModal({
           {/* ABA 3: PREÇOS POR COLEÇÃO */}
           {activeTab === 'colecoes' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{
-                padding: '12px 16px',
-                borderRadius: 'var(--radius-md)',
-                background: 'rgba(217, 70, 239, 0.08)',
-                border: '1px solid rgba(217, 70, 239, 0.25)',
-                fontSize: '13px',
-                color: 'var(--text-secondary)',
-                lineHeight: '1.4'
-              }}>
-                <strong>Preço Padrão por Coleção:</strong> Sobrescreve o preço de todos os produtos vinculados àquela coleção para esta origem (prioridade maior que preço por categoria).
-              </div>
-
               {sortedCollections.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
                   Nenhuma coleção cadastrada ainda no sistema.
@@ -1016,18 +983,6 @@ export default function RegraPrecoModal({
           {/* ABA 4: PREÇOS ESPECÍFICOS POR PRODUTO */}
           {activeTab === 'produtos' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{
-                padding: '12px 16px',
-                borderRadius: 'var(--radius-md)',
-                background: 'rgba(217, 70, 239, 0.08)',
-                border: '1px solid rgba(217, 70, 239, 0.25)',
-                fontSize: '13px',
-                color: 'var(--text-secondary)',
-                lineHeight: '1.4'
-              }}>
-                <strong>Preços Específicos por Produto:</strong> Tem prioridade máxima e substitui qualquer regra de categoria ou coleção para aquele produto específico.
-              </div>
-
               {/* Filtros e Busca */}
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                 <div style={{ position: 'relative', flex: 1, minWidth: '200px' }}>

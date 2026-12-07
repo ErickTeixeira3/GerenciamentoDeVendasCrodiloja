@@ -17,7 +17,9 @@ import {
   subscribeProducts, 
   subscribeSales,
   subscribeDeposits,
-  subscribePriceRules
+  subscribePriceRules,
+  subscribePromotions,
+  subscribePaymentDiscounts
 } from './services/firestoreService';
 
 export default function App() {
@@ -34,6 +36,8 @@ export default function App() {
   const [products, setProducts] = useState([]);
   const [sales, setSales] = useState([]);
   const [priceRules, setPriceRules] = useState([]);
+  const [promotions, setPromotions] = useState([]);
+  const [paymentDiscounts, setPaymentDiscounts] = useState({});
 
   // Origem selecionada
   const [currentEventId, setCurrentEventId] = useState(() => {
@@ -100,6 +104,8 @@ export default function App() {
     const unsubProd = subscribeProducts(setProducts);
     const unsubSales = subscribeSales(setSales);
     const unsubRules = subscribePriceRules(setPriceRules);
+    const unsubPromos = subscribePromotions(setPromotions);
+    const unsubPayDesc = subscribePaymentDiscounts(setPaymentDiscounts);
 
     return () => {
       unsubCat();
@@ -109,6 +115,8 @@ export default function App() {
       unsubProd();
       unsubSales();
       unsubRules();
+      unsubPromos();
+      unsubPayDesc();
     };
   }, [user]);
 
@@ -202,6 +210,8 @@ export default function App() {
             events={events}
             deposits={deposits}
             priceRules={priceRules}
+            promotions={promotions}
+            paymentDiscounts={paymentDiscounts}
             sales={sales}
             currentEvent={currentEvent}
             user={user}
@@ -220,6 +230,7 @@ export default function App() {
             products={products}
             categories={categories}
             collections={collections}
+            priceRules={priceRules}
           />
         )}
 
@@ -236,6 +247,8 @@ export default function App() {
         {activeTab === 'regras' && (
           <RegrasPrecoView
             priceRules={priceRules}
+            promotions={promotions}
+            paymentDiscounts={paymentDiscounts}
             events={events}
             categories={categories}
             collections={collections}

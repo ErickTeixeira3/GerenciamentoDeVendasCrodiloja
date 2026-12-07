@@ -47,7 +47,8 @@ export default function VendasList({
   currentEventId, 
   products = [], 
   categories = [], 
-  collections = [] 
+  collections = [],
+  priceRules = []
 }) {
   const [filterEventId, setFilterEventId] = useState(currentEventId || 'ALL');
   const [startDate, setStartDate] = useState(() => getDefaultDates().start);
@@ -138,6 +139,115 @@ export default function VendasList({
     return filteredSales.reduce((acc, s) => acc + (s.valorTotal || 0), 0);
   }, [filteredSales]);
 
+  // Mapa rápido de regras de preço por origem/evento
+  const priceRulesByEventId = useMemo(() => {
+    const map = new Map();
+    priceRules.forEach(r => {
+      const eId = r.origemId || r.eventoId;
+      if (eId && r.ativo !== false) {
+        map.set(eId, r);
+      }
+    });
+    return map;
+  }, [priceRules]);
+
+  // Função helper para verificar se um item possui alteração de preço proveniente de regra de preço da ORIGEM
+  const getItemOriginRulePriceDifference = (it, sale) => {
+    const prod = productsMap.get(it.produtoId);
+    const baseTablePrice = it.precoOriginal !== undefined && it.precoOriginal !== null && !isNaN(Number(it.precoOriginal))
+      ? Number(it.precoOriginal)
+      : (prod?.preco !== undefined ? Number(prod.preco) : Number(it.precoUnitario) || 0);
+
+    const unitPrice = Number(it.precoUnitario) || 0;
+    const qty = Number(it.quantidade) || 1;
+
+    // Se origemPreco gravada explicita que é de regra de origem
+    const explicitOriginRule = it.origemPreco && (
+      it.origemPreco === 'REGRA_ORIGEM_PRODUTO' ||
+      it.origemPreco === 'REGRA_ORIGEM_COLECAO' ||
+      it.origemPreco === 'REGRA_ORIGEM_CATEGORIA' ||
+      it.origemPreco.startsWith('REGRA_ORIGEM')
+    );
+
+    if (explicitOriginRule) {
+      if (baseTablePrice !== unitPrice) {
+        return {
+          hasOriginRuleDiff: true,
+          originalUnitPrice: baseTablePrice,
+          originalSubtotal: baseTablePrice * qty,
+          actualSubtotal: unitPrice * qty
+        };
+      }
+    }
+
+    // Se a venda tem regraPrecoId ou está associada a uma origem com regra ativa
+    const saleEventId = sale?.origemId || sale?.eventoId;
+    const rule = (sale?.regraPrecoId ? priceRules.find(r => r.id === sale.regraPrecoId) : null) || priceRulesByEventId.get(saleEventId);
+
+    if (rule && rule.ativo !== false && prod) {
+      // Verifica se o preço praticado veio de regra da categoria, coleção ou produto na regra de origem
+      const catId = prod.categoriaId || it.categoriaId;
+      const colId = prod.colecaoId || it.colecaoId;
+      const ruleProdPrice = rule.precosPorProduto?.[it.produtoId];
+      const ruleColPrice = colId ? rule.precosPorColecao?.[colId] : undefined;
+      const ruleCatPrice = catId ? rule.precosPorCategoria?.[catId] : undefined;
+
+      const hasRuleConfig = (ruleProdPrice !== undefined && Number(ruleProdPrice) >= 0) ||
+                            (ruleColPrice !== undefined && Number(ruleColPrice) >= 0) ||
+                            (ruleCatPrice !== undefined && Number(ruleCatPrice) >= 0);
+
+      if (hasRuleConfig && baseTablePrice !== unitPrice) {
+        return {
+          hasOriginRuleDiff: true,
+          originalUnitPrice: baseTablePrice,
+          originalSubtotal: baseTablePrice * qty,
+          actualSubtotal: unitPrice * qty
+        };
+      }
+    }
+
+    return {
+      hasOriginRuleDiff: false,
+      originalUnitPrice: unitPrice,
+      originalSubtotal: unitPrice * qty,
+      actualSubtotal: unitPrice * qty
+    };
+  };
+
+  // Função helper para calcular a diferença total de preço por regra da origem na venda
+  const getSaleOriginRuleDifference = (sale) => {
+    let originalItemsTotal = 0;
+    let actualItemsTotal = 0;
+    let hasAnyOriginRuleDiff = false;
+
+    (sale.itens || []).forEach((it) => {
+      const diff = getItemOriginRulePriceDifference(it, sale);
+      originalItemsTotal += diff.originalSubtotal;
+      actualItemsTotal += diff.actualSubtotal;
+      if (diff.hasOriginRuleDiff) {
+        hasAnyOriginRuleDiff = true;
+      }
+    });
+
+    // Se houve alteração de preço por regra de origem nos itens, o valor de venda sem a regra seria:
+    // valorTotal + (originalItemsTotal - actualItemsTotal)
+    const priceDiff = originalItemsTotal - actualItemsTotal;
+    const totalWithoutOriginRule = (sale.valorTotal || 0) + priceDiff;
+
+    return {
+      hasOriginRuleDiff: hasAnyOriginRuleDiff && totalWithoutOriginRule !== (sale.valorTotal || 0),
+      totalWithoutOriginRule: Math.max(0, totalWithoutOriginRule)
+    };
+  };
+
+  // Total de faturamento original (caso não existissem regras de preço da ORIGEM ativas)
+  const totalOriginalRevenue = useMemo(() => {
+    return filteredSales.reduce((acc, sale) => {
+      const originRuleDiff = getSaleOriginRuleDifference(sale);
+      return acc + (originRuleDiff.hasOriginRuleDiff ? originRuleDiff.totalWithoutOriginRule : (sale.valorTotal || 0));
+    }, 0);
+  }, [filteredSales, productsMap, priceRules, priceRulesByEventId]);
+
   // Ticket Médio
   const averageTicket = useMemo(() => {
     if (filteredSales.length === 0) return 0;
@@ -156,7 +266,8 @@ export default function VendasList({
       const saleCost = (s.itens || []).reduce((sum, item) => {
         return sum + ((item.precoCusto || 0) * (item.quantidade || 0));
       }, 0);
-      return acc + ((s.valorTotal || 0) - saleCost);
+      const taxa = Number(s.taxaPagamento || 0);
+      return acc + ((s.valorTotal || 0) - saleCost - taxa);
     }, 0);
   }, [filteredSales]);
 
@@ -218,9 +329,6 @@ export default function VendasList({
           <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
             Histórico de Vendas
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '13px', marginTop: '2px', margin: 0 }}>
-            Gerencie pedidos, lucros e acompanhe métricas de faturamento e ticket médio
-          </p>
         </div>
 
         {(filterEventId !== 'ALL' || selectedCategoryFilters.length > 0 || selectedCollectionFilters.length > 0) && (
@@ -382,8 +490,13 @@ export default function VendasList({
           <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '4px' }}>
             FATURAMENTO TOTAL
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--primary)' }}>
-            R$ {totalRevenue.toFixed(2).replace('.', ',')}
+          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--primary)', display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
+            <span>R$ {totalRevenue.toFixed(2).replace('.', ',')}</span>
+            {totalOriginalRevenue > totalRevenue && (
+              <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-muted)' }}>
+                ({totalOriginalRevenue.toFixed(2).replace('.', ',')})
+              </span>
+            )}
           </div>
         </div>
 
@@ -519,15 +632,41 @@ export default function VendasList({
                   <span className="badge badge-primary">
                     {sale.formaPagamento?.toUpperCase() || 'PAGAMENTO'}
                   </span>
+                  {Number(sale.taxaPagamento || 0) > 0 && (
+                    <span className="badge" style={{ fontSize: '11px', color: '#d97706', background: 'rgba(217, 119, 6, 0.12)' }}>
+                      Taxa: R$ {Number(sale.taxaPagamento).toFixed(2).replace('.', ',')}
+                    </span>
+                  )}
                   <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                     • {sale.origemNome || sale.eventoNome || 'Origem'}
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--primary)', marginRight: '4px' }}>
-                    R$ {(sale.valorTotal || 0).toFixed(2).replace('.', ',')}
-                  </span>
+                  {(() => {
+                    const originRuleDiff = getSaleOriginRuleDifference(sale);
+                    const hasOriginRuleDiff = originRuleDiff.hasOriginRuleDiff;
+                    const saleWithoutRule = originRuleDiff.totalWithoutOriginRule;
+
+                    return (
+                      <>
+                        {hasOriginRuleDiff && (
+                          <span style={{
+                            textDecoration: 'line-through',
+                            color: 'var(--text-muted)',
+                            fontSize: '14px',
+                            fontWeight: 600,
+                            marginRight: '2px'
+                          }}>
+                            R$ {saleWithoutRule.toFixed(2).replace('.', ',')}
+                          </span>
+                        )}
+                        <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--primary)', marginRight: '4px' }}>
+                          R$ {(sale.valorTotal || 0).toFixed(2).replace('.', ',')}
+                        </span>
+                      </>
+                    );
+                  })()}
 
                   <button
                     onClick={() => setEditingSale(sale)}
@@ -589,6 +728,8 @@ export default function VendasList({
                   const colId = prod?.colecaoId || it.colecaoId;
                   const catName = sortedCategories.find(c => c.id === catId)?.nome;
                   const colName = sortedCollections.find(c => c.id === colId)?.nome;
+                  const itemDiff = getItemOriginRulePriceDifference(it, sale);
+                  const hasOriginRuleDiff = itemDiff.hasOriginRuleDiff;
 
                   return (
                     <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -607,9 +748,21 @@ export default function VendasList({
                           </span>
                         )}
                       </div>
-                      <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
-                        R$ {(it.subtotal || 0).toFixed(2).replace('.', ',')}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {hasOriginRuleDiff && (
+                          <span style={{
+                            textDecoration: 'line-through',
+                            color: 'var(--text-muted)',
+                            fontSize: '12px',
+                            fontWeight: 600
+                          }}>
+                            R$ {itemDiff.originalSubtotal.toFixed(2).replace('.', ',')}
+                          </span>
+                        )}
+                        <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                          R$ {(it.subtotal || 0).toFixed(2).replace('.', ',')}
+                        </span>
+                      </div>
                     </div>
                   );
                 })}
@@ -625,6 +778,21 @@ export default function VendasList({
                   }}>
                     <span>Desconto</span>
                     <span>- R$ {sale.desconto.toFixed(2).replace('.', ',')}</span>
+                  </div>
+                )}
+
+                {Number(sale.taxaPagamento || 0) > 0 && (
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    color: 'var(--warning)',
+                    marginTop: '4px',
+                    borderTop: '1px dashed var(--border-subtle)',
+                    paddingTop: '4px',
+                    fontSize: '12px'
+                  }}>
+                    <span>Taxa ({sale.formaPagamento?.toUpperCase()})</span>
+                    <span>- R$ {Number(sale.taxaPagamento).toFixed(2).replace('.', ',')}</span>
                   </div>
                 )}
               </div>

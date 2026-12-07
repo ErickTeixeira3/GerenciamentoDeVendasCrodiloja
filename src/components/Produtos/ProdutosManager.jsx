@@ -459,7 +459,7 @@ export default function ProdutosManager({
       };
 
       if (editingProduct) {
-        await updateProduct(editingProduct.id, payload);
+        await updateProduct(editingProduct.id, payload, editingProduct);
         toast.success(`Produto "${nome.trim()}" atualizado com sucesso!`);
       } else {
         await addProduct(payload);

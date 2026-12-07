@@ -40,8 +40,13 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
         nome: it.nome || 'Produto',
         quantidade: Number(it.quantidade || 1),
         precoUnitario: Number(it.precoUnitario !== undefined ? it.precoUnitario : (it.subtotal && it.quantidade ? it.subtotal / it.quantidade : 0)),
+        precoOriginal: it.precoOriginal !== undefined ? Number(it.precoOriginal) : Number(it.precoUnitario || 0),
+        origemPreco: it.origemPreco || 'TABELA_PADRAO',
+        regraPrecoId: it.regraPrecoId || null,
+        regraPrecoNome: it.regraPrecoNome || null,
         precoCusto: Number(it.precoCusto || 0),
         categoriaId: it.categoriaId || '',
+        colecaoId: it.colecaoId || '',
         subtotal: Number(it.subtotal || 0)
       })));
       setIsAddingProduct(false);
@@ -151,6 +156,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
       const copy = [...prev];
       const item = { ...copy[index] };
       item.precoUnitario = price;
+      item.origemPreco = 'EDICAO_MANUAL';
       item.subtotal = Math.round(item.quantidade * price * 100) / 100;
       copy[index] = item;
       return copy;
@@ -215,14 +221,31 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
       setIsSubmitting(true);
 
       const selectedEvent = events.find((ev) => ev.id === eventoId);
+      const novoDesconto = Math.round(Number(desconto || 0) * 100) / 100;
+      const descontoMudou = novoDesconto !== Math.round(Number(sale.desconto || 0) * 100) / 100;
+
+      const auditoriaDesconto = descontoMudou
+        ? {
+            ...(sale.auditoriaDesconto || {}),
+            valorTotalDesconto: novoDesconto,
+            natureza: novoDesconto > 0 ? 'MANUAL' : 'NENHUM',
+            foiEditadoManualmente: true,
+            inputInformado: { tipo: 'val', valor: novoDesconto }
+          }
+        : (sale.auditoriaDesconto || null);
+
       const updatedData = {
         eventoId: eventoId,
         eventoNome: selectedEvent?.nome || sale.origemNome || sale.eventoNome || 'Origem',
         origemId: eventoId,
         origemNome: selectedEvent?.nome || sale.origemNome || sale.eventoNome || 'Origem',
         formaPagamento: formaPagamento,
+        taxaPagamento: sale.taxaPagamento || 0,
+        taxaPagamentoConfig: sale.taxaPagamentoConfig || null,
+        valorLiquido: sale.valorLiquido !== undefined ? Math.round((valorTotal - (sale.taxaPagamento || 0)) * 100) / 100 : Math.round(valorTotal * 100) / 100,
         observacoes: observacoes.trim(),
-        desconto: Math.round(Number(desconto || 0) * 100) / 100,
+        desconto: novoDesconto,
+        auditoriaDesconto,
         subtotal: Math.round(subtotal * 100) / 100,
         valorTotal: Math.round(valorTotal * 100) / 100,
         itens: itens.map((it) => ({
@@ -230,9 +253,14 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
           nome: it.nome,
           quantidade: Number(it.quantidade),
           precoUnitario: Math.round(Number(it.precoUnitario) * 100) / 100,
+          precoOriginal: it.precoOriginal !== undefined ? Math.round(Number(it.precoOriginal) * 100) / 100 : Math.round(Number(it.precoUnitario) * 100) / 100,
+          origemPreco: it.origemPreco || 'TABELA_PADRAO',
+          regraPrecoId: it.regraPrecoId || null,
+          regraPrecoNome: it.regraPrecoNome || null,
           precoCusto: Math.round(Number(it.precoCusto || 0) * 100) / 100,
           subtotal: Math.round(Number(it.quantidade) * Number(it.precoUnitario) * 100) / 100,
-          categoriaId: it.categoriaId || ''
+          categoriaId: it.categoriaId || '',
+          colecaoId: it.colecaoId || ''
         }))
       };
 
@@ -302,9 +330,6 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
               <h2 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
                 Editar Venda
               </h2>
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Ajuste itens, quantidades, valores e formas de pagamento
-              </span>
             </div>
           </div>
 
