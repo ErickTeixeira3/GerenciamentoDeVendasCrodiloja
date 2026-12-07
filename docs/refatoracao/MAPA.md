@@ -1,0 +1,291 @@
+# Mapa de rastreabilidade (código antigo → nova estrutura)
+
+**Para que serve:** saber, para cada trecho do código antigo, para onde ele foi, em que tarefa e em qual registro. Com isso dá para responder:
+- "Onde foi parar aquela função?"
+- "Este bug existia antes?"
+- "Qual commit mexeu nisso?"
+
+**Como ler**
+- **Origem:** `arquivo:linhas` no commit **`e08771e`**, o baseline em produção. Para ver o código original, use `git show e08771e:<arquivo>`.
+  - As faixas vão do início de uma função até a linha anterior à próxima. Podem incluir o comentário de cabeçalho da função seguinte.
+- **Destino:** caminho planejado na arquitetura-alvo ([02-plano.md](02-plano.md) §4.2). Ele pode ser ajustado durante a execução; o ajuste fica registrado.
+- **Status:**
+  - `planejado`
+  - `em andamento`
+  - `migrado (R-nnnn)`: o código novo está em uso
+  - `removido (R-nnnn)`: o trecho antigo foi apagado
+  - `descartado (R-nnnn)`: código morto ou comportamento substituído por decisão
+
+**Como manter:** a tarefa que move um trecho atualiza a linha correspondente (destino real, status e registro) **no mesmo commit**. Um trecho dividido em vários destinos ganha uma linha por destino.
+
+---
+
+## Serviços
+
+### `src/services/firebase.js` (22 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 1-22 | Configuração escrita no código, `getFirestore` sem cache, `getStorage` sem uso, `getAuth` | `src/data/firebase/client.ts` + `.env.*` + `src/shared/config/env.ts` | F0-T04, F3-T01 | planejado |
+
+### `src/services/firestoreService.js` (1376 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 19-27 | `getAuditActor` | `data/audit/ator.ts` (uid do Auth) | F3-T03 | planejado |
+| 28-42 | `buildLogEntry` (`historicoLogs` com relógio do cliente) | `data/audit/auditWriter.ts`, que grava em `Auditoria` com `request.time` | F3-T03, M013 | planejado |
+| 43-51 | `attachDeletedMetadata` | `data/repositories/base.ts` (exclusão lógica) | F3-T03 | planejado |
+| 52-67 | `restoreDeletedDocument` (sem uso na interface) | `data/repositories/base.ts` (`restaurar`, só para admin) | F3-T03 | planejado |
+| 68-134 | Categorias: subscribe, add, update, delete | `data/repositories/categoriasRepository.ts` + `data/mappers/categoria.ts` | F3-T02, F3-T03, M003 | planejado |
+| 135-204 | Coleções: CRUD e 3 aliases (`addColecao`…) | `data/repositories/colecoesRepository.ts` (aliases removidos) | F3-T03, F0-T13 | planejado |
+| 207-295 | Eventos/Origens: CRUD, `setEventDeposit` e 5 aliases | `data/repositories/origensRepository.ts` | F3-T03, M004 | planejado |
+| 298-389 | Depósitos: subscribe (padrão primeiro), add, update, delete | `data/repositories/depositosRepository.ts` + casos de uso `definirDepositoPadrao` e `excluirDeposito` | F3-T03, F3-T04, F7-T07 | planejado |
+| 390-424 | `subscribeProducts` (normalização de `Nome`, `colecao` e fallbacks de foto) | `data/mappers/produto.ts` + `produtosRepository.ts` | F3-T02 | planejado |
+| 425-467 | `addProduct` | `data/use-cases/salvarProduto.ts` | F3-T04 | planejado |
+| 468-544 | `updateProduct` (grava estoque absoluto, **A4**; diff para o log) | `salvarProduto.ts` (sem estoque) + `Produtos/{id}/Versoes` | F3-T04, F7-T03, F7-T08 | planejado |
+| 545-560 | `toggleProductActive` | `produtosRepository.definirAtivo` | F3-T03 | planejado |
+| 561-590 | `updateProductStock` (`increment(n − atual)` com valor obsoleto, **M3**) | `data/use-cases/estoque/definirEstoque.ts` (transação + movimento DEFINICAO) | F3-T04, F7-T07 | planejado |
+| 591-645 | `adjustProductStock` (fallback com base legada, **A1**) | `data/use-cases/estoque/ajustarEstoque.ts` (incremento + movimento AJUSTE) | F3-T04, M008 | planejado |
+| 646-677 | `replenishStockBatch` (estoura acima de 500) | `data/use-cases/estoque/reporEstoque.ts` (lotes ≤ 400 + movimentos REPOSICAO) | F3-T04 | planejado |
+| 678-694 | `deleteProduct` | `produtosRepository.excluir` (lógica) | F3-T03 | planejado |
+| 695-715 | `subscribeSales` (todas as vendas; fallback vaza listener, **M8**) | `data/repositories/vendasRepository.ts` (por período, paginado e incremental) | F3-T03, F9-T02 | planejado |
+| 716-789 | `createSale` (`getDoc` por item, base legada **A1**, sem offline **A6**) | `data/use-cases/vendas/registrarVenda.ts` | F3-T04, F7-T02 | planejado |
+| 790-889 | `updateSale` (sem recálculo **A9**; aceita venda cancelada **M2**) | `data/use-cases/vendas/editarVenda.ts` + `domain/vendas/planejarEdicao.ts` | F3-T04, F7-T04 | planejado |
+| 890-962 | `deleteSale` (estorno não idempotente, **M1**) | `data/use-cases/vendas/cancelarVenda.ts` + `domain/vendas/planejarCancelamento.ts` | F1-T06, F3-T04, F7-T05 | planejado |
+| 963-995 | `getProductStock` (ignora o estoque implícito do padrão, **A2**) | `domain/estoque/consultarEstoque.ts` (v1 caracterizado, depois v2) | F2-T07, M008 | planejado |
+| 996-1083 | Regras de preço: subscribe, add, update, toggle, delete | `data/repositories/regrasPrecoRepository.ts` (id = `origemId`, `Versoes`) | F3-T03, M009, F7-T03 | planejado |
+| 1084-1162 | `getEffectiveProductPriceDetails` e `getEffectiveProductPrice` | `domain/precificacao/resolverPrecoUnitario.ts` | F2-T03 | planejado |
+| 1163-1258 | Promoções: subscribe (ativas primeiro), add, update, toggle, delete | `data/repositories/promocoesRepository.ts` (`Versoes`) | F3-T03, M010, F7-T03 | planejado |
+| 1259-1292 | Formas de pagamento: subscribe e save (`merge:true` mistura o formato antigo e o novo) | `data/repositories/configuracoesRepository.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F3-T03, M011 | planejado |
+| 1293-1375 | `calculateCartPromotions` | `domain/promocoes/` (estratégias + registro) e `domain/checkout/` | F2-T04, F7-T01 | planejado |
+| 1376 | Re-export de `storageService` | Removido (importar de `shared/lib/imagem`) | F3-T03 | planejado |
+
+### `src/services/storageService.js` (88 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 6-75 | `convertImageToWebP` | `shared/lib/imagem/converterParaWebP.ts` (+ geração de miniatura) | F2-T02, M007 | planejado |
+| 76-88 | `uploadProductImage` (devolve o dataURL) e `deleteProductImage` (vazia) | `data/imagens/ImageStore.ts` (adapter Firestore; Storage no futuro, D-21) | F3-T03 | planejado |
+
+---
+
+## Shell
+
+### `src/main.jsx` (10 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 1-10 | `createRoot` + `StrictMode` + `index.css` | `src/app/main.tsx` | F4-T02 | planejado |
+
+### `src/App.jsx` (281 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 25-54 | 16 `useState` globais (dados das 9 coleções, sessão, tema, header) | `src/state/*` (stores Zustand) | F4-T01 | planejado |
+| 55-82 | Tema: aplica `data-theme`, salva em `localStorage` e alterna | `app/providers/ThemeProvider.tsx` | F4-T03 | planejado |
+| 83-91 | `onAuthStateChanged` direto | `app/providers/AuthProvider.tsx` + `data/auth/authService.ts` | F3-T05, F4-T03 | planejado |
+| 92-123 | 9 listeners sem filtro; **A5** em 97-102 (closure de `currentEventId`) | `state/sync` (inicialização única) + `state/sessao` (origem validada) | F1-T03, F4-T01 | planejado |
+| 124-172 | Detecção de celular deitado e header oculto | `shared/hooks/useMediaQuery.ts` + CSS do layout | F4-T05, F5-T03 | planejado |
+| 173-179 | `handleTabChange` | `app/router.tsx` (rotas) | F4-T02 | planejado |
+| 180-281 | Render com abas `&&`, que desmontam a view (**M7**) | `app/router.tsx` + `app/layout/AppShell.tsx` | F4-T02 | planejado |
+
+### `src/components/Navbar.jsx` (295 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 17-34 | Props e `sortedEvents` | `app/layout/Navbar.tsx` + `app/layout/OrigemSelector.tsx` | F4-T05 | planejado |
+| 35-47 | `handleLogout` (`signOut` direto) | `AuthProvider.sair()` + `ConfirmProvider` | F3-T05, F4-T05 | planejado |
+| 48-295 | Render (estilos inline, abas, botão de origem) | `Navbar.tsx` + `Navbar.module.css` | F5-T01, F5-T02 | planejado |
+
+### `src/components/Auth/LoginScreen.jsx` (230 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 6-43 | Estado e `handleLogin` (mapa de erros SHELL-24) | `features/auth/LoginPage.tsx` + `data/firebase/errors.ts` | F3-T05, F4-T05 | planejado |
+| 44-230 | Render | `LoginPage.tsx` + `LoginPage.module.css` | F5-T02 | planejado |
+
+---
+
+## Componentes comuns
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| `Common/ConfirmModal.jsx` 4-24 | Singleton `confirmDialog` (segunda chamada deixa a primeira pendente, **M20**) | `app/providers/ConfirmProvider.tsx` (fila) + hook `useConfirm` | F4-T03 | planejado |
+| `Common/ConfirmModal.jsx` 25-180 | UI do diálogo | `shared/ui/ConfirmDialog.tsx` sobre `shared/ui/Modal.tsx` | F5-T02 | planejado |
+| `Common/ToastContainer.jsx` 5-24 | Singleton com Set de listeners | `app/providers/ToastProvider.tsx` + hook `useToast` | F4-T03 | planejado |
+| `Common/ToastContainer.jsx` 25-140 | UI do toast | `shared/ui/Toast.tsx` | F5-T02 | planejado |
+| `Common/MultiSelectDropdown.jsx` 4-325 | Multisseleção com busca | `shared/ui/MultiSelect.tsx` (combobox/listbox acessível) | F5-T02 | planejado |
+
+## Origens (`src/components/Eventos/EventosModal.jsx`, 351 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 7-28 | Props e `sortedEvents` | `features/origens/OrigensModal.tsx` + seletor da store | F5-T07 | planejado |
+| 29-46 | `handleCreate` (seleciona a origem criada) | Caso de uso `criarOrigem` + `OrigensModal` | F5-T07 | planejado |
+| 47-89 | Renomear e excluir | `OrigemLinha.tsx` + `origensRepository` | F5-T07 | planejado |
+| 90-351 | Render (sempre montado; rascunho persiste, ORIG-06) | `OrigensModal.tsx` sob demanda + rascunho na store | F5-T07 | planejado |
+
+---
+
+## PDV (`src/components/PDV/PDVView.jsx`, 2107 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 34-40 | `getSaleDateObj` (duplicado em VendasList) | `shared/lib/dates.ts` | F2-T02 | planejado |
+| 65-87 | Depósito da origem, depósito padrão e regra ativa (a primeira, **M4**) | `domain/precificacao/resolverRegraAtiva.ts` + `domain/estoque/resolverDepositoDaVenda.ts` | F2-T03, F2-T07 | planejado |
+| 88-100 | 3 refs da máquina de estado do desconto | `features/pdv/hooks/useAjustes.ts` (reducer) | F5-T03, F7-T02 | planejado |
+| 101-112 | ESC do lightbox (listener na `window`) | `shared/ui/Lightbox.tsx` + `useEscapeKey` | F5-T02 | planejado |
+| 113-227 | Celular deitado e esconde/mostra header por scroll, toque e roda | `features/pdv/hooks/useAutoOcultarCabecalho.ts` | F5-T03 | planejado |
+| 228-244 | `categoryMap` (sem uso) e `productCategoryMap` | Seletores da store (`categoryMap` descartado) | F0-T13, F4-T01 | planejado |
+| 245-257 | `promoCalculation` | `domain/checkout` via `features/pdv/hooks/useCheckout.ts` | F2-T06 | planejado |
+| 258-273 | Desconto da forma de pagamento (3 normalizações) | `domain/pagamentos` | F2-T05 | planejado |
+| 274-309 | Desconto automático + 2 efeitos de sincronização (**M6**) | `useCheckout` + reducer (`checkout@2` na F7) | F2-T06, F7-T01, F7-T02 | planejado |
+| 310-320 | `handleToggleCategory` | `features/pdv/catalogo/FiltroCategorias.tsx` | F5-T03 | planejado |
+| 321-414 | Produtos ativos, vendas por categoria (6 meses), ordenação e agrupamento | `domain/catalogo` + `features/pdv/hooks/useCatalogoPdv.ts`; ranking por agregação na F9-T03 | F2-T08, F5-T03, F9-T03 | planejado |
+| 415-508 | `addToCart`, recálculo, `updateQuantity`, `removeFromCart` (sem uso), `clearCart` | `state/carrinho.ts` (reducer persistido, D-24) | F4-T01, F5-T03 | planejado |
+| 509-524 | `subtotal` e `discountValue` | `domain/checkout` | F2-T06 | planejado |
+| 525-652 | `handleFinalizeSale` (comissão, taxa, natureza, payload, `clearCart` depois do `await` **M10**) | `useCheckout` + `data/use-cases/vendas/registrarVenda.ts` | F2-T06, F3-T04, F5-T03 | planejado |
+| 653-689 | `handleSeedDemoData` (**M21**) | `scripts/seed/` (só fora de produção, D-23) | F1-T02 | planejado |
+| 690-1149 | `renderCartContent` (459 linhas, renderizado 2×) | `features/pdv/carrinho/`: `CarrinhoCabecalho`, `ListaItens`, `CampoDesconto`, `LinhasAjuste`, `SeletorPagamento`, `ResumoFinanceiro`, `BotaoFinalizar` | F5-T03, F7-T02 | planejado |
+| 1150-1320 | Layout, busca e chips de categoria | `features/pdv/PdvPage.tsx`, `BarraBusca.tsx`, `FiltroCategorias.tsx` | F5-T03 | planejado |
+| 1321-1673 | Grade e card do produto | `features/pdv/catalogo/GradeProdutos.tsx`, `CardProduto.tsx` | F5-T03 | planejado |
+| 1674-1789 | Painel direito, barra inferior e bottom sheet | `PainelCarrinho.tsx`, `BarraCheckoutMovel.tsx`, `shared/ui/BottomSheet.tsx` | F5-T03 | planejado |
+| 1790-1875 | Modal de venda registrada | `features/pdv/checkout/VendaRegistradaModal.tsx` | F5-T03 | planejado |
+| 1876-1979 | Lightbox (1ª cópia) | `shared/ui/Lightbox.tsx` (única) | F5-T02 | planejado |
+| 1980-2107 | `<style>` injetado com 52 `!important` | `PdvPage.module.css` + `shared/config/breakpoints.ts` | F5-T01, F5-T03 | planejado |
+
+## Vendas
+
+### `src/components/Vendas/VendasList.jsx` (816 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 19-43 | `formatDateToISO`, `getDefaultDates`, `getSaleDateObj` (duplicado) | `shared/lib/dates.ts` | F2-T02 | planejado |
+| 61-91 | Listas ordenadas, opções dos filtros e `productsMap` | Seletores da store | F4-T01 | planejado |
+| 92-137 | `filteredSales` (usa a categoria **atual** do produto, **M11**) | `domain/vendas/filtrarVendas.ts` (só snapshot, D-13) | F2-T08, F7-T06 | planejado |
+| 138-154 | `totalRevenue` e `priceRulesByEventId` (a última regra, **M4**) | `domain/vendas/kpis.ts` | F7-T06 | planejado |
+| 155-243 | Diferença de preço pela regra (item e venda) | `domain/vendas/diferencaRegra.ts` (preço de tabela gravado) | F7-T06 | planejado |
+| 244-273 | KPIs: faturamento original, ticket, itens e lucro (3 fórmulas) | `domain/vendas/kpis.ts` + `domain/checkout/lucro.ts` (Q-02) | F7-T06 | planejado |
+| 274-293 | `handleDelete` (sem trava, **M1**) | Caso de uso `cancelarVenda` + `useAsyncAction` | F1-T06, F7-T05 | planejado |
+| 294-309 | `formatDateTime` | `shared/lib/dates.ts` | F2-T02 | planejado |
+| 310-816 | Render: filtros, KPIs, lista e card | `features/vendas/`: `VendasPage`, `VendasFiltros`, `VendasKpis`, `VendaCard` | F5-T04 | planejado |
+
+### `src/components/Vendas/EditSaleModal.jsx` (970 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 18-57 | Carga e normalização da venda (props copiadas em efeito; primeiro frame vazio) | `features/vendas/editar/useEditarVenda.ts` (reducer iniciado uma vez) | F5-T04 | planejado |
+| 58-73 | Origens ordenadas e produtos disponíveis (inclui inativos, **M19**) | Seletores + busca sem acento + inativo sinalizado | F5-T04, F7-T04 | planejado |
+| 74-139 | Subtotal, total, custo, lucro e prévia de estoque | `domain/checkout` + `domain/estoque/planejarMovimentos.ts` | F7-T04 | planejado |
+| 140-206 | Handlers de itens (quantidade, preço, remover, adicionar com preço de tabela) | Reducer de `useEditarVenda` (item novo com preço da época, D-14) | F5-T04, F7-T04 | planejado |
+| 207-284 | `handleSubmit` (copia a taxa antiga, **A9**) | Caso de uso `editarVenda` | F7-T04 | planejado |
+| 285-970 | Render (`<form onSubmit>`: Enter salva, **A8**) | `features/vendas/editar/EditarVendaModal.tsx` + subcomponentes | F1-T04, F5-T04 | planejado |
+
+---
+
+## Produtos
+
+### `src/components/Produtos/ProdutosManager.jsx` (3875 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 48-77 | Helpers de moeda (duplicados em RegraPrecoModal) | `shared/lib/money.ts` + `shared/ui/CurrencyInput.tsx` | F2-T01, F5-T02 | planejado |
+| 78-191 | `groupProducts` (grupos "Sem Categoria" com ids órfãos) | `domain/catalogo/agrupar.ts` | F2-T08, F7-T09 | planejado |
+| 192-277 | 46 `useState` + efeitos (depósito salvo inválido **M15**, edição inline **M16**) | Stores + hooks por aba | F4-T01, F5-T05 | planejado |
+| 278-309 | Depósito padrão, depósito selecionado e valor em estoque | `domain/estoque` + seletores | F2-T07, F4-T01 | planejado |
+| 310-369 | Listas ordenadas, opções, filtro de produtos (**M13**) e agrupamento | `domain/catalogo/filtrar.ts` + `features/catalogo/hooks/useFiltrosProdutos.ts` | F2-T08, F5-T05 | planejado |
+| 370-476 | Modal de produto: abrir, editar, foto, salvar (estoque absoluto **A4**; 1ª categoria **M13**) | `features/catalogo/produtos/ProdutoFormModal.tsx` + caso de uso `salvarProduto` | F5-T05, F7-T08, F7-T09 | planejado |
+| 477-506 | Excluir e ativar/desativar produto | Ações do `ProdutoCard.tsx` | F5-T05 | planejado |
+| 507-536 | Definir estoque e ±1 (sem trava, **M3**) | `features/catalogo/estoque/` + casos de uso de estoque | F5-T05, F7-T07 | planejado |
+| 537-627 | Reposição em lote (abrir, quantidades, ±, confirmar) | `features/catalogo/estoque/ReposicaoLoteModal.tsx` + `reporEstoque` | F5-T05 | planejado |
+| 628-724 | Categorias e coleções (handlers espelhados) | `features/catalogo/taxonomia/` (componente genérico) | F5-T05 | planejado |
+| 725-800 | 3 pipelines de filtro e agrupamento (estoque e reposição) | `useFiltrosProdutos` (pipeline único) | F5-T05 | planejado |
+| 941-1521 | Seção: lista de produtos | `features/catalogo/produtos/ProdutosPage.tsx` + `ProdutoCard.tsx` | F5-T05 | planejado |
+| 1522-2438 | Seção: estoque (**M9** em 2322-2323) | `features/catalogo/estoque/EstoquePage.tsx` + `EstoqueKpis`, `EstoqueFiltros`, `EstoqueLinha` | F1-T05, F5-T05 | planejado |
+| 2439-2655 | Seção: categorias | `features/catalogo/taxonomia/TaxonomiaPage.tsx` (tipo `categoria`) | F5-T05 | planejado |
+| 2656-2887 | Seção: coleções | `TaxonomiaPage.tsx` (tipo `colecao`) | F5-T05 | planejado |
+| 2888-3247 | Modal de criação e edição de produto | `ProdutoFormModal.tsx` | F5-T05 | planejado |
+| 3248-3760 | Modal de reposição em lote | `ReposicaoLoteModal.tsx` | F5-T05 | planejado |
+| 3761-3769 | Montagem do DepositosModal | Modal sob demanda a partir de `EstoquePage` | F5-T05 | planejado |
+| 3770-3875 | Lightbox (2ª cópia) | `shared/ui/Lightbox.tsx` | F5-T02 | planejado |
+
+### `src/components/Produtos/DepositosModal.jsx` (787 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 27-62 | Props, depósitos ordenados e padrão (pode haver 2 padrões, **M14**) | Seletores + `Configuracoes/geral.depositoPadraoId` | F4-T01, M001 | planejado |
+| 63-108 | Criar depósito e criar o principal automático | Caso de uso `criarDeposito` + `features/catalogo/depositos/DepositoForm.tsx` | F5-T05, F7-T07 | planejado |
+| 109-136 | Renomear nome e descrição | `DepositoLinha.tsx` | F5-T05 | planejado |
+| 137-151 | `handleSetDefault` (N updates não atômicos, **A3**) | Caso de uso `definirDepositoPadrao` (um campo) | F7-T07 | planejado |
+| 152-182 | `handleDeleteDeposit` (desvincula origens; não trata o estoque, **A3**) | Caso de uso `excluirDeposito` (exige saldo zero ou transferência) | F7-T07 | planejado |
+| 183-196 | Vínculo origem → depósito | `features/catalogo/depositos/VinculoOrigens.tsx` | F5-T05 | planejado |
+| 197-787 | Render | `features/catalogo/depositos/DepositosModal.tsx` (dividido) | F5-T05 | planejado |
+
+---
+
+## Regras de preço
+
+### `src/components/RegrasPreco/RegrasPrecoView.jsx` (1301 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 54-109 | Mapas, regras ordenadas, origens configuradas e KPIs | Seletores + `domain/precificacao` | F4-T01, F5-T06 | planejado |
+| 110-169 | Handlers das regras de origem (criar, editar, pausar, excluir, usar no PDV) | `features/precos/origens/RegrasOrigemTab.tsx` | F5-T06 | planejado |
+| 170-211 | Handlers das promoções | `features/precos/promocoes/PromocoesTab.tsx` | F5-T06 | planejado |
+| 212-298 | `handleSeedDefaultPromotions` (heurísticas de categoria) | `scripts/seed/` (só fora de produção, D-23) | F1-T02 | planejado |
+| 299-305 | Auto-seed em `useEffect` (**A7**) | **Descartado** | F1-T02 | planejado |
+| 306-486 | Cabeçalho e abas | `features/precos/PrecosPage.tsx` (sub-rotas) | F4-T02, F5-T06 | planejado |
+| 487-923 | Aba de origens: KPIs e cards | `RegrasOrigemTab.tsx` + `RegraCard.tsx` | F5-T06 | planejado |
+| 924-1266 | Aba de promoções: KPIs e cards (texto em 1212-1225 desalinhado do motor) | `PromocoesTab.tsx` + `PromocaoCard.tsx`; texto via `domain/promocoes/descrever.ts` | F2-T04, F5-T06 | planejado |
+| 1267-1301 | Aba de pagamentos e montagem dos modais | `features/precos/pagamentos/PagamentosTab.tsx` | F5-T06 | planejado |
+
+### `src/components/RegrasPreco/RegraPrecoModal.jsx` (1273 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 23-50 | Helpers de moeda (duplicados) | `shared/lib/money.ts` | F2-T01 | planejado |
+| 52-181 | Estado + efeito de inicialização (reinicia a cada snapshot, **M12**) | `features/precos/origens/useRegraForm.ts` (iniciado por id) | F5-T06 | planejado |
+| 182-239 | Origens disponíveis, listas ordenadas, contagens e produtos filtrados | Seletores + `domain/catalogo` | F5-T06 | planejado |
+| 240-329 | `handleSave` (validações REGRA-16 e REGRA-17) | Caso de uso `salvarRegra` + schema Zod | F5-T06, F7-T03 | planejado |
+| 330-512 | Layout e abas | `RegraFormModal.tsx` | F5-T06 | planejado |
+| 513-801 | Aba geral: comissão e desconto padrão | `RegraGeralTab.tsx` + `shared/ui/AdjustmentField.tsx` | F5-T06 | planejado |
+| 802-983 | Abas de categoria e de coleção (quase idênticas) | `PriceOverrideGrid.tsx` (genérico) | F5-T06 | planejado |
+| 984-1273 | Aba de produtos específicos | `RegraProdutosTab.tsx` | F5-T06 | planejado |
+
+### `src/components/RegrasPreco/PromocaoModal.jsx` (620 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 17-70 | Estado + efeito de inicialização (**M12**) | `features/precos/promocoes/usePromocaoForm.ts` | F5-T06 | planejado |
+| 71-104 | Seletor de alvos e de origens (reimplementa o MultiSelect) | `shared/ui/MultiSelect.tsx` | F5-T06 | planejado |
+| 105-171 | `handleSubmit` (validações REGRA-28 e REGRA-29) | Caso de uso `salvarPromocao` + schema Zod | F5-T06, F7-T03 | planejado |
+| 172-620 | Render | `PromocaoFormModal.tsx` | F5-T06 | planejado |
+
+### `src/components/RegrasPreco/FormasPagamentoConfig.jsx` (422 linhas)
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| 13-19 | `DEFAULT_METHODS` (a lista de formas aparece 4× no código) | `shared/config/formasPagamento.ts` | F2-T05 | planejado |
+| 20-76 | Estado + normalização em efeito (sobrescreve edições, **M12**) | `features/precos/pagamentos/usePagamentosForm.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F5-T06 | planejado |
+| 77-157 | 6 handlers quase iguais | `shared/ui/AdjustmentField.tsx` ×8 | F5-T06 | planejado |
+| 158-170 | `handleSave` (documento inteiro com `merge`) | Caso de uso `salvarFormasPagamento` (`Versoes`) | F5-T06, F7-T03, M011 | planejado |
+| 171-422 | Render | `PagamentosTab.tsx` | F5-T06 | planejado |
+
+---
+
+## Estilos, assets e configuração
+
+| Origem | Conteúdo | Destino | Tarefas | Status |
+|---|---|---|---|---|
+| `src/index.css` (256) | 49 tokens, temas claro e escuro, utilitários | `shared/styles/tokens.css` + `base.css` | F5-T01 | planejado |
+| `src/App.css` (184) | Sobra do template do Vite (não importado) | **Descartar** | F0-T13 | planejado |
+| `src/assets/react.svg`, `vite.svg`, `hero.png` | Sem uso | **Descartar** | F0-T13 | planejado |
+| `public/icons.svg` | Sem uso | **Descartar** | F0-T13 | planejado |
+| `index.html` | Zoom bloqueado, `theme-color` fixo, Google Fonts, script anti-flash do tema | `index.html` (zoom liberado, `theme-color` por tema, fonte local, anti-flash mantido) | F9-T04, F9-T07 | planejado |
+| `firebase.json` | Só hosting | Hosting (cabeçalhos, predeploy), Firestore (regras e índices) e emuladores | F0-T05, F0-T11, F1-T09, F8-T05 | planejado |
+| (não existe) | Regras do Firestore (só no console) | `firestore.rules` + `tests/rules/` | F0-T07, F1-T01, F6-T06 | planejado |
+| (não existe) | Índices | `firestore.indexes.json` | F0-T07, F9-T02 | planejado |
+| `package.json` | Scripts (`deploy` sem build) | Scripts `verify`, `test*`, `emu*`, `deploy:hml`, `deploy:prod` | F0-T09, F0-T11 | planejado |
+| `.oxlintrc.json` | Só `rules-of-hooks` como erro | Regras ampliadas + dependency-cruiser | F0-T09 | planejado |
+| `vite.config.js` | Plugin React | `vite.config.ts` (chunks, PWA, versão do app) | F0-T14, F4-T04, F9-T04 | planejado |
+| `README.md` | Desatualizado (cita regras que não existem) | README novo + runbooks | F10-T04 | planejado |

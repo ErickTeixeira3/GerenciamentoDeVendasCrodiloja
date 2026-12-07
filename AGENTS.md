@@ -1,0 +1,177 @@
+# AGENTS.md: diretrizes obrigatórias para agentes de IA
+
+**Projeto:** Crodiloja, sistema de PDV de vendas.
+**Stack:** React 19 + Vite + Firebase (Firestore, Auth e Hosting), no plano Spark (gratuito).
+**Situação:** em refatoração completa desde 2026-12.
+
+Este arquivo vale para qualquer IA (Claude, Codex, Copilot, Cursor e outras). **Leia tudo antes de qualquer ação.**
+
+---
+
+## 1. Fontes da verdade
+
+| Arquivo | Para quê |
+|---|---|
+| [docs/refatoracao/02-plano.md](docs/refatoracao/02-plano.md) | Decisões (D), suposições (S), perguntas (Q), arquitetura-alvo, modelo de dados v2, migrações, fases e tarefas |
+| [docs/refatoracao/01-diagnostico.md](docs/refatoracao/01-diagnostico.md) | Estado atual, bugs (A1–A10, M1–M21) e checklist de regressão (§9, 203 IDs) |
+| [docs/refatoracao/REGISTRO.md](docs/refatoracao/REGISTRO.md) | Tudo o que já foi feito. Leia as últimas entradas antes de começar |
+| [docs/refatoracao/MAPA.md](docs/refatoracao/MAPA.md) | De onde veio e para onde vai cada trecho do código |
+
+**Em caso de conflito**, vale nesta ordem:
+1. a decisão mais recente do usuário que estiver registrada;
+2. o plano;
+3. o diagnóstico.
+
+Se ainda houver dúvida, **pergunte ao usuário**.
+
+---
+
+## 2. Regras invioláveis
+
+1. **Não escreva em produção sem confirmação.**
+   - O projeto de produção é `crodiloja-599eb`. Ler é permitido.
+   - Qualquer escrita exige confirmação explícita do usuário **na conversa atual e para aquela ação específica**, seguindo o protocolo do §6. Escrita inclui:
+     - dados;
+     - regras e índices;
+     - Auth: contas e configurações;
+     - Hosting: deploy e rollback;
+     - configurações do banco.
+   - Uma aprovação anterior não vale para uma ação nova.
+   - Nas palavras do usuário (2026-12-07): "pode ler tudo que precisar de onde quiser", "só não exclui nem edita nada sem confirmar comigo".
+2. **Faça backup antes de escrever em produção.** Sempre, e anote o caminho no REGISTRO.
+3. **Nunca teste contra produção.**
+   - Até a tarefa F0-T04, o app usa a configuração de PRODUÇÃO escrita no código (`src/services/firebase.js`).
+   - Até lá, **não rode** `npm run dev`, nem `npm run preview` com login real, nem scripts que escrevam.
+   - A versão local já gravou dados de teste em produção uma vez, pelo seed automático (diagnóstico §10.3).
+   - Use o emulador (E1) ou a homologação (E2).
+4. **Proteja segredos e dados.** Nunca imprima, grave em arquivo ou faça commit de:
+   - tokens, inclusive os do firebase-tools, que só podem existir em memória;
+   - senhas ou chaves de conta de serviço;
+   - backups ou sementes;
+   - e-mails completos de usuários.
+
+   Os backups ficam em `C:\Users\erick\crodiloja-backups\`, fora do repositório e do OneDrive.
+5. **Não faça push nem publique nada sem pedido explícito.** Isso inclui `git push`, abrir PR e criar repositórios. O remoto `origin` (GitHub) parece **público** (verificado em 2026-12-07), e `docs/refatoracao/` contém dados de negócio (pergunta Q-12 do plano).
+6. **Não mude comportamento sem base.**
+   - A refatoração preserva o comportamento (D-18).
+   - Uma mudança visível precisa citar uma decisão `D-xx` ou um bug (`A1`, `M5`…) e atualizar o checklist.
+   - Diante de uma regra de negócio nova ou ambígua, pergunte. Não invente.
+7. **Toda mudança pertence a uma tarefa `Fx-Tyy` do plano.** Se não existir tarefa, proponha uma e registre a mudança no plano.
+8. **Só faça commit com tudo passando.**
+   - A partir da F0-T09: `npm run verify`.
+   - Antes disso: `npm run lint` e `npm run build`.
+   - Mudança nas regras do Firestore: rode também `npm run test:rules`.
+   - Mudança em fluxo de uso: rode também `npm run test:e2e`.
+9. **REGISTRO e MAPA vão no mesmo commit da mudança** (§3). Sem exceção.
+10. **Exclusão definitiva é proibida.** No app, só exclusão lógica. Em scripts, só com confirmação e backup.
+11. **Não edite entradas antigas do REGISTRO.** Correções viram entradas novas.
+12. **Não amplie o escopo por conta própria.** Uma melhoria fora da tarefa vira sugestão, não código.
+
+---
+
+## 3. Diretriz de registro (obrigatória)
+
+**Objetivo:** nunca perder o que foi feito nem como foi feito, e conseguir rastrear qualquer bug até a mudança que o causou.
+
+Faça isto para **cada** mudança (código, configuração, dados, infraestrutura, dependências ou o próprio plano):
+
+1. **Crie a entrada.** Adicione uma entrada `R-nnnn` (o próximo número) **no fim** de `docs/refatoracao/REGISTRO.md`, usando o modelo daquele arquivo, e uma linha no índice.
+2. **Escreva fatos exatos:**
+   - arquivos e funções alterados;
+   - comandos executados e resultados obtidos (quantidade de testes, tamanhos, contagens);
+   - IDs: tarefa, decisões, bugs, itens do checklist e migrações;
+   - em caso de deploy, a versão publicada e a versão de rollback.
+3. **Diga como verificar e como reverter.**
+4. **Atualize o MAPA.** Em `docs/refatoracao/MAPA.md`, registre destino real, status e `R-nnnn` de cada trecho do código antigo que foi movido, dividido, substituído ou removido.
+5. **Atualize o plano.** Mude o status da tarefa para `concluída (R-nnnn)`.
+6. **Faça um só commit.** Tudo vai no **mesmo commit** da mudança, com a mensagem `tipo(escopo): descrição [Fx-Tyy] (R-nnnn)`.
+7. **Ações em produção** não geram commit. Registre logo depois de executar, num commit próprio, citando a confirmação do usuário.
+8. **Registre também o que falhou.** Uma tentativa que falhou ou foi revertida entra com o que se tentou, o erro e o que se aprendeu.
+
+---
+
+## 4. Convenções
+
+- **Idioma:** português no domínio, nos dados, na interface e na documentação (`Venda`, `registrarVenda`, `precoCentavos`). Termos técnicos consagrados em inglês são aceitos (`use*`, `Provider`, `Repository`, `Store`).
+- **Dinheiro:**
+  - sempre inteiro em centavos (tipo `Centavos`);
+  - percentual em pontos-base (tipo `Bp`, 1% = 100);
+  - nunca `float` para dinheiro, nunca `toFixed` em cálculo.
+- **Camadas:** siga as regras de dependência do plano §4.3. Um componente nunca importa o Firebase.
+- **Arquivos:**
+  - componentes em `PascalCase.tsx`;
+  - hooks em `useAlgo.ts`;
+  - testes em `*.test.ts(x)`, ao lado do código;
+  - testes E2E em `tests/e2e/`, marcados com os IDs do checklist (por exemplo `@PDVVEN-12`).
+- **Commits:** pequenos, uma tarefa por commit (ou uma sequência curta).
+- **Branches:** `refactor/arquitetura` para integração; `hotfix/<nome>` a partir de `main`.
+- **Fins de linha:** LF (depois da F0-T01).
+
+---
+
+## 5. Ambientes e comandos
+
+| Ambiente | Projeto | Uso |
+|---|---|---|
+| Produção (E0) | `crodiloja-599eb` | Somente leitura, salvo confirmação (§6) |
+| Emulador (E1) | local | Todo o trabalho e todos os testes |
+| Homologação (E2) | `crodiloja-hml` (a criar na F0-T08) | Testes nos tablets |
+
+**Comandos**
+
+| Comando | Disponível |
+|---|---|
+| `npm run build`, `npm run lint` | Já |
+| `npm run emu`, `npm run emu:seed` | A partir da F0-T05 e F0-T06 |
+| `npm run dev` | Só depois da F0-T04. Antes disso aponta para a produção: **proibido** |
+| `npm run verify`, `test`, `test:rules`, `test:e2e` | A partir da F0-T09 e F0-T12 |
+| `npm run backup:prod` (somente leitura) | A partir da F0-T03 |
+| `npm run deploy:hml`, `npm run deploy:prod` | A partir da F0-T11. Produção exige confirmação |
+
+**Credenciais**
+- Os scripts usam a conta do firebase-tools vinculada à pasta do projeto: rode-os a partir da raiz do repositório (veja `firebase login:list`).
+- Se a credencial expirar, peça ao usuário para rodar `firebase login`.
+
+---
+
+## 6. Protocolo de confirmação para produção
+
+Antes de qualquer escrita em produção, envie esta mensagem e **espere a resposta**:
+
+```
+AÇÃO EM PRODUÇÃO: preciso da sua confirmação
+- O quê: <comando ou operação exata, e o alvo>
+- Por quê: <tarefa Fx-Tyy, decisão ou bug>
+- Impacto: <o que muda para quem usa; quais dados e quantos documentos>
+- Testado em: <emulador ou homologação, com o resultado>
+- Backup: <caminho do backup feito agora>
+- Como reverter: <passos e tempo estimado>
+Responda "confirmo" para eu executar exatamente isso.
+```
+
+- Execute **só** o que foi confirmado.
+- Se algo sair diferente do previsto, **pare** e pergunte de novo.
+- No fim, verifique e registre (§3).
+
+---
+
+## 7. Como investigar um bug
+
+1. **Versão do app → commit.** Pegue a versão (exibida no app a partir da F0-T14; gravada nas vendas e na auditoria a partir da F3-T07) e ache o commit com `git log`.
+2. **Commit → REGISTRO.** A mensagem do commit traz `(R-nnnn)`. A entrada diz o que mudou, por quê, como verificar e como reverter.
+3. **MAPA → código antigo.** Mostra onde estava o código (`git show e08771e:<arquivo>`) e para onde foi.
+4. **Checklist → comportamento esperado.** O diagnóstico §9 diz como deveria funcionar, e a matriz de verificação aponta o teste que cobre o item.
+5. **Coleções de diagnóstico.** `Auditoria` e `ErrosApp` (a partir da F8) mostram o que aconteceu nos dados e os erros que o app registrou.
+
+---
+
+## 8. Estado atual
+
+Atualize esta seção ao fim de cada fase.
+
+- **Produção:** commit `e08771e` (R-0003). Versão para rollback: `39964d4e00eab0fe`.
+- **Branch de trabalho:** `refactor/arquitetura`. `origin/main` está em `892c4fb`; nada foi enviado ao GitHub.
+- **Próximos passos:** F1-T01 (contenção de segurança, aguardando confirmação) e F0.
+- **Urgências:**
+  - incidente de segurança (diagnóstico §10.2);
+  - perguntas Q-04, Q-07, Q-09 e Q-12 do plano.

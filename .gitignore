@@ -27,3 +27,15 @@ dist-ssr
 .firebase
 firebase-debug.log*
 .firebaserc.local
+
+# Dados locais: emulador, sementes e backups (NUNCA commitar)
+/firebase-data/
+/.backups/
+
+# Relatórios de teste e cobertura
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
+
+# Variáveis de ambiente locais (.env.local e .env.*.local já cobertas por *.local)
