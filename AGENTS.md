@@ -191,8 +191,8 @@ Atualize esta seção ao fim de cada fase.
   - Auth: cadastro público desligado e conta desconhecida desabilitada (R-0006);
   - banco: proteção contra exclusão ligada (R-0006).
 - **Branch de trabalho:** `refactor/arquitetura`, também no `origin` (D-40). `origin/main` continua em `892c4fb`.
-- **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008); empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível (R-0009).
+- **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008); empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível (R-0009); quarta rodada de respostas, sem perguntas em aberto (R-0010).
 - **Próximos passos:**
-  - respostas às perguntas Q-29 a Q-31 e à suposição S-13 (plano §2.3 e §2.5);
+  - revisão final do plano antes de começar a F0, pedida pelo usuário em 2026-12-08;
   - F0: fins de linha, scripts, ambientes, emulador, semente e homologação.
 - **Urgências:** nenhuma. O incidente de segurança foi contido (R-0006).

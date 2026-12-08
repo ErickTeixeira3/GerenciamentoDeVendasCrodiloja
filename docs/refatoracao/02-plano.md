@@ -3,7 +3,7 @@
 **Data:** 2026-12-07
 **Base:** commit `e08771e`, em produção desde o registro R-0003
 **Branch de trabalho:** `refactor/arquitetura`
-**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório), R-0008 (segunda rodada de respostas e expansões futuras) e R-0009 (terceira rodada: empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível)
+**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório), R-0008 (segunda rodada de respostas e expansões futuras) , R-0009 (terceira rodada: empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível) e R-0010 (quarta rodada: catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja)
 
 **Documentos relacionados**
 
@@ -176,7 +176,7 @@ A coluna "Origem" indica quem decidiu:
 | D-35 | **Dados de teste:** exclusão lógica na produção e cópia ativa na homologação.<br>• São a origem e a regra "evento teste", as 2 vendas de teste e o depósito "Testes".<br>• As 6 unidades do depósito "Testes" ficam zeradas na produção | Usuário (Q-05) | M008, M014, F0-T06 |
 | D-36 | As 97 vendas antigas sem depósito recebem o depósito padrão na migração, sem mexer no estoque. Substitui a S-07 | Usuário | M012, F7-T04 |
 | D-37 | As 3 promoções "Combo" são dados válidos e continuam valendo | Usuário (Q-09) | M010, F1-T02 |
-| D-38 | **Contas:**<br>• as 3 contas da equipe são admin da loja Crodiloja;<br>• a conta `fir…` fica desabilitada até ser excluída na F8-T07;<br>• os ajustes de estoque de 28/11 ficam como estão.<br>Os papéis foram revistos pela D-45 (Q-24) | Usuário (Q-04, Q-07, Q-08) | R-0006, M002 |
+| D-38 | **Contas:**<br>• as 3 contas da equipe são admin da loja Crodiloja;<br>• a conta `fir…` fica desabilitada até ser excluída na F8-T07;<br>• os ajustes de estoque de 28/11 ficam como estão.<br>Os papéis foram revistos pela D-45 (Q-24) e pela D-70 (S-13) | Usuário (Q-04, Q-07, Q-08) | R-0006, M002 |
 | D-39 | A homologação `crodiloja-hml` fica no plano Spark, sem custo e sem tocar na produção | Usuário (Q-11) | F0-T08 |
 | D-40 | **Repositório:**<br>• continua público por enquanto;<br>• a branch da refatoração pode ir para o GitHub;<br>• backups, sementes, segredos e e-mails completos nunca vão;<br>• uma revisão completa de segurança fecha o projeto (F10-T07) | Usuário (Q-12) | §12, F10-T07 |
 | D-41 | **Sistema de contas melhor**, pedido junto com a C-1: convites, cadastro e recuperação de senha. Detalhado na D-48 | Usuário | F8-T11 |
@@ -195,19 +195,20 @@ A coluna "Origem" indica quem decidiu:
 | D-54 | **Um projeto, lojas independentes** (Q-13, Q-18): confirma a D-26. Lojas de clientes diferentes não compartilham nada | Usuário | §4.7 |
 | D-55 | **Pagamento:** uma forma só por venda, como hoje (Q-20). O modelo guarda `pagamentos[]` com um item, para permitir divisão no futuro sem migração (E-03) | Usuário e IA | §5.2 |
 | D-56 | **Empresa acima das lojas** (Q-27):<br>• o cliente que assina é uma **empresa** (`Empresas/{empresaId}`), com uma ou mais lojas em `Empresas/{empresaId}/Lojas/{lojaId}`;<br>• a empresa é a fronteira de isolamento e de cobrança: empresas diferentes não compartilham nada (D-25, D-54);<br>• dentro da empresa, cada membro só acessa as lojas em que tem papel;<br>• uma conta pode participar de várias empresas e lojas.<br>A Crodiloja é a empresa `crodiloja`, com a loja `principal`. Revisa a D-26, a D-42 e a D-44 | Usuário (Q-27) e IA (mecanismo) | §4.7, §5, §6, F3-T08 |
-| D-57 | **Papéis com escopo.** Substitui a D-45.<br>• `admin`: plataforma; acessa todas as empresas, cria empresas e define planos;<br>• `titular`: dono da empresa; pode tudo nela, inclusive lojas, assinatura e gerentes da empresa;<br>• `gerente` da empresa (todas as lojas e o catálogo) ou de uma loja (só aquela loja);<br>• `vendedor`, por loja (D-46).<br>Pela Q-24, `eri…` é admin da plataforma, e `mar…` e `cro…` são gerentes da empresa Crodiloja. O titular está na S-13 | Usuário (Q-14, Q-17, Q-24, Q-27) e IA (mecanismo) | §5.5, M002, F8-T01 |
-| D-58 | **O que é da empresa e o que é da loja** (proposta, Q-29):<br>• empresa: catálogo (produtos, variantes, categorias, coleções, fotos e custos), promoções, depósitos, estoque, lotes, equipe, convites, uso e auditoria, e os futuros clientes, fornecedores e financeiro;<br>• loja: perfil, configurações, formas de pagamento, origens, edições, regras de preço, vendas, resumos e o futuro caixa;<br>• `disponivelEm` no produto e `lojaIds` no depósito permitem catálogos e estoques separados ou compartilhados, com o mesmo modelo | IA (proposta) | §5.2, Q-29 |
-| D-59 | **Assinatura com níveis e limites:**<br>• `Planos/{planoId}` guarda limites numéricos (`null` = sem limite) e recursos que ligam ou desligam funções;<br>• a empresa guarda a situação (`ativa`, `em_teste`, `suspensa` ou `encerrada`) e uma cópia resolvida do plano, lida pelas regras sem custo extra; a loja só fica ativa ou encerrada;<br>• contadores em `Uso/atual` e `Uso/{AAAA-MM}`, atualizados no mesmo lote de cada operação;<br>• as regras aplicam os limites de cadastro; a venda nunca é bloqueada, só contada (proposta, Q-30);<br>• a Crodiloja fica no plano `interno`, sem limites. Os níveis e valores são definidos depois (Q-30).<br>Revisa a D-49 | Usuário e IA | §5.2, §5.5, F2-T12, F6-T10, F8-T12 |
+| D-57 | **Papéis com escopo.** Substitui a D-45.<br>• `admin`: plataforma; acessa todas as empresas, cria empresas e define planos;<br>• `titular`: dono da empresa; pode tudo nela, inclusive lojas, assinatura e gerentes da empresa;<br>• `gerente` da empresa (todas as lojas e o catálogo) ou de uma loja (só aquela loja);<br>• `vendedor`, por loja (D-46).<br>Pela Q-24, `eri…` é admin da plataforma, e `mar…` e `cro…` são gerentes da empresa Crodiloja. O titular está na S-13.<br>**Completada pela D-70:** o titular é `mar…` | Usuário (Q-14, Q-17, Q-24, Q-27) e IA (mecanismo) | §5.5, M002, F8-T01 |
+| D-58 | **O que é da empresa e o que é da loja** (Q-29):<br>• empresa: catálogo (produtos, variantes, categorias, coleções, fotos e custos), promoções, depósitos, estoque, lotes, equipe, convites, uso e auditoria, e os futuros clientes, fornecedores e financeiro;<br>• loja: perfil, configurações, formas de pagamento, origens, edições, regras de preço, vendas, resumos e o futuro caixa;<br>• `disponivelEm` no produto e `lojaIds` no depósito permitem catálogos e estoques separados ou compartilhados, com o mesmo modelo | IA (proposta), confirmada pelo usuário (Q-29) | §5.2 |
+| D-59 | **Assinatura com níveis e limites:**<br>• `Planos/{planoId}` guarda limites numéricos (`null` = sem limite) e recursos que ligam ou desligam funções;<br>• a empresa guarda a situação (`ativa`, `em_teste`, `suspensa` ou `encerrada`) e uma cópia resolvida do plano, lida pelas regras sem custo extra; a loja só fica ativa ou encerrada;<br>• contadores em `Uso/atual` e `Uso/{AAAA-MM}`, atualizados no mesmo lote de cada operação;<br>• as regras aplicam os limites de cadastro; a venda nunca é bloqueada, só contada, e o cancelamento não devolve a contagem do mês (confirmado na Q-30);<br>• a Crodiloja fica no plano `interno`, sem limites. Os níveis e valores são definidos depois (Q-30).<br>Revisa a D-49 | Usuário e IA | §5.2, §5.5, F2-T12, F6-T10, F8-T12 |
 | D-60 | **Edições de origens** (E-25), preparadas:<br>• `Edicoes` na loja, com origem, nome, período e situação;<br>• a venda ganha `edicaoId`, e o resumo diário soma por edição;<br>• os custos da edição (mesa e outros) são `Lancamentos` com `edicaoId`, o mesmo mecanismo do financeiro (E-15), para não haver dois jeitos de registrar custo;<br>• resultado da edição = lucro das vendas da edição (D-30) − custos da edição.<br>Telas e cálculo entram quando você pedir | Usuário e IA | §5.2, F6-T09 |
 | D-61 | **Lote e validade, com o aviso pronto para ligar** (E-13):<br>• `Lotes` na empresa, com validade; `controlaLote` na variante; `porLote` no estoque; `loteId` nos movimentos e no `estoqueAplicado`;<br>• política de saída de lote plugável (FEFO, quando for construída);<br>• aviso: porta `FonteDeAlerta`, configuração `Configuracoes/alertas.validade` (desligada) e índice por validade.<br>A função de aviso não é construída agora | Usuário | §5.2, F2-T13, F6-T09 |
 | D-62 | **Monólito modular com módulos hexagonais:**<br>• o app é dividido em módulos de negócio (§4.2), cada um com domínio, aplicação (casos de uso e portas), infraestrutura (adaptadores) e UI;<br>• módulos só se falam pela API pública (`index.ts`), numa direção fixa e sem ciclos;<br>• casos de uso não dependem de React nem do navegador, para poderem rodar no servidor (D-50).<br>Substitui as camadas globais `domain/`, `data/`, `state/` e `features/` do plano anterior. O MAPA tem a tabela de equivalência | IA (técnica) | §4.1 a §4.4, MAPA |
 | D-63 | **Pontos de extensão por registro** (aberto para extensão, fechado para modificação): tipos de promoção, pagamento, produto, movimento, status e canal; políticas de lote; etapas da cascata; elos de preço; contribuidores do lote de venda; assinantes de eventos; fontes de alerta; portas para serviços externos; módulos com rotas, menus, ações, recursos, coleções e regras. Expandir é registrar, e não editar (§4.8) | IA (técnica) | §4.8, F2-T14, F4-T08 |
 | D-64 | **O modelo evolui sem quebra:**<br>• `schemaVersao` em cada documento, e mappers que leem versões antigas (upcasters) e gravam só a atual;<br>• escrita sempre parcial, para que um aparelho desatualizado não apague campos que não conhece;<br>• campos novos opcionais, regras antes do app e remoção em duas etapas (expand/contract, com `versaoMinimaApp`);<br>• enums abertos.<br>Migração grande só quando não houver outro jeito | IA (técnica) | §5.1, §6 |
-| D-65 | **Todas as expansões preparadas** (Q-28): E-01 a E-24, mais E-25 e E-26, pedidas pelo usuário. Preparar = ponto de encaixe com teste (AGENTS.md, regra 14). A E-18 (filiais) entra no próprio modelo (D-56) | Usuário | §2.6, F6-T09 |
+| D-65 | **Todas as expansões preparadas** (Q-28, Q-31): E-01 a E-24; E-25 e E-26, pedidas pelo usuário; e E-27 a E-30, propostas pela IA e aprovadas. Preparar = ponto de encaixe com teste (AGENTS.md, regra 14). A E-18 (filiais) entra no próprio modelo (D-56) | Usuário | §2.6, F6-T09 |
 | D-66 | **Nome e visual mantidos** (Q-25, Q-26): o nome continua o de hoje, guardado num só lugar (`plataforma/config/marca.ts`), até você escolher outro. A F5 reorganiza o código e os tokens sem redesenhar | Usuário | F5 |
 | D-67 | **Brasil, reais e português** (S-11 confirmada): padrão `pt-BR`, `BRL` e `America/Sao_Paulo`, gravados no perfil de cada loja e usados por toda a formatação. Os textos ficam num catálogo (E-23) | Usuário | §5.2, F4-T07 |
 | D-68 | **Resumo diário por loja** (E-14): `Resumos/{AAAA-MM-DD}`, atualizado por incremento nos lotes de venda, edição e cancelamento. KPIs e relatórios leem os resumos, e a auditoria confere com as vendas | IA (técnica) | §4.6, §5.2, §10 |
 | D-69 | **Eventos de domínio no outbox:** toda operação grava um evento tipado (`VendaRegistrada`, `EstoqueAjustado`…) na `Auditoria`, no mesmo lote. Hoje nenhum assinante é obrigatório; no Blaze, uma função lê dali para notificações, integrações e nota fiscal, sem mudar o app | IA (técnica) | §4.4, F3-T10, E-20 |
+| D-70 | **Contas da Crodiloja** (S-13):<br>• `mar…` é titular da empresa Crodiloja;<br>• `cro…` é gerente da empresa;<br>• `eri…` é só admin da plataforma: não é membro de nenhuma empresa e acessa as empresas dos clientes pela claim `plataformaAdmin`.<br>Completa a D-57 e revisa a D-38 | Usuário | §5.5, M001, M002 |
 
 ### 2.2 Correção dos bugs do diagnóstico
 
@@ -251,7 +252,7 @@ A coluna "Origem" indica quem decidiu:
 
 ### 2.3 Suposições
 
-O usuário validou as suposições em 2026-12-07 ("o resto ok"), com uma exceção: a S-07 virou a D-36. A S-11 foi confirmada em 2026-12-08 (D-67). A S-12 deixou de afetar permissões (D-46). A S-13 é nova e precisa de validação.
+O usuário validou as suposições em 2026-12-07 ("o resto ok"), com uma exceção: a S-07 virou a D-36. A S-11 foi confirmada em 2026-12-08 (D-67). A S-12 deixou de afetar permissões (D-46). A S-13 foi rejeitada em 2026-12-08: o titular da Crodiloja é `mar…` (D-70).
 
 | ID | Suposição | Situação | O que muda se estiver errada |
 |---|---|---|---|
@@ -267,7 +268,7 @@ O usuário validou as suposições em 2026-12-07 ("o resto ok"), com uma exceç�
 | S-10 | As promoções continuam sem vigência, prioridade ou exclusividade. A única novidade é a ordem da cascata (D-31) | Confirmada | Seriam necessários campos novos em `Promocoes` |
 | S-11 | Todas as lojas ficam no Brasil e usam reais, português e o horário de Brasília. Mesmo assim, fuso e moeda ficam gravados no perfil de cada loja | Confirmada (D-67) | Formatação, datas e relatórios teriam de variar por loja |
 | S-12 | Nas vendas antigas, `criadoPor` (o e-mail de quem registrou) identifica o vendedor. A migração o converte em `vendedorUid`, usado na regra "o vendedor edita as próprias vendas". Hoje são 73 vendas da `mar…`, 42 da `cro…` e 3 da `eri…` | Não afeta mais permissões, porque o vendedor edita qualquer venda (D-46). Serve só para histórico e relatórios | — |
-| S-13 | O titular da empresa Crodiloja (D-57) é a sua conta (`eri…`), que também é admin da plataforma. `mar…` e `cro…` são gerentes da empresa (Q-24) | A validar | O titular seria outra conta. Muda só a M002 |
+| S-13 | O titular da empresa Crodiloja (D-57) é a sua conta (`eri…`), que também é admin da plataforma. `mar…` e `cro…` são gerentes da empresa (Q-24) | **Rejeitada:** o titular é `mar…`, e `eri…` não é membro de nenhuma empresa (D-70) | — |
 
 ### 2.4 Perguntas respondidas
 
@@ -315,22 +316,25 @@ Respostas do usuário em 2026-12-07 (primeira rodada) e 2026-12-08 (segunda e te
 | — | Edições de origens | "Também uma função que terá depois é de registrar eventos. tipo hoje tem a origem shinobi, por exemplo, mas uma edição da shinobi acontece nos dias x e y. no futuro eu vou ter que conseguir registrar que tipo essa edição aconteceu nos dias x e y, que a mesa foi x reais, que eu tive tais e tais custos e depois eu posso ver quanto que aquela edição rendeu" | D-60 e E-25 |
 | Q-28 | Expansões | "E1 a 9 - preparar todas / e10 a 13 - preparar todas, inclusive lote e validade, com preparo para aviso em caso de validade. não desenvolver a função, mas deixar pronto já / e14 e 15 - preparar os dois / e16 a 24 - preparar todos" | D-61 e D-65; §2.6 |
 | — | Arquitetura | "Sei que é impossivel que um código permaneça imutável, mas eu não quero ter que refazer coisas do 0. é estritamente empírico que o código possa receber diversos tipos de expasões no futuro sem a necessidade de puxadinhas, tudo o mais alinhado o possível com padrões de projeto e arquitetura de software e dados." | D-62 a D-64; §4.8 |
+| Q-29 | Catálogo da empresa | "q29 ok" | D-58 confirmada |
+| Q-30 | Limites da assinatura | "q30 ok" | D-59 confirmada. Os níveis, limites e preços ficam para a F8-T12 |
+| Q-31 | Expansões E-27 a E-30 | "q31 sim" | §2.6 e D-65 |
+| S-13 | Titular da Crodiloja | "s13 não, é a mar... eu não sou proprietário de nada, só admin do sistema todo, não tenho ligação com nenhuma conta" | D-70 |
 
 ### 2.5 Perguntas em aberto
 
-| ID | Pergunta | Proposta da IA | Precisa até |
-|---|---|---|---|
-| Q-29 | **Catálogo da empresa:** numa empresa com várias lojas, produtos, categorias, coleções, promoções, depósitos e estoque são da empresa (compartilhados) ou de cada loja? | Da empresa (D-58). Cada produto diz em que lojas aparece (`disponivelEm`), e cada depósito diz que lojas o usam (`lojaIds`). Quem quiser catálogos separados consegue com o mesmo modelo, e quem quiser um catálogo único não cadastra nada duas vezes. O caminho contrário (catálogo por loja) não deixaria compartilhar depois sem migração. Consequência: quem edita o catálogo é o titular ou um gerente da empresa; o gerente de uma loja só não edita | F6-T01 |
-| Q-30 | **Limites da assinatura (D-59):**<br>a) que níveis existem, com que limites e recursos;<br>b) o que acontece quando um limite é atingido;<br>c) uma venda cancelada devolve a contagem do mês? | a) Decidir depois. O mecanismo aceita qualquer limite numérico e qualquer recurso. A Crodiloja fica no plano `interno`, sem limites.<br>b) Cadastros (produtos, lojas, depósitos, membros e fotos) são bloqueados no limite, pelas regras, com aviso antes. **A venda nunca é bloqueada**, porque pode ter sido feita sem rede numa feira: ela é contada, e o app avisa em 80% e em 100%. O excedente vira conversa comercial (mudar de plano).<br>c) Não: o limite conta vendas registradas | a) F8-T12; b) e c) F6-T01 |
-| Q-31 | Preparar também as expansões E-27 a E-30 (§2.6), propostas pela IA? | Sim, as quatro. O custo agora é pequeno: campos opcionais, um tipo de alerta e coleções reservadas | F6-T01 |
+Nenhuma. As Q-29 a Q-31 e a S-13 foram respondidas em 2026-12-08 (§2.4).
 
-A S-13 (§2.3), sobre o titular da empresa Crodiloja, também precisa de validação até a F6-T04.
+Ficaram para depois, por decisão do usuário:
+- os níveis de assinatura, com limites, recursos e preços (Q-30 a), até a F8-T12 (§8);
+- o nome do sistema (Q-25, D-66);
+- o redesenho do layout (Q-26, D-66).
 
 ### 2.6 Expansões futuras
 
 **Preparar** quer dizer deixar o ponto de encaixe pronto (um campo, um tipo, uma coleção reservada, uma porta ou um registro), com um teste que o usa, sem construir a função (AGENTS.md, regra 14). Assim, a expansão vira um acréscimo, e não uma reescrita. O §4.8 explica como cada tipo de expansão entra.
 
-**Decisão do usuário (Q-28, 2026-12-08):** preparar todas, de E-01 a E-24, inclusive lote e validade com o aviso de validade pronto para ser ligado (E-13) e o financeiro (E-15). As E-25 e E-26 vieram de pedidos feitos na mesma resposta. As E-27 a E-30 são propostas da IA (Q-31).
+**Decisão do usuário (Q-28, 2026-12-08):** preparar todas, de E-01 a E-24, inclusive lote e validade com o aviso de validade pronto para ser ligado (E-13) e o financeiro (E-15). As E-25 e E-26 vieram de pedidos feitos na mesma resposta. As E-27 a E-30 foram propostas pela IA e aprovadas pelo usuário (Q-31).
 
 **Coleção reservada:** o nome e o escopo já estão declarados no módulo e nas regras, que negam tudo até a função existir. Nenhum documento é criado.
 
@@ -364,10 +368,10 @@ A S-13 (§2.3), sobre o titular da empresa Crodiloja, também precisa de valida�
 | E-24 | Verificação em duas etapas para admin, titular e gerentes | Cada ação pode exigir segundo fator (`exigeSegundoFator` na tabela de ações), aplicado quando o Identity Platform for ligado. Exige Blaze | F2-T11 | Preparar (decidido) |
 | E-25 | **Edições de origens** (eventos): datas, custo da mesa, outros custos e quanto a edição rendeu | D-60: `Edicoes` reservada na loja, `edicaoId` na venda, `porEdicao` no resumo, custos como `Lancamentos` com `edicaoId` e índice por edição. As vendas antigas podem ser atribuídas depois, por origem e período | F6-T01, F6-T09 | Preparar (pedido do usuário) |
 | E-26 | **Níveis de assinatura com limites** (produtos, vendas e outros) | D-59: `Planos`, assinatura na empresa, contadores de `Uso` e limites aplicados pelas regras. O mecanismo é construído agora, porque os contadores precisam existir desde o primeiro dado; os níveis e valores vêm depois (Q-30) | F2-T12, F6-T10, F8-T12 | Mecanismo construído (pedido do usuário) |
-| E-27 | Estoque mínimo e aviso de reposição | `estoqueMinimo` opcional por variante e depósito, e uma fonte de alerta pelo mesmo mecanismo da validade | F6-T09 | Proposta (Q-31) |
-| E-28 | Importar e exportar planilhas (produtos, estoque e vendas) | Casos de uso em lote, com o mesmo schema de validação e relatório de erro por linha; exportação pelo catálogo de coleções | F8-T10 | Proposta (Q-31) |
-| E-29 | Inventário pelo app: contagem por depósito, com conferência | Movimento `INVENTARIO` (já existe); `Inventarios` reservada na empresa | F6-T09 | Proposta (Q-31) |
-| E-30 | Pedidos de LGPD dos clientes: acesso, correção e exclusão | Dados pessoais só em `Clientes`; a venda guarda só o `clienteId`; a anonimização mexe só no documento do cliente, sem tocar nas vendas | F6-T01 | Proposta (Q-31) |
+| E-27 | Estoque mínimo e aviso de reposição | `estoqueMinimo` opcional por variante e depósito, e uma fonte de alerta pelo mesmo mecanismo da validade | F6-T09 | Preparar (decidido, Q-31) |
+| E-28 | Importar e exportar planilhas (produtos, estoque e vendas) | Casos de uso em lote, com o mesmo schema de validação e relatório de erro por linha; exportação pelo catálogo de coleções | F8-T10 | Preparar (decidido, Q-31) |
+| E-29 | Inventário pelo app: contagem por depósito, com conferência | Movimento `INVENTARIO` (já existe); `Inventarios` reservada na empresa | F6-T09 | Preparar (decidido, Q-31) |
+| E-30 | Pedidos de LGPD dos clientes: acesso, correção e exclusão | Dados pessoais só em `Clientes`; a venda guarda só o `clienteId`; a anonimização mexe só no documento do cliente, sem tocar nas vendas | F6-T01 | Preparar (decidido, Q-31) |
 
 ---
 
@@ -958,7 +962,7 @@ Os índices valem para a coleção de mesmo nome em todas as empresas e lojas (e
 - **gerente da loja:** pode tudo numa loja: origens, edições, regras de preço, formas de pagamento, perfil e tema, vendedores da loja, custo e lucro, auditoria da loja. Não edita o catálogo da empresa (Q-29).
 - **vendedor:** vende e cuida do dia a dia de uma loja (D-46).
 
-O papel efetivo numa loja é o maior entre o papel na empresa e o papel naquela loja. Pela Q-24, `eri…` é admin da plataforma, e `mar…` e `cro…` são gerentes da empresa Crodiloja. O titular está na S-13.
+O papel efetivo numa loja é o maior entre o papel na empresa e o papel naquela loja. Na Crodiloja (Q-24, D-70), `mar…` é titular, `cro…` é gerente da empresa, e `eri…` é só admin da plataforma, sem ser membro de nenhuma empresa.
 
 **Princípios das regras v2 (F6-T06)**
 - Tudo é negado por padrão.
@@ -1136,8 +1140,8 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
 
 | ID | O que faz | Depende de |
 |---|---|---|
-| M001 | Cria:<br>• `Sistema/app` (`versaoMinimaApp`) e `Planos/interno` (sem limites), globais;<br>• `Empresas/crodiloja` (perfil, situação `ativa`, assinatura do plano `interno`, titular da S-13 e `schemaVersao: 2`);<br>• a loja `principal` (perfil com `pt-BR`, `BRL` e `America/Sao_Paulo`, D-67);<br>• `Configuracoes/geral` da loja, com `depositoPadraoId` (o depósito com `padrao:true`; havendo mais de um, o mais antigo, com aviso);<br>• `Configuracoes/alertas` da empresa, com tudo desligado (D-61) | S-13 |
-| M002 | Cria os `Membros` da empresa e `Usuarios/{uid}`, com os papéis da Q-24 e o titular da S-13 (D-57), e dá a claim `plataformaAdmin` ao admin | Q-24, S-13, M001 |
+| M001 | Cria:<br>• `Sistema/app` (`versaoMinimaApp`) e `Planos/interno` (sem limites), globais;<br>• `Empresas/crodiloja` (perfil, situação `ativa`, assinatura do plano `interno`, titular `mar…` (D-70) e `schemaVersao: 2`);<br>• a loja `principal` (perfil com `pt-BR`, `BRL` e `America/Sao_Paulo`, D-67);<br>• `Configuracoes/geral` da loja, com `depositoPadraoId` (o depósito com `padrao:true`; havendo mais de um, o mais antigo, com aviso);<br>• `Configuracoes/alertas` da empresa, com tudo desligado (D-61) | — |
+| M002 | Cria os `Membros` da empresa Crodiloja (`mar…` titular e `cro…` gerente da empresa) e os `Usuarios/{uid}` das 3 contas, e dá a claim `plataformaAdmin` a `eri…`, que não é membro de nenhuma empresa (D-57, D-70) | M001 |
 | M003 | Categorias e coleções: `nome` único (com `Nome` como reserva), `nomeBusca` e metadados v2 | — |
 | M004 | `Eventos` vira `Origens`, com os mesmos IDs e campos v2 (D-34) | — |
 | M005 | Depósitos com metadados v2 e `lojaIds: ['principal']`. O campo `padrao` sai, porque o padrão fica no M001 | M001 |
@@ -1481,13 +1485,13 @@ Status de todas as tarefas da F2: planejada.
 
 - **F6-T01 · Schema v2 final, multiempresa.** Em `docs/refatoracao/03-modelo-dados-v2.md` e em Zod v2, no `infra/` de cada módulo.
   - Inclui empresa e loja (D-56, D-58), papéis com escopo (D-57), planos, uso e resumos (D-59, D-68), edições (D-60), lotes (D-61), `schemaVersao` (D-64), variantes (D-51) e os campos reservados de todas as expansões (§2.6).
-  - Depende das Q-29, Q-30 (b e c) e Q-31.
+  - As Q-29 a Q-31 e a S-13 foram respondidas (R-0010).
 - **F6-T02 · App sobre `Empresas/{empresaId}/…`.** Troca os mappers v1 pelos v2 e o layout `raiz` pelo layout `empresas` em `caminhos.ts` (F3-T08). Sem leitura dupla (D-42).
 - **F6-T03 · Conferência física do estoque.** Resp.: Você conta; a IA faz todo o resto.
   1. A IA gera a planilha (produto × depósito), com os valores atuais do sistema: legado, mapa e efetivo.
   2. Você conta e preenche.
   3. A IA valida faltas, duplicidades, negativos e produtos inativos, e monta o ponto de partida da M008.
-- **F6-T04 · Executor e migrações M001–M014 e M016,** com testes. Depende da S-13 (M002).
+- **F6-T04 · Executor e migrações M001–M014 e M016,** com testes.
 - **F6-T05 · Ensaio completo.**
   - Primeiro no emulador, com a semente real anonimizada e uma segunda empresa fictícia com duas lojas; depois na homologação.
   - Inclui a virada e a reversão.

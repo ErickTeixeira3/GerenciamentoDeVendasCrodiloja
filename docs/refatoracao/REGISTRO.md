@@ -33,6 +33,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0007](#r-0007) | 2026-12-08 | F0-T00 | Plano: respostas do usuário, requisito multi-loja obrigatório e novas perguntas macro | Não |
 | [R-0008](#r-0008) | 2026-12-08 | F0-T00 | Plano: segunda rodada de respostas (papéis, clientes pagantes, variações, temas) e expansões futuras | Não |
 | [R-0009](#r-0009) | 2026-12-08 | F0-T00 | Plano: terceira rodada de respostas, empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível | Não |
+| [R-0010](#r-0010) | 2026-12-08 | F0-T00 | Plano: quarta rodada de respostas (catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja) | Não |
 
 ## Modelo de entrada
 
@@ -498,3 +499,42 @@ Copie o bloco abaixo para cada entrada nova.
   - Se a Q-29 for respondida com "catálogo por loja", as coleções de catálogo descem para a loja. Isso muda o §5.2 e as regras, mas não a arquitetura.
 - **Como reverter:** `git revert` do commit (só documentação).
 - **Pendências geradas:** Q-29, Q-30, Q-31 e S-13.
+
+## R-0010
+
+**2026-12-08 · F0-T00 · Quarta rodada de respostas**
+
+- **Decisões e IDs:**
+  - nova: D-70 (contas da Crodiloja);
+  - confirmadas: D-58 (Q-29) e D-59 (Q-30);
+  - completadas ou revistas: D-57 (pela D-70), D-38 (pela D-70) e D-65 (pela Q-31);
+  - respondidas: Q-29, Q-30 e Q-31; rejeitada: S-13;
+  - expansões E-27 a E-30 passam a "Preparar (decidido)";
+  - migrações M001 e M002 revistas; tarefas F6-T01 e F6-T04 sem dependências pendentes.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0010)` na mensagem.
+- **Ambiente:** local.
+- **O que foi feito:**
+  1. **Respostas de 2026-12-08 (quarta rodada)** no plano §2.4, com a citação literal: "q29 ok, q30 ok, q31 sim, s13 não, é a mar... eu não sou proprietário de nada, só admin do sistema todo, não tenho ligação com nenhuma conta".
+  2. **Contas da Crodiloja (D-70):**
+     - `mar…` é titular;
+     - `cro…` é gerente da empresa;
+     - `eri…` é só admin da plataforma, sem ser membro de nenhuma empresa.
+
+     A M002 passa a criar os membros assim, e a M001 grava `mar…` como titular.
+  3. **Catálogo da empresa (Q-29):** a D-58 foi confirmada.
+  4. **Limites (Q-30):**
+     - cadastros bloqueados no limite, e venda nunca bloqueada;
+     - o cancelamento não devolve a contagem do mês;
+     - níveis, limites e preços ficam para a F8-T12.
+  5. **Expansões E-27 a E-30 (Q-31):** aprovadas para preparar.
+  6. **§2.5:** sem perguntas em aberto; ficam listados os três assuntos que o usuário deixou para depois.
+  7. **`AGENTS.md` §8:** próximos passos atualizados.
+- **Por quê:** respostas do usuário à rodada anterior (R-0009).
+- **Arquivos:** `docs/refatoracao/02-plano.md`, `AGENTS.md` e este registro.
+- **Como verificar:** os scripts exigiram ocorrência única de cada trecho. Foram aplicadas:
+  - no plano, 1 seção (§2.5), 18 trocas e 4 substituições de "Proposta (Q-31)";
+  - no `AGENTS.md`, 2 trocas;
+  - no índice deste registro, 1 troca.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit (só documentação).
+- **Pendências geradas:** revisão final do plano (pedida pelo usuário na mesma mensagem).
