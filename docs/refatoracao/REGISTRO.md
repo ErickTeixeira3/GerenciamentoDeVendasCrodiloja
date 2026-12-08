@@ -37,6 +37,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0011](#r-0011) | 2026-12-08 | F0-T00 | Plano: revisão final antes da F0 (fases detalhadas, vários agentes, camadas, contadores, virada e custo) | Não |
 | [R-0012](#r-0012) | 2026-12-08 | F0-T00 | Plano: descontos das vendas legadas mantidos na migração (S-04 confirmada, M012 corrigida) e início da F0 | Leitura (backup local) |
 | [R-0013](#r-0013) | 2026-12-08 | F0-T01 | Fins de linha: `.gitattributes` com LF e cópia de trabalho normalizada | Não |
+| [R-0014](#r-0014) | 2026-12-08 | F0-T03 (parte a) | Scripts de leitura da produção versionados, backup completo e comparação com o de 07/12 | Leitura |
 
 ## Modelo de entrada
 
@@ -646,3 +647,44 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. No próximo deploy, `index.html` e `favicon.svg` vão com LF, sem efeito visível.
 - **Como reverter:** `git revert` do commit. A cópia de trabalho volta a CRLF no próximo checkout, por causa do `core.autocrlf`.
 - **Pendências geradas:** nenhuma.
+
+## R-0014
+
+**2026-12-08 · F0-T03 (parte a) · Scripts de leitura da produção**
+
+- **Decisões e IDs:** F0-T03; plano §3.4; AGENTS.md regras 1 e 4.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0014)` na mensagem.
+- **Ambiente:** PRODUÇÃO, só leitura. O usuário liberou a leitura: "pode ler tudo que precisar de onde quiser".
+- **O que foi feito:**
+  1. `scripts/ops/lib/leitura.mjs`:
+     - lista fechada de 11 operações de leitura (GET e os endpoints de listagem e consulta); qualquer outra é recusada antes de sair da máquina;
+     - token só em memória;
+     - e-mails mascarados (`eri…`);
+     - a conta vem só do vínculo explícito da pasta no firebase-tools, nunca da conta padrão global.
+  2. `scripts/ops/lib/pastas.mjs`: os backups ficam em `CRODILOJA_BACKUPS` ou `~/crodiloja-backups`. O script recusa pasta dentro do repositório ou do OneDrive e nunca sobrescreve uma pasta.
+  3. `scripts/ops/backup-prod.mjs` (`npm run backup:prod -- --rotulo <nome>`):
+     - grava no mesmo formato dos backups de 07/12, mais o `manifesto.json`, com bytes e SHA-256 de cada arquivo;
+     - na tela, só contagens e e-mails mascarados;
+     - sai com erro se qualquer leitura falhar.
+  4. `scripts/ops/contas.mjs` (`npm run ops:contas`): atividade das contas, com e-mail mascarado e o começo do uid.
+  5. `scripts/ops/comparar-backups.mjs` (`npm run ops:comparar -- <antigo> <novo>`): compara dois backups locais, sem acessar a rede, e mostra só ids e contagens.
+  6. **Tentativa que falhou:** a primeira execução recebeu HTTP 403 em 7 leituras, porque usou a conta padrão global (`edi…`). O vínculo da pasta está gravado com `C:` maiúsculo, o terminal do VS Code usa `c:` minúsculo, e o firebase-tools compara o texto exato. A busca agora ignora maiúsculas no Windows e recusa rodar sem vínculo explícito. A pasta gerada nessa tentativa, só com respostas de erro e nenhum dado, foi renomeada para `2026-12-08-f0-t03-falhou-conta-errada`.
+- **Por quê:** a F0-T03 tira os scripts de leitura da pasta de rascunho e os versiona com travas, para que nenhuma execução futura possa escrever na produção.
+- **Arquivos:** criados `scripts/ops/lib/leitura.mjs`, `scripts/ops/lib/pastas.mjs`, `scripts/ops/backup-prod.mjs`, `scripts/ops/contas.mjs` e `scripts/ops/comparar-backups.mjs`; alterados `package.json` (3 scripts), o plano (F0-T03), o MAPA e este registro.
+- **Como verificar:**
+  - trava de leitura, conferida por script: 12 leituras aceitas e 14 escritas recusadas, entre elas PATCH e DELETE de documento, `commit`, `batchWrite`, `beginTransaction`, criação de documento, `accounts:update`, `accounts:delete`, PATCH da configuração do Auth, criação e publicação de regras, release do hosting e outro domínio;
+  - backup em `C:\Users\erick\crodiloja-backups\2026-12-08-f0-t03`: 19 arquivos, 809.185 bytes, SHA-256 do manifesto `ac65cf751650742122a36586f048d2b7b408c1fd01ce48785dd48454319aaa3e`. Hosting `b9c40f53eca8a369`, 0 índices, 4 contas (1 desabilitada). Coleções: Categorias 15, Colecoes 25, Configuracoes 1, Depositos 3, Eventos 8, Produtos 182, Promocoes 3, RegrasPreco 2 e Vendas 118;
+  - comparação com o `2026-12-07-pre-contencao`, com as diferenças explicadas:
+    - regras, proteção contra exclusão, cadastro público desligado e 1 conta desabilitada: a contenção do R-0006;
+    - 56 produtos alterados em 2026-12-07, entre 22h e 23h59 UTC: `ativo` em 39, `estoque` em 14, `estoquePorDeposito` em 13, `colecao` em 2 e `nome` em 1. É trabalho da equipe: `mar…` teve token emitido às 22h37 UTC;
+    - nenhuma venda nova; hosting sem mudança;
+  - `npm run ops:contas` → 4 contas, nenhum e-mail completo na saída;
+  - `npm run lint` → 0 erros, nenhum aviso nos scripts novos; `npm run build` → ok.
+- **Impacto em dados de produção:** nenhum, só leitura (cerca de 360 documentos lidos).
+- **Riscos e pontos de atenção:**
+  - observação para a F3-T03: só 1 das 56 alterações de produto gravou `historicoLogs`;
+  - `auth/users.json` e `hosting/releases.json` do backup guardam e-mails completos, como os backups anteriores. Ficam só na pasta de backups, fora do repositório e do OneDrive.
+- **Como reverter:** `git revert` do commit. O backup é só uma pasta local nova.
+- **Pendências geradas:**
+  - F0-T03 parte b: `restaurar.mjs`, depois da F0-T05;
+  - a conferência da trava de leitura vira teste automatizado na F0-T09.

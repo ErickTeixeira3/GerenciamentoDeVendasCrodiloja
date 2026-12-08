@@ -1331,7 +1331,8 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - `scripts/ops/contas.mjs`: atividade das contas com e-mail mascarado;
     - `scripts/ops/restaurar.mjs`: restauração seletiva (§3.4), testada só no emulador (DoD-05).
   - Aceite: backup completo gerado e comparado com o de 07/12, com as diferenças explicadas.
-  - Status: planejada.
+  - Divisão: a) `backup-prod`, `contas` e `comparar-backups`; b) `restaurar.mjs`, depois da F0-T05, porque é testado no emulador.
+  - Status: em andamento. Parte a concluída (R-0014).
 - **F0-T04 · Separação de ambientes no app.** Resp.: IA.
   - Fazer:
     - a configuração passa a vir de `import.meta.env`;

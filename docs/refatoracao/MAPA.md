@@ -329,7 +329,8 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | `firebase.json` | Só hosting | Hosting (cabeçalhos, predeploy), Firestore (regras e índices) e emuladores | F1-T01, F0-T05, F0-T11, F1-T09, F8-T05 | em andamento (R-0006: seção `firestore.rules`) |
 | (não existe) | Regras do Firestore (só no console) | `firestore.rules` + `tests/rules/` | F1-T01, F6-T06 | em andamento (R-0006: regras provisórias de contenção) |
 | (não existe) | Índices | `firestore.indexes.json`: vazio na F0-T07; os índices e as isenções v2 nascem na F6-T06 e são publicados antes da virada (plano §5.4) | F0-T07, F6-T06 | planejado |
-| `package.json` | Scripts (`deploy` sem build) | Scripts `verify`, `test*`, `emu*`, `deploy:hml`, `deploy:prod` | F0-T09, F0-T11 | planejado |
+| `package.json` | Scripts (`deploy` sem build) | Scripts `verify`, `test*`, `emu*`, `deploy:hml`, `deploy:prod`, `backup:prod` e `ops:*` | F0-T03, F0-T09, F0-T11 | em andamento (R-0014: `backup:prod`, `ops:contas` e `ops:comparar`) |
+| (não existe) | Scripts de leitura da produção, que só existiam na pasta de rascunho da sessão | `scripts/ops/` (`backup-prod`, `contas`, `comparar-backups`, `lib/leitura` e `lib/pastas`) | F0-T03 | migrado (R-0014) |
 | `.oxlintrc.json` | Só `rules-of-hooks` como erro | Regras ampliadas + dependency-cruiser | F0-T09 | planejado |
 | `vite.config.js` | Plugin React | `vite.config.ts` (chunks, PWA, versão do app) | F0-T14, F4-T04, F9-T04 | planejado |
 | `README.md` | Desatualizado (cita regras que não existem) | README novo + runbooks | F10-T04 | planejado |
