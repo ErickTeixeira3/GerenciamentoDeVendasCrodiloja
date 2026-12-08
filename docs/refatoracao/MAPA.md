@@ -11,6 +11,7 @@
 - **Destino:** caminho planejado na arquitetura-alvo ([02-plano.md](02-plano.md) §4.2). Ele pode ser ajustado durante a execução; o ajuste fica registrado.
   - **Multiempresa (D-25, D-56):** todo destino em `infra/` recebe os caminhos de `plataforma/tenancy/caminhos.ts`, já separados por empresa e loja (F3-T08). Nenhum destino monta caminho próprio.
   - **Estrutura modular (D-62, R-0009):** as linhas abaixo foram escritas com as pastas do plano anterior. Vale a tabela de equivalência a seguir, e cada tarefa grava o destino real quando mover o trecho.
+  - **API pública (D-72, R-0011):** um destino dentro de `modulos/<x>/` é interno ao módulo. Os outros módulos o usam só pelo `modulos/<x>/publico/`.
 - **Status:**
   - `planejado`
   - `em andamento`
@@ -46,7 +47,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | `data/audit` | `plataforma/eventos` e `plataforma/infra/RepositorioBase` |
 | `data/imagens` | `modulos/catalogo/infra/` |
 | `data/sync`, `state/sync` | `plataforma/infra/sync` |
-| `state/sessao` | `plataforma/tenancy` |
+| `state/sessao` | `plataforma/aplicacao` (contexto da sessão), montado pela raiz de composição da sessão em `app/composicao.ts` (D-72). A origem atual vai para a store de `modulos/origens/ui` (F4-T01) |
 | `state/<assunto>` (catálogo, preços, estoque, vendas e carrinho) | `modulos/<dono>/ui/`; o carrinho fica em `modulos/vendas/ui` |
 | `features/auth`, `features/equipe` | `modulos/equipe/ui` |
 | `features/pdv`, `features/vendas` | `modulos/vendas/ui` |
@@ -69,6 +70,8 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | (não existe) | Caminhos do Firestore por empresa e loja. Hoje os nomes das coleções estão escritos em cada chamada de `firestoreService.js` | `src/plataforma/tenancy/caminhos.ts` (layouts `raiz` e `empresas`) | F3-T08, F6-T02 | planejado |
 
 ### `src/services/firestoreService.js` (1376 linhas)
+
+**Fachada (F3, R-0011):** até a F5-T08, este arquivo continua existindo com as mesmas assinaturas, para as telas antigas, e passa a chamar os casos de uso novos. As linhas abaixo dizem para onde vai a lógica de cada trecho. O arquivo sai na F5-T08.
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
@@ -240,6 +243,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 537-627 | Reposição em lote (abrir, quantidades, ±, confirmar) | `features/catalogo/estoque/ReposicaoLoteModal.tsx` + `reporEstoque` | F5-T05 | planejado |
 | 628-724 | Categorias e coleções (handlers espelhados) | `features/catalogo/taxonomia/` (componente genérico) | F5-T05 | planejado |
 | 725-800 | 3 pipelines de filtro e agrupamento (estoque e reposição) | `useFiltrosProdutos` (pipeline único) | F5-T05 | planejado |
+| 801-940 | Início do render: contêiner, título, as 4 abas com contagens e os botões "Novo Produto" e "Reposição de Estoque" (PROD-01 a PROD-03) | `features/catalogo/CatalogoLayout.tsx` (título e abas), com uma rota por aba | F4-T02, F5-T05 | planejado |
 | 941-1521 | Seção: lista de produtos | `features/catalogo/produtos/ProdutosPage.tsx` + `ProdutoCard.tsx` | F5-T05 | planejado |
 | 1522-2438 | Seção: estoque (**M9** em 2322-2323) | `features/catalogo/estoque/EstoquePage.tsx` + `EstoqueKpis`, `EstoqueFiltros`, `EstoqueLinha` | F1-T05, F5-T05 | planejado |
 | 2439-2655 | Seção: categorias | `features/catalogo/taxonomia/TaxonomiaPage.tsx` (tipo `categoria`) | F5-T05 | planejado |
@@ -253,7 +257,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 27-62 | Props, depósitos ordenados e padrão (pode haver 2 padrões, **M14**) | Seletores + `Configuracoes/geral.depositoPadraoId` | F4-T01, M001 | planejado |
+| 27-62 | Props, depósitos ordenados e padrão (pode haver 2 padrões, **M14**) | Seletores + `Configuracoes/estoque.depositoPadraoId` (D-73) | F4-T01, M001 | planejado |
 | 63-108 | Criar depósito e criar o principal automático | Caso de uso `criarDeposito` + `features/catalogo/depositos/DepositoForm.tsx` | F5-T05, F7-T07 | planejado |
 | 109-136 | Renomear nome e descrição | `DepositoLinha.tsx` | F5-T05 | planejado |
 | 137-151 | `handleSetDefault` (N updates não atômicos, **A3**) | Caso de uso `definirDepositoPadrao` (um campo) | F7-T07 | planejado |
@@ -324,8 +328,13 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | `index.html` | Zoom bloqueado, `theme-color` fixo, Google Fonts, script anti-flash do tema | `index.html` (zoom liberado, `theme-color` por tema, fonte local, anti-flash mantido) | F9-T04, F9-T07 | planejado |
 | `firebase.json` | Só hosting | Hosting (cabeçalhos, predeploy), Firestore (regras e índices) e emuladores | F1-T01, F0-T05, F0-T11, F1-T09, F8-T05 | em andamento (R-0006: seção `firestore.rules`) |
 | (não existe) | Regras do Firestore (só no console) | `firestore.rules` + `tests/rules/` | F1-T01, F6-T06 | em andamento (R-0006: regras provisórias de contenção) |
-| (não existe) | Índices | `firestore.indexes.json` | F0-T07, F9-T02 | planejado |
+| (não existe) | Índices | `firestore.indexes.json`: vazio na F0-T07; os índices e as isenções v2 nascem na F6-T06 e são publicados antes da virada (plano §5.4) | F0-T07, F6-T06 | planejado |
 | `package.json` | Scripts (`deploy` sem build) | Scripts `verify`, `test*`, `emu*`, `deploy:hml`, `deploy:prod` | F0-T09, F0-T11 | planejado |
 | `.oxlintrc.json` | Só `rules-of-hooks` como erro | Regras ampliadas + dependency-cruiser | F0-T09 | planejado |
 | `vite.config.js` | Plugin React | `vite.config.ts` (chunks, PWA, versão do app) | F0-T14, F4-T04, F9-T04 | planejado |
 | `README.md` | Desatualizado (cita regras que não existem) | README novo + runbooks | F10-T04 | planejado |
+| `.firebaserc` | Só o alias `default`, apontando para a produção | Aliases da produção e da homologação, usados por `deploy:hml` e `deploy:prod` | F0-T08, F0-T11 | planejado |
+| `.gitignore` | Ignorados do template do Vite | Ampliado com backups, sementes, relatórios de teste e arquivos locais do Firebase | F0-T02 | migrado (R-0005) |
+| `package-lock.json` | Versões travadas das dependências | Atualizado a cada dependência instalada, só pelo coordenador (AGENTS.md §9) | F0-T09 | planejado |
+| `public/favicon.svg` | Ícone da aba (SHELL-14) | Mantido (D-66); serve de base para os ícones do manifest | F9-T04 | planejado |
+| `public/logoCrodiloja.svg` | Logo do shell, do login e da barra (`App.jsx`, `LoginScreen.jsx` e `Navbar.jsx`) | Referenciado por `plataforma/config/marca.ts` (D-66) | F4-T07 | planejado |

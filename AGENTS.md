@@ -16,6 +16,7 @@ Este arquivo vale para qualquer IA (Claude, Codex, Copilot, Cursor e outras). **
 | [docs/refatoracao/01-diagnostico.md](docs/refatoracao/01-diagnostico.md) | Estado atual, bugs (A1–A10, M1–M21) e checklist de regressão (§9, 203 IDs) |
 | [docs/refatoracao/REGISTRO.md](docs/refatoracao/REGISTRO.md) | Tudo o que já foi feito. Leia as últimas entradas antes de começar |
 | [docs/refatoracao/MAPA.md](docs/refatoracao/MAPA.md) | De onde veio e para onde vai cada trecho do código |
+| `docs/refatoracao/04-matriz-verificacao.md` (criada na F0-T12) | Cada item do checklist ligado ao teste ou ao passo de UAT que o cobre |
 
 **Em caso de conflito**, vale nesta ordem:
 1. a decisão mais recente do usuário que estiver registrada;
@@ -50,14 +51,14 @@ Se ainda houver dúvida, **pergunte ao usuário**.
    - backups ou sementes;
    - e-mails completos de usuários.
 
-   Os backups ficam em `C:\Users\erick\crodiloja-backups\`, fora do repositório e do OneDrive.
+   Os backups ficam em `C:\Users\erick\crodiloja-backups\`, fora do repositório e do OneDrive. A semente, os dados do emulador e o golden master ficam em `C:\Users\erick\crodiloja-dados\`, também fora dos dois (F0-T06).
 5. **Push e publicação (D-40).**
    - A branch `refactor/arquitetura` pode ir para o `origin` (GitHub).
    - Push em `main`, tags, PRs, repositórios novos e qualquer outra publicação só com pedido explícito.
    - O repositório é **público** por decisão do usuário, até a revisão final de segurança (F10-T07). Nunca envie backups, sementes, segredos ou e-mails completos.
 6. **Não mude comportamento sem base.**
    - A refatoração preserva o comportamento (D-18).
-   - Uma mudança visível precisa citar uma decisão `D-xx` ou um bug (`A1`, `M5`…) e atualizar o checklist.
+   - Uma mudança visível precisa citar uma decisão `D-xx` ou um bug (`A1`, `M5`…) e atualizar o checklist e a matriz de verificação.
    - Diante de uma regra de negócio nova ou ambígua, pergunte. Não invente.
 7. **Toda mudança pertence a uma tarefa `Fx-Tyy` do plano.** Se não existir tarefa, proponha uma e registre a mudança no plano.
 8. **Só faça commit com tudo passando.**
@@ -70,7 +71,7 @@ Se ainda houver dúvida, **pergunte ao usuário**.
 11. **Não edite entradas antigas do REGISTRO.** Correções viram entradas novas.
 12. **Não amplie o escopo por conta própria.** Uma melhoria fora da tarefa vira sugestão, não código.
 13. **Cada empresa só acessa os próprios dados** (D-25, D-56). Dentro dela, cada membro só acessa as lojas em que tem papel. É requisito obrigatório do usuário.
-    - Caminhos do Firestore só saem de `plataforma/tenancy/caminhos.ts`, e só para coleções declaradas por um módulo; nunca escreva o nome de uma coleção numa chamada.
+    - Caminhos do Firestore só saem de `plataforma/tenancy/caminhos.ts`, e só para coleções declaradas por um módulo; nunca escreva o nome de uma coleção numa chamada. Só a camada `infra` importa os caminhos (D-72).
     - Nada de `collectionGroup` em dados de negócio (a única exceção é `Membros`).
     - Toda coleção nova ganha teste de regras com um membro de outra empresa e um de outra loja da mesma empresa, que precisam ser negados.
     - Chaves guardadas no aparelho levam a conta, a empresa e a loja.
@@ -78,7 +79,9 @@ Se ainda houver dúvida, **pergunte ao usuário**.
     - O código pergunta "pode fazer esta ação?" (D-47), nunca "qual é o papel?". Recursos e limites do plano são consultados do mesmo jeito (D-59).
 14. **Prepare, não construa.** As expansões marcadas com "Preparar" no plano §2.6 ganham só o ponto de encaixe (campo, tipo ou interface) e um teste. Construir a função exige pedido do usuário.
 15. **Expanda sem puxadinho** (D-62 a D-64; plano §4.8).
-    - Uma função nova entra como módulo novo ou por um ponto de extensão (registro, porta ou evento). Não edite um módulo existente para encaixar outro. Se faltar um ponto de extensão, proponha-o no plano e crie-o antes, numa tarefa própria.
+    - Uma função nova entra como módulo novo ou por um ponto de extensão (registro, porta, evento ou slot de interface). Não edite um módulo existente para encaixar outro. Se faltar um ponto de extensão, proponha-o no plano e crie-o antes, numa tarefa própria.
+    - Só registra num ponto de extensão quem está acima do dono no grafo de dependências, ou o `app/` (D-73).
+    - Esta regra vale para as expansões. Durante as fases, as tarefas do plano editam os módulos normalmente.
     - Proibido: `if` por empresa, loja ou papel; valores sentinela; importar arquivo interno de outro módulo; módulo antigo importando módulo novo.
     - Campo novo é opcional, tem valor padrão e sobe a `schemaVersao`. As regras aceitam o campo antes do app que o grava. Nada é renomeado no lugar (expand/contract).
     - Uma regra de negócio que muda com o tempo ganha versão nova; a antiga continua valendo para o histórico.
@@ -91,14 +94,14 @@ Se ainda houver dúvida, **pergunte ao usuário**.
 
 Faça isto para **cada** mudança (código, configuração, dados, infraestrutura, dependências ou o próprio plano):
 
-1. **Crie a entrada.** Adicione uma entrada `R-nnnn` (o próximo número) **no fim** de `docs/refatoracao/REGISTRO.md`, usando o modelo daquele arquivo, e uma linha no índice.
+1. **Crie a entrada.** Adicione uma entrada `R-nnnn` (o próximo número) **no fim** de `docs/refatoracao/REGISTRO.md`, usando o modelo daquele arquivo, e uma linha no índice. Com vários agentes, só o coordenador numera (§9).
 2. **Escreva fatos exatos:**
    - arquivos e funções alterados;
    - comandos executados e resultados obtidos (quantidade de testes, tamanhos, contagens);
    - IDs: tarefa, decisões, bugs, itens do checklist e migrações;
    - em caso de deploy, a versão publicada e a versão de rollback.
 3. **Diga como verificar e como reverter.**
-4. **Atualize o MAPA.** Em `docs/refatoracao/MAPA.md`, registre destino real, status e `R-nnnn` de cada trecho do código antigo que foi movido, dividido, substituído ou removido.
+4. **Atualize o MAPA e a matriz.** Em `docs/refatoracao/MAPA.md`, registre destino real, status e `R-nnnn` de cada trecho do código antigo que foi movido, dividido, substituído ou removido. A partir da F0-T12, ligue cada item do checklist tocado ao teste que o cobre, em `docs/refatoracao/04-matriz-verificacao.md`.
 5. **Atualize o plano.** Mude o status da tarefa para `concluída (R-nnnn)`.
 6. **Faça um só commit.** Tudo vai no **mesmo commit** da mudança, com a mensagem `tipo(escopo): descrição [Fx-Tyy] (R-nnnn)`.
 7. **Ações em produção** não geram commit. Registre logo depois de executar, num commit próprio, citando a confirmação do usuário.
@@ -113,7 +116,7 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
   - sempre inteiro em centavos (tipo `Centavos`);
   - percentual em pontos-base (tipo `Bp`, 1% = 100);
   - nunca `float` para dinheiro, nunca `toFixed` em cálculo.
-- **Módulos e camadas:** siga o plano §4.1 a §4.3 e §4.8. Cada módulo tem `dominio`, `aplicacao`, `infra` e `ui`, e outro módulo só usa o `index.ts` dele. Um componente nunca importa o Firebase.
+- **Módulos e camadas:** siga o plano §4.1 a §4.3 e §4.8. Cada módulo tem `dominio`, `aplicacao`, `infra` e `ui`, e outro módulo só usa o `publico/` dele (D-72). Um componente nunca importa o Firebase.
 - **Arquivos:**
   - componentes em `PascalCase.tsx`;
   - hooks em `useAlgo.ts`;
@@ -130,7 +133,7 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 | Ambiente | Projeto | Uso |
 |---|---|---|
 | Produção (E0) | `crodiloja-599eb` | Somente leitura, salvo confirmação (§6) |
-| Emulador (E1) | local | Todo o trabalho e todos os testes |
+| Emulador (E1) | local (`demo-…`) | Todo o trabalho e todos os testes. Com vários agentes, cada um usa o próprio projeto e as próprias portas (§9) |
 | Homologação (E2) | `crodiloja-hml` (a criar na F0-T08, no Spark e sem custo: D-39) | Testes nos tablets |
 
 **Comandos**
@@ -191,8 +194,49 @@ Atualize esta seção ao fim de cada fase.
   - Auth: cadastro público desligado e conta desconhecida desabilitada (R-0006);
   - banco: proteção contra exclusão ligada (R-0006).
 - **Branch de trabalho:** `refactor/arquitetura`, também no `origin` (D-40). `origin/main` continua em `892c4fb`.
-- **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008); empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível (R-0009); quarta rodada de respostas, sem perguntas em aberto (R-0010).
+- **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008); empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível (R-0009); quarta rodada de respostas, sem perguntas em aberto (R-0010); revisão final antes da F0, com fases detalhadas, trabalho com vários agentes, camadas, contadores, virada e custo (R-0011).
 - **Próximos passos:**
-  - revisão final do plano antes de começar a F0, pedida pelo usuário em 2026-12-08;
-  - F0: fins de linha, scripts, ambientes, emulador, semente e homologação.
+  - F0, quando o usuário disser que pode começar: fins de linha, scripts, ambientes, emulador, semente e homologação, na ordem do plano §7.0;
+  - a revisão da S-04 (D-75) é uma proposta da IA e vale enquanto o usuário não se opuser.
 - **Urgências:** nenhuma. O incidente de segurança foi contido (R-0006).
+
+---
+
+## 9. Trabalho com vários agentes (D-77)
+
+Vale quando mais de um agente trabalha ao mesmo tempo. Com um agente só, ele mesmo é o coordenador.
+
+**Coordenador**
+- Trabalha na pasta principal do repositório, onde vale a credencial do firebase-tools.
+- É o único que:
+  - integra o trabalho dos executores na `refactor/arquitetura`;
+  - numera as entradas do REGISTRO e mexe no índice dele e no §8 deste arquivo;
+  - instala dependências;
+  - acessa a homologação e a produção.
+- Distribui as tarefas pela ficha (plano §0.2), que diz os arquivos de cada uma.
+
+**Executores**
+- Cada um trabalha num `git worktree` fora do OneDrive (`C:\Users\erick\crodiloja-wt\<tarefa>`), na branch local `agente/<tarefa>`, que não vai para o `origin`.
+- Usam só o emulador, com o projeto `demo-<tarefa>`, portas próprias e a semente pelo caminho absoluto (`C:\Users\erick\crodiloja-dados\`).
+- Mexem só nos arquivos da sua ficha. Os arquivos compartilhados (`package.json`, `plataforma/ui`, `tokens.css`, `app/router.tsx`, `app/modulos.ts`, `app/composicao.ts` e `firestore.rules`) ficam com a tarefa de base ou com o coordenador.
+- Os testes de caracterização só ganham casos novos: nenhum caso existente é alterado ou apagado.
+- Escrevem a entrada do registro em `docs/refatoracao/pendentes/<tarefa>.md`, com o número `R-????`.
+
+**Integração**
+- O coordenador integra na ordem das dependências (plano §7.0), com squash, e roda `verify` e E2E depois de cada integração. Os outros executores fazem rebase.
+- No mesmo commit, ele numera a entrada, a move para o REGISTRO e apaga o arquivo pendente. O `check:registro` aceita `R-????` só nas branches `agente/*`.
+- Um arquivo grande é cortado por um agente só, antes do trabalho em paralelo (plano §7.0).
+
+**O que cada executor lê antes de começar**
+- Sempre:
+  - este arquivo;
+  - plano §0, §1 e §7.0, e a ficha da tarefa;
+  - plano §4.3 e o que é proibido no §4.8;
+  - os IDs citados na ficha, com as linhas do MAPA e da matriz;
+  - as 3 últimas entradas do REGISTRO.
+- Conforme o tipo de tarefa:
+  - domínio: plano §5.6 e §5.7;
+  - dados: plano §5.1 a §5.4 e §6;
+  - interface: plano §4.4, §4.7 e §4.8 (slots) e o diagnóstico §9 da tela;
+  - regras: plano §5.5;
+  - produção: §2 e §6 deste arquivo. Só o coordenador executa.

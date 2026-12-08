@@ -34,6 +34,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0008](#r-0008) | 2026-12-08 | F0-T00 | Plano: segunda rodada de respostas (papéis, clientes pagantes, variações, temas) e expansões futuras | Não |
 | [R-0009](#r-0009) | 2026-12-08 | F0-T00 | Plano: terceira rodada de respostas, empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível | Não |
 | [R-0010](#r-0010) | 2026-12-08 | F0-T00 | Plano: quarta rodada de respostas (catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja) | Não |
+| [R-0011](#r-0011) | 2026-12-08 | F0-T00 | Plano: revisão final antes da F0 (fases detalhadas, vários agentes, camadas, contadores, virada e custo) | Não |
 
 ## Modelo de entrada
 
@@ -538,3 +539,61 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit (só documentação).
 - **Pendências geradas:** revisão final do plano (pedida pelo usuário na mesma mensagem).
+
+## R-0011
+
+**2026-12-08 · F0-T00 · Revisão final do plano antes da F0**
+
+- **Decisões e IDs:**
+  - novas: D-71 (permissões resolvidas no membro), D-72 (camadas na plataforma, API pública e duas raízes de composição), D-73 (extensão na direção das dependências), D-74 (três tipos de documento), D-75 (virada com a gravação v2 completa), D-76 (releases e hotfix), D-77 (vários agentes) e D-78 (custo mínimo no Spark);
+  - completadas ou revistas: D-29, D-43, D-47, D-48, D-62 e D-63, com nota no próprio texto;
+  - S-04 revista pela D-75 (proposta da IA, vale enquanto o usuário não se opuser);
+  - novos riscos: RSK-20, RSK-21 e RSK-22; RSK-03 e RSK-15 revistos;
+  - F7-T03 cancelada (absorvida pela F6-T02);
+  - migrações revistas: M001, M002, M008, M009, M012, M013 e M016.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0011)` na mensagem.
+- **Ambiente:** local.
+- **O que foi feito:**
+  1. **Revisão** do plano inteiro, do `AGENTS.md`, do MAPA e do diagnóstico, com 2 revisões independentes (fases e arquitetura). As duas revisões de dados e de custo pararam no limite de uso, sem entregar; o escopo delas foi coberto pela revisão principal (22 achados de modelo de dados, regras e custo).
+  2. **Fases:**
+     - §0.2: ficha antes do código, divisão em subtarefas e aceite padrão;
+     - §7.0: tabela de entrada, saída, ordem e paralelismo de cada fase, dependências da F8 corrigidas e o que fazer quando um UAT reprova;
+     - DoD-13 vale para todo arquivo, DoD-15 com suíte de contrato dos adaptadores, e tabela de onde cada critério da DoD ganha evidência;
+     - itens da lista "baixa" sem dono agora têm tarefa (F3-T03, F7-T06 e F9-T06); Lighthouse na F9-T04; `restaurar.mjs` na F0-T03.
+  3. **Vários agentes (D-77):** `AGENTS.md` §9 (coordenador, executores em worktrees, arquivos exclusivos, emuladores separados e numeração na integração) e a divisão dos arquivos grandes no §7.0: `ProdutosManager.jsx` em 5 faixas, `PDVView.jsx` em 3 e `firestoreService.js` por módulo.
+  4. **Arquitetura:**
+     - D-72: portas comuns em `plataforma/aplicacao`, `caminhos.ts` só na infra, `publico/` por camada, manifesto em duas partes (dados e interface), raízes de composição do app e da sessão, erros como valores (`Result`) e o schema Zod como fonte única da estrutura nas regras;
+     - D-73: só registra quem está acima do dono; slots de interface, inicializadores de empresa e loja, motores congelados e dono de cada coleção (`Configuracoes/geral` virou `Configuracoes/estoque`);
+     - D-71: grupos de permissão resolvidos no membro, sem leitura a mais nas regras.
+  5. **Banco:**
+     - D-74: entidades, registros só de criação e contadores; contadores amarrados à operação do lote (`ultimaOperacao`); contador de uso à prova de adulteração; `situacaoLojas` copiada na empresa; a venda fica em cerca de 13 acessos nas regras, contra o limite de 20;
+     - `Resumos` com `subtotalTabelaCentavos` e os mapas por origem, edição, pagamento, categoria, coleção e vendedor;
+     - auditoria enxuta (a criação não copia o documento), `ErrosApp` com id determinístico, horários que não podem estar no futuro, isenções de índice e o índice de grupo de `Membros` publicado antes da virada;
+     - estimativa de armazenamento no §10.
+  6. **Virada (D-75):** `Versoes`, `contextoPreco` e `versaoMotor` passam para a F6-T02; contagem física com data e hora; semente nova para o ensaio final; `--dry-run` na véspera; índices `READY`; smoke test com cada papel; documentos migrados com `versao: 1` e auditoria legada `…-legado-{n}`.
+  7. **Releases (D-76):** todas saem da `refactor/arquitetura`, a começar pela R1, e `main` avança até o commit publicado; hotfix refeito no destino do MAPA depois da R2; nada é publicado entre a F6-T02 e a F6-T07.
+  8. **Custo (D-78):** backup incremental e auditorias sobre o backup local a partir da F6; lucro em período longo medido antes; semente, dados do emulador e golden master em `C:\Users\erick\crodiloja-dados\`.
+  9. **Segurança dos dados no tablet:** a troca de conta só acontece sem envios pendentes (RSK-20, F4-T06), e desde a R2 o rascunho é limpo logo depois do commit local.
+  10. **MAPA:** nota da API pública, `state/sessao`, nota da fachada do `firestoreService.js`, a faixa 801–940 do `ProdutosManager.jsx` (que faltava), `Configuracoes/estoque`, a linha dos índices e 5 arquivos de configuração e assets sem linha (`.firebaserc`, `.gitignore`, `package-lock.json`, `public/favicon.svg` e `public/logoCrodiloja.svg`).
+  11. **`AGENTS.md`:** matriz de verificação no §1 e no §3, pasta de dados na regra 4, `publico/` no §4, emuladores no §5, regras 13 e 15 completadas, §8 atualizado e o §9 novo.
+- **Por quê:** pedido do usuário em 2026-12-08: "antes de começarmos qualquer refatoração quero uma última revisão do plano. quero que tenha a certeza que está tudo registrado e previsto". Depois, quando o limite de uso parou as revisões paralelas: "o limite de token estourou. finalize a tarefa que estava em andamento".
+- **Arquivos:** `docs/refatoracao/02-plano.md`, `AGENTS.md`, `docs/refatoracao/MAPA.md` e este registro.
+- **Como verificar:**
+  - os scripts de edição exigiram ocorrência única de cada trecho. Foram aplicadas:
+    - no plano, 158 trocas;
+    - no `AGENTS.md`, 12 trocas;
+    - no `MAPA.md`, 7 trocas;
+    - neste registro, 2 trocas.
+  - conferência das tabelas: toda linha tem o número de colunas do cabeçalho, nos 3 documentos;
+  - referências cruzadas: D=78, S=13, Q=31, E=30, DoD=28, tarefas=114, M=16 e RSK=22, sem nenhum ID citado e não definido;
+  - `npm run lint` → 0 erros (só os avisos já existentes no código antigo); `npm run build` → ok;
+  - nenhum e-mail completo no diff.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:**
+  - a revisão da S-04 é proposta da IA: se o usuário preferir recalcular as promoções das vendas legadas, a D-75 e a F7-T04 mudam;
+  - os cerca de 13 acessos da venda nas regras são estimativa; o protótipo do começo da F6 mede antes de qualquer outra tarefa da fase (RSK-15);
+  - as faixas dos arquivos grandes são do commit `e08771e`; os hotfixes da F1 deslocam linhas, e quem corta o arquivo confere as faixas no código do momento.
+- **Como reverter:** `git revert` do commit (só documentação).
+- **Pendências geradas:**
+  - o "pode começar" do usuário para a F0;
+  - a resposta do usuário à revisão da S-04, se ele discordar.
