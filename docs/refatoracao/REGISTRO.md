@@ -32,6 +32,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0006](#r-0006) | 2026-12-07 | F1-T01, F1-T10 | Contenção do incidente: regras restritas, conta desconhecida desabilitada, cadastro público desligado e proteção contra exclusão | **Sim** (regras, Auth, banco) |
 | [R-0007](#r-0007) | 2026-12-08 | F0-T00 | Plano: respostas do usuário, requisito multi-loja obrigatório e novas perguntas macro | Não |
 | [R-0008](#r-0008) | 2026-12-08 | F0-T00 | Plano: segunda rodada de respostas (papéis, clientes pagantes, variações, temas) e expansões futuras | Não |
+| [R-0009](#r-0009) | 2026-12-08 | F0-T00 | Plano: terceira rodada de respostas, empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível | Não |
 
 ## Modelo de entrada
 
@@ -423,3 +424,77 @@ Copie o bloco abaixo para cada entrada nova.
   - Para religar o cadastro e fazer convites no Spark (F8-T11), é preciso App Check e regras que neguem tudo sem convite aceito.
 - **Como reverter:** `git revert` do commit (só documentação).
 - **Pendências geradas:** Q-24 a Q-28 e S-11.
+
+## R-0009
+
+**2026-12-08 · F0-T00 · Terceira rodada de respostas, empresa acima das lojas e arquitetura extensível**
+
+- **Decisões e IDs:**
+  - novas: D-56 a D-69;
+  - substituída: D-45 (pela D-57);
+  - revistas: D-26, D-42 e D-44 (pela D-56), D-49 (pela D-59), D-47 (lugar da tabela de ações) e D-53 (nome do sistema);
+  - respondidas: Q-24 a Q-28 e S-11;
+  - novas perguntas: Q-29 a Q-31; nova suposição: S-13;
+  - expansões: E-01 a E-24 decididas (preparar todas); E-25 e E-26 novas, pedidas pelo usuário; E-27 a E-30 propostas pela IA;
+  - critérios: DoD-27 e DoD-28 novos; DoD-06, DoD-07, DoD-10, DoD-11, DoD-15, DoD-17, DoD-23 e DoD-25 revistos;
+  - migrações: M016 nova; M001, M002, M005, M006, M008, M010 e M012 revistas;
+  - tarefas novas: F2-T12 a F2-T14, F3-T09, F3-T10, F4-T07, F4-T08, F6-T09 e F6-T10;
+  - tarefas revistas: F2-T01 a F2-T11, F3-T01 a F3-T05, F3-T08, F4-T01, F4-T02, F4-T06, F5-T01, F6-T01, F6-T02, F6-T04 a F6-T06, F7-T06, F8-T01, F8-T03, F8-T09 a F8-T12, F9-T02, F9-T03, F10-T03, F10-T04 e F10-T07;
+  - riscos: RSK-17 a RSK-19 novos; RSK-13 a RSK-15 revistos.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0009)` na mensagem.
+- **Ambiente:** local.
+- **O que foi feito:**
+  1. **Respostas de 2026-12-08 (terceira rodada)** no plano §2.4, com as citações literais.
+  2. **Empresa acima das lojas (D-56, Q-27):**
+     - o cliente que assina é uma empresa (`Empresas/{empresaId}`), com as lojas em `Empresas/{empresaId}/Lojas/{lojaId}`;
+     - a Crodiloja passa a ser a empresa `crodiloja`, com a loja `principal`;
+     - o que é da empresa e o que é da loja está na D-58, com a proposta de catálogo compartilhado na Q-29.
+  3. **Papéis com escopo (D-57):** `admin`, `titular`, `gerente` da empresa ou da loja e `vendedor`. A matriz do §5.5 foi refeita com cinco colunas.
+  4. **Assinatura (D-59):**
+     - planos com limites e recursos, e a cópia do plano na empresa;
+     - contadores em `Uso`, atualizados no mesmo lote;
+     - limites de cadastro aplicados pelas regras; a venda nunca é bloqueada (proposta na Q-30);
+     - tarefas F2-T12 e F6-T10 e migração M016.
+  5. **Funções preparadas:**
+     - edições de origens (D-60, E-25);
+     - lote e validade, com o aviso pronto para ligar e sem construir a função (D-61, E-13);
+     - resumo diário por loja (D-68);
+     - eventos de domínio gravados na `Auditoria` (D-69).
+  6. **Arquitetura (D-62 a D-64):**
+     - monólito modular com módulos hexagonais; §4.1 a §4.4 reescritas;
+     - §4.8 nova, sobre extensibilidade: princípios, tabela de 20 registros, receitas, o que é proibido e como verificar;
+     - `schemaVersao` em cada documento, upcasters e evolução por expand/contract.
+  7. **Expansões (D-65):** o §2.6 foi refeito, com o ponto de encaixe, as tarefas e a situação de cada uma das 30 expansões.
+  8. **Modelo de dados:**
+     - §5.1 a §5.5 reescritas: coleções globais, da empresa e da loja; venda v2 com `edicaoId`, `caixaId`, `canal`, `comissoes[]`, `loteId` e `schemaVersao`;
+     - invariantes, índices e regras atualizados.
+  9. **Outras seções do plano:**
+     - §6: caminhos novos e M016;
+     - §10: cotas recalculadas (leituras ≈ 12.300 por dia, 25%; escritas ≈ 2.300 por dia, 12%);
+     - §11 (riscos) e §13 (glossário).
+  10. **`MAPA.md`:** nota da estrutura modular, tabela de equivalência das pastas e destino novo do construtor de caminhos.
+  11. **`AGENTS.md`:**
+      - regra 13 passa a valer para empresa e loja;
+      - regra 15 nova: expandir sem puxadinho;
+      - §4 e §8 atualizados.
+- **Por quê:** o usuário respondeu à terceira rodada e pediu: "Atualize a fundo o plano de refatoração com todas essas decisões. Sei que é impossivel que um código permaneça imutável, mas eu não quero ter que refazer coisas do 0. é estritamente empírico que o código possa receber diversos tipos de expasões no futuro sem a necessidade de puxadinhas, tudo o mais alinhado o possível com padrões de projeto e arquitetura de software e dados."
+- **Arquivos:**
+  - `docs/refatoracao/02-plano.md`: de 1.531 para 1.809 linhas;
+  - `AGENTS.md`: de 193 para 198 linhas;
+  - `docs/refatoracao/MAPA.md`: de 293 para 331 linhas;
+  - este registro.
+- **Como verificar:**
+  - os scripts de edição exigiram ocorrência única de cada trecho. Foram aplicadas:
+    - no plano, 5 seções e 100 trocas, mais 2 correções pontuais (a linha da loja no §5.2 e a A10 no §2.2);
+    - no `AGENTS.md`, 5 trocas;
+    - no `MAPA.md`, 3 trocas;
+    - neste registro, 1 troca no índice.
+  - `grep -nE "Lojas/crodiloja|data/firebase|shared/lib|LojaGate|RoleGate|--loja" docs/refatoracao/02-plano.md` → só a D-26, a D-27 e a D-62, que guardam o texto histórico ou citam as pastas antigas de propósito;
+  - `npm run lint` → 0 erros (só os avisos já existentes no código antigo); `npm run build` → ok.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:**
+  - A estrutura de pastas mudou antes de existir código novo, então nenhum arquivo foi movido. Os destinos antigos do MAPA valem pela tabela de equivalência.
+  - O limite de 20 acessos das regras numa venda de 5 documentos (RSK-15) só pode ser medido na F6-T06. O plano já descreve a saída, caso ele passe.
+  - Se a Q-29 for respondida com "catálogo por loja", as coleções de catálogo descem para a loja. Isso muda o §5.2 e as regras, mas não a arquitetura.
+- **Como reverter:** `git revert` do commit (só documentação).
+- **Pendências geradas:** Q-29, Q-30, Q-31 e S-13.

@@ -9,7 +9,8 @@
 - **Origem:** `arquivo:linhas` no commit **`e08771e`**, o baseline em produção. Para ver o código original, use `git show e08771e:<arquivo>`.
   - As faixas vão do início de uma função até a linha anterior à próxima. Podem incluir o comentário de cabeçalho da função seguinte.
 - **Destino:** caminho planejado na arquitetura-alvo ([02-plano.md](02-plano.md) §4.2). Ele pode ser ajustado durante a execução; o ajuste fica registrado.
-  - **Multi-loja (D-25, D-26):** todo destino em `data/` recebe os caminhos de `data/firebase/caminhos.ts`, já separados por loja (F3-T08). Nenhum destino monta caminho próprio.
+  - **Multiempresa (D-25, D-56):** todo destino em `infra/` recebe os caminhos de `plataforma/tenancy/caminhos.ts`, já separados por empresa e loja (F3-T08). Nenhum destino monta caminho próprio.
+  - **Estrutura modular (D-62, R-0009):** as linhas abaixo foram escritas com as pastas do plano anterior. Vale a tabela de equivalência a seguir, e cada tarefa grava o destino real quando mover o trecho.
 - **Status:**
   - `planejado`
   - `em andamento`
@@ -18,6 +19,43 @@
   - `descartado (R-nnnn)`: código morto ou comportamento substituído por decisão
 
 **Como manter:** a tarefa que move um trecho atualiza a linha correspondente (destino real, status e registro) **no mesmo commit**. Um trecho dividido em vários destinos ganha uma linha por destino.
+
+**Equivalência das pastas (R-0009, D-62)**
+
+Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele assunto (plano §4.2).
+
+| Destino escrito nas linhas abaixo | Destino na estrutura modular |
+|---|---|
+| `app/*` | `app/*`, sem mudança. O `app/` ganha `modulos.ts` e `composicao.ts` |
+| `app/layout/LojaSelector` | `app/layout/SeletorEmpresaLoja` |
+| `shared/lib/` (`money`, `dates`, `text`, `sort`, `ids`, `result`) | `plataforma/dominio/` (`dinheiro`, `datas`, `texto`, `ordenacao`, `ids`, `result`) |
+| `shared/lib/imagem/` | `modulos/catalogo/infra/imagem/` |
+| `shared/config/*` | `plataforma/config/*`. As chaves locais (`storageKeys`) vão para `plataforma/infra`; a lista de formas de pagamento vira o registro de `modulos/pagamentos` |
+| `shared/ui/*`, `shared/hooks/*`, `shared/styles/*` | `plataforma/ui/` |
+| `domain/common` | `plataforma/dominio` |
+| `domain/acesso` | `plataforma/acesso` |
+| `domain/catalogo`, `domain/estoque`, `domain/precificacao`, `domain/promocoes`, `domain/pagamentos` | `modulos/<mesmo nome>/dominio` |
+| `domain/checkout`, `domain/vendas` | `modulos/vendas/dominio` (o checkout em `dominio/checkout`) |
+| `data/firebase/client.ts`, `data/firebase/errors.ts` | `plataforma/infra/firebase/` |
+| `data/firebase/caminhos.ts` | `plataforma/tenancy/caminhos.ts` |
+| `data/auth` | `plataforma/infra/auth` |
+| `data/schemas`, `data/mappers` | `modulos/<dono da coleção>/infra/` |
+| `data/repositories` (a base) | `plataforma/infra/RepositorioBase` |
+| `data/repositories/<agregado>` | `modulos/<dono>/infra/` |
+| `data/use-cases/<caso>` | `modulos/<dono>/aplicacao/`: vendas (registrar, editar, cancelar); estoque (ajustar, definir, repor, transferir, depósito padrão, excluir depósito); catalogo (salvar produto); precificacao (salvar regra); promocoes (salvar promoção); pagamentos (salvar formas de pagamento) |
+| `data/audit` | `plataforma/eventos` e `plataforma/infra/RepositorioBase` |
+| `data/imagens` | `modulos/catalogo/infra/` |
+| `data/sync`, `state/sync` | `plataforma/infra/sync` |
+| `state/sessao` | `plataforma/tenancy` |
+| `state/<assunto>` (catálogo, preços, estoque, vendas e carrinho) | `modulos/<dono>/ui/`; o carrinho fica em `modulos/vendas/ui` |
+| `features/auth`, `features/equipe` | `modulos/equipe/ui` |
+| `features/pdv`, `features/vendas` | `modulos/vendas/ui` |
+| `features/catalogo` | `modulos/catalogo/ui` (produtos, categorias e coleções) e `modulos/estoque/ui` (estoque e depósitos) |
+| `features/precos` | `modulos/precificacao/ui`, `modulos/promocoes/ui` e `modulos/pagamentos/ui` |
+| `features/origens` | `modulos/origens/ui` |
+| `features/lojas` | `app/layout/SeletorEmpresaLoja` |
+| `features/gestao` | `modulos/empresa/ui` |
+| `features/plataforma` | `modulos/admin/ui` |
 
 ---
 
@@ -28,7 +66,7 @@
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
 | 1-22 | Configuração escrita no código, `getFirestore` sem cache, `getStorage` sem uso, `getAuth` | `src/data/firebase/client.ts` + `.env.*` + `src/shared/config/env.ts` | F0-T04, F3-T01 | planejado |
-| (não existe) | Caminhos do Firestore por loja. Hoje os nomes das coleções estão escritos em cada chamada de `firestoreService.js` | `src/data/firebase/caminhos.ts` (layouts `raiz` e `lojas`) | F3-T08, F6-T02 | planejado |
+| (não existe) | Caminhos do Firestore por empresa e loja. Hoje os nomes das coleções estão escritos em cada chamada de `firestoreService.js` | `src/plataforma/tenancy/caminhos.ts` (layouts `raiz` e `empresas`) | F3-T08, F6-T02 | planejado |
 
 ### `src/services/firestoreService.js` (1376 linhas)
 

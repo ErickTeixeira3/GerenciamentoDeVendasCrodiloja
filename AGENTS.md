@@ -69,14 +69,19 @@ Se ainda houver dúvida, **pergunte ao usuário**.
 10. **Exclusão definitiva é proibida.** No app, só exclusão lógica. Em scripts, só com confirmação e backup.
 11. **Não edite entradas antigas do REGISTRO.** Correções viram entradas novas.
 12. **Não amplie o escopo por conta própria.** Uma melhoria fora da tarefa vira sugestão, não código.
-13. **Cada loja só acessa os próprios dados** (D-25, D-26). É requisito obrigatório do usuário.
-    - Caminhos do Firestore só saem de `data/firebase/caminhos.ts`; nunca escreva o nome de uma coleção numa chamada.
+13. **Cada empresa só acessa os próprios dados** (D-25, D-56). Dentro dela, cada membro só acessa as lojas em que tem papel. É requisito obrigatório do usuário.
+    - Caminhos do Firestore só saem de `plataforma/tenancy/caminhos.ts`, e só para coleções declaradas por um módulo; nunca escreva o nome de uma coleção numa chamada.
     - Nada de `collectionGroup` em dados de negócio (a única exceção é `Membros`).
-    - Toda coleção nova ganha teste de regras com um membro de outra loja, que precisa ser negado.
-    - Chaves guardadas no aparelho levam a conta e a loja.
-    - Papéis (D-45): `admin` é da plataforma e acessa todas as lojas; `gerente` administra uma loja; `vendedor` vende e mexe em vendas e estoque.
-    - O código pergunta "pode fazer esta ação?" (D-47), nunca "qual é o papel?".
+    - Toda coleção nova ganha teste de regras com um membro de outra empresa e um de outra loja da mesma empresa, que precisam ser negados.
+    - Chaves guardadas no aparelho levam a conta, a empresa e a loja.
+    - Papéis (D-57): `admin` é da plataforma e acessa todas as empresas; `titular` é o dono da empresa; `gerente` administra a empresa toda ou uma loja; `vendedor` vende e mexe em vendas e estoque de uma loja.
+    - O código pergunta "pode fazer esta ação?" (D-47), nunca "qual é o papel?". Recursos e limites do plano são consultados do mesmo jeito (D-59).
 14. **Prepare, não construa.** As expansões marcadas com "Preparar" no plano §2.6 ganham só o ponto de encaixe (campo, tipo ou interface) e um teste. Construir a função exige pedido do usuário.
+15. **Expanda sem puxadinho** (D-62 a D-64; plano §4.8).
+    - Uma função nova entra como módulo novo ou por um ponto de extensão (registro, porta ou evento). Não edite um módulo existente para encaixar outro. Se faltar um ponto de extensão, proponha-o no plano e crie-o antes, numa tarefa própria.
+    - Proibido: `if` por empresa, loja ou papel; valores sentinela; importar arquivo interno de outro módulo; módulo antigo importando módulo novo.
+    - Campo novo é opcional, tem valor padrão e sobe a `schemaVersao`. As regras aceitam o campo antes do app que o grava. Nada é renomeado no lugar (expand/contract).
+    - Uma regra de negócio que muda com o tempo ganha versão nova; a antiga continua valendo para o histórico.
 
 ---
 
@@ -108,7 +113,7 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
   - sempre inteiro em centavos (tipo `Centavos`);
   - percentual em pontos-base (tipo `Bp`, 1% = 100);
   - nunca `float` para dinheiro, nunca `toFixed` em cálculo.
-- **Camadas:** siga as regras de dependência do plano §4.3. Um componente nunca importa o Firebase.
+- **Módulos e camadas:** siga o plano §4.1 a §4.3 e §4.8. Cada módulo tem `dominio`, `aplicacao`, `infra` e `ui`, e outro módulo só usa o `index.ts` dele. Um componente nunca importa o Firebase.
 - **Arquivos:**
   - componentes em `PascalCase.tsx`;
   - hooks em `useAlgo.ts`;
@@ -186,8 +191,8 @@ Atualize esta seção ao fim de cada fase.
   - Auth: cadastro público desligado e conta desconhecida desabilitada (R-0006);
   - banco: proteção contra exclusão ligada (R-0006).
 - **Branch de trabalho:** `refactor/arquitetura`, também no `origin` (D-40). `origin/main` continua em `892c4fb`.
-- **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008).
+- **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008); empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível (R-0009).
 - **Próximos passos:**
-  - respostas às perguntas Q-24 a Q-28 e à S-11 (plano §2.5 e §2.6);
+  - respostas às perguntas Q-29 a Q-31 e à suposição S-13 (plano §2.3 e §2.5);
   - F0: fins de linha, scripts, ambientes, emulador, semente e homologação.
 - **Urgências:** nenhuma. O incidente de segurança foi contido (R-0006).
