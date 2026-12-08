@@ -145,7 +145,8 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 | `npm run emu:seed` | A partir da F0-T06 |
 | `npm run dev` | Liberado desde a F0-T04 (R-0015): usa o emulador, que precisa estar rodando (`npm run emu`) |
 | `npm run verify`, `test`, `test:rules`, `test:e2e` | A partir da F0-T09 e F0-T12 |
-| `npm run backup:prod` (somente leitura) | A partir da F0-T03 |
+| `npm run backup:prod` (somente leitura), `ops:contas` e `ops:comparar` | Já (F0-T03, R-0014) |
+| `npm run ops:restaurar` | Já (F0-T03, R-0017). Simula por padrão e só grava com `--confirmar <código>`. Na produção, exige `--backup-antes` e o protocolo do §6 |
 | `npm run deploy:hml`, `npm run deploy:prod` | A partir da F0-T11. Produção exige confirmação |
 
 **Credenciais**

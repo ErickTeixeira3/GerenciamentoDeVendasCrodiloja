@@ -1,0 +1,50 @@
+// Leitura de um backup local gerado por `backup-prod` (F0-T03).
+//
+// Todo arquivo lido é conferido com o SHA-256 do `manifesto.json`. Um backup sem manifesto
+// (os de 07/12) ou com um arquivo alterado é recusado.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/** Abre um backup e confere a integridade de cada arquivo que for lido. */
+export function abrirBackup(pasta) {
+  const absoluta = path.resolve(pasta);
+  const arquivoDoManifesto = path.join(absoluta, 'manifesto.json');
+  if (!fs.existsSync(arquivoDoManifesto)) {
+    throw new Error(`Backup recusado: não tem manifesto.json, então a integridade não pode ser conferida (${absoluta}).`);
+  }
+  const bytesDoManifesto = fs.readFileSync(arquivoDoManifesto);
+  const manifesto = JSON.parse(bytesDoManifesto.toString('utf8'));
+
+  function lerJson(relativo) {
+    const esperado = manifesto[relativo];
+    if (!esperado) throw new Error(`Backup recusado: ${relativo} não está no manifesto.`);
+    const bytes = fs.readFileSync(path.join(absoluta, relativo));
+    const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+    if (sha !== esperado.sha256) throw new Error(`Backup recusado: ${relativo} não confere com o manifesto. O arquivo foi alterado.`);
+    return JSON.parse(bytes.toString('utf8'));
+  }
+
+  const resumo = lerJson('summary.json');
+  const raizes = Object.keys(manifesto)
+    .filter((r) => /^firestore\/collections\/[^/]+\.json$/.test(r))
+    .map((r) => r.slice('firestore/collections/'.length, -'.json'.length))
+    .sort();
+  // Backups anteriores ao R-0017 não consultavam subcoleções: para eles, a lista fica vazia.
+  const subcolecoes = manifesto['firestore/subcolecoes.json'] ? lerJson('firestore/subcolecoes.json') : {};
+
+  return {
+    pasta: absoluta,
+    resumo,
+    /** SHA-256 do manifesto: identifica o conteúdo exato do backup. */
+    sha256: crypto.createHash('sha256').update(bytesDoManifesto).digest('hex'),
+    consultouSubcolecoes: Boolean(manifesto['firestore/subcolecoes.json']),
+    colecoes: [...raizes, ...Object.keys(subcolecoes).sort()],
+    /** Documentos de uma coleção (da raiz ou subcoleção), no formato da API REST. */
+    documentos(caminhoDaColecao) {
+      if (raizes.includes(caminhoDaColecao)) return lerJson(`firestore/collections/${caminhoDaColecao}.json`);
+      if (Object.hasOwn(subcolecoes, caminhoDaColecao)) return subcolecoes[caminhoDaColecao];
+      throw new Error(`A coleção ${caminhoDaColecao} não está no backup.`);
+    },
+  };
+}

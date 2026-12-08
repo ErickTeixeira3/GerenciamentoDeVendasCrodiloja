@@ -40,6 +40,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0014](#r-0014) | 2026-12-08 | F0-T03 (parte a) | Scripts de leitura da produção versionados, backup completo e comparação com o de 07/12 | Leitura |
 | [R-0015](#r-0015) | 2026-12-08 | F0-T04 | Ambientes separados: configuração em `.env.*`, `npm run dev` no emulador e travas contra a produção fora do domínio publicado | Não |
 | [R-0016](#r-0016) | 2026-12-08 | F0-T05 | Emulador local (`npm run emu` e `emu:parar`), com projeto e portas por instância para vários agentes, e o app aberto nele. Incidente: emuladores de outro projeto encerrados por engano nos testes | Não |
+| [R-0017](#r-0017) | 2026-12-08 | F0-T03 (parte b) | Restauração seletiva (`ops:restaurar`), backup com subcoleções e a primeira restauração completa no emulador (DoD-05). Desvio: um teste rodou a simulação na produção, só com leitura | Leitura |
 
 ## Modelo de entrada
 
@@ -795,3 +796,87 @@ Copie o bloco abaixo para cada entrada nova.
   - F0-T03 parte b: `restaurar.mjs`, testado neste emulador;
   - F0-T06: `npm run emu:seed`, com importação e exportação dos dados em `C:\Users\erick\crodiloja-dados\`;
   - F0-T09: a validação das variáveis e a conferência das portas das 10 instâncias viram testes automatizados.
+
+## R-0017
+
+**2026-12-08 · F0-T03 (parte b) · Restauração seletiva e backup com subcoleções**
+
+- **Decisões e IDs:** F0-T03; plano §3.2 e §3.4; DoD-05; AGENTS.md regras 1, 2, 3 e 10.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0017)` na mensagem.
+- **Ambiente:** emulador local (instância 2, projeto `demo-restauracao`) e PRODUÇÃO só com leitura: o backup e a simulação descrita em "Desvio". O usuário liberou a leitura: "pode ler tudo que precisar de onde quiser".
+- **O que foi feito:**
+  1. `scripts/ops/lib/credencial.mjs` (novo): a credencial saiu de `leitura.mjs`. `abrirChamadas` devolve a conta mascarada e uma função de chamada autenticada; o token fica só dentro dela. Só `leitura.mjs` e `escrita.mjs` a usam, cada uma com a sua lista fechada. A lista de leitura não mudou.
+  2. `scripts/ops/lib/escrita.mjs` (novo):
+     - `exigirEscritaDeRestauracao` só aceita o `commit` do projeto, com o corpo só com `writes` (de 1 a 500);
+     - cada escrita é só um `update` com `name` e `fields`, com a pré-condição `exists: false` ou um `updateTime`, e com um documento do plano simulado;
+     - `delete`, transformações, `updateMask`, outros endpoints e outros projetos são recusados antes de sair da máquina.
+  3. `scripts/ops/lib/destinos.mjs` (novo):
+     - emulador: só host local, com o projeto `demo-…` e as portas da instância (`CRODILOJA_EMU_*`), e a credencial de administrador do emulador;
+     - produção: lê pela lista fechada de leitura e grava só por `escrita.mjs`.
+  4. `scripts/ops/lib/backup-local.mjs` (novo): confere o SHA-256 de cada arquivo lido com o `manifesto.json` e recusa backup sem manifesto (os de 07/12) ou com arquivo alterado.
+  5. `scripts/ops/lib/documentos.mjs` e `scripts/ops/lib/restauracao.mjs` (novos, funções puras):
+     - caminhos dos documentos e comparação de campos sem depender da ordem;
+     - o plano: criar, sobrescrever, igual e "só no destino", que nunca é mexido;
+     - o código de confirmação: 8 caracteres do SHA-256 do destino, da origem e do seu manifesto, do backup de segurança, do estado do destino e do conteúdo a gravar;
+     - as escritas com pré-condição, em lotes de 500.
+  6. `scripts/ops/restaurar.mjs` (`npm run ops:restaurar`):
+     - opções: `--backup <pasta>` com `--tudo` ou `--colecao <caminho>` (e `--ids`); `--destino emulador|producao`; `--backup-antes <pasta>`; `--confirmar <código>`;
+     - confere as opções e os backups antes de qualquer acesso à rede;
+     - sem `--confirmar`, só simula. Com ele, simula de novo e recusa se o código mudou;
+     - grava em lotes atômicos e depois relê o destino e compara com o backup;
+     - na produção, a origem precisa ser um backup da produção, e o `--backup-antes` um backup completo da produção de no máximo 60 minutos. Também vale o protocolo do AGENTS.md §6.
+  7. `scripts/ops/backup-prod.mjs`: passa a ler as subcoleções, em qualquer nível. Para isso:
+     - consulta `listCollectionIds` em cada documento, 8 de cada vez;
+     - lista com `showMissing=true`, que acha também subcoleções debaixo de documentos ausentes;
+     - grava `firestore/subcolecoes.json`, mesmo vazio, e soma ao `summary.json` as subcoleções, os documentos consultados e os ausentes com subcoleções;
+     - custo: 1 leitura a mais por documento.
+  8. `scripts/ops/comparar-backups.mjs`: compara também as subcoleções. Nos backups antigos, aparecem como "não consultadas".
+  9. `package.json`: script `ops:restaurar`. Também foram alterados o AGENTS.md (§5), o plano (§3.4, F0-T03 e F0-T08) e o MAPA.
+- **Por quê:** o plano §3.4 pede restauração seletiva ensaiada no emulador (DoD-05) e backup com subcoleções. Sem uma restauração testada, um backup não garante a volta dos dados.
+- **Desvio durante os testes:**
+  - uma conferência de recusa chegou à produção. O caso "backup de segurança antigo" usou o `2026-12-08-f0-t03`, que tinha 37 minutos, dentro do limite de 60. A simulação rodou de verdade;
+  - ela leu a coleção `Produtos` da produção (cerca de 182 leituras de documentos) e parou sem gravar, porque não havia `--confirmar`. Sem `--confirmar`, a sessão de escrita nem é aberta;
+  - o backup feito depois, comparado com o anterior, não mostra nenhum documento novo, removido ou alterado;
+  - correção: as conferências de produção passaram a usar backups sintéticos, sem dado real, e a rodar com a rede bloqueada no processo de teste (um pré-carregamento que recusa `fetch`, `http`, `https`, `net` e `tls`). Se uma trava falhar, a chamada para na máquina.
+- **Arquivos:**
+  - criados: `scripts/ops/restaurar.mjs` e, em `scripts/ops/lib/`, `credencial.mjs`, `escrita.mjs`, `destinos.mjs`, `backup-local.mjs`, `documentos.mjs` e `restauracao.mjs`;
+  - alterados: `scripts/ops/lib/leitura.mjs`, `scripts/ops/backup-prod.mjs`, `scripts/ops/comparar-backups.mjs`, `package.json`, `AGENTS.md`, o plano, o MAPA e este registro.
+- **Como verificar:**
+  - 41 conferências sem rede, sem falha:
+    - 16 da lista de escrita: o commit válido é aceito, e 15 variações são recusadas (`delete`, sem pré-condição, transformação, `updateMask`, campo extra, documento fora do plano ou de outro projeto, `exists: true`, pré-condição vazia, `transaction` no corpo, lote vazio ou com 501, GET, `batchWrite` e outro projeto);
+    - 19 das funções puras;
+    - 6 da integridade, com um backup sintético: o arquivo alterado e o backup sem manifesto são recusados;
+  - lista de leitura: as 4 chamadas novas do backup são aceitas, e `commit`, PATCH e DELETE são recusados;
+  - 14 recusas do `ops:restaurar` antes de qualquer acesso à rede: opções inválidas ou combinadas, opção desconhecida, backup sem manifesto, backup com falhas, coleção ou id fora do backup, produção sem `--backup-antes`, `--backup-antes` com falhas e emulador desligado;
+  - com a rede bloqueada: o `--backup-antes` de 451 minutos, de outro projeto, com falhas ou com data no futuro é recusado, e a origem de outro projeto também. Com tudo válido, o processo parou na rede bloqueada, ao renovar a credencial. O login do firebase-tools continuou igual;
+  - `npm run backup:prod -- --rotulo f0-t03b`:
+    - `C:\Users\erick\crodiloja-backups\2026-12-08-f0-t03b`, com 20 arquivos e 809.285 bytes, em 12,5 s;
+    - SHA-256 do manifesto: `f6e1ac63bb8c55d9dd210b67a1a6651949906dfaf34844725ee489b93c03efe9`;
+    - as mesmas contagens de antes: Categorias 15, Colecoes 25, Configuracoes 1, Depositos 3, Eventos 8, Produtos 182, Promocoes 3, RegrasPreco 2 e Vendas 118;
+    - **0 subcoleções** em 357 documentos consultados, e 0 documentos ausentes com subcoleções;
+  - `npm run ops:comparar` entre `2026-12-08-f0-t03` e `2026-12-08-f0-t03b`: nenhum documento novo, removido ou alterado. Regras, índices, proteção contra exclusão, cadastro, contas, logins e hosting continuam iguais;
+  - ensaio no emulador (instância 2, `demo-restauracao`, Firestore na 8200):
+    - restauração completa (`--tudo`): a simulação mostrou 357 a criar, com o código `BEC77573`. A execução gravou 1 lote, e a verificação deu 357 de 357 iguais. Uma nova simulação não acha nada a gravar;
+    - conferência independente, com uma comparação própria, fora das funções da restauração: 9 coleções, 357 documentos, 0 diferenças;
+    - dano provocado: 2 produtos alterados, 1 apagado, 1 a mais e 1 venda alterada. A simulação de `Produtos` mostrou 1 a criar, 2 a sobrescrever, 179 iguais e 1 só no destino;
+    - mudança depois da simulação: o código antigo `B39DE5DC` foi recusado, sem gravar nada. Com o novo `587283CF`, digitado em minúsculas, foram gravados 3, com 182 de 182 iguais. O documento a mais ficou;
+    - por id (`--ids`, 1 venda): 1 sobrescrito, 1 de 1 igual, e `Vendas` com 118 de 118;
+    - corrida: com o plano de 2 categorias, uma delas mudou antes da gravação. O Firestore recusou o lote com HTTP 400 `FAILED_PRECONDITION`, e a outra categoria não foi gravada: o lote é atômico. Criar com `exists: false` sobre um documento existente deu HTTP 409 `ALREADY_EXISTS`;
+    - subcoleção, com um backup sintético: `Vendas/venda-sintetica/Itens`, 2 criados, 2 de 2;
+    - 1.201 documentos sintéticos: 3 lotes (500, 500 e 201), 1.201 de 1.201, em 2,7 s;
+    - conferência independente final: os 357 documentos iguais ao backup. A única diferença é o documento a mais em `Produtos`, que a restauração não apaga;
+    - os logs do emulador não guardaram conteúdo: o do Firestore ficou vazio, e o do firebase-tools, com 44 linhas, não tem valores de documentos. A instância parou com `emu:parar`, as 6 portas ficaram livres, nenhum processo sobrou, e a pasta da instância e os backups sintéticos foram apagados;
+  - `node --check` nos 15 scripts de `scripts/ops` e `scripts/emu`; `npm run lint` → 0 erros, nenhum aviso nos scripts; `npm run build` → ok.
+- **Impacto em dados de produção:** nenhum dado alterado. Houve só leituras: o backup (cerca de 715, metade delas na consulta das subcoleções) e a simulação do desvio (cerca de 182). A cota diária do Spark é de 50 mil leituras.
+- **Riscos e pontos de atenção:**
+  - o caminho de escrita na nuvem ainda não rodou: só o do emulador. O primeiro ensaio na nuvem é na homologação (F0-T08), antes de qualquer uso na produção;
+  - um documento restaurado tem o conteúdo do backup, mas `createTime` e `updateTime` novos: os metadados não são restauráveis;
+  - os backups de 07/12 não têm manifesto e não são aceitos pela restauração;
+  - a simulação mostra o código. Na produção, a trava é o protocolo do AGENTS.md §6: o `--confirmar` só é usado depois do "confirmo" do usuário para aquela ação;
+  - o `emu:parar` encerra o emulador à força no Windows, então ele não exporta dados ao sair. Isso importa para a F0-T06.
+- **Como reverter:** `git revert` do commit. O backup novo é só uma pasta local.
+- **Pendências geradas:**
+  - F0-T08: destino `hml` no `ops:restaurar` e um ensaio na homologação;
+  - F0-T09: as 41 conferências, os casos da lista de leitura e as recusas do comando viram testes automatizados, com a rede bloqueada nos testes de produção;
+  - F0-T06: exportar os dados do emulador sem depender do encerramento;
+  - F6-T04: o arquivo de desfazer da migração, no formato de documentos do backup (`name` e `fields`), para o `ops:restaurar` aceitá-lo.

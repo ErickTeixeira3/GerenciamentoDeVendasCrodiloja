@@ -29,17 +29,27 @@ const listar = (pasta, relativo) => {
 console.log(`Comparando ${path.basename(antiga)} → ${path.basename(nova)}\n`);
 
 // Firestore
-const colecoes = new Set([...listar(antiga, 'firestore/collections'), ...listar(nova, 'firestore/collections')]);
-for (const arquivo of [...colecoes].sort()) {
+function compararColecao(nome, docsAntigos, docsNovos) {
   const porId = (docs) => new Map((docs ?? []).map((d) => [d.name.split('/').pop(), d.updateTime]));
-  const a = porId(lerJson(antiga, `firestore/collections/${arquivo}`));
-  const b = porId(lerJson(nova, `firestore/collections/${arquivo}`));
+  const a = porId(docsAntigos);
+  const b = porId(docsNovos);
   const novos = [...b.keys()].filter((id) => !a.has(id));
   const removidos = [...a.keys()].filter((id) => !b.has(id));
   const alterados = [...b.keys()].filter((id) => a.has(id) && a.get(id) !== b.get(id));
-  const nome = arquivo.replace(/\.json$/, '');
   const detalhe = (rotulo, ids) => (ids.length ? ` | ${rotulo} ${ids.length}: ${ids.slice(0, 10).join(', ')}${ids.length > 10 ? '…' : ''}` : '');
   console.log(`${nome}: ${a.size} → ${b.size}${detalhe('novos', novos)}${detalhe('removidos', removidos)}${detalhe('alterados', alterados)}`);
+}
+const colecoes = new Set([...listar(antiga, 'firestore/collections'), ...listar(nova, 'firestore/collections')]);
+for (const arquivo of [...colecoes].sort()) {
+  compararColecao(arquivo.replace(/\.json$/, ''), lerJson(antiga, `firestore/collections/${arquivo}`), lerJson(nova, `firestore/collections/${arquivo}`));
+}
+// Subcoleções: só existem nos backups a partir do R-0017.
+const subAntigas = lerJson(antiga, 'firestore/subcolecoes.json');
+const subNovas = lerJson(nova, 'firestore/subcolecoes.json');
+const situacao = (sub) => (sub ? `${Object.keys(sub).length} subcoleções` : 'não consultadas');
+console.log(`Subcoleções: ${situacao(subAntigas)} → ${situacao(subNovas)}`);
+for (const caminho of [...new Set([...Object.keys(subAntigas ?? {}), ...Object.keys(subNovas ?? {})])].sort()) {
+  compararColecao(caminho, subAntigas?.[caminho], subNovas?.[caminho]);
 }
 
 // Regras, índices, banco, Auth e hosting

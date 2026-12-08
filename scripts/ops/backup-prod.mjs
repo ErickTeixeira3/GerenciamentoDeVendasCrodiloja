@@ -5,10 +5,15 @@
 // Grava em `<CRODILOJA_BACKUPS ou ~/crodiloja-backups>/<AAAA-MM-DD>-<rotulo>/`, fora do repositório
 // e do OneDrive, e nunca sobrescreve uma pasta existente. O `manifesto.json` traz o SHA-256 de
 // cada arquivo. Na tela aparecem só contagens; e-mails saem mascarados e o token nunca aparece.
+//
+// Firestore: cada coleção da raiz vai para `firestore/collections/<Colecao>.json`, e as subcoleções,
+// em qualquer nível, para `firestore/subcolecoes.json` (`{ "<Colecao>/<id>/<Sub>": [documentos] }`),
+// gravado mesmo vazio para registrar que a consulta foi feita. A consulta custa 1 leitura por documento.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { caminhoNaUrl, caminhoRelativo } from './lib/documentos.mjs';
 import { abrirSessaoDeLeitura, mascararEmail, PROJETO_PRODUCAO } from './lib/leitura.mjs';
 import { criarPastaNova, exigirPastaSegura, pastaDosBackups, RAIZ_DO_REPOSITORIO } from './lib/pastas.mjs';
 
@@ -92,21 +97,72 @@ const buckets = await sessao.ler('GET', `https://firebasestorage.googleapis.com/
 gravar('storage/buckets.json', buckets.json);
 resumo.storage = (buckets.json?.buckets ?? []).length;
 
-// 4. Firestore: todas as coleções da raiz, documento por documento.
-const colecoes = await lerOuFalhar('coleções', 'POST', `${FS}/documents:listCollectionIds`, { pageSize: 200 });
-resumo.colecoes = {};
-for (const colecao of colecoes.json?.collectionIds ?? []) {
+// 4. Firestore: as coleções da raiz e as subcoleções de cada documento, em qualquer nível (plano §3.4).
+//    `showMissing` traz também os documentos ausentes que têm subcoleções; eles não são gravados.
+async function listarDocumentos(caminhoDaColecao) {
   const documentos = [];
   let pagina = '';
   do {
-    const r = await lerOuFalhar(`coleção ${colecao}`, 'GET', `${FS}/documents/${encodeURIComponent(colecao)}?pageSize=300${pagina ? `&pageToken=${encodeURIComponent(pagina)}` : ''}`);
+    const sufixo = pagina ? `&pageToken=${encodeURIComponent(pagina)}` : '';
+    const r = await lerOuFalhar(`coleção ${caminhoDaColecao}`, 'GET', `${FS}/documents/${caminhoNaUrl(caminhoDaColecao)}?pageSize=300&showMissing=true${sufixo}`);
     if (r.status !== 200) break;
     documentos.push(...(r.json?.documents ?? []));
     pagina = r.json?.nextPageToken ?? '';
   } while (pagina);
+  return documentos;
+}
+async function listarSubcolecoes(caminhoDoDocumento) {
+  const ids = [];
+  let pagina = '';
+  do {
+    const corpo = { pageSize: 100, ...(pagina ? { pageToken: pagina } : {}) };
+    const r = await lerOuFalhar(`subcoleções de ${caminhoDoDocumento}`, 'POST', `${FS}/documents/${caminhoNaUrl(caminhoDoDocumento)}:listCollectionIds`, corpo);
+    if (r.status !== 200) break;
+    ids.push(...(r.json?.collectionIds ?? []));
+    pagina = r.json?.nextPageToken ?? '';
+  } while (pagina);
+  return ids;
+}
+/** Executa `tarefa` para cada item, com no máximo `limite` ao mesmo tempo. */
+async function emParalelo(itens, limite, tarefa) {
+  let proximo = 0;
+  const trabalhar = async () => {
+    while (proximo < itens.length) await tarefa(itens[proximo++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(limite, itens.length) }, trabalhar));
+}
+const subcolecoes = {};
+let documentosConsultados = 0;
+let ausentesComSubcolecoes = 0;
+async function percorrerSubcolecoes(documentos) {
+  await emParalelo(documentos, 8, async (documento) => {
+    const caminho = caminhoRelativo(documento.name);
+    documentosConsultados += 1;
+    for (const id of await listarSubcolecoes(caminho)) {
+      const caminhoDaSub = `${caminho}/${id}`;
+      const daSub = await listarDocumentos(caminhoDaSub);
+      subcolecoes[caminhoDaSub] = daSub.filter((d) => d.createTime);
+      ausentesComSubcolecoes += daSub.length - subcolecoes[caminhoDaSub].length;
+      await percorrerSubcolecoes(daSub);
+    }
+  });
+}
+
+const colecoes = await lerOuFalhar('coleções', 'POST', `${FS}/documents:listCollectionIds`, { pageSize: 200 });
+resumo.colecoes = {};
+for (const colecao of colecoes.json?.collectionIds ?? []) {
+  const listados = await listarDocumentos(colecao);
+  const documentos = listados.filter((d) => d.createTime);
+  ausentesComSubcolecoes += listados.length - documentos.length;
   gravar(`firestore/collections/${colecao}.json`, documentos);
   resumo.colecoes[colecao] = documentos.length;
+  await percorrerSubcolecoes(listados);
 }
+const subcolecoesEmOrdem = Object.fromEntries(Object.keys(subcolecoes).sort().map((c) => [c, subcolecoes[c]]));
+gravar('firestore/subcolecoes.json', subcolecoesEmOrdem);
+resumo.subcolecoes = Object.fromEntries(Object.entries(subcolecoesEmOrdem).map(([c, docs]) => [c, docs.length]));
+resumo.documentosConsultadosPorSubcolecoes = documentosConsultados;
+resumo.ausentesComSubcolecoes = ausentesComSubcolecoes;
 
 resumo.fim = new Date().toISOString();
 resumo.falhas = falhas;
@@ -118,6 +174,8 @@ const totalDeBytes = Object.values(manifesto).reduce((soma, a) => soma + a.bytes
 console.log(`Backup em: ${destino}`);
 console.log(`Conta: ${sessao.conta} | hosting: ${versaoPublicada?.split('/').pop() ?? '-'} | índices: ${resumo.indices} | contas: ${resumo.auth.contas} (${resumo.auth.desabilitadas} desabilitadas)`);
 console.log(`Coleções: ${Object.entries(resumo.colecoes).map(([c, n]) => `${c} ${n}`).join(', ')}`);
+const totalSub = Object.values(resumo.subcolecoes).reduce((soma, n) => soma + n, 0);
+console.log(`Subcoleções: ${Object.keys(resumo.subcolecoes).length} (${totalSub} documentos), em ${documentosConsultados} documentos consultados; ausentes com subcoleções: ${ausentesComSubcolecoes}`);
 console.log(`${Object.keys(manifesto).length} arquivos, ${totalDeBytes} bytes; SHA-256 do manifesto: ${crypto.createHash('sha256').update(textoDoManifesto).digest('hex')}`);
 if (falhas.length) {
   console.error(`ATENÇÃO, ${falhas.length} leitura(s) falharam:\n- ${falhas.join('\n- ')}`);

@@ -474,6 +474,7 @@ O Spark não tem PITR nem exportação gerenciada. Por isso:
 - **Restauração:** `scripts/ops/restaurar.mjs`.
   - Restauração seletiva, por coleção ou por IDs, a partir de um backup ou de um arquivo de desfazer gerado pela migração.
   - É ensaiada no emulador (DoD-05) e só roda em produção com confirmação.
+  - Simula por padrão e só grava com `--confirmar <código>`, em lotes atômicos com pré-condição em cada documento. Nunca apaga (R-0017).
 - **Cópia fora da máquina:** os backups ficam só neste computador. Guardar uma cópia num disco externo ou drive pessoal fica a seu critério, porque os backups contêm e-mails da equipe.
 
 ---
@@ -1332,7 +1333,10 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - `scripts/ops/restaurar.mjs`: restauração seletiva (§3.4), testada só no emulador (DoD-05).
   - Aceite: backup completo gerado e comparado com o de 07/12, com as diferenças explicadas.
   - Divisão: a) `backup-prod`, `contas` e `comparar-backups`; b) `restaurar.mjs`, depois da F0-T05, porque é testado no emulador.
-  - Status: em andamento. Parte a concluída (R-0014).
+  - Status: concluída (R-0014 e R-0017).
+    - O backup também lê as subcoleções, em qualquer nível. A produção não tem nenhuma.
+    - `npm run ops:restaurar` fez a primeira restauração completa no emulador a partir de um backup de produção (DoD-05).
+    - O caminho de escrita na nuvem é ensaiado na homologação (F0-T08), antes de qualquer uso na produção. O arquivo de desfazer da migração entra na F6-T04.
 - **F0-T04 · Separação de ambientes no app.** Resp.: IA.
   - Fazer:
     - a configuração passa a vir de `import.meta.env`;
@@ -1367,7 +1371,8 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - criar o projeto pela CLI, no Spark e sem conta de faturamento, com Firestore em `southamerica-east1`;
     - Auth por e-mail e senha, com cadastro desligado;
     - carregar a semente;
-    - hosting próprio.
+    - hosting próprio;
+    - destino `hml` no `ops:restaurar`, com um ensaio de restauração. É o primeiro teste do caminho de escrita na nuvem (R-0017).
   - Aceite: o app de homologação abre nos tablets.
   - Status: planejada.
 - **F0-T09 · Ferramentas de qualidade.** Resp.: IA.

@@ -16,7 +16,8 @@
     "deploy": "firebase deploy",
     "backup:prod": "node scripts/ops/backup-prod.mjs",
     "ops:contas": "node scripts/ops/contas.mjs",
-    "ops:comparar": "node scripts/ops/comparar-backups.mjs"
+    "ops:comparar": "node scripts/ops/comparar-backups.mjs",
+    "ops:restaurar": "node scripts/ops/restaurar.mjs"
   },
   "dependencies": {
     "firebase": "^13.0.0",
