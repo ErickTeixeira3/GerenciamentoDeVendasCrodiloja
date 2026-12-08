@@ -1,0 +1,13 @@
+# Fins de linha (F0-T01): todo arquivo de texto fica com LF, no repositório e na cópia de trabalho.
+* text=auto eol=lf
+
+# Binários: nunca convertidos.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary

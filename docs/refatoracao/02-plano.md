@@ -1322,7 +1322,7 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
 - **F0-T01 · Fins de linha.** Resp.: IA.
   - Fazer: criar `.gitattributes` (`* text=auto eol=lf`) e normalizar todos os arquivos num commit só de whitespace. O índice do git já está todo em LF (conferido no R-0011), então a tarefa se resume ao `.gitattributes`.
   - Aceite: `git diff -w` vazio; build idêntico.
-  - Status: planejada.
+  - Status: concluída (R-0013).
 - **F0-T02 · `.gitignore` ampliado.** Resp.: IA.
   - Status: concluída (R-0005).
 - **F0-T03 · Scripts de leitura da produção versionados.** Resp.: IA.

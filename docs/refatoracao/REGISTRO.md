@@ -36,6 +36,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0010](#r-0010) | 2026-12-08 | F0-T00 | Plano: quarta rodada de respostas (catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja) | Não |
 | [R-0011](#r-0011) | 2026-12-08 | F0-T00 | Plano: revisão final antes da F0 (fases detalhadas, vários agentes, camadas, contadores, virada e custo) | Não |
 | [R-0012](#r-0012) | 2026-12-08 | F0-T00 | Plano: descontos das vendas legadas mantidos na migração (S-04 confirmada, M012 corrigida) e início da F0 | Leitura (backup local) |
+| [R-0013](#r-0013) | 2026-12-08 | F0-T01 | Fins de linha: `.gitattributes` com LF e cópia de trabalho normalizada | Não |
 
 ## Modelo de entrada
 
@@ -622,4 +623,26 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Riscos e pontos de atenção:** o ajuste do tipo `legado` só existe em vendas migradas; o motor nunca o cria numa venda nova.
 - **Como reverter:** `git revert` do commit (só documentação).
+- **Pendências geradas:** nenhuma.
+
+## R-0013
+
+**2026-12-08 · F0-T01 · Fins de linha**
+
+- **Decisões e IDs:** F0-T01; convenção de fins de linha do `AGENTS.md` §4.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0013)` na mensagem.
+- **Ambiente:** local.
+- **O que foi feito:**
+  1. Criado o `.gitattributes`: `* text=auto eol=lf`, com imagens, fontes e PDF marcados como binários.
+  2. `git add --renormalize .` → nenhuma mudança no índice, que já estava todo em LF.
+  3. A máquina usa `core.autocrlf=true`, então 18 arquivos estavam com CRLF na cópia de trabalho. Como a árvore estava limpa, cada um foi apagado e extraído de novo do índice (`git checkout --`), agora com LF.
+- **Por quê:** fins de linha mistos geram diffs falsos e conflitos entre agentes, e o Prettier da F0-T09 vai exigir LF.
+- **Arquivos:** criado `.gitattributes`; alterados o plano (status da F0-T01), o MAPA (linha nova em "Estilos, assets e configuração") e este registro. O conteúdo dos outros arquivos não mudou.
+- **Como verificar:**
+  - `git ls-files --eol` → 43 arquivos `i/lf w/lf`, mais `src/assets/hero.png` (binário) e `src/assets/react.svg` (sem quebra de linha);
+  - `git diff --cached -w`, fora o `.gitattributes` → vazio;
+  - build: os 6 arquivos gerados têm o mesmo SHA-256 de antes, menos `index.html` e `favicon.svg`, que o Vite copia com o fim de linha da origem. Prova: o build feito a partir do `index.html` com CRLF reproduz o hash antigo (`723aa095…`) e, sem os `\r`, é igual ao novo (`7e14666f…`); o `favicon.svg` convertido para CRLF dá o hash antigo (`f5c5480c…`);
+  - `npm run lint` → 0 erros; `npm run build` → ok.
+- **Impacto em dados de produção:** nenhum. No próximo deploy, `index.html` e `favicon.svg` vão com LF, sem efeito visível.
+- **Como reverter:** `git revert` do commit. A cópia de trabalho volta a CRLF no próximo checkout, por causa do `core.autocrlf`.
 - **Pendências geradas:** nenhuma.

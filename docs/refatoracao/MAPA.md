@@ -333,6 +333,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | `.oxlintrc.json` | Só `rules-of-hooks` como erro | Regras ampliadas + dependency-cruiser | F0-T09 | planejado |
 | `vite.config.js` | Plugin React | `vite.config.ts` (chunks, PWA, versão do app) | F0-T14, F4-T04, F9-T04 | planejado |
 | `README.md` | Desatualizado (cita regras que não existem) | README novo + runbooks | F10-T04 | planejado |
+| (não existe) | Fins de linha: `core.autocrlf` da máquina deixava 18 arquivos com CRLF na cópia de trabalho | `.gitattributes` (`* text=auto eol=lf` e binários marcados) | F0-T01 | migrado (R-0013) |
 | `.firebaserc` | Só o alias `default`, apontando para a produção | Aliases da produção e da homologação, usados por `deploy:hml` e `deploy:prod` | F0-T08, F0-T11 | planejado |
 | `.gitignore` | Ignorados do template do Vite | Ampliado com backups, sementes, relatórios de teste e arquivos locais do Firebase | F0-T02 | migrado (R-0005) |
 | `package-lock.json` | Versões travadas das dependências | Atualizado a cada dependência instalada, só pelo coordenador (AGENTS.md §9) | F0-T09 | planejado |
