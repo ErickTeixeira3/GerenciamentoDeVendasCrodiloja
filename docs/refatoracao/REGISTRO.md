@@ -38,6 +38,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0012](#r-0012) | 2026-12-08 | F0-T00 | Plano: descontos das vendas legadas mantidos na migração (S-04 confirmada, M012 corrigida) e início da F0 | Leitura (backup local) |
 | [R-0013](#r-0013) | 2026-12-08 | F0-T01 | Fins de linha: `.gitattributes` com LF e cópia de trabalho normalizada | Não |
 | [R-0014](#r-0014) | 2026-12-08 | F0-T03 (parte a) | Scripts de leitura da produção versionados, backup completo e comparação com o de 07/12 | Leitura |
+| [R-0015](#r-0015) | 2026-12-08 | F0-T04 | Ambientes separados: configuração em `.env.*`, `npm run dev` no emulador e travas contra a produção fora do domínio publicado | Não |
 
 ## Modelo de entrada
 
@@ -688,3 +689,46 @@ Copie o bloco abaixo para cada entrada nova.
 - **Pendências geradas:**
   - F0-T03 parte b: `restaurar.mjs`, depois da F0-T05;
   - a conferência da trava de leitura vira teste automatizado na F0-T09.
+
+## R-0015
+
+**2026-12-08 · F0-T04 · Separação de ambientes no app**
+
+- **Decisões e IDs:** F0-T04; AGENTS.md regra 3; diagnóstico §10.3 (a versão local já gravou dados de teste na produção).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0015)` na mensagem.
+- **Ambiente:** local. Nenhum servidor foi aberto com a configuração de produção.
+- **O que foi feito:**
+  1. A configuração do Firebase saiu do código e foi para três arquivos, carregados pelo modo do Vite:
+     - `.env.production`: os mesmos valores que estavam em `src/services/firebase.js`. É a configuração pública do app web, que o navegador já recebe;
+     - `.env.emulator`: projeto `demo-crodiloja`, que não existe na nuvem, e as portas do emulador (8080 e 9099), que variáveis de ambiente de mesmo nome podem trocar;
+     - `.env.hml`: variáveis vazias, preenchidas na F0-T08.
+  2. `src/plataforma/config/ambiente.js`, com funções puras:
+     - `lerAmbiente`: monta a configuração e diz qual variável falta;
+     - `enderecoLocal`;
+     - `motivoParaBloquear`: o servidor local nunca usa a produção, a versão de produção não abre em endereço local, e o emulador só aceita projeto `demo-…`;
+     - `verificarEmulador`: confere se o Firestore e o Auth do emulador respondem.
+  3. `src/plataforma/config/ambienteAtual.js`: aplica as regras ao `import.meta.env`. Se algo for proibido, mostra o motivo na tela e para antes de iniciar o Firebase.
+  4. `src/services/firebase.js`: usa a configuração do ambiente e, no modo emulador, conecta o Firestore e o Auth ao emulador. As exportações (`db`, `storage` e `auth`) não mudaram.
+  5. `src/main.jsx`: no modo emulador, só renderiza o app depois de confirmar que o emulador responde.
+  6. `vite.config.js`: valida as variáveis do modo e recusa a produção em `dev` e `preview`, já no terminal.
+  7. `package.json`: `dev` passou a `vite --mode emulator`; novo `build:hml`.
+- **Por quê:** até aqui, rodar o app localmente apontava para a produção. Foi assim que dados de teste foram gravados nela.
+- **Arquivos:**
+  - criados: `.env.production`, `.env.emulator`, `.env.hml`, `src/plataforma/config/ambiente.js` e `src/plataforma/config/ambienteAtual.js`;
+  - alterados: `src/services/firebase.js`, `src/main.jsx`, `vite.config.js`, `package.json`, `AGENTS.md` (regra 3 e §5), o plano, o MAPA e este registro.
+- **Como verificar:**
+  - `npm run build`: o bundle tem a mesma configuração de produção, nenhuma referência a `demo-crodiloja` e nenhum código de conexão ao emulador ou de `verificarEmulador`. As 9 menções a emulador são internas do SDK do Firebase e já existiam antes. O JS cresceu 2.146 bytes (1.100.582 → 1.102.728), o tamanho das travas;
+  - `vite build --mode emulator`: o bundle tem `demo-crodiloja`, a conexão ao emulador e nenhuma chave de produção;
+  - `vite build --mode hml` falha com "Configuração ausente: VITE_FIREBASE_API_KEY no modo "hml". Confira o arquivo .env.hml.";
+  - `vite --mode production` e `vite preview` falham antes de abrir o servidor com "O servidor local (dev ou preview) não pode usar o projeto de produção…";
+  - 26 conferências das funções puras por script, sem falha: variável faltando, `measurementId` opcional, portas padrão, 10 endereços locais e 5 não locais, produção no dev, em `localhost` e no domínio publicado, emulador com projeto `demo-…` e com projeto real, emulador no ar e porta fechada (mensagem com a porta e o "npm run emu");
+  - `npm run lint` → 0 erros.
+- **Impacto em dados de produção:** nenhum. O app publicado continua com a mesma configuração, e a trava de endereço local não vale no domínio publicado.
+- **Riscos e pontos de atenção:**
+  - a chave web do Firebase continua no repositório, agora no `.env.production`. Ela é pública por natureza. O gitleaks da F0-T09 vai precisar de uma exceção só para ela;
+  - abrir a versão de produção por um endereço de rede local, como `http://192.168.x.x`, passa a mostrar o aviso em vez do app. Os tablets usam o domínio publicado.
+- **Como reverter:** `git revert` do commit. A configuração volta para o código.
+- **Pendências geradas:**
+  - F0-T05: abrir o app no emulador e ver o aviso quando ele não estiver rodando;
+  - F0-T08: preencher o `.env.hml`;
+  - F0-T09: transformar as conferências em testes automatizados.

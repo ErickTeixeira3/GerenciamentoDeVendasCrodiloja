@@ -2,9 +2,21 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { verificarEmulador } from './plataforma/config/ambiente.js'
+import { ambiente, falhaFatal } from './plataforma/config/ambienteAtual.js'
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+function iniciar() {
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
+
+// Com o emulador (npm run dev), o app só abre se ele estiver rodando (F0-T04).
+// No build de produção a condição vira `false` e o Vite remove este trecho.
+if (import.meta.env.VITE_USAR_EMULADOR === 'true') {
+  verificarEmulador(ambiente.emulador).then(iniciar, (erro) => falhaFatal(erro.message))
+} else {
+  iniciar()
+}

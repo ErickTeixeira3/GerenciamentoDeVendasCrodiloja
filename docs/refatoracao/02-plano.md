@@ -1340,7 +1340,7 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - `npm run dev` usa o emulador;
     - o modo dev se recusa a rodar com o `projectId` de produção.
   - Aceite: build de produção com comportamento idêntico; `dev` sem emulador falha com mensagem clara.
-  - Status: planejada.
+  - Status: concluída (R-0015). O `.env.hml` é preenchido na F0-T08, e a abertura do app no emulador é conferida na F0-T05.
 - **F0-T05 · Emulator Suite.** Resp.: IA.
   - Fazer: configurar Auth, Firestore e UI no `firebase.json`, com portas padrão, e aceitar a base das portas e o projeto (`demo-…`) por variável de ambiente, para vários agentes rodarem emuladores ao mesmo tempo (AGENTS.md §9); criar `npm run emu`.
   - Aceite: app sobe no emulador.

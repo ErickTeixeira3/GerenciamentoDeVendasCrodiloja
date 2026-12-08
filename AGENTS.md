@@ -41,8 +41,8 @@ Se ainda houver dúvida, **pergunte ao usuário**.
    - Nas palavras do usuário (2026-12-07): "pode ler tudo que precisar de onde quiser", "só não exclui nem edita nada sem confirmar comigo".
 2. **Faça backup antes de escrever em produção.** Sempre, e anote o caminho no REGISTRO.
 3. **Nunca teste contra produção.**
-   - Até a tarefa F0-T04, o app usa a configuração de PRODUÇÃO escrita no código (`src/services/firebase.js`).
-   - Até lá, **não rode** `npm run dev`, nem `npm run preview` com login real, nem scripts que escrevam.
+   - Desde a F0-T04 (R-0015), a configuração vem dos arquivos `.env.*`: `npm run dev` usa o emulador, e o servidor local (`dev` e `preview`) se recusa a usar a produção. A versão de produção também se recusa a abrir num endereço local.
+   - Nunca contorne essas travas e **não rode** scripts que escrevam na produção sem o protocolo do §6.
    - A versão local já gravou dados de teste em produção uma vez, pelo seed automático (diagnóstico §10.3).
    - Use o emulador (E1) ou a homologação (E2).
 4. **Proteja segredos e dados.** Nunca imprima, grave em arquivo ou faça commit de:
@@ -142,7 +142,7 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 |---|---|
 | `npm run build`, `npm run lint` | Já |
 | `npm run emu`, `npm run emu:seed` | A partir da F0-T05 e F0-T06 |
-| `npm run dev` | Só depois da F0-T04. Antes disso aponta para a produção: **proibido** |
+| `npm run dev` | Liberado desde a F0-T04 (R-0015): usa o emulador, que precisa estar rodando (F0-T05) |
 | `npm run verify`, `test`, `test:rules`, `test:e2e` | A partir da F0-T09 e F0-T12 |
 | `npm run backup:prod` (somente leitura) | A partir da F0-T03 |
 | `npm run deploy:hml`, `npm run deploy:prod` | A partir da F0-T11. Produção exige confirmação |

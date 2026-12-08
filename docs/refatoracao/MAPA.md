@@ -66,7 +66,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 1-22 | Configuração escrita no código, `getFirestore` sem cache, `getStorage` sem uso, `getAuth` | `src/data/firebase/client.ts` + `.env.*` + `src/shared/config/env.ts` | F0-T04, F3-T01 | planejado |
+| 1-22 | Configuração escrita no código, `getFirestore` sem cache, `getStorage` sem uso, `getAuth` | `src/data/firebase/client.ts` + `.env.*` + `src/shared/config/env.ts` | F0-T04, F3-T01 | em andamento (R-0015: a configuração foi para `.env.production`, `.env.emulator` e `.env.hml`, lida por `src/plataforma/config/ambiente.js` e `ambienteAtual.js`, com as travas de ambiente e a conexão ao emulador. O cliente vai para `plataforma/infra/firebase` na F3-T01) |
 | (não existe) | Caminhos do Firestore por empresa e loja. Hoje os nomes das coleções estão escritos em cada chamada de `firestoreService.js` | `src/plataforma/tenancy/caminhos.ts` (layouts `raiz` e `empresas`) | F3-T08, F6-T02 | planejado |
 
 ### `src/services/firestoreService.js` (1376 linhas)
@@ -118,7 +118,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 1-10 | `createRoot` + `StrictMode` + `index.css` | `src/app/main.tsx` | F4-T02 | planejado |
+| 1-10 | `createRoot` + `StrictMode` + `index.css` | `src/app/main.tsx` | F4-T02 | planejado. R-0015: no modo emulador, só renderiza depois de confirmar que o emulador responde (F0-T04) |
 
 ### `src/App.jsx` (281 linhas)
 
@@ -332,7 +332,8 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | `package.json` | Scripts (`deploy` sem build) | Scripts `verify`, `test*`, `emu*`, `deploy:hml`, `deploy:prod`, `backup:prod` e `ops:*` | F0-T03, F0-T09, F0-T11 | em andamento (R-0014: `backup:prod`, `ops:contas` e `ops:comparar`) |
 | (não existe) | Scripts de leitura da produção, que só existiam na pasta de rascunho da sessão | `scripts/ops/` (`backup-prod`, `contas`, `comparar-backups`, `lib/leitura` e `lib/pastas`) | F0-T03 | migrado (R-0014) |
 | `.oxlintrc.json` | Só `rules-of-hooks` como erro | Regras ampliadas + dependency-cruiser | F0-T09 | planejado |
-| `vite.config.js` | Plugin React | `vite.config.ts` (chunks, PWA, versão do app) | F0-T14, F4-T04, F9-T04 | planejado |
+| `vite.config.js` | Plugin React | `vite.config.ts` (chunks, PWA, versão do app) | F0-T04, F0-T14, F4-T04, F9-T04 | em andamento (R-0015: valida as variáveis do modo e recusa a produção em `dev` e `preview`) |
+| (não existe) | Configuração de cada ambiente | `.env.production`, `.env.emulator` e `.env.hml` (a de homologação é preenchida na F0-T08) | F0-T04, F0-T08 | em andamento (R-0015) |
 | `README.md` | Desatualizado (cita regras que não existem) | README novo + runbooks | F10-T04 | planejado |
 | (não existe) | Fins de linha: `core.autocrlf` da máquina deixava 18 arquivos com CRLF na cópia de trabalho | `.gitattributes` (`* text=auto eol=lf` e binários marcados) | F0-T01 | migrado (R-0013) |
 | `.firebaserc` | Só o alias `default`, apontando para a produção | Aliases da produção e da homologação, usados por `deploy:hml` e `deploy:prod` | F0-T08, F0-T11 | planejado |

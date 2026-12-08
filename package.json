@@ -4,8 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode emulator",
     "build": "vite build",
+    "build:hml": "vite build --mode hml",
     "lint": "oxlint",
     "preview": "vite preview",
     "login": "firebase login",
