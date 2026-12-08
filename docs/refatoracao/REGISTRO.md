@@ -31,6 +31,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0005](#r-0005) | 2026-12-07 | F0-T00, F0-T02 | Plano, diretrizes para IA, registro, mapa e `.gitignore` | Não |
 | [R-0006](#r-0006) | 2026-12-07 | F1-T01, F1-T10 | Contenção do incidente: regras restritas, conta desconhecida desabilitada, cadastro público desligado e proteção contra exclusão | **Sim** (regras, Auth, banco) |
 | [R-0007](#r-0007) | 2026-12-08 | F0-T00 | Plano: respostas do usuário, requisito multi-loja obrigatório e novas perguntas macro | Não |
+| [R-0008](#r-0008) | 2026-12-08 | F0-T00 | Plano: segunda rodada de respostas (papéis, clientes pagantes, variações, temas) e expansões futuras | Não |
 
 ## Modelo de entrada
 
@@ -365,3 +366,60 @@ Copie o bloco abaixo para cada entrada nova.
 - **Pendências geradas:**
   - respostas às Q-13 a Q-23 e validação das S-11 e S-12;
   - F0 (a próxima é a F0-T01).
+
+## R-0008
+
+**2026-12-08 · F0-T00 · Segunda rodada de respostas e expansões futuras**
+
+- **Decisões e IDs:**
+  - novas: D-45 a D-55;
+  - substituídas: D-27 (pela D-45) e D-28 (pela D-46);
+  - revistas: D-05, D-26, D-38, D-41 e D-43;
+  - respondidas: Q-13 a Q-23 e as interpretações de Q-02, Q-05 e Q-14;
+  - novas perguntas: Q-24 a Q-28;
+  - lista nova de expansões: E-01 a E-24 (§2.6);
+  - novo critério: DoD-26;
+  - novas tarefas: F2-T11, F8-T12 e F8-T13.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0008)` na mensagem.
+- **Ambiente:** local.
+- **O que foi feito:**
+  1. **Respostas de 2026-12-08** no plano §2.4, com as citações literais.
+  2. **Papéis (D-45, D-46):**
+     - `admin` passou a ser papel da plataforma, com acesso a todas as lojas;
+     - `gerente` administra tudo de uma loja;
+     - o vendedor edita e cancela qualquer venda da loja, sem prazo.
+     
+     A matriz do §5.5 e as tabelas do §5.2 foram refeitas.
+  3. **Permissões por ação (D-47):** o app e as regras perguntam pela ação, e não pelo papel. A tabela fica em `domain/acesso` (F2-T11), com teste de paridade contra as regras.
+  4. **Clientes pagantes (D-49):**
+     - situação da loja, com suspensa = só leitura;
+     - plano e recursos por loja (F8-T12);
+     - aceite de termos (F8-T13);
+     - exportação e encerramento.
+  5. **Variações de produto (D-51):** estoque, custo, código de barras e itens de venda apontam para a variante. O produto simples tem uma variante com o mesmo id do produto, e a M006 e a M012 criam isso na migração.
+  6. **Itens preparados, sem construir:**
+     - cliente e nota fiscal (D-52);
+     - pagamento dividido (D-55);
+     - temas por loja com tokens (D-53);
+     - serviços externos atrás de interfaces para o Blaze futuro (D-50).
+  7. **Expansões:** §2.6 com 24 expansões possíveis e a proposta de preparar ou não cada uma. A decisão do usuário fica na Q-28.
+  8. **`AGENTS.md`:**
+     - regra 13 completada com os papéis e a permissão por ação;
+     - regra 14 nova: "prepare, não construa";
+     - §8 atualizado.
+- **Por quê:** o usuário respondeu à segunda rodada e pediu o código pronto para expansão futura, sem refatorações grandes depois.
+- **Arquivos:**
+  - `docs/refatoracao/02-plano.md`;
+  - `AGENTS.md`;
+  - este registro;
+  - o `MAPA.md` não mudou: nenhum destino de código antigo foi alterado.
+- **Como verificar:**
+  - os scripts de edição exigiram ocorrência única: 39 trocas e 3 seções no plano, mais 4 trocas no plano e no AGENTS;
+  - `grep -nE "admin da loja|só as que registrou|prazo: Q-14" docs/refatoracao/02-plano.md` → só a D-38, que guarda o texto original da decisão, com a nota de revisão;
+  - `npm run lint` → 0 erros; `npm run build` → ok.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:**
+  - Até a resposta da Q-24, as 3 contas continuam com acesso total, pelas regras de contenção. Na migração, quem não for admin vira gerente da Crodiloja e deixa de ver as lojas dos clientes.
+  - Para religar o cadastro e fazer convites no Spark (F8-T11), é preciso App Check e regras que neguem tudo sem convite aceito.
+- **Como reverter:** `git revert` do commit (só documentação).
+- **Pendências geradas:** Q-24 a Q-28 e S-11.

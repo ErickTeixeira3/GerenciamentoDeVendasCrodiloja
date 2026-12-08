@@ -74,6 +74,9 @@ Se ainda houver dúvida, **pergunte ao usuário**.
     - Nada de `collectionGroup` em dados de negócio (a única exceção é `Membros`).
     - Toda coleção nova ganha teste de regras com um membro de outra loja, que precisa ser negado.
     - Chaves guardadas no aparelho levam a conta e a loja.
+    - Papéis (D-45): `admin` é da plataforma e acessa todas as lojas; `gerente` administra uma loja; `vendedor` vende e mexe em vendas e estoque.
+    - O código pergunta "pode fazer esta ação?" (D-47), nunca "qual é o papel?".
+14. **Prepare, não construa.** As expansões marcadas com "Preparar" no plano §2.6 ganham só o ponto de encaixe (campo, tipo ou interface) e um teste. Construir a função exige pedido do usuário.
 
 ---
 
@@ -183,8 +186,8 @@ Atualize esta seção ao fim de cada fase.
   - Auth: cadastro público desligado e conta desconhecida desabilitada (R-0006);
   - banco: proteção contra exclusão ligada (R-0006).
 - **Branch de trabalho:** `refactor/arquitetura`, também no `origin` (D-40). `origin/main` continua em `892c4fb`.
-- **Plano:** respostas do usuário e requisito multi-loja incorporados (R-0007).
+- **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008).
 - **Próximos passos:**
-  - respostas às perguntas Q-13 a Q-23 do plano §2.5;
+  - respostas às perguntas Q-24 a Q-28 e à S-11 (plano §2.5 e §2.6);
   - F0: fins de linha, scripts, ambientes, emulador, semente e homologação.
 - **Urgências:** nenhuma. O incidente de segurança foi contido (R-0006).

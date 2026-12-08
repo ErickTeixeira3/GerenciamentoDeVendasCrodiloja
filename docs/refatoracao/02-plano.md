@@ -3,7 +3,7 @@
 **Data:** 2026-12-07
 **Base:** commit `e08771e`, em produção desde o registro R-0003
 **Branch de trabalho:** `refactor/arquitetura`
-**Atualizações:** R-0006 (contenção executada) e R-0007 (respostas do usuário e multi-loja obrigatório)
+**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório) e R-0008 (segunda rodada de respostas e expansões futuras)
 
 **Documentos relacionados**
 
@@ -25,6 +25,7 @@
 | `D-xx` | Decisão tomada | §2.1 |
 | `S-xx` | Suposição | §2.3 |
 | `Q-xx` | Pergunta para você | §2.4 (respondidas) e §2.5 (em aberto) |
+| `E-xx` | Expansão futura | §2.6 |
 | `DoD-xx` | Critério de pronto ("100%") | §1 |
 | `Fx-Tyy` | Tarefa `yy` da fase `x` | §7 |
 | `M0xx` | Migração de dados | §6 |
@@ -90,6 +91,7 @@ Quem concluir a tarefa atualiza o status no mesmo commit da entrega.
   - as regras são testadas para cada coleção × papel × operação, inclusive com um membro de outra loja, sempre negado;
   - o E2E com duas lojas na semente mostra que nada de uma aparece na outra, inclusive no cache local depois de trocar de conta;
   - uma loja criada pelo script da F8-T09 começa vazia e funciona de ponta a ponta.
+- **DoD-26** Cada expansão marcada com "Preparar" no §2.6 tem seu ponto de encaixe no código e um teste que o usa. Exemplo: um produto com duas variantes passa por venda, estoque, edição e cancelamento nos testes de domínio.
 
 ### Arquitetura e código
 - **DoD-11** As camadas seguem as regras do §4.3. O dependency-cruiser roda no CI e precisa dar 0 violações.
@@ -139,7 +141,7 @@ A coluna "Origem" indica quem decidiu:
 | D-02 | Tudo o que a IA puder fazer é responsabilidade da IA. Você fica só com o que exige você (§8) | Usuário | §8 |
 | D-03 | O código que não estava commitado virou o baseline `e08771e`, publicado em produção (R-0003). `main` corresponde ao que está em produção | Usuário | §12 |
 | D-04 | A refatoração acontece em `refactor/arquitetura`. Hotfixes de produção saem de `main` e voltam para a branch de refatoração | Usuário | §12 |
-| D-05 | O projeto fica no plano **Spark**. Nada pode depender de Cloud Functions, Storage, PITR ou exportação gerenciada. Com mais de uma loja, vale a Q-19 | Usuário | §3.4, §5, §10 |
+| D-05 | O projeto fica no plano **Spark**. Nada pode depender de Cloud Functions, Storage, PITR ou exportação gerenciada. Muda para o Blaze quando entrar a segunda loja (D-50) | Usuário | §3.4, §5, §10 |
 | D-06 | Escala-alvo, por loja: 5 a 10 usuários simultâneos e 5 a 10 depósitos, sem degradação. Hoje são cerca de 3 e 3 | Usuário | §10 |
 | D-07 | Estoque negativo continua permitido. O PDV não valida nem mostra estoque, só dá baixa | Usuário | PDVVEN-02, PDVVEN-26 |
 | D-08 | O estoque por depósito passa a ser a **única fonte da verdade**, e o total é derivado dele. O ponto de partida é a conferência física que você fará antes da migração | Usuário e IA | A1, A2, A3, A4, M3, EST-* |
@@ -160,9 +162,9 @@ A coluna "Origem" indica quem decidiu:
 | D-23 | **Substituída pela D-32.** Os seeds (promoções padrão e produtos de teste) só existem fora de produção | IA (proposta) | A7, M21, PDVCAT-08, REGRA-20, REGRA-22 |
 | D-24 | O estado das telas é preservado: carrinho, filtros e formulários sobrevivem à troca de aba, e o carrinho sobrevive ao recarregamento (rascunho local em cada aparelho) | IA (proposta), aceita pelo usuário (P-2) | M7, SHELL-10, VENHIS-13 |
 | D-25 | **Multi-loja, obrigatório.** O sistema atende várias lojas, e cada uma só lê e altera os próprios dados: produtos, estoque, vendas, preços, configurações e equipe. O isolamento é garantido no servidor, pelas regras, e não só na tela. O código é preparado para isso desde a F3 | Usuário | Tudo, §4.7 |
-| D-26 | **Como as lojas ficam separadas:**<br>• um único projeto Firebase, com os dados de cada loja em `Lojas/{lojaId}/…`;<br>• um único módulo monta os caminhos (`data/firebase/caminhos.ts`);<br>• nenhuma consulta atravessa lojas, a não ser a busca das participações da própria conta.<br>A confirmar na Q-13 | IA (técnica) | §4.7, §5, F3-T08 |
-| D-27 | **Papéis por loja:** `admin`, `gerente` e `vendedor`, gravados em `Lojas/{lojaId}/Membros/{uid}` e lidos pelas regras. Uma conta pode participar de mais de uma loja, com papéis diferentes. Substitui a D-22 | Usuário (papéis) e IA (mecanismo) | §5.5, F6-T06, F8 |
-| D-28 | **O que o vendedor faz** (§5.5):<br>• registra vendas e edita ou cancela as que ele mesmo registrou;<br>• ajusta, repõe e transfere estoque;<br>• dá desconto manual e desliga descontos automáticos.<br>**O que ele não faz:**<br>• criar origens;<br>• ver custo ou lucro;<br>• mexer em produtos, depósitos, categorias, coleções, preços, promoções ou pagamentos.<br>O papel do gerente é a proposta da Q-14 | Usuário (Q-03) | §5.5, F8-T03 |
+| D-26 | **Como as lojas ficam separadas:**<br>• um único projeto Firebase, com os dados de cada loja em `Lojas/{lojaId}/…`;<br>• um único módulo monta os caminhos (`data/firebase/caminhos.ts`);<br>• nenhuma consulta atravessa lojas, a não ser a busca das participações da própria conta.<br>Confirmada pelo usuário (Q-13) | IA (técnica) e Usuário | §4.7, §5, F3-T08 |
+| D-27 | **Substituída pela D-45.** **Papéis por loja:** `admin`, `gerente` e `vendedor`, gravados em `Lojas/{lojaId}/Membros/{uid}` e lidos pelas regras. Uma conta pode participar de mais de uma loja, com papéis diferentes. Substitui a D-22 | Usuário (papéis) e IA (mecanismo) | §5.5, F6-T06, F8 |
+| D-28 | **Substituída pela D-46.** **O que o vendedor faz** (§5.5):<br>• registra vendas e edita ou cancela as que ele mesmo registrou;<br>• ajusta, repõe e transfere estoque;<br>• dá desconto manual e desliga descontos automáticos.<br>**O que ele não faz:**<br>• criar origens;<br>• ver custo ou lucro;<br>• mexer em produtos, depósitos, categorias, coleções, preços, promoções ou pagamentos.<br>O papel do gerente é a proposta da Q-14 | Usuário (Q-03) | §5.5, F8-T03 |
 | D-29 | **Custo escondido de verdade** (Q-03 f, opção b):<br>• o custo fica em `ProdutosCustos`, que só gerente e admin leem;<br>• a venda não guarda custo;<br>• o lucro é calculado na leitura, por quem pode ver custo, com o custo vigente na data da venda | Usuário e IA | §5.2, §5.6, F7-T06 |
 | D-30 | **Lucro**, em todo o sistema: `total − custo − taxa − comissão`. O total já desconta todos os descontos: promoções, regra da origem, forma de pagamento e manual. O "Lucro %" do card do produto continua sendo a margem do produto | Usuário (Q-02) | §5.6, F7-T06 |
 | D-31 | **Ordem da cascata:** promoções → desconto padrão da regra da origem → desconto da forma de pagamento → desconto manual | Usuário (Q-01) | §5.6, F7-T01 |
@@ -172,13 +174,24 @@ A coluna "Origem" indica quem decidiu:
 | D-35 | **Dados de teste:** exclusão lógica na produção e cópia ativa na homologação.<br>• São a origem e a regra "evento teste", as 2 vendas de teste e o depósito "Testes".<br>• As 6 unidades do depósito "Testes" ficam zeradas na produção | Usuário (Q-05) | M008, M014, F0-T06 |
 | D-36 | As 97 vendas antigas sem depósito recebem o depósito padrão na migração, sem mexer no estoque. Substitui a S-07 | Usuário | M012, F7-T04 |
 | D-37 | As 3 promoções "Combo" são dados válidos e continuam valendo | Usuário (Q-09) | M010, F1-T02 |
-| D-38 | **Contas:**<br>• as 3 contas da equipe são admin da loja Crodiloja;<br>• a conta `fir…` fica desabilitada até ser excluída na F8-T07;<br>• os ajustes de estoque de 28/11 ficam como estão | Usuário (Q-04, Q-07, Q-08) | R-0006, M002 |
+| D-38 | **Contas:**<br>• as 3 contas da equipe são admin da loja Crodiloja;<br>• a conta `fir…` fica desabilitada até ser excluída na F8-T07;<br>• os ajustes de estoque de 28/11 ficam como estão.<br>Os papéis foram revistos pela D-45 (Q-24) | Usuário (Q-04, Q-07, Q-08) | R-0006, M002 |
 | D-39 | A homologação `crodiloja-hml` fica no plano Spark, sem custo e sem tocar na produção | Usuário (Q-11) | F0-T08 |
 | D-40 | **Repositório:**<br>• continua público por enquanto;<br>• a branch da refatoração pode ir para o GitHub;<br>• backups, sementes, segredos e e-mails completos nunca vão;<br>• uma revisão completa de segurança fecha o projeto (F10-T07) | Usuário (Q-12) | §12, F10-T07 |
-| D-41 | **Sistema de contas melhor**, pedido junto com a C-1: convites, cadastro e recuperação de senha. O desenho depende da Q-15 | Usuário | F8-T11 |
+| D-41 | **Sistema de contas melhor**, pedido junto com a C-1: convites, cadastro e recuperação de senha. Detalhado na D-48 | Usuário | F8-T11 |
 | D-42 | **Migração por cópia:**<br>• os dados da raiz (v1) são copiados e transformados para `Lojas/crodiloja/…` (v2);<br>• a raiz fica congelada, como arquivo e como caminho de reversão;<br>• a partir da F6, o app só conhece o formato v2, sem leitura dupla | IA (técnica) | §6, F6 |
-| D-43 | **Estoque num documento por depósito:**<br>• `Estoques/{depositoId}.porProduto`, com incrementos atômicos;<br>• a baixa de estoque fica dentro da própria venda;<br>• uma venda grava 3 documentos (venda, depósito e auditoria), qualquer que seja o número de itens.<br>Resultado: menos cota e menos verificações nas regras | IA (técnica) | §5.2, §10, RSK-15 |
+| D-43 | **Estoque num documento por depósito:**<br>• `Estoques/{depositoId}.porVariante` (D-51), com incrementos atômicos;<br>• a baixa de estoque fica dentro da própria venda;<br>• uma venda grava 3 documentos (venda, depósito e auditoria), qualquer que seja o número de itens.<br>Resultado: menos cota e menos verificações nas regras | IA (técnica) | §5.2, §10, RSK-15 |
 | D-44 | **Configuração global separada da loja:**<br>• `Sistema/app` guarda o que vale para todos, como a versão mínima do app;<br>• `Lojas/{lojaId}` guarda o perfil da loja: nome, situação, fuso, moeda e marca | IA (técnica) | §5.2, F4-T03 |
+| D-45 | **Papéis.** Substitui a D-27.<br>• `admin` é papel da plataforma: acessa todas as lojas, cria e suspende lojas e cria o primeiro gerente de cada uma;<br>• `gerente` administra tudo de uma loja, inclusive equipe, pagamentos, auditoria e exportação;<br>• `vendedor`, conforme a D-46.<br>Uma conta pode participar de várias lojas, com papéis diferentes | Usuário (Q-14, Q-17) e IA (mecanismo) | §5.5, F6-T06, F8 |
+| D-46 | **Vendedor.** Substitui a D-28.<br>• registra vendas e edita ou cancela **qualquer** venda da loja, sem prazo;<br>• ajusta, repõe e transfere estoque;<br>• dá desconto manual e desliga descontos automáticos.<br>Não cria origens, não vê custo nem lucro e não mexe em produtos, depósitos, categorias, coleções, preços, promoções, pagamentos nem equipe | Usuário | §5.5, F7-T04 |
+| D-47 | **Permissões por ação:** o código e as regras perguntam "pode fazer X?" (`venda.editar`, `estoque.ajustar`…), nunca "é gerente?". A tabela papel → ações fica num lugar só (`domain/acesso`) e é espelhada nas regras, com teste de paridade. Um papel novo ou personalizado vira só uma linha nova | IA (técnica) | §5.5, F2-T11, E-19 |
+| D-48 | **Contas e convites:**<br>• nem toda pessoa precisa de conta própria; contas compartilhadas são aceitas, e a venda registra a conta que vendeu;<br>• admin e gerente convidam pelo e-mail para uma loja;<br>• existe "esqueci minha senha", enviado pelo próprio Firebase | Usuário (Q-15) | F8-T11 |
+| D-49 | **Pronto para clientes pagantes** (Q-16): a parte técnica fica preparada para cobrar.<br>• situação da loja (`ativa`, `em_teste`, `suspensa`, `encerrada`), aplicada pelas regras;<br>• plano e recursos por loja, para ligar e desligar funções;<br>• exportação e encerramento de loja;<br>• aceite dos termos de uso e da política de privacidade registrado;<br>• backups e PITR no Blaze.<br>A cobrança em si fica para depois (E-16) | Usuário e IA | §5.2, F8-T10, F8-T12, F8-T13 |
+| D-50 | **Blaze quando entrar a segunda loja** (Q-19). Até lá, nada depende de Cloud Functions. Os serviços externos ficam atrás de interfaces, para que convites, cobrança e nota fiscal possam rodar no servidor depois, sem mudar telas | Usuário e IA | §4.2, D-05 |
+| D-51 | **Variações de produto** (Q-22):<br>• todo produto tem pelo menos uma variante;<br>• estoque, custo, código de barras e itens de venda apontam para a variante;<br>• o produto simples tem uma variante única, com o mesmo id do produto, e a tela não mostra variação até o recurso existir | Usuário e IA | §5.2, M006, M012 |
+| D-52 | **Cliente e nota fiscal**, só preparados (Q-21): a venda ganha `clienteId` e `documentoFiscal` vazios; a coleção `Clientes` e a interface `EmissorFiscal` ficam reservadas. A emissão vai exigir o Blaze e um serviço de emissão | Usuário e IA | §5.2, E-01, E-02 |
+| D-53 | **Marca e temas** (Q-23):<br>• o sistema tem um nome geral (Q-25);<br>• cada loja escolhe as cores entre opções básicas;<br>• todas as cores, espaçamentos e fontes são variáveis (tokens);<br>• o layout vai ser redesenhado em breve, então a refatoração não investe em design | Usuário | F5-T01, Q-26 |
+| D-54 | **Um projeto, lojas independentes** (Q-13, Q-18): confirma a D-26. Lojas de clientes diferentes não compartilham nada | Usuário | §4.7 |
+| D-55 | **Pagamento:** uma forma só por venda, como hoje (Q-20). O modelo guarda `pagamentos[]` com um item, para permitir divisão no futuro sem migração (E-03) | Usuário e IA | §5.2 |
 
 ### 2.2 Correção dos bugs do diagnóstico
 
@@ -237,11 +250,11 @@ O usuário validou as suposições em 2026-12-07 ("o resto ok"), com uma exceç�
 | S-09 | Cada loja tem um só depósito padrão por vez. Origens sem depósito vinculado usam o padrão, como hoje | Confirmada | O modelo de depósito mudaria |
 | S-10 | As promoções continuam sem vigência, prioridade ou exclusividade. A única novidade é a ordem da cascata (D-31) | Confirmada | Seriam necessários campos novos em `Promocoes` |
 | S-11 | Todas as lojas ficam no Brasil e usam reais, português e o horário de Brasília. Mesmo assim, fuso e moeda ficam gravados no perfil de cada loja | A validar | Formatação, datas e relatórios teriam de variar por loja |
-| S-12 | Nas vendas antigas, `criadoPor` (o e-mail de quem registrou) identifica o vendedor. A migração o converte em `vendedorUid`, usado na regra "o vendedor edita as próprias vendas". Hoje são 73 vendas da `mar…`, 42 da `cro…` e 3 da `eri…` | A validar (depende da Q-15) | As vendas antigas ficariam sem dono, editáveis só por gerente e admin |
+| S-12 | Nas vendas antigas, `criadoPor` (o e-mail de quem registrou) identifica o vendedor. A migração o converte em `vendedorUid`, usado na regra "o vendedor edita as próprias vendas". Hoje são 73 vendas da `mar…`, 42 da `cro…` e 3 da `eri…` | Não afeta mais permissões, porque o vendedor edita qualquer venda (D-46). Serve só para histórico e relatórios | — |
 
 ### 2.4 Perguntas respondidas
 
-Respostas do usuário em 2026-12-07. As citações são literais.
+Respostas do usuário em 2026-12-07 (primeira rodada) e 2026-12-08 (segunda rodada). As citações são literais.
 
 | ID | Assunto | Resposta | Virou |
 |---|---|---|---|
@@ -261,24 +274,64 @@ Respostas do usuário em 2026-12-07. As citações são literais.
 | S-01 a S-10 | Suposições | "S7 - já migre para o depósito padrão, sem precisar editar, só não mexa no estoque". As outras: "o resto ok" | D-36; as demais estão confirmadas no §2.3 |
 | P-1 a P-4 | Propostas | "p1 eu nem sabia que isso existia, mas sim esses botões nao devem existir". As outras: "o resto ok" | D-32. P-2 é a D-24; P-3 vai na F7-T09; P-4 vai na F9-T07 |
 | — | Várias lojas | "no futuro terão outras lojas usando esse mesmo sistema, e cada loja só poderá acessar e mexer em seus próprios produtos, vendas e etc. Isso é estritamente importante e obrigatório e o código como um todo já deve ser preparado para isso" | D-25, D-26 e D-27; §4.7 |
+| — | Equipe depois da contenção | "1 ok" | Nenhum problema relatado |
+| — | Papéis | "admin tem que poder acessar todas as lojas, gerente é um admin de uma loja especifica" | D-45 |
+| — | Interpretações da IA | Lucro como a opção (a): "sim". Vendedor só nas próprias vendas: "vendedor mexe em qualquer venda". Depósito "Testes": "sim". Dados de teste na migração: "sim" | D-30 e D-35 confirmadas; D-46 |
+| Q-13 | Um projeto ou vários | "um só" | D-54 |
+| Q-14 | Matriz de papéis | "nao tem prazo cara deixa o vendedor mexer na venda. gerente pode fazer tudo da loja que ele ta, admin acessa todas as lojas" | D-45 e D-46 |
+| Q-15 | Contas | "nem todo mundo tem uma conta mas isso não é um problema, o ideal seria um convite do admin ou do gerente pra aquela loja e um botao de esquecer senha" | D-48 |
+| Q-16 | Outras lojas | "as outras pessoas serão clientes. a parte técnica tem que estar impecável para recebê-las como pagantes por um produto" | D-49 |
+| Q-17 | Acesso do dono | "sim, eu como admin tenho que poder acessar todas as lojas" | D-45 |
+| Q-18 | Compartilhamento | "cada loja é independente" | D-54 |
+| Q-19 | Plano do Firebase | "sim, vai migrar pro blaze quando entrar mais lojas" | D-50 |
+| Q-20 | Pagamento dividido | "nao precisa mexer nisso por ora" | D-55 |
+| Q-21 | Cliente e nota fiscal | "pode ser uma adição para o futuro, então importante preparar o código para isso, mas não é uma funcionalidade a ser feita por ora" | D-52 |
+| Q-22 | Variações | "pode ter variação, importante preparar para caso algum cliente queira cadastrar assim no futuro" | D-51 |
+| Q-23 | Nome e marca | "Terá um nome do sistema geral e cada pessoa pode personalizar cores entre algumas opções básicas, mas o sistema passará por uma refatoração de layout em um futuro breve, então só deixe preparado para que todas as cores sejam variáveis e etc, mas sem se preocupar tanto no design em si" | D-53 |
+| — | Expansão | "não quero ter qeu refatorar esse código nunca mais, importante ele estar pronto para qualquer expansão no futuro, confirm possíveis expansoes que eu posso querer fazer para que o código já fique preparado para elas" | §2.6 e Q-28 |
 
 ### 2.5 Perguntas em aberto
 
-São decisões grandes: deixá-las para depois geraria retrabalho no modelo de dados, nas regras ou nas contas.
-
 | ID | Pergunta | Proposta da IA | Precisa até |
 |---|---|---|---|
-| Q-13 | Separação das lojas: um projeto Firebase com todas as lojas, ou um projeto por loja? | **Um projeto só** (D-26).<br>Um projeto por loja daria cota própria a cada uma, mas multiplicaria deploys, contas e manutenção. Uma pessoa também precisaria de uma conta para cada loja | F3-T08 |
-| Q-14 | Matriz de papéis (§5.5):<br>(a) o vendedor edita e cancela só as vendas que ele registrou? Com prazo?<br>(b) o gerente faz tudo, menos equipe, perfil da loja, formas de pagamento e taxas, auditoria e exportação? | (a) Só as próprias, até 24 h depois do registro. Depois disso, gerente ou admin.<br>(b) Sim | F6-T06 |
-| Q-15 | Contas:<br>(a) cada pessoa tem a própria conta, ou a `cro…` é usada por várias pessoas nos tablets?<br>(b) como uma pessoa nova entra?<br>(c) como é o login? | (a) Uma conta por pessoa. "Vendas próprias", auditoria e comissão dependem disso.<br>(b) O admin da loja convida pelo e-mail, e a pessoa cria a senha pelo link do convite.<br>(c) E-mail e senha, com "esqueci minha senha". Login com Google é opcional | Modelo: F6-T01. Telas: F8-T11 |
-| Q-16 | Quem são as outras lojas?<br>(a) pessoas próximas, sem cobrança;<br>(b) clientes, com cobrança | Preparar a parte técnica para (b): isolamento, exportação e encerramento de loja. Cobrança, contrato, termos de uso e política de privacidade (LGPD) ficam fora do sistema por enquanto | F8-T10 |
-| Q-17 | Você, como dono da plataforma, vê os dados das lojas pelo app? | Não. Você só entra numa loja se for membro dela; o suporte é feito por convite temporário do admin da loja.<br>Pelo console do Firebase, o dono do projeto sempre tem acesso técnico a tudo, e os termos de uso devem dizer isso | F6-T06 |
-| Q-18 | As lojas compartilham alguma coisa (catálogo, estoque, transferências ou relatórios de rede)? | Não. Cada loja é independente. Uma "rede" de lojas seria um recurso novo, planejado à parte | F6-T01 |
-| Q-19 | Plano do Firebase com mais de uma loja. A cota gratuita é do projeto e fica dividida entre as lojas | Spark enquanto só existir a Crodiloja. Antes da segunda loja, Blaze com alerta de orçamento.<br>Nessa escala, o custo esperado é perto de zero, mas o Blaze exige cartão. Ele também libera PITR e backup agendado | Antes da 2ª loja |
-| Q-20 | Pagamento: uma venda pode ser dividida entre formas (parte Pix, parte dinheiro)? Pode ser parcelada no crédito, com taxas diferentes? | O modelo v2 já guarda uma lista de pagamentos (`pagamentos[]`), mas a tela continua com uma forma só até você pedir. Parcelas entram como campo opcional | F6-T01 |
-| Q-21 | O sistema vai guardar o cliente da venda ou emitir nota fiscal (NFC-e)? | Nenhum dos dois agora.<br>Guardar cliente traz a LGPD (S-02). Emitir NFC-e exige um servidor e um serviço pago de emissão, o que muda a arquitetura; se estiver nos planos, é melhor saber já | F6-T01 |
-| Q-22 | Haverá produtos com variação (tamanho, cor) ou código de barras? | Sem variação: cada variação é um produto, como hoje. O produto ganha um campo opcional de código de barras, para leitura pela câmera no futuro | F6-T01 |
-| Q-23 | Nome e marca:<br>• o sistema terá um nome próprio, com a Crodiloja como primeira loja?<br>• cada loja terá logo e cor?<br>• haverá domínio próprio? | Nome neutro, escolhido por você. Logo e cor principal por loja. Domínio próprio opcional: o Hosting não cobra, você só paga o domínio | F4-T05 |
+| Q-24 | Com a D-45, `admin` passa a ver as lojas de todos os clientes. Que papel fica com cada conta atual? | `eri…` (a sua conta, dona do projeto) vira admin da plataforma. `mar…` e `cro…` viram gerentes da Crodiloja: continuam podendo tudo na loja, mas não veem as lojas dos clientes | F6-T04 (M002) |
+| Q-25 | Qual é o nome do sistema? | Até você escolher, o nome fica num só lugar da configuração (`shared/config/marca.ts`) | F5 |
+| Q-26 | Quando acontece o redesenho do layout: antes, durante ou depois desta refatoração? | Se o design novo estiver pronto até a F5, a F5 já monta as telas nele, para não fazer as telas duas vezes. Se não, a F5 só reorganiza o código e mantém o visual atual. Depois, o redesenho fica mais barato, porque as telas já estarão em componentes e tokens | F5 |
+| Q-27 | **Filiais:** um mesmo cliente pode ter várias lojas e querer um gerente para todas, relatórios somados ou transferência de estoque entre elas? A Q-18 tratou de clientes diferentes; esta pergunta é sobre o mesmo cliente | Preparar uma "conta do cliente" acima das lojas (`Lojas/{lojaId}.contaId`), sem tela agora. Lojas de clientes diferentes continuam sem compartilhar nada (D-54) | F6-T01 |
+| Q-28 | Que expansões futuras devem ficar preparadas no código (§2.6)? | As marcadas com "Preparar" no §2.6 | F6-T01 |
+
+A S-11 (lojas só no Brasil, em reais) também continua em aberto.
+
+### 2.6 Expansões futuras
+
+**Preparar** quer dizer deixar o ponto de encaixe pronto (um campo, um tipo ou uma interface), sem construir a função. Assim, a expansão vira um acréscimo, e não uma reescrita. As que mexem no modelo de dados precisam ser decididas até a F6-T01.
+
+| ID | Expansão | O que fica pronto agora | Proposta |
+|---|---|---|---|
+| E-01 | Clientes: cadastro, histórico de compras, fidelidade e fiado | `clienteId` na venda e coleção `Clientes` reservada (D-52) | Preparar (decidido) |
+| E-02 | Nota fiscal (NFC-e e NF-e) | `documentoFiscal` na venda e interface `EmissorFiscal` (D-52). Exige Blaze e um serviço de emissão | Preparar (decidido) |
+| E-03 | Pagamento dividido e parcelado | `pagamentos[]` na venda (D-55) | Preparar (decidido) |
+| E-04 | Pix com QR code e confirmação automática; maquininha integrada | Interface `ProvedorPagamento`. Exige Blaze | Preparar |
+| E-05 | Caixa: abertura, fechamento, sangria, suprimento e conferência por dia ou origem | `caixaId` opcional na venda | Preparar |
+| E-06 | Trocas e devoluções parciais, com vale-troca | Devolução como operação própria sobre a venda, com estoque pela diferença, o mesmo mecanismo da edição | Preparar |
+| E-07 | Orçamentos, pedidos e encomendas | `status` da venda como máquina de estados que aceita estados novos. O estoque só baixa em `ativa` | Preparar |
+| E-08 | Venda online: catálogo público, loja virtual e marketplaces | Campo `canal` na venda (hoje sempre `pdv`) | Preparar |
+| E-09 | Comissão e metas por vendedor | A comissão vira uma lista (`comissoes[]`); hoje só tem a da origem | Preparar |
+| E-10 | Fornecedores e compras (entrada de mercadoria com custo) | Tipo de movimento `ENTRADA_COMPRA`; o custo da compra entra no histórico de custos | Preparar |
+| E-11 | Kits (um produto que baixa o estoque de vários) e produtos sem estoque (serviços) | `tipo` do produto (hoje sempre `simples`) e `controlaEstoque` | Preparar |
+| E-12 | Venda por peso ou medida (kg, metro) | Quantidade inteira na menor unidade (por exemplo, gramas), com `unidade` e `casasDecimais` no produto. A Crodiloja continua só com unidades inteiras (D-33) | Preparar |
+| E-13 | Lote e validade | Nada. Entraria como módulo novo | Não preparar |
+| E-14 | Relatórios avançados, gráficos e exportação | Resumo diário por loja, atualizado na própria venda (1 escrita a mais por venda). Deixa relatórios rápidos e baratos | Preparar |
+| E-15 | Financeiro: contas a pagar e a receber, fluxo de caixa | Nada. Entraria como módulo novo, sem mexer no resto | Não preparar |
+| E-16 | Cobrança da assinatura: planos, teste grátis e inadimplência | Situação, plano e recursos por loja (D-49, F8-T12) | Preparar (decidido) |
+| E-17 | Cadastro sozinho de loja nova, com teste grátis | "Criar loja" é um caso de uso único (F8-T09), hoje chamado por script | Preparar |
+| E-18 | Filiais de um mesmo cliente | Ver Q-27 | Q-27 |
+| E-19 | Papéis personalizados, como "caixa" ou "estoquista" | Permissões por ação (D-47) | Preparar (decidido) |
+| E-20 | Notificações (e-mail, WhatsApp, push) e integrações (API, webhooks) | Toda escrita importante já gera registro na `Auditoria`; um servidor futuro lê dali | Preparar |
+| E-21 | Impressora de cupom, leitor de código de barras e balança | Interface de periféricos; código de barras por variante (D-51) | Preparar |
+| E-22 | Aplicativo instalado (Android e iOS) | PWA (F9-T04) e domínio sem dependência do navegador | Preparar |
+| E-23 | Outros idiomas e moedas | Textos da tela num arquivo só (pt-BR) e formatação de moeda e data pela loja (S-11) | Preparar |
+| E-24 | Verificação em duas etapas para admin e gerente | Nada no modelo. Exige Blaze | Preparar |
 
 ---
 
@@ -369,7 +422,8 @@ src/
   shared/
     lib/         money.ts (Centavos, Bp, parse e formatação pt-BR), dates.ts, text.ts (busca sem acento),
                  sort.ts (collator pt-BR), ids.ts, result.ts, imagem/ (WebP e miniatura)
-    config/      env.ts, storageKeys.ts (chaves por conta e loja), breakpoints.ts, formasPagamento.ts, sentinelas.ts
+    config/      env.ts, storageKeys.ts (chaves por conta e loja), breakpoints.ts, formasPagamento.ts, sentinelas.ts,
+                 marca.ts (nome do sistema, Q-25), temas.ts (opções de cor por loja, D-53)
     ui/          Button, Field, Modal, BottomSheet, Lightbox, Tabs, SegmentedControl, ToggleSwitch,
                  CurrencyInput, PercentInput, SearchInput, Badge, KpiCard, EmptyState, MultiSelect,
                  AdjustmentField, Spinner, Toast, ConfirmDialog
@@ -383,7 +437,8 @@ src/
     promocoes/   estratégias (lote|atingiu × valor|percentual), registro por versão do motor, descrever
     pagamentos/  normalizarConfig (legado → v2), calcularTaxa, calcularDesconto
     checkout/    motores checkout@1 (caracterização) e checkout@2 (cascata), alocarDescontos, lucro, comissão
-    vendas/      planejarEdicao, planejarCancelamento, permissões por papel, filtros e KPIs (só snapshot), invariantes
+    vendas/      planejarEdicao, planejarCancelamento, filtros e KPIs (só snapshot), invariantes
+    acesso/      permissões por ação: tabela papel → ações, a mesma das regras (D-47)
   data/
     firebase/    client.ts (initializeFirestore, cache persistente, emuladores, App Check), errors.ts (código → PT),
                  caminhos.ts (ÚNICO lugar que monta caminhos: layouts "raiz" e "lojas")
@@ -395,6 +450,7 @@ src/
                  transferirEstoque, definirDepositoPadrao, excluirDeposito, salvarProduto, salvarRegra,
                  salvarPromocao, salvarFormasPagamento, ...
     sync/        sincronização incremental por atualizadoEm, verificação por contagem
+    servicos/    serviços externos atrás de interfaces (EmissorFiscal, ProvedorPagamento, periféricos); vazios hoje (D-50, D-52)
   state/         sessao (conta, loja atual e papel), catalogo, precos, estoque, vendas, carrinho (persistido por conta e loja), ui
   features/
     auth/        LoginPage
@@ -404,8 +460,8 @@ src/
     catalogo/    produtos/, estoque/, taxonomia/ (categorias e coleções), depositos/
     precos/      origens/, promocoes/, pagamentos/
     origens/     OrigensModal
-    equipe/      membros e convites (admin da loja)
-    admin/       auditoria e exportação (admin da loja)
+    equipe/      membros e convites (gerente)
+    gestao/      auditoria, exportação, perfil e tema da loja (gerente)
     plataforma/  lojas, erros do app e diagnóstico (admin da plataforma)
 scripts/
   ops/         backup-prod (inteiro ou por loja), restaurar, contas (somente leitura), cota
@@ -488,7 +544,7 @@ As versões exatas são as estáveis no momento da instalação e ficam anotadas
 2. `calcularCheckout` (domínio) produz os itens, os ajustes, os totais, o `contextoPreco` e o `estoqueAplicado`.
 3. `registrarVenda` monta **um único `writeBatch`**, sem nenhuma leitura (D-43):
    - cria `Lojas/{lojaId}/Vendas/{vendaId}`;
-   - incrementa `Lojas/{lojaId}/Estoques/{depositoId}`, um campo por produto;
+   - incrementa `Lojas/{lojaId}/Estoques/{depositoId}`, um campo por variante (D-51);
    - cria `Lojas/{lojaId}/Auditoria/Venda-{vendaId}-1`, com o `estoqueDelta`.
 4. O commit é aplicado no cache local na hora. A tela mostra **"Venda registrada"**, com o indicador **"pendente"** até a confirmação do servidor.
 5. **Duplicidade é impossível:**
@@ -499,7 +555,7 @@ As versões exatas são as estáveis no momento da instalação e ficam anotadas
 
 **Editar ou cancelar venda (exige conexão)**
 
-1. Uma `runTransaction` lê a venda e confere `status === 'ativa'`, a `versao` esperada e a permissão (D-28).
+1. Uma `runTransaction` lê a venda e confere `status === 'ativa'`, a `versao` esperada e a permissão (D-47).
 2. O domínio planeja os novos totais e a diferença de estoque em relação ao `estoqueAplicado` (§5.7).
 3. A transação grava a venda com `versao + 1`, os incrementos nos documentos de depósito e a auditoria.
 4. As regras exigem `versao == anterior + 1`: um segundo aparelho desatualizado é recusado.
@@ -523,7 +579,7 @@ As versões exatas são as estáveis no momento da instalação e ficam anotadas
 **Requisito:** cada loja só acessa e altera os próprios dados. Para o usuário, isso é "estritamente importante e obrigatório", e o código inteiro já deve nascer preparado.
 
 **Modelo**
-- **Plataforma:** um único projeto Firebase, um único app e um único conjunto de contas. O admin da plataforma (claim `plataformaAdmin`, dada por script) cria as lojas.
+- **Plataforma:** um único projeto Firebase, um único app e um único conjunto de contas. O admin da plataforma (claim `plataformaAdmin`, dada por script) acessa todas as lojas e cria lojas novas (D-45).
 - **Loja:** `Lojas/{lojaId}` e tudo abaixo dele. O id é um nome curto e fixo; a Crodiloja é `crodiloja`.
 - **Conta:** é global (Auth). Ela participa de lojas por meio de `Lojas/{lojaId}/Membros/{uid}`, com um papel em cada uma. Uma pessoa pode estar em mais de uma loja.
 
@@ -563,6 +619,7 @@ As versões exatas são as estáveis no momento da instalação e ficam anotadas
   | RegrasPreco | `{origemId}` |
   | Estoques | `{depositoId}` |
   | ProdutosCustos, FotosProdutos | `{produtoId}` |
+  | Variante única de um produto simples | `{produtoId}` (D-51) |
   | VendasCustos | `{vendaId}` |
   | Auditoria | `{Entidade}-{id}-{versao}` |
 
@@ -594,57 +651,61 @@ Os dados de negócio de cada loja ficam em `Lojas/{lojaId}/…` (D-26). Fora das
 | Coleção | Campos (além dos metadados) | Quem escreve | Observações |
 |---|---|---|---|
 | `Sistema/app` | `versaoMinimaApp`, `manutencao: { ativa, mensagem }` | só scripts | Leitura: qualquer conta logada, porque o VersionGate roda antes da escolha da loja (D-44) |
-| `Usuarios/{uid}` | `nome`, `ultimaLojaId` | a própria conta, só esses campos | Perfil global. O papel fica em `Membros`, loja por loja |
-| `Lojas/{lojaId}` | `nome`, `situacao` (`ativa` ou `suspensa`), `fusoHorario`, `moeda`, `marca: { logo, corPrincipal }`, `schemaVersao` | admin da plataforma. O admin da loja muda só `nome` e `marca` | Leitura: membros da loja |
+| `Usuarios/{uid}` | `nome`, `ultimaLojaId`, `aceites: [{ documento, versao, em }]` (termos de uso e privacidade, D-49) | a própria conta, só esses campos | Perfil global. O papel fica em `Membros`, loja por loja; o de admin fica na claim |
+| `Lojas/{lojaId}` | `nome`, `situacao` (`ativa`, `em_teste`, `suspensa` ou `encerrada`), `assinatura: { plano, recursos, testeAte }`, `fusoHorario`, `moeda`, `marca: { logo, tema }`, `schemaVersao` | admin. O gerente muda só `nome` e `marca` | Leitura: membros da loja. `recursos` liga e desliga funções por loja (D-49); `tema` é uma das opções básicas (D-53) |
 | `ErrosApp` | `em`, `uid`, `lojaId`, `appVersao`, `rota`, `mensagem`, `pilha` (≤ 8 KB), `contexto` | qualquer conta logada (só criação) | Leitura: admin da plataforma. Ajuda a achar erros de execução |
 | `Migracoes` | `id`, `lojaId`, `ambiente`, `executadaEm`, `executadaPor`, `status`, contagens, `backup`, `verificacao` | só scripts | Controla quais migrações já rodaram em cada loja |
 
 **Por loja (`Lojas/{lojaId}/…`)**
 
+Onde a tabela diz "gerente", o admin da plataforma pode o mesmo, em qualquer loja (D-45). As permissões são por ação (D-47).
+
 | Coleção | Campos (além dos metadados) | Quem escreve (§5.5) | Observações |
 |---|---|---|---|
-| `Membros/{uid}` | `uid`, `nome`, `papel` (`admin`, `gerente` ou `vendedor`), `ativo` | admin da loja. O primeiro admin é criado pela plataforma | Leitura: o próprio membro; admin e gerente veem a equipe. Ninguém muda o próprio papel, e a loja nunca fica sem admin ativo (D-27) |
-| `Convites/{id}` | conforme a Q-15 | admin da loja | F8-T11 |
-| `Configuracoes/geral` | `depositoPadraoId` | admin e gerente | Substitui o `padrao` espalhado pelos depósitos (A3, M14) |
-| `Configuracoes/formasPagamento` | `metodos.{pix,dinheiro,debito,credito}: { habilitado, taxa: {ativo, ...Ajuste}, desconto: {ativo, ...Ajuste} }` + `Versoes/{n}` | admin (Q-14) | Fim do formato antigo misturado (M5, REGRA-32) |
-| `Categorias`, `Colecoes` | `nome`, `nomeBusca` | admin e gerente | Fim do `Nome` duplicado |
-| `Origens` (ex-`Eventos`, D-34) | `nome`, `nomeBusca`, `depositoId` (`null` = padrão) | admin e gerente | Mesmos IDs de hoje |
-| `Depositos` | `nome`, `descricao` | admin e gerente | O padrão fica em `Configuracoes/geral` |
-| `Produtos` | `nome`, `nomeBusca`, `precoCentavos`, `categoriaId`, `colecaoId`, `codigoBarras` (opcional, Q-22), `ativo` (bool), `miniatura` (WebP ≤ 8 KB), `temFoto` + `Versoes/{n}` (`vigenteDesde`) | admin e gerente | Sem custo (D-29), sem estoque e sem foto grande |
-| `ProdutosCustos/{produtoId}` | `custoCentavos`, `historico: [{ desde, custoCentavos }]` (só acrescenta) | admin e gerente | **Leitura: só admin e gerente** (D-29). O histórico dá o custo vigente na data de cada venda |
-| `FotosProdutos/{produtoId}` | `dataUrl` (WebP 600 px, ≤ 300 KB), `bytes`, `largura`, `altura` | admin e gerente | Lida sob demanda (D-21) |
-| `Estoques/{depositoId}` | `porProduto: { produtoId: inteiro }` (D-33) | todos os papéis, só por incremento. "Definir" roda em transação | Um documento por depósito (D-43). Produto ausente vale 0. O total do produto é a soma dos depósitos |
-| `MovimentosEstoque` | `produtoId`, `depositoId`, `delta` (≠ 0), `tipo`, `loteId`, `motivo`, `uid`, `em`, `registradoEm` | todos os papéis (só criação) | Movimentos fora de venda: AJUSTE, DEFINICAO, REPOSICAO, TRANSFERENCIA_SAIDA, TRANSFERENCIA_ENTRADA, INVENTARIO e MIGRACAO. O efeito das vendas fica na própria venda e na auditoria dela |
-| `RegrasPreco/{origemId}` | `nome`, `ativo`, `comissao` (Ajuste ou `null`), `descontoPadrao` (Ajuste ou `null`, automático), `precosPorCategoriaCentavos`, `precosPorColecaoCentavos`, `precosPorProdutoCentavos` + `Versoes/{n}` | admin e gerente | O id igual ao da origem garante uma regra por origem (M4) |
-| `Promocoes` | `nome`, `ativo`, `tipoAlvo`, `alvoIds[]`, `quantidadeMinima`, `modoAplicacao` (lote ou atingiu), `desconto` (Ajuste), `todasOrigens`, `origemIds[]`, `ordem` + `Versoes/{n}` | admin e gerente | Fim do sentinela `['todas']` |
-| `Vendas` | Ver abaixo | todos criam. O vendedor edita e cancela as próprias (Q-14); gerente e admin, todas | Exclusão é sempre cancelamento |
-| `VendasCustos/{vendaId}` | `itens: [{ produtoId, custoUnitarioCentavos }]`, `custoCentavos` | só a migração | **Leitura: só admin e gerente.** Guarda o custo gravado nas 118 vendas antigas (D-13) sem mostrá-lo ao vendedor |
-| `Auditoria` | `entidade`, `entidadeId`, `acao`, `versao`, `uid`, `em`, `appVersao`, `origem` (app, script ou migracao), `resumo`, `alteracoes` (≤ 20 KB), `estoqueDelta` (nas vendas) | todos (só criação) | Leitura: admin (Q-14) |
+| `Membros/{uid}` | `uid`, `nome`, `papel` (`gerente` ou `vendedor`), `ativo` | gerente. O primeiro gerente é criado pela plataforma | Leitura: o próprio membro; o gerente vê a equipe. Ninguém muda o próprio papel, e a loja nunca fica sem gerente ativo (D-45) |
+| `Convites/{id}` | `email`, `papel`, `situacao`, `expiraEm` | gerente | F8-T11 (D-48) |
+| `Configuracoes/geral` | `depositoPadraoId` | gerente | Substitui o `padrao` espalhado pelos depósitos (A3, M14) |
+| `Configuracoes/formasPagamento` | `metodos.{pix,dinheiro,debito,credito}: { habilitado, taxa: {ativo, ...Ajuste}, desconto: {ativo, ...Ajuste} }` + `Versoes/{n}` | gerente | Fim do formato antigo misturado (M5, REGRA-32) |
+| `Categorias`, `Colecoes` | `nome`, `nomeBusca` | gerente | Fim do `Nome` duplicado |
+| `Origens` (ex-`Eventos`, D-34) | `nome`, `nomeBusca`, `depositoId` (`null` = padrão) | gerente | Mesmos IDs de hoje |
+| `Depositos` | `nome`, `descricao` | gerente | O padrão fica em `Configuracoes/geral` |
+| `Produtos` | `nome`, `nomeBusca`, `precoCentavos`, `categoriaId`, `colecaoId`, `opcoes` (eixos de variação, como Tamanho e Cor; vazio hoje), `variantes: [{ id, atributos, sku, codigoBarras, precoCentavos \| null, ativo }]`, `ativo` (bool), `miniatura` (WebP ≤ 8 KB), `temFoto` + `Versoes/{n}` (`vigenteDesde`) | gerente | Sem custo (D-29) e sem estoque. Todo produto tem pelo menos uma variante; a do produto simples tem o mesmo id do produto, e a tela não mostra variação (D-51). Os campos das expansões confirmadas na Q-28 entram aqui |
+| `ProdutosCustos/{produtoId}` | `porVariante: { varianteId: { custoCentavos, historico: [{ desde, custoCentavos }] } }` (o histórico só acrescenta) | gerente | **Leitura: só gerente** (D-29). O histórico dá o custo vigente na data de cada venda |
+| `FotosProdutos/{produtoId}` | `dataUrl` (WebP 600 px, ≤ 300 KB), `bytes`, `largura`, `altura` | gerente | Lida sob demanda (D-21) |
+| `Estoques/{depositoId}` | `porVariante: { varianteId: inteiro }` (D-33) | todos os papéis, só por incremento. "Definir" roda em transação | Um documento por depósito (D-43). Variante ausente vale 0. O total é a soma dos depósitos |
+| `MovimentosEstoque` | `produtoId`, `varianteId`, `depositoId`, `delta` (≠ 0), `tipo`, `loteId`, `motivo`, `uid`, `em`, `registradoEm` | todos os papéis (só criação) | Movimentos fora de venda: AJUSTE, DEFINICAO, REPOSICAO, TRANSFERENCIA_SAIDA, TRANSFERENCIA_ENTRADA, INVENTARIO e MIGRACAO. O efeito das vendas fica na própria venda e na auditoria dela |
+| `RegrasPreco/{origemId}` | `nome`, `ativo`, `comissao` (Ajuste ou `null`), `descontoPadrao` (Ajuste ou `null`, automático), `precosPorCategoriaCentavos`, `precosPorColecaoCentavos`, `precosPorProdutoCentavos` + `Versoes/{n}` | gerente | O id igual ao da origem garante uma regra por origem (M4) |
+| `Promocoes` | `nome`, `ativo`, `tipoAlvo`, `alvoIds[]`, `quantidadeMinima`, `modoAplicacao` (lote ou atingiu), `desconto` (Ajuste), `todasOrigens`, `origemIds[]`, `ordem` + `Versoes/{n}` | gerente | Fim do sentinela `['todas']` |
+| `Vendas` | Ver abaixo | todos os papéis criam, editam e cancelam (D-46) | Exclusão é sempre cancelamento |
+| `VendasCustos/{vendaId}` | `itens: [{ produtoId, varianteId, custoUnitarioCentavos }]`, `custoCentavos` | só a migração | **Leitura: só gerente.** Guarda o custo gravado nas 118 vendas antigas (D-13) sem mostrá-lo ao vendedor |
+| `Auditoria` | `entidade`, `entidadeId`, `acao`, `versao`, `uid`, `em`, `appVersao`, `origem` (app, script ou migracao), `resumo`, `alteracoes` (≤ 20 KB), `estoqueDelta` (nas vendas) | todos (só criação) | Leitura: gerente |
+| `Clientes` | reservada (D-52, E-01) | — | Não existe ainda. Quando existir, traz a LGPD (S-02) |
 
 **Venda v2 (`Lojas/{lojaId}/Vendas/{id}`)**
 
-- **Identificação:** `codigo` (6 caracteres do id, para exibição), `status` (`ativa` ou `cancelada`), `versao`, `registradaEm`, `criadoEm`, `vendedorUid`, `vendedorNome`, `appVersao`, `versaoMotor` (`checkout@2`).
+- **Identificação:** `codigo` (6 caracteres do id, para exibição), `status` (`ativa` ou `cancelada`), `versao`, `registradaEm`, `criadoEm`, `vendedorUid` (a conta que vendeu; pode ser compartilhada, D-48), `vendedorNome`, `appVersao`, `versaoMotor` (`checkout@2`).
 - **Contexto:**
   - `origemId`, `origemNome`, `depositoId`, `depositoNome`;
-  - `pagamentos: [{ forma, valorCentavos, parcelas }]`, com um único item enquanto a tela tiver uma forma só (Q-20);
+  - `pagamentos: [{ forma, valorCentavos, parcelas }]`, com um único item (D-55);
   - `contextoPreco: { regra: {id, versao} | null, promocoes: [{id, versao}], pagamentos: {versao} }`, com **todas** as promoções ativas no momento (de qualquer origem), para que a edição possa trocar a origem;
-  - `descontosDesligados: [chave]` (D-12).
-- **Itens (`itens[]`):** `produtoId`, `produtoVersao`, `nome`, `categoriaId`, `categoriaNome`, `colecaoId`, `colecaoNome`, `quantidade`, `precoTabelaCentavos`, `precoUnitarioCentavos`, `origemPreco`, `subtotalCentavos`, `descontoAlocadoCentavos` e `totalCentavos`. **Sem custo** (D-29).
+  - `descontosDesligados: [chave]` (D-12);
+  - `clienteId: null` e `documentoFiscal: null`, reservados (D-52).
+- **Itens (`itens[]`):** `produtoId`, `varianteId`, `produtoVersao`, `nome`, `varianteDescricao`, `categoriaId`, `categoriaNome`, `colecaoId`, `colecaoNome`, `quantidade`, `precoTabelaCentavos`, `precoUnitarioCentavos`, `origemPreco`, `subtotalCentavos`, `descontoAlocadoCentavos` e `totalCentavos`. **Sem custo** (D-29).
   - Valores de `origemPreco`: `TABELA`, `REGRA_PRODUTO`, `REGRA_COLECAO`, `REGRA_CATEGORIA` e `MANUAL`.
 - **Ajustes (`ajustes[]`), na ordem da cascata:** `chave`, `tipo`, `refId`, `nome`, `config` (Ajuste), `baseCentavos`, `valorCentavos` e `automatico`.
   - Valores de `tipo`: `PROMOCAO`, `DESCONTO_REGRA`, `FORMA_PAGAMENTO` e `MANUAL`.
 - **Totais:** `subtotalCentavos`, `descontoCentavos`, `totalCentavos`, `taxaCentavos`, `comissaoCentavos`, `liquidoCentavos` e `itensQtd`. Custo e lucro não ficam na venda: são calculados na leitura, só para gerente e admin (D-29, D-30).
-- **Estoque:** `estoqueAplicado: [{ produtoId, depositoId, quantidade }]` é o que a versão atual da venda baixou (D-43). A edição e o cancelamento partem daqui.
+- **Estoque:** `estoqueAplicado: [{ varianteId, depositoId, quantidade }]` é o que a versão atual da venda baixou (D-43). A edição e o cancelamento partem daqui.
 - **Campos para consulta:** `categoriaIds[]`, `colecaoIds[]`, `semCategoria` e `semColecao`.
 - **Outros:** `observacoes` e `cancelamento: {em, porUid, motivo} | null`.
-- **Vendas antigas:** a M012 cria as vendas v2 a partir das da raiz, com `legado: true`. Os campos v1 continuam no arquivo da raiz.
+- **Vendas antigas:** a M012 cria as vendas v2 a partir das da raiz, com `legado: true` e `varianteId` igual ao `produtoId`. Os campos v1 continuam no arquivo da raiz.
 
 ### 5.3 Invariantes
 
 Verificadas por `npm run audit:invariantes`, loja por loja.
 
 1. **Isolamento:** toda referência dentro de uma loja aponta para um documento da mesma loja. Vale para categoria, coleção, origem, depósito, produto, venda e membro.
-2. **Estoque:** para cada par (produto, depósito), o saldo `Estoques/{depositoId}.porProduto[produtoId]` é igual à soma de:
+2. **Estoque:** para cada par (variante, depósito), o saldo `Estoques/{depositoId}.porVariante[varianteId]` é igual à soma de:
    - o inventário da migração;
    - os `delta` dos `MovimentosEstoque`;
    - os `estoqueDelta` das auditorias de venda posteriores ao inventário.
@@ -659,10 +720,10 @@ Verificadas por `npm run audit:invariantes`, loja por loja.
    - `estoqueAplicado` corresponde aos itens no depósito da venda. Numa venda cancelada, ele está vazio.
 4. Existe exatamente uma regra por origem. O id garante isso.
 5. `depositoPadraoId` aponta para um depósito da loja que não foi excluído.
-6. Toda loja ativa tem pelo menos um admin ativo, e todo membro aponta para uma conta existente.
+6. Toda loja ativa tem pelo menos um gerente ativo, e todo membro aponta para uma conta existente. Todo produto tem pelo menos uma variante (D-51).
 7. Todo documento editável tem os metadados completos e `versao ≥ 1`. Toda versão de uma entidade versionada tem seu documento em `Versoes`.
 8. Referências órfãs aparecem no relatório. Referências a itens excluídos são aceitas.
-9. Nenhum documento passa de 900 KB. O limite do Firestore é 1 MiB. O maior previsto é `Estoques/{depositoId}`, com cerca de 30 bytes por produto.
+9. Nenhum documento passa de 900 KB. O limite do Firestore é 1 MiB. O maior previsto é `Estoques/{depositoId}`, com cerca de 30 bytes por variante.
 
 ### 5.4 Índices (`firestore.indexes.json`)
 
@@ -679,16 +740,25 @@ Os índices valem para a coleção de mesmo nome em todas as lojas (escopo de co
 | Auditoria | `entidade` ↑, `entidadeId` ↑, `em` ↓ | Histórico da entidade |
 | Membros (grupo de coleções) | `uid` ↑ | Lojas de que a conta participa. É a única consulta entre lojas, e as regras só devolvem os documentos da própria conta |
 
-**Isenções de índice** (para economizar escrita e espaço): `Vendas.itens`, `Vendas.ajustes`, `Vendas.estoqueAplicado`, `Estoques.porProduto`, `ProdutosCustos.historico`, `Auditoria.alteracoes`, `Auditoria.estoqueDelta`, `FotosProdutos.dataUrl`, `Produtos.miniatura` e `ErrosApp.pilha`.
+**Isenções de índice** (para economizar escrita e espaço): `Vendas.itens`, `Vendas.ajustes`, `Vendas.estoqueAplicado`, `Estoques.porVariante`, `Produtos.variantes`, `ProdutosCustos.historico`, `Auditoria.alteracoes`, `Auditoria.estoqueDelta`, `FotosProdutos.dataUrl`, `Produtos.miniatura` e `ErrosApp.pilha`.
 
 ### 5.5 Regras de segurança e papéis
+
+**Papéis (D-45)**
+- **admin:** papel da plataforma. Acessa todas as lojas, cria e suspende lojas e cria o primeiro gerente de cada uma. Vem da claim `plataformaAdmin == true`, dada por script; no Blaze, por uma função.
+- **gerente:** administra tudo de uma loja, inclusive equipe, convites, formas de pagamento, auditoria e exportação.
+- **vendedor:** vende e cuida do dia a dia da loja (D-46).
 
 **Princípios das regras v2 (F6-T06)**
 - Tudo é negado por padrão.
 - **Isolamento entre lojas (D-25):**
-  - todo acesso a `Lojas/{lojaId}/…` exige `Lojas/{lojaId}/Membros/{request.auth.uid}` com `ativo == true`, e a loja com `situacao == 'ativa'`;
-  - o papel vem desse documento;
+  - todo acesso a `Lojas/{lojaId}/…` exige participação ativa em `Lojas/{lojaId}/Membros/{request.auth.uid}` ou a claim de admin;
   - membro de outra loja e conta sem loja são sempre negados.
+- **Permissão por ação (D-47):** as regras usam uma função `pode(acao)`, que lê o papel do membro numa tabela única. O app usa a mesma tabela (`domain/acesso`), e um teste confere que as duas são iguais.
+- **Situação da loja (D-49):**
+  - `ativa` e `em_teste`: uso normal;
+  - `suspensa`: só leitura;
+  - `encerrada`: só o admin acessa.
 - Cada coleção tem lista de campos permitidos (`keys().hasOnly`), tipos, faixas e campos imutáveis.
 - Carimbos de horário obrigatórios: `criadoEm`/`atualizadoEm == request.time`.
 - O autor é obrigatoriamente quem está logado: `*PorUid == request.auth.uid`.
@@ -700,32 +770,31 @@ Os índices valem para a coleção de mesmo nome em todas as lojas (escopo de co
   - `Usuarios/{uid}` só para a própria conta;
   - `ErrosApp` só aceita criação;
   - `Migracoes` fica fora do alcance do cliente.
-- **Admin da plataforma:** claim `plataformaAdmin == true`, dada só por script. Cria lojas e o primeiro admin de cada uma. O acesso dele aos dados das lojas segue a Q-17.
 - **Leituras extras nas regras:**
   - cada operação usa no máximo 3: membro, loja e auditoria;
   - uma venda tem 3 documentos (D-43), bem abaixo do limite de 20 acessos por lote;
   - os testes medem isso com a maior venda real.
 - O App Check é aplicado no nível do serviço (F8-T04).
 - **Testes:**
-  - permissão e negação para cada coleção × papel × operação, inclusive com um membro de outra loja e com uma conta sem loja;
+  - permissão e negação para cada coleção × papel × operação, inclusive com um membro de outra loja, uma conta sem loja e uma loja suspensa;
   - cobertura de regras de 100% (DoD-06, DoD-25).
 
-**Matriz de papéis** (D-28; os itens marcados com Q-14 são proposta)
+**Matriz de permissões** (D-45, D-46)
 
 | Ação | admin | gerente | vendedor |
 |---|---|---|---|
+| Ver todas as lojas, criar, suspender e encerrar lojas | sim | não | não |
 | Entrar, escolher a origem e vender no PDV | sim | sim | sim |
 | Dar desconto manual e desligar descontos automáticos | sim | sim | sim |
 | Ver o histórico de vendas | sim | sim | sim, sem custo e lucro |
-| Editar ou cancelar uma venda | todas | todas | só as que registrou (prazo: Q-14) |
+| Editar ou cancelar qualquer venda da loja, sem prazo | sim | sim | sim |
 | Ajustar, definir e repor estoque; transferir entre depósitos | sim | sim | sim |
 | Ver custo e lucro | sim | sim | não (D-29) |
 | Cadastrar e editar produtos, categorias, coleções, origens e depósitos | sim | sim | não |
-| Regras de preço e promoções | sim | sim | não |
-| Formas de pagamento e taxas | sim | não (Q-14) | não |
-| Equipe: convidar, mudar papel e desativar | sim | não | não |
-| Perfil da loja (nome e marca) | sim | não | não |
-| Auditoria e exportação dos dados da loja | sim | não (Q-14) | não |
+| Regras de preço, promoções, formas de pagamento e taxas | sim | sim | não |
+| Equipe: convidar, mudar papel e desativar | sim | sim | não |
+| Perfil e tema da loja | sim | sim | não |
+| Auditoria e exportação dos dados da loja | sim | sim | não |
 
 **Regras de contenção (F1-T01)**
 - Estão em produção desde 2026-12-07 às 19:59Z (R-0006). O texto completo está em `firestore.rules`.
@@ -743,7 +812,7 @@ Os índices valem para a coleção de mesmo nome em todas as lojas (escopo de co
 - Chaves dos descontos automáticos desligados.
 
 **Etapas, na ordem da D-31**
-1. **Preço unitário** pela cadeia produto → coleção → categoria → tabela (PDVVEN-10). `subtotal = Σ preço × quantidade`.
+1. **Preço unitário** pela cadeia produto → coleção → categoria → tabela (PDVVEN-10). A tabela é o preço da variante, quando ela tiver um, ou o do produto (D-51). `subtotal = Σ preço × quantidade`.
 2. **Promoções** (automáticas, D-09).
    - Cada promoção incide sobre o **valor que sobrou dos seus itens-alvo** (cascata, D-11) e vale no máximo esse valor.
    - O desconto de cada promoção é **alocado nos itens** pelo método do maior resto, e a promoção seguinte já parte dos valores atualizados.
@@ -777,7 +846,7 @@ Os índices valem para a coleção de mesmo nome em todas as lojas (escopo de co
 
 ### 5.7 Edição e cancelamento de venda
 
-**Quem pode (D-28):** gerente e admin editam e cancelam qualquer venda; o vendedor, só as que registrou (prazo: Q-14). As regras conferem isso.
+**Quem pode (D-46):** qualquer papel edita e cancela qualquer venda da loja, sem prazo. Tudo fica na auditoria.
 
 **Edição** (exige conexão; D-13, D-14, D-15)
 1. Carrega a venda e as versões referenciadas no `contextoPreco`. Uma venda legada usa o modo legado (S-04). As 97 vendas antigas sem depósito já chegam com o depósito padrão, atribuído na migração (D-36).
@@ -790,7 +859,7 @@ Os índices valem para a coleção de mesmo nome em todas as lojas (escopo de co
    - o estoque volta ao depósito antigo e é baixado do depósito **atual** da nova origem;
    - os preços dos itens são mantidos (S-03). O botão "Reaplicar preços da nova origem" é a ação manual que os recalcula.
 7. O desconto manual e os descontos desligados são mantidos como estavam e reaplicados na cascata.
-8. **Estoque:** compara o `estoqueAplicado` da versão anterior com o da nova. Para cada par (produto, depósito), a diferença vira um incremento no documento do depósito e fica no `estoqueDelta` da auditoria. A prévia na tela usa o mesmo cálculo (corrige VENEDI-09).
+8. **Estoque:** compara o `estoqueAplicado` da versão anterior com o da nova. Para cada par (variante, depósito), a diferença vira um incremento no documento do depósito e fica no `estoqueDelta` da auditoria. A prévia na tela usa o mesmo cálculo (corrige VENEDI-09).
 9. A auditoria guarda a diferença completa: itens, ajustes, totais, origem, forma de pagamento e estoque.
 
 **Cancelamento**
@@ -845,17 +914,17 @@ Todas leem da raiz e escrevem em `Lojas/crodiloja/…`, a não ser quando indica
 | ID | O que faz | Depende de |
 |---|---|---|
 | M001 | Cria:<br>• `Sistema/app` (`versaoMinimaApp`), global;<br>• `Lojas/crodiloja` (perfil, com `schemaVersao: 2`);<br>• `Configuracoes/geral` com `depositoPadraoId` (o depósito com `padrao:true`; havendo mais de um, o mais antigo, com aviso) | — |
-| M002 | Cria `Membros`, com as 3 contas da equipe como admin (D-38), e `Usuarios/{uid}`. Dá a claim `plataformaAdmin` à conta do dono do projeto (Q-17) | Q-14, Q-15 |
+| M002 | Cria `Membros` e `Usuarios/{uid}` com os papéis da Q-24 e dá a claim `plataformaAdmin` ao admin (D-45) | Q-24 |
 | M003 | Categorias e coleções: `nome` único (com `Nome` como reserva), `nomeBusca` e metadados v2 | — |
 | M004 | `Eventos` vira `Origens`, com os mesmos IDs e campos v2 (D-34) | — |
 | M005 | Depósitos com metadados v2. O campo `padrao` sai, porque o padrão fica no M001 | M001 |
-| M006 | Produtos:<br>• centavos, com arredondamento half-up e relatório de qualquer valor com mais de 2 casas;<br>• `categoriaId` e `colecaoId` como string (hoje `colecao` é DocumentReference);<br>• `ativo` booleano (`null` vira `true`, S-06);<br>• `nomeBusca` e `Versoes/1`, reconstruída dos logs quando possível (S-05);<br>• o custo vai para `ProdutosCustos` (D-29) | — |
+| M006 | Produtos:<br>• centavos, com arredondamento half-up e relatório de qualquer valor com mais de 2 casas;<br>• `categoriaId` e `colecaoId` como string (hoje `colecao` é DocumentReference);<br>• `ativo` booleano (`null` vira `true`, S-06);<br>• `nomeBusca` e `Versoes/1`, reconstruída dos logs quando possível (S-05);<br>• uma variante única por produto, com o id do produto (D-51);<br>• o custo vai para `ProdutosCustos` (D-29) | — |
 | M007 | Fotos: `fotoUrl` vai para `FotosProdutos/{id}`, e uma miniatura de 96 px é gerada. Os fallbacks `foto`, `imagemUrl` e `imagem` são incluídos | — |
 | M008 | Estoque: cria `Estoques/{depositoId}` a partir da **conferência física** (F6-T03), com um movimento INVENTARIO para cada par (produto, depósito). Antes, o relatório mostra a diferença entre o contado e o calculado. O depósito "Testes" fica zerado (D-35) | F6-T03, M005, M006 |
 | M009 | Regras de preço: id = `origemId`, valores em centavos e `Versoes/1`. `idLegado` é preservado | M004 |
 | M010 | Promoções: `desconto` como Ajuste, `todasOrigens`, `ordem` e `Versoes/1`. As 3 "Combo" continuam ativas (D-37) | M004 |
 | M011 | Formas de pagamento: schema v2 (fim do formato antigo misturado) e `Versoes/1` | — |
-| M012 | Vendas, com `legado: true`:<br>• `status`, `versao`, `registradaEm`, centavos e `ajustes` (vindos de `auditoriaDesconto`);<br>• `contextoPreco` legado, campos de consulta e `pagamentos[]`;<br>• `vendedorUid` a partir de `criadoPor` (S-12);<br>• depósito padrão nas 97 vendas sem depósito, sem mexer no estoque (D-36);<br>• `estoqueAplicado` a partir dos itens;<br>• o custo gravado vai para `VendasCustos` (D-29) | M004, M009–M011 |
+| M012 | Vendas, com `legado: true`:<br>• `status`, `versao`, `registradaEm`, centavos e `ajustes` (vindos de `auditoriaDesconto`);<br>• `contextoPreco` legado, campos de consulta e `pagamentos[]`;<br>• `vendedorUid` a partir de `criadoPor` (S-12);<br>• depósito padrão nas 97 vendas sem depósito, sem mexer no estoque (D-36);<br>• `varianteId` igual ao `produtoId` e `estoqueAplicado` a partir dos itens;<br>• o custo gravado vai para `VendasCustos` (D-29) | M004, M009–M011 |
 | M013 | `historicoLogs` vai para `Auditoria`, com `origem: migracao` e o horário original | — |
 | M014 | Dados de teste recebem exclusão lógica (D-35): a origem e a regra "evento teste", as 2 vendas de teste e o depósito "Testes". Na homologação, eles continuam ativos (vêm da semente, F0-T06) | M004, M005, M009, M012 |
 | M015 | **Arquivo:** a raiz fica somente leitura, só para o admin da plataforma. Remoção definitiva só com nova confirmação. Acontece depois de pelo menos 14 dias estáveis | F10-T01 |
@@ -1066,6 +1135,7 @@ Todas leem da raiz e escrevem em `Lojas/crodiloja/…`, a não ser quando indica
 - **F2-T10 · Trocar as cópias inline pelo domínio.**
   - Arquivos: PDV, VendasList, EditSaleModal, RegrasPrecoView e ProdutosManager.
   - Aceite: E2E de caracterização passando; `domain` e `shared/lib` com pelo menos 95% de cobertura de branches.
+- **F2-T11 · `domain/acesso`.** Tabela papel → ações (D-47), usada pelo app e espelhada nas regras, com teste de paridade.
 
 Status de todas as tarefas da F2: planejada.
 
@@ -1133,6 +1203,8 @@ Status de todas as tarefas da F2: planejada.
   - Escalas: z-index, espaçamento, raios e sombras.
   - Breakpoints únicos.
   - CSS Modules e fim das cores literais.
+  - Temas por loja a partir de opções básicas (D-53).
+  - Sem investir em design: o layout vai ser redesenhado (Q-26).
 - **F5-T02 · Componentes base acessíveis** (lista no §4.2).
   - Modal com portal, `role="dialog"`, foco preso, ESC empilhado e devolução do foco.
   - Testes de componente com axe.
@@ -1159,7 +1231,7 @@ Status de todas as tarefas da F2: planejada.
 
 ### F6. Modelo de dados v2, multi-loja e migração
 
-- **F6-T01 · Schema v2 final, multi-loja.** Em `docs/refatoracao/03-modelo-dados-v2.md` e em Zod v2. Depende das respostas que mexem no modelo: Q-13, Q-14, Q-15, Q-18, Q-20, Q-21 e Q-22.
+- **F6-T01 · Schema v2 final, multi-loja.** Em `docs/refatoracao/03-modelo-dados-v2.md` e em Zod v2. Depende das Q-24, Q-27 e Q-28. Inclui variantes (D-51), campos reservados (D-52, D-55) e os campos das expansões confirmadas.
 - **F6-T02 · App sobre `Lojas/{lojaId}`.** Troca os mappers v1 pelos v2 e o layout `raiz` pelo layout `lojas` em `caminhos.ts` (F3-T08). Sem leitura dupla (D-42).
 - **F6-T03 · Conferência física do estoque.** Resp.: Você conta; a IA faz todo o resto.
   1. A IA gera a planilha (produto × depósito), com os valores atuais do sistema: legado, mapa e efetivo.
@@ -1184,7 +1256,7 @@ Status de todas as tarefas da F2: planejada.
   - Os botões "⚡ Auto" e "⚡ Aplicar" saem, substituídos por D-09, D-10 e D-12. O checklist registra a mudança.
   - A venda passa a gravar o `contextoPreco`.
 - **F7-T03 · Entidades versionadas.** Toda alteração de produto, regra, promoção ou forma de pagamento grava uma `Versoes/{n}` no mesmo lote.
-- **F7-T04 · Edição de venda v2** (§5.7). Aplica S-03, S-04 e D-36, com as permissões da D-28, e corrige A9 e M19.
+- **F7-T04 · Edição de venda v2** (§5.7). Aplica S-03, S-04 e D-36, com as permissões da D-46, e corrige A9 e M19.
 - **F7-T05 · Cancelamento v2.** Idempotente, com estorno no depósito certo.
 - **F7-T06 · Histórico e KPIs só com o que foi gravado** (D-13, M11).
   - Filtros por `categoriaIds` e `colecaoIds` da venda.
@@ -1211,8 +1283,8 @@ Status de todas as tarefas da F2: planejada.
 ### F8. Segurança completa, equipe e novas lojas
 
 - **F8-T01 · Equipe da loja** (D-27).
-  - Tela do admin da loja: lista de membros, troca de papel e desativação.
-  - Ninguém muda o próprio papel, e a loja nunca fica sem admin ativo.
+  - Tela do gerente: lista de membros, troca de papel e desativação.
+  - Ninguém muda o próprio papel, e a loja nunca fica sem gerente ativo.
   - Script `scripts/admin/plataforma.mjs` para a claim `plataformaAdmin`.
 - **F8-T02 · Regras v2 com papéis em produção.**
   - Status: cancelada (R-0007). Absorvida pela F6-T06, porque o isolamento entre lojas depende dos papéis desde a virada.
@@ -1229,14 +1301,24 @@ Status de todas as tarefas da F2: planejada.
 - **F8-T08 · Erros do app.** Coleção global `ErrosApp`, com criação limitada, e tela de diagnóstico para o admin da plataforma.
 - **F8-T09 · Criar loja nova.**
   - Primeiro por script, depois por uma tela do admin da plataforma.
-  - Cria a loja, a configuração, o depósito padrão e o primeiro admin.
+  - Cria a loja, a configuração, o depósito padrão e o primeiro gerente.
   - Aceite: E2E em que a loja nova começa vazia, funciona de ponta a ponta e não vê nada da Crodiloja (DoD-25).
 - **F8-T10 · Exportar e encerrar loja,** conforme a Q-16.
-  - O admin da loja exporta os dados dela (JSON e planilha).
+  - O gerente exporta os dados da loja (JSON e planilha).
   - O encerramento é feito pela plataforma, com backup e confirmação.
 - **F8-T11 · Contas e convites** (D-41), conforme a Q-15.
-  - Proposta: o admin da loja convida pelo e-mail; a pessoa cria a senha pelo link; existe "esqueci minha senha".
-  - Se o desenho escolhido exigir religar o cadastro, uma conta sem convite aceito não vê nada. As regras e um teste garantem isso.
+  - Admin ou gerente convida pelo e-mail para uma loja, com um papel; a pessoa cria a senha pelo link.
+  - "Esqueci minha senha" usa o e-mail do próprio Firebase, que é gratuito.
+  - Contas compartilhadas continuam aceitas (D-48).
+  - No Spark, o convite exige religar o cadastro. Uma conta sem convite aceito não vê nada, e as regras e um teste garantem isso.
+  - No Blaze, uma função cria a conta, e o cadastro público continua desligado.
+- **F8-T12 · Situação, plano e recursos da loja** (D-49).
+  - Loja suspensa fica só leitura; loja encerrada, só o admin vê.
+  - Os recursos ligam e desligam funções por loja.
+  - Tela do admin para mudar a situação e o plano.
+- **F8-T13 · Termos de uso e privacidade** (D-49).
+  - O aceite fica em `Usuarios/{uid}.aceites`, com a versão do documento, e o app pede de novo quando a versão muda.
+  - Os textos são seus (de preferência revisados por um advogado); a IA prepara o mecanismo.
 - **Release R7.**
 
 ### F9. Desempenho, offline, PWA e acessibilidade
@@ -1440,8 +1522,10 @@ A meta da DoD-17 é usar no máximo 40% da cota. No pico, uma loja do porte da C
 | UAT | Teste de aceitação feito por você nos aparelhos reais |
 | Semente | Cópia anonimizada dos dados de produção, usada no emulador e na homologação |
 | Loja | Um cliente do sistema, com dados isolados: produtos, estoque, vendas, preços e equipe. A Crodiloja é a loja `crodiloja` |
-| Membro | Conta que participa de uma loja, com um papel: admin, gerente ou vendedor |
-| Plataforma | O sistema como um todo, acima das lojas. O admin da plataforma cria lojas |
+| Membro | Conta que participa de uma loja, com um papel: gerente ou vendedor |
+| Plataforma | O sistema como um todo, acima das lojas. O admin da plataforma acessa todas as lojas e cria lojas |
+| Variante | A unidade que se vende e se estoca, como um tamanho ou uma cor de um produto. O produto simples tem uma variante só |
+| Expansão (E-xx) | Função futura que já tem ponto de encaixe no código (§2.6) |
 | Construtor de caminhos | O único módulo que monta caminhos do Firestore (`data/firebase/caminhos.ts`) |
 | Arquivo da raiz | As coleções v1 na raiz do banco, somente leitura depois da migração |
 | Virada | O momento da janela em que o app e as regras v2 entram no ar |
