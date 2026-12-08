@@ -326,14 +326,15 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | `src/assets/react.svg`, `vite.svg`, `hero.png` | Sem uso | **Descartar** | F0-T13 | planejado |
 | `public/icons.svg` | Sem uso | **Descartar** | F0-T13 | planejado |
 | `index.html` | Zoom bloqueado, `theme-color` fixo, Google Fonts, script anti-flash do tema | `index.html` (zoom liberado, `theme-color` por tema, fonte local, anti-flash mantido) | F9-T04, F9-T07 | planejado |
-| `firebase.json` | Só hosting | Hosting (cabeçalhos, predeploy), Firestore (regras e índices) e emuladores | F1-T01, F0-T05, F0-T11, F1-T09, F8-T05 | em andamento (R-0006: seção `firestore.rules`) |
+| `firebase.json` | Só hosting | Hosting (cabeçalhos, predeploy), Firestore (regras e índices) e emuladores | F1-T01, F0-T05, F0-T11, F1-T09, F8-T05 | em andamento (R-0006: seção `firestore.rules`; R-0016: seção `emulators`, com Auth, Firestore, interface, hub e logs) |
 | (não existe) | Regras do Firestore (só no console) | `firestore.rules` + `tests/rules/` | F1-T01, F6-T06 | em andamento (R-0006: regras provisórias de contenção) |
 | (não existe) | Índices | `firestore.indexes.json`: vazio na F0-T07; os índices e as isenções v2 nascem na F6-T06 e são publicados antes da virada (plano §5.4) | F0-T07, F6-T06 | planejado |
-| `package.json` | Scripts (`deploy` sem build) | Scripts `verify`, `test*`, `emu*`, `deploy:hml`, `deploy:prod`, `backup:prod` e `ops:*` | F0-T03, F0-T09, F0-T11 | em andamento (R-0014: `backup:prod`, `ops:contas` e `ops:comparar`) |
+| `package.json` | Scripts (`deploy` sem build) | Scripts `verify`, `test*`, `emu*`, `deploy:hml`, `deploy:prod`, `backup:prod` e `ops:*` | F0-T03, F0-T04, F0-T05, F0-T09, F0-T11 | em andamento (R-0014: `backup:prod`, `ops:contas` e `ops:comparar`; R-0015: `dev` no emulador e `build:hml`; R-0016: `emu` e `emu:parar`) |
 | (não existe) | Scripts de leitura da produção, que só existiam na pasta de rascunho da sessão | `scripts/ops/` (`backup-prod`, `contas`, `comparar-backups`, `lib/leitura` e `lib/pastas`) | F0-T03 | migrado (R-0014) |
+| (não existe) | Emulador: não havia; o app local usava a produção | `scripts/emu/` (`iniciar`, `parar` e `portas`): uma instância por projeto `demo-…` e deslocamento de portas, cada uma com pasta e PID próprios | F0-T05 | migrado (R-0016) |
 | `.oxlintrc.json` | Só `rules-of-hooks` como erro | Regras ampliadas + dependency-cruiser | F0-T09 | planejado |
-| `vite.config.js` | Plugin React | `vite.config.ts` (chunks, PWA, versão do app) | F0-T04, F0-T14, F4-T04, F9-T04 | em andamento (R-0015: valida as variáveis do modo e recusa a produção em `dev` e `preview`) |
-| (não existe) | Configuração de cada ambiente | `.env.production`, `.env.emulator` e `.env.hml` (a de homologação é preenchida na F0-T08) | F0-T04, F0-T08 | em andamento (R-0015) |
+| `vite.config.js` | Plugin React | `vite.config.ts` (chunks, PWA, versão do app) | F0-T04, F0-T14, F4-T04, F9-T04 | em andamento (R-0015: valida as variáveis do modo e recusa a produção em `dev` e `preview`; R-0016: no modo emulador, o projeto e as portas vêm de `scripts/emu/portas.mjs`) |
+| (não existe) | Configuração de cada ambiente | `.env.production`, `.env.emulator` e `.env.hml` (a de homologação é preenchida na F0-T08) | F0-T04, F0-T05, F0-T08 | em andamento (R-0015; R-0016: o `.env.emulator` deixou de fixar o projeto e as portas) |
 | `README.md` | Desatualizado (cita regras que não existem) | README novo + runbooks | F10-T04 | planejado |
 | (não existe) | Fins de linha: `core.autocrlf` da máquina deixava 18 arquivos com CRLF na cópia de trabalho | `.gitattributes` (`* text=auto eol=lf` e binários marcados) | F0-T01 | migrado (R-0013) |
 | `.firebaserc` | Só o alias `default`, apontando para a produção | Aliases da produção e da homologação, usados por `deploy:hml` e `deploy:prod` | F0-T08, F0-T11 | planejado |

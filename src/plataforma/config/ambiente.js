@@ -30,7 +30,7 @@ export function lerAmbiente(env) {
     usarEmulador: env.VITE_USAR_EMULADOR === 'true',
     emulador: {
       host: env.VITE_EMULADOR_HOST || '127.0.0.1',
-      portaFirestore: Number(env.VITE_EMULADOR_PORTA_FIRESTORE || 8080),
+      portaFirestore: Number(env.VITE_EMULADOR_PORTA_FIRESTORE || 8180),
       portaAuth: Number(env.VITE_EMULADOR_PORTA_AUTH || 9099),
     },
     firebase,

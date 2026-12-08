@@ -1344,7 +1344,10 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
 - **F0-T05 · Emulator Suite.** Resp.: IA.
   - Fazer: configurar Auth, Firestore e UI no `firebase.json`, com portas padrão, e aceitar a base das portas e o projeto (`demo-…`) por variável de ambiente, para vários agentes rodarem emuladores ao mesmo tempo (AGENTS.md §9); criar `npm run emu`.
   - Aceite: app sobe no emulador.
-  - Status: planejada.
+  - Status: concluída (R-0016).
+    - Portas padrão no `firebase.json`: Firestore na 8180, porque a 8080 já é usada por outro serviço desta máquina; Auth na 9099; interface na 4000.
+    - `CRODILOJA_EMU_INSTANCIA` (0 a 9) soma 10 vezes o número a todas as portas, e `CRODILOJA_EMU_PROJETO` escolhe o projeto `demo-…`. O `npm run dev` lê as mesmas variáveis.
+    - `npm run emu:parar` encerra só a instância indicada, pelo PID que ela gravou.
 - **F0-T06 · Semente anonimizada.** Resp.: IA.
   - Fazer:
     - `scripts/seed/` lê o backup local;

@@ -141,8 +141,9 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 | Comando | Disponível |
 |---|---|
 | `npm run build`, `npm run lint` | Já |
-| `npm run emu`, `npm run emu:seed` | A partir da F0-T05 e F0-T06 |
-| `npm run dev` | Liberado desde a F0-T04 (R-0015): usa o emulador, que precisa estar rodando (F0-T05) |
+| `npm run emu`, `npm run emu:parar` | Já (F0-T05, R-0016): Firestore na 8180, Auth na 9099, interface em `http://127.0.0.1:4000` |
+| `npm run emu:seed` | A partir da F0-T06 |
+| `npm run dev` | Liberado desde a F0-T04 (R-0015): usa o emulador, que precisa estar rodando (`npm run emu`) |
 | `npm run verify`, `test`, `test:rules`, `test:e2e` | A partir da F0-T09 e F0-T12 |
 | `npm run backup:prod` (somente leitura) | A partir da F0-T03 |
 | `npm run deploy:hml`, `npm run deploy:prod` | A partir da F0-T11. Produção exige confirmação |
@@ -150,6 +151,12 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 **Credenciais**
 - Os scripts usam a conta do firebase-tools vinculada à pasta do projeto: rode-os a partir da raiz do repositório (veja `firebase login:list`).
 - Se a credencial expirar, peça ao usuário para rodar `firebase login`.
+
+**Processos locais** (R-0016)
+- A máquina também roda outros projetos, com servidores e emuladores próprios. A porta 8080, por exemplo, já está ocupada.
+- **Nunca encerre processos por nome ou por padrão** (`java`, `node`, `firebase`…). Encerre só o que a sessão iniciou: pelo PID que ela gravou, ou pela linha de comando que cita este repositório ou a pasta da instância do emulador.
+- O emulador para com `npm run emu:parar`, com as mesmas variáveis `CRODILOJA_EMU_*` do `npm run emu`.
+- No Windows, encerrar a tarefa do terminal não encerra os processos filhos (`node`, `java` e `vite`). No fim, confira as portas e encerre o que sobrou pelo PID.
 
 ---
 
@@ -216,7 +223,10 @@ Vale quando mais de um agente trabalha ao mesmo tempo. Com um agente só, ele me
 
 **Executores**
 - Cada um trabalha num `git worktree` fora do OneDrive (`C:\Users\erick\crodiloja-wt\<tarefa>`), na branch local `agente/<tarefa>`, que não vai para o `origin`.
-- Usam só o emulador, com o projeto `demo-<tarefa>`, portas próprias e a semente pelo caminho absoluto (`C:\Users\erick\crodiloja-dados\`).
+- Usam só o emulador, com projeto e portas próprios:
+  - `CRODILOJA_EMU_PROJETO=demo-<tarefa>` e `CRODILOJA_EMU_INSTANCIA` com o número de 1 a 9 que o coordenador indicar (a 0 fica com ele);
+  - as mesmas variáveis no `npm run emu`, no `npm run dev` e no `npm run emu:parar`. Se a porta 5173 estiver ocupada, o Vite usa a próxima livre e mostra o endereço;
+  - a semente vem pelo caminho absoluto (`C:\Users\erick\crodiloja-dados\`).
 - Mexem só nos arquivos da sua ficha. Os arquivos compartilhados (`package.json`, `plataforma/ui`, `tokens.css`, `app/router.tsx`, `app/modulos.ts`, `app/composicao.ts` e `firestore.rules`) ficam com a tarefa de base ou com o coordenador.
 - Os testes de caracterização só ganham casos novos: nenhum caso existente é alterado ou apagado.
 - Escrevem a entrada do registro em `docs/refatoracao/pendentes/<tarefa>.md`, com o número `R-????`.

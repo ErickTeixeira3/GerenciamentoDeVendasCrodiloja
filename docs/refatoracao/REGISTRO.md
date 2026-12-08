@@ -39,6 +39,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0013](#r-0013) | 2026-12-08 | F0-T01 | Fins de linha: `.gitattributes` com LF e cópia de trabalho normalizada | Não |
 | [R-0014](#r-0014) | 2026-12-08 | F0-T03 (parte a) | Scripts de leitura da produção versionados, backup completo e comparação com o de 07/12 | Leitura |
 | [R-0015](#r-0015) | 2026-12-08 | F0-T04 | Ambientes separados: configuração em `.env.*`, `npm run dev` no emulador e travas contra a produção fora do domínio publicado | Não |
+| [R-0016](#r-0016) | 2026-12-08 | F0-T05 | Emulador local (`npm run emu` e `emu:parar`), com projeto e portas por instância para vários agentes, e o app aberto nele. Incidente: emuladores de outro projeto encerrados por engano nos testes | Não |
 
 ## Modelo de entrada
 
@@ -732,3 +733,65 @@ Copie o bloco abaixo para cada entrada nova.
   - F0-T05: abrir o app no emulador e ver o aviso quando ele não estiver rodando;
   - F0-T08: preencher o `.env.hml`;
   - F0-T09: transformar as conferências em testes automatizados.
+
+## R-0016
+
+**2026-12-08 · F0-T05 · Emulator Suite**
+
+- **Decisões e IDs:** F0-T05; D-77 e AGENTS.md §9 (vários agentes, cada um com o próprio emulador); AGENTS.md regra 3. Conclui a pendência do R-0015 de abrir o app no emulador.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0016)` na mensagem.
+- **Ambiente:** emulador local, com os projetos `demo-crodiloja` e `demo-t05`. Nenhum acesso à produção.
+- **O que foi feito:**
+  1. `firebase.json` ganhou a seção `emulators`, fonte única das portas padrão, todas em `127.0.0.1`: Auth 9099, Firestore 8180 (WebSocket 9150), interface 4000, hub 4400 e logs 4500, com `singleProjectMode`. O Firestore não usa a 8080, a porta padrão do Firebase, porque ela já é usada por outro serviço desta máquina.
+  2. `scripts/emu/portas.mjs`:
+     - `configuracaoDoEmulador`: lê `CRODILOJA_EMU_INSTANCIA` (inteiro de 0 a 9, padrão 0), que soma 10 vezes o número a todas as portas, e `CRODILOJA_EMU_PROJETO` (`demo-` seguido de letras minúsculas, números ou hífens; padrão `demo-crodiloja`);
+     - `pastaDaInstancia`: pasta própria de cada instância, em `%TEMP%\crodiloja-emu\<projeto>-<deslocamento>\`, fora do repositório, com a configuração gerada, os logs e o PID;
+     - `pidDaInstancia`: devolve o PID gravado só se o processo existir e a linha de comando dele citar o `firebase.json` daquela pasta. Se não, apaga o registro antigo.
+  3. `scripts/emu/iniciar.mjs` (`npm run emu`):
+     - recusa iniciar se a instância já estiver no ar;
+     - gera o `firebase.json` da instância, com o caminho absoluto das regras e as portas deslocadas;
+     - roda `emulators:start --only auth,firestore` com o firebase-tools do projeto, dentro da pasta da instância, e grava o PID, que apaga ao sair.
+  4. `scripts/emu/parar.mjs` (`npm run emu:parar`): com as mesmas variáveis, encerra só a árvore do PID gravado (`taskkill /T /F` no Windows). Nunca procura processos por nome.
+  5. `vite.config.js`: no modo emulador, entrega ao app o projeto e as portas calculados por `configuracaoDoEmulador`. Assim, `npm run dev` e `npm run emu` com as mesmas variáveis sempre se encontram.
+  6. O `.env.emulator` deixou de fixar o projeto e as portas. Em `src/plataforma/config/ambiente.js`, a porta padrão do Firestore passou de 8080 a 8180.
+  7. `package.json`: scripts `emu` e `emu:parar`.
+  8. AGENTS.md: comandos do emulador e o bloco novo "Processos locais" no §5; variáveis de cada executor no §9. No MAPA: as linhas de `firebase.json`, `package.json` (com o que o R-0015 mudou e não tinha anotado), `vite.config.js` e `.env.*`, e a linha nova de `scripts/emu/`.
+  9. **Tentativas que falharam:**
+     - Firestore na 8080: a porta estava ocupada por outro serviço da máquina. Passou para a 8180, sem mexer no serviço;
+     - duas instâncias iniciadas da mesma pasta: o firebase-tools parou com "An unexpected error has occurred", porque as duas gravam os mesmos arquivos de log. Daí a pasta por instância;
+     - deslocamento livre de portas: com 100, o hub da instância deslocada caiu na 4500, a porta dos logs da instância padrão. Daí a `CRODILOJA_EMU_INSTANCIA`, que só desloca em múltiplos de 10, até 90. Nenhuma diferença entre as portas padrão é múltiplo de 10 menor que 100, então as instâncias não colidem;
+     - no Windows, encerrar a tarefa do terminal não encerrou os processos filhos (`node`, `java` e `vite`). Eles foram encerrados pelo PID, depois de conferida a linha de comando de cada um. Daí o arquivo de PID e o `emu:parar`.
+- **Por quê:** o `npm run dev` precisa de um banco que não seja a produção (regra 3), e vários agentes precisam de emuladores ao mesmo tempo, sem colidir (D-77).
+- **Incidente nos testes:**
+  - ao procurar as sobras da última tentativa, foram encerrados processos filtrados pelo nome do emulador do Firestore. O filtro também pegou 4 processos Java do emulador do Firestore de outro projeto do usuário, na mesma máquina. Pareciam órfãos, mas não eram desta sessão;
+  - consequência: os dados que estavam só na memória desses emuladores se perderam. Nenhum arquivo foi apagado ou alterado, e nada deste projeto nem da produção foi afetado. O usuário foi avisado na conversa, para reiniciá-los se estavam em uso;
+  - correção: o AGENTS.md §5 proíbe encerrar processos por nome ou por padrão, e o `emu:parar` só encerra o PID gravado pela instância, depois de conferir a linha de comando.
+- **Arquivos:**
+  - criados: `scripts/emu/portas.mjs`, `scripts/emu/iniciar.mjs` e `scripts/emu/parar.mjs`;
+  - alterados: `firebase.json`, `vite.config.js`, `.env.emulator`, `src/plataforma/config/ambiente.js`, `package.json`, `AGENTS.md`, o plano, o MAPA e este registro.
+- **Como verificar:**
+  - `npm run emu` → "All emulators ready", Auth em `127.0.0.1:9099`, Firestore em `127.0.0.1:8180` e interface em `http://127.0.0.1:4000` (firebase-tools 15.33.0, Java 24.0.1);
+  - `npm run dev` com o emulador no ar: o app abre na tela de login (2 campos);
+  - `npm run dev` sem o emulador: a tela mostra "O emulador do Firestore não responde em 127.0.0.1:8180. Rode "npm run emu" em outro terminal e recarregue a página.";
+  - duas instâncias ao mesmo tempo, cada uma com o seu `npm run dev`:
+    - a 0 (`demo-crodiloja`): Firestore 8180, Auth 9099, interface 4000 e hub 4400, com o app na 5173;
+    - a 1 (`CRODILOJA_EMU_INSTANCIA=1` e `CRODILOJA_EMU_PROJETO=demo-t05`): 8190, 9109, 4010 e 4410, com o app na 5174;
+    - cada servidor entregou o projeto e as portas da própria instância, e as duas telas abriram no login;
+    - uma conta criada no Auth da instância 1 não aparece na instância 0;
+    - `npm run emu:parar` com as variáveis de cada instância encerrou só a árvore dela. No fim, todas as portas estavam livres;
+  - as 10 instâncias somam 60 portas, entre 4000 e 9240, nenhuma repetida e nenhuma igual à 8080;
+  - `vite build --mode emulator` com a instância 3 e o projeto `demo-x`: o bundle tem `demo-x`, Firestore 8210 e Auth 9129, e nenhuma chave de produção;
+  - recusas, com mensagem: instância `10`, `1.5` ou `-1`; projeto `crodiloja-599eb` ou `demo-ABC`. O `npm run dev` com o projeto de produção para antes de abrir o servidor;
+  - `npm run emu:parar` sem emulador no ar → "Nenhum emulador demo-crodiloja com deslocamento 0 em execução.";
+  - `npm run build`: o JS de produção tem o mesmo tamanho do R-0015 (1.102.728 bytes). Só mudou a porta padrão em `lerAmbiente` (8080 → 8180), e o bundle continua sem a verificação e a conexão do emulador;
+  - `npm run lint` → 0 erros.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:**
+  - até a F0-T06, os dados do emulador ficam só na memória e somem quando ele para;
+  - o emulador do Firestore precisa de Java instalado;
+  - se o processo do firebase-tools morrer sem encerrar o Java do Firestore, o `emu:parar` não acha mais a instância e a porta continua ocupada. Encerre o Java pelo PID, depois de conferir pela linha de comando que ele é desta instância (AGENTS.md §5).
+- **Como reverter:** `git revert` do commit. O `npm run dev` volta a usar o projeto e as portas do `.env.emulator`, com o Firestore na 8080.
+- **Pendências geradas:**
+  - F0-T03 parte b: `restaurar.mjs`, testado neste emulador;
+  - F0-T06: `npm run emu:seed`, com importação e exportação dos dados em `C:\Users\erick\crodiloja-dados\`;
+  - F0-T09: a validação das variáveis e a conferência das portas das 10 instâncias viram testes automatizados.

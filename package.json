@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --mode emulator",
+    "emu": "node scripts/emu/iniciar.mjs",
+    "emu:parar": "node scripts/emu/parar.mjs",
     "build": "vite build",
     "build:hml": "vite build --mode hml",
     "lint": "oxlint",
