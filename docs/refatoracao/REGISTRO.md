@@ -35,6 +35,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0009](#r-0009) | 2026-12-08 | F0-T00 | Plano: terceira rodada de respostas, empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível | Não |
 | [R-0010](#r-0010) | 2026-12-08 | F0-T00 | Plano: quarta rodada de respostas (catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja) | Não |
 | [R-0011](#r-0011) | 2026-12-08 | F0-T00 | Plano: revisão final antes da F0 (fases detalhadas, vários agentes, camadas, contadores, virada e custo) | Não |
+| [R-0012](#r-0012) | 2026-12-08 | F0-T00 | Plano: descontos das vendas legadas mantidos na migração (S-04 confirmada, M012 corrigida) e início da F0 | Leitura (backup local) |
 
 ## Modelo de entrada
 
@@ -597,3 +598,28 @@ Copie o bloco abaixo para cada entrada nova.
 - **Pendências geradas:**
   - o "pode começar" do usuário para a F0;
   - a resposta do usuário à revisão da S-04, se ele discordar.
+
+## R-0012
+
+**2026-12-08 · F0-T00 · Descontos das vendas legadas e início da F0**
+
+- **Decisões e IDs:** D-75 e a revisão da S-04 confirmadas pelo usuário; M012 corrigida; F0 autorizada.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0012)` na mensagem.
+- **Ambiente:** local. Leitura do backup local `2026-12-07-pre-contencao` e do JavaScript da release de 2026-10-30, baixado na inspeção do R-0002. Nada foi lido da produção.
+- **O que foi feito:**
+  1. **Respostas do usuário** no plano §2.4, com as citações literais: "é só que antes as promoções eram hardcodadas, não tinha o negocio de configurar as promoções antes. mas mantém os descontos que ele tava dando antes quando fizer a migração." e "No mais, se estiver pronto, pode iniciar com a fase 0".
+  2. **Conferência do app antigo:** a release de 2026-10-30 gravava na venda só `desconto`, `subtotal` e `valorTotal`. O desconto vinha do campo manual do PDV e do desconto padrão da regra da origem (`descontoPadrao`); não havia promoções configuráveis.
+  3. **Conferência do backup** (contagem por script, sem imprimir dados): das 118 vendas, 21 têm `desconto` maior que zero sem `auditoriaDesconto`, todas de 2026-10-17, 2026-10-18 e 2026-10-31. Só 1 venda tem `auditoriaDesconto`, com natureza `NENHUM`.
+  4. **Correção da M012:** ela montava os `ajustes` só a partir de `auditoriaDesconto`, então os descontos dessas 21 vendas se perderiam. Agora, na venda sem `auditoriaDesconto`, o `desconto` gravado vira um ajuste do tipo `legado`, com o mesmo valor, e a verificação confere subtotal, desconto e total de cada venda com a raiz.
+  5. D-75, S-04 (§2.3), §5.7 e o cabeçalho do plano registram a confirmação; o `AGENTS.md` §8 registra a F0 como autorizada.
+- **Por quê:** resposta do usuário à proposta da revisão final (R-0011). O pedido de manter os descontos levou à conferência que achou as 21 vendas.
+- **Arquivos:** `docs/refatoracao/02-plano.md`, `AGENTS.md` e este registro.
+- **Como verificar:**
+  - os scripts de edição exigiram ocorrência única de cada trecho: 9 trocas no plano, 2 no `AGENTS.md` e 2 neste registro;
+  - `grep -n "auditoriaDesconto" docs/refatoracao/02-plano.md` → só a M012, que agora cobre as vendas sem o campo;
+  - referências cruzadas sem ID indefinido; tabelas com o número certo de colunas;
+  - `npm run lint` → 0 erros; `npm run build` → ok.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** o ajuste do tipo `legado` só existe em vendas migradas; o motor nunca o cria numa venda nova.
+- **Como reverter:** `git revert` do commit (só documentação).
+- **Pendências geradas:** nenhuma.

@@ -194,10 +194,9 @@ Atualize esta seção ao fim de cada fase.
   - Auth: cadastro público desligado e conta desconhecida desabilitada (R-0006);
   - banco: proteção contra exclusão ligada (R-0006).
 - **Branch de trabalho:** `refactor/arquitetura`, também no `origin` (D-40). `origin/main` continua em `892c4fb`.
-- **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008); empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível (R-0009); quarta rodada de respostas, sem perguntas em aberto (R-0010); revisão final antes da F0, com fases detalhadas, trabalho com vários agentes, camadas, contadores, virada e custo (R-0011).
+- **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008); empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível (R-0009); quarta rodada de respostas, sem perguntas em aberto (R-0010); revisão final antes da F0, com fases detalhadas, trabalho com vários agentes, camadas, contadores, virada e custo (R-0011); descontos das vendas legadas mantidos na migração, confirmado pelo usuário (R-0012).
 - **Próximos passos:**
-  - F0, quando o usuário disser que pode começar: fins de linha, scripts, ambientes, emulador, semente e homologação, na ordem do plano §7.0;
-  - a revisão da S-04 (D-75) é uma proposta da IA e vale enquanto o usuário não se opuser.
+  - F0, autorizada pelo usuário em 2026-12-08 (R-0012): fins de linha, scripts, ambientes, emulador, semente e homologação, na ordem do plano §7.0.
 - **Urgências:** nenhuma. O incidente de segurança foi contido (R-0006).
 
 ---
