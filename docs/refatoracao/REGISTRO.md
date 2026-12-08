@@ -30,6 +30,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0004](#r-0004) | 2026-12-07 | F0-T00 | Investigação complementar do incidente de segurança | Leitura |
 | [R-0005](#r-0005) | 2026-12-07 | F0-T00, F0-T02 | Plano, diretrizes para IA, registro, mapa e `.gitignore` | Não |
 | [R-0006](#r-0006) | 2026-12-07 | F1-T01, F1-T10 | Contenção do incidente: regras restritas, conta desconhecida desabilitada, cadastro público desligado e proteção contra exclusão | **Sim** (regras, Auth, banco) |
+| [R-0007](#r-0007) | 2026-12-08 | F0-T00 | Plano: respostas do usuário, requisito multi-loja obrigatório e novas perguntas macro | Não |
 
 ## Modelo de entrada
 
@@ -297,3 +298,70 @@ Copie o bloco abaixo para cada entrada nova.
   - Exclusão da conta `fir…`, que hoje só está desabilitada, na F8-T07 (revisão final das contas), com confirmação.
   - Sistema melhor de login e cadastro de contas, pedido pelo usuário. Vai para o plano no R-0007.
   - Versionar `inspect-prod.mjs`, `rules-test.mjs` e `contencao.mjs` em `scripts/` (F0-T03 e F0-T07), sem tokens.
+
+## R-0007
+
+**2026-12-08 · F0-T00 · Plano atualizado com as respostas do usuário e o requisito multi-loja**
+
+- **Decisões e IDs:**
+  - novas: D-25 a D-44;
+  - substituídas: D-22 (pela D-27) e D-23 (pela D-32);
+  - respondidas: C-1, Q-01 a Q-12, S-01 a S-10 e P-1 a P-4;
+  - novas suposições: S-11 e S-12;
+  - novas perguntas: Q-13 a Q-23;
+  - novos critérios: DoD-25; DoD-04, DoD-06, DoD-07, DoD-10, DoD-17 e DoD-23 revistos;
+  - novos riscos: RSK-13 a RSK-16.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0007)` na mensagem.
+- **Ambiente:** local. Para levantar fatos, leitura do backup `2026-12-07-pre-contencao`, sem imprimir e-mails:
+  - a conta `eri…` é a mesma conta Google dona do projeto;
+  - as 118 vendas têm `criadoPor`: 73 da `mar…`, 42 da `cro…` e 3 da `eri…`; só 1 tem `criadoPorUid`;
+  - todos os 226 itens de venda guardam `precoCusto`.
+- **O que foi feito:**
+  1. **Respostas do usuário** (2026-12-07), registradas no plano §2.4 com as citações literais. Viraram as decisões D-28 a D-41.
+  2. **Requisito multi-loja**, nas palavras do usuário "estritamente importante e obrigatório". Virou D-25 a D-27, mais o §4.7 novo:
+     - um projeto só, com os dados de cada loja em `Lojas/{lojaId}/…`;
+     - papéis por loja em `Membros/{uid}`, lidos pelas regras;
+     - construtor único de caminhos (`data/firebase/caminhos.ts`, tarefa nova F3-T08);
+     - `LojaGate` e escolha de loja (F4-T06);
+     - testes de isolamento com duas lojas (DoD-25).
+  3. **Decisões técnicas que decorrem disso:**
+     - D-42: a migração passa a ser por cópia da raiz (v1) para `Lojas/crodiloja` (v2), sem leitura dupla no app. A raiz fica congelada e serve de reversão. O §6 foi reescrito, a M015 virou "arquivar a raiz" e entrou a tarefa F6-T08 (reversão da virada);
+     - D-43: estoque num documento por depósito, com a baixa dentro da venda. Uma venda passa de cerca de 8 para 3 escritas, o que mantém as regras abaixo do limite de 20 acessos por lote;
+     - D-44: `Sistema/app` global e perfil da loja em `Lojas/{lojaId}`;
+     - D-29: custo em `ProdutosCustos`, legível só por gerente e admin. A venda deixa de guardar custo, e o custo gravado nas vendas antigas vai para `VendasCustos`.
+  4. **Seções do plano reescritas:**
+     - §2.3 a §2.5;
+     - §4.2, §4.6 e §4.7 (nova);
+     - §5.1 a §5.5;
+     - §6;
+     - F6 e F8;
+     - §10 e §11.
+     
+     As trocas pontuais estão no cabeçalho, §0.1, §1, §2.1, §2.2, §3, §4.3, §4.4, §5.6, §5.7, §7 (F0, F1, F3, F4, F7 e F10), §8, §9, §12 e §13.
+  5. **Tarefas novas:** F3-T08, F4-T06, F6-T08, F8-T09, F8-T10, F8-T11 e F10-T07. A F8-T02 foi cancelada e absorvida pela F6-T06. A F0-T07 está em andamento: as regras já foram versionadas no R-0006.
+  6. **`AGENTS.md`:**
+     - regra 5 reescrita: push da branch de refatoração permitido (D-40);
+     - regra 13 nova: cada loja só acessa os próprios dados;
+     - §5 e §8 atualizados.
+  7. **`MAPA.md`:**
+     - nota sobre caminhos por loja;
+     - linha nova para `caminhos.ts`;
+     - os seeds passam a citar a D-32.
+- **Por quê:** o usuário respondeu às perguntas, exigiu o multi-loja desde já e pediu para ser consultado sobre decisões macro que gerariam retrabalho.
+- **Arquivos:** `docs/refatoracao/02-plano.md`, `docs/refatoracao/MAPA.md`, `AGENTS.md` e este registro.
+- **Como verificar:**
+  - os scripts de edição exigiram ocorrência única de cada trecho trocado: 12 seções, 54 trocas no plano, 4 no MAPA e 4 no AGENTS;
+  - `grep -nE "custom claim|Estoques/\{produtoId\}|EDICAO_VENDA" docs/refatoracao/02-plano.md` só encontra a D-22, que foi substituída;
+  - `npm run lint` → 0 erros (os 53 avisos de sempre); `npm run build` → ok;
+  - `git grep` por e-mails completos nos arquivos versionados → nenhum.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:**
+  - Interpretações que o usuário precisa confirmar:
+    - Q-02 como a opção (a);
+    - "editar e cancelar" do vendedor restrito às próprias vendas (Q-14);
+    - as 6 unidades do depósito "Testes" consideradas de teste (D-35).
+  - O desenho multi-loja depende da Q-13. Se a escolha for um projeto por loja, os §4.7, §5 e §6 mudam.
+- **Como reverter:** `git revert` do commit (só documentação).
+- **Pendências geradas:**
+  - respostas às Q-13 a Q-23 e validação das S-11 e S-12;
+  - F0 (a próxima é a F0-T01).

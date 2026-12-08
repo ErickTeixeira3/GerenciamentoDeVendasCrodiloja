@@ -9,6 +9,7 @@
 - **Origem:** `arquivo:linhas` no commit **`e08771e`**, o baseline em produção. Para ver o código original, use `git show e08771e:<arquivo>`.
   - As faixas vão do início de uma função até a linha anterior à próxima. Podem incluir o comentário de cabeçalho da função seguinte.
 - **Destino:** caminho planejado na arquitetura-alvo ([02-plano.md](02-plano.md) §4.2). Ele pode ser ajustado durante a execução; o ajuste fica registrado.
+  - **Multi-loja (D-25, D-26):** todo destino em `data/` recebe os caminhos de `data/firebase/caminhos.ts`, já separados por loja (F3-T08). Nenhum destino monta caminho próprio.
 - **Status:**
   - `planejado`
   - `em andamento`
@@ -27,6 +28,7 @@
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
 | 1-22 | Configuração escrita no código, `getFirestore` sem cache, `getStorage` sem uso, `getAuth` | `src/data/firebase/client.ts` + `.env.*` + `src/shared/config/env.ts` | F0-T04, F3-T01 | planejado |
+| (não existe) | Caminhos do Firestore por loja. Hoje os nomes das coleções estão escritos em cada chamada de `firestoreService.js` | `src/data/firebase/caminhos.ts` (layouts `raiz` e `lojas`) | F3-T08, F6-T02 | planejado |
 
 ### `src/services/firestoreService.js` (1376 linhas)
 
@@ -145,7 +147,7 @@
 | 415-508 | `addToCart`, recálculo, `updateQuantity`, `removeFromCart` (sem uso), `clearCart` | `state/carrinho.ts` (reducer persistido, D-24) | F4-T01, F5-T03 | planejado |
 | 509-524 | `subtotal` e `discountValue` | `domain/checkout` | F2-T06 | planejado |
 | 525-652 | `handleFinalizeSale` (comissão, taxa, natureza, payload, `clearCart` depois do `await` **M10**) | `useCheckout` + `data/use-cases/vendas/registrarVenda.ts` | F2-T06, F3-T04, F5-T03 | planejado |
-| 653-689 | `handleSeedDemoData` (**M21**) | `scripts/seed/` (só fora de produção, D-23) | F1-T02 | planejado |
+| 653-689 | `handleSeedDemoData` (**M21**) | `scripts/seed/` (só por script, fora da produção; o botão sai do app, D-32) | F1-T02 | planejado |
 | 690-1149 | `renderCartContent` (459 linhas, renderizado 2×) | `features/pdv/carrinho/`: `CarrinhoCabecalho`, `ListaItens`, `CampoDesconto`, `LinhasAjuste`, `SeletorPagamento`, `ResumoFinanceiro`, `BotaoFinalizar` | F5-T03, F7-T02 | planejado |
 | 1150-1320 | Layout, busca e chips de categoria | `features/pdv/PdvPage.tsx`, `BarraBusca.tsx`, `FiltroCategorias.tsx` | F5-T03 | planejado |
 | 1321-1673 | Grade e card do produto | `features/pdv/catalogo/GradeProdutos.tsx`, `CardProduto.tsx` | F5-T03 | planejado |
@@ -232,7 +234,7 @@
 | 54-109 | Mapas, regras ordenadas, origens configuradas e KPIs | Seletores + `domain/precificacao` | F4-T01, F5-T06 | planejado |
 | 110-169 | Handlers das regras de origem (criar, editar, pausar, excluir, usar no PDV) | `features/precos/origens/RegrasOrigemTab.tsx` | F5-T06 | planejado |
 | 170-211 | Handlers das promoções | `features/precos/promocoes/PromocoesTab.tsx` | F5-T06 | planejado |
-| 212-298 | `handleSeedDefaultPromotions` (heurísticas de categoria) | `scripts/seed/` (só fora de produção, D-23) | F1-T02 | planejado |
+| 212-298 | `handleSeedDefaultPromotions` (heurísticas de categoria) | `scripts/seed/` (só por script, fora da produção; o botão sai do app, D-32) | F1-T02 | planejado |
 | 299-305 | Auto-seed em `useEffect` (**A7**) | **Descartado** | F1-T02 | planejado |
 | 306-486 | Cabeçalho e abas | `features/precos/PrecosPage.tsx` (sub-rotas) | F4-T02, F5-T06 | planejado |
 | 487-923 | Aba de origens: KPIs e cards | `RegrasOrigemTab.tsx` + `RegraCard.tsx` | F5-T06 | planejado |

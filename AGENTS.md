@@ -51,7 +51,10 @@ Se ainda houver dúvida, **pergunte ao usuário**.
    - e-mails completos de usuários.
 
    Os backups ficam em `C:\Users\erick\crodiloja-backups\`, fora do repositório e do OneDrive.
-5. **Não faça push nem publique nada sem pedido explícito.** Isso inclui `git push`, abrir PR e criar repositórios. O remoto `origin` (GitHub) parece **público** (verificado em 2026-12-07), e `docs/refatoracao/` contém dados de negócio (pergunta Q-12 do plano).
+5. **Push e publicação (D-40).**
+   - A branch `refactor/arquitetura` pode ir para o `origin` (GitHub).
+   - Push em `main`, tags, PRs, repositórios novos e qualquer outra publicação só com pedido explícito.
+   - O repositório é **público** por decisão do usuário, até a revisão final de segurança (F10-T07). Nunca envie backups, sementes, segredos ou e-mails completos.
 6. **Não mude comportamento sem base.**
    - A refatoração preserva o comportamento (D-18).
    - Uma mudança visível precisa citar uma decisão `D-xx` ou um bug (`A1`, `M5`…) e atualizar o checklist.
@@ -66,6 +69,11 @@ Se ainda houver dúvida, **pergunte ao usuário**.
 10. **Exclusão definitiva é proibida.** No app, só exclusão lógica. Em scripts, só com confirmação e backup.
 11. **Não edite entradas antigas do REGISTRO.** Correções viram entradas novas.
 12. **Não amplie o escopo por conta própria.** Uma melhoria fora da tarefa vira sugestão, não código.
+13. **Cada loja só acessa os próprios dados** (D-25, D-26). É requisito obrigatório do usuário.
+    - Caminhos do Firestore só saem de `data/firebase/caminhos.ts`; nunca escreva o nome de uma coleção numa chamada.
+    - Nada de `collectionGroup` em dados de negócio (a única exceção é `Membros`).
+    - Toda coleção nova ganha teste de regras com um membro de outra loja, que precisa ser negado.
+    - Chaves guardadas no aparelho levam a conta e a loja.
 
 ---
 
@@ -115,7 +123,7 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 |---|---|---|
 | Produção (E0) | `crodiloja-599eb` | Somente leitura, salvo confirmação (§6) |
 | Emulador (E1) | local | Todo o trabalho e todos os testes |
-| Homologação (E2) | `crodiloja-hml` (a criar na F0-T08) | Testes nos tablets |
+| Homologação (E2) | `crodiloja-hml` (a criar na F0-T08, no Spark e sem custo: D-39) | Testes nos tablets |
 
 **Comandos**
 
@@ -174,6 +182,9 @@ Atualize esta seção ao fim de cada fase.
   - regras do Firestore: as de contenção, em `firestore.rules`, publicadas em 2026-12-07 às 19:59Z (R-0006). As anteriores estão no backup `2026-12-07-pre-contencao`;
   - Auth: cadastro público desligado e conta desconhecida desabilitada (R-0006);
   - banco: proteção contra exclusão ligada (R-0006).
-- **Branch de trabalho:** `refactor/arquitetura`. `origin/main` está em `892c4fb`.
-- **Próximos passos:** atualizar o plano com as respostas do usuário e com o requisito multi-loja; depois, a F0.
+- **Branch de trabalho:** `refactor/arquitetura`, também no `origin` (D-40). `origin/main` continua em `892c4fb`.
+- **Plano:** respostas do usuário e requisito multi-loja incorporados (R-0007).
+- **Próximos passos:**
+  - respostas às perguntas Q-13 a Q-23 do plano §2.5;
+  - F0: fins de linha, scripts, ambientes, emulador, semente e homologação.
 - **Urgências:** nenhuma. O incidente de segurança foi contido (R-0006).
