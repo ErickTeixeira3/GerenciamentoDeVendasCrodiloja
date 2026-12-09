@@ -1368,7 +1368,7 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
 - **F0-T07 · Regras e índices versionados.** Resp.: IA.
   - Fazer: `firestore.rules` com cópia exata das regras atuais e `firestore.indexes.json` vazio. Sem deploy.
   - Aceite: diff contra o backup vazio.
-  - Status: em andamento. As regras foram versionadas e publicadas no R-0006; falta `firestore.indexes.json`.
+  - Status: concluída (R-0021). As regras foram versionadas e publicadas no R-0006. O `firestore.indexes.json` vazio é igual à configuração da produção, lida com `firebase firestore:indexes`.
 - **F0-T08 · Projeto de homologação `crodiloja-hml`.** Resp.: IA. A Q-11 liberou, desde que não gere custo nem perca dados (D-39).
   - Fazer:
     - criar o projeto pela CLI, no Spark e sem conta de faturamento, com Firestore em `southamerica-east1`;

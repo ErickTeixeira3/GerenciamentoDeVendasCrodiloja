@@ -44,6 +44,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0018](#r-0018) | 2026-12-08 | F0-T09 | Ferramentas de qualidade: TypeScript, testes (unidade, regras e E2E), `verify` com linhas de base que só diminuem, dependency-cruiser, Prettier, knip, size-limit, gitleaks e lefthook | Não |
 | [R-0019](#r-0019) | 2026-12-09 | F0-T06 | Semente anonimizada (`seed:gerar`), carga no emulador (`emu:seed`) e exportação do emulador sem encerrá-lo (`emu:exportar`) | Leitura (backup local) |
 | [R-0020](#r-0020) | 2026-12-09 | F0-T14 | Versão do app (`v<versão>+<SHA>`) no rodapé do login e na barra; item novo SHELL-27 | Não |
+| [R-0021](#r-0021) | 2026-12-09 | F0-T07 | `firestore.indexes.json` vazio, igual à produção, ligado no `firebase.json` | Leitura |
 
 ## Modelo de entrada
 
@@ -1081,3 +1082,25 @@ Copie o bloco abaixo para cada entrada nova.
   - a versão do `package.json` continua `0.0.0`. A numeração das releases entra com a R1 (F1-T11).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F0-T12: E2E do SHELL-27; F1-T11: número de versão das releases.
+
+## R-0021
+
+**2026-12-09 · F0-T07 · Índices versionados**
+
+- **Decisões e IDs:** F0-T07; plano §5.4 (os índices v2 nascem na F6-T06).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0021)` na mensagem.
+- **Ambiente:** local. PRODUÇÃO só com leitura: `firebase firestore:indexes --project crodiloja-599eb`. O usuário liberou a leitura: "pode ler tudo que precisar de onde quiser".
+- **O que foi feito:**
+  1. `firestore.indexes.json` (novo): `{ "indexes": [], "fieldOverrides": [] }`.
+  2. `firebase.json`: `firestore.indexes` aponta para ele. O emulador de cada instância já copiava o caminho dos índices quando ele existisse (`scripts/emu/portas.mjs`), então passa a usá-lo.
+  3. As regras já estavam versionadas desde o R-0006, iguais às publicadas.
+- **Por quê:** os índices passam a ser versionados e publicados junto com as regras, a partir do mesmo repositório. Hoje a produção não tem nenhum.
+- **Arquivos:** criado `firestore.indexes.json`; alterados `firebase.json`, o plano (F0-T07), o MAPA e este registro.
+- **Como verificar:**
+  - `npx firebase firestore:indexes --project crodiloja-599eb` → `{"indexes": [], "fieldOverrides": []}`. O `diff` com o arquivo novo é vazio;
+  - o backup `2026-12-08-f0-t03b` registra 0 índices compostos (`firestore/indexes.json` = `{}`);
+  - `npm run verify` → ok (no hook de pre-commit).
+- **Impacto em dados de produção:** nenhum; só leitura da configuração de índices. Nada foi publicado.
+- **Riscos e pontos de atenção:** o `npm run deploy` antigo (`firebase deploy`, sem `--only`) passaria a publicar também os índices. Com o arquivo vazio e a produção vazia, não muda nada; a F0-T11 troca esse comando por `deploy:hml` e `deploy:prod`, com trava.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
