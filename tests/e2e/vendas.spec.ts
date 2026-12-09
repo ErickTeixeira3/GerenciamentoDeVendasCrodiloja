@@ -115,13 +115,23 @@ test('editar: adicionar produto e observação, com estoque recalculado no depó
   expect(await banco.documento(`Produtos/${D.ima.id}`)).toMatchObject({ estoque: 4 });
 });
 
-test('[BUG A8] Enter na busca de produto da edição salva a venda @VENEDI-06', async ({ page, banco }) => {
+// F1-T04 (A8): invertido. Antes, Enter na busca salvava a venda e mexia no estoque.
+test('[A8 corrigido] Enter na edição não salva a venda; só o botão salva @VENEDI-06', async ({ page, banco }) => {
   await abrirVendas(page);
   await page.getByTitle('Editar venda').click();
   await page.getByRole('button', { name: 'Adicionar Produto' }).click();
   await page.getByPlaceholder('Buscar produto do catálogo por nome...').fill('Lua');
   await page.keyboard.press('Enter');
+  await page.getByPlaceholder('Ex: cliente pagou uma parte em dinheiro, brinde aplicado, etc.').fill('conferido');
+  await page.keyboard.press('Enter');
+  // O salvamento antigo aparecia em menos de 1 s.
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole('heading', { name: 'Editar Venda' })).toBeVisible();
+  await expect(page.getByText('Venda atualizada com sucesso! O estoque foi recalculado.')).toHaveCount(0);
+  expect((await banco.documento('Vendas/v-hoje')).historicoLogs ?? []).not.toEqual(
+    expect.arrayContaining([expect.objectContaining({ acao: 'EDICAO' })]),
+  );
+  await page.getByRole('button', { name: 'Salvar Alterações' }).click();
   await expect(page.getByText('Venda atualizada com sucesso! O estoque foi recalculado.')).toBeVisible();
-  const venda = await banco.documento('Vendas/v-hoje');
-  expect(venda.historicoLogs).toEqual(expect.arrayContaining([expect.objectContaining({ acao: 'EDICAO' })]));
+  expect(await banco.documento('Vendas/v-hoje')).toMatchObject({ observacoes: 'conferido' });
 });

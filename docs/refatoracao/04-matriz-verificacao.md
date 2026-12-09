@@ -19,7 +19,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 |---|---|---|
 | A5 (origem volta para a 1ª) | `shell.spec.ts` › [A5 corrigido] … | F1-T03: invertido (R-0034) |
 | A7 (seed automático de promoções) | `regras.spec.ts` › [A7 corrigido] … | F1-T02: invertido (R-0031) |
-| A8 (Enter salva a venda na edição) | `vendas.spec.ts` › [BUG A8] … | F1-T04 |
+| A8 (Enter salva a venda na edição) | `vendas.spec.ts` › [A8 corrigido] … | F1-T04: invertido (R-0035) |
 | M1 (cancelamento estorna em dobro) | `vendas.spec.ts` › [BUG M1] … | F1-T06 |
 | M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [M5 corrigido] | F1-T07: invertido (R-0032) |
 | M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [BUG M9] … | F1-T05 |
@@ -161,7 +161,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | VENEDI-03 | 4 botões de forma de pagamento. | UAT-06 (passo a aprovar) |
 | VENEDI-04 | Observações, salvas com trim(). | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
 | VENEDI-05 | Itens: −/qtd/+ (o − fica desabilitado com quantidade ≤ 1; valor inválido vira 1).… | UAT-06 (passo a aprovar) |
-| VENEDI-06 | Adicionar produto: | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original<br>`vendas.spec.ts` › [BUG A8] Enter na busca de produto da edição salva a venda |
+| VENEDI-06 | Adicionar produto: | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original<br>`vendas.spec.ts` › [A8 corrigido] Enter na edição não salva a venda; só o botão salva |
 | VENEDI-07 | Desconto em R$ com botão "Zerar". Não existe desconto em %. | UAT-06 (passo a aprovar) |
 | VENEDI-08 | Subtotal; "Valor Final" = max(0, subtotal − desconto); "Lucro Bruto Estimado" = total… | UAT-06 (passo a aprovar) |
 | VENEDI-09 | Prévia de estoque por produto: "N un. ➔ M un.", "+X estornará" ou "−X baixará". | UAT-06 (passo a aprovar) |
@@ -169,7 +169,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | VENEDI-11 | Sem origem: "Por favor, selecione uma origem/feira para a venda." | UAT-06 (passo a aprovar) |
 | VENEDI-12 | Payload: origem e nome atuais. taxaPagamento e taxaPagamentoConfig copiadas da venda… | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
 | VENEDI-13 | O service: | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
-| VENEDI-14 | Toasts "Venda atualizada com sucesso! O estoque foi recalculado." e de erro. Botão… | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
+| VENEDI-14 | Toasts "Venda atualizada com sucesso! O estoque foi recalculado." e de erro. Botão… Só o botão salva (F1-T04). | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original<br>`vendas.spec.ts` › [A8 corrigido] Enter na edição não salva a venda; só o botão salva |
 | ORIG-01 | Criar: nome obrigatório ("Ex: Shinobi Spirit"). Select "Depósito de estoque" (só… | E2E: `regras.spec.ts` › origens: criar seleciona a nova |
 | ORIG-02 | Lista: A-Z, com máximo de 280 px. Vazia: "Nenhuma origem criada ainda." Clicar… | UAT-07 (passo a aprovar) |
 | ORIG-03 | Depósito por linha: select que grava na hora (setEventDeposit). Valor null significa o… | UAT-07 (passo a aprovar) |

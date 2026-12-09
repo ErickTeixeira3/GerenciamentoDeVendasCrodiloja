@@ -791,7 +791,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - calcula o delta de estoque por produto (original − novo) sobre o **depósito original**;
   - ignora produto inexistente;
   - faz tudo em batch.
-- [ ] **VENEDI-14** Toasts "Venda atualizada com sucesso! O estoque foi recalculado." e de erro. Botão "Salvando..." durante o envio. Não fecha com ESC nem com clique no fundo.
+- [ ] **VENEDI-14** Toasts "Venda atualizada com sucesso! O estoque foi recalculado." e de erro. Botão "Salvando..." durante o envio. Não fecha com ESC nem com clique no fundo. A venda só é salva pelo botão "Salvar Alterações": Enter num campo não salva. **Mudou na F1-T04 (R-0035, A8):** antes, o modal era um `<form onSubmit>`, e Enter em qualquer campo (por exemplo, na busca de produto) salvava a venda e mexia no estoque.
 
 ### 9.7 Origens (EventosModal)
 

@@ -58,6 +58,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0032](#r-0032) | 2026-12-09 | F1-T07 | Hotfix M5: o rótulo do desconto da forma de pagamento lê o formato novo ("PIX (10%)") | Não |
 | [R-0033](#r-0033) | 2026-12-09 | F1-T08 | Hotfix M8: erro de listener vira aviso fixo na tela, sem apagar os dados; a leitura de reserva de Vendas é cancelada; item novo DADOS-09 | Não |
 | [R-0034](#r-0034) | 2026-12-09 | F1-T03 | Hotfix A5: mudanças nas origens não trocam mais a origem escolhida | Não |
+| [R-0035](#r-0035) | 2026-12-09 | F1-T04 | Hotfix A8: Enter não salva mais a venda na edição; só o botão salva | Não |
 
 ## Modelo de entrada
 
@@ -1412,3 +1413,23 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** nenhum novo. Se a origem escolhida for excluída, o comportamento de hoje continua (M15, F4-T01).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0035
+
+**2026-12-09 · F1-T04 · Hotfix A8: Enter não salva mais a venda na edição**
+
+- **Decisões e IDs:** F1-T04; bug A8; itens VENEDI-06 e VENEDI-14.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0035)` na mensagem.
+- **Ambiente:** local e emulador. Nenhum acesso à produção nem à homologação. Chega à produção na R1 (F1-T11).
+- **O que foi feito:**
+  1. `src/components/Vendas/EditSaleModal.jsx`: o `<form>` passa de `onSubmit={handleSubmit}` para `onSubmit={(e) => e.preventDefault()}`, então Enter em qualquer campo não envia nada; o botão "Salvar Alterações" passa de `type="submit"` a `type="button"` com `onClick={handleSubmit}`. O `handleSubmit` não mudou (validações, "Salvando..." e toasts iguais). O arquivo continua com 970 linhas (o comentário do A8 ficou na mesma linha do `<form>`, porque a linha de base de tamanho só diminui).
+  2. `tests/e2e/vendas.spec.ts`: o teste `[BUG A8]` virou `[A8 corrigido] Enter na edição não salva a venda; só o botão salva`. Enter na busca de produto e no campo de observações: 1,5 s depois, o modal continua aberto, não há toast de sucesso e a venda não tem log `EDICAO`; depois, o botão salva e grava a observação.
+- **Prova de que o teste pega o bug:** antes da correção, `npm run test:e2e -- -g "A8.corrigido"` falhou (o modal fechou com o Enter); depois, passou.
+- **Execuções:** `npm run test:e2e`: 34 passaram (1,9 min); `npm run verify` no pre-commit. Linhas de base sem mudança.
+- **Instabilidade observada (sem relação com a mudança):** numa execução de `npm run test:e2e -- tests/e2e/vendas.spec.ts`, o 1º teste ("filtros de origem e período…") falhou no `entrar`: o app abriu sem nenhum dado e sem aviso de erro, e a espera de 5 s pela origem atual estourou. As duas execuções seguintes do mesmo arquivo e a suíte completa passaram. Provável início lento do 1º teste com o emulador recém-iniciado. Se voltar a acontecer, a correção é aumentar a espera do `entrar` em `tests/e2e/suporte/app.ts`, sem mudar nenhum caso.
+- **Arquivos:** alterados `src/components/Vendas/EditSaleModal.jsx`, `tests/e2e/vendas.spec.ts`, `01-diagnostico.md` (VENEDI-14), `04-matriz-verificacao.md`, `MAPA.md` (linha 285-970 do `EditSaleModal`), `02-plano.md` (F1-T04 concluída) e este registro.
+- **Como verificar:** `npm run test:e2e -- -g "A8.corrigido"`.
+- **Impacto em dados de produção:** nenhum agora. Depois da R1, a venda deixa de ser salva (e o estoque recalculado) por um Enter acidental.
+- **Riscos e pontos de atenção:** quem usava Enter para salvar precisa tocar no botão.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** acompanhar a instabilidade do 1º teste E2E.

@@ -1445,7 +1445,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
 - **F1-T03 · Hotfix A5** (origem trocada sozinha). Resp.: IA.
   - Status: concluída (R-0034).
 - **F1-T04 · Hotfix A8** (Enter salva a venda). Resp.: IA.
-  - Status: planejada.
+  - Status: concluída (R-0035).
 - **F1-T05 · Hotfix M9** (ReferenceError em "Limpar filtros"). Resp.: IA.
   - Status: planejada.
 - **F1-T06 · Hotfix M1.** Resp.: IA.

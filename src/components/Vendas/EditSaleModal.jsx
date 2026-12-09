@@ -348,7 +348,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <form onSubmit={(e) => e.preventDefault() /* A8 (F1-T04): Enter não salva; só o botão "Salvar Alterações" salva */} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Seção 1: Origem e Pagamento */}
           <div style={{
             display: 'grid',
@@ -941,7 +941,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
             </button>
 
             <button
-              type="submit"
+              type="button" onClick={handleSubmit}
               disabled={isSubmitting || itens.length === 0}
               style={{
                 background: 'var(--primary)',

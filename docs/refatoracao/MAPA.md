@@ -225,7 +225,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 74-139 | Subtotal, total, custo, lucro e prévia de estoque | `domain/checkout` + `domain/estoque/planejarMovimentos.ts` | F7-T04 | planejado |
 | 140-206 | Handlers de itens (quantidade, preço, remover, adicionar com preço de tabela) | Reducer de `useEditarVenda` (item novo com preço da época, D-14) | F5-T04, F7-T04 | planejado |
 | 207-284 | `handleSubmit` (copia a taxa antiga, **A9**) | Caso de uso `editarVenda` | F7-T04 | planejado |
-| 285-970 | Render (`<form onSubmit>`: Enter salva, **A8**) | `features/vendas/editar/EditarVendaModal.tsx` + subcomponentes | F1-T04, F5-T04 | planejado |
+| 285-970 | Render (`<form onSubmit>`: Enter salva, **A8**) | `features/vendas/editar/EditarVendaModal.tsx` + subcomponentes | F1-T04, F5-T04 | em andamento (R-0035: o `<form>` só impede o envio, e o botão "Salvar Alterações" é `type="button"` com `onClick={handleSubmit}`, A8) |
 
 ---
 
