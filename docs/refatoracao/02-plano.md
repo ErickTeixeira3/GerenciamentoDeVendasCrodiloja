@@ -1402,7 +1402,7 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - `deploy:hml` livre;
     - `deploy:prod` exige confirmação e faz backup antes.
   - Aceite: `deploy:prod` sem confirmação aborta.
-  - Status: planejada.
+  - Status: concluída (R-0026).
 - **F0-T12 · Caracterização E2E e matriz de verificação.** Resp.: IA.
   - Fazer:
     - testes Playwright no emulador cobrindo os fluxos críticos do jeito que funcionam hoje, inclusive os bugs, marcados com seu ID;

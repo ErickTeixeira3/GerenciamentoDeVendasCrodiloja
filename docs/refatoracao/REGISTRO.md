@@ -49,6 +49,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0023](#r-0023) | 2026-12-09 | F0-T10 | Primeira execução do CI falhou no `npm ci`; os passos passam a publicar o fim da saída como anotação | Não |
 | [R-0024](#r-0024) | 2026-12-09 | F0-T10 | CI: o `npm ci` do GitHub recusava o lockfile; o CI passa a usar o npm 11.6.1, o mesmo que o gerou | Não |
 | [R-0025](#r-0025) | 2026-12-09 | F0-T08 | Homologação `crodiloja-hml` criada (Spark), com regras, índices, hosting e a semente; `ops:restaurar` ganha origem `--semente` e destino `hml`; falta inicializar o Auth no console | Sim (só o `crodiloja-hml`; produção intocada) |
+| [R-0026](#r-0026) | 2026-12-09 | F0-T11 | Deploy com trava: `deploy:hml` livre, `deploy:prod` com código de confirmação, versão de rollback e backup antes; predeploy barra a produção e faz o build no modo do projeto | Sim (só o `crodiloja-hml`; produção intocada) |
 
 ## Modelo de entrada
 
@@ -1206,3 +1207,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** a homologação tem dados anonimizados da semente, não reais. As contas só existirão depois da inicialização do Auth no console; até lá, o login falha.
 - **Como reverter:** `git revert` do commit. Na nuvem, o projeto `crodiloja-hml` pode ser abandonado sem efeito na produção.
 - **Pendências geradas:** inicializar o Auth no console (usuário); depois, `npm run hml:configurar` e `hml:contas` (IA) e o aceite nos tablets (usuário). A F0-T08 fica em andamento até lá.
+
+## R-0026
+
+**2026-12-09 · F0-T11 · Deploy com trava**
+
+- **Decisões e IDs:** F0-T11; plano §3.2 (item 2) e §3.3; AGENTS §2 (regras 1 a 3) e §6.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0026)` na mensagem.
+- **Ambiente:** local e homologação. **Nenhum acesso à produção**: o `deploy:prod` foi rodado só sem confirmação e abortou antes de qualquer chamada de rede.
+- **O que foi feito:**
+  1. `scripts/deploy/lib/deploy.mjs` (novo): `AMBIENTES` (`hml` → `crodiloja-hml`, modo `hml`; `producao` → `crodiloja-599eb`, modo `production`, com confirmação), `ALVOS` (`hosting`, `firestore:rules`, `firestore:indexes`), `lerAlvos`, `modoDoBuild` (projeto desconhecido é recusado), `codigoDoDeploy` (SHA-256 de projeto, commit e alvos, 8 caracteres), `motivoParaBarrar` e `mascararEmails`. `scripts/deploy/lib/git.mjs`: commit e cópia suja.
+  2. `scripts/deploy/publicar.mjs` (novo): `npm run deploy:hml` publica direto; `npm run deploy:prod` exige cópia limpa e `--confirmar <código>`. Com o código certo, lê a versão publicada no hosting (rollback; aborta se não conseguir), roda o `backup:prod` com o rótulo `pre-deploy-<sha7>` (aborta se falhar) e então chama o `firebase deploy --only <alvos> --project <id> --non-interactive`, com os e-mails da saída mascarados. No fim, mostra o comando de rollback (`firebase hosting:clone <projeto>@<versão> <projeto>:live`).
+  3. `scripts/deploy/predeploy.mjs` (novo), chamado pelo `predeploy` do `firestore` e do `hosting` no `firebase.json`: na produção, só passa com `CRODILOJA_DEPLOY_PROD` igual ao commit atual (definida pelo `publicar.mjs` depois da confirmação) e com a cópia limpa, então um `firebase deploy` direto aborta; no hosting, roda o `vite build --mode <modo do projeto>`, o que resolve o "deploy sem build" do diagnóstico.
+  4. `package.json`: `deploy` (`firebase deploy`) substituído por `deploy:hml` e `deploy:prod`.
+  5. `scripts/deploy/deploy.test.ts` (novo, 10 testes): regras puras e os scripts rodando com a rede bloqueada, também nos processos filhos (`NODE_OPTIONS`): `deploy:prod` sem `--confirmar` e com código errado abortam; ambiente e alvo desconhecidos abortam; o predeploy barra a produção e o projeto desconhecido sem rodar o build.
+- **Execuções:** `npm run deploy:hml`: build no modo `hml`, regras já atualizadas (upload pulado), índices e hosting publicados em https://crodiloja-hml.web.app; o bundle publicado cita `crodiloja-hml` e a versão `0.0.0+d9f3834.mod`. `npm run deploy:prod`: "A produção só recebe um commit… Nada foi publicado." `GCLOUD_PROJECT=crodiloja-599eb node scripts/deploy/predeploy.mjs hosting`: "Deploy barrado…", saída 1.
+- **Arquivos:** novos `scripts/deploy/publicar.mjs`, `predeploy.mjs`, `lib/deploy.mjs`, `lib/git.mjs` e `deploy.test.ts`; alterados `firebase.json`, `package.json`, `AGENTS.md` (§5), `02-plano.md` (F0-T11 concluída), `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run scripts/deploy`; `npm run deploy:prod` sem `--confirmar` aborta e, com a cópia limpa, mostra o código; `npm run deploy:hml`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** a trava do predeploy pode ser contornada de propósito (definindo a variável à mão); ela existe contra o deploy acidental, e o protocolo do AGENTS.md §6 continua valendo. O `hosting:clone` de rollback ainda não foi ensaiado; o ensaio fica para o primeiro deploy real.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.

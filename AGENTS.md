@@ -152,7 +152,7 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 | `npm run backup:prod` (somente leitura), `ops:contas` e `ops:comparar` | Já (F0-T03, R-0014) |
 | `npm run hml:configurar` e `hml:contas` | Já (F0-T08, R-0025). Só tocam o `crodiloja-hml`, por uma lista fechada. O `hml:contas` cria as contas da semente com a senha de `CRODILOJA_HML_SENHA`, que nunca é gravada |
 | `npm run ops:restaurar` | Já (F0-T03, R-0017; R-0025: origem `--semente` e destino `hml`). Simula por padrão e só grava com `--confirmar <código>`. Na produção, exige `--backup-antes` e o protocolo do §6 |
-| `npm run deploy:hml`, `npm run deploy:prod` | A partir da F0-T11. Produção exige confirmação |
+| `npm run deploy:hml`, `npm run deploy:prod` (com `-- --so <alvos>`; padrão: hosting, regras e índices) | Já (F0-T11, R-0026). O predeploy do `firebase.json` faz o build no modo do projeto. O `deploy:prod` só publica um commit, com `--confirmar <código>` (protocolo do §6); lê a versão de rollback e roda o `backup:prod` antes. Um `firebase deploy` direto na produção é barrado pelo predeploy |
 
 **Credenciais**
 - Os scripts usam a conta do firebase-tools vinculada à pasta do projeto: rode-os a partir da raiz do repositório (veja `firebase login:list`).
