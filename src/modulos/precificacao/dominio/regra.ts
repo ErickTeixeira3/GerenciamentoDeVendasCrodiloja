@@ -1,0 +1,39 @@
+// Regra de preço por origem (F2-T03; plano §5.2 RegrasPreco; PDVVEN-09; M4).
+import type { Ajuste, Centavos } from '@plataforma/dominio/dinheiro';
+
+export interface RegraDePreco {
+  readonly id: string;
+  /** Origem a que a regra pertence. No formato de hoje, `origemId` ou, na falta dele, `eventoId`. */
+  readonly origemId: string;
+  /** Nome da origem gravado na regra (vai para `regraPrecoNome` do item). */
+  readonly origemNome: string | null;
+  readonly ativo: boolean;
+  /** Comissão padrão, sobre o total da venda; `null` quando não há. */
+  readonly comissao: Ajuste | null;
+  /** Desconto padrão da regra; `null` quando não há. */
+  readonly descontoPadrao: Ajuste | null;
+  readonly precosPorProduto: Readonly<Record<string, Centavos>>;
+  readonly precosPorColecao: Readonly<Record<string, Centavos>>;
+  readonly precosPorCategoria: Readonly<Record<string, Centavos>>;
+}
+
+const daOrigemAtiva = (origemId: string) => (r: RegraDePreco) => r.ativo && r.origemId === origemId;
+
+/** Regra ativa da origem: a **primeira** da lista, como no PDV de hoje (PDVVEN-09). Sem origem → `null`. */
+export function resolverRegraAtiva(regras: readonly RegraDePreco[], origemId: string | null): RegraDePreco | null {
+  if (!origemId) return null;
+  return regras.find(daOrigemAtiva(origemId)) ?? null;
+}
+
+/**
+ * Regra ativa da origem pela **última** da lista, como a VendasList calcula hoje. É a divergência M4: com duas regras
+ * ativas na mesma origem, o PDV e o histórico usam regras diferentes. Some na M009, quando o id da regra passa a ser
+ * o da origem e só pode existir uma.
+ */
+export function resolverRegraAtivaPelaUltima(
+  regras: readonly RegraDePreco[],
+  origemId: string | null,
+): RegraDePreco | null {
+  if (!origemId) return null;
+  return regras.findLast(daOrigemAtiva(origemId)) ?? null;
+}

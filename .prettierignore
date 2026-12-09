@@ -14,3 +14,6 @@ vite.config.js
 package-lock.json
 firestore.rules
 public/
+
+# Cópias sem mudança do código de hoje, referência dos testes diferenciais da F2 (R-0041)
+tests/referencia/

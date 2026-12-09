@@ -64,6 +64,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0038](#r-0038) | 2026-12-09 | F1-T09 | Cabeçalhos de cache do Hosting: `no-cache` no `index.html` e nas rotas, um ano `immutable` em `/assets/`; conferidos na homologação | Sim (só o hosting do `crodiloja-hml`; produção só lida) |
 | [R-0039](#r-0039) | 2026-12-09 | F1-T11 | Release R1: commit `daf8a3c` no Hosting de produção (versão `d8ec8e23013762f2`), conferida; `main` local e tag `prod-20261209-1`; fim da F1 | **Sim** (hosting) |
 | [R-0040](#r-0040) | 2026-12-09 | F2-T01, F2-T02 | Início da F2: cobertura do domínio no `verify` (95%), dinheiro em centavos e bp, e os utilitários de datas, texto, ordenação e ids | Não |
+| [R-0041](#r-0041) | 2026-12-09 | F2-T03, F2-T14 (base) | Precificação no domínio (regra ativa e cadeia de preço por registro), base dos registros de extensão e o primeiro teste diferencial contra o código de hoje | Não |
 
 ## Modelo de entrada
 
@@ -1548,3 +1549,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** a cobertura passa a valer para todo arquivo novo do domínio; abaixo de 95%, o commit é recusado. O `formatarMoeda` usa espaço não separável depois de "R$", como o Intl.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0041
+
+**2026-12-09 · F2-T03, F2-T14 (base) · Precificação no domínio e base dos registros de extensão**
+
+- **Decisões e IDs:** F2-T03; base da F2-T14; D-18, D-63, D-72, D-73; bug M4 (documentado, sem correção); itens PDVVEN-09 e PDVVEN-10; plano §4.4 (Chain of Responsibility e Registro) e §4.8.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0041)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/plataforma/registros/registro.ts` (base da F2-T14, antecipada no R-0040): `criarRegistro<T>(nome)` com `registrar` (chave vazia, repetida ou registro congelado são erro), `obter`, `exigir`, `tem`, `chaves`, `entradas` (na ordem de registro) e `congelar`; `entradasDisponiveis` (filtra pelo `requerRecurso` do plano, D-59); `conferirContrato`, o kit de contrato que devolve as violações de cada entrada.
+  2. `src/modulos/precificacao/dominio/regra.ts`: tipo `RegraDePreco` (centavos e `Ajuste`); `resolverRegraAtiva` (a primeira ativa da origem, como o PDV, PDVVEN-09) e `resolverRegraAtivaPelaUltima` (a última, como a VendasList: é a divergência M4, que some na M009).
+  3. `cadeiaDePreco.ts`: `ItemPrecificavel` (estrutural, sem depender do catálogo), `OrigemPreco` com os nomes v2, `PrecoResolvido`, `EloDePreco`; `criarElosDePrecoV1()` registra os elos de hoje no registro `precificacao.elos` (produto 10, coleção 20, categoria 30) e `ELOS_DE_PRECO_V1` é a cadeia congelada que as telas usam até a raiz de composição (F4); `resolverPrecoUnitario(item, regra, elos?)`: sem regra ou com regra inativa, a tabela; senão o primeiro elo que responder, por prioridade (PDVVEN-10).
+  4. `legado.ts` (o formato de hoje; vai para o mapper v1 na F3-T02): `regraDeLegado` (`origemId` ou `eventoId`; `ativo !== false`; comissão e desconto padrão só com `valor > 0`; preços aceitos como no service: chave presente com `Number(valor) >= 0`, inclusive `null` → 0), `itemPrecificavelDeProdutoV1` e `origemPrecoV1` (os nomes gravados hoje: `TABELA_PADRAO`, `REGRA_ORIGEM_*`, `EDICAO_MANUAL`). Em `plataforma/dominio/dinheiroLegado.ts`: `numeroV1` (o `Number(x) || 0`) e `ajusteDeLegado` (`{ tipo, valor }` → `Ajuste`).
+  5. API pública: `src/modulos/precificacao/publico/dominio/index.ts` (D-72).
+  6. Teste diferencial: `tests/referencia/v1/precos.js` é a cópia sem mudança do `getEffectiveProductPriceDetails` (firestoreService.js:1066-1137, no `1be658c`); `tests/unidade/diferencial/precificacao.test.ts` compara o código de hoje com o domínio em 2.000 produtos e regras gerados pelo fast-check (preços em texto, `null`, negativos, inválidos, regra ativa, inativa ou ausente): mesmo preço, mesma origem do preço e mesma regra. Os diferenciais ficam em `tests/` porque `src/` não pode importar `tests/` (regra do dependency-cruiser).
+- **Execuções:** `npx vitest run --coverage`: 307 testes passando (eram 291); cobertura do domínio 100% (152 branches). `npm run typecheck`, `npm run lint:base` (102, sem mudança) e `npm run check:dependencias` (46 módulos) sem erro. `npm run verify` no pre-commit.
+- **Arquivos:** `.prettierignore` ganhou `tests/referencia/` (a cópia fica literal); novos `src/plataforma/registros/{registro,registro.test}.ts`, `src/modulos/precificacao/dominio/{regra,cadeiaDePreco,legado,precificacao.test}.ts`, `src/modulos/precificacao/publico/dominio/index.ts`, `tests/referencia/v1/precos.js` e `tests/unidade/diferencial/precificacao.test.ts`; alterados `src/plataforma/dominio/dinheiroLegado.ts` e `dinheiro.test.ts`, `02-plano.md` (F2-T03 concluída; F2-T14 em andamento), `MAPA.md` (3 linhas: `getEffectiveProductPriceDetails`, a regra ativa do PDV e a da VendasList) e este registro.
+- **Como verificar:** `npx vitest run src/modulos/precificacao tests/unidade/diferencial`.
+- **Impacto em dados de produção:** nenhum. As telas ainda usam o código antigo até a F2-T10.
+- **Riscos e pontos de atenção:** o PDV aceita a regra com `origemId` **ou** `eventoId` iguais à origem; o domínio usa `origemId || eventoId`, como a VendasList. Só divergem se uma regra tiver os dois campos diferentes, o que o app nunca gravou (os dois vêm da mesma origem no `RegraPrecoModal`); a F2-T09 confere na semente.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** conferir na semente que nenhuma regra tem `origemId` diferente de `eventoId` (F2-T09).

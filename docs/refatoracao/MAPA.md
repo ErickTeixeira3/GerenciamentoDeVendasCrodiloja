@@ -98,7 +98,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 890-962 | `deleteSale` (estorno não idempotente, **M1**) | `data/use-cases/vendas/cancelarVenda.ts` + `domain/vendas/planejarCancelamento.ts` | F1-T06, F3-T04, F7-T05 | em andamento (R-0036: `runTransaction` relê a venda e os produtos e recusa a venda já cancelada; o estorno por depósito, inclusive a base legada do A1, não mudou. Assinatura `deleteSale(saleOrId)`: os itens e o depósito vêm do documento) |
 | 963-995 | `getProductStock` (ignora o estoque implícito do padrão, **A2**) | `domain/estoque/consultarEstoque.ts` (v1 caracterizado, depois v2) | F2-T07, M008 | planejado |
 | 996-1083 | Regras de preço: subscribe, add, update, toggle, delete | `data/repositories/regrasPrecoRepository.ts` (id = `origemId`, `Versoes`) | F3-T03, M009, F7-T03 | planejado |
-| 1084-1162 | `getEffectiveProductPriceDetails` e `getEffectiveProductPrice` | `domain/precificacao/resolverPrecoUnitario.ts` | F2-T03 | planejado |
+| 1084-1162 | `getEffectiveProductPriceDetails` e `getEffectiveProductPrice` | `src/modulos/precificacao/dominio/cadeiaDePreco.ts` (`resolverPrecoUnitario`, elos no registro `precificacao.elos`) + `legado.ts` (`regraDeLegado`, `itemPrecificavelDeProdutoV1`, `origemPrecoV1`) | F2-T03, F2-T10 | em andamento (R-0041: domínio pronto e igual ao de hoje no teste diferencial `tests/unidade/diferencial/precificacao.test.ts`; hoje nas linhas 1066-1137; as telas trocam na F2-T10) |
 | 1163-1258 | Promoções: subscribe (ativas primeiro), add, update, toggle, delete | `data/repositories/promocoesRepository.ts` (`Versoes`) | F3-T03, M010, F7-T03 | planejado |
 | 1259-1292 | Formas de pagamento: subscribe e save (`merge:true` mistura o formato antigo e o novo) | `data/repositories/configuracoesRepository.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F3-T03, M011 | planejado |
 | 1293-1375 | `calculateCartPromotions` | `domain/promocoes/` (estratégias + registro) e `domain/checkout/` | F2-T04, F7-T01 | planejado |
@@ -178,7 +178,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
 | 34-40 | `getSaleDateObj` (duplicado em VendasList) | `src/plataforma/dominio/datas.ts` (`dataDoInstante`) | F2-T02, F2-T10 | em andamento (R-0040: domínio pronto, com o caso `{ seconds: 0 }` → `null` preservado; hoje em PDVView 31-37; a tela troca na F2-T10) |
-| 65-87 | Depósito da origem, depósito padrão e regra ativa (a primeira, **M4**) | `domain/precificacao/resolverRegraAtiva.ts` + `domain/estoque/resolverDepositoDaVenda.ts` | F2-T03, F2-T07 | planejado |
+| 65-87 | Depósito da origem, depósito padrão e regra ativa (a primeira, **M4**) | `src/modulos/precificacao/dominio/regra.ts` (`resolverRegraAtiva`, a primeira) + `domain/estoque/resolverDepositoDaVenda.ts` | F2-T03, F2-T07 | em andamento (R-0041: a regra ativa está no domínio; hoje nas linhas 62-75) |
 | 88-100 | 3 refs da máquina de estado do desconto | `features/pdv/hooks/useAjustes.ts` (reducer) | F5-T03, F7-T02 | planejado |
 | 101-112 | ESC do lightbox (listener na `window`) | `shared/ui/Lightbox.tsx` + `useEscapeKey` | F5-T02 | planejado |
 | 113-227 | Celular deitado e esconde/mostra header por scroll, toque e roda | `features/pdv/hooks/useAutoOcultarCabecalho.ts` | F5-T03 | planejado |
@@ -209,7 +209,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 19-43 | `formatDateToISO`, `getDefaultDates`, `getSaleDateObj` (duplicado) | `src/plataforma/dominio/datas.ts` (`dataIsoLocal`, `periodoAteHoje`, `dataDoInstante`) | F2-T02, F2-T10 | em andamento (R-0040: domínio pronto, com o "agora" por parâmetro; a tela troca na F2-T10) |
 | 61-91 | Listas ordenadas, opções dos filtros e `productsMap` | Seletores da store | F4-T01 | planejado |
 | 92-137 | `filteredSales` (usa a categoria **atual** do produto, **M11**) | `domain/vendas/filtrarVendas.ts` (só snapshot, D-13) | F2-T08, F7-T06 | planejado |
-| 138-154 | `totalRevenue` e `priceRulesByEventId` (a última regra, **M4**) | `domain/vendas/kpis.ts` | F7-T06 | planejado |
+| 138-154 | `totalRevenue` e `priceRulesByEventId` (a última regra, **M4**) | `domain/vendas/kpis.ts`; a regra pela última em `src/modulos/precificacao/dominio/regra.ts` (`resolverRegraAtivaPelaUltima`, M4) | F2-T03, F7-T06 | em andamento (R-0041: a escolha da regra pela última está no domínio, até a M009) |
 | 155-243 | Diferença de preço pela regra (item e venda) | `domain/vendas/diferencaRegra.ts` (preço de tabela gravado) | F7-T06 | planejado |
 | 244-273 | KPIs: faturamento original, ticket, itens e lucro (3 fórmulas) | `domain/vendas/kpis.ts` + `domain/checkout/lucro.ts` (Q-02) | F7-T06 | planejado |
 | 274-293 | `handleDelete` (sem trava, **M1**) | Caso de uso `cancelarVenda` + `useAsyncAction` | F1-T06, F7-T05 | em andamento (R-0036: `cancelandoId` trava o botão "Cancelar" da venda durante o cancelamento) |

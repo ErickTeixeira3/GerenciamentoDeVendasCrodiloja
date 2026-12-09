@@ -1487,6 +1487,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
 - **F2-T03 · Precificação (`modulos/precificacao/dominio`).**
   - `resolverRegraAtiva` (hoje: a primeira ativa; a divergência M4 fica documentada).
   - `resolverPrecoUnitario` (PDVVEN-10), com os elos da cadeia de preço num registro (§4.8).
+  - Status: concluída (R-0041). Também `resolverRegraAtivaPelaUltima` (a escolha da VendasList, M4, até a M009) e o formato de hoje em `legado.ts`, que vai para o mapper v1 na F3-T02. O teste diferencial contra a cópia do código de hoje fica em `tests/unidade/diferencial/`, porque `src/` não importa `tests/`.
 - **F2-T04 · Promoções v1 (`modulos/promocoes/dominio`).**
   - Estratégias idênticas às de hoje (PDVVEN-11).
   - `descreverPromocao` vindo da própria estratégia, o que corrige o texto desalinhado.
@@ -1516,6 +1517,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
   - `criarRegistro<T>()` e `ModuloDef`.
   - Registros de tipos de promoção, formas de pagamento, tipos de produto, políticas de lote, tipos de movimento, status da venda, canais, motores (só o `checkout@1`), fontes de alerta, slots de interface e inicializadores de empresa e loja (D-73), com as entradas de hoje e teste de contrato.
   - As estratégias atuais passam a ser entradas dos registros sem mudar nenhum resultado (golden master da F2-T09).
+  - Status: em andamento. A base (`criarRegistro`, `entradasDisponiveis` e o kit `conferirContrato`, em `plataforma/registros/registro.ts`) entrou no R-0041.
 
 Status das tarefas da F2 sem linha de status: planejada.
 
