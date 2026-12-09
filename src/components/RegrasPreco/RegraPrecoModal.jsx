@@ -1,18 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  X, 
-  Check, 
-  Sparkles, 
-  Calendar, 
-  Tag, 
-  Layers, 
-  Percent, 
-  DollarSign, 
-  Search, 
-  Trash2, 
-  AlertCircle,
-  HelpCircle,
-  ArrowRight,
+import {
+  X,
+  Check,
+  Sparkles,
+  Calendar,
+  Tag,
+  Layers,
+  Percent,
+  Search,
   TrendingUp,
   Sliders
 } from 'lucide-react';

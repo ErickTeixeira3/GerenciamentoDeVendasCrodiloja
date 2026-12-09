@@ -1,15 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  X, 
-  Check, 
-  Sparkles, 
-  Tag, 
-  Layers, 
-  Package, 
-  Percent, 
-  DollarSign, 
-  Search, 
-  Layers as LayersIcon
+import {
+  X,
+  Check,
+  Sparkles,
+  Tag,
+  Layers,
+  Package,
+  Search
 } from 'lucide-react';
 import { addPromotion, updatePromotion } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';

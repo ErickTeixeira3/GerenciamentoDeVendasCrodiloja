@@ -225,14 +225,6 @@ export default function PDVView({
   };
 
   // Mapeamentos rápidos de ID para nome
-  const categoryMap = useMemo(() => {
-    const map = {};
-    categories.forEach((c) => {
-      map[c.id] = c.nome || '';
-    });
-    return map;
-  }, [categories]);
-
   const productCategoryMap = useMemo(() => {
     const map = {};
     products.forEach((p) => {
@@ -491,10 +483,6 @@ export default function PDVView({
         })
         .filter(Boolean);
     });
-  };
-
-  const removeFromCart = (productId) => {
-    setCart((prev) => prev.filter((item) => item.produtoId !== productId));
   };
 
   const clearCart = () => {

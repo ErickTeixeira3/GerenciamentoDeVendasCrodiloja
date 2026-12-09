@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  CreditCard, 
-  QrCode, 
-  Banknote, 
-  Save,
-  Percent,
-  DollarSign
+import {
+  CreditCard,
+  QrCode,
+  Banknote,
+  Save
 } from 'lucide-react';
 import { savePaymentDiscounts } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';

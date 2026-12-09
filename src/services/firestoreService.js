@@ -16,7 +16,7 @@ import {
 import { db, auth } from "./firebase";
 
 // --- AUDITORIA E LOGS IN-DOCUMENT (CUSTO ZERO EXTRA NO FIRESTORE) ---
-export function getAuditActor() {
+function getAuditActor() {
   const user = auth?.currentUser;
   return {
     uid: user?.uid || "desconhecido",
@@ -25,7 +25,7 @@ export function getAuditActor() {
   };
 }
 
-export function buildLogEntry(acao, detalhes = "", alteracoes = null) {
+function buildLogEntry(acao, detalhes = "", alteracoes = null) {
   const actor = getAuditActor();
   const entry = {
     acao,
@@ -198,11 +198,6 @@ export async function deleteCollectionDoc(id) {
   });
 }
 
-// Aliases em português para conveniência
-export const addColecao = addCollectionDoc;
-export const updateColecao = updateCollectionDoc;
-export const deleteColecao = deleteCollectionDoc;
-
 // --- ORIGENS (COLEÇÃO FIRESTORE LEGADA: EVENTOS) ---
 export function subscribeEvents(callback) {
   const colRef = collection(db, "Eventos");
@@ -286,13 +281,6 @@ export async function deleteEvent(id) {
     )
   });
 }
-
-// Aliases para semântica de "Origens"
-export const subscribeOrigens = subscribeEvents;
-export const addOrigem = addEvent;
-export const updateOrigem = updateEvent;
-export const setOrigemDeposit = setEventDeposit;
-export const deleteOrigem = deleteEvent;
 
 // --- DEPÓSITOS / MULTI-CDS ---
 export function subscribeDeposits(callback) {
@@ -1373,4 +1361,4 @@ export function calculateCartPromotions(cart = [], promotions = [], currentEvent
 }
 
 // --- IMAGENS / STORAGE ---
-export { convertImageToWebP, uploadProductImage, deleteProductImage } from "./storageService";
+export { convertImageToWebP } from "./storageService";

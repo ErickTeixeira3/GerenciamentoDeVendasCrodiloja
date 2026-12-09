@@ -69,20 +69,3 @@ export function convertImageToWebP(file, maxDimension = 400, quality = 0.8) {
     reader.readAsDataURL(file);
   });
 }
-
-/**
- * Retorna a imagem WebP otimizada para ser salva diretamente no documento
- */
-export async function uploadProductImage(webpBlob, dataUrl) {
-  if (dataUrl) return dataUrl;
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result);
-    reader.readAsDataURL(webpBlob);
-  });
-}
-
-export async function deleteProductImage() {
-  // A foto fica diretamente no documento do produto, não requer limpeza externa
-  return Promise.resolve();
-}

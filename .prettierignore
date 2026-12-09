@@ -4,7 +4,6 @@
 src/components/
 src/services/
 src/App.jsx
-src/App.css
 src/main.jsx
 src/index.css
 index.html

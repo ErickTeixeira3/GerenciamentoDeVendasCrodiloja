@@ -51,6 +51,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0025](#r-0025) | 2026-12-09 | F0-T08 | Homologação `crodiloja-hml` criada (Spark), com regras, índices, hosting e a semente; `ops:restaurar` ganha origem `--semente` e destino `hml`; falta inicializar o Auth no console | Sim (só o `crodiloja-hml`; produção intocada) |
 | [R-0026](#r-0026) | 2026-12-09 | F0-T11 | Deploy com trava: `deploy:hml` livre, `deploy:prod` com código de confirmação, versão de rollback e backup antes; predeploy barra a produção e faz o build no modo do projeto | Sim (só o `crodiloja-hml`; produção intocada) |
 | [R-0027](#r-0027) | 2026-12-09 | F0-T12 | Caracterização E2E (33 testes, 90 itens do checklist) no build de produção com dados sintéticos; matriz de verificação com os 204 itens | Não |
+| [R-0028](#r-0028) | 2026-12-09 | F0-T13 | Código e arquivos mortos removidos: sobras do template, `getStorage` sem uso, aliases, imports e variáveis sem uso | Não |
 
 ## Modelo de entrada
 
@@ -1257,3 +1258,27 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** os testes rodam um de cada vez (`workers: 1`), porque compartilham o emulador. Um caso existente só muda junto com a decisão ou o bug que o justifica (AGENTS.md §9).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** aprovação dos passos de UAT da matriz pelo usuário (DoD-01).
+
+## R-0028
+
+**2026-12-09 · F0-T13 · Código e arquivos mortos**
+
+- **Decisões e IDs:** F0-T13; D-18 (sem mudança de comportamento).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0028)` na mensagem.
+- **Ambiente:** local e emulador. Nenhum acesso à produção.
+- **Como a falta de uso foi comprovada:** `npm run knip`, `oxlint` (`no-unused-vars`) e busca dos nomes em `src/`, `index.html`, `public/` e `vite.config.js`. Ficou de fora o que o checklist descreve, mesmo sem tela: `restoreDeletedDocument` (DADOS-01). Parâmetros sem uso (props que o `App` passa) e `catch` sem uso ficam para as fases que reescrevem essas telas.
+- **O que foi removido:**
+  1. Arquivos do template, sem nenhuma referência: `src/App.css`, `src/assets/hero.png`, `react.svg`, `vite.svg` e `public/icons.svg` (e a linha de `App.css` no `.prettierignore`).
+  2. `src/services/firebase.js`: `getStorage` e o `export const storage`, que nada importava. O Firebase Storage sai do bundle: 296,39 kB → 292,69 kB (gzip).
+  3. `src/services/storageService.js`: `uploadProductImage` e `deleteProductImage`, sem chamadas (a foto vai como dataURL pelo `convertImageToWebP`, PROD-17); `firestoreService.js` reexporta só o `convertImageToWebP`.
+  4. `src/services/firestoreService.js`: os 8 aliases sem uso (`addColecao`, `updateColecao`, `deleteColecao`, `subscribeOrigens`, `addOrigem`, `updateOrigem`, `setOrigemDeposit`, `deleteOrigem`); `getAuditActor` e `buildLogEntry` deixam de ser exportadas (só o próprio arquivo as usa).
+  5. Imports sem uso: ícones do `lucide-react` em `FormasPagamentoConfig` (2), `PromocaoModal` (3), `DepositosModal` (5) e `RegraPrecoModal` (5); `uploadProductImage` em `ProdutosManager`. Variáveis sem uso: `currentEvent` na `Navbar`, `categoryMap` e `removeFromCart` no `PDVView`.
+  6. `knip.json`: `scripts/deploy/predeploy.mjs` entra como ponto de entrada (é chamado pelo `firebase.json`, que o knip não lê).
+- **Linhas de base:** lint 123 → 104 avisos (`npm run lint:base -- --atualizar`); tamanho 14.223 → 14.183 linhas (`npm run check:tamanho -- --atualizar`).
+- **Execuções:** `npm run build` ok; `npm run check:bundle` 292,69 kB; `npm run test:e2e`: 33 passaram (2,5 min), a caracterização do R-0027 intacta; `npm run verify` no pre-commit.
+- **Arquivos:** removidos os 5 do item 1; alterados `src/services/firebase.js`, `firestoreService.js`, `storageService.js`, `src/components/Navbar.jsx`, `PDV/PDVView.jsx`, `Produtos/DepositosModal.jsx`, `Produtos/ProdutosManager.jsx`, `RegrasPreco/FormasPagamentoConfig.jsx`, `RegrasPreco/PromocaoModal.jsx`, `RegrasPreco/RegraPrecoModal.jsx`, `.prettierignore`, `knip.json`, `scripts/qualidade/linha-de-base-lint.json`, `scripts/qualidade/excecoes-tamanho.json`, `02-plano.md` (F0-T13 concluída), `MAPA.md` e este registro. As linhas citadas pelo diagnóstico e pelo MAPA continuam valendo para o `e08771e` (AGENTS.md §7).
+- **Como verificar:** `npm run verify` e `npm run test:e2e`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** nenhum comportamento muda. O Storage nunca foi usado pelo app (D-21 prevê usá-lo no futuro, pelo `ImageStore` da F3-T03).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.

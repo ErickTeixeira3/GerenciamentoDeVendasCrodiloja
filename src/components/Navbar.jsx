@@ -31,8 +31,6 @@ export default function Navbar({
     return [...events].sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' }));
   }, [events]);
 
-  const currentEvent = sortedEvents.find(e => e.id === currentEventId);
-
   const handleLogout = async () => {
     const confirmed = await confirmDialog({
       title: "Sair do Sistema",

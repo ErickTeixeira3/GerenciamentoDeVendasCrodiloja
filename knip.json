@@ -5,7 +5,8 @@
     "vite.config.js",
     "vitest.rules.config.ts",
     "tests/rules/**/*.test.ts",
-    "tests/suporte/sem-rede.mjs"
+    "tests/suporte/sem-rede.mjs",
+    "scripts/deploy/predeploy.mjs"
   ],
   "vite": false
 }

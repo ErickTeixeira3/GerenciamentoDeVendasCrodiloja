@@ -21,23 +21,22 @@ import {
   Loader2,
   DollarSign
 } from 'lucide-react';
-import { 
-  addProduct, 
-  updateProduct, 
-  deleteProduct, 
-  addCategory, 
-  updateCategory, 
-  deleteCategory, 
-  addCollectionDoc, 
-  updateCollectionDoc, 
+import {
+  addProduct,
+  updateProduct,
+  deleteProduct,
+  addCategory,
+  updateCategory,
+  deleteCategory,
+  addCollectionDoc,
+  updateCollectionDoc,
   deleteCollectionDoc,
   toggleProductActive,
   updateProductStock,
   adjustProductStock,
   replenishStockBatch,
   getProductStock,
-  convertImageToWebP,
-  uploadProductImage
+  convertImageToWebP
 } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { confirmDialog } from '../Common/ConfirmModal';

@@ -1415,7 +1415,7 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - `public/icons.svg`;
     - exports, imports e ícones não usados.
   - Aceite: build e E2E passando; MAPA atualizado.
-  - Status: planejada.
+  - Status: concluída (R-0028).
 - **F0-T14 · Versão do app visível.** Resp.: IA.
   - Fazer: `VITE_APP_VERSION` com versão e SHA do commit, exibida no app. Liga um bug relatado ao commit e à entrada do REGISTRO.
   - Status: concluída (R-0020). O texto é `v<versão>+<SHA>`, com `.mod` num build feito com mudanças não commitadas. Aparece no rodapé do login e ao lado do nome na barra (com largura ≥ 900 px). Item novo do checklist: SHELL-27.

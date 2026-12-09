@@ -66,7 +66,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 1-22 | Configuração escrita no código, `getFirestore` sem cache, `getStorage` sem uso, `getAuth` | `src/data/firebase/client.ts` + `.env.*` + `src/shared/config/env.ts` | F0-T04, F0-T09, F3-T01 | em andamento (R-0015: a configuração foi para `.env.production`, `.env.emulator` e `.env.hml`, lida por `src/plataforma/config/ambiente.js` e `ambienteAtual.js`, com as travas de ambiente e a conexão ao emulador. O cliente vai para `plataforma/infra/firebase` na F3-T01; R-0018: testes de unidade e tipos em JSDoc) |
+| 1-22 | Configuração escrita no código, `getFirestore` sem cache, `getStorage` sem uso, `getAuth` | `src/data/firebase/client.ts` + `.env.*` + `src/shared/config/env.ts` | F0-T04, F0-T09, F3-T01 | em andamento (R-0015: a configuração foi para `.env.production`, `.env.emulator` e `.env.hml`, lida por `src/plataforma/config/ambiente.js` e `ambienteAtual.js`, com as travas de ambiente e a conexão ao emulador. O cliente vai para `plataforma/infra/firebase` na F3-T01; R-0018: testes de unidade e tipos em JSDoc; R-0028: `getStorage`, sem uso, removido) |
 | (não existe) | Caminhos do Firestore por empresa e loja. Hoje os nomes das coleções estão escritos em cada chamada de `firestoreService.js` | `src/plataforma/tenancy/caminhos.ts` (layouts `raiz` e `empresas`) | F3-T08, F6-T02 | planejado |
 
 ### `src/services/firestoreService.js` (1376 linhas)
@@ -80,8 +80,8 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 43-51 | `attachDeletedMetadata` | `data/repositories/base.ts` (exclusão lógica) | F3-T03 | planejado |
 | 52-67 | `restoreDeletedDocument` (sem uso na interface) | `data/repositories/base.ts` (`restaurar`, só para admin) | F3-T03 | planejado |
 | 68-134 | Categorias: subscribe, add, update, delete | `data/repositories/categoriasRepository.ts` + `data/mappers/categoria.ts` | F3-T02, F3-T03, M003 | planejado |
-| 135-204 | Coleções: CRUD e 3 aliases (`addColecao`…) | `data/repositories/colecoesRepository.ts` (aliases removidos) | F3-T03, F0-T13 | planejado |
-| 207-295 | Eventos/Origens: CRUD, `setEventDeposit` e 5 aliases | `data/repositories/origensRepository.ts` | F3-T03, M004 | planejado |
+| 135-204 | Coleções: CRUD e 3 aliases (`addColecao`…) | `data/repositories/colecoesRepository.ts` (aliases removidos) | F3-T03, F0-T13 | em andamento (R-0028: aliases removidos) |
+| 207-295 | Eventos/Origens: CRUD, `setEventDeposit` e 5 aliases | `data/repositories/origensRepository.ts` | F3-T03, M004 | em andamento (R-0028: os 5 aliases, sem uso, removidos) |
 | 298-389 | Depósitos: subscribe (padrão primeiro), add, update, delete | `data/repositories/depositosRepository.ts` + casos de uso `definirDepositoPadrao` e `excluirDeposito` | F3-T03, F3-T04, F7-T07 | planejado |
 | 390-424 | `subscribeProducts` (normalização de `Nome`, `colecao` e fallbacks de foto) | `data/mappers/produto.ts` + `produtosRepository.ts` | F3-T02 | planejado |
 | 425-467 | `addProduct` | `data/use-cases/salvarProduto.ts` | F3-T04 | planejado |
@@ -101,14 +101,14 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 1163-1258 | Promoções: subscribe (ativas primeiro), add, update, toggle, delete | `data/repositories/promocoesRepository.ts` (`Versoes`) | F3-T03, M010, F7-T03 | planejado |
 | 1259-1292 | Formas de pagamento: subscribe e save (`merge:true` mistura o formato antigo e o novo) | `data/repositories/configuracoesRepository.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F3-T03, M011 | planejado |
 | 1293-1375 | `calculateCartPromotions` | `domain/promocoes/` (estratégias + registro) e `domain/checkout/` | F2-T04, F7-T01 | planejado |
-| 1376 | Re-export de `storageService` | Removido (importar de `shared/lib/imagem`) | F3-T03 | planejado |
+| 1376 | Re-export de `storageService` | Removido (importar de `shared/lib/imagem`) | F3-T03 | em andamento (R-0028: sobra só `convertImageToWebP`) |
 
 ### `src/services/storageService.js` (88 linhas)
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
 | 6-75 | `convertImageToWebP` | `shared/lib/imagem/converterParaWebP.ts` (+ geração de miniatura) | F2-T02, M007 | planejado |
-| 76-88 | `uploadProductImage` (devolve o dataURL) e `deleteProductImage` (vazia) | `data/imagens/ImageStore.ts` (adapter Firestore; Storage no futuro, D-21) | F3-T03 | planejado |
+| 76-88 | `uploadProductImage` (devolve o dataURL) e `deleteProductImage` (vazia) | `data/imagens/ImageStore.ts` (adapter Firestore; Storage no futuro, D-21) | F3-T03 | removido (R-0028: sem uso; o `ImageStore` da F3-T03 nasce do zero) |
 
 ---
 
@@ -181,7 +181,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 88-100 | 3 refs da máquina de estado do desconto | `features/pdv/hooks/useAjustes.ts` (reducer) | F5-T03, F7-T02 | planejado |
 | 101-112 | ESC do lightbox (listener na `window`) | `shared/ui/Lightbox.tsx` + `useEscapeKey` | F5-T02 | planejado |
 | 113-227 | Celular deitado e esconde/mostra header por scroll, toque e roda | `features/pdv/hooks/useAutoOcultarCabecalho.ts` | F5-T03 | planejado |
-| 228-244 | `categoryMap` (sem uso) e `productCategoryMap` | Seletores da store (`categoryMap` descartado) | F0-T13, F4-T01 | planejado |
+| 228-244 | `categoryMap` (sem uso) e `productCategoryMap` | Seletores da store (`categoryMap` descartado) | F0-T13, F4-T01 | em andamento (R-0028: `categoryMap` removido) |
 | 245-257 | `promoCalculation` | `domain/checkout` via `features/pdv/hooks/useCheckout.ts` | F2-T06 | planejado |
 | 258-273 | Desconto da forma de pagamento (3 normalizações) | `domain/pagamentos` | F2-T05 | planejado |
 | 274-309 | Desconto automático + 2 efeitos de sincronização (**M6**) | `useCheckout` + reducer (`checkout@2` na F7) | F2-T06, F7-T01, F7-T02 | planejado |
@@ -324,9 +324,10 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
 | `src/index.css` (256) | 49 tokens, temas claro e escuro, utilitários | `shared/styles/tokens.css` + `base.css` | F5-T01 | planejado |
-| `src/App.css` (184) | Sobra do template do Vite (não importado) | **Descartar** | F0-T13 | planejado |
-| `src/assets/react.svg`, `vite.svg`, `hero.png` | Sem uso | **Descartar** | F0-T13 | planejado |
-| `public/icons.svg` | Sem uso | **Descartar** | F0-T13 | planejado |
+| `src/App.css` (184) | Sobra do template do Vite (não importado) | **Descartar** | F0-T13 | removido (R-0028) |
+| `src/assets/react.svg`, `vite.svg`, `hero.png` | Sem uso | **Descartar** | F0-T13 | removido (R-0028) |
+| `public/icons.svg` | Sem uso | **Descartar** | F0-T13 | removido (R-0028) |
+| Imports e variáveis sem uso: ícones do `lucide-react` em `FormasPagamentoConfig`, `PromocaoModal`, `DepositosModal` e `RegraPrecoModal`; `uploadProductImage` em `ProdutosManager`; `currentEvent` na `Navbar`; `removeFromCart` no `PDVView`; `export` de `getAuditActor` e `buildLogEntry` | Sem uso | **Descartar** | F0-T13 | removido (R-0028) |
 | `index.html` | Zoom bloqueado, `theme-color` fixo, Google Fonts, script anti-flash do tema | `index.html` (zoom liberado, `theme-color` por tema, fonte local, anti-flash mantido) | F9-T04, F9-T07 | planejado |
 | `firebase.json` | Só hosting | Hosting (cabeçalhos, predeploy), Firestore (regras e índices) e emuladores | F1-T01, F0-T05, F0-T07, F0-T11, F1-T09, F8-T05 | em andamento (R-0006: seção `firestore.rules`; R-0021: `firestore.indexes`; R-0016: seção `emulators`, com Auth, Firestore, interface, hub e logs; R-0026: `predeploy` do Firestore e do hosting, com a trava da produção e o build no modo do projeto) |
 | (não existe) | Regras do Firestore (só no console) | `firestore.rules` + `tests/rules/` | F1-T01, F6-T06 | em andamento (R-0006: regras provisórias de contenção) |

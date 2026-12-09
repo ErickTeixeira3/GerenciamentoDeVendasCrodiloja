@@ -1,18 +1,13 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  Warehouse, 
-  Plus, 
-  X, 
-  Check, 
-  Edit3, 
-  Trash2, 
-  Calendar, 
-  Boxes, 
-  CheckCircle2, 
-  AlertCircle,
-  Building2,
-  Tag,
-  ArrowRight
+import {
+  Warehouse,
+  Plus,
+  X,
+  Check,
+  Edit3,
+  Trash2,
+  Calendar,
+  Boxes
 } from 'lucide-react';
 import { 
   addDeposit, 
