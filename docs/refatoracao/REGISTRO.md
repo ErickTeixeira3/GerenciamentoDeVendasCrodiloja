@@ -62,6 +62,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0036](#r-0036) | 2026-12-09 | F1-T06 | Hotfix M1: cancelamento em transação, sem estorno em dobro, e botão travado durante a operação | Não |
 | [R-0037](#r-0037) | 2026-12-09 | F1-T05 | Hotfix M9: "Limpar filtros" do estado vazio do estoque funciona | Não |
 | [R-0038](#r-0038) | 2026-12-09 | F1-T09 | Cabeçalhos de cache do Hosting: `no-cache` no `index.html` e nas rotas, um ano `immutable` em `/assets/`; conferidos na homologação | Sim (só o hosting do `crodiloja-hml`; produção só lida) |
+| [R-0039](#r-0039) | 2026-12-09 | F1-T11 | Release R1: commit `daf8a3c` no Hosting de produção (versão `d8ec8e23013762f2`), conferida; `main` local e tag `prod-20261209-1`; fim da F1 | **Sim** (hosting) |
 
 ## Modelo de entrada
 
@@ -1495,3 +1496,30 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** com `no-cache`, cada abertura faz uma revalidação do `index.html` (resposta 304, pequena, quando nada mudou). Os arquivos de `/assets/` nunca são revalidados: um arquivo novo sempre tem nome novo.
 - **Como reverter:** `git revert` do commit e novo deploy do hosting.
 - **Pendências geradas:** a instabilidade dos E2E (3ª ocorrência; R-0035 e R-0037) vai ser medida antes da R1.
+
+## R-0039
+
+**2026-12-09 · F1-T11 · Release R1 e fim da F1**
+
+- **Decisões e IDs:** F1-T11; D-76 (releases saem da `refactor/arquitetura`); plano §9 (roteiro da release); AGENTS.md §6 e §8; bugs A5, A7, A8, M1, M5, M8, M9 e M21 (R-0031 a R-0038).
+- **Branch e commit:** `refactor/arquitetura`; o commit publicado é o `daf8a3c` (R-0038). Este registro vai num commit próprio, que traz `(R-0039)` na mensagem.
+- **Ambiente:** homologação e **PRODUÇÃO** (só o Hosting). Pedido de confirmação no formato do §6, com o comando `npm run deploy:prod -- --so hosting --confirmar 2DF8C5E1`. **O usuário executou o deploy ele mesmo**, com esse código, e avisou na conversa: "acho que foi. valide se a fase está finalizada". A IA não rodou o deploy em produção; só conferiu, com leituras, o que foi publicado.
+- **Roteiro da release (plano §9):**
+  1. Emulador: `npm run verify` verde em cada commit da F1; `npm run test:rules`: 7 passaram; `npm run test:e2e`: 35 passaram, e `npm run test:e2e -- --repeat-each 3`: 105 passaram (7,7 min).
+  2. Homologação: `git push origin refactor/arquitetura` (`35cb95f..daf8a3c`); `npm run deploy:hml` do commit limpo `daf8a3c` (regras já iguais, upload pulado; índices e hosting publicados). Fumaça sem login, num Galaxy Tab S4 simulado (Playwright) em retrato e paisagem: login com `v0.0.0+daf8a3c`, sem alerta e sem erro na página. No bundle: a versão, "Falha ao sincronizar os dados" e "Esta venda já foi cancelada" presentes; "Carregar Produtos de Teste" e "Carregar Promoções Padrões" ausentes. Cabeçalhos: `/` com `no-cache`; `/assets/index-27fRN0GE.js` com `public, max-age=31536000, immutable`.
+  3. Backup (só leitura): `npm run backup:prod -- --rotulo pre-r1-daf8a3c` → `C:\Users\erick\crodiloja-backups\2026-12-09-pre-r1-daf8a3c` (20 arquivos e o manifesto, 809.285 bytes; SHA-256 do manifesto `c3806e6be7e4458171f541d13b6da32175baadc75eabd4100fb4c6858f385e39`; hosting `b9c40f53eca8a369`; 357 documentos).
+  4. Código de confirmação: `npm run deploy:prod -- --so hosting` sem `--confirmar` → `2DF8C5E1` (nada publicado).
+  5. Deploy (pelo usuário): o `publicar.mjs` leu a versão de rollback e fez o backup `C:\Users\erick\crodiloja-backups\2026-12-09-pre-deploy-daf8a3c` às 13:48:29 (horário de Brasília): 20 arquivos e o manifesto, SHA-256 do manifesto `bb09d1d94f93dac55d761befae56673285db6b8bce4fde100980e56953b2ecf4`, hosting ainda `b9c40f53eca8a369`. Release no canal `live` em 2026-12-09T16:48:49Z.
+- **Verificação depois do deploy (só leitura):**
+  - API do Hosting (`channels/live/releases`): versão publicada `d8ec8e23013762f2` (FINALIZED, 7 arquivos: os 5 do build mais `/__/firebase/init.js` e `init.json`, que o Hosting acrescenta); a anterior, `b9c40f53eca8a369`, é a de rollback.
+  - Regras do Firestore: o release `cloud.firestore` continua o de 2026-12-07T19:59:35Z (R-0006), sem mudança.
+  - `ops:comparar` entre os dois backups do dia: mesmas contagens nas 9 coleções, regras iguais, 0 índices, proteção contra exclusão ligada, cadastro público desligado, 4 contas (1 desabilitada), nenhum login novo.
+  - https://crodiloja-599eb.web.app: bundle `/assets/index-Fj7317ov.js` com `0.0.0+daf8a3c`; `/` com `Cache-Control: no-cache` (antes, `max-age=3600`) e o bundle com `public, max-age=31536000, immutable`. Fumaça sem login (Galaxy Tab S4 simulado, retrato e paisagem): login com `v0.0.0+daf8a3c`, sem alerta e sem erro na página. Uma leitura da configuração da versão foi recusada pela trava de leitura dos scripts (fora da lista fechada) e não foi contornada; os cabeçalhos já estavam conferidos com `curl`.
+- **Git (plano §9, passo 8):** `git push . daf8a3c:refs/heads/main` (avanço rápido da `main` local, `e08771e..daf8a3c`) e tag anotada `prod-20261209-1` no `daf8a3c`. **Sem push** da `main` nem da tag: só com o pedido do usuário (D-40). `origin/main` continua em `892c4fb`.
+- **Saída da F1 (plano §7.0: "R1 publicada; testes dos bugs invertidos"):** cumprida. As 11 tarefas da F1 estão concluídas (F1-T01 e F1-T10 no R-0006; F1-T02 a F1-T09 nos R-0031 a R-0038; F1-T11 neste). Os testes de caracterização dos bugs da F1 foram invertidos (o M8 ganhou teste E2E e de unidade); sobram marcados só o `[BUG M13]` (F7-T09) e o `[DECIDIR M6]` (F7-T01 e F7-T02).
+- **Arquivos:** `02-plano.md` (F1-T11 concluída), `AGENTS.md` (§8: produção, branch, F1 concluída e próximos passos) e este registro.
+- **Como verificar:** `curl -s https://crodiloja-599eb.web.app/ | grep -o '/assets/index-[^"]*\.js'` e procurar `0.0.0+daf8a3c` no bundle; `curl -sI https://crodiloja-599eb.web.app/` → `no-cache`; `git log -1 prod-20261209-1`.
+- **Impacto em dados de produção:** nenhum. Só o Hosting mudou. Os tablets pegam a R1 ao recarregar o app; um tablet que baixou o `index.html` antigo até 1 hora antes do deploy pode precisar recarregar de novo depois desse prazo.
+- **Riscos e pontos de atenção:** o cancelamento de venda agora exige conexão (D-20, S-08). Instabilidade ocasional dos E2E nas esperas de 5 s do início (R-0035, R-0037, R-0038), sem falha nas 105 execuções seguidas.
+- **Como reverter:** `firebase hosting:clone crodiloja-599eb@b9c40f53eca8a369 crodiloja-599eb:live` (ou console: Hosting → histórico → Reverter), com nova confirmação do usuário (AGENTS.md §6). Cerca de 1 minuto. No git, `main` volta com `git branch -f main e08771e` e a tag sai com `git tag -d prod-20261209-1` (ambos só locais).
+- **Pendências geradas:** recarregar o app nos tablets (usuário); push da `main` e da tag, se o usuário pedir; restringir a chave da API web; aprovação dos passos de UAT (DoD-01); liberação da F2.

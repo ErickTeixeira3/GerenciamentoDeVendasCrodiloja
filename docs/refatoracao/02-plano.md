@@ -1471,7 +1471,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
     3. confirmação;
     4. deploy em produção;
     5. `main` avança até o commit publicado e recebe a tag (§9).
-  - Status: planejada.
+  - Status: concluída (R-0039). Commit `daf8a3c` publicado no Hosting em 2026-12-09 às 16:48:49Z (versão `d8ec8e23013762f2`; rollback `b9c40f53eca8a369`), tag `prod-20261209-1`.
 
 ### F2. Domínio puro (sem mudar comportamento)
 

@@ -202,17 +202,20 @@ Responda "confirmo" para eu executar exatamente isso.
 Atualize esta seção ao fim de cada fase.
 
 - **Produção:**
-  - app: commit `e08771e` (R-0003). Versão do Hosting para rollback: `39964d4e00eab0fe`;
+  - app: commit `daf8a3c`, release R1 (R-0039, tag `prod-20261209-1`), versão do Hosting `d8ec8e23013762f2`. Versão para rollback: `b9c40f53eca8a369` (commit `e08771e`, R-0003). Cabeçalhos de cache: `no-cache` no `index.html` e um ano `immutable` em `/assets/` (R-0038);
   - regras do Firestore: as de contenção, em `firestore.rules`, publicadas em 2026-12-07 às 19:59Z (R-0006). As anteriores estão no backup `2026-12-07-pre-contencao`;
   - Auth: cadastro público desligado e conta desconhecida desabilitada (R-0006);
   - banco: proteção contra exclusão ligada (R-0006).
-- **Branch de trabalho:** `refactor/arquitetura`, também no `origin` (D-40). `origin/main` continua em `892c4fb`.
+- **Branch de trabalho:** `refactor/arquitetura`, também no `origin` (D-40). A `main` local avançou até o `daf8a3c` (R1); `origin/main` continua em `892c4fb` até o usuário pedir o push da `main` e da tag.
 - **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008); empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível (R-0009); quarta rodada de respostas, sem perguntas em aberto (R-0010); revisão final antes da F0, com fases detalhadas, trabalho com vários agentes, camadas, contadores, virada e custo (R-0011); descontos das vendas legadas mantidos na migração, confirmado pelo usuário (R-0012).
 - **F0 (2026-12-09): concluída.** As 14 tarefas estão concluídas (R-0013 a R-0030). Ferramentas: `verify` no pre-commit e no CI, emulador por instância, semente de teste, `ops:*` com travas, `deploy:hml` e `deploy:prod` com trava, caracterização E2E (33 testes) e matriz de verificação. A homologação `crodiloja-hml` está publicada (commit `ba6d57f`), com a semente e as 4 contas da semente; a senha não é gravada (R-0030).
+- **F1 (2026-12-09): concluída.** As 11 tarefas estão concluídas (R-0006, R-0031 a R-0039). Hotfixes A5, A7, A8, M1, M5, M8, M9 e M21, cada um com o teste de caracterização invertido (o M8 ganhou teste novo e o item DADOS-09), e cabeçalhos de cache. Release R1 publicada no Hosting (só o Hosting). Sobram com `[BUG]` ou `[DECIDIR]` só o M13 (F7-T09) e o M6 (F7-T01 e F7-T02). E2E: 35 testes; instabilidade ocasional nas esperas de 5 s do início, com o emulador lento (R-0035, R-0037, R-0038), sem falha em 105 execuções seguidas.
 - **Próximos passos:**
+  - Recarregar o app nos tablets (usuário), para pegarem a R1.
   - Restringir a chave da API web do Firebase aos sites do app (homologação e produção), pelo console ou por uma tarefa própria; na produção, com o protocolo do §6.
   - O usuário aprova os passos de UAT da matriz (DoD-01).
-  - F1 (hotfixes) só com a liberação do usuário. Cada hotfix inverte o teste de caracterização do seu bug.
+  - Push da `main` e da tag `prod-20261209-1` só com o pedido do usuário (D-40).
+  - F2 (domínio puro) só com a liberação do usuário. A F2-T10 já pode seguir a R1.
 - **Urgências:** nenhuma. O incidente de segurança foi contido (R-0006).
 
 ---
