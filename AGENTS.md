@@ -208,8 +208,11 @@ Atualize esta seção ao fim de cada fase.
   - banco: proteção contra exclusão ligada (R-0006).
 - **Branch de trabalho:** `refactor/arquitetura`, também no `origin` (D-40). `origin/main` continua em `892c4fb`.
 - **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008); empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível (R-0009); quarta rodada de respostas, sem perguntas em aberto (R-0010); revisão final antes da F0, com fases detalhadas, trabalho com vários agentes, camadas, contadores, virada e custo (R-0011); descontos das vendas legadas mantidos na migração, confirmado pelo usuário (R-0012).
+- **F0 (2026-12-09):** tarefas T01 a T07 e T09 a T14 concluídas (R-0013 a R-0028). Ferramentas: `verify` no pre-commit e no CI, emulador por instância, semente de teste, `ops:*` com travas, `deploy:hml` e `deploy:prod` com trava, caracterização E2E (33 testes) e matriz de verificação. A homologação `crodiloja-hml` está publicada e com a semente (R-0025, R-0026).
 - **Próximos passos:**
-  - F0, autorizada pelo usuário em 2026-12-08 (R-0012): fins de linha, scripts, ambientes, emulador, semente e homologação, na ordem do plano §7.0.
+  - F0-T08 (em andamento): o usuário inicializa o Auth do `crodiloja-hml` no console (Authentication → Vamos começar → E-mail/senha); depois a IA roda `hml:configurar` e `hml:contas`, e o usuário abre o app nos tablets.
+  - O usuário aprova os passos de UAT da matriz (DoD-01).
+  - F1 (hotfixes) só com a liberação do usuário. Cada hotfix inverte o teste de caracterização do seu bug.
 - **Urgências:** nenhuma. O incidente de segurança foi contido (R-0006).
 
 ---

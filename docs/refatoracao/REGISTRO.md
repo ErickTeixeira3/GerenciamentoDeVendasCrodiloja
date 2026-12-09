@@ -52,6 +52,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0026](#r-0026) | 2026-12-09 | F0-T11 | Deploy com trava: `deploy:hml` livre, `deploy:prod` com código de confirmação, versão de rollback e backup antes; predeploy barra a produção e faz o build no modo do projeto | Sim (só o `crodiloja-hml`; produção intocada) |
 | [R-0027](#r-0027) | 2026-12-09 | F0-T12 | Caracterização E2E (33 testes, 90 itens do checklist) no build de produção com dados sintéticos; matriz de verificação com os 204 itens | Não |
 | [R-0028](#r-0028) | 2026-12-09 | F0-T13 | Código e arquivos mortos removidos: sobras do template, `getStorage` sem uso, aliases, imports e variáveis sem uso | Não |
+| [R-0029](#r-0029) | 2026-12-09 | F0 | Fim da F0: estado atual do AGENTS.md (§8) atualizado; F0-T08 aguarda o Auth da homologação e o aceite nos tablets | Não |
 
 ## Modelo de entrada
 
@@ -1282,3 +1283,18 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** nenhum comportamento muda. O Storage nunca foi usado pelo app (D-21 prevê usá-lo no futuro, pelo `ImageStore` da F3-T03).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0029
+
+**2026-12-09 · F0 · Estado ao fim da fase 0**
+
+- **Decisões e IDs:** F0 (plano §7.0); AGENTS.md §8.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0029)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção.
+- **O que foi feito:** `AGENTS.md` §8 ganha o resumo da F0 e os próximos passos.
+- **Situação das tarefas da F0:** T01, T02, T03, T04, T05, T06, T07, T09, T10, T11, T12, T13 e T14 concluídas. A T08 fica em andamento até dois passos do usuário: inicializar o Auth do `crodiloja-hml` no console (a API que faria isso exige faturamento, R-0025) e abrir o app nos tablets. Os passos de UAT da matriz (R-0027) aguardam a aprovação do usuário.
+- **Arquivos:** `AGENTS.md` e este registro.
+- **Como verificar:** ler o `AGENTS.md` §8; `npm run check:registro`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** as duas da T08 e a aprovação do UAT.
