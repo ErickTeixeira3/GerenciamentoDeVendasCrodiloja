@@ -211,12 +211,16 @@ Atualize esta seção ao fim de cada fase.
 - **Plano:** respostas do usuário, requisito multi-loja (R-0007), papéis revistos, preparação para clientes pagantes e lista de expansões (R-0008); empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível (R-0009); quarta rodada de respostas, sem perguntas em aberto (R-0010); revisão final antes da F0, com fases detalhadas, trabalho com vários agentes, camadas, contadores, virada e custo (R-0011); descontos das vendas legadas mantidos na migração, confirmado pelo usuário (R-0012).
 - **F0 (2026-12-09): concluída.** As 14 tarefas estão concluídas (R-0013 a R-0030). Ferramentas: `verify` no pre-commit e no CI, emulador por instância, semente de teste, `ops:*` com travas, `deploy:hml` e `deploy:prod` com trava, caracterização E2E (33 testes) e matriz de verificação. A homologação `crodiloja-hml` está publicada (commit `ba6d57f`), com a semente e as 4 contas da semente; a senha não é gravada (R-0030).
 - **F1 (2026-12-09): concluída.** As 11 tarefas estão concluídas (R-0006, R-0031 a R-0039). Hotfixes A5, A7, A8, M1, M5, M8, M9 e M21, cada um com o teste de caracterização invertido (o M8 ganhou teste novo e o item DADOS-09), e cabeçalhos de cache. Release R1 publicada no Hosting (só o Hosting). Sobram com `[BUG]` ou `[DECIDIR]` só o M13 (F7-T09) e o M6 (F7-T01 e F7-T02). E2E: 35 testes; instabilidade ocasional nas esperas de 5 s do início, com o emulador lento (R-0035, R-0037, R-0038), sem falha em 105 execuções seguidas.
+- **F2 (2026-12-09): concluída.** As 14 tarefas estão concluídas (R-0040 a R-0056). Domínio puro em `src/plataforma/{dominio,registros,acesso,assinatura,alertas}` e nos `dominio/` dos módulos catalogo, estoque, pagamentos, precificacao, promocoes e vendas, com 100% de cobertura de branches. Diferenciais contra cópias literais do código antigo (`tests/referencia/v1/`) e golden master local do `checkout@1` (`npm run test:golden`: 118 vendas da semente, 0 diferenças). As telas antigas calculam pelo domínio (F2-T10); diferenças explicadas: meio centavo (R-0042) e comissão e taxa sobre o total arredondado (R-0051). E2E: 35 testes. Bundle: 296,42 kB de 300 kB.
 - **Próximos passos:**
   - Recarregar o app nos tablets (usuário), para pegarem a R1.
   - Restringir a chave da API web do Firebase aos sites do app (homologação e produção), pelo console ou por uma tarefa própria; na produção, com o protocolo do §6.
   - O usuário aprova os passos de UAT da matriz (DoD-01).
   - Push da `main` e da tag `prod-20261209-1` só com o pedido do usuário (D-40).
-  - F2 (domínio puro) só com a liberação do usuário. A F2-T10 já pode seguir a R1.
+  - F3 (camada de dados) só com a liberação do usuário.
+  - As mudanças da F2 só chegam à produção numa próxima release (plano §9), com o protocolo do §6.
+  - Sugestões fora do escopo: dar tempo maior ao `deploy:prod sem --confirmar` de `scripts/deploy/deploy.test.ts` (estoura os 5 s com a máquina carregada; R-0046, R-0050) e rever o limite do bundle (R-0052).
+  - Na F6, definir com o usuário o que acontece com uma empresa `em_teste` depois do `testeAte` (R-0048).
 - **Urgências:** nenhuma. O incidente de segurança foi contido (R-0006).
 
 ---

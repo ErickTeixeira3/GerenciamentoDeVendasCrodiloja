@@ -80,6 +80,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0054](#r-0054) | 2026-12-09 | F2-T10c | A edição de venda usa o domínio: normalização, totais, prévia do estoque, itens gravados e formas | Não |
 | [R-0055](#r-0055) | 2026-12-09 | F2-T10d | As telas de regras de preço usam o domínio: texto do card da promoção, helpers de moeda e formas de pagamento | Não |
 | [R-0056](#r-0056) | 2026-12-09 | F2-T10e | Produtos e depósitos usam o domínio: estoque (com o A2), agrupamento, filtros, valor em estoque e resumo do depósito; F2-T10 concluída | Não |
+| [R-0057](#r-0057) | 2026-12-09 | F2-T10 | Fim da F2: estado atual e próximos passos no AGENTS.md §8 | Não |
 
 ## Modelo de entrada
 
@@ -1895,3 +1896,19 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** o valor em estoque passa a somar em centavos (preço de venda com mais de 2 casas é arredondado antes de multiplicar).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0057
+
+**2026-12-09 · Fim da F2 (domínio puro)**
+
+- **Decisões e IDs:** F2 (F2-T01 a F2-T14, R-0040 a R-0056); AGENTS.md §8.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0057)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:** `AGENTS.md` §8 ganhou a linha da F2 (concluída) e os próximos passos: F3 só com a liberação do usuário; as mudanças da F2 chegam à produção numa próxima release; as sugestões fora do escopo (tempo do teste do `deploy:prod` e limite do bundle) e a pendência do R-0048.
+- **Estado de saída da F2:** `npx vitest run --coverage`: 399 testes, 100% dos branches do domínio; `npm run test:e2e`: 35 passando (R-0056); `npm run test:golden`: 0 diferenças (R-0051); `check:bundle` 296,42 kB de 300 kB; linhas de base de lint e tamanho só desceram (PDVView 2039 → 1747, firestoreService 1358 → 1163, ProdutosManager 3874 → 3702).
+- **Arquivos:** `AGENTS.md` e este registro.
+- **Como verificar:** ler o AGENTS.md §8.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma além das listadas no §8.
