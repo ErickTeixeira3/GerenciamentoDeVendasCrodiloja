@@ -68,6 +68,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0042](#r-0042) | 2026-12-09 | F2-T04 | Promoções no domínio: estratégias `lote` e `atingiu` num registro, cálculo em centavos, texto do card vindo da estratégia e teste diferencial | Não |
 | [R-0043](#r-0043) | 2026-12-09 | F2-T05 | Pagamentos no domínio: formas num registro, normalização única do formato legado, desconto e taxa em centavos | Não |
 | [R-0044](#r-0044) | 2026-12-09 | F2-T06 | Motor `checkout@1` no domínio de vendas: carrinho, campo de desconto (M6) num reducer puro, totais, natureza, comissão, taxa, líquido e depósito; edição v1 (A9, M19) | Não |
+| [R-0045](#r-0045) | 2026-12-09 | F2-T07 | Estoque v1 no domínio: consulta com o A2, depósito padrão, valor em estoque e as escritas de hoje como planos (A1, M3), com teste diferencial | Não |
 
 ## Modelo de entrada
 
@@ -1637,3 +1638,22 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** o `checkout@1` reproduz também os bugs M6, A9 e M19 (D-18); as correções são do `checkout@2` e da edição v2 (F7-T01 a F7-T04).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** na F2-T09, contar na semente os itens sem `precoUnitario` (diferença c).
+
+## R-0045
+
+**2026-12-09 · F2-T07 · Estoque v1 no domínio**
+
+- **Decisões e IDs:** F2-T07; D-18; bugs A2 (a soma de todos os depósitos ignora o estoque implícito do padrão), A1 (venda grava no depósito sem entrada a partir do total legado) e M3 (a aba Produtos usa outra base), todos documentados e mantidos até a M008 e a F6; itens EST-03, PROD-11 e VENEDI-09.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0045)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/modulos/estoque/dominio/estoqueV1.ts`: `EstoqueDoProdutoV1` (`legado` e `porDeposito`, em que a presença da chave importa); `estoqueDoProdutoDeLegado`; `temEntradaNoDeposito`; `depositoPadraoV1` (o marcado, senão o primeiro, senão nenhum: as 3 cópias de hoje); `ordenarDepositosV1` (padrão primeiro, depois por nome); `consultarEstoqueV1` (o `getProductStock` de hoje, com o A2); `valorEmEstoqueV1` (ativos, só estoque positivo, a preço de venda, em centavos); `resumoDoDepositoV1` (produtos com estoque positivo e unidades, ativos ou não, como o card do DepositosModal).
+  2. `movimentosV1.ts`: as escritas de hoje como planos (`MovimentoV1`: escrita no total e no depósito, cada uma `somar` ou `definir`), sem gravar nada. Venda (`planejarBaixaDaVendaV1`: item a item, quantidade ausente conta 1), edição (`diferencaDaEdicaoV1`, a mesma conta da prévia da tela e do `updateSale`, e `planejarEdicaoV1`, que deixa de fora produto que não existe mais) e cancelamento (`planejarEstornoV1`) usam o total legado como base do depósito sem entrada (A1). Definição, ajuste rápido e reposição da aba Produtos (`planejarDefinicaoV1`, `planejarAjusteV1`, `planejarReposicaoV1`) usam o estoque que a tela mostra (M3).
+  3. API pública em `src/modulos/estoque/publico/dominio/index.ts`. Testes: `estoque.test.ts` (8) e o diferencial `tests/unidade/diferencial/estoque.test.ts` contra `tests/referencia/v1/estoque.js` (cópia sem mudança do `getProductStock`, firestoreService.js:944-975): 3.000 produtos e depósitos gerados, com texto, `null` e negativos. Sem diferença.
+- **Execuções:** `npx vitest run --coverage`: 352 testes passando (eram 343); cobertura do domínio 100% (443 branches). `npm run typecheck`, `lint:base` e `check:dependencias` sem erro. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/estoque/dominio/{estoqueV1,movimentosV1,estoque.test}.ts`, `src/modulos/estoque/publico/dominio/index.ts`, `tests/referencia/v1/estoque.js` e `tests/unidade/diferencial/estoque.test.ts`; alterados `02-plano.md` (F2-T07 concluída), `MAPA.md` (12 linhas: firestoreService `updateProductStock`, `adjustProductStock`, `replenishStockBatch`, `createSale`, `updateSale`, `deleteSale` e `getProductStock`; PDVView depósitos; EditSaleModal prévia; ProdutosManager depósito padrão e valor em estoque; DepositosModal padrão e ordem) e este registro.
+- **Como verificar:** `npx vitest run src/modulos/estoque tests/unidade/diferencial/estoque.test.ts`.
+- **Impacto em dados de produção:** nenhum. As telas e o serviço ainda usam o código antigo até a F2-T10 e a F3.
+- **Riscos e pontos de atenção:** os planos reproduzem também a gravação de linhas repetidas do mesmo produto em escritas separadas na venda e no cancelamento; a infra da F3 precisa manter a ordem das escritas.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
