@@ -18,6 +18,7 @@ import { promocaoDeLegado } from '../../../src/modulos/promocoes/publico/dominio
 import {
   calcularCheckoutV1,
   linhaParaPromocao,
+  vendaDoPdvV1,
   type CampoDeDesconto,
   type ItemDoCarrinho,
 } from '../../../src/modulos/vendas/publico/dominio';
@@ -90,6 +91,16 @@ const ajusteDoV1 = (tipo: string, valor: number): Ajuste =>
     ? { modo: 'percentual', bp: bpDePercentual(valor) }
     : { modo: 'valor', centavos: centavosDeReais(valor) };
 const c = (reaisDeHoje: number) => Math.round(reaisDeHoje * 100);
+/** O documento gravado sem os itens, com cada número em centavos (ou só a forma: números viram 0). */
+const semItens = ({ itens: _itens, ...resto }: Record<string, unknown>) => resto;
+const emCentavos = (v: unknown, soForma: boolean): unknown => {
+  if (typeof v === 'number') return soForma ? 0 : Math.round(v * 100);
+  if (Array.isArray(v)) return v.map((x) => emCentavos(x, soForma));
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, emCentavos(x, soForma)]));
+  }
+  return v;
+};
 const bpDe = (a: Ajuste | null) => (a?.modo === 'percentual' ? a.bp : null);
 
 describe('checkout@1: domínio × PDV de hoje', () => {
@@ -224,10 +235,26 @@ describe('checkout@1: domínio × PDV de hoje', () => {
           if (Boolean(hoje.salePayload.taxaPagamentoConfig) !== (novo.taxaDaForma !== null)) {
             problemas.push('taxa: configuração gravada');
           }
+
+          // O documento da venda (F2-T10a): mesmos campos e, sem diferença explicada, os mesmos valores.
+          const gravado = vendaDoPdvV1(itens, campo, novo, {
+            origem: currentEvent,
+            deposito: { depositoId: null, depositoNome: null },
+            regra,
+            formaId: paymentMethod,
+            observacoes: '',
+            criadoPor: '',
+          });
+          const soForma = tolerancia > 0 || fracao;
+          const docHoje = emCentavos(semItens(hoje.salePayload), soForma);
+          const docNovo = emCentavos(semItens(gravado), soForma);
+          if (JSON.stringify(docHoje) !== JSON.stringify(docNovo)) {
+            problemas.push(`documento: ${JSON.stringify(docHoje)} → ${JSON.stringify(docNovo)}`);
+          }
           expect(problemas).toEqual([]);
         },
       ),
       { numRuns: 3000 },
     );
-  });
+  }, 60_000); // 3.000 casos: com a cobertura ligada e a máquina carregada, passa dos 5 s padrão
 });

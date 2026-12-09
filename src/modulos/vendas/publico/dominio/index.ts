@@ -5,3 +5,4 @@ export * from '../../dominio/checkout/checkoutV1';
 export * from '../../dominio/edicao/edicaoV1';
 export * from '../../dominio/filtroDeVendasV1';
 export * from '../../dominio/registrosDeVendas';
+export * from '../../dominio/checkout/vendaDoPdvV1';

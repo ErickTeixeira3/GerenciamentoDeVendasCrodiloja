@@ -1,7 +1,7 @@
 {
   "src/components/Common/MultiSelectDropdown.jsx": 325,
   "src/components/Eventos/EventosModal.jsx": 351,
-  "src/components/PDV/PDVView.jsx": 2039,
+  "src/components/PDV/PDVView.jsx": 1747,
   "src/components/Produtos/DepositosModal.jsx": 782,
   "src/components/Produtos/ProdutosManager.jsx": 3874,
   "src/components/RegrasPreco/FormasPagamentoConfig.jsx": 420,
@@ -10,5 +10,5 @@
   "src/components/RegrasPreco/RegrasPrecoView.jsx": 1164,
   "src/components/Vendas/EditSaleModal.jsx": 970,
   "src/components/Vendas/VendasList.jsx": 816,
-  "src/services/firestoreService.js": 1358
+  "src/services/firestoreService.js": 1196
 }

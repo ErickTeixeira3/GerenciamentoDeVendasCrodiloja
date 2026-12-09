@@ -75,6 +75,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0049](#r-0049) | 2026-12-09 | F2-T13 | `Quantidade`, registro de tipos de produto e `estoqueAplicado` com política de saída de lote plugável (só os encaixes) | Não |
 | [R-0050](#r-0050) | 2026-12-09 | F2-T14 | Registros de extensão restantes: `ModuloDef`, slots, inicializadores, alertas, tipos de movimento, status, canais e motores, com teste de contrato | Não |
 | [R-0051](#r-0051) | 2026-12-09 | F2-T09 | Golden master local do `checkout@1` (118 vendas, 0 diferenças) e diferencial contra a cópia literal do PDV | Não |
+| [R-0052](#r-0052) | 2026-12-09 | F2-T10a | O PDV calcula pelo domínio (`checkout@1`, carrinho, campo de desconto, catálogo e formas) e grava a venda pelo adaptador v1 | Não |
 
 ## Modelo de entrada
 
@@ -1788,5 +1789,30 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run tests/unidade/diferencial/checkout.test.ts`; com a semente local, `npm run test:golden` e o relatório em `crodiloja-dados\golden\checkout-v1.json`.
 - **Impacto em dados de produção:** nenhum.
 - **Riscos e pontos de atenção:** a diferença 2 passa a valer quando o PDV usar o domínio (F2-T10): em vendas com desconto em % fracionado, a comissão e a taxa podem sair 1 centavo diferentes do que sairiam hoje, coerentes com o total gravado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0052
+
+**2026-12-09 · F2-T10a · O PDV passa a usar o domínio**
+
+- **Decisões e IDs:** F2-T10 (subtarefa a, PDV); D-18; plano §5.6; M4 e M6 preservados; diferenças explicadas do R-0042 e do R-0051; itens PDVCAT-01 a 07 e PDVVEN-01 a 24 (cobertos pelo E2E de caracterização, sem mudança de texto na tela).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0052)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/modulos/vendas/dominio/checkout/vendaDoPdvV1.ts` (novo, exportado pela API pública): `produtoDoCarrinhoDeLegado`, `ajusteGravadoV1`, `itemDaVendaV1` (a linha do carrinho como é gravada e mostrada hoje) e `vendaDoPdvV1` (o `salePayload` e a `auditoriaDesconto` de hoje, com os mesmos campos, a partir do resultado do `checkout@1`).
+  2. `src/components/PDV/PDVView.jsx`: o carrinho guarda os itens do domínio (`adicionarAoCarrinho`, `alterarQuantidade`, `reprecificarCarrinho`) e mostra `itemDaVendaV1`; promoções, desconto da forma, automático, desconto do campo, total, comissão, taxa e natureza vêm de `calcularCheckoutV1`; as 3 refs e os 2 efeitos do campo de desconto viraram o `CampoDeDesconto` num `useState`, com um efeito só (`sincronizarComAutomatico`) e os botões do domínio ("⚡ Auto", "⚡ Aplicar", R$/% e digitação); regra ativa por `resolverRegraAtiva` (a primeira, M4), depósito padrão por `depositoPadraoV1` e o da venda por `depositoDaVendaV1`; catálogo por `produtosAtivosV1`, `contarVendasPorCategoriaV1`, `ordenarCategoriasPorVendasV1` e `agruparCatalogoDoPdvV1`; botões de forma pelo registro `FORMAS_V1` (os ícones ficam na tela) com `ajusteLigado` e `textoDoAjusteV1`; preço do card por `resolverPrecoUnitario`. A venda é gravada com `vendaDoPdvV1`. O `getSaleDateObj` local saiu. 2039 → 1747 linhas.
+  3. `src/services/firestoreService.js`: saíram `getEffectiveProductPriceDetails`, `getEffectiveProductPrice` e `calculateCartPromotions`, que só o PDV usava (as cópias literais ficam em `tests/referencia/v1/`). 1358 → 1196 linhas.
+  4. Testes: `vendaDoPdvV1.test.ts` (5) e, no diferencial do checkout, a comparação do documento gravado (todos os campos menos os itens) com o `salePayload` da cópia literal: mesmos campos e, sem diferença explicada, os mesmos valores, em 3.000 casos. O teste ganhou tempo próprio de 60 s: na primeira tentativa de commit, o `verify` falhou porque ele levou 6,4 s com a cobertura ligada (o padrão do Vitest é 5 s); não houve diferença de valores, e ele passou 4 vezes seguidas sozinho.
+- **Diferenças visíveis (todas já explicadas ou de borda):**
+  1. o meio centavo (R-0042) e a comissão e a taxa sobre o total arredondado (R-0051) passam a valer nas vendas novas;
+  2. no campo de desconto, um número com mais de 2 casas (R$ 1,005 ou 1,005%) é arredondado para o centavo ou para 0,01% e o campo mostra o valor arredondado; hoje o campo guardava o número digitado e só a gravação arredondava;
+  3. nos itens gravados, `precoUnitario`, `precoOriginal`, `precoCusto` e `subtotal` saem de centavos, sem resíduo de float (3 × 0,1 grava 0,3, e não 0,30000000000000004), e um `precoCusto` em texto é gravado como número;
+  4. o preço riscado do card aparece quando o preço da regra difere do de tabela em centavos (hoje a comparação era em float).
+- **Execuções:** `npm run build` sem erro; `check:bundle` 296,57 kB (limite 300 kB; era 293,62 kB); `npx vitest run --coverage`: 398 testes, 100% dos branches do domínio (678); `npm run test:e2e`: 34 de 35 na primeira execução (a falha foi a espera de 5 s do início, já conhecida: R-0035, R-0037), e `npm run test:e2e -- tests/e2e/pdv.spec.ts` com os 9 passando em seguida; `lint:base` e `check:tamanho` abaixo da linha de base, atualizadas (`react(refs)` 3 → 1, `set-state-in-effect` 2 → 1, `exhaustive-deps` 2 → 1 no PDV; `no-unused-vars` 4 → 2 no service); `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/vendas/dominio/checkout/vendaDoPdvV1.ts` e `vendaDoPdvV1.test.ts`; alterados `src/modulos/vendas/publico/dominio/index.ts`, `src/components/PDV/PDVView.jsx`, `src/services/firestoreService.js`, `tests/unidade/diferencial/checkout.test.ts`, `scripts/qualidade/linha-de-base-lint.json`, `scripts/qualidade/excecoes-tamanho.json`, `02-plano.md` (F2-T10a), `MAPA.md` (10 linhas do PDV, 2 do service e a das formas) e este registro.
+- **Como verificar:** `npm run test:e2e -- tests/e2e/pdv.spec.ts`; `npx vitest run tests/unidade/diferencial/checkout.test.ts src/modulos/vendas`; no emulador, uma venda com promoção, desconto da forma e regra grava os mesmos campos de antes.
+- **Impacto em dados de produção:** nenhum até a próxima publicação. Depois dela, as vendas novas seguem o formato de hoje, com as diferenças acima.
+- **Riscos e pontos de atenção:** o bundle está a 3,4 kB do limite; as próximas subtarefas da F2-T10 removem cópias e devem compensar, mas o limite pode precisar de revisão (sugestão, fora do escopo).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
