@@ -538,7 +538,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **SHELL-03** Após o login, abre os 9 listeners. Eles são cancelados no logout ou na troca de usuário.
 
 **Origem atual**
-- [ ] **SHELL-04** Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z). **[BUG A5]**
+- [ ] **SHELL-04** Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z). Uma mudança nas origens (renomear, vincular depósito, outro tablet) mantém a origem escolhida. **Mudou na F1-T03 (R-0034, A5):** antes, numa sessão que começava sem origem salva, qualquer mudança nas origens voltava a seleção para a 1ª.
 - [ ] **SHELL-05** O `currentEventId` fica salvo em `localStorage.crodiloja_event_id` (só quando tem valor). O `currentEvent` cai para `events[0]` se o id for inválido.
 
 **Tema**

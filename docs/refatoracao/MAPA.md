@@ -128,7 +128,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 25-54 | 16 `useState` globais (dados das 9 coleções, sessão, tema, header) | `src/state/*` (stores Zustand) | F4-T01 | planejado |
 | 55-82 | Tema: aplica `data-theme`, salva em `localStorage` e alterna | `app/providers/ThemeProvider.tsx` | F4-T03 | planejado |
 | 83-91 | `onAuthStateChanged` direto | `app/providers/AuthProvider.tsx` + `data/auth/authService.ts` | F3-T05, F4-T03 | planejado |
-| 92-123 | 9 listeners sem filtro; **A5** em 97-102 (closure de `currentEventId`) | `state/sync` (inicialização única) + `state/sessao` (origem validada) | F1-T03, F1-T08, F4-T01 | em andamento (R-0033: `avisarFalha` liga cada listener a um aviso fixo, um por código de erro na sessão, M8) |
+| 92-123 | 9 listeners sem filtro; **A5** em 97-102 (closure de `currentEventId`) | `state/sync` (inicialização única) + `state/sessao` (origem validada) | F1-T03, F1-T08, F4-T01 | em andamento (R-0033: `avisarFalha` liga cada listener a um aviso fixo, um por código de erro na sessão, M8; R-0034: o listener de origens usa `setCurrentEventId((atual) => atual || list[0].id)`, sem a closure obsoleta, A5. Validar a origem salva, M15, fica para a F4-T01) |
 | 124-172 | Detecção de celular deitado e header oculto | `shared/hooks/useMediaQuery.ts` + CSS do layout | F4-T05, F5-T03 | planejado |
 | 173-179 | `handleTabChange` | `app/router.tsx` (rotas) | F4-T02 | planejado |
 | 180-281 | Render com abas `&&`, que desmontam a view (**M7**) | `app/router.tsx` + `app/layout/AppShell.tsx` | F4-T02 | planejado |

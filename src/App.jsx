@@ -105,8 +105,9 @@ export default function App() {
     const unsubCol = subscribeCollections(setCollections, avisarFalha('Coleções'));
     const unsubEv = subscribeEvents((list) => {
       setEvents(list);
-      if (list.length > 0 && !currentEventId) {
-        setCurrentEventId(list[0].id);
+      // A5 (F1-T03): lê a origem atual, não a capturada quando o listener abriu.
+      if (list.length > 0) {
+        setCurrentEventId((atual) => atual || list[0].id);
       }
     }, avisarFalha('Origens'));
     const unsubDep = subscribeDeposits(setDeposits, avisarFalha('Depósitos'));

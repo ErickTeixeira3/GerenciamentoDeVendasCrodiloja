@@ -57,6 +57,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0031](#r-0031) | 2026-12-09 | F1-T02 | Hotfix A7 e M21: sem seed automático de promoções e sem os botões de seed (D-32) | Não |
 | [R-0032](#r-0032) | 2026-12-09 | F1-T07 | Hotfix M5: o rótulo do desconto da forma de pagamento lê o formato novo ("PIX (10%)") | Não |
 | [R-0033](#r-0033) | 2026-12-09 | F1-T08 | Hotfix M8: erro de listener vira aviso fixo na tela, sem apagar os dados; a leitura de reserva de Vendas é cancelada; item novo DADOS-09 | Não |
+| [R-0034](#r-0034) | 2026-12-09 | F1-T03 | Hotfix A5: mudanças nas origens não trocam mais a origem escolhida | Não |
 
 ## Modelo de entrada
 
@@ -1388,5 +1389,26 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/services/firestoreService.test.ts` e `npm run test:e2e -- -g "M8.corrigido"`.
 - **Impacto em dados de produção:** nenhum. Só leitura e tela.
 - **Riscos e pontos de atenção:** um listener que falha não se reabre sozinho; o aviso pede para recarregar a página. Depois do erro, os dados daquela coleção ficam parados até recarregar.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0034
+
+**2026-12-09 · F1-T03 · Hotfix A5: a origem escolhida não volta mais para a 1ª**
+
+- **Decisões e IDs:** F1-T03; bug A5; item SHELL-04.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0034)` na mensagem.
+- **Ambiente:** local e emulador. Nenhum acesso à produção nem à homologação. Chega à produção na R1 (F1-T11).
+- **O que foi feito:**
+  1. `src/App.jsx`, listener de origens: `if (list.length > 0 && !currentEventId) setCurrentEventId(list[0].id)` virou `if (list.length > 0) setCurrentEventId((atual) => atual || list[0].id)`. A condição usava o `currentEventId` capturado quando o efeito rodou (dependências `[user]`): numa sessão que começava sem origem salva, ele ficava `''` para sempre, e todo snapshot de `Eventos` (renomear, vincular depósito, outro tablet) devolvia a seleção para a 1ª. A atualização funcional lê o valor atual. Sem origem escolhida, a 1ª em A-Z continua sendo selecionada.
+  2. `tests/e2e/shell.spec.ts`: o teste `[BUG A5]` virou `[A5 corrigido] numa sessão que começou sem origem salva, mudanças nas origens mantêm a escolhida`. Depois de escolher a Beta, outro aparelho a renomeia; o teste espera o nome novo aparecer na lista e confere que a Beta continua escolhida, também no `localStorage`.
+- **Fora do escopo:** validar a origem salva no aparelho quando ela é excluída (M15) fica para a F4-T01, como no plano §2.2. O teste "origens: criar seleciona a nova" (`regras.spec.ts`) continua com a origem salva antes do login; o comentário dele cita o A5 como motivo, que agora é histórico, e o caso não foi alterado (AGENTS.md §9).
+- **Prova de que o teste pega o bug:** antes da correção, `npm run test:e2e -- -g "A5.corrigido"` falhou (esperado `ev-beta`, recebido `ev-alpha`); depois, passou.
+- **Linhas de base:** lint 103 → 102 avisos: some o `react-hooks(exhaustive-deps)` do `App.jsx`, porque o efeito não lê mais o `currentEventId` (`npm run lint:base -- --atualizar`).
+- **Execuções:** `npm run test:e2e -- tests/e2e/shell.spec.ts`: 8 passaram; `npm run test:e2e`: 34 passaram (1,5 min); `npm run verify` no pre-commit.
+- **Arquivos:** alterados `src/App.jsx`, `tests/e2e/shell.spec.ts`, `scripts/qualidade/linha-de-base-lint.json`, `01-diagnostico.md` (SHELL-04), `04-matriz-verificacao.md`, `MAPA.md` (linha 92-123 do `App.jsx`), `02-plano.md` (F1-T03 concluída) e este registro.
+- **Como verificar:** `npm run test:e2e -- -g "A5.corrigido"`.
+- **Impacto em dados de produção:** nenhum agora. Depois da R1, as vendas deixam de cair em outra origem (e em outro depósito e regra de preço) quando alguém mexe nas origens durante a sessão.
+- **Riscos e pontos de atenção:** nenhum novo. Se a origem escolhida for excluída, o comportamento de hoje continua (M15, F4-T01).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.

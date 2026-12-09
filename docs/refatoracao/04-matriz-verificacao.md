@@ -17,7 +17,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 
 | Bug ou decisão | Teste | Tarefa que inverte |
 |---|---|---|
-| A5 (origem volta para a 1ª) | `shell.spec.ts` › [BUG A5] … | F1-T03 |
+| A5 (origem volta para a 1ª) | `shell.spec.ts` › [A5 corrigido] … | F1-T03: invertido (R-0034) |
 | A7 (seed automático de promoções) | `regras.spec.ts` › [A7 corrigido] … | F1-T02: invertido (R-0031) |
 | A8 (Enter salva a venda na edição) | `vendas.spec.ts` › [BUG A8] … | F1-T04 |
 | M1 (cancelamento estorna em dobro) | `vendas.spec.ts` › [BUG M1] … | F1-T06 |
@@ -56,7 +56,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-01 | Enquanto o onAuthStateChanged não responde, aparece a tela "Carregando Crodiloja..."… | UAT-01 (passo a aprovar) |
 | SHELL-02 | Sem usuário, renderiza o LoginScreen (recebe theme e toggleTheme). | E2E: `abre-no-emulador.spec.ts` › sem usuário, o app abre na tela de login conectado ao emulador |
 | SHELL-03 | Após o login, abre os 9 listeners. Eles são cancelados no logout ou na troca de usuário. | UAT-12 (passo a aprovar) |
-| SHELL-04 | Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z). [BUG A5] | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho<br>`shell.spec.ts` › [BUG A5] numa sessão que começou sem origem salva, qualquer mudança nas origens volta para a 1ª |
+| SHELL-04 | Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z); mudanças nas origens mantêm a escolhida (F1-T03)… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho<br>`shell.spec.ts` › [A5 corrigido] numa sessão que começou sem origem salva, mudanças nas origens mantêm a escolhida |
 | SHELL-05 | O currentEventId fica salvo em localStorage.crodiloja_event_id (só quando tem valor).… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho |
 | SHELL-06 | Padrão light, salvo em localStorage.crodiloja_theme. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-07 | Aplicado em <html data-theme> por um script anti-flash no index.html e também pelo App. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |

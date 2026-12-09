@@ -57,16 +57,19 @@ test('origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho @SHELL
   await expect(seletorDeOrigem(page)).toHaveValue(D.origemBeta.id);
 });
 
-test('[BUG A5] numa sessão que começou sem origem salva, qualquer mudança nas origens volta para a 1ª @SHELL-04', async ({
+// F1-T03 (A5): invertido. Antes, qualquer mudança nas origens voltava a seleção para a 1ª.
+test('[A5 corrigido] numa sessão que começou sem origem salva, mudanças nas origens mantêm a escolhida @SHELL-04', async ({
   page,
   banco,
 }) => {
   await entrar(page);
   await seletorDeOrigem(page).selectOption(D.origemBeta.id);
   await expect(seletorDeOrigem(page)).toHaveValue(D.origemBeta.id);
-  // Outro aparelho renomeia a Beta.
+  // Outro aparelho renomeia a Beta. O nome novo na lista prova que a mudança chegou.
   await banco.alterar(`Eventos/${D.origemBeta.id}`, { nome: tipar('Beta Loja Centro') });
-  await expect(seletorDeOrigem(page)).toHaveValue(D.origemAlpha.id);
+  await expect(seletorDeOrigem(page).locator('option', { hasText: 'Beta Loja Centro' })).toHaveCount(1);
+  await expect(seletorDeOrigem(page)).toHaveValue(D.origemBeta.id);
+  expect(await page.evaluate(() => localStorage.getItem('crodiloja_event_id'))).toBe(D.origemBeta.id);
 });
 
 test('logout pede confirmação @SHELL-19 @COMUM-01 @COMUM-02', async ({ page }) => {
