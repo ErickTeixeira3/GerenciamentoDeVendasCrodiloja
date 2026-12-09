@@ -1377,7 +1377,9 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - hosting próprio;
     - destino `hml` no `ops:restaurar`, com um ensaio de restauração. É o primeiro teste do caminho de escrita na nuvem (R-0017).
   - Aceite: o app de homologação abre nos tablets.
-  - Status: planejada.
+  - Status: em andamento (R-0025).
+    - Feito: projeto `crodiloja-hml` (Spark, sem faturamento), Firestore em `southamerica-east1`, app web, `.env.hml`, regras e índices iguais aos da produção, hosting em https://crodiloja-hml.web.app, os 357 documentos da semente (`ops:restaurar --semente … --destino hml`) e o ensaio de restauração na nuvem.
+    - Falta, com você: inicializar o Auth no console (Authentication → Vamos começar → E-mail/senha). A única API de inicialização exige faturamento (Identity Platform). Depois, a IA roda `hml:configurar` (cadastro desligado) e `hml:contas`, e você abre o app nos tablets.
 - **F0-T09 · Ferramentas de qualidade.** Resp.: IA.
   - Fazer:
     - instalar TypeScript (`allowJs` na transição), Vitest, Testing Library, fast-check, Playwright, rules-unit-testing, Prettier, dependency-cruiser, knip, size-limit, gitleaks e lefthook;

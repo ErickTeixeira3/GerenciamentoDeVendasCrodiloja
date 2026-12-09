@@ -1,5 +1,5 @@
 # Configuração do gitleaks (F0-T09): `npm run check:segredos`.
-# Usa as regras padrão e libera só a chave da API web do Firebase deste projeto, que é pública por natureza:
+# Usa as regras padrão e libera só as chaves da API web do Firebase da produção e da homologação, que é pública por natureza:
 # vai dentro do app publicado e só dá acesso ao que as regras do Firestore e do Auth permitem.
 # Qualquer outra chave continua sendo apontada.
 title = "crodiloja"
@@ -8,6 +8,6 @@ title = "crodiloja"
 useDefault = true
 
 [[allowlists]]
-description = "Chave da API web do Firebase (pública; vai no app publicado e está no .env.production)"
+description = "Chaves da API web do Firebase da produção e da homologação (públicas; vão no app publicado e estão no .env.production e no .env.hml)"
 regexTarget = "match"
-regexes = ['''AIzaSyAALbCsbUxIz_rvCLhnoglt-65q_9bmJpc''']
+regexes = ['''AIzaSyAALbCsbUxIz_rvCLhnoglt-65q_9bmJpc''', '''AIzaSyBAalJMKreDRhrYhbOlklfRWkfdhthWtIg''']

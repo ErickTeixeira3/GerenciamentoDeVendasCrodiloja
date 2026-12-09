@@ -48,6 +48,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0022](#r-0022) | 2026-12-09 | F0-T10 | CI no GitHub Actions (`verify`, `check:registro` e `test:rules`) e o `check:registro` (DoD-21) | Não |
 | [R-0023](#r-0023) | 2026-12-09 | F0-T10 | Primeira execução do CI falhou no `npm ci`; os passos passam a publicar o fim da saída como anotação | Não |
 | [R-0024](#r-0024) | 2026-12-09 | F0-T10 | CI: o `npm ci` do GitHub recusava o lockfile; o CI passa a usar o npm 11.6.1, o mesmo que o gerou | Não |
+| [R-0025](#r-0025) | 2026-12-09 | F0-T08 | Homologação `crodiloja-hml` criada (Spark), com regras, índices, hosting e a semente; `ops:restaurar` ganha origem `--semente` e destino `hml`; falta inicializar o Auth no console | Sim (só o `crodiloja-hml`; produção intocada) |
 
 ## Modelo de entrada
 
@@ -1175,3 +1176,33 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** se o npm desta máquina for atualizado, o lockfile novo precisa da mesma versão no CI. A versão fica no workflow e é trocada junto com qualquer atualização do npm, numa entrada própria.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** conferir a execução no GitHub.
+
+## R-0025
+
+**2026-12-09 · F0-T08 · Homologação `crodiloja-hml`**
+
+- **Decisões e IDs:** F0-T08; D-39 (homologação no Spark, sem custo); D-40; AGENTS §5 e §9.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0025)` na mensagem.
+- **Ambiente:** homologação (`crodiloja-hml`), emulador e local. **Nenhuma escrita na produção**; da produção só se leu a configuração já conhecida (regras e índices versionados no repositório).
+- **O que foi feito na nuvem (só no `crodiloja-hml`):**
+  1. `firebase projects:create crodiloja-hml`, sem conta de faturamento (Spark).
+  2. APIs `firestore` e `identitytoolkit` habilitadas; banco `(default)` criado em `southamerica-east1`, a mesma região da produção.
+  3. `firebase apps:create web`: app `1:715456848859:web:1258ff868e6189fc1dfdfe`, cuja configuração pública foi para o `.env.hml`.
+  4. `vite build --mode hml` e `firebase deploy --only firestore:rules,firestore:indexes,hosting --project crodiloja-hml`: as regras de contenção e os índices iguais aos da produção (R-0006, R-0021) e o app em https://crodiloja-hml.web.app. O bundle publicado cita o `crodiloja-hml`; o `crodiloja-599eb` aparece só na constante da trava contra a produção.
+  5. Semente de teste carregada: `npm run ops:restaurar -- --semente <seed\teste> --destino hml` (simulação), depois `--confirmar 77489525`: 357 documentos (182 produtos, 118 vendas…) num lote atômico, em 8,7 s; conferência 357/357 iguais.
+  6. Ensaio de restauração na nuvem: sobrescrita com a pré-condição `updateTime` funcionou; um código de confirmação vencido foi recusado; a volta (`--confirmar 06823700`) restaurou o conteúdo e a simulação final deu 357 iguais.
+  7. Auth: `identityPlatform:initializeAuth` respondeu `BILLING_NOT_ENABLED`, porque essa API é do Identity Platform. Nenhum custo foi gerado e nada foi habilitado. O Auth precisa ser inicializado pelo console (Authentication → Vamos começar → E-mail/senha), que não exige faturamento.
+- **O que foi feito no código:**
+  1. `scripts/ops/lib/homologacao.mjs` (novo): `PROJETO_HML`, lista fechada de URLs que podem ser chamadas no `crodiloja-hml` (APIs, banco, configuração do Auth e contas); recusa qualquer URL com `crodiloja-599eb`; `abrirSessaoNaHomologacao`. Testes em `homologacao.test.ts`.
+  2. `scripts/ops/hml.mjs` (novo): `npm run hml:configurar` (APIs, banco, Auth com e-mail/senha e cadastro público desligado, como na produção) e `npm run hml:contas [-- --semente]` (cria ou atualiza as contas da semente com a senha de `CRODILOJA_HML_SENHA`, que nunca é impressa nem gravada, e desabilita a conta desabilitada).
+  3. `scripts/ops/lib/escrita.mjs`: `abrirSessaoDeEscrita(raiz, projeto)` substitui `abrirSessaoDeEscritaNaProducao` e só aceita a produção e a homologação.
+  4. `scripts/ops/lib/destinos.mjs`: `abrirDestinoNaHomologacao` (tipo `hml`), ao lado de `abrirDestinoNaProducao`.
+  5. `scripts/ops/lib/documentos.mjs`: `referenciasNoProjeto` (antes em `seed/lib/carga.mjs`) reescreve as referências para o projeto de destino; `carga.mjs` e `semente.mjs` passam a importá-la daqui.
+  6. `scripts/ops/restaurar.mjs`: origem `--semente` (exclusiva com `--backup`), destino `--destino emulador|hml|producao`, recusa da semente na produção; testes atualizados.
+  7. `.env.hml`, `.firebaserc` (alias `hml`), `.gitleaks.toml` (chave pública do app web de homologação na lista de permitidos), `package.json` (`hml:configurar`, `hml:contas`).
+- **Arquivos:** novos `scripts/ops/hml.mjs`, `scripts/ops/lib/homologacao.mjs` e `homologacao.test.ts`; alterados os listados acima, `AGENTS.md` (§5), `02-plano.md` (F0-T08), `MAPA.md` e este registro.
+- **Como verificar:** `npm run verify`; `npm run ops:restaurar -- --semente <seed\teste> --destino hml` simula e mostra 357 iguais; https://crodiloja-hml.web.app abre a tela de login.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** a homologação tem dados anonimizados da semente, não reais. As contas só existirão depois da inicialização do Auth no console; até lá, o login falha.
+- **Como reverter:** `git revert` do commit. Na nuvem, o projeto `crodiloja-hml` pode ser abandonado sem efeito na produção.
+- **Pendências geradas:** inicializar o Auth no console (usuário); depois, `npm run hml:configurar` e `hml:contas` (IA) e o aceite nos tablets (usuário). A F0-T08 fica em andamento até lá.

@@ -1,6 +1,12 @@
 // Lista fechada de escrita (F0-T03, R-0017): só o commit dos documentos de um plano simulado, com pré-condição.
 import { describe, expect, it } from 'vitest';
-import { exigirEscritaDeRestauracao, LIMITE_DO_LOTE, raizDaApi } from './escrita.mjs';
+import {
+  abrirSessaoDeEscrita,
+  exigirEscritaDeRestauracao,
+  LIMITE_DO_LOTE,
+  PROJETOS_COM_ESCRITA,
+  raizDaApi,
+} from './escrita.mjs';
 
 const P = 'crodiloja-599eb';
 const R = raizDaApi(P);
@@ -100,5 +106,14 @@ describe('exigirEscritaDeRestauracao', () => {
     ],
   ])('recusa %s', (_, writes, motivo) => {
     exigirRecusa(() => exigirEscritaDeRestauracao(chamada(writes)), motivo);
+  });
+});
+
+describe('abrirSessaoDeEscrita (F0-T08)', () => {
+  it('só grava na produção ou na homologação', async () => {
+    expect([...PROJETOS_COM_ESCRITA].sort()).toEqual(['crodiloja-599eb', 'crodiloja-hml']);
+    await expect(abrirSessaoDeEscrita('.', 'outro-projeto')).rejects.toThrow(
+      'o projeto outro-projeto não é a produção nem a homologação',
+    );
   });
 });

@@ -97,22 +97,5 @@ export function montarSemente({ contas, colecoes }) {
   return { contas: contasDaSemente, documentos, contagens };
 }
 
-/**
- * Troca o projeto das referências (`referenceValue`) pelo projeto de destino. A produção grava
- * referências a `projects/crodiloja-599eb/…`, que outro projeto do Firestore recusa.
- * @returns {any}
- */
-export function referenciasNoProjeto(/** @type {any} */ v, /** @type {string} */ projeto) {
-  if (Array.isArray(v)) return v.map((x) => referenciasNoProjeto(x, projeto));
-  if (v && typeof v === 'object') {
-    return Object.fromEntries(
-      Object.entries(v).map(([k, x]) => [
-        k,
-        k === 'referenceValue' && typeof x === 'string'
-          ? x.replace(/^projects\/[^/]+\//, `projects/${projeto}/`)
-          : referenciasNoProjeto(x, projeto),
-      ]),
-    );
-  }
-  return v;
-}
+// A troca do projeto das referências fica com os documentos, porque a restauração também a usa.
+export { referenciasNoProjeto } from '../../ops/lib/documentos.mjs';

@@ -1,10 +1,11 @@
-// Destinos da restauração (F0-T03): o emulador local ou a produção.
+// Destinos da restauração (F0-T03 e F0-T08): o emulador local, a homologação ou a produção.
 //
 // Os dois oferecem `ler(metodo, url, corpo)` e `gravar(escritas, permitidos)`. No emulador, toda
 // chamada fica presa ao host local e ao projeto `demo-…` da instância. Na produção, a leitura passa
 // pela lista fechada de `leitura.mjs` e a escrita pela de `escrita.mjs`.
 import { configuracaoDoEmulador } from '../../emu/portas.mjs';
-import { abrirSessaoDeEscritaNaProducao, exigirEscritaDeRestauracao, raizDaApi } from './escrita.mjs';
+import { abrirSessaoDeEscrita, exigirEscritaDeRestauracao, raizDaApi } from './escrita.mjs';
+import { PROJETO_HML } from './homologacao.mjs';
 import { abrirSessaoDeLeitura, PROJETO_PRODUCAO } from './leitura.mjs';
 
 const HOSTS_LOCAIS = new Set(['127.0.0.1', 'localhost', '::1']);
@@ -59,19 +60,29 @@ export async function abrirDestinoNoEmulador(env = process.env) {
   };
 }
 
-/** Produção: leitura com a lista fechada e escrita só pelo commit do plano confirmado. */
-export async function abrirDestinoNaProducao(raizDoRepositorio) {
-  const leitura = await abrirSessaoDeLeitura(raizDoRepositorio, PROJETO_PRODUCAO);
+/** Projeto na nuvem (produção ou homologação): leitura com a lista fechada e escrita só pelo commit do plano. */
+async function abrirDestinoNaNuvem(raizDoRepositorio, projeto, tipo, rotulo) {
+  const leitura = await abrirSessaoDeLeitura(raizDoRepositorio, projeto);
   let escrita = null;
   return {
-    tipo: 'producao',
-    projeto: PROJETO_PRODUCAO,
-    raiz: raizDaApi(PROJETO_PRODUCAO),
-    descricao: `PRODUÇÃO ${PROJETO_PRODUCAO} (conta ${leitura.conta})`,
+    tipo,
+    projeto,
+    raiz: raizDaApi(projeto),
+    descricao: `${rotulo} ${projeto} (conta ${leitura.conta})`,
     ler: leitura.ler,
     async gravar(writes, permitidos) {
-      escrita ??= await abrirSessaoDeEscritaNaProducao(raizDoRepositorio);
+      escrita ??= await abrirSessaoDeEscrita(raizDoRepositorio, projeto);
       return escrita.gravar(writes, permitidos);
     },
   };
+}
+
+/** Produção. */
+export function abrirDestinoNaProducao(raizDoRepositorio) {
+  return abrirDestinoNaNuvem(raizDoRepositorio, PROJETO_PRODUCAO, 'producao', 'PRODUÇÃO');
+}
+
+/** Homologação (F0-T08): o mesmo caminho de escrita da produção, num projeto sem dados reais. */
+export function abrirDestinoNaHomologacao(raizDoRepositorio) {
+  return abrirDestinoNaNuvem(raizDoRepositorio, PROJETO_HML, 'hml', 'homologação');
 }

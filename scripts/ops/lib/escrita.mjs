@@ -5,7 +5,11 @@
 // sobrescrever) e com o nome de um documento do plano. Excluir, transformar campos ou gravar
 // fora do plano é recusado antes de sair da máquina. Na produção, o token fica só em memória.
 import { abrirChamadas } from './credencial.mjs';
+import { PROJETO_HML } from './homologacao.mjs';
 import { PROJETO_PRODUCAO } from './leitura.mjs';
+
+/** Projetos na nuvem em que a restauração pode gravar. */
+export const PROJETOS_COM_ESCRITA = new Set([PROJETO_PRODUCAO, PROJETO_HML]);
 
 export const LIMITE_DO_LOTE = 500;
 
@@ -46,9 +50,10 @@ export function exigirEscritaDeRestauracao({ metodo, url, corpo, projeto, raiz, 
   }
 }
 
-/** Sessão de escrita na produção, com a conta do firebase-tools desta pasta. */
-export async function abrirSessaoDeEscritaNaProducao(raizDoProjeto) {
-  const projeto = PROJETO_PRODUCAO;
+/** Sessão de escrita na produção ou na homologação, com a conta do firebase-tools desta pasta. */
+export async function abrirSessaoDeEscrita(raizDoProjeto, projeto) {
+  if (!PROJETOS_COM_ESCRITA.has(projeto))
+    throw new Error(`Escrita recusada: o projeto ${projeto} não é a produção nem a homologação.`);
   const raiz = raizDaApi(projeto);
   const { conta, chamar } = await abrirChamadas(raizDoProjeto, projeto);
   /** Grava um lote do plano. Se a API pedir o projeto de cota (400 ou 403), nada foi gravado e tenta de novo com ele. */

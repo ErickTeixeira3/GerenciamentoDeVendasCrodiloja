@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "crodiloja-599eb"
+    "default": "crodiloja-599eb",
+    "hml": "crodiloja-hml"
   }
 }

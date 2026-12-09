@@ -4,7 +4,7 @@
 // emulador ("owner"), que ignora as regras. A limpeza usa os endpoints do próprio emulador, que não
 // existem na nuvem.
 import { configuracaoDoEmulador } from '../../emu/portas.mjs';
-import { referenciasNoProjeto } from './semente.mjs';
+import { referenciasNoProjeto } from '../../ops/lib/documentos.mjs';
 
 /** Senha das contas no emulador. Só vale nesta máquina; a homologação usa outra, que não é gravada. */
 export const SENHA_DO_EMULADOR = 'emulador-crodiloja';

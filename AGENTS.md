@@ -135,7 +135,7 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 |---|---|---|
 | Produção (E0) | `crodiloja-599eb` | Somente leitura, salvo confirmação (§6) |
 | Emulador (E1) | local (`demo-…`) | Todo o trabalho e todos os testes. Com vários agentes, cada um usa o próprio projeto e as próprias portas (§9) |
-| Homologação (E2) | `crodiloja-hml` (a criar na F0-T08, no Spark e sem custo: D-39) | Testes nos tablets |
+| Homologação (E2) | `crodiloja-hml` (criado na F0-T08, R-0025, no Spark e sem custo: D-39), em https://crodiloja-hml.web.app | Testes nos tablets. Só o coordenador acessa (§9) |
 
 **Comandos**
 
@@ -150,7 +150,8 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 | `npm run check:registro` (DoD-21): REGISTRO em sequência, índice completo e todo commit desde o `e08771e` citando uma entrada existente. Roda no CI | Já (F0-T10, R-0022). O CI (`.github/workflows/verify.yml`) roda o `verify`, o `check:registro` e o `test:rules` a cada push na `refactor/arquitetura`, sem deploy e sem segredos |
 | `npm run check:segredos` (gitleaks; com `-- --historico`, varre todos os commits) e `npm run knip` (só relatório até a F10-T03) | Já (F0-T09, R-0018). Não rodam no `verify`: o gitleaks entra no pre-commit e no CI na F8-T06 |
 | `npm run backup:prod` (somente leitura), `ops:contas` e `ops:comparar` | Já (F0-T03, R-0014) |
-| `npm run ops:restaurar` | Já (F0-T03, R-0017). Simula por padrão e só grava com `--confirmar <código>`. Na produção, exige `--backup-antes` e o protocolo do §6 |
+| `npm run hml:configurar` e `hml:contas` | Já (F0-T08, R-0025). Só tocam o `crodiloja-hml`, por uma lista fechada. O `hml:contas` cria as contas da semente com a senha de `CRODILOJA_HML_SENHA`, que nunca é gravada |
+| `npm run ops:restaurar` | Já (F0-T03, R-0017; R-0025: origem `--semente` e destino `hml`). Simula por padrão e só grava com `--confirmar <código>`. Na produção, exige `--backup-antes` e o protocolo do §6 |
 | `npm run deploy:hml`, `npm run deploy:prod` | A partir da F0-T11. Produção exige confirmação |
 
 **Credenciais**

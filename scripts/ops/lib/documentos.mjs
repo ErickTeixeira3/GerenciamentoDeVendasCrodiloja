@@ -46,3 +46,23 @@ export function idParaExibir(caminho) {
   const id = caminho.split('/').pop();
   return id.includes('@') ? `${id.slice(0, 3)}…` : id;
 }
+
+/**
+ * Troca o projeto das referências (`referenceValue`) pelo projeto de destino. A produção grava
+ * referências a `projects/crodiloja-599eb/…`, que outro projeto do Firestore recusa (R-0019, R-0025).
+ * @returns {any}
+ */
+export function referenciasNoProjeto(/** @type {any} */ v, /** @type {string} */ projeto) {
+  if (Array.isArray(v)) return v.map((x) => referenciasNoProjeto(x, projeto));
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(
+      Object.entries(v).map(([k, x]) => [
+        k,
+        k === 'referenceValue' && typeof x === 'string'
+          ? x.replace(/^projects\/[^/]+\//, `projects/${projeto}/`)
+          : referenciasNoProjeto(x, projeto),
+      ]),
+    );
+  }
+  return v;
+}

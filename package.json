@@ -35,7 +35,9 @@
     "backup:prod": "node scripts/ops/backup-prod.mjs",
     "ops:contas": "node scripts/ops/contas.mjs",
     "ops:comparar": "node scripts/ops/comparar-backups.mjs",
-    "ops:restaurar": "node scripts/ops/restaurar.mjs"
+    "ops:restaurar": "node scripts/ops/restaurar.mjs",
+    "hml:configurar": "node scripts/ops/hml.mjs configurar",
+    "hml:contas": "node scripts/ops/hml.mjs contas"
   },
   "dependencies": {
     "firebase": "^13.0.0",

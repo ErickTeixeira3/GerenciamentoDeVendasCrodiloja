@@ -82,7 +82,13 @@ describe('a rede bloqueada nos testes', () => {
 
 describe('restaurar: parâmetros', () => {
   it.each([
-    ['sem --backup', [], 'Informe --backup <pasta>.'],
+    ['sem origem', [], 'Informe a origem: --backup <pasta> ou --semente <pasta>, uma das duas.'],
+    ['com --backup e --semente', ['--backup', 'x', '--semente', 'y', '--tudo'], 'uma das duas.'],
+    [
+      'a semente na produção',
+      ['--semente', 'y', '--tudo', '--destino', 'producao'],
+      'A semente nunca vai para a produção.',
+    ],
     [
       'sem --tudo nem --colecao',
       ['--backup', 'x'],
@@ -98,7 +104,7 @@ describe('restaurar: parâmetros', () => {
     [
       'destino desconhecido',
       ['--backup', 'x', '--tudo', '--destino', 'nuvem'],
-      '--destino aceita "emulador" ou "producao".',
+      '--destino aceita "emulador", "hml" ou "producao".',
     ],
   ])('recusa %s', (_, argumentos, mensagem) => {
     const r = restaurar(...argumentos);
