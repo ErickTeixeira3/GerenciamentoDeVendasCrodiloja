@@ -4,3 +4,4 @@ export * from '../../dominio/checkout/campoDeDesconto';
 export * from '../../dominio/checkout/checkoutV1';
 export * from '../../dominio/edicao/edicaoV1';
 export * from '../../dominio/filtroDeVendasV1';
+export * from '../../dominio/registrosDeVendas';

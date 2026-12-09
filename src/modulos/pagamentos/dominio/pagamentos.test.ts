@@ -10,6 +10,7 @@ import {
   textoDoAjusteV1,
 } from './configuracao';
 import { criarFormasV1, FORMAS_V1, type FormaDePagamento } from './formas';
+import { criarInicializadorDePagamentos, INICIALIZADOR_DE_PAGAMENTOS } from './inicializacao';
 
 const desligado = { ativo: false, tipo: 'pct', valor: 0 };
 
@@ -87,5 +88,19 @@ describe('cálculo', () => {
     expect(textoDoAjusteV1({ modo: 'percentual', bp: bp(1000) }, true)).toBe('-10%');
     expect(textoDoAjusteV1({ modo: 'valor', centavos: centavos(200) })).toBe('R$ 2');
     expect(textoDoAjusteV1({ modo: 'valor', centavos: centavos(250) }, true)).toBe('-R$2.5');
+  });
+});
+
+describe('inicializador de pagamentos (D-73)', () => {
+  it('loja nova: todas as formas registradas, sem taxa nem desconto', () => {
+    expect(INICIALIZADOR_DE_PAGAMENTOS).toMatchObject({ modulo: 'pagamentos', escopo: 'loja' });
+    const [doc] = INICIALIZADOR_DE_PAGAMENTOS.criar({ empresaId: 'e1', lojaId: 'l1' });
+    expect(doc).toMatchObject({ colecao: 'Configuracoes', id: 'formasPagamento' });
+    expect(Object.keys(doc?.dados ?? {})).toEqual(['pix', 'dinheiro', 'debito', 'credito']);
+    expect(doc?.dados['pix']).toEqual({ taxa: desligado, desconto: desligado });
+    const comFiado = criarFormasV1().registrar('fiado', FORMAS_V1.exigir('pix'));
+    expect(Object.keys(criarInicializadorDePagamentos(comFiado).criar({ empresaId: 'e1' })[0]?.dados ?? {})).toContain(
+      'fiado',
+    );
   });
 });

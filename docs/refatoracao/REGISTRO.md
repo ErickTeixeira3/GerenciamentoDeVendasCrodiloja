@@ -73,6 +73,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0047](#r-0047) | 2026-12-09 | F2-T11 | Permissões por ação em `plataforma/acesso`: grupos com escopo, 31 ações da matriz do §5.5, papéis como predefinições de grupos e `pode` | Não |
 | [R-0048](#r-0048) | 2026-12-09 | F2-T12 | Recursos e limites do plano em `plataforma/assinatura`: `temRecurso`, `verificarLimite` e o plano interno sem limites | Não |
 | [R-0049](#r-0049) | 2026-12-09 | F2-T13 | `Quantidade`, registro de tipos de produto e `estoqueAplicado` com política de saída de lote plugável (só os encaixes) | Não |
+| [R-0050](#r-0050) | 2026-12-09 | F2-T14 | Registros de extensão restantes: `ModuloDef`, slots, inicializadores, alertas, tipos de movimento, status, canais e motores, com teste de contrato | Não |
 
 ## Modelo de entrada
 
@@ -1737,3 +1738,27 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0050
+
+**2026-12-09 · F2-T14 · Registros de extensão restantes, `ModuloDef`, slots, inicializadores e alertas**
+
+- **Decisões e IDs:** F2-T14; D-62, D-63 (pontos de extensão por registro), D-72 (`ModuloDef` em duas partes), D-73 (extensão na direção das dependências; slots; inicializadores; motores congelados); E-06, E-07, E-08, E-10, E-13 e E-27 preparadas; plano §4.8.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0050)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/plataforma/registros/modulo.ts`: `ModuloDef` (`id`, `dependeDe`, `requerRecurso`), `conferirModulos` (id vazio ou repetido, dependência inexistente e ciclo) e `ordenarModulos` (dependências antes, para montar os registros).
+  2. `src/plataforma/registros/slots.ts`: `criarPontosDeSlot<C>(nome, slots)`: o dono declara os slots; contribuições com `ordem` e `requerRecurso`; slot não declarado, id repetido e contribuição depois de congelar são erro. Sem React: o tipo do componente vem de quem usa. Nenhuma contribuição hoje.
+  3. `src/plataforma/registros/inicializadores.ts`: `Inicializador` (módulo, escopo `empresa` ou `loja`, `criar(contexto) → DocumentoInicial[]`), `criarInicializadores` e `documentosIniciais`.
+  4. `src/plataforma/alertas/alertas.ts`: `FonteDeAlerta` (`avaliar(contexto)`, com `requerRecurso`), `criarFontesDeAlerta` e `avaliarAlertas` (só as fontes ligadas na configuração e com o recurso). Nenhuma fonte hoje.
+  5. `src/modulos/estoque/dominio/registrosDoEstoque.ts`: registro `estoque.tiposDeMovimento` (`AJUSTE`, `DEFINICAO`, `REPOSICAO`, `TRANSFERENCIA`, `INVENTARIO`, `MIGRACAO`, cada um com sinal, `exigeMotivo` e a ação de `plataforma/acesso` que o permite), `quantidadeValidaParaMovimento` e `INICIALIZADOR_DO_ESTOQUE` (empresa nova: "Depósito Principal", com a descrição de hoje, padrão, e `Configuracoes/estoque.depositoPadraoId`).
+  6. `src/modulos/vendas/dominio/registrosDeVendas.ts`: registros `vendas.status` (`ativa` → `cancelada`; `cancelada` final e sem consumir estoque; `podeTransitar`), `vendas.canais` (`pdv`) e `vendas.motores` (`checkout@1`; `motorDaVenda` usa o `checkout@1` quando a venda não tem `versaoMotor`).
+  7. `src/modulos/pagamentos/dominio/inicializacao.ts`: `INICIALIZADOR_DE_PAGAMENTOS` (loja nova: todas as formas registradas, sem taxa nem desconto; mesmo efeito do padrão que o app usa hoje quando a configuração não existe).
+  8. Testes: `extensoes.test.ts` (6), `registrosDeVendas.test.ts` (3), `registrosDoEstoque.test.ts` (3) e mais 1 em `pagamentos.test.ts`, cada registro com teste de contrato e uma entrada nova registrada só no teste (orçamento, perda, forma "fiado", fontes de validade e estoque mínimo).
+- **Execuções:** `npx vitest run --coverage`: 392 testes passando (eram 379); cobertura do domínio 100% (654 branches). `npm run typecheck`, `lint:base`, `check:dependencias` e `check:tamanho` sem erro. `npm run verify` no pre-commit. Numa das execuções, o `scripts/deploy/deploy.test.ts > deploy:prod sem --confirmar aborta sem publicar` passou do tempo de novo (6,8 s, com a máquina carregada pela cobertura) e passou na execução seguinte; é o segundo caso (o primeiro está no R-0046).
+- **Arquivos:** novos `src/plataforma/registros/{modulo,slots,inicializadores,extensoes.test}.ts`, `src/plataforma/alertas/alertas.ts`, `src/modulos/estoque/dominio/{registrosDoEstoque,registrosDoEstoque.test}.ts`, `src/modulos/vendas/dominio/{registrosDeVendas,registrosDeVendas.test}.ts` e `src/modulos/pagamentos/dominio/inicializacao.ts`; alterados `src/modulos/pagamentos/dominio/pagamentos.test.ts`, as APIs públicas de estoque, vendas e pagamentos, `02-plano.md` (F2-T14 concluída), `MAPA.md` (2 linhas: DepositosModal 63-108 e firestoreService 1259-1292) e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/registros src/modulos/estoque/dominio/registrosDoEstoque.test.ts src/modulos/vendas/dominio/registrosDeVendas.test.ts src/modulos/pagamentos`.
+- **Impacto em dados de produção:** nenhum. A montagem dos registros na raiz de composição é da F4-T08, e os inicializadores só rodam quando houver criação de empresa e loja (F6).
+- **Riscos e pontos de atenção:** os ids dos tipos de movimento, dos status e dos canais passam a ser contrato com os dados v2; renomear depois exige migração.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** o teste `deploy:prod sem --confirmar` estoura o tempo padrão de 5 s por teste quando a máquina está carregada (o processo filho tem 30 s, mas o teste não). Sugestão de tarefa: dar ao teste um tempo maior (fora do escopo da F2).

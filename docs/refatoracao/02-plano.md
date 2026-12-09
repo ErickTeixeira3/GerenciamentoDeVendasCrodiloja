@@ -1525,7 +1525,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
   - `criarRegistro<T>()` e `ModuloDef`.
   - Registros de tipos de promoção, formas de pagamento, tipos de produto, políticas de lote, tipos de movimento, status da venda, canais, motores (só o `checkout@1`), fontes de alerta, slots de interface e inicializadores de empresa e loja (D-73), com as entradas de hoje e teste de contrato.
   - As estratégias atuais passam a ser entradas dos registros sem mudar nenhum resultado (golden master da F2-T09).
-  - Status: em andamento. A base (`criarRegistro`, `entradasDisponiveis` e o kit `conferirContrato`, em `plataforma/registros/registro.ts`) entrou no R-0041.
+  - Status: concluída (R-0041 e R-0050). A base (`criarRegistro`, `entradasDisponiveis` e o kit `conferirContrato`, em `plataforma/registros/registro.ts`) entrou no R-0041. No R-0050: `ModuloDef` com `conferirModulos` e `ordenarModulos`, slots de interface (`criarPontosDeSlot`, sem contribuição hoje), inicializadores de empresa e loja (`documentosIniciais`; entradas: depósito principal e configuração de estoque, formas de pagamento), fontes de alerta (`plataforma/alertas`, nenhuma hoje), tipos de movimento (`estoque.tiposDeMovimento`), status da venda (`ativa` → `cancelada`), canais (`pdv`) e motores (`checkout@1`, com `motorDaVenda`). Os registros de promoções (R-0042), formas de pagamento (R-0043), tipos de produto e políticas de lote (R-0049) e elos de preço (R-0041) já existiam. A montagem na raiz de composição (`app/modulos.ts`) é da F4-T08.
 
 Status das tarefas da F2 sem linha de status: planejada.
 
