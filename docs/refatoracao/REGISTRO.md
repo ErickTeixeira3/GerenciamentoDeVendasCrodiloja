@@ -47,6 +47,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0021](#r-0021) | 2026-12-09 | F0-T07 | `firestore.indexes.json` vazio, igual à produção, ligado no `firebase.json` | Leitura |
 | [R-0022](#r-0022) | 2026-12-09 | F0-T10 | CI no GitHub Actions (`verify`, `check:registro` e `test:rules`) e o `check:registro` (DoD-21) | Não |
 | [R-0023](#r-0023) | 2026-12-09 | F0-T10 | Primeira execução do CI falhou no `npm ci`; os passos passam a publicar o fim da saída como anotação | Não |
+| [R-0024](#r-0024) | 2026-12-09 | F0-T10 | CI: o `npm ci` do GitHub recusava o lockfile; o CI passa a usar o npm 11.6.1, o mesmo que o gerou | Não |
 
 ## Modelo de entrada
 
@@ -1156,3 +1157,21 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** corrigir a causa do `npm ci` no CI, na entrada seguinte.
+
+## R-0024
+
+**2026-12-09 · F0-T10 · npm do CI fixado na versão do lockfile**
+
+- **Decisões e IDs:** F0-T10; continua o R-0023.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0024)` na mensagem.
+- **Ambiente:** GitHub Actions e local. Nenhum acesso à produção.
+- **Causa encontrada:** na execução 48304764505 (commit `31c5c79`), a anotação do `ci-passo` mostrou o `npm ci` imprimindo a própria ajuda, que é a saída do erro de uso (`EUSAGE`) quando ele considera o `package.json` e o `package-lock.json` fora de sincronia. A ajuda já cita opções que o npm 11.6.1 desta máquina não tem (`--allow-scripts`), ou seja, o runner usa um npm mais novo, com uma conferência do lockfile mais rígida. Aqui, o mesmo lockfile passa no `npm ci`.
+- **O que foi feito:**
+  1. `.github/workflows/verify.yml`: antes do `npm ci`, os dois jobs instalam o npm 11.6.1, o mesmo que gerou o lockfile.
+  2. `scripts/qualidade/ci-passo.mjs`: a anotação passa a ter as 20 primeiras e as 30 últimas linhas da saída, porque o motivo de um erro do npm vem antes da ajuda.
+- **Arquivos:** alterados `.github/workflows/verify.yml`, `scripts/qualidade/ci-passo.mjs` e este registro.
+- **Como verificar:** a execução do workflow "verify" deste commit no GitHub. Localmente, `ci-passo` com um comando de 80 linhas que falha publica as linhas 0 a 19, "…" e as linhas 50 a 79.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** se o npm desta máquina for atualizado, o lockfile novo precisa da mesma versão no CI. A versão fica no workflow e é trocada junto com qualquer atualização do npm, numa entrada própria.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** conferir a execução no GitHub.

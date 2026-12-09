@@ -1,4 +1,4 @@
-// Passo do CI (F0-T10): roda o comando e, se falhar, publica o fim da saída como anotação de erro.
+// Passo do CI (F0-T10): roda o comando e, se falhar, publica o começo e o fim da saída como anotação de erro.
 // O log dos jobs do GitHub Actions exige login, mas as anotações do check-run são públicas.
 // Uso: node scripts/qualidade/ci-passo.mjs <comando> [argumentos…]   (só módulos do Node: roda antes do npm ci)
 import { spawn } from 'node:child_process';
@@ -12,18 +12,16 @@ const linhas = [];
 const guardar = (/** @type {Buffer} */ pedaco) => {
   process.stdout.write(pedaco);
   linhas.push(...pedaco.toString('utf8').split('\n'));
-  if (linhas.length > 400) linhas.splice(0, linhas.length - 400);
+  if (linhas.length > 4000) linhas.splice(20, linhas.length - 4000);
 };
 const filho = spawn(comando, argumentos, { shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
 filho.stdout.on('data', guardar);
 filho.stderr.on('data', guardar);
 filho.on('close', (codigo) => {
   if (codigo !== 0) {
-    const fim = linhas
-      .map((l) => l.trimEnd())
-      .filter(Boolean)
-      .slice(-40)
-      .join('\n');
+    const todas = linhas.map((l) => l.trimEnd()).filter(Boolean);
+    // O começo traz o motivo (por exemplo, o erro do npm antes da ajuda do comando) e o fim, o resumo.
+    const fim = (todas.length > 50 ? [...todas.slice(0, 20), '…', ...todas.slice(-30)] : todas).join('\n');
     const escapar = (/** @type {string} */ s) =>
       s.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
     console.log(

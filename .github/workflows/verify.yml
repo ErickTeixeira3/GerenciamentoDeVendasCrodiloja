@@ -34,6 +34,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # O mesmo npm que gerou o package-lock.json: versões mais novas recusam o lockfile no `npm ci` (R-0024).
+      - run: npm install -g npm@11.6.1
       - run: node scripts/qualidade/ci-passo.mjs npm ci
       - run: node scripts/qualidade/ci-passo.mjs npm run verify
       - run: node scripts/qualidade/ci-passo.mjs npm run check:registro
@@ -51,5 +53,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # O mesmo npm que gerou o package-lock.json: versões mais novas recusam o lockfile no `npm ci` (R-0024).
+      - run: npm install -g npm@11.6.1
       - run: node scripts/qualidade/ci-passo.mjs npm ci
       - run: node scripts/qualidade/ci-passo.mjs npm run test:rules
