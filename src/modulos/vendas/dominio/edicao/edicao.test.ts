@@ -4,6 +4,7 @@ import {
   editarPrecoV1,
   editarQuantidadeV1,
   itemDaEdicaoDeLegado,
+  itemGravadoDaEdicaoV1,
   itemNovoDaEdicaoV1,
   naturezaDaEdicaoV1,
   totaisDaEdicaoV1,
@@ -101,6 +102,27 @@ describe('edição de venda v1 (VENEDI-*)', () => {
       totalCentavos: 0,
       lucroEstimadoCentavos: -5000,
       liquidoCentavos: 0,
+    });
+  });
+
+  it('item da edição volta ao formato gravado, com o subtotal recalculado (F2-T10c)', () => {
+    const item = editarQuantidadeV1(
+      itemDaEdicaoDeLegado({ produtoId: 'p1', nome: 'Camiseta', quantidade: 1, precoUnitario: 0.1, precoCusto: 0.05 }),
+      3,
+    );
+    expect(itemGravadoDaEdicaoV1(item)).toEqual({
+      produtoId: 'p1',
+      nome: 'Camiseta',
+      quantidade: 3,
+      precoUnitario: 0.1,
+      precoOriginal: 0.1,
+      origemPreco: 'TABELA_PADRAO',
+      regraPrecoId: null,
+      regraPrecoNome: null,
+      precoCusto: 0.05,
+      subtotal: 0.3,
+      categoriaId: '',
+      colecaoId: '',
     });
   });
 

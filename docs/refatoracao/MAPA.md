@@ -220,11 +220,11 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 18-57 | Carga e normalização da venda (props copiadas em efeito; primeiro frame vazio) | `src/modulos/vendas/dominio/edicao/edicaoV1.ts` (`itemDaEdicaoDeLegado`) + `features/vendas/editar/useEditarVenda.ts` (reducer iniciado uma vez) | F2-T06, F2-T10, F5-T04 | em andamento (R-0044: a normalização dos itens no domínio) |
+| 18-57 | Carga e normalização da venda (props copiadas em efeito; primeiro frame vazio) | `src/modulos/vendas/dominio/edicao/edicaoV1.ts` (`itemDaEdicaoDeLegado`) + `features/vendas/editar/useEditarVenda.ts` (reducer iniciado uma vez) | F2-T06, F2-T10, F5-T04 | em andamento (R-0044: a normalização dos itens no domínio); R-0054: a edição usa o domínio (F2-T10c) |
 | 58-73 | Origens ordenadas e produtos disponíveis (inclui inativos, **M19**) | Seletores + busca sem acento + inativo sinalizado | F5-T04, F7-T04 | planejado |
-| 74-139 | Subtotal, total, custo, lucro e prévia de estoque | `src/modulos/vendas/dominio/edicao/edicaoV1.ts` (`totaisDaEdicaoV1`) + `src/modulos/estoque/dominio/movimentosV1.ts` (`diferencaDaEdicaoV1`, R-0045) | F2-T06, F2-T07, F2-T10, F7-T04 | em andamento (R-0044: subtotal, total, custo, lucro sem taxa e líquido no domínio; a prévia de estoque é da F2-T07) |
-| 140-206 | Handlers de itens (quantidade, preço, remover, adicionar com preço de tabela) | `src/modulos/vendas/dominio/edicao/edicaoV1.ts` (`editarQuantidadeV1`, `editarPrecoV1`, `itemNovoDaEdicaoV1`, com o M19) + reducer de `useEditarVenda` (item novo com preço da época, D-14) | F2-T06, F2-T10, F5-T04, F7-T04 | em andamento (R-0044: as regras de hoje no domínio) |
-| 207-284 | `handleSubmit` (copia a taxa antiga, **A9**) | Caso de uso `editarVenda` | F7-T04 | planejado |
+| 74-139 | Subtotal, total, custo, lucro e prévia de estoque | `src/modulos/vendas/dominio/edicao/edicaoV1.ts` (`totaisDaEdicaoV1`) + `src/modulos/estoque/dominio/movimentosV1.ts` (`diferencaDaEdicaoV1`, R-0045) | F2-T06, F2-T07, F2-T10, F7-T04 | em andamento (R-0044: subtotal, total, custo, lucro sem taxa e líquido no domínio; a prévia de estoque é da F2-T07); R-0054: a edição usa o domínio (F2-T10c) |
+| 140-206 | Handlers de itens (quantidade, preço, remover, adicionar com preço de tabela) | `src/modulos/vendas/dominio/edicao/edicaoV1.ts` (`editarQuantidadeV1`, `editarPrecoV1`, `itemNovoDaEdicaoV1`, com o M19) + reducer de `useEditarVenda` (item novo com preço da época, D-14) | F2-T06, F2-T10, F5-T04, F7-T04 | em andamento (R-0044: as regras de hoje no domínio); R-0054: a edição usa o domínio (F2-T10c) |
+| 207-284 | `handleSubmit` (copia a taxa antiga, **A9**) | Caso de uso `editarVenda` | F7-T04 | planejado; R-0054: totais, natureza do desconto e itens gravados pelo domínio (`totaisDaEdicaoV1`, `naturezaDaEdicaoV1`, `itemGravadoDaEdicaoV1`); a cópia da taxa (A9) continua |
 | 285-970 | Render (`<form onSubmit>`: Enter salva, **A8**) | `features/vendas/editar/EditarVendaModal.tsx` + subcomponentes | F1-T04, F5-T04 | em andamento (R-0035: o `<form>` só impede o envio, e o botão "Salvar Alterações" é `type="button"` com `onClick={handleSubmit}`, A8) |
 
 ---
@@ -312,7 +312,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 13-19 | `DEFAULT_METHODS` (a lista de formas aparece 4× no código) | `src/modulos/pagamentos/dominio/formas.ts` (registro `pagamentos.formas`, `FORMAS_V1`) | F2-T05, F2-T10 | em andamento (R-0043: registro pronto; as telas trocam na F2-T10); R-0052: os botões de forma do PDV vêm do registro |
+| 13-19 | `DEFAULT_METHODS` (a lista de formas aparece 4× no código) | `src/modulos/pagamentos/dominio/formas.ts` (registro `pagamentos.formas`, `FORMAS_V1`) | F2-T05, F2-T10 | em andamento (R-0043: registro pronto; as telas trocam na F2-T10); R-0052: os botões de forma do PDV vêm do registro; R-0054: a edição de venda também |
 | 20-76 | Estado + normalização em efeito (sobrescreve edições, **M12**) | `features/precos/pagamentos/usePagamentosForm.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F5-T06 | em andamento (R-0043: a normalização está em `src/modulos/pagamentos/dominio/configuracao.ts`, `normalizarFormasV1`; o formulário e a M12 ficam para a F5-T06) |
 | 77-157 | 6 handlers quase iguais | `shared/ui/AdjustmentField.tsx` ×8 | F5-T06 | planejado |
 | 158-170 | `handleSave` (documento inteiro com `merge`) | Caso de uso `salvarFormasPagamento` (`Versoes`) | F5-T06, F7-T03, M011 | planejado |

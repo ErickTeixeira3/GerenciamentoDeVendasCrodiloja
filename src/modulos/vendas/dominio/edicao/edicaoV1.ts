@@ -5,6 +5,7 @@ import {
   centavosDeReais,
   multiplicar,
   naoNegativo,
+  reaisDeCentavos,
   somar,
   subtrair,
   type Centavos,
@@ -126,6 +127,24 @@ export function totaisDaEdicaoV1(
     custoCentavos,
     lucroEstimadoCentavos: subtrair(totalCentavos, custoCentavos),
     liquidoCentavos: taxaOriginal.tinhaLiquido ? subtrair(totalCentavos, taxaOriginal.taxaCentavos) : totalCentavos,
+  };
+}
+
+/** Item da edição → item gravado (EditSaleModal:251-264): preços em reais e o subtotal recalculado. */
+export function itemGravadoDaEdicaoV1(item: ItemDaEdicao) {
+  return {
+    produtoId: item.produtoId,
+    nome: item.nome,
+    quantidade: item.quantidade,
+    precoUnitario: reaisDeCentavos(item.precoUnitarioCentavos),
+    precoOriginal: reaisDeCentavos(item.precoOriginalCentavos),
+    origemPreco: item.origemPreco,
+    regraPrecoId: item.regraPrecoId,
+    regraPrecoNome: item.regraPrecoNome,
+    precoCusto: reaisDeCentavos(item.precoCustoCentavos),
+    subtotal: reaisDeCentavos(multiplicar(item.precoUnitarioCentavos, item.quantidade)),
+    categoriaId: item.categoriaId,
+    colecaoId: item.colecaoId,
   };
 }
 

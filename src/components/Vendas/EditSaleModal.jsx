@@ -14,6 +14,24 @@ import {
 } from 'lucide-react';
 import { updateSale } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
+import { centavosDeReais, reaisDeCentavos } from '@plataforma/dominio/dinheiro';
+import { diferencaDaEdicaoV1 } from '@modulos/estoque/publico/dominio';
+import { FORMAS_V1 } from '@modulos/pagamentos/publico/dominio';
+import {
+  editarPrecoV1,
+  editarQuantidadeV1,
+  itemDaEdicaoDeLegado,
+  itemGravadoDaEdicaoV1,
+  itemNovoDaEdicaoV1,
+  naturezaDaEdicaoV1,
+  produtoDoCarrinhoDeLegado,
+  totaisDaEdicaoV1
+} from '@modulos/vendas/publico/dominio';
+
+// Os cálculos da edição vêm do domínio (edição v1, F2-T10c); a tela converte centavos em reais para mostrar.
+const reais = reaisDeCentavos;
+// Ícones das formas de pagamento: o registro `pagamentos.formas` não conhece a interface.
+const ICONES_DAS_FORMAS = { pix: QrCode, dinheiro: Banknote, debito: CreditCard, credito: CreditCard };
 
 export default function EditSaleModal({ isOpen, onClose, sale, events = [], products = [] }) {
   // Estado dos campos da venda
@@ -35,20 +53,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
       setFormaPagamento(sale.formaPagamento || 'pix');
       setObservacoes(sale.observacoes || '');
       setDesconto(Number(sale.desconto || 0));
-      setItens((sale.itens || []).map((it) => ({
-        produtoId: it.produtoId || '',
-        nome: it.nome || 'Produto',
-        quantidade: Number(it.quantidade || 1),
-        precoUnitario: Number(it.precoUnitario !== undefined ? it.precoUnitario : (it.subtotal && it.quantidade ? it.subtotal / it.quantidade : 0)),
-        precoOriginal: it.precoOriginal !== undefined ? Number(it.precoOriginal) : Number(it.precoUnitario || 0),
-        origemPreco: it.origemPreco || 'TABELA_PADRAO',
-        regraPrecoId: it.regraPrecoId || null,
-        regraPrecoNome: it.regraPrecoNome || null,
-        precoCusto: Number(it.precoCusto || 0),
-        categoriaId: it.categoriaId || '',
-        colecaoId: it.colecaoId || '',
-        subtotal: Number(it.subtotal || 0)
-      })));
+      setItens((sale.itens || []).map(itemDaEdicaoDeLegado));
       setIsAddingProduct(false);
       setProductSearch('');
     }
@@ -70,97 +75,31 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
       .slice(0, 15);
   }, [products, productSearch]);
 
-  // Cálculos financeiros
-  const subtotal = useMemo(() => {
-    return itens.reduce((acc, it) => acc + (Number(it.quantidade || 0) * Number(it.precoUnitario || 0)), 0);
-  }, [itens]);
+  // Cálculos financeiros: totais da edição v1, com a taxa original copiada (A9)
+  const descontoCentavos = centavosDeReais(Number(desconto || 0));
+  const totais = useMemo(() => totaisDaEdicaoV1(itens, descontoCentavos, {
+    taxaCentavos: centavosDeReais(Number(sale?.taxaPagamento) || 0),
+    tinhaLiquido: sale?.valorLiquido !== undefined
+  }), [itens, descontoCentavos, sale]);
+  const subtotal = reais(totais.subtotalCentavos);
+  const valorTotal = reais(totais.totalCentavos);
+  const lucroEstimado = reais(totais.lucroEstimadoCentavos);
 
-  const valorTotal = useMemo(() => {
-    return Math.max(0, subtotal - Number(desconto || 0));
-  }, [subtotal, desconto]);
-
-  const totalCost = useMemo(() => {
-    return itens.reduce((acc, it) => acc + ((Number(it.precoCusto || 0)) * (Number(it.quantidade || 0))), 0);
-  }, [itens]);
-
-  const lucroEstimado = useMemo(() => {
-    return valorTotal - totalCost;
-  }, [valorTotal, totalCost]);
-
-  // Cálculo das diferenças de estoque para exibir na tela (transparência total)
-  const stockDeltasPreview = useMemo(() => {
-    if (!sale) return [];
-    const origMap = new Map();
-    (sale.itens || []).forEach((it) => {
-      if (it.produtoId) {
-        origMap.set(it.produtoId, {
-          nome: it.nome,
-          qty: (origMap.get(it.produtoId)?.qty || 0) + Number(it.quantidade || 0)
-        });
-      }
-    });
-
-    const newMap = new Map();
-    itens.forEach((it) => {
-      if (it.produtoId) {
-        newMap.set(it.produtoId, {
-          nome: it.nome,
-          qty: (newMap.get(it.produtoId)?.qty || 0) + Number(it.quantidade || 0)
-        });
-      }
-    });
-
-    const allProductIds = new Set([...origMap.keys(), ...newMap.keys()]);
-    const deltas = [];
-
-    allProductIds.forEach((pId) => {
-      const origQty = origMap.get(pId)?.qty || 0;
-      const newQty = newMap.get(pId)?.qty || 0;
-      const nome = newMap.get(pId)?.nome || origMap.get(pId)?.nome || 'Produto';
-      const delta = origQty - newQty; // positivo = estorno, negativo = baixa
-
-      if (delta !== 0) {
-        deltas.push({
-          produtoId: pId,
-          nome,
-          origQty,
-          newQty,
-          delta
-        });
-      }
-    });
-
-    return deltas;
-  }, [sale, itens]);
+  // Diferenças de estoque para exibir na tela: a mesma conta da gravação (transparência total)
+  const stockDeltasPreview = useMemo(() => (sale ? diferencaDaEdicaoV1(sale.itens || [], itens) : []), [sale, itens]);
 
   // Se o modal não estiver aberto ou não houver venda, retorna null após todos os hooks
   if (!isOpen || !sale) return null;
 
-  // Atualiza quantidade de um item
+  // Atualiza quantidade de um item (mínimo 1)
   const handleUpdateQuantity = (index, newQty) => {
-    const qty = Math.max(1, Number(newQty) || 1);
-    setItens((prev) => {
-      const copy = [...prev];
-      const item = { ...copy[index] };
-      item.quantidade = qty;
-      item.subtotal = Math.round(qty * item.precoUnitario * 100) / 100;
-      copy[index] = item;
-      return copy;
-    });
+    setItens((prev) => prev.map((it, i) => (i === index ? editarQuantidadeV1(it, Number(newQty)) : it)));
   };
 
-  // Atualiza preço unitário de um item
+  // Atualiza preço unitário de um item (passa a ser preço manual)
   const handleUpdateUnitPrice = (index, newPrice) => {
-    const price = Math.max(0, Number(newPrice) || 0);
-    setItens((prev) => {
-      const copy = [...prev];
-      const item = { ...copy[index] };
-      item.precoUnitario = price;
-      item.origemPreco = 'EDICAO_MANUAL';
-      item.subtotal = Math.round(item.quantidade * price * 100) / 100;
-      copy[index] = item;
-      return copy;
-    });
+    const preco = centavosDeReais(Math.max(0, Number(newPrice) || 0));
+    setItens((prev) => prev.map((it, i) => (i === index ? editarPrecoV1(it, preco) : it)));
   };
 
   // Remove um item da venda
@@ -168,35 +107,14 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
     setItens((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Adiciona um produto do catálogo à venda
+  // Adiciona um produto do catálogo à venda: se já está, soma 1; senão entra pelo preço de tabela (M19)
   const handleAddProductToSale = (prod) => {
     setItens((prev) => {
       const existingIndex = prev.findIndex((it) => it.produtoId === prod.id);
       if (existingIndex >= 0) {
-        // Se já está na venda, apenas incrementa a quantidade
-        const copy = [...prev];
-        const item = { ...copy[existingIndex] };
-        item.quantidade += 1;
-        item.subtotal = Math.round(item.quantidade * item.precoUnitario * 100) / 100;
-        copy[existingIndex] = item;
-        return copy;
+        return prev.map((it, i) => (i === existingIndex ? editarQuantidadeV1(it, it.quantidade + 1) : it));
       }
-
-      // Adiciona novo item
-      const unitPrice = Number(prod.preco || 0);
-      return [
-        ...prev,
-        {
-          produtoId: prod.id,
-          nome: prod.nome,
-          quantidade: 1,
-          precoUnitario: unitPrice,
-          precoCusto: Number(prod.precoCusto || 0),
-          categoriaId: prod.categoriaId || '',
-          colecaoId: prod.colecaoId || '',
-          subtotal: unitPrice
-        }
-      ];
+      return [...prev, itemNovoDaEdicaoV1(produtoDoCarrinhoDeLegado(prod))];
     });
 
     setProductSearch('');
@@ -221,14 +139,14 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
       setIsSubmitting(true);
 
       const selectedEvent = events.find((ev) => ev.id === eventoId);
-      const novoDesconto = Math.round(Number(desconto || 0) * 100) / 100;
-      const descontoMudou = novoDesconto !== Math.round(Number(sale.desconto || 0) * 100) / 100;
+      const natureza = naturezaDaEdicaoV1(descontoCentavos, centavosDeReais(Number(sale.desconto || 0)));
+      const novoDesconto = reais(descontoCentavos);
 
-      const auditoriaDesconto = descontoMudou
+      const auditoriaDesconto = natureza
         ? {
             ...(sale.auditoriaDesconto || {}),
             valorTotalDesconto: novoDesconto,
-            natureza: novoDesconto > 0 ? 'MANUAL' : 'NENHUM',
+            natureza,
             foiEditadoManualmente: true,
             inputInformado: { tipo: 'val', valor: novoDesconto }
           }
@@ -242,26 +160,13 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
         formaPagamento: formaPagamento,
         taxaPagamento: sale.taxaPagamento || 0,
         taxaPagamentoConfig: sale.taxaPagamentoConfig || null,
-        valorLiquido: sale.valorLiquido !== undefined ? Math.round((valorTotal - (sale.taxaPagamento || 0)) * 100) / 100 : Math.round(valorTotal * 100) / 100,
+        valorLiquido: reais(totais.liquidoCentavos),
         observacoes: observacoes.trim(),
         desconto: novoDesconto,
         auditoriaDesconto,
-        subtotal: Math.round(subtotal * 100) / 100,
-        valorTotal: Math.round(valorTotal * 100) / 100,
-        itens: itens.map((it) => ({
-          produtoId: it.produtoId,
-          nome: it.nome,
-          quantidade: Number(it.quantidade),
-          precoUnitario: Math.round(Number(it.precoUnitario) * 100) / 100,
-          precoOriginal: it.precoOriginal !== undefined ? Math.round(Number(it.precoOriginal) * 100) / 100 : Math.round(Number(it.precoUnitario) * 100) / 100,
-          origemPreco: it.origemPreco || 'TABELA_PADRAO',
-          regraPrecoId: it.regraPrecoId || null,
-          regraPrecoNome: it.regraPrecoNome || null,
-          precoCusto: Math.round(Number(it.precoCusto || 0) * 100) / 100,
-          subtotal: Math.round(Number(it.quantidade) * Number(it.precoUnitario) * 100) / 100,
-          categoriaId: it.categoriaId || '',
-          colecaoId: it.colecaoId || ''
-        }))
+        subtotal,
+        valorTotal,
+        itens: itens.map(itemGravadoDaEdicaoV1)
       };
 
       await updateSale(sale.id, sale, updatedData);
@@ -275,12 +180,11 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
     }
   };
 
-  const paymentOptions = [
-    { id: 'pix', label: 'Pix', icon: QrCode },
-    { id: 'dinheiro', label: 'Dinheiro', icon: Banknote },
-    { id: 'debito', label: 'Débito', icon: CreditCard },
-    { id: 'credito', label: 'Crédito', icon: CreditCard }
-  ];
+  const paymentOptions = FORMAS_V1.entradas().map(([id, forma]) => ({
+    id,
+    label: forma.rotulo,
+    icon: ICONES_DAS_FORMAS[id] || CreditCard
+  }));
 
   return (
     <div style={{
@@ -718,7 +622,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
                           type="number"
                           step="0.01"
                           min="0"
-                          value={it.precoUnitario}
+                          value={reais(it.precoUnitarioCentavos)}
                           onChange={(e) => handleUpdateUnitPrice(idx, e.target.value)}
                           style={{
                             width: '80px',
@@ -741,7 +645,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
                           Subtotal
                         </span>
                         <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                          R$ {(it.quantidade * it.precoUnitario).toFixed(2).replace('.', ',')}
+                          R$ {reais(it.precoUnitarioCentavos * it.quantidade).toFixed(2).replace('.', ',')}
                         </span>
                       </div>
                     </div>
@@ -896,7 +800,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
                       }}
                     >
                       <span style={{ color: 'var(--text-primary)' }}>
-                        <strong>{item.nome}</strong>: {item.origQty} un. ➔ {item.newQty} un.
+                        <strong>{item.nome}</strong>: {item.quantidadeOriginal} un. ➔ {item.quantidadeNova} un.
                       </span>
                       <span style={{
                         fontWeight: 700,

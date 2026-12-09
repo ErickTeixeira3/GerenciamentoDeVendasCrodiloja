@@ -77,6 +77,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0051](#r-0051) | 2026-12-09 | F2-T09 | Golden master local do `checkout@1` (118 vendas, 0 diferenças) e diferencial contra a cópia literal do PDV | Não |
 | [R-0052](#r-0052) | 2026-12-09 | F2-T10a | O PDV calcula pelo domínio (`checkout@1`, carrinho, campo de desconto, catálogo e formas) e grava a venda pelo adaptador v1 | Não |
 | [R-0053](#r-0053) | 2026-12-09 | F2-T10b | A lista de vendas usa o domínio: período padrão, filtro (com o M11) e data da venda | Não |
+| [R-0054](#r-0054) | 2026-12-09 | F2-T10c | A edição de venda usa o domínio: normalização, totais, prévia do estoque, itens gravados e formas | Não |
 
 ## Modelo de entrada
 
@@ -1831,5 +1832,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:e2e -- tests/e2e/vendas.spec.ts`.
 - **Impacto em dados de produção:** nenhum.
 - **Riscos e pontos de atenção:** nenhum novo; o filtro e as datas do domínio já tinham testes de unidade (R-0040, R-0046).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0054
+
+**2026-12-09 · F2-T10c · A edição de venda usa o domínio**
+
+- **Decisões e IDs:** F2-T10 (subtarefa c, EditSaleModal); D-18; A9 e M19 preservados; VENEDI-01 a VENEDI-14, cobertos pelo E2E de caracterização, sem mudança de texto na tela.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0054)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/modulos/vendas/dominio/edicao/edicaoV1.ts`: `itemGravadoDaEdicaoV1` (item da edição → item gravado, em reais, com o subtotal recalculado), com teste em `edicao.test.ts`.
+  2. `src/components/Vendas/EditSaleModal.jsx`: os itens da tela são `ItemDaEdicao` (centavos), carregados por `itemDaEdicaoDeLegado`; quantidade, preço e produto novo por `editarQuantidadeV1`, `editarPrecoV1` e `itemNovoDaEdicaoV1` (preço de tabela, M19); subtotal, total, lucro estimado e líquido por `totaisDaEdicaoV1` (com a taxa original copiada, A9); a prévia do estoque por `diferencaDaEdicaoV1` (a mesma conta da gravação); a natureza do desconto por `naturezaDaEdicaoV1`; os itens gravados por `itemGravadoDaEdicaoV1`; as formas de pagamento pelo registro `FORMAS_V1` (os ícones ficam na tela). O `totalCost` local saiu. 970 → 874 linhas.
+- **Diferenças visíveis (de borda):** o preço digitado com mais de 2 casas é arredondado para o centavo (meio centavo para cima) e o campo mostra o valor arredondado; desconto e preços gravados passam a sair de centavos (hoje, `Math.round(x * 100) / 100` em float podia arredondar 1,005 para 1,00).
+- **Execuções:** `npx vitest run src/modulos/vendas/dominio/edicao`: 6 passando; `npm run build` sem erro; `check:bundle` 296,61 kB (limite 300 kB); `npm run test:e2e -- tests/e2e/vendas.spec.ts`: 6 passando; `lint:base` sem subir; `check:tamanho` abaixo da linha de base, atualizada; `npm run verify` no pre-commit.
+- **Arquivos:** `src/modulos/vendas/dominio/edicao/edicaoV1.ts` e `edicao.test.ts`, `src/components/Vendas/EditSaleModal.jsx`, `scripts/qualidade/excecoes-tamanho.json`, `02-plano.md` (F2-T10c), `MAPA.md` (4 linhas do EditSaleModal e a das formas) e este registro.
+- **Como verificar:** `npm run test:e2e -- tests/e2e/vendas.spec.ts`.
+- **Impacto em dados de produção:** nenhum até a próxima publicação.
+- **Riscos e pontos de atenção:** a gravação do estoque (`updateSale` no service) ainda usa a própria conta; ela vai para o caso de uso `editarVenda` na F7-T04, já com `planejarEdicaoV1`.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
