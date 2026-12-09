@@ -56,6 +56,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0030](#r-0030) | 2026-12-09 | F0-T08 | Homologação concluída: Auth configurado, contas criadas, commit final publicado e app validado em tela de tablet; fim da F0 | Sim (só o `crodiloja-hml`; produção intocada) |
 | [R-0031](#r-0031) | 2026-12-09 | F1-T02 | Hotfix A7 e M21: sem seed automático de promoções e sem os botões de seed (D-32) | Não |
 | [R-0032](#r-0032) | 2026-12-09 | F1-T07 | Hotfix M5: o rótulo do desconto da forma de pagamento lê o formato novo ("PIX (10%)") | Não |
+| [R-0033](#r-0033) | 2026-12-09 | F1-T08 | Hotfix M8: erro de listener vira aviso fixo na tela, sem apagar os dados; a leitura de reserva de Vendas é cancelada; item novo DADOS-09 | Não |
 
 ## Modelo de entrada
 
@@ -1365,5 +1366,27 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:e2e -- -g "M5.corrigido"`. No app: PDV com pix configurado no formato novo e um item no carrinho mostra "PIX (10%):" no resumo.
 - **Impacto em dados de produção:** nenhum. Só muda um texto na tela; o valor do desconto e o documento da venda não mudam.
 - **Riscos e pontos de atenção:** nenhum. O rótulo só aparece com desconto maior que zero, quando a configuração existe.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0033
+
+**2026-12-09 · F1-T08 · Hotfix M8: erro de listener vira aviso na tela**
+
+- **Decisões e IDs:** F1-T08; bug M8; item novo DADOS-09; SHELL-03 (os 9 listeners).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0033)` na mensagem.
+- **Ambiente:** local e emulador. Nenhum acesso à produção nem à homologação. Chega à produção na R1 (F1-T11).
+- **O que foi feito:**
+  1. `src/services/firestoreService.js`: os 9 `subscribe*` aceitam um segundo parâmetro opcional, `onError`. No erro, continuam registrando no console e chamam `onError?.(error)`; **deixam de chamar `callback([])`** (ou `callback({})`, nas formas de pagamento), então os dados já entregues ficam na tela em vez de virar lista vazia. `subscribeSales`: a leitura de reserva (sem `orderBy`, aberta quando a ordenada falha) passa a ser guardada e cancelada junto com a principal, e também avisa o erro; a conversão dos documentos ficou numa função só (`entregar`), no lugar das duas cópias.
+  2. `src/App.jsx`: `avisarFalha(nome)` liga cada listener a um `toast.error(…, 0)`, que fica na tela até o X: "Falha ao sincronizar os dados (<coleção>: <código>). Os dados na tela podem estar incompletos ou desatualizados. Recarregue a página; se o aviso continuar, fale com o administrador." Um aviso por código de erro na sessão (um `Set` recriado a cada login), para os 9 listeners não empilharem 9 avisos iguais. `toast` passa a ser importado do `ToastContainer`.
+  3. `src/services/firestoreService.test.ts` (novo, 19 testes de unidade, Firestore simulado): para cada um dos 9 `subscribe*`, o erro chama o `onError` uma vez e não entrega dados; sem `onError`, nada quebra; em `subscribeSales`, a leitura de reserva entrega as vendas e é cancelada junto com a principal.
+  4. `tests/e2e/shell.spec.ts` (caso novo): `[M8 corrigido] conta fora das regras: um aviso fixo de falha de sincronização e nenhum seed`. Cria no emulador uma conta cujo UID não está nas regras de contenção, como a de uma pessoa nova antes de as regras serem publicadas, e entra com ela: os 9 listeners recebem `permission-denied`, aparece um aviso só, com o código, que continua na tela depois de 5 s, e o PDV vazio não oferece seed.
+- **Escolha registrada:** manter os dados já carregados quando um listener falha, em vez de esvaziar a lista. Com o aviso fixo, a pessoa sabe que os dados podem estar desatualizados; esvaziar fazia, por exemplo, o PDV cobrar sem a regra de preço sem avisar (diagnóstico §5.2, M8). O estado de carregamento continua para a F3-T03.
+- **Prova de que os testes pegam o bug:** antes da correção, o teste de unidade falhou em 18 dos 19 casos (o 19º, "Vendas sem `onError` não quebra", já valia) e o E2E falhou (o aviso não aparece). Depois, passaram.
+- **Execuções:** `npx vitest run src/services/firestoreService.test.ts`: 19 passaram; `npm run test:e2e`: 34 passaram (1,5 min); `npm run verify` no pre-commit. Tamanho: `firestoreService.js` 1.364 → 1.362 linhas (`npm run check:tamanho -- --atualizar`); `App.jsx` com 290 linhas, abaixo do limite de 300. Lint sem mudança (103).
+- **Arquivos:** novo `src/services/firestoreService.test.ts`; alterados `src/services/firestoreService.js`, `src/App.jsx`, `tests/e2e/shell.spec.ts`, `scripts/qualidade/excecoes-tamanho.json`, `01-diagnostico.md` (DADOS-09 novo), `04-matriz-verificacao.md` (205 itens, 91 com E2E; M8 na tabela de bugs), `MAPA.md` (3 linhas), `02-plano.md` (F1-T08 concluída) e este registro.
+- **Como verificar:** `npx vitest run src/services/firestoreService.test.ts` e `npm run test:e2e -- -g "M8.corrigido"`.
+- **Impacto em dados de produção:** nenhum. Só leitura e tela.
+- **Riscos e pontos de atenção:** um listener que falha não se reabre sozinho; o aviso pede para recarregar a página. Depois do erro, os dados daquela coleção ficam parados até recarregar.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.

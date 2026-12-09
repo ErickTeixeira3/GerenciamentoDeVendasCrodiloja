@@ -6,8 +6,8 @@ Montada na F0-T12 a partir das marcas `@ID` nos títulos dos testes de `tests/e2
 
 ## Resumo
 
-- Itens: 204 (os 203 do inventário original e o SHELL-27).
-- Com teste E2E: 90. Só com passo de UAT: 114. Pendentes: 0.
+- Itens: 205 (os 203 do inventário original, o SHELL-27 e o DADOS-09).
+- Com teste E2E: 91. Só com passo de UAT: 114. Pendentes: 0.
 - Os testes rodam com `npm run test:e2e`: o build de produção (modo `emulator`) servido pelo `vite preview`, num emulador próprio, com os dados sintéticos de `tests/e2e/suporte/dados.ts`, recarregados antes de cada teste.
 - Caracterização (D-18): os testes descrevem o comportamento de hoje, inclusive os bugs. Nenhum caso existente é alterado ou apagado sem uma decisão ou um bug que o justifique (AGENTS.md §2, regra 6, e §9).
 
@@ -24,10 +24,11 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [M5 corrigido] | F1-T07: invertido (R-0032) |
 | M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [BUG M9] … | F1-T05 |
 | M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
+| M8 (erro de listener vira lista vazia em silêncio) | `shell.spec.ts` › [M8 corrigido] … e `src/services/firestoreService.test.ts` (unidade) | F1-T08: teste novo (R-0033) |
 | M21 ("Carregar Produtos de Teste") | `regras.spec.ts` › [M21 corrigido] … | F1-T02: invertido (R-0031) |
 | M6 (desconto manual sobrescrito) [DECIDIR] | `pdv.spec.ts` › o desconto manual é sobrescrito … | F7-T01 e F7-T02 (D-09) |
 
-O M8 (erro de listener vira lista vazia, sem estado de carregamento) não tem teste próprio: provocar o erro exige mexer nas regras do emulador. Os testes esperam os dados antes de agir, porque a tela vazia aparece também durante o carregamento. Entra na F1-T08.
+O M8 ganhou na F1-T08 (R-0033) um teste E2E com uma conta fora das regras de contenção, que faz os 9 listeners falharem sem mexer nas regras do emulador, e um teste de unidade dos 9 `subscribe*` com o Firestore simulado. O estado de carregamento continua faltando (F3-T03): os testes esperam os dados antes de agir, porque a tela vazia aparece também durante o carregamento.
 
 ## Passos de UAT
 
@@ -256,3 +257,4 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | DADOS-06 | Vendas são lidas com orderBy criadoEm desc. | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
 | DADOS-07 | Formas de pagamento: setDoc com merge:true em Configuracoes/formasPagamento. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
 | DADOS-08 | replenishStockBatch, createSale, updateSale e deleteSale gravam em batch. | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
+| DADOS-09 | Erro num listener: aviso fixo, um por código de erro na sessão; os dados já carregados ficam (F1-T08)… | E2E: `shell.spec.ts` › [M8 corrigido] conta fora das regras: um aviso fixo de falha de sincronização e nenhum seed<br>Unidade: `src/services/firestoreService.test.ts` › listeners com erro (M8) |

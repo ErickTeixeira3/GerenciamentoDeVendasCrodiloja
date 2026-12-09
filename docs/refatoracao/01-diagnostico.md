@@ -975,6 +975,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **DADOS-06** Vendas são lidas com `orderBy criadoEm desc`.
 - [ ] **DADOS-07** Formas de pagamento: `setDoc` com `merge:true` em `Configuracoes/formasPagamento`.
 - [ ] **DADOS-08** `replenishStockBatch`, `createSale`, `updateSale` e `deleteSale` gravam em batch.
+- [ ] **DADOS-09** Erro num listener (por exemplo, `permission-denied` de uma conta fora das regras): aparece um aviso fixo, "Falha ao sincronizar os dados (<coleção>: <código>)…", que só fecha pelo X; um por código de erro na sessão. Os dados já carregados continuam na tela, sem virar lista vazia. Se a leitura ordenada de Vendas falha, a leitura de reserva (sem ordenação) é cancelada no logout junto com a principal. **Item novo da F1-T08 (R-0033, M8):** antes, o erro virava lista vazia em silêncio e a reserva de Vendas nunca era cancelada.
 
 ---
 

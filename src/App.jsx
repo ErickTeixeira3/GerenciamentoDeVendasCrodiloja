@@ -6,7 +6,7 @@ import ProdutosManager from './components/Produtos/ProdutosManager';
 import RegrasPrecoView from './components/RegrasPreco/RegrasPrecoView';
 import EventosModal from './components/Eventos/EventosModal';
 import LoginScreen from './components/Auth/LoginScreen';
-import ToastContainer from './components/Common/ToastContainer';
+import ToastContainer, { toast } from './components/Common/ToastContainer';
 import ConfirmModal from './components/Common/ConfirmModal';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './services/firebase';
@@ -92,20 +92,29 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
 
-    const unsubCat = subscribeCategories(setCategories);
-    const unsubCol = subscribeCollections(setCollections);
+    // M8 (F1-T08): erro de listener vira um aviso fixo na tela, um por tipo de erro na sessão.
+    const errosAvisados = new Set();
+    const avisarFalha = (nome) => (error) => {
+      const codigo = error?.code || 'erro-desconhecido';
+      if (errosAvisados.has(codigo)) return;
+      errosAvisados.add(codigo);
+      toast.error(`Falha ao sincronizar os dados (${nome}: ${codigo}). Os dados na tela podem estar incompletos ou desatualizados. Recarregue a página; se o aviso continuar, fale com o administrador.`, 0);
+    };
+
+    const unsubCat = subscribeCategories(setCategories, avisarFalha('Categorias'));
+    const unsubCol = subscribeCollections(setCollections, avisarFalha('Coleções'));
     const unsubEv = subscribeEvents((list) => {
       setEvents(list);
       if (list.length > 0 && !currentEventId) {
         setCurrentEventId(list[0].id);
       }
-    });
-    const unsubDep = subscribeDeposits(setDeposits);
-    const unsubProd = subscribeProducts(setProducts);
-    const unsubSales = subscribeSales(setSales);
-    const unsubRules = subscribePriceRules(setPriceRules);
-    const unsubPromos = subscribePromotions(setPromotions);
-    const unsubPayDesc = subscribePaymentDiscounts(setPaymentDiscounts);
+    }, avisarFalha('Origens'));
+    const unsubDep = subscribeDeposits(setDeposits, avisarFalha('Depósitos'));
+    const unsubProd = subscribeProducts(setProducts, avisarFalha('Produtos'));
+    const unsubSales = subscribeSales(setSales, avisarFalha('Vendas'));
+    const unsubRules = subscribePriceRules(setPriceRules, avisarFalha('Regras de Preço'));
+    const unsubPromos = subscribePromotions(setPromotions, avisarFalha('Promoções'));
+    const unsubPayDesc = subscribePaymentDiscounts(setPaymentDiscounts, avisarFalha('Formas de Pagamento'));
 
     return () => {
       unsubCat();

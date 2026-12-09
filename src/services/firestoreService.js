@@ -65,7 +65,7 @@ export async function restoreDeletedDocument(collectionName, id, label = "Regist
 }
 
 // --- CATEGORIAS ---
-export function subscribeCategories(callback) {
+export function subscribeCategories(callback, onError) {
   const colRef = collection(db, "Categorias");
   return onSnapshot(colRef, (snapshot) => {
     const list = snapshot.docs.map((docSnap) => ({
@@ -79,7 +79,7 @@ export function subscribeCategories(callback) {
     callback(attachDeletedMetadata(list));
   }, (error) => {
     console.error("Erro ao escutar Categorias:", error);
-    callback([]);
+    onError?.(error);
   });
 }
 
@@ -132,7 +132,7 @@ export async function deleteCategory(id) {
 }
 
 // --- COLEÇÕES ---
-export function subscribeCollections(callback) {
+export function subscribeCollections(callback, onError) {
   const colRef = collection(db, "Colecoes");
   return onSnapshot(colRef, (snapshot) => {
     const list = snapshot.docs.map((docSnap) => ({
@@ -146,7 +146,7 @@ export function subscribeCollections(callback) {
     callback(attachDeletedMetadata(list));
   }, (error) => {
     console.error("Erro ao escutar Coleções:", error);
-    callback([]);
+    onError?.(error);
   });
 }
 
@@ -199,7 +199,7 @@ export async function deleteCollectionDoc(id) {
 }
 
 // --- ORIGENS (COLEÇÃO FIRESTORE LEGADA: EVENTOS) ---
-export function subscribeEvents(callback) {
+export function subscribeEvents(callback, onError) {
   const colRef = collection(db, "Eventos");
   return onSnapshot(colRef, (snapshot) => {
     const list = snapshot.docs.map((docSnap) => ({
@@ -213,7 +213,7 @@ export function subscribeEvents(callback) {
     callback(attachDeletedMetadata(list));
   }, (error) => {
     console.error("Erro ao escutar Origens:", error);
-    callback([]);
+    onError?.(error);
   });
 }
 
@@ -283,7 +283,7 @@ export async function deleteEvent(id) {
 }
 
 // --- DEPÓSITOS / MULTI-CDS ---
-export function subscribeDeposits(callback) {
+export function subscribeDeposits(callback, onError) {
   const colRef = collection(db, "Depositos");
   return onSnapshot(colRef, (snapshot) => {
     const list = snapshot.docs.map((docSnap) => {
@@ -305,7 +305,7 @@ export function subscribeDeposits(callback) {
     callback(attachDeletedMetadata(list));
   }, (error) => {
     console.error("Erro ao escutar Depósitos:", error);
-    callback([]);
+    onError?.(error);
   });
 }
 
@@ -375,7 +375,7 @@ export async function deleteDeposit(id) {
 }
 
 // --- PRODUTOS ---
-export function subscribeProducts(callback) {
+export function subscribeProducts(callback, onError) {
   const colRef = collection(db, "Produtos");
   return onSnapshot(colRef, (snapshot) => {
     const list = snapshot.docs.map((docSnap) => {
@@ -406,7 +406,7 @@ export function subscribeProducts(callback) {
     callback(attachDeletedMetadata(list));
   }, (error) => {
     console.error("Erro ao escutar Produtos:", error);
-    callback([]);
+    onError?.(error);
   });
 }
 
@@ -680,25 +680,23 @@ export async function deleteProduct(id) {
 }
 
 // --- VENDAS ---
-export function subscribeSales(callback) {
+export function subscribeSales(callback, onError) {
   const colRef = collection(db, "Vendas");
   const q = query(colRef, orderBy("criadoEm", "desc"));
-  return onSnapshot(q, (snapshot) => {
-    const list = snapshot.docs.map((docSnap) => ({
-      id: docSnap.id,
-      ...docSnap.data()
-    }));
-    callback(attachDeletedMetadata(list));
-  }, (error) => {
+  const entregar = (snapshot) => callback(attachDeletedMetadata(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))));
+  // M8: a escuta de reserva (sem ordenação) é cancelada junto com a principal e também avisa o erro.
+  let cancelarReserva = null;
+  const cancelar = onSnapshot(q, entregar, (error) => {
     console.warn("Fallback ao escutar Vendas:", error);
-    return onSnapshot(colRef, (snapshot) => {
-      const list = snapshot.docs.map((docSnap) => ({
-        id: docSnap.id,
-        ...docSnap.data()
-      }));
-      callback(attachDeletedMetadata(list));
+    cancelarReserva = onSnapshot(colRef, entregar, (erroReserva) => {
+      console.error("Erro ao escutar Vendas:", erroReserva);
+      onError?.(erroReserva);
     });
   });
+  return () => {
+    cancelar();
+    cancelarReserva?.();
+  };
 }
 
 export async function createSale(saleData) {
@@ -981,7 +979,7 @@ export function getProductStock(product, depositoId, defaultDepositId = null) {
 }
 
 // --- REGRAS DE PREÇO POR ORIGEM ---
-export function subscribePriceRules(callback) {
+export function subscribePriceRules(callback, onError) {
   const colRef = collection(db, "RegrasPreco");
   return onSnapshot(colRef, (snapshot) => {
     const list = snapshot.docs.map((docSnap) => ({
@@ -991,7 +989,7 @@ export function subscribePriceRules(callback) {
     callback(attachDeletedMetadata(list));
   }, (error) => {
     console.error("Erro ao escutar Regras de Preço:", error);
-    callback([]);
+    onError?.(error);
   });
 }
 
@@ -1148,7 +1146,7 @@ export function getEffectiveProductPrice(product, priceRule) {
 }
 
 // --- PROMOÇÕES E DESCONTOS POR QUANTIDADE ---
-export function subscribePromotions(callback) {
+export function subscribePromotions(callback, onError) {
   const colRef = collection(db, "Promocoes");
   return onSnapshot(colRef, (snapshot) => {
     const list = snapshot.docs.map((docSnap) => ({
@@ -1164,7 +1162,7 @@ export function subscribePromotions(callback) {
     callback(attachDeletedMetadata(list));
   }, (error) => {
     console.error("Erro ao escutar Promoções:", error);
-    callback([]);
+    onError?.(error);
   });
 }
 
@@ -1244,7 +1242,7 @@ export async function deletePromotion(id) {
 }
 
 // --- DESCONTOS E TAXAS POR FORMA DE PAGAMENTO ---
-export function subscribePaymentDiscounts(callback) {
+export function subscribePaymentDiscounts(callback, onError) {
   const docRef = doc(db, "Configuracoes", "formasPagamento");
   return onSnapshot(docRef, (docSnap) => {
     if (docSnap.exists()) {
@@ -1259,7 +1257,7 @@ export function subscribePaymentDiscounts(callback) {
     }
   }, (error) => {
     console.error("Erro ao escutar descontos de formas de pagamento:", error);
-    callback({});
+    onError?.(error);
   });
 }
 

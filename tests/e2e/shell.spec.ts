@@ -1,5 +1,6 @@
 // Caracterização do shell (F0-T12): login, tema, abas, origem atual e logout.
 import { D, tipar } from './suporte/dados';
+import { SENHA_DO_EMULADOR } from '../../scripts/seed/lib/carga.mjs';
 import { entrar, expect, irPara, seletorDeOrigem, test } from './suporte/app';
 
 test('index.html: idioma, título e versão no login @SHELL-14 @SHELL-27 @SHELL-26', async ({ page }) => {
@@ -77,4 +78,26 @@ test('logout pede confirmação @SHELL-19 @COMUM-01 @COMUM-02', async ({ page })
   await page.getByTitle('Sair (usuario1@teste.local)').click();
   await page.getByRole('button', { name: 'Sim, sair' }).click();
   await expect(page.getByPlaceholder('seu.email@exemplo.com')).toBeVisible();
+});
+
+// F1-T08 (M8): antes, um erro de listener virava lista vazia em silêncio. Uma conta fora das regras de contenção
+// (como a de uma pessoa nova antes de as regras serem publicadas) faz os 9 listeners falharem.
+test('[M8 corrigido] conta fora das regras: um aviso fixo de falha de sincronização e nenhum seed @DADOS-09', async ({
+  page,
+  banco,
+}) => {
+  const conta = { uid: 'conta-fora-das-regras', email: 'usuario9@teste.local' };
+  await banco.emulador.criarConta(conta, SENHA_DO_EMULADOR);
+  await page.goto('/');
+  await page.getByPlaceholder('seu.email@exemplo.com').fill(conta.email);
+  await page.locator('input[type="password"]').fill(SENHA_DO_EMULADOR);
+  await page.getByRole('button', { name: /Entrar no Sistema/ }).click();
+  const aviso = page.getByText(/Falha ao sincronizar os dados/);
+  await expect(aviso).toBeVisible();
+  await expect(aviso).toContainText('permission-denied');
+  await expect(page.getByText('Nenhum produto cadastrado ainda')).toBeVisible();
+  // Um aviso só, mesmo com os 9 listeners falhando, e fixo: os toasts comuns somem em até 4,5 s.
+  await page.waitForTimeout(5000);
+  await expect(aviso).toHaveCount(1);
+  await expect(aviso).toBeVisible();
 });

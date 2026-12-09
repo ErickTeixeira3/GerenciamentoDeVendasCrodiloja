@@ -1457,7 +1457,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
 - **F1-T08 · Hotfix M8.** Resp.: IA.
   - Erro de listener vira aviso na tela.
   - Uma lista vazia por erro não oferece mais seeds.
-  - Status: planejada.
+  - Status: concluída (R-0033). Os seeds já tinham saído do app na F1-T02 (R-0031).
 - **F1-T09 · Cabeçalhos de cache.** Resp.: IA.
   - `index.html` com `no-cache`; `/assets/**` com `immutable` por um ano. Os tablets pegam a versão nova ao recarregar.
   - Status: planejada.

@@ -78,6 +78,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 19-27 | `getAuditActor` | `data/audit/ator.ts` (uid do Auth) | F3-T03 | planejado |
 | 28-42 | `buildLogEntry` (`historicoLogs` com relógio do cliente) | `data/audit/auditWriter.ts`, que grava em `Auditoria` com `request.time` | F3-T03, M013 | planejado |
 | 43-51 | `attachDeletedMetadata` | `data/repositories/base.ts` (exclusão lógica) | F3-T03 | planejado |
+| 68-1272 (os 9 `subscribe*`) | Erro de listener: `callback([])` ou `callback({})` em silêncio (**M8**) | `onError` do assinante (F1-T08); estados carregando, pronto e erro nos repositórios (F3-T03) | F1-T08, F3-T03 | em andamento (R-0033: o erro chama `onError` e não troca os dados já entregues por lista vazia) |
 | 52-67 | `restoreDeletedDocument` (sem uso na interface) | `data/repositories/base.ts` (`restaurar`, só para admin) | F3-T03 | planejado |
 | 68-134 | Categorias: subscribe, add, update, delete | `data/repositories/categoriasRepository.ts` + `data/mappers/categoria.ts` | F3-T02, F3-T03, M003 | planejado |
 | 135-204 | Coleções: CRUD e 3 aliases (`addColecao`…) | `data/repositories/colecoesRepository.ts` (aliases removidos) | F3-T03, F0-T13 | em andamento (R-0028: aliases removidos) |
@@ -91,7 +92,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 591-645 | `adjustProductStock` (fallback com base legada, **A1**) | `data/use-cases/estoque/ajustarEstoque.ts` (incremento + movimento AJUSTE) | F3-T04, M008 | planejado |
 | 646-677 | `replenishStockBatch` (estoura acima de 500) | `data/use-cases/estoque/reporEstoque.ts` (lotes ≤ 400 + movimentos REPOSICAO) | F3-T04 | planejado |
 | 678-694 | `deleteProduct` | `produtosRepository.excluir` (lógica) | F3-T03 | planejado |
-| 695-715 | `subscribeSales` (todas as vendas; fallback vaza listener, **M8**) | `data/repositories/vendasRepository.ts` (por período, paginado e incremental) | F3-T03, F9-T02 | planejado |
+| 695-715 | `subscribeSales` (todas as vendas; fallback vaza listener, **M8**) | `data/repositories/vendasRepository.ts` (por período, paginado e incremental) | F1-T08, F3-T03, F9-T02 | em andamento (R-0033: a leitura de reserva, sem ordenação, é cancelada junto com a principal e avisa o erro pelo `onError`) |
 | 716-789 | `createSale` (`getDoc` por item, base legada **A1**, sem offline **A6**) | `data/use-cases/vendas/registrarVenda.ts` | F3-T04, F7-T02 | planejado |
 | 790-889 | `updateSale` (sem recálculo **A9**; aceita venda cancelada **M2**) | `data/use-cases/vendas/editarVenda.ts` + `domain/vendas/planejarEdicao.ts` | F3-T04, F7-T04 | planejado |
 | 890-962 | `deleteSale` (estorno não idempotente, **M1**) | `data/use-cases/vendas/cancelarVenda.ts` + `domain/vendas/planejarCancelamento.ts` | F1-T06, F3-T04, F7-T05 | planejado |
@@ -127,7 +128,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 25-54 | 16 `useState` globais (dados das 9 coleções, sessão, tema, header) | `src/state/*` (stores Zustand) | F4-T01 | planejado |
 | 55-82 | Tema: aplica `data-theme`, salva em `localStorage` e alterna | `app/providers/ThemeProvider.tsx` | F4-T03 | planejado |
 | 83-91 | `onAuthStateChanged` direto | `app/providers/AuthProvider.tsx` + `data/auth/authService.ts` | F3-T05, F4-T03 | planejado |
-| 92-123 | 9 listeners sem filtro; **A5** em 97-102 (closure de `currentEventId`) | `state/sync` (inicialização única) + `state/sessao` (origem validada) | F1-T03, F4-T01 | planejado |
+| 92-123 | 9 listeners sem filtro; **A5** em 97-102 (closure de `currentEventId`) | `state/sync` (inicialização única) + `state/sessao` (origem validada) | F1-T03, F1-T08, F4-T01 | em andamento (R-0033: `avisarFalha` liga cada listener a um aviso fixo, um por código de erro na sessão, M8) |
 | 124-172 | Detecção de celular deitado e header oculto | `shared/hooks/useMediaQuery.ts` + CSS do layout | F4-T05, F5-T03 | planejado |
 | 173-179 | `handleTabChange` | `app/router.tsx` (rotas) | F4-T02 | planejado |
 | 180-281 | Render com abas `&&`, que desmontam a view (**M7**) | `app/router.tsx` + `app/layout/AppShell.tsx` | F4-T02 | planejado |
