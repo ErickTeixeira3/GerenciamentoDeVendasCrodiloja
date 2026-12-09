@@ -46,6 +46,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0020](#r-0020) | 2026-12-09 | F0-T14 | Versão do app (`v<versão>+<SHA>`) no rodapé do login e na barra; item novo SHELL-27 | Não |
 | [R-0021](#r-0021) | 2026-12-09 | F0-T07 | `firestore.indexes.json` vazio, igual à produção, ligado no `firebase.json` | Leitura |
 | [R-0022](#r-0022) | 2026-12-09 | F0-T10 | CI no GitHub Actions (`verify`, `check:registro` e `test:rules`) e o `check:registro` (DoD-21) | Não |
+| [R-0023](#r-0023) | 2026-12-09 | F0-T10 | Primeira execução do CI falhou no `npm ci`; os passos passam a publicar o fim da saída como anotação | Não |
 
 ## Modelo de entrada
 
@@ -1139,3 +1140,19 @@ Copie o bloco abaixo para cada entrada nova.
   - o CI não roda o gitleaks até a F8-T06.
 - **Como reverter:** `git revert` do commit. O workflow deixa de existir no próximo push.
 - **Pendências geradas:** conferir a primeira execução no GitHub.
+
+## R-0023
+
+**2026-12-09 · F0-T10 · Primeira execução do CI falhou no npm ci**
+
+- **Decisões e IDs:** F0-T10; continua o R-0022. AGENTS.md §3 item 8 (registrar o que falhou).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0023)` na mensagem.
+- **Ambiente:** GitHub Actions e local. Nenhum acesso à produção.
+- **O que aconteceu:** a execução 48303966321 do workflow "verify", no commit `8e8056a`, falhou nos dois jobs no passo `npm ci`, antes do `verify`. A API pública do GitHub mostra só "Process completed with exit code 1": o log dos jobs exige login.
+- **O que já foi descartado:** o mesmo `package.json` e `package-lock.json`, numa pasta limpa desta máquina, passam no `npm ci --dry-run --ignore-scripts` (965 pacotes). O lockfile (versão 3, npm 11.6.1) traz os binários de Linux do oxlint, do oxc e do rolldown. Esta máquina não tem WSL nem Docker para reproduzir em Linux.
+- **O que foi feito:** `scripts/qualidade/ci-passo.mjs` roda o comando de cada passo e, se ele falhar, publica as últimas 40 linhas da saída numa anotação `::error`, que a API pública mostra. Usa só módulos do Node, então funciona antes do `npm ci`. Os 5 passos do workflow passam por ele.
+- **Arquivos:** criado `scripts/qualidade/ci-passo.mjs`; alterados `.github/workflows/verify.yml` e este registro.
+- **Como verificar:** `node scripts/qualidade/ci-passo.mjs node -e "process.exit(3)"` sai com o código 3 e imprime a linha `::error title=…`. No GitHub, a próxima execução mostra a causa nas anotações do job.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** corrigir a causa do `npm ci` no CI, na entrada seguinte.

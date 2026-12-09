@@ -34,9 +34,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm run verify
-      - run: npm run check:registro
+      - run: node scripts/qualidade/ci-passo.mjs npm ci
+      - run: node scripts/qualidade/ci-passo.mjs npm run verify
+      - run: node scripts/qualidade/ci-passo.mjs npm run check:registro
 
   regras:
     runs-on: ubuntu-latest
@@ -51,5 +51,5 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: npm ci
-      - run: npm run test:rules
+      - run: node scripts/qualidade/ci-passo.mjs npm ci
+      - run: node scripts/qualidade/ci-passo.mjs npm run test:rules
