@@ -1,0 +1,259 @@
+// Caracterização do PDV (F0-T12): catálogo, carrinho, preço, descontos e o documento gravado no checkout.
+// Os valores esperados saem das fórmulas do diagnóstico §9.4 aplicadas aos dados de `suporte/dados.ts`.
+import type { Page } from '@playwright/test';
+import { D } from './suporte/dados';
+import { abrirPdv, type Banco, expect, reais, seletorDeOrigem, test } from './suporte/app';
+
+const carrinho = (page: Page) => page.locator('.desktop-cart-panel');
+const adicionar = async (page: Page, nome: string, vezes = 1) => {
+  for (let i = 0; i < vezes; i += 1) await page.getByTitle(nome, { exact: true }).click();
+};
+const pagarCom = (page: Page, forma: 'Pix' | 'Dinheiro' | 'Débito' | 'Crédito') =>
+  carrinho(page)
+    .getByRole('button', { name: new RegExp(`^${forma}`) })
+    .click();
+
+/** Finaliza e devolve a venda nova gravada no emulador. */
+async function finalizar(page: Page, banco: Banco) {
+  await carrinho(page).getByTitle('Finalizar Venda').click();
+  await expect(page.getByText('Venda Registrada!')).toBeVisible();
+  const novas = (await banco.colecao('Vendas')).filter((v) => !v.id.startsWith('v-'));
+  expect(novas).toHaveLength(1);
+  return novas[0] as Record<string, unknown>;
+}
+
+test.describe('catálogo', () => {
+  test('mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim @PDVCAT-01 @PDVCAT-06 @PDVCAT-07 @DADOS-04', async ({
+    page,
+  }) => {
+    await abrirPdv(page);
+    await expect(page.getByTitle(D.inativo.nome, { exact: true })).toHaveCount(0);
+    // "Chaveiros" só tem `Nome` no banco (legado) e aparece normalizada.
+    for (const grupo of ['Adesivos:', 'Bottons:', 'Chaveiros:', 'Outros:'])
+      await expect(page.getByText(grupo, { exact: true })).toBeVisible();
+    await expect(page.getByTitle(D.ima.nome, { exact: true })).toBeVisible();
+  });
+
+  test('busca por nome e filtro por categoria @PDVCAT-02 @PDVCAT-03 @PDVCAT-09', async ({ page }) => {
+    await abrirPdv(page);
+    await page.getByPlaceholder('Buscar por nome do produto...').fill('  LUA ');
+    await expect(page.getByTitle(D.chaveiro.nome, { exact: true })).toBeVisible();
+    await expect(page.getByTitle(D.bottonG.nome, { exact: true })).toHaveCount(0);
+    // Não ignora acentos.
+    await page.getByPlaceholder('Buscar por nome do produto...').fill('ima');
+    await expect(page.getByText('Nenhum produto encontrado para o filtro selecionado.')).toBeVisible();
+  });
+});
+
+test.describe('carrinho', () => {
+  test('soma, diminui, remove e limpa sem confirmação @PDVVEN-01 @PDVVEN-03 @PDVVEN-05 @PDVVEN-06 @PDVVEN-08 @PDVCAT-11', async ({
+    page,
+  }) => {
+    await abrirPdv(page);
+    await expect(carrinho(page).getByText('Carrinho vazio')).toBeVisible();
+    await adicionar(page, D.chaveiro.nome, 2);
+    await expect(carrinho(page).getByText(`${reais(25)} cada`)).toBeVisible();
+    await expect(carrinho(page).getByText(reais(50), { exact: true }).first()).toBeVisible();
+    await page.getByTitle('Remover 1 unidade do carrinho').click();
+    await expect(carrinho(page).getByText(reais(25), { exact: true }).first()).toBeVisible();
+    await page.getByTitle('Remover 1 unidade do carrinho').click();
+    await expect(carrinho(page).getByText('Carrinho vazio')).toBeVisible();
+    await adicionar(page, D.ima.nome);
+    await carrinho(page).getByRole('button', { name: 'Limpar' }).click();
+    await expect(carrinho(page).getByText('Carrinho vazio')).toBeVisible();
+  });
+
+  test('trocar a origem recalcula o preço do carrinho pela regra @PDVVEN-04 @PDVVEN-09 @PDVVEN-10 @SHELL-16', async ({
+    page,
+  }) => {
+    await abrirPdv(page);
+    await adicionar(page, D.chaveiro.nome);
+    await expect(carrinho(page).getByText(`${reais(25)} cada`)).toBeVisible();
+    await seletorDeOrigem(page).selectOption(D.origemBeta.id);
+    await expect(carrinho(page).getByText(`${reais(20)} cada`)).toBeVisible();
+  });
+});
+
+test.describe('checkout', () => {
+  test('pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem @PDVVEN-12 @PDVVEN-13 @PDVVEN-19 @PDVVEN-23 @PDVVEN-24 @PDVVEN-25 @PDVVEN-26 @PDVVEN-27 @DADOS-03 [BUG M5]', async ({
+    page,
+    banco,
+  }) => {
+    await abrirPdv(page);
+    await adicionar(page, D.bottonG.nome, 2);
+    await adicionar(page, D.adesivo.nome);
+    // [BUG M5] o rótulo lê o formato antigo: "PIX (R$ undefined)".
+    await expect(carrinho(page).getByText('PIX (R$ undefined):')).toBeVisible();
+    await expect(carrinho(page).getByText(reais(20.7), { exact: true })).toBeVisible();
+
+    const venda = await finalizar(page, banco);
+    await expect(page.getByText('PIX (3 itens)')).toBeVisible();
+    expect(venda).toMatchObject({
+      eventoId: D.origemAlpha.id,
+      origemId: D.origemAlpha.id,
+      origemNome: D.origemAlpha.nome,
+      depositoId: D.depFeira,
+      depositoNome: 'Feira',
+      regraPrecoId: null,
+      comissao: 0,
+      taxaPagamento: 0,
+      taxaPagamentoConfig: null,
+      subtotal: 23,
+      desconto: 2.3,
+      valorTotal: 20.7,
+      valorLiquido: 20.7,
+      formaPagamento: 'pix',
+      observacoes: '',
+      excluido: false,
+      criadoPor: 'usuario1@teste.local',
+      auditoriaDesconto: {
+        valorTotalDesconto: 2.3,
+        natureza: 'FORMA_PAGAMENTO',
+        foiEditadoManualmente: false,
+        valorCalculadoAutomatico: 2.3,
+        inputInformado: { tipo: 'val', valor: 2.3 },
+        promocoesAplicadas: [],
+        descontoFormaPagamento: { forma: 'pix', tipo: 'pct', valorConfigurado: 10, descontoCalculado: 2.3 },
+        descontoRegraOrigem: null,
+      },
+    });
+    expect(venda.itens).toEqual([
+      expect.objectContaining({
+        produtoId: D.bottonG.id,
+        quantidade: 2,
+        precoUnitario: 10,
+        precoOriginal: 10,
+        origemPreco: 'TABELA_PADRAO',
+        subtotal: 20,
+        precoCusto: 4,
+        categoriaId: D.catBottons.id,
+        colecaoId: D.colAurora.id,
+      }),
+      expect.objectContaining({ produtoId: D.adesivo.id, quantidade: 1, subtotal: 3, colecaoId: D.colBrisa.id }),
+    ]);
+    expect(venda.historicoLogs).toEqual([expect.objectContaining({ acao: 'CRIACAO' })]);
+
+    // Estoque: baixa no legado e no depósito; sem saldo no depósito, parte do legado (estoque negativo é aceito).
+    const bottonG = await banco.documento(`Produtos/${D.bottonG.id}`);
+    expect(bottonG).toMatchObject({ estoque: 8, estoquePorDeposito: { [D.depFeira]: 4, [D.depLoja]: 4 } });
+    const adesivo = await banco.documento(`Produtos/${D.adesivo.id}`);
+    expect(adesivo).toMatchObject({ estoque: -1, estoquePorDeposito: { [D.depFeira]: -1 } });
+
+    // Mantém a forma de pagamento; o carrinho volta vazio.
+    await page.getByRole('button', { name: 'Nova Venda (Próximo Cliente)' }).click();
+    await expect(carrinho(page).getByText('Carrinho vazio')).toBeVisible();
+  });
+
+  test('regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam @PDVVEN-09 @PDVVEN-10 @PDVVEN-11 @PDVVEN-12 @PDVVEN-20 @PDVVEN-23 @PDVVEN-24', async ({
+    page,
+    banco,
+  }) => {
+    await abrirPdv(page);
+    await seletorDeOrigem(page).selectOption(D.origemBeta.id);
+    await adicionar(page, D.bottonG.nome, 2); // 8 pela regra do produto
+    await adicionar(page, D.bottonP.nome); // 5, tabela
+    await pagarCom(page, 'Dinheiro');
+    await expect(carrinho(page).getByText(`${D.promoBottons.nome}:`)).toBeVisible();
+    await expect(carrinho(page).getByText('DINHEIRO (R$ 2):')).toBeVisible();
+
+    const venda = await finalizar(page, banco);
+    expect(venda).toMatchObject({
+      origemId: D.origemBeta.id,
+      depositoId: D.depLoja, // origem sem depósito: usa o padrão
+      depositoNome: 'Loja',
+      regraPrecoId: D.regraBeta,
+      subtotal: 21,
+      desconto: 7,
+      valorTotal: 14,
+      comissao: 0.7, // 5% do total
+      formaPagamento: 'dinheiro',
+      auditoriaDesconto: {
+        natureza: 'COMBINADO',
+        valorCalculadoAutomatico: 7,
+        promocoesAplicadas: [{ id: D.promoBottons.id, nome: D.promoBottons.nome, desconto: 5, qtdItens: 3 }],
+        descontoFormaPagamento: { forma: 'dinheiro', tipo: 'val', valorConfigurado: 2, descontoCalculado: 2 },
+      },
+    });
+    expect(venda.itens).toEqual([
+      expect.objectContaining({
+        produtoId: D.bottonG.id,
+        precoUnitario: 8,
+        precoOriginal: 10,
+        origemPreco: 'REGRA_ORIGEM_PRODUTO',
+        regraPrecoId: D.regraBeta,
+        regraPrecoNome: D.origemBeta.nome,
+      }),
+      expect.objectContaining({ produtoId: D.bottonP.id, precoUnitario: 5, origemPreco: 'TABELA_PADRAO' }),
+    ]);
+    // A origem não tem depósito: a venda baixa do padrão (Loja), que o Botton Pequeno não tinha.
+    expect(await banco.documento(`Produtos/${D.bottonP.id}`)).toMatchObject({
+      estoque: 2,
+      estoquePorDeposito: { [D.depLoja]: 2 },
+    });
+  });
+
+  test('desconto padrão da regra: botão "Aplicar" e natureza REGRA_ORIGEM @PDVVEN-15 @PDVVEN-17 @PDVVEN-23', async ({
+    page,
+    banco,
+  }) => {
+    await abrirPdv(page);
+    await seletorDeOrigem(page).selectOption(D.origemBeta.id);
+    await adicionar(page, D.chaveiro.nome); // 20 pela regra da categoria
+    await pagarCom(page, 'Crédito'); // os botões de pagamento só aparecem com itens no carrinho
+    await carrinho(page).getByRole('button', { name: '⚡ Aplicar 10%' }).click();
+    await expect(page.getByText('Desconto padrão da regra aplicado!')).toBeVisible();
+
+    const venda = await finalizar(page, banco);
+    expect(venda).toMatchObject({
+      subtotal: 20,
+      desconto: 2,
+      valorTotal: 18,
+      comissao: 0.9,
+      formaPagamento: 'credito',
+      auditoriaDesconto: {
+        natureza: 'REGRA_ORIGEM',
+        foiEditadoManualmente: true,
+        inputInformado: { tipo: 'pct', valor: 10 },
+        descontoRegraOrigem: { regraId: D.regraBeta, origemNome: D.origemBeta.nome, tipo: 'pct', valorConfigurado: 10 },
+      },
+    });
+    expect(venda.itens).toEqual([
+      expect.objectContaining({ origemPreco: 'REGRA_ORIGEM_CATEGORIA', precoOriginal: 25 }),
+    ]);
+  });
+
+  test('desconto manual e taxa do débito (só no checkout) @PDVVEN-16 @PDVVEN-17 @PDVVEN-20 @PDVVEN-23', async ({
+    page,
+    banco,
+  }) => {
+    await abrirPdv(page);
+    await adicionar(page, D.chaveiro.nome);
+    await pagarCom(page, 'Débito');
+    await carrinho(page).getByPlaceholder('0,00').fill('5');
+    await expect(carrinho(page).getByText(reais(20), { exact: true }).last()).toBeVisible();
+
+    const venda = await finalizar(page, banco);
+    expect(venda).toMatchObject({
+      subtotal: 25,
+      desconto: 5,
+      valorTotal: 20,
+      taxaPagamento: 0.4,
+      taxaPagamentoConfig: { tipo: 'pct', valor: 2 },
+      valorLiquido: 19.6,
+      auditoriaDesconto: { natureza: 'MANUAL', foiEditadoManualmente: true, descontoFormaPagamento: null },
+    });
+  });
+
+  test('o desconto manual é sobrescrito quando o automático aumenta [DECIDIR M6] @PDVVEN-13 @PDVVEN-14', async ({
+    page,
+  }) => {
+    await abrirPdv(page);
+    const desconto = carrinho(page).getByPlaceholder('0,00');
+    await adicionar(page, D.adesivo.nome); // pix 10%: automático 0,30
+    await expect(desconto).toHaveValue('0.3');
+    await desconto.fill('1');
+    await expect(carrinho(page).getByRole('button', { name: '⚡ Auto (R$ 0,30)' })).toBeVisible();
+    await adicionar(page, D.adesivo.nome); // automático sobe para 0,60 e apaga o manual
+    await expect(desconto).toHaveValue('0.6');
+  });
+});

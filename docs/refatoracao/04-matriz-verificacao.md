@@ -1,0 +1,258 @@
+# Matriz de verificação
+
+Liga cada item do checklist de regressão (diagnóstico §9) ao que o verifica: um teste E2E de caracterização, um passo de teste de aceitação (UAT) ou "pendente". Criada na F0-T12 (R-0027) e atualizada por toda tarefa que mexer num item (AGENTS.md §3, item 4).
+
+Montada na F0-T12 a partir das marcas `@ID` nos títulos dos testes de `tests/e2e/`. Quem muda um teste ou um item atualiza as linhas tocadas no mesmo commit.
+
+## Resumo
+
+- Itens: 204 (os 203 do inventário original e o SHELL-27).
+- Com teste E2E: 90. Só com passo de UAT: 114. Pendentes: 0.
+- Os testes rodam com `npm run test:e2e`: o build de produção (modo `emulator`) servido pelo `vite preview`, num emulador próprio, com os dados sintéticos de `tests/e2e/suporte/dados.ts`, recarregados antes de cada teste.
+- Caracterização (D-18): os testes descrevem o comportamento de hoje, inclusive os bugs. Nenhum caso existente é alterado ou apagado sem uma decisão ou um bug que o justifique (AGENTS.md §2, regra 6, e §9).
+
+## Bugs e decisões com teste de caracterização
+
+Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportamento certo, no mesmo commit (plano §7, F1).
+
+| Bug ou decisão | Teste | Tarefa que inverte |
+|---|---|---|
+| A5 (origem volta para a 1ª) | `shell.spec.ts` › [BUG A5] … | F1-T03 |
+| A7 (seed automático de promoções) | `regras.spec.ts` › [BUG A7] … | F1-T02 |
+| A8 (Enter salva a venda na edição) | `vendas.spec.ts` › [BUG A8] … | F1-T04 |
+| M1 (cancelamento estorna em dobro) | `vendas.spec.ts` › [BUG M1] … | F1-T06 |
+| M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [BUG M5] | F1-T07 |
+| M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [BUG M9] … | F1-T05 |
+| M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
+| M21 ("Carregar Produtos de Teste") | `regras.spec.ts` › [BUG M21] … | F1-T02 |
+| M6 (desconto manual sobrescrito) [DECIDIR] | `pdv.spec.ts` › o desconto manual é sobrescrito … | F7-T01 e F7-T02 (D-09) |
+
+O M8 (erro de listener vira lista vazia, sem estado de carregamento) não tem teste próprio: provocar o erro exige mexer nas regras do emulador. Os testes esperam os dados antes de agir, porque a tela vazia aparece também durante o carregamento. Entra na F1-T08.
+
+## Passos de UAT
+
+Executados pelo usuário nos tablets, na homologação. Cada passo precisa da sua aprovação para valer como cobertura (plano §1, DoD-01).
+
+| Passo | O que conferir | Itens |
+|---|---|---|
+| UAT-01 | Layout e gestos: tablet em retrato e paisagem, celular deitado (altura ≤ 550) e janela de 1280 px. Conferir painel lateral, barra inferior e bottom sheet, layout compacto, header que se esconde e reaparece, e o carregamento inicial. | SHELL-01, SHELL-09, SHELL-11, SHELL-12, SHELL-20, SHELL-21, PDVCAT-05, PDVCAT-12, PDVVEN-30, PDVVEN-31, PDVVEN-32, PDVVEN-33, PDVVEN-34, PDVVEN-35 |
+| UAT-02 | Componentes comuns: ESC, fundo e X no Confirm; toasts empilhados e fixos; MultiSelect com busca (mais de 5 opções), "Marcar todas", X e clique fora. | COMUM-03, COMUM-04, COMUM-05, COMUM-06, COMUM-07, COMUM-08, COMUM-09, COMUM-10, COMUM-11, COMUM-12 |
+| UAT-03 | PDV, detalhes do catálogo e do carrinho: ordem dos chips por vendas de 6 meses, foto e lightbox, botão "−" no card, preço riscado, badges do cabeçalho, cores das formas, "Gravando..." e o que se mantém depois da venda. | PDVCAT-04, PDVCAT-10, PDVCAT-13, PDVCAT-14, PDVCAT-15, PDVCAT-16, PDVVEN-02, PDVVEN-07, PDVVEN-18, PDVVEN-22, PDVVEN-29 |
+| UAT-04 | PDV, falhas: vender sem nenhuma origem cadastrada (aviso) e com a rede cortada durante a gravação (toast de erro, carrinho mantido). | PDVVEN-21, PDVVEN-28 |
+| UAT-05 | Vendas, lista: filtros de categoria e coleção (com "Sem categoria"), estados vazios, card completo (data, badges, itens, desconto e taxa), preço "sem regra", botão Editar e formato da moeda. | VENHIS-03, VENHIS-08, VENHIS-09, VENHIS-10, VENHIS-11, VENHIS-13 |
+| UAT-06 | Edição de venda: select de origem, formas, −/+ e preço do item, remover item, desconto com "Zerar", totais e lucro, prévia de estoque e as duas validações. | VENEDI-02, VENEDI-03, VENEDI-05, VENEDI-07, VENEDI-08, VENEDI-09, VENEDI-10, VENEDI-11 |
+| UAT-07 | Origens (modal): lista, depósito por linha, renomear, excluir (inclusive a atual) e campos que persistem ao fechar. | ORIG-02, ORIG-03, ORIG-04, ORIG-05, ORIG-06 |
+| UAT-08 | Produtos: busca, filtros, "Organizar", badges, lucro %, miniatura, estoque legado com cores, editar (com foto WebP) e excluir. | PROD-04, PROD-05, PROD-06, PROD-07, PROD-08, PROD-09, PROD-10, PROD-11, PROD-12, PROD-14, PROD-16, PROD-17 |
+| UAT-09 | Estoque: "Gerenciar Depósitos", KPIs, filtros rápidos e suas contagens, "Definir X", e a reposição em lote completa. | EST-02, EST-03, EST-04, EST-05, EST-09, EST-10, EST-11, EST-12, EST-13 |
+| UAT-10 | Categorias, coleções e depósitos: busca e contagem, renomear, excluir com aviso de produtos, e o modal de depósitos (criar, padrão, vínculo de origens, excluir). | TAXDEP-02, TAXDEP-03, TAXDEP-04, TAXDEP-05, TAXDEP-06, TAXDEP-07 |
+| UAT-11 | Regras de preço: botões do cabeçalho, KPIs, cards, modal da regra (4 abas, validações, salvar), aba de promoções e o modal de promoção completo. | REGRA-03, REGRA-04, REGRA-05, REGRA-06, REGRA-07, REGRA-08, REGRA-09, REGRA-10, REGRA-11, REGRA-12, REGRA-13, REGRA-14, REGRA-15, REGRA-16, REGRA-17, REGRA-18, REGRA-19, REGRA-21, REGRA-23, REGRA-24, REGRA-25, REGRA-26, REGRA-27, REGRA-28, REGRA-29, REGRA-31, DADOS-05 |
+| UAT-12 | Shell: logout e troca de usuário encerram os listeners; o modal de origens fica montado; login com e-mail com espaços; mostrar/ocultar senha e "Entrando...". | SHELL-03, SHELL-13, SHELL-22, SHELL-25 |
+
+## Itens
+
+| Item | Comportamento | Coberto por |
+|---|---|---|
+| SHELL-01 | Enquanto o onAuthStateChanged não responde, aparece a tela "Carregando Crodiloja..."… | UAT-01 (passo a aprovar) |
+| SHELL-02 | Sem usuário, renderiza o LoginScreen (recebe theme e toggleTheme). | E2E: `abre-no-emulador.spec.ts` › sem usuário, o app abre na tela de login conectado ao emulador |
+| SHELL-03 | Após o login, abre os 9 listeners. Eles são cancelados no logout ou na troca de usuário. | UAT-12 (passo a aprovar) |
+| SHELL-04 | Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z). [BUG A5] | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho<br>`shell.spec.ts` › [BUG A5] numa sessão que começou sem origem salva, qualquer mudança nas origens volta para a 1ª |
+| SHELL-05 | O currentEventId fica salvo em localStorage.crodiloja_event_id (só quando tem valor).… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho |
+| SHELL-06 | Padrão light, salvo em localStorage.crodiloja_theme. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
+| SHELL-07 | Aplicado em <html data-theme> por um script anti-flash no index.html e também pelo App. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
+| SHELL-08 | Toggle Sol/Lua no Navbar e no Login, com tooltip "Mudar para Modo Claro/Escuro". | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
+| SHELL-09 | Logo invertido no tema escuro (.crodiloja-logo). | UAT-01 (passo a aprovar) |
+| SHELL-10 | Abas pdv (padrão, não persistida), vendas, produtos e regras. Trocar de aba zera o… | E2E: `shell.spec.ts` › abas e versão na barra |
+| SHELL-11 | Layout com 100dvh, em coluna e overflow: hidden. | UAT-01 (passo a aprovar) |
+| SHELL-12 | O header só se esconde automaticamente com celular deitado (innerW>innerH &&… | UAT-01 (passo a aprovar) |
+| SHELL-13 | O EventosModal fica sempre montado. Toast e Confirm só existem no ramo autenticado. | UAT-12 (passo a aprovar) |
+| SHELL-14 | index.html: lang pt-BR, zoom desativado, viewport-fit=cover, título "Crodiloja - PDV… | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login |
+| SHELL-15 | Logo + "Crodiloja". | E2E: `shell.spec.ts` › abas e versão na barra |
+| SHELL-16 | Select "Origem:" ordenado. Troca sem confirmação, mesmo com carrinho aberto. | E2E: `pdv.spec.ts` › trocar a origem recalcula o preço do carrinho pela regra<br>`shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho |
+| SHELL-17 | "+ Criar 1ª Origem" quando não há origens. Botão "+" ("Adicionar nova origem") que… | E2E: `regras.spec.ts` › origens: criar seleciona a nova |
+| SHELL-18 | 4 abas (PDV, Vendas, Produtos, Regras de Preço), com estilo de aba ativa. | E2E: `shell.spec.ts` › abas e versão na barra |
+| SHELL-19 | Logout com tooltip "Sair (email)" e confirmDialog ("Sair do Sistema", "Deseja… | E2E: `shell.spec.ts` › logout pede confirmação |
+| SHELL-20 | Oculta com isHeaderHidden: maxHeight 0, opacity 0, translateY(-100%), transição de 0,28 s. | UAT-01 (passo a aprovar) |
+| SHELL-21 | Sticky com z-index 40. Com altura ≤520 px em paisagem, o padding é compactado (index.css). | UAT-01 (passo a aprovar) |
+| SHELL-22 | signInWithEmailAndPassword(email.trim(), senha). | UAT-12 (passo a aprovar) |
+| SHELL-23 | Campos vazios: "Por favor, preencha o e-mail e a senha." | E2E: `shell.spec.ts` › mensagens de erro do login |
+| SHELL-24 | Mensagens de erro: | E2E: `shell.spec.ts` › mensagens de erro do login |
+| SHELL-25 | Mostrar/ocultar senha. Botão "Entrando..." com opacidade 0,7. | UAT-12 (passo a aprovar) |
+| SHELL-26 | Não existe recuperação de senha nem cadastro. | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login |
+| SHELL-27 | A versão do app (v<versão>+<SHA>, com .mod em build não commitado) aparece no rodapé… | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login<br>`shell.spec.ts` › abas e versão na barra |
+| COMUM-01 | await confirmDialog({title, message, confirmText, cancelText, danger}) devolve um… | E2E: `shell.spec.ts` › logout pede confirmação |
+| COMUM-02 | Valores padrão: "Confirmação", "Tem certeza que deseja prosseguir?", "Confirmar",… | E2E: `shell.spec.ts` › logout pede confirmação |
+| COMUM-03 | ESC, clique no fundo e X cancelam. Confirmar tem autoFocus, então Enter confirma. | UAT-02 (passo a aprovar) |
+| COMUM-04 | Usa white-space: pre-line. Ícone AlertTriangle ou HelpCircle. Se não estiver montado,… | UAT-02 (passo a aprovar) |
+| COMUM-05 | Métodos toast.success, error, warning e info(msg, duration), com durações padrão de… | UAT-02 (passo a aprovar) |
+| COMUM-06 | Pilha no topo central, largura 90% com máximo de 440 px, z-index 9999, sem limite de… | UAT-02 (passo a aprovar) |
+| COMUM-07 | Gatilho mostra o placeholder, o nome do item, "1 {singular}" ou "N {plural}", com… | UAT-02 (passo a aprovar) |
+| COMUM-08 | X dentro do gatilho limpa a seleção. Seta gira ao abrir. | UAT-02 (passo a aprovar) |
+| COMUM-09 | Clique fora fecha. | UAT-02 (passo a aprovar) |
+| COMUM-10 | Busca interna só com mais de 5 opções. A busca persiste ao fechar. | UAT-02 (passo a aprovar) |
+| COMUM-11 | allLabel limpa a seleção (vazio significa todos). "Marcar todas" ignora a busca. | UAT-02 (passo a aprovar) |
+| COMUM-12 | Checkbox visual. count é opcional. | UAT-02 (passo a aprovar) |
+| PDVCAT-01 | Só exibe produtos com ativo !== false. | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
+| PDVCAT-02 | Busca por nome com lowercase, trim e includes. Não ignora acentos, não tem debounce.… | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria |
+| PDVCAT-03 | Chips de categoria com multisseleção. "Todos (N ativos)" limpa a seleção. Chip… | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria |
+| PDVCAT-04 | Chips e grupos são ordenados por quantidade vendida nos últimos 6 meses, com desempate… | UAT-03 (passo a aprovar) |
+| PDVCAT-05 | "Ver todas" / "Recolher": recolhido é 1 linha com scroll horizontal; expandido quebra… | UAT-01 (passo a aprovar) |
+| PDVCAT-06 | Grupos por categoria com cabeçalho "Nome:" e "N item/itens". Produtos em ordem A-Z. | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
+| PDVCAT-07 | Grupo "Outros" para produto sem categoria ou com categoria excluída. Só aparece sem… | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
+| PDVCAT-08 | Sem produtos: "Nenhum produto cadastrado ainda", com os botões "Carregar Produtos de… | E2E: `regras.spec.ts` › [BUG M21] PDV vazio oferece "Carregar Produtos de Teste" |
+| PDVCAT-09 | Sem resultado no filtro: "Nenhum produto encontrado para o filtro selecionado." | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria |
+| PDVCAT-10 | Clique adiciona 1 unidade. Ao pressionar, escala para 0,98. | UAT-03 (passo a aprovar) |
+| PDVCAT-11 | Borda primária quando o produto já está no carrinho, com badge de quantidade. | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |
+| PDVCAT-12 | Nome cortado em 2 linhas, com title. Grade minmax(180px), altura mínima de 130. | UAT-01 (passo a aprovar) |
+| PDVCAT-13 | Foto vem de fotoUrl, foto, imagemUrl ou imagem. Miniatura de 56 px com lazy. | UAT-03 (passo a aprovar) |
+| PDVCAT-14 | Botão "−" aparece quando a quantidade é maior que 0 (com stopPropagation). O "+" é só… | UAT-03 (passo a aprovar) |
+| PDVCAT-15 | Mostra o preço efetivo da regra. O preço de tabela aparece riscado sempre que for… | UAT-03 (passo a aprovar) |
+| PDVCAT-16 | Fecha com clique fora, X ou ESC. Mostra o nome e a imagem com no máximo 65vh. | UAT-03 (passo a aprovar) |
+| PDVVEN-01 | addToCart: se o item já existe, soma 1 e recalcula o preço da linha. Se não existe,… | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |
+| PDVVEN-02 | Não verifica estoque nem mostra estoque no PDV. [DECIDIR] | UAT-03 (passo a aprovar) |
+| PDVVEN-03 | updateQuantity ±1. Com quantidade ≤ 0, remove a linha. Não recalcula o preço. | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |
+| PDVVEN-04 | Troca da regra ou da origem recalcula o preço do carrinho todo. | E2E: `pdv.spec.ts` › trocar a origem recalcula o preço do carrinho pela regra |
+| PDVVEN-05 | "Limpar" sem confirmação zera carrinho, desconto e refs. | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |
+| PDVVEN-06 | Linha do item: nome, "R$ x cada", botões −/qtd/+ de 32 px e subtotal. | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |
+| PDVVEN-07 | Cabeçalho: "Venda Atual" com total de unidades, badge do depósito (se a origem tiver… | UAT-03 (passo a aprovar) |
+| PDVVEN-08 | Carrinho vazio: "Carrinho vazio" e "Toque nos produtos ao lado para adicionar à venda… | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |
+| PDVVEN-09 | Regra ativa: a primeira com origemId ou eventoId igual à origem atual e ativo !== false. | E2E: `pdv.spec.ts` › trocar a origem recalcula o preço do carrinho pela regra<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
+| PDVVEN-10 | Prioridade de preço: produto > coleção > categoria > tabela. Aceita valor ≥ 0. | E2E: `pdv.spec.ts` › trocar a origem recalcula o preço do carrinho pela regra<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
+| PDVVEN-11 | Promoções (motor no service): | E2E: `pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
+| PDVVEN-12 | Desconto da forma de pagamento: lê cfg.desconto // cfg (formato novo ou antigo). | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
+| PDVVEN-13 | Desconto automático = round2(promo + pagamento). Ele preenche o campo de desconto (em… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5]<br>`pdv.spec.ts` › o desconto manual é sobrescrito quando o automático aumenta [DECIDIR M6] |
+| PDVVEN-14 | Botão "⚡ Auto (R$ X)" restaura o automático. Aparece quando o desconto foi editado à… | E2E: `pdv.spec.ts` › o desconto manual é sobrescrito quando o automático aumenta [DECIDIR M6] |
+| PDVVEN-15 | Botão "⚡ Aplicar X% / R$ X": aparece quando a regra tem descontoPadrao.valor > 0 e o… | E2E: `pdv.spec.ts` › desconto padrão da regra: botão "Aplicar" e natureza REGRA_ORIGEM |
+| PDVVEN-16 | Toggle R$/% marca o desconto como MANUAL. Input numérico, mínimo 0, vazio quando o… | E2E: `pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
+| PDVVEN-17 | discountValue: | E2E: `pdv.spec.ts` › desconto padrão da regra: botão "Aplicar" e natureza REGRA_ORIGEM<br>`pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
+| PDVVEN-18 | Formas de pagamento: | UAT-03 (passo a aprovar) |
+| PDVVEN-19 | Resumo: Subtotal, "Desconto: - R$", uma linha por promoção, a linha "PIX (…)" do… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5] |
+| PDVVEN-20 | Taxa e comissão são calculadas só no checkout, sem aparecer na tela. | E2E: `pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam<br>`pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
+| PDVVEN-21 | Carrinho vazio: não faz nada. Sem origem: warning "Por favor, crie ou selecione uma… | UAT-04 (passo a aprovar) |
+| PDVVEN-22 | Durante o envio: botão desabilitado com "Gravando...". | UAT-03 (passo a aprovar) |
+| PDVVEN-23 | Natureza do desconto, por prioridade: REGRA_ORIGEM > MANUAL > COMBINADO >… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam<br>`pdv.spec.ts` › desconto padrão da regra: botão "Aplicar" e natureza REGRA_ORIGEM<br>`pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
+| PDVVEN-24 | Depósito da venda: o da origem; se não houver, o padrão; depois deposits[0]; por fim null. | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
+| PDVVEN-25 | Payload gravado: | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5] |
+| PDVVEN-26 | O estoque é baixado no mesmo batch da venda (com increment). Estoque negativo é permitido. | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5] |
+| PDVVEN-27 | Sucesso: | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5] |
+| PDVVEN-28 | Erro: toast "Houve um erro ao registrar a venda: {msg}". O carrinho é mantido. | UAT-04 (passo a aprovar) |
+| PDVVEN-29 | Não são resetados após a venda: forma de pagamento, busca, filtros e expansão dos chips. | UAT-03 (passo a aprovar) |
+| PDVVEN-30 | Largura ≥ 900 px: painel lateral de 380 px (máximo 40%). | UAT-01 (passo a aprovar) |
+| PDVVEN-31 | Largura < 900 px em retrato: barra inferior (unidades, "Toque para fechar a venda",… | UAT-01 (passo a aprovar) |
+| PDVVEN-32 | Paisagem com altura ≤ 550 ou largura ≤ 899: painel de 48% (mínimo 300 px). | UAT-01 (passo a aprovar) |
+| PDVVEN-33 | Altura ≤ 520: layout compacto. Os botões de pagamento perdem o ícone e o título some.… | UAT-01 (passo a aprovar) |
+| PDVVEN-34 | Header escondido por gestos em celular deitado: | UAT-01 (passo a aprovar) |
+| PDVVEN-35 | Padding inferior de 90 px na grade para a barra móvel. | UAT-01 (passo a aprovar) |
+| VENHIS-01 | Origem: select com "Todas as Origens" (ALL) e as origens em A-Z. O valor inicial vem… | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
+| VENHIS-02 | Período: padrão dos últimos 90 dias até hoje. | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
+| VENHIS-03 | Categorias e coleções (MultiSelect): | UAT-05 (passo a aprovar) |
+| VENHIS-04 | "Limpar filtros" aparece com origem, categoria ou coleção ativas. Não limpa as datas.… | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
+| VENHIS-05 | Faturamento = Σ valorTotal. Entre parênteses, o faturamento "sem a regra de origem"… | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
+| VENHIS-06 | Ticket médio. Quantidade de vendas ("pedido"/"pedidos"). Itens vendidos ("un."). | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
+| VENHIS-07 | Lucro bruto = Σ(valorTotal − Σ custo do snapshot × quantidade − taxaPagamento). Não… | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
+| VENHIS-08 | Estados vazios: | UAT-05 (passo a aprovar) |
+| VENHIS-09 | Card da venda: | UAT-05 (passo a aprovar) |
+| VENHIS-10 | O preço "sem regra" é o precoOriginal. Se não houver, usa o prod.preco atual; senão, o… | UAT-05 (passo a aprovar) |
+| VENHIS-11 | "Editar" abre o EditSaleModal. | UAT-05 (passo a aprovar) |
+| VENHIS-12 | "Cancelar": | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro<br>`vendas.spec.ts` › [BUG M1] cancelar a mesma venda em dois aparelhos estorna o estoque duas vezes |
+| VENHIS-13 | Moeda formatada sem separador de milhar. O estado da tela se perde ao trocar de aba. | UAT-05 (passo a aprovar) |
+| VENEDI-01 | Carrega a origem (eventoId), a forma de pagamento (padrão pix), as observações, o… | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
+| VENEDI-02 | Select de origem com as ativas em A-Z (sem opção vazia). | UAT-06 (passo a aprovar) |
+| VENEDI-03 | 4 botões de forma de pagamento. | UAT-06 (passo a aprovar) |
+| VENEDI-04 | Observações, salvas com trim(). | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
+| VENEDI-05 | Itens: −/qtd/+ (o − fica desabilitado com quantidade ≤ 1; valor inválido vira 1).… | UAT-06 (passo a aprovar) |
+| VENEDI-06 | Adicionar produto: | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original<br>`vendas.spec.ts` › [BUG A8] Enter na busca de produto da edição salva a venda |
+| VENEDI-07 | Desconto em R$ com botão "Zerar". Não existe desconto em %. | UAT-06 (passo a aprovar) |
+| VENEDI-08 | Subtotal; "Valor Final" = max(0, subtotal − desconto); "Lucro Bruto Estimado" = total… | UAT-06 (passo a aprovar) |
+| VENEDI-09 | Prévia de estoque por produto: "N un. ➔ M un.", "+X estornará" ou "−X baixará". | UAT-06 (passo a aprovar) |
+| VENEDI-10 | Sem itens: "A venda precisa conter pelo menos 1 item…". | UAT-06 (passo a aprovar) |
+| VENEDI-11 | Sem origem: "Por favor, selecione uma origem/feira para a venda." | UAT-06 (passo a aprovar) |
+| VENEDI-12 | Payload: origem e nome atuais. taxaPagamento e taxaPagamentoConfig copiadas da venda… | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
+| VENEDI-13 | O service: | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
+| VENEDI-14 | Toasts "Venda atualizada com sucesso! O estoque foi recalculado." e de erro. Botão… | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
+| ORIG-01 | Criar: nome obrigatório ("Ex: Shinobi Spirit"). Select "Depósito de estoque" (só… | E2E: `regras.spec.ts` › origens: criar seleciona a nova |
+| ORIG-02 | Lista: A-Z, com máximo de 280 px. Vazia: "Nenhuma origem criada ainda." Clicar… | UAT-07 (passo a aprovar) |
+| ORIG-03 | Depósito por linha: select que grava na hora (setEventDeposit). Valor null significa o… | UAT-07 (passo a aprovar) |
+| ORIG-04 | Renomear: inline com ✓ e X. Nome vazio é ignorado. | UAT-07 (passo a aprovar) |
+| ORIG-05 | Excluir: confirmação "Excluir Origem" e soft delete. Se era a origem atual, seleciona… | UAT-07 (passo a aprovar) |
+| ORIG-06 | Os campos digitados persistem entre fechar e abrir o modal (ele está sempre montado). | UAT-07 (passo a aprovar) |
+| PROD-01 | Título "Catálogo & Categorias". Largura máxima de 1050. | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos |
+| PROD-02 | 4 abas: "Produtos (N)", "Estoque", "Categorias (N)" e "Coleções (N)". As contagens… | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos |
+| PROD-03 | Botão "Novo Produto" só na aba Produtos. | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos |
+| PROD-04 | Ordem A-Z pt-BR. Busca por nome com X. | UAT-08 (passo a aprovar) |
+| PROD-05 | Filtros múltiplos de categoria e coleção, com "Sem categoria" e "Sem coleção" (casam… | UAT-08 (passo a aprovar) |
+| PROD-06 | "Mostrando X de Y". "Limpar filtros" não limpa o agrupamento. | UAT-08 (passo a aprovar) |
+| PROD-07 | "Organizar: Por Categoria / Por Coleção" em 2 níveis. | UAT-08 (passo a aprovar) |
+| PROD-08 | Badges de categoria, coleção e Ativo/Inativo. | UAT-08 (passo a aprovar) |
+| PROD-09 | "Lucro: X%" = (preço − custo)/preço, só quando os dois são maiores que 0. | UAT-08 (passo a aprovar) |
+| PROD-10 | Miniatura de 44 px com lightbox. | UAT-08 (passo a aprovar) |
+| PROD-11 | "Estoque: N un" vem do legado (vermelho se < 0, âmbar se = 0). Borda vermelha se… | UAT-08 (passo a aprovar) |
+| PROD-12 | Mostra preço de venda e custo. | UAT-08 (passo a aprovar) |
+| PROD-13 | Switch ativo/inativo sem confirmação, com toast "(não aparecerá no PDV)". | E2E: `produtos.spec.ts` › inativar sem confirmação, com aviso |
+| PROD-14 | Editar. Excluir com confirmação "Excluir Produto" e soft delete. Não há interface de… | UAT-08 (passo a aprovar) |
+| PROD-15 | Novo: pré-seleciona a 1ª categoria e a 1ª coleção, ativo, estoque 0. [BUG M13] | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] |
+| PROD-16 | Editar: preço e custo formatados. Categoria e coleção do produto, ou a primeira se não… | UAT-08 (passo a aprovar) |
+| PROD-17 | Foto: | UAT-08 (passo a aprovar) |
+| PROD-18 | Campos: | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] |
+| PROD-19 | Validação: "Informe o nome do produto e um preço de venda válido!". O custo não é… | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] |
+| PROD-20 | Botão "Salvando..." / "Atualizar Produto" / "Cadastrar Produto". Enter submete. Fecha… | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] |
+| EST-01 | Select "📦 Todos os depósitos" / "🏢 nome ★", salvo em… | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito |
+| EST-02 | "Gerenciar Depósitos (N)" abre o DepositosModal. | UAT-09 (passo a aprovar) |
+| EST-03 | KPIs (só produtos ativos, no depósito selecionado): | UAT-09 (passo a aprovar) |
+| EST-04 | Busca. Filtros rápidos: | UAT-09 (passo a aprovar) |
+| EST-05 | Filtros de categoria e coleção, "Mostrando X de Y", "Limpar filtros" e "Organizar". | UAT-09 (passo a aprovar) |
+| EST-06 | Estados vazios (o botão do segundo tem o [BUG M9]). | E2E: `produtos.spec.ts` › [BUG M9] "Limpar filtros" do estado vazio do estoque lança ReferenceError |
+| EST-07 | Badges; preço • custo (custo só se maior que 0); "ESTOQUE ATUAL" com cores; "no… | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito |
+| EST-08 | Os ajustes só aparecem com um depósito específico selecionado: | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito |
+| EST-09 | Abertura: zera o mapa e os filtros. O destino é o depósito selecionado, senão o… | UAT-09 (passo a aprovar) |
+| EST-10 | "Depósito de Destino:" (se houver depósitos). Busca, filtros e "Organizar". Lista com… | UAT-09 (passo a aprovar) |
+| EST-11 | Linha: "Atual: N un" e "➔ Novo: N un (+q)". Botões +1, +5 e +10. Input com mínimo 0;… | UAT-09 (passo a aprovar) |
+| EST-12 | Rodapé: "N produto(s) no lote", "Total a repor: +N unidades", "Limpar" e "Confirmar… | UAT-09 (passo a aprovar) |
+| EST-13 | Confirmação não-danger, depois replenishStockBatch (writeBatch) e toast. O X descarta… | UAT-09 (passo a aprovar) |
+| TAXDEP-01 | Criar: obrigatório, toast "X" criada!. Aceita duplicados. | E2E: `produtos.spec.ts` › categorias: criar aceita nome duplicado |
+| TAXDEP-02 | Busca (só se houver itens). Lista A-Z com "(N produtos)", contando inativos. | UAT-10 (passo a aprovar) |
+| TAXDEP-03 | Renomear inline com ✓ e ✕. Toast "Categoria atualizada!". | UAT-10 (passo a aprovar) |
+| TAXDEP-04 | Excluir: confirmação; se houver produtos vinculados, mostra "ATENÇÃO: Existem N… | UAT-10 (passo a aprovar) |
+| TAXDEP-05 | Criar: nome obrigatório ("Informe o nome do depósito!") e descrição. | UAT-10 (passo a aprovar) |
+| TAXDEP-06 | Vínculo de origens: | UAT-10 (passo a aprovar) |
+| TAXDEP-07 | Lista com o padrão primeiro. | UAT-10 (passo a aprovar) |
+| REGRA-01 | Título "Regras de Preço". | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem |
+| REGRA-02 | Abas "Preços por Origem (N)", "Promoções e Combos (N)" e "Formas de Pagamento". Abre… | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem |
+| REGRA-03 | O botão do cabeçalho muda conforme a aba. "Nova Regra por Origem" fica desabilitado… | UAT-11 (passo a aprovar) |
+| REGRA-04 | KPIs: regras configuradas (N ativas), origens vinculadas (configuradas/total),… | UAT-11 (passo a aprovar) |
+| REGRA-05 | Ordem: ativas primeiro, depois por nome da origem. Estado vazio com o botão "Criar… | UAT-11 (passo a aprovar) |
+| REGRA-06 | Criar sem origens: warning e abre o EventosModal. Com todas as origens configuradas: info. | UAT-11 (passo a aprovar) |
+| REGRA-07 | Card: | UAT-11 (passo a aprovar) |
+| REGRA-08 | Resumo no card: | UAT-11 (passo a aprovar) |
+| REGRA-09 | Título "Editar…" ou "Nova Regra de Preço por Origem". | UAT-11 (passo a aprovar) |
+| REGRA-10 | 4 abas: "1. Origem & Comissões", "2. Preço por Categoria", "3. Preço por Coleção" e… | UAT-11 (passo a aprovar) |
+| REGRA-11 | Origem: | UAT-11 (passo a aprovar) |
+| REGRA-12 | Comissão padrão e desconto padrão: checkbox, alternância %/R$ (limpa o valor) e valor. | UAT-11 (passo a aprovar) |
+| REGRA-13 | Preço por categoria e por coleção: | UAT-11 (passo a aprovar) |
+| REGRA-14 | Produtos específicos: | UAT-11 (passo a aprovar) |
+| REGRA-15 | Rodapé com badges de resumo ou "Nenhuma alteração definida ainda". | UAT-11 (passo a aprovar) |
+| REGRA-16 | Validações: origem obrigatória; comissão e desconto ativos exigem valor maior que 0… | UAT-11 (passo a aprovar) |
+| REGRA-17 | Salva só valores maiores que 0. nomeRegra é automático ("Regra - X"). Na edição,… | UAT-11 (passo a aprovar) |
+| REGRA-18 | KPIs: cadastradas (N ativas), por categoria, por coleção e por produto. | UAT-11 (passo a aprovar) |
+| REGRA-19 | Ordem: ativas primeiro, depois por nome. | UAT-11 (passo a aprovar) |
+| REGRA-20 | Estado vazio com os botões "Carregar Promoções Padrões" [DECIDIR #9] e "Criar Promoção". | E2E: `regras.spec.ts` › [BUG A7] abrir Regras de Preço cria as promoções padrão sozinho |
+| REGRA-21 | Card: | UAT-11 (passo a aprovar) |
+| REGRA-22 | Seed padrão: | E2E: `regras.spec.ts` › [BUG A7] abrir Regras de Preço cria as promoções padrão sozinho |
+| REGRA-23 | Valores iniciais: categoria, quantidade 3, lote, R$5, todas as origens, ativa. | UAT-11 (passo a aprovar) |
+| REGRA-24 | 4 tipos de alvo. Trocar o tipo limpa os alvos. | UAT-11 (passo a aprovar) |
+| REGRA-25 | Seletor de alvos: "Selecionados: N", "Marcar todos" (só os filtrados, substitui a… | UAT-11 (passo a aprovar) |
+| REGRA-26 | Quantidade (mínimo 1). Regra "A cada N" ou "A partir de N". Desconto em R$ ou %. | UAT-11 (passo a aprovar) |
+| REGRA-27 | Origens: "Todas as origens" ou uma lista de checkboxes. Checkbox "Promoção ativa". | UAT-11 (passo a aprovar) |
+| REGRA-28 | Validações: nome; quantidade ≥ 1; valor > 0; % ≤ 100; pelo menos 1 alvo (exceto tipo… | UAT-11 (passo a aprovar) |
+| REGRA-29 | Payload: alvoIds:[] quando o tipo é geral; origemIds:['todas'] quando vale para todas.… | UAT-11 (passo a aprovar) |
+| REGRA-30 | 4 cards: Pix, Dinheiro, Cartão de Débito e Cartão de Crédito. A borda fica colorida… | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
+| REGRA-31 | Seções "TAXA (CUSTO)" e "DESCONTO (PROMOÇÃO)": ativa/inativa, %/R$ e valor (≥ 0;… | UAT-11 (passo a aprovar) |
+| REGRA-32 | Na leitura, converte o formato antigo para o novo. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
+| REGRA-33 | "Salvar Configurações" grava o documento inteiro, com toasts. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
+| DADOS-01 | Soft delete em todas as entidades. Leituras filtram excluido. A função… | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista<br>`vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
+| DADOS-02 | historicoLogs em toda escrita. Ações: CRIACAO, EDICAO, CANCELAMENTO, ESTORNO_VENDA,… | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13]<br>`vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
+| DADOS-03 | criadoPor e atualizadoPor são preenchidos com o e-mail do usuário autenticado,… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5] |
+| DADOS-04 | Os listeners normalizam o schema legado: | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
+| DADOS-05 | Promoções vêm ordenadas com as ativas primeiro e depois por nome. | UAT-11 (passo a aprovar) |
+| DADOS-06 | Vendas são lidas com orderBy criadoEm desc. | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
+| DADOS-07 | Formas de pagamento: setDoc com merge:true em Configuracoes/formasPagamento. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
+| DADOS-08 | replenishStockBatch, createSale, updateSale e deleteSale gravam em batch. | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |

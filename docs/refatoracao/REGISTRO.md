@@ -50,6 +50,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0024](#r-0024) | 2026-12-09 | F0-T10 | CI: o `npm ci` do GitHub recusava o lockfile; o CI passa a usar o npm 11.6.1, o mesmo que o gerou | Não |
 | [R-0025](#r-0025) | 2026-12-09 | F0-T08 | Homologação `crodiloja-hml` criada (Spark), com regras, índices, hosting e a semente; `ops:restaurar` ganha origem `--semente` e destino `hml`; falta inicializar o Auth no console | Sim (só o `crodiloja-hml`; produção intocada) |
 | [R-0026](#r-0026) | 2026-12-09 | F0-T11 | Deploy com trava: `deploy:hml` livre, `deploy:prod` com código de confirmação, versão de rollback e backup antes; predeploy barra a produção e faz o build no modo do projeto | Sim (só o `crodiloja-hml`; produção intocada) |
+| [R-0027](#r-0027) | 2026-12-09 | F0-T12 | Caracterização E2E (33 testes, 90 itens do checklist) no build de produção com dados sintéticos; matriz de verificação com os 204 itens | Não |
 
 ## Modelo de entrada
 
@@ -1228,3 +1229,31 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** a trava do predeploy pode ser contornada de propósito (definindo a variável à mão); ela existe contra o deploy acidental, e o protocolo do AGENTS.md §6 continua valendo. O `hosting:clone` de rollback ainda não foi ensaiado; o ensaio fica para o primeiro deploy real.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0027
+
+**2026-12-09 · F0-T12 · Caracterização E2E e matriz de verificação**
+
+- **Decisões e IDs:** F0-T12; D-18 (caracterização antes de refatorar); DoD-01; bugs A5, A7, A8, M1, M5, M9, M13, M21 e a decisão pendente M6; itens do diagnóstico §9 listados na matriz.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0027)` na mensagem.
+- **Ambiente:** emulador (instância livre mais alta, pelo `test:e2e`). Nenhum acesso à produção nem à homologação.
+- **Como foi feito (pedido do usuário: gastar poucos tokens sem perder a confiabilidade):** um agente só, sem subagentes. Em vez de um teste por item, cada teste percorre um fluxo e confere o documento gravado no emulador campo a campo, cobrindo vários itens de uma vez. Os itens que dependem de olhar a tela (layout, cores, gestos) viraram passos de UAT.
+- **O que foi feito:**
+  1. `tests/e2e/suporte/dados.ts` (novo): dados sintéticos, inventados, com os formatos legados do banco (`Nome` sem `nome`, coleção como referência e como texto, formas de pagamento no formato antigo e no novo, venda só com `eventoId`, venda cancelada) e datas relativas ao momento da carga. Converte para os valores tipados da API REST e de volta.
+  2. `tests/e2e/suporte/app.ts` (novo): fixture automática que, antes de cada teste, apaga o emulador e carrega a conta de teste (UID permitido pelas regras de contenção) e os dados (`carga.mjs`); `Banco` lê e altera documentos como outro aparelho; `entrar` faz o login e espera a origem atual ser gravada.
+  3. Testes novos, marcados com os IDs do checklist: `pdv.spec.ts` (9: catálogo, carrinho e quatro checkouts que conferem o documento da venda e o estoque por depósito), `vendas.spec.ts` (5: filtros e KPIs, cancelamento com estorno, edição), `shell.spec.ts` (7: login, tema, abas, origem, logout), `produtos.spec.ts` (6) e `regras.spec.ts` (5: abas, formas de pagamento, seeds, origens). Com o teste de fumaça da F0-T09, são 33.
+  4. Bugs registrados como são hoje, com [BUG xx] no título: A5 (renomear uma origem em outro aparelho devolve a seleção para a 1ª), A7 (abrir Regras de Preço sem promoções cria 3), A8 (Enter na busca da edição salva a venda), M1 (cancelar em dois aparelhos estorna 2× o estoque: 10 → 14), M5 ("PIX (R$ undefined):"), M9 (`ReferenceError: setStockCategoryFilter is not defined`), M13 (produto novo com a 1ª categoria e a 1ª coleção) e M21 ("Carregar Produtos de Teste"). O M6 [DECIDIR] também: o manual 1,00 vira 0,60 quando o automático sobe.
+  5. `playwright.config.ts`: o app de teste passa a ser o build de produção no modo `emulator` (`vite build` em `node_modules/.e2e/dist-<instância>` + `vite preview`). No modo dev, o `StrictMode` do React montava os listeners duas vezes e a origem atual nunca era gravada numa sessão nova, o que não acontece no app publicado: a caracterização tem de descrever o app que o usuário usa.
+  6. `docs/refatoracao/04-matriz-verificacao.md` (novo): os 204 itens (os 203 e o SHELL-27), 90 com teste E2E e 114 com um dos 12 passos de UAT (UAT-01 a UAT-12), que ainda precisam da aprovação do usuário; nenhum pendente. Traz a tabela dos bugs com teste e a tarefa da F1 que vai invertê-lo.
+- **Descobertas (comportamento de hoje, sem mudança):**
+  - os campos do login e o preço do produto têm `required`: com eles vazios, a validação do navegador barra o envio, e as mensagens do app para esse caso (SHELL-23 e parte do PROD-19) não aparecem;
+  - a tela de Vendas lê a origem atual só ao abrir: aberta antes de as origens chegarem, começa em "Todas as Origens";
+  - o merge do `savePaymentDiscounts` mantém os campos do formato antigo ao lado de `taxa` e `desconto`.
+- **Execuções:** `npm run test:e2e`: 33 passaram. `npm run test:e2e -- --repeat-each 2`: 66 passaram em 4,4 min, sem teste instável. `npm run verify` no pre-commit.
+- **Não feito, de propósito:** um teste de fumaça sobre a semente real. A semente fica fora do repositório e não existe no CI; os dados sintéticos reproduzem os formatos dela, e a semente já foi conferida no app na F0-T06 (R-0019).
+- **Arquivos:** novos `tests/e2e/suporte/dados.ts`, `tests/e2e/suporte/app.ts`, `tests/e2e/{pdv,vendas,shell,produtos,regras}.spec.ts` e `docs/refatoracao/04-matriz-verificacao.md`; alterados `playwright.config.ts`, `AGENTS.md` (§5), `02-plano.md` (F0-T12 concluída), `MAPA.md` e este registro.
+- **Como verificar:** `npm run test:e2e` (cerca de 2 min). Um teste só: `npm run test:e2e -- -g "@PDVVEN-12"`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** os testes rodam um de cada vez (`workers: 1`), porque compartilham o emulador. Um caso existente só muda junto com a decisão ou o bug que o justifica (AGENTS.md §9).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** aprovação dos passos de UAT da matriz pelo usuário (DoD-01).

@@ -1408,7 +1408,7 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - testes Playwright no emulador cobrindo os fluxos críticos do jeito que funcionam hoje, inclusive os bugs, marcados com seu ID;
     - criar `docs/refatoracao/04-matriz-verificacao.md`, ligando os 203 itens a um teste automatizado, a um passo de UAT ou a "pendente".
   - Aceite: suíte passando contra o código atual.
-  - Status: planejada.
+  - Status: concluída (R-0027). Os passos de UAT da matriz ainda precisam da sua aprovação (DoD-01).
 - **F0-T13 · Código e arquivos mortos.** Resp.: IA.
   - Fazer: remover o que a busca comprovar sem uso:
     - `App.css` e os assets do template;
