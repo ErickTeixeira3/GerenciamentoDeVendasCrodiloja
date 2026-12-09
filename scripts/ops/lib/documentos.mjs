@@ -28,7 +28,10 @@ export function colecaoDe(caminhoDoDocumento) {
 export function jsonCanonico(valor) {
   if (Array.isArray(valor)) return `[${valor.map(jsonCanonico).join(',')}]`;
   if (valor && typeof valor === 'object') {
-    return `{${Object.keys(valor).sort().map((chave) => `${JSON.stringify(chave)}:${jsonCanonico(valor[chave])}`).join(',')}}`;
+    return `{${Object.keys(valor)
+      .sort()
+      .map((chave) => `${JSON.stringify(chave)}:${jsonCanonico(valor[chave])}`)
+      .join(',')}}`;
   }
   return JSON.stringify(valor);
 }

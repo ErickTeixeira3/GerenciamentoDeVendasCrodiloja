@@ -1,0 +1,8 @@
+[
+  {
+    "name": "JavaScript do app, todos os blocos, com gzip (F0-T09: o tamanho de hoje; DoD-16: 250 kB na abertura)",
+    "path": "dist/assets/*.js",
+    "gzip": true,
+    "limit": "300 kB"
+  }
+]

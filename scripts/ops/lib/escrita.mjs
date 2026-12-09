@@ -22,19 +22,26 @@ export function exigirEscritaDeRestauracao({ metodo, url, corpo, projeto, raiz, 
   const recusar = (motivo) => {
     throw new Error(`Escrita recusada: ${motivo}`);
   };
-  if (metodo !== 'POST' || url !== `${raiz}/documents:commit`) recusar(`${metodo} ${url} não é o commit do projeto ${projeto}.`);
+  if (metodo !== 'POST' || url !== `${raiz}/documents:commit`)
+    recusar(`${metodo} ${url} não é o commit do projeto ${projeto}.`);
   const chaves = Object.keys(corpo ?? {});
-  if (chaves.length !== 1 || chaves[0] !== 'writes' || !Array.isArray(corpo.writes)) recusar('o corpo só pode ter "writes".');
-  if (corpo.writes.length === 0 || corpo.writes.length > LIMITE_DO_LOTE) recusar(`o lote precisa ter de 1 a ${LIMITE_DO_LOTE} escritas.`);
+  if (chaves.length !== 1 || chaves[0] !== 'writes' || !Array.isArray(corpo.writes))
+    recusar('o corpo só pode ter "writes".');
+  if (corpo.writes.length === 0 || corpo.writes.length > LIMITE_DO_LOTE)
+    recusar(`o lote precisa ter de 1 a ${LIMITE_DO_LOTE} escritas.`);
   const prefixo = `projects/${projeto}/databases/(default)/documents/`;
   for (const escrita of corpo.writes) {
-    if (Object.keys(escrita).sort().join(',') !== 'currentDocument,update') recusar('cada escrita precisa ser só "update" com "currentDocument".');
+    if (Object.keys(escrita).sort().join(',') !== 'currentDocument,update')
+      recusar('cada escrita precisa ser só "update" com "currentDocument".');
     const { update, currentDocument } = escrita;
     if (Object.keys(update).sort().join(',') !== 'fields,name') recusar('o "update" só pode ter "name" e "fields".');
-    if (typeof update.name !== 'string' || !update.name.startsWith(prefixo)) recusar(`documento fora do projeto ${projeto}.`);
+    if (typeof update.name !== 'string' || !update.name.startsWith(prefixo))
+      recusar(`documento fora do projeto ${projeto}.`);
     if (!permitidos.has(update.name)) recusar('documento fora do plano simulado.');
     const condicao = Object.keys(currentDocument ?? {}).join(',');
-    const valida = (condicao === 'exists' && currentDocument.exists === false) || (condicao === 'updateTime' && typeof currentDocument.updateTime === 'string');
+    const valida =
+      (condicao === 'exists' && currentDocument.exists === false) ||
+      (condicao === 'updateTime' && typeof currentDocument.updateTime === 'string');
     if (!valida) recusar('a pré-condição precisa ser "exists: false" ou um "updateTime".');
   }
 }

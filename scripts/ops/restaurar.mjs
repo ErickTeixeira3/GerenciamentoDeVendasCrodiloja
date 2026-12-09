@@ -27,8 +27,13 @@ class Recusa extends Error {}
 const recusar = (mensagem) => {
   throw new Recusa(mensagem);
 };
-const lista = (texto) => (texto ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-const exibir = (caminhos) => (caminhos.length ? ` (${caminhos.slice(0, 10).map(idParaExibir).join(', ')}${caminhos.length > 10 ? '…' : ''})` : '');
+const lista = (texto) =>
+  (texto ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+const exibir = (caminhos) =>
+  caminhos.length ? ` (${caminhos.slice(0, 10).map(idParaExibir).join(', ')}${caminhos.length > 10 ? '…' : ''})` : '';
 
 async function principal() {
   const { values: op } = parseArgs({
@@ -45,26 +50,33 @@ async function principal() {
 
   // 1. Parâmetros e backups, antes de qualquer acesso à rede.
   if (!op.backup) recusar('Informe --backup <pasta>.');
-  if (op.tudo === Boolean(op.colecao)) recusar('Use --tudo (restauração completa) ou --colecao <caminho>, um dos dois.');
+  if (op.tudo === Boolean(op.colecao))
+    recusar('Use --tudo (restauração completa) ou --colecao <caminho>, um dos dois.');
   const ids = lista(op.ids);
   if (ids.length && (op.tudo || lista(op.colecao).length !== 1)) recusar('--ids só vale com uma única --colecao.');
   if (!['emulador', 'producao'].includes(op.destino)) recusar('--destino aceita "emulador" ou "producao".');
 
   const origem = abrirBackup(op.backup);
-  if (origem.resumo.falhas?.length) recusar(`O backup de origem teve ${origem.resumo.falhas.length} leitura(s) com falha e pode estar incompleto.`);
+  if (origem.resumo.falhas?.length)
+    recusar(`O backup de origem teve ${origem.resumo.falhas.length} leitura(s) com falha e pode estar incompleto.`);
   const colecoes = op.tudo ? origem.colecoes : lista(op.colecao);
   const foraDoBackup = colecoes.filter((c) => !origem.colecoes.includes(c));
   if (foraDoBackup.length) recusar(`Coleções que não estão no backup: ${foraDoBackup.join(', ')}.`);
 
   let backupAntes = null;
   if (op.destino === 'producao') {
-    if (origem.resumo.projeto !== PROJETO_PRODUCAO) recusar(`O backup de origem é do projeto ${origem.resumo.projeto}, não da produção.`);
-    if (!op['backup-antes']) recusar('Na produção, informe --backup-antes <pasta>, com um backup completo feito agora (npm run backup:prod).');
+    if (origem.resumo.projeto !== PROJETO_PRODUCAO)
+      recusar(`O backup de origem é do projeto ${origem.resumo.projeto}, não da produção.`);
+    if (!op['backup-antes'])
+      recusar('Na produção, informe --backup-antes <pasta>, com um backup completo feito agora (npm run backup:prod).');
     const antes = abrirBackup(op['backup-antes']);
-    if (antes.resumo.projeto !== PROJETO_PRODUCAO || antes.resumo.falhas?.length) recusar('O --backup-antes precisa ser um backup completo da produção, sem falhas.');
+    if (antes.resumo.projeto !== PROJETO_PRODUCAO || antes.resumo.falhas?.length)
+      recusar('O --backup-antes precisa ser um backup completo da produção, sem falhas.');
     const idade = (Date.now() - Date.parse(antes.resumo.fim)) / 60000;
     if (!(idade >= 0 && idade <= VALIDADE_DO_BACKUP_ANTES_MIN)) {
-      recusar(`O --backup-antes tem ${Math.round(idade)} minutos. Faça outro: o limite é ${VALIDADE_DO_BACKUP_ANTES_MIN}.`);
+      recusar(
+        `O --backup-antes tem ${Math.round(idade)} minutos. Faça outro: o limite é ${VALIDADE_DO_BACKUP_ANTES_MIN}.`,
+      );
     }
     backupAntes = `${antes.pasta} (manifesto ${antes.sha256.slice(0, 12)})`;
   }
@@ -83,14 +95,16 @@ async function principal() {
   if (ausentes.length) recusar(`Ids que não estão no backup: ${ausentes.map(idParaExibir).join(', ')}.`);
 
   // 3. Estado atual do destino: a coleção inteira, ou só os ids pedidos.
-  const destino = op.destino === 'producao' ? await abrirDestinoNaProducao(RAIZ_DO_REPOSITORIO) : await abrirDestinoNoEmulador();
+  const destino =
+    op.destino === 'producao' ? await abrirDestinoNaProducao(RAIZ_DO_REPOSITORIO) : await abrirDestinoNoEmulador();
   async function lerColecao(colecao, atuais) {
     let pagina = '';
     do {
       const sufixo = pagina ? `&pageToken=${encodeURIComponent(pagina)}` : '';
       const r = await destino.ler('GET', `${destino.raiz}/documents/${caminhoNaUrl(colecao)}?pageSize=300${sufixo}`);
       if (r.status !== 200) recusar(`A leitura da coleção ${colecao} no destino falhou: HTTP ${r.status}.`);
-      for (const d of r.json?.documents ?? []) atuais.set(caminhoRelativo(d.name), { fields: d.fields ?? {}, updateTime: d.updateTime });
+      for (const d of r.json?.documents ?? [])
+        atuais.set(caminhoRelativo(d.name), { fields: d.fields ?? {}, updateTime: d.updateTime });
       pagina = r.json?.nextPageToken ?? '';
     } while (pagina);
   }
@@ -111,8 +125,15 @@ async function principal() {
   // 4. Plano e código de confirmação.
   const plano = planejar(doBackup, await estadoDoDestino());
   const descricaoDaOrigem = `${origem.pasta} (manifesto ${origem.sha256.slice(0, 12)})`;
-  const codigo = codigoDeConfirmacao({ destino: `${destino.tipo}:${destino.raiz}`, origem: descricaoDaOrigem, backupAntes, plano });
-  console.log(`Origem: ${descricaoDaOrigem}, backup de ${origem.resumo.inicio}${origem.consultouSubcolecoes ? '' : ', sem consulta de subcoleções'}`);
+  const codigo = codigoDeConfirmacao({
+    destino: `${destino.tipo}:${destino.raiz}`,
+    origem: descricaoDaOrigem,
+    backupAntes,
+    plano,
+  });
+  console.log(
+    `Origem: ${descricaoDaOrigem}, backup de ${origem.resumo.inicio}${origem.consultouSubcolecoes ? '' : ', sem consulta de subcoleções'}`,
+  );
   console.log(`Destino: ${destino.descricao}`);
   if (backupAntes) console.log(`Backup de segurança: ${backupAntes}`);
   for (const [colecao, r] of resumirPorColecao(plano)) {
@@ -122,15 +143,20 @@ async function principal() {
     );
   }
   const escritas = escritasDoPlano(plano, destino.projeto);
-  console.log(`Total: ${escritas.length} documento(s) a gravar e ${plano.operacoes.length - escritas.length} igual(is). Código de confirmação: ${codigo}`);
+  console.log(
+    `Total: ${escritas.length} documento(s) a gravar e ${plano.operacoes.length - escritas.length} igual(is). Código de confirmação: ${codigo}`,
+  );
 
   if (!op.confirmar) {
     console.log(`\nSimulação: nada foi gravado. Para executar, repita o comando com --confirmar ${codigo}.`);
-    if (destino.tipo === 'producao') console.log('Na produção, só com a confirmação do usuário para esta ação (AGENTS.md §6).');
+    if (destino.tipo === 'producao')
+      console.log('Na produção, só com a confirmação do usuário para esta ação (AGENTS.md §6).');
     return;
   }
   if (op.confirmar.toUpperCase() !== codigo) {
-    recusar(`\nO código ${op.confirmar} não confere com o desta simulação (${codigo}): o destino, a origem ou os parâmetros mudaram. Nada foi gravado.`);
+    recusar(
+      `\nO código ${op.confirmar} não confere com o desta simulação (${codigo}): o destino, a origem ou os parâmetros mudaram. Nada foi gravado.`,
+    );
   }
   if (!escritas.length) {
     console.log('\nNada a gravar: o destino já está igual ao backup.');
@@ -144,8 +170,12 @@ async function principal() {
     const r = await destino.gravar(lote, permitidos);
     if (r.status !== 200) {
       const status = r.json?.error?.status ?? '';
-      const motivo = ERROS_DE_PRE_CONDICAO.has(status) ? 'um documento do lote mudou depois da simulação' : `HTTP ${r.status} ${status}`.trim();
-      recusar(`\nO lote ${i + 1} de ${lotes.length} foi recusado (${motivo}), e nada dele foi gravado. Lotes gravados antes dele: ${i}. Rode a simulação de novo.`);
+      const motivo = ERROS_DE_PRE_CONDICAO.has(status)
+        ? 'um documento do lote mudou depois da simulação'
+        : `HTTP ${r.status} ${status}`.trim();
+      recusar(
+        `\nO lote ${i + 1} de ${lotes.length} foi recusado (${motivo}), e nada dele foi gravado. Lotes gravados antes dele: ${i}. Rode a simulação de novo.`,
+      );
     }
     console.log(`Lote ${i + 1} de ${lotes.length}: ${lote.length} documento(s) gravado(s).`);
   }
@@ -153,9 +183,12 @@ async function principal() {
   // 6. Verificação: relê o destino e compara com o backup.
   const depois = planejar(doBackup, await estadoDoDestino());
   const diferentes = depois.operacoes.filter((o) => o.acao !== 'igual').map((o) => o.caminho);
-  console.log(`Verificação: ${depois.operacoes.length - diferentes.length} de ${depois.operacoes.length} documento(s) iguais ao backup.`);
+  console.log(
+    `Verificação: ${depois.operacoes.length - diferentes.length} de ${depois.operacoes.length} documento(s) iguais ao backup.`,
+  );
   if (diferentes.length) recusar(`Ficaram diferentes do backup: ${diferentes.length}${exibir(diferentes)}.`);
-  if (destino.tipo === 'producao') console.log('Registre a ação no REGISTRO (AGENTS.md §3, item 7), com o código, a origem e o backup de segurança.');
+  if (destino.tipo === 'producao')
+    console.log('Registre a ação no REGISTRO (AGENTS.md §3, item 7), com o código, a origem e o backup de segurança.');
 }
 
 try {

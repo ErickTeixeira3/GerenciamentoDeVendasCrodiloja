@@ -1,0 +1,14 @@
+{
+  "src/components/Common/MultiSelectDropdown.jsx": 325,
+  "src/components/Eventos/EventosModal.jsx": 351,
+  "src/components/PDV/PDVView.jsx": 2107,
+  "src/components/Produtos/DepositosModal.jsx": 787,
+  "src/components/Produtos/ProdutosManager.jsx": 3875,
+  "src/components/RegrasPreco/FormasPagamentoConfig.jsx": 422,
+  "src/components/RegrasPreco/PromocaoModal.jsx": 620,
+  "src/components/RegrasPreco/RegraPrecoModal.jsx": 1273,
+  "src/components/RegrasPreco/RegrasPrecoView.jsx": 1301,
+  "src/components/Vendas/EditSaleModal.jsx": 970,
+  "src/components/Vendas/VendasList.jsx": 816,
+  "src/services/firestoreService.js": 1376
+}

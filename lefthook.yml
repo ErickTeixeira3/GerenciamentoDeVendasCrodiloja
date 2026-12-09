@@ -1,0 +1,8 @@
+# Hooks do git (F0-T09), instalados pelo lefthook a cada `npm install`.
+#
+# pre-commit: o commit só sai com o `npm run verify` passando (AGENTS.md regra 8).
+# O gitleaks entra no pre-commit e no CI na F8-T06. Até lá, rode `npm run check:segredos` depois do `git add`.
+pre-commit:
+  jobs:
+    - name: verify
+      run: npm run verify

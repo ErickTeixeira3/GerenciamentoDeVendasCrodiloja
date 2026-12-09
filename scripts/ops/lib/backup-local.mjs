@@ -11,7 +11,9 @@ export function abrirBackup(pasta) {
   const absoluta = path.resolve(pasta);
   const arquivoDoManifesto = path.join(absoluta, 'manifesto.json');
   if (!fs.existsSync(arquivoDoManifesto)) {
-    throw new Error(`Backup recusado: não tem manifesto.json, então a integridade não pode ser conferida (${absoluta}).`);
+    throw new Error(
+      `Backup recusado: não tem manifesto.json, então a integridade não pode ser conferida (${absoluta}).`,
+    );
   }
   const bytesDoManifesto = fs.readFileSync(arquivoDoManifesto);
   const manifesto = JSON.parse(bytesDoManifesto.toString('utf8'));
@@ -21,7 +23,8 @@ export function abrirBackup(pasta) {
     if (!esperado) throw new Error(`Backup recusado: ${relativo} não está no manifesto.`);
     const bytes = fs.readFileSync(path.join(absoluta, relativo));
     const sha = crypto.createHash('sha256').update(bytes).digest('hex');
-    if (sha !== esperado.sha256) throw new Error(`Backup recusado: ${relativo} não confere com o manifesto. O arquivo foi alterado.`);
+    if (sha !== esperado.sha256)
+      throw new Error(`Backup recusado: ${relativo} não confere com o manifesto. O arquivo foi alterado.`);
     return JSON.parse(bytes.toString('utf8'));
   }
 

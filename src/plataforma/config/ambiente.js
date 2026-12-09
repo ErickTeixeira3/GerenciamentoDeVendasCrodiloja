@@ -13,8 +13,17 @@ const OBRIGATORIAS = [
 ];
 
 /**
+ * @typedef {{ apiKey: string, authDomain: string, projectId: string, storageBucket: string,
+ *   messagingSenderId: string, appId: string, measurementId?: string }} ConfiguracaoFirebase
+ * @typedef {{ host: string, portaFirestore: number, portaAuth: number }} Emulador
+ * @typedef {{ modo: string, usarEmulador: boolean, emulador: Emulador, firebase: ConfiguracaoFirebase }} Ambiente
+ */
+
+/**
  * Monta a configuração a partir das variáveis do Vite (`.env.<modo>`).
  * Lança erro com o nome da variável que falta.
+ * @param {Record<string, string | boolean | undefined>} env
+ * @returns {Ambiente}
  */
 export function lerAmbiente(env) {
   const firebase = {};
@@ -37,14 +46,18 @@ export function lerAmbiente(env) {
   };
 }
 
-/** Endereço da própria máquina ou da rede local (onde a versão de produção nunca deve rodar). */
+/**
+ * Endereço da própria máquina ou da rede local (onde a versão de produção nunca deve rodar).
+ * @param {string} hostname
+ * @returns {boolean}
+ */
 export function enderecoLocal(hostname) {
   return (
     ['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]'].includes(hostname) ||
-    /^10\./.test(hostname) ||
-    /^192\.168\./.test(hostname) ||
+    hostname.startsWith('10.') ||
+    hostname.startsWith('192.168.') ||
     /^172\.(1[6-9]|2\d|3[01])\./.test(hostname) ||
-    /\.local$/.test(hostname)
+    hostname.endsWith('.local')
   );
 }
 
@@ -53,6 +66,8 @@ export function enderecoLocal(hostname) {
  * - o servidor de desenvolvimento nunca usa a produção;
  * - a configuração de produção só roda fora da máquina e da rede local (o domínio publicado);
  * - o emulador só aceita projetos `demo-…`, que não existem na nuvem.
+ * @param {{ ambiente: Ambiente, desenvolvimento: boolean, hostname: string }} p
+ * @returns {string | null}
  */
 export function motivoParaBloquear({ ambiente, desenvolvimento, hostname }) {
   const producao = ambiente.firebase.projectId === PROJETO_PRODUCAO;
@@ -68,7 +83,12 @@ export function motivoParaBloquear({ ambiente, desenvolvimento, hostname }) {
   return null;
 }
 
-/** Confere se o emulador do Firestore e o do Auth respondem. Rejeita com uma mensagem clara. */
+/**
+ * Confere se o emulador do Firestore e o do Auth respondem. Rejeita com uma mensagem clara.
+ * @param {Emulador} emulador
+ * @param {typeof fetch} [buscar]
+ * @returns {Promise<void>}
+ */
 export async function verificarEmulador(emulador, buscar = fetch) {
   const alvos = [
     ['Firestore', emulador.portaFirestore],

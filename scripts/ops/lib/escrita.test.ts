@@ -1,0 +1,104 @@
+// Lista fechada de escrita (F0-T03, R-0017): só o commit dos documentos de um plano simulado, com pré-condição.
+import { describe, expect, it } from 'vitest';
+import { exigirEscritaDeRestauracao, LIMITE_DO_LOTE, raizDaApi } from './escrita.mjs';
+
+const P = 'crodiloja-599eb';
+const R = raizDaApi(P);
+const nome = (caminho: string) => `projects/${P}/databases/(default)/documents/${caminho}`;
+const permitidos = new Set([nome('Produtos/a'), nome('Produtos/b')]);
+const criar = { update: { name: nome('Produtos/a'), fields: {} }, currentDocument: { exists: false } };
+const sobrescrever = {
+  update: { name: nome('Produtos/b'), fields: { x: { integerValue: '1' } } },
+  currentDocument: { updateTime: '2026-12-08T00:00:00Z' },
+};
+/** A recusa começa sempre por "Escrita recusada:" e traz o motivo. */
+function exigirRecusa(fazer: () => void, motivo: string) {
+  expect(fazer).toThrow(/^Escrita recusada: /);
+  expect(fazer).toThrow(motivo);
+}
+const chamada = (writes: unknown[]) => ({
+  metodo: 'POST',
+  url: `${R}/documents:commit`,
+  corpo: { writes } as unknown,
+  projeto: P,
+  raiz: R,
+  permitidos,
+});
+
+describe('raizDaApi', () => {
+  it('monta a raiz na nuvem e no emulador', () => {
+    expect(R).toBe(`https://firestore.googleapis.com/v1/projects/${P}/databases/(default)`);
+    expect(raizDaApi('demo-x', 'http://127.0.0.1:8180')).toBe(
+      'http://127.0.0.1:8180/v1/projects/demo-x/databases/(default)',
+    );
+  });
+});
+
+describe('exigirEscritaDeRestauracao', () => {
+  it('aceita o commit de documentos do plano, com pré-condição', () => {
+    expect(() => exigirEscritaDeRestauracao(chamada([criar, sobrescrever]))).not.toThrow();
+  });
+
+  it(`aceita um lote de ${LIMITE_DO_LOTE} escritas`, () => {
+    expect(() => exigirEscritaDeRestauracao(chamada(Array(LIMITE_DO_LOTE).fill(criar)))).not.toThrow();
+  });
+
+  it.each([
+    ['GET', { metodo: 'GET' }, `não é o commit do projeto ${P}`],
+    ['outro endpoint (batchWrite)', { url: `${R}/documents:batchWrite` }, `não é o commit do projeto ${P}`],
+    ['outro projeto na URL', { url: `${raizDaApi('outro')}/documents:commit` }, `não é o commit do projeto ${P}`],
+    ['corpo com transaction', { corpo: { writes: [criar], transaction: 'x' } }, 'o corpo só pode ter "writes"'],
+    ['corpo sem writes', { corpo: {} }, 'o corpo só pode ter "writes"'],
+  ])('recusa %s', (_, mudanca, motivo) => {
+    exigirRecusa(() => exigirEscritaDeRestauracao({ ...chamada([criar]), ...mudanca }), motivo);
+  });
+
+  it.each([
+    ['delete', [{ delete: nome('Produtos/a') }], 'cada escrita precisa ser só "update" com "currentDocument"'],
+    [
+      'update sem pré-condição',
+      [{ update: criar.update }],
+      'cada escrita precisa ser só "update" com "currentDocument"',
+    ],
+    [
+      'transform junto',
+      [{ ...criar, updateTransforms: [] }],
+      'cada escrita precisa ser só "update" com "currentDocument"',
+    ],
+    [
+      'updateMask',
+      [{ ...criar, updateMask: { fieldPaths: ['x'] } }],
+      'cada escrita precisa ser só "update" com "currentDocument"',
+    ],
+    [
+      'campo extra no update',
+      [{ ...criar, update: { ...criar.update, createTime: 'x' } }],
+      'o "update" só pode ter "name" e "fields"',
+    ],
+    [
+      'documento fora do plano',
+      [{ ...criar, update: { name: nome('Vendas/z'), fields: {} } }],
+      'documento fora do plano simulado',
+    ],
+    [
+      'documento de outro projeto',
+      [{ ...criar, update: { name: 'projects/outro/databases/(default)/documents/Produtos/a', fields: {} } }],
+      `documento fora do projeto ${P}`,
+    ],
+    ['exists: true', [{ ...criar, currentDocument: { exists: true } }], 'a pré-condição precisa ser'],
+    ['pré-condição vazia', [{ ...criar, currentDocument: {} }], 'a pré-condição precisa ser'],
+    [
+      'pré-condição dupla',
+      [{ ...criar, currentDocument: { exists: false, updateTime: 't' } }],
+      'a pré-condição precisa ser',
+    ],
+    ['lote vazio', [], `o lote precisa ter de 1 a ${LIMITE_DO_LOTE} escritas`],
+    [
+      `lote de ${LIMITE_DO_LOTE + 1}`,
+      Array(LIMITE_DO_LOTE + 1).fill(criar),
+      `o lote precisa ter de 1 a ${LIMITE_DO_LOTE} escritas`,
+    ],
+  ])('recusa %s', (_, writes, motivo) => {
+    exigirRecusa(() => exigirEscritaDeRestauracao(chamada(writes)), motivo);
+  });
+});

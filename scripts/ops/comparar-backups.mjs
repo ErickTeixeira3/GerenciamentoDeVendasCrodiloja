@@ -36,12 +36,19 @@ function compararColecao(nome, docsAntigos, docsNovos) {
   const novos = [...b.keys()].filter((id) => !a.has(id));
   const removidos = [...a.keys()].filter((id) => !b.has(id));
   const alterados = [...b.keys()].filter((id) => a.has(id) && a.get(id) !== b.get(id));
-  const detalhe = (rotulo, ids) => (ids.length ? ` | ${rotulo} ${ids.length}: ${ids.slice(0, 10).join(', ')}${ids.length > 10 ? '…' : ''}` : '');
-  console.log(`${nome}: ${a.size} → ${b.size}${detalhe('novos', novos)}${detalhe('removidos', removidos)}${detalhe('alterados', alterados)}`);
+  const detalhe = (rotulo, ids) =>
+    ids.length ? ` | ${rotulo} ${ids.length}: ${ids.slice(0, 10).join(', ')}${ids.length > 10 ? '…' : ''}` : '';
+  console.log(
+    `${nome}: ${a.size} → ${b.size}${detalhe('novos', novos)}${detalhe('removidos', removidos)}${detalhe('alterados', alterados)}`,
+  );
 }
 const colecoes = new Set([...listar(antiga, 'firestore/collections'), ...listar(nova, 'firestore/collections')]);
 for (const arquivo of [...colecoes].sort()) {
-  compararColecao(arquivo.replace(/\.json$/, ''), lerJson(antiga, `firestore/collections/${arquivo}`), lerJson(nova, `firestore/collections/${arquivo}`));
+  compararColecao(
+    arquivo.replace(/\.json$/, ''),
+    lerJson(antiga, `firestore/collections/${arquivo}`),
+    lerJson(nova, `firestore/collections/${arquivo}`),
+  );
 }
 // Subcoleções: só existem nos backups a partir do R-0017.
 const subAntigas = lerJson(antiga, 'firestore/subcolecoes.json');
@@ -53,7 +60,11 @@ for (const caminho of [...new Set([...Object.keys(subAntigas ?? {}), ...Object.k
 }
 
 // Regras, índices, banco, Auth e hosting
-const regras = (pasta) => listar(pasta, 'rules').filter((f) => f.includes('__')).map((f) => lerTexto(pasta, `rules/${f}`)).join('\n');
+const regras = (pasta) =>
+  listar(pasta, 'rules')
+    .filter((f) => f.includes('__'))
+    .map((f) => lerTexto(pasta, `rules/${f}`))
+    .join('\n');
 console.log(`\nRegras: ${regras(antiga) === regras(nova) ? 'iguais' : 'DIFERENTES'}`);
 const indices = (pasta) => (lerJson(pasta, 'firestore/indexes.json')?.indexes ?? []).length;
 console.log(`Índices: ${indices(antiga)} → ${indices(nova)}`);
@@ -69,5 +80,6 @@ const loginsNovos = contas(nova).filter((u) => {
   return anterior && anterior.lastLoginAt !== u.lastLoginAt;
 }).length;
 console.log(`Contas com login novo desde o backup antigo: ${loginsNovos}`);
-const versao = (pasta) => lerJson(pasta, 'hosting/releases.json')?.releases?.[0]?.version?.name?.split('/').pop() ?? '-';
+const versao = (pasta) =>
+  lerJson(pasta, 'hosting/releases.json')?.releases?.[0]?.version?.name?.split('/').pop() ?? '-';
 console.log(`Hosting publicado: ${versao(antiga)} → ${versao(nova)}`);

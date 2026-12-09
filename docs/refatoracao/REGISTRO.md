@@ -41,6 +41,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0015](#r-0015) | 2026-12-08 | F0-T04 | Ambientes separados: configuração em `.env.*`, `npm run dev` no emulador e travas contra a produção fora do domínio publicado | Não |
 | [R-0016](#r-0016) | 2026-12-08 | F0-T05 | Emulador local (`npm run emu` e `emu:parar`), com projeto e portas por instância para vários agentes, e o app aberto nele. Incidente: emuladores de outro projeto encerrados por engano nos testes | Não |
 | [R-0017](#r-0017) | 2026-12-08 | F0-T03 (parte b) | Restauração seletiva (`ops:restaurar`), backup com subcoleções e a primeira restauração completa no emulador (DoD-05). Desvio: um teste rodou a simulação na produção, só com leitura | Leitura |
+| [R-0018](#r-0018) | 2026-12-08 | F0-T09 | Ferramentas de qualidade: TypeScript, testes (unidade, regras e E2E), `verify` com linhas de base que só diminuem, dependency-cruiser, Prettier, knip, size-limit, gitleaks e lefthook | Não |
 
 ## Modelo de entrada
 
@@ -880,3 +881,131 @@ Copie o bloco abaixo para cada entrada nova.
   - F0-T09: as 41 conferências, os casos da lista de leitura e as recusas do comando viram testes automatizados, com a rede bloqueada nos testes de produção;
   - F0-T06: exportar os dados do emulador sem depender do encerramento;
   - F6-T04: o arquivo de desfazer da migração, no formato de documentos do backup (`name` e `fields`), para o `ops:restaurar` aceitá-lo.
+
+## R-0018
+
+**2026-12-08 · F0-T09 · Ferramentas de qualidade, testes e `verify`**
+
+- **Decisões e IDs:** F0-T09; plano §4.3 (regras de dependência), §4.4 (atalhos) e §4.5 (stack); DoD-11, DoD-13, DoD-14 e DoD-16; AGENTS.md regras 3 e 8 e §9; checklist SHELL-02. Cumpre as pendências de teste do R-0014, R-0015, R-0016 e R-0017.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0018)` na mensagem.
+- **Ambiente:** local e emulador: instância 9 (`demo-teste-9`), para os testes de regras e o E2E, e instância 8 (`demo-conferencia`), para conferir o `emu` e o `emu:parar`. Nenhum acesso à produção. Acessos externos: o registro do npm, o download do Chromium do Playwright e a página de versões do gitleaks no GitHub.
+- **O que foi feito:**
+  1. Dependências de desenvolvimento, nas versões estáveis de hoje (plano §4.5):
+     - typescript 6.0.3 e @types/node 24.19.4;
+     - vitest 5.1.2, jsdom 31.0.1, @testing-library/react 16.3.3, @testing-library/dom 10.4.2, @testing-library/jest-dom 8.0.0, @testing-library/user-event 14.6.14 e fast-check 4.11.0;
+     - @playwright/test 1.65.2, com o Chromium 159 (Chrome for Testing) em `%LOCALAPPDATA%\ms-playwright`, fora do repositório;
+     - @firebase/rules-unit-testing 6.0.0;
+     - prettier 3.10.2, dependency-cruiser 18.9.0, knip 6.53.0, size-limit e @size-limit/file 14.3.0 e lefthook 2.3.2;
+     - o `package-lock.json` foi de 779 para 966 pacotes. O oxlint (1.87.0), o Vite (8.3.4) e o firebase-tools (15.33.0) não mudaram;
+     - o gitleaks 8.30.1 não é pacote do npm. Na primeira vez, o `check:segredos` baixa o binário oficial do GitHub, confere o SHA-256 fixado no script e o guarda em `%LOCALAPPDATA%\crodiloja\ferramentas`.
+  2. `tsconfig.json` (novo):
+     - `strict`, `noUncheckedIndexedAccess` e `exactOptionalPropertyTypes`;
+     - `allowJs` sem `checkJs` durante a transição, até a F10-T02;
+     - os atalhos `@app/*`, `@plataforma/*` e `@modulos/*`. O Vite e o Vitest leem os atalhos do próprio `tsconfig.json` (`resolve.tsconfigPaths`), sem lista duplicada.
+  3. Testes de unidade (`npm run test`, Vitest): 177 testes em 13 arquivos, ao lado do código:
+     - `src/plataforma/config`: `ambiente` (32) e `ambienteAtual` (3, no jsdom, com a Testing Library);
+     - `scripts/emu/portas` (23): portas padrão e deslocadas, nenhuma colisão entre as 10 instâncias nem com a 8080, projetos e instâncias inválidos, PID de outro processo, porta livre e espera pelo emulador;
+     - `scripts/ops`: `restaurar` (23), `lib/leitura` (35), `lib/escrita` (20), `lib/restauracao` (13), `lib/documentos` (7), `lib/backup-local` (7) e `lib/pastas` (4). Os de `restauracao` e `documentos` usam propriedades (fast-check);
+     - `scripts/qualidade/linhaDeBase` (7), `tests/unidade/dependencias` (2) e `tests/unidade/atalhos` (1).
+  4. Testes dos scripts de produção sem risco (AGENTS.md regra 3):
+     - `tests/suporte/sem-rede.mjs` é carregado antes do script (`node --import`) e recusa `fetch`, `http`, `https`, `net` e `tls`, inclusive quando importados pelo nome;
+     - `tests/suporte/backupSintetico.ts` cria backups falsos com manifesto. `tests/suporte/pastaTemporaria.ts` só apaga pastas da pasta temporária com o prefixo `crodiloja-teste-`;
+     - o `restaurar.test.ts` prova que o bloqueio pega as 5 formas de acesso à rede. Também confere as recusas do comando e as travas da produção: origem de outro projeto, sem `--backup-antes`, e `--backup-antes` de outro projeto, com falhas, sem manifesto, com 61 minutos ou com data no futuro. Com tudo válido, no destino emulador, o processo para na rede bloqueada.
+  5. Testes de regras e E2E, cada um com um emulador próprio:
+     - `scripts/emu/executar.mjs` (novo) sobe um emulador na instância livre mais alta, de 9 a 1, porque a 0 é do `npm run emu` do coordenador. Usa o projeto `demo-teste-<n>`, sem a interface, roda o comando e encerra só a árvore do PID que gravou;
+     - `scripts/emu/portas.mjs` ganhou `instanciaDe`, `iniciarEmuladores`, `encerrarArvore`, `portasDe`, `portaLivre` e `aguardarEmuladores`. O `executar`, o `iniciar` e o `parar` usam essas funções, e o `iniciar` e o `parar` continuam fazendo o mesmo;
+     - `npm run test:rules` (`vitest.rules.config.ts` e `tests/rules/contencao.test.ts`): 7 testes das regras de contenção do R-0006. Quem não está autenticado e uma conta fora da equipe não leem nem gravam. As 3 contas da equipe leem, criam e alteram. As subcoleções seguem a mesma regra, e ninguém exclui;
+     - `npm run test:e2e` (`playwright.config.ts` e `tests/e2e/abre-no-emulador.spec.ts`): 1 teste de fumaça, `@SHELL-02`. O app abre no emulador, mostra o login e não mostra o aviso de ambiente. O Vite usa a porta 5180 mais o número da instância.
+  6. `npm run verify`, nesta ordem, parando na primeira falha: `lint:base`, `format:check`, `typecheck`, `test`, `check:dependencias`, `check:caminhos`, `check:tamanho`, `build` e `check:bundle`.
+  7. Linhas de base (`scripts/qualidade/linhaDeBase.mjs`), que só diminuem:
+     - um número acima da linha de base falha sempre, mesmo com `--atualizar`;
+     - um número abaixo também falha, até a linha de base ser atualizada com `-- --atualizar` no mesmo commit. Assim, a melhora fica registrada e não volta atrás;
+     - `--criar` grava a primeira linha de base e recusa se ela já existe;
+     - `lint:base` (`linha-de-base-lint.json`): 123 avisos em 50 pares de arquivo e regra, todos no código antigo (`src/App.jsx`, `src/components` e `src/services`):
+       - os mais comuns são 30 de `no-unused-vars`, 25 de `label-has-associated-control`, 16 de `click-events-have-key-events` e 15 de `no-static-element-interactions`;
+       - 65 dos 123 são de acessibilidade (`jsx-a11y`);
+       - um erro do lint nunca entra na linha de base;
+     - `check:tamanho` (DoD-13, `excecoes-tamanho.json`): componentes `.jsx` e `.tsx` de `src/` têm até 300 linhas, e os outros arquivos de código até 400. Há 12 exceções, com 14.223 linhas. A maior é o `ProdutosManager.jsx`, com 3.875;
+     - `check:caminhos` (§4.3, `excecoes-caminhos.json`): `collection(`, `doc(` e `collectionGroup(` só em `src/plataforma/infra/`. A exceção é o `firestoreService.js`, com 48 chamadas. A F3-T08 completa a verificação.
+  8. As outras verificações:
+     - oxlint: além de `react` e `oxc`, os plugins `eslint`, `typescript`, `unicorn`, `import`, `vitest` e `jsx-a11y`, só na categoria de correção. Com essas regras, os avisos foram de 53 para 123. A categoria `suspicious` ficou de fora: dava 232 avisos, a maioria de estilo;
+     - dependency-cruiser (`.dependency-cruiser.cjs`, DoD-11). As regras:
+       - ciclos;
+       - a plataforma sem os módulos e sem o `app/`;
+       - outro módulo só pelo `publico/`, e o grafo entre os módulos do plano §4.2;
+       - as camadas da tabela do §4.3;
+       - React e Firebase fora do domínio e da aplicação, e Firebase fora da interface;
+       - `tenancy` só na `infra`.
+
+       Hoje dá 0 violações, em 27 módulos e 74 dependências. O código real ainda não tem módulos, então o `tests/unidade/dependencias.test.ts` monta um projeto de exemplo e confere que aparecem exatamente as 16 violações esperadas, e nenhuma dependência permitida;
+     - Prettier (`.prettierrc.json`): aplicado em 24 arquivos novos ou da refatoração. O `.prettierignore` deixa de fora:
+       - o código antigo: `src/components/`, `src/services/`, `App.jsx`, `main.jsx`, os CSS, `index.html` e `vite.config.js`;
+       - o Markdown, o `package-lock.json`, o `firestore.rules` e o `public/`;
+     - size-limit (`.size-limit.json`, DoD-16): todo o JavaScript de `dist/assets`, com gzip, com limite de 300 kB. Hoje são 296,2 kB. O Vite, com outro nível de compressão, mostra 299,55 kB, que é o número do DoD-16;
+     - knip (`knip.json`): só relatório, até a F10-T03. Hoje aponta 14 exports sem uso e 8 duplicados no código antigo, em `src/services`. No novo, só `@testing-library/react` e `user-event` estão sem uso: são para os testes de componentes, a partir da F2.
+  9. gitleaks (`npm run check:segredos`, `.gitleaks.toml`):
+     - por padrão, varre o que está no stage e o que mudou fora dele. Com `-- --historico`, varre todos os commits;
+     - usa as regras padrão do gitleaks, com uma única exceção: a chave web do Firebase do projeto, que é pública por natureza e já está no `.env.production` (R-0015);
+     - não mostra o segredo encontrado (`--redact`).
+  10. lefthook (`lefthook.yml`): o hook de pre-commit roda o `npm run verify` (AGENTS.md regra 8). O `npm install` instala o hook.
+  11. Ajustes no código para passar nas verificações, sem mudar o comportamento:
+      - tipos em JSDoc em `src/plataforma/config/ambiente.js`, `ambienteAtual.js`, `scripts/ops/lib/restauracao.mjs` e `scripts/emu/portas.mjs`;
+      - em `ambiente.js`, três expressões regulares viraram `startsWith` e `endsWith`, com o mesmo resultado;
+      - em `credencial.mjs` e `destinos.mjs`, um comentário desliga o aviso `no-invalid-fetch-options`. Ele não se aplica, porque só o POST leva corpo;
+      - `portas.mjs` deixou de exportar `pastaDaInstancia` e `linhaDeComando`;
+      - os outros arquivos de `scripts/ops/` e o `firebase.json` mudaram só na formatação do Prettier.
+  12. Documentação: o AGENTS.md (regras 3 e 8, comandos do §5 e §9), o plano (F0-T09, F3-T08 e F8-T06) e o MAPA.
+- **Por quê:** a F0-T09 é a rede de segurança da refatoração. Cada commit passa pelo `verify`, e o código antigo fica numa lista de exceções que só diminui. Ela também transforma em testes as conferências manuais do R-0014 ao R-0017.
+- **Tentativas e desvios:**
+  - o TypeScript mais novo, o 7.0.2, não serve: o dependency-cruiser 18.9 aceita `>=2.0.0 <7.0.0` ou `>=7.1.0 <8.0.0`, e o 7.1 ainda está em teste (7.1.1-rc). Ficou o 6.0.3;
+  - na instalação, o lefthook criou um `lefthook.yml` de exemplo e um hook `prepare-commit-msg`. O arquivo foi substituído, e um `lefthook uninstall` seguido de `lefthook install` deixou só o `pre-commit`;
+  - a linha de base do lint foi criada com 53 avisos e refeita com 123 depois de ampliar as regras, antes de entrar no git;
+  - o teste do `--backup-antes` com 61 minutos falhava quando a suíte demorava, porque o backup era criado antes de todos os testes. Agora cada teste cria o seu;
+  - o dependency-cruiser mostra cada ciclo uma vez só, e não uma vez por seta. O teste confere o ciclo pelo par de arquivos;
+  - o plugin do Vite do knip falhava, porque o `vite.config.js` exige as variáveis do modo. Ficou desligado (`"vite": false`), com as entradas declaradas no `knip.json`;
+  - o `typecheck` acusou erros em três pontos (as opções de `aguardarEmuladores`, o `ambiente` possivelmente indefinido e o tipo da configuração do Firebase), resolvidos com tipos em JSDoc.
+- **Arquivos:**
+  - criados:
+    - configuração: `tsconfig.json`, `vitest.config.ts`, `vitest.rules.config.ts`, `playwright.config.ts`, `.dependency-cruiser.cjs`, `.prettierrc.json`, `.prettierignore`, `knip.json`, `.size-limit.json`, `.gitleaks.toml` e `lefthook.yml`;
+    - `scripts/emu/executar.mjs` e `scripts/qualidade/` (9 arquivos, com as linhas de base e o teste delas);
+    - `tests/`: `e2e`, `rules`, `suporte` e `unidade`;
+    - 10 arquivos `*.test.ts` ao lado do código, em `src/plataforma/config`, `scripts/emu` e `scripts/ops`;
+  - alterados: `package.json`, `package-lock.json`, `.oxlintrc.json`, `vite.config.js`, `firebase.json`, `scripts/emu/` (`iniciar`, `parar` e `portas`), `scripts/ops/`, `src/plataforma/config/ambiente.js` e `ambienteAtual.js`, o AGENTS.md, o plano, o MAPA e este registro.
+- **Como verificar:**
+  - `npm run verify` passa, com os testes em 18 s:
+    - lint dentro da linha de base (123), Prettier ok e typecheck sem erros;
+    - 177 testes em 13 arquivos;
+    - 0 violações de dependência;
+    - caminhos (48) e tamanhos (12 arquivos) dentro das exceções;
+    - build ok, com 296,2 kB de 300;
+  - cada verificação falha quando deve. Dois arquivos de sonda temporários em `src/plataforma/` (um com aviso do lint, formatação fora do padrão, erro de tipo e `collection(`, e outro com 401 linhas) fizeram o `lint:base`, o `format:check`, o `typecheck`, o `check:caminhos` e o `check:tamanho` falharem, cada um citando a sonda. Sem as sondas, tudo voltou a passar;
+  - `npm run test:rules`: 7 de 7, na instância 9 (Firestore na 8270);
+  - `npm run test:e2e`: 1 de 1 (`@SHELL-02`), na instância 9, com o Vite na 5189. Depois dos dois, as portas da instância 9 e a 5189 ficaram livres;
+  - `npm run emu` e `npm run emu:parar`, depois da mudança no `portas.mjs`, na instância 8 (`demo-conferencia`):
+    - o emulador respondeu em cerca de 5 s e parou pelo PID gravado;
+    - as 6 portas ficaram livres, e nenhum processo sobrou;
+    - a pasta da instância foi apagada;
+  - `npm run check:segredos`: nada encontrado nas mudanças. Com `-- --historico`, em 19 commits e 1,74 MB, também nada. Uma chave falsa no formato `AIza…` é apontada, e a do projeto não;
+  - `npm audit` foi de 36 para 37 alertas (19 moderados, 16 altos e 2 críticos):
+    - o novo é o `@firebase/rules-unit-testing` (alto). Ele vem por `firebase` → `@firebase/firestore` → `@grpc/grpc-js` ≤ 1.13.5, o mesmo caminho de um alerta que já existia;
+    - os dois problemas do `@grpc/grpc-js` são do lado do servidor gRPC, que o app no navegador não usa;
+    - o "conserto" sugerido rebaixa o pacote para a 2.0.7, então nenhum `audit fix` foi rodado.
+- **Impacto em dados de produção:** nenhum. Nenhum acesso à produção.
+- **Riscos e pontos de atenção:**
+  - cada commit leva cerca de 30 s a mais, por causa do hook. O `--no-verify` pula o hook, mas a regra 8 continua valendo;
+  - a folga do size-limit é pequena (3,8 kB). O limite desce com a divisão do código, até os 250 kB do DoD-16;
+  - o knip e o gitleaks ainda não bloqueiam nada: o knip até a F10-T03, e o gitleaks até a F8-T06;
+  - o `typecheck` ainda não confere os arquivos `.js` e `.jsx` (`checkJs` desligado). Os tipos valem para o código novo e para os arquivos com JSDoc;
+  - o `test:rules` e o `test:e2e` podem ocupar, por alguns segundos, a instância de um executor que ainda não subiu o emulador. Nesse caso, o `npm run emu` do executor recusa a porta ocupada, e basta repetir depois;
+  - o alerta novo do `npm audit` fica para a revisão de segurança (F8 e F10-T07).
+- **Como reverter:**
+  1. `npx lefthook uninstall`, para tirar o hook. Sem isso, o commit da reversão roda o `verify`, que deixa de existir.
+  2. `git revert` do commit e `npm install`.
+  3. O Chromium do Playwright e o gitleaks ficam em `%LOCALAPPDATA%` e podem ser apagados à mão.
+- **Pendências geradas:**
+  - F0-T10: o CI roda o `verify`, o `check:registro` e o `test:rules`;
+  - F0-T12: a caracterização E2E e a matriz de verificação, que liga o SHELL-02 ao `tests/e2e/abre-no-emulador.spec.ts`;
+  - F3-T08: completar o `check:caminhos`;
+  - F8-T06: gitleaks no pre-commit e no CI;
+  - F10-T03: o knip passa a bloquear;
+  - quando o TypeScript 7.1 sair, avaliar a troca do 6.0.3.

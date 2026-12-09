@@ -17,8 +17,14 @@ const OPERACOES_PERMITIDAS = [
   ['GET', new RegExp(`^${FIRESTORE}/collectionGroups/-/indexes(\\?[^#]*)?$`)],
   ['GET', new RegExp(`^${FIRESTORE}/documents/[^?#:]+(\\?[^#]*)?$`)],
   ['POST', new RegExp(`^${FIRESTORE}/documents(/[^?#:]+)?:(listCollectionIds|runQuery|runAggregationQuery)$`)],
-  ['GET', /^https:\/\/firebasehosting\.googleapis\.com\/v1beta1\/sites\/[a-z0-9-]+\/channels\/live\/releases(\?[^#]*)?$/],
-  ['GET', /^https:\/\/firebasehosting\.googleapis\.com\/v1beta1\/sites\/[a-z0-9-]+\/versions\/[a-z0-9]+\/files(\?[^#]*)?$/],
+  [
+    'GET',
+    /^https:\/\/firebasehosting\.googleapis\.com\/v1beta1\/sites\/[a-z0-9-]+\/channels\/live\/releases(\?[^#]*)?$/,
+  ],
+  [
+    'GET',
+    /^https:\/\/firebasehosting\.googleapis\.com\/v1beta1\/sites\/[a-z0-9-]+\/versions\/[a-z0-9]+\/files(\?[^#]*)?$/,
+  ],
   ['GET', /^https:\/\/firebaserules\.googleapis\.com\/v1\/projects\/[a-z0-9-]+\/releases(\?[^#]*)?$/],
   ['GET', /^https:\/\/firebaserules\.googleapis\.com\/v1\/projects\/[a-z0-9-]+\/rulesets\/[a-z0-9-]+$/],
   ['GET', /^https:\/\/identitytoolkit\.googleapis\.com\/admin\/v2\/projects\/[a-z0-9-]+\/config$/],

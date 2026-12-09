@@ -1,0 +1,17 @@
+# Prettier (F0-T09; DoD-14). Os arquivos do .gitignore já ficam de fora.
+
+# Código antigo: fica como está até sair (F5-T08), porque o MAPA e o diagnóstico citam as linhas dele.
+src/components/
+src/services/
+src/App.jsx
+src/App.css
+src/main.jsx
+src/index.css
+index.html
+vite.config.js
+
+# Formatos próprios ou gerados
+*.md
+package-lock.json
+firestore.rules
+public/

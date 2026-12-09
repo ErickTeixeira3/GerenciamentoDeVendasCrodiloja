@@ -45,6 +45,7 @@ Se ainda houver dúvida, **pergunte ao usuário**.
    - Nunca contorne essas travas e **não rode** scripts que escrevam na produção sem o protocolo do §6.
    - A versão local já gravou dados de teste em produção uma vez, pelo seed automático (diagnóstico §10.3).
    - Use o emulador (E1) ou a homologação (E2).
+   - Os testes de scripts que acessam a produção usam só backups sintéticos e rodam com a rede bloqueada (`tests/suporte/`), nunca com um backup real (R-0017).
 4. **Proteja segredos e dados.** Nunca imprima, grave em arquivo ou faça commit de:
    - tokens, inclusive os do firebase-tools, que só podem existir em memória;
    - senhas ou chaves de conta de serviço;
@@ -62,8 +63,8 @@ Se ainda houver dúvida, **pergunte ao usuário**.
    - Diante de uma regra de negócio nova ou ambígua, pergunte. Não invente.
 7. **Toda mudança pertence a uma tarefa `Fx-Tyy` do plano.** Se não existir tarefa, proponha uma e registre a mudança no plano.
 8. **Só faça commit com tudo passando.**
-   - A partir da F0-T09: `npm run verify`.
-   - Antes disso: `npm run lint` e `npm run build`.
+   - Sempre: `npm run verify`, que o hook de pre-commit também roda (F0-T09, R-0018).
+   - As linhas de base de `scripts/qualidade/` só diminuem. Quando o código melhora, o `verify` falha até a linha de base ser atualizada no mesmo commit, com `-- --atualizar` no script que falhou (por exemplo, `npm run lint:base -- --atualizar`).
    - Mudança nas regras do Firestore: rode também `npm run test:rules`.
    - Mudança em fluxo de uso: rode também `npm run test:e2e`.
 9. **REGISTRO e MAPA vão no mesmo commit da mudança** (§3). Sem exceção.
@@ -144,7 +145,9 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 | `npm run emu`, `npm run emu:parar` | Já (F0-T05, R-0016): Firestore na 8180, Auth na 9099, interface em `http://127.0.0.1:4000` |
 | `npm run emu:seed` | A partir da F0-T06 |
 | `npm run dev` | Liberado desde a F0-T04 (R-0015): usa o emulador, que precisa estar rodando (`npm run emu`) |
-| `npm run verify`, `test`, `test:rules`, `test:e2e` | A partir da F0-T09 e F0-T12 |
+| `npm run verify`, `test`, `test:rules`, `test:e2e` | Já (F0-T09, R-0018). O `test:rules` e o `test:e2e` sobem um emulador próprio, na instância livre mais alta (de 9 a 1), e o encerram no fim. A caracterização E2E vem na F0-T12 |
+| Partes do `verify`: `lint:base`, `format:check`, `typecheck`, `check:dependencias`, `check:caminhos`, `check:tamanho` e `check:bundle` | Já (F0-T09, R-0018). O `npm run format` aplica o Prettier |
+| `npm run check:segredos` (gitleaks; com `-- --historico`, varre todos os commits) e `npm run knip` (só relatório até a F10-T03) | Já (F0-T09, R-0018). Não rodam no `verify`: o gitleaks entra no pre-commit e no CI na F8-T06 |
 | `npm run backup:prod` (somente leitura), `ops:contas` e `ops:comparar` | Já (F0-T03, R-0014) |
 | `npm run ops:restaurar` | Já (F0-T03, R-0017). Simula por padrão e só grava com `--confirmar <código>`. Na produção, exige `--backup-antes` e o protocolo do §6 |
 | `npm run deploy:hml`, `npm run deploy:prod` | A partir da F0-T11. Produção exige confirmação |
@@ -236,6 +239,7 @@ Vale quando mais de um agente trabalha ao mesmo tempo. Com um agente só, ele me
 - O coordenador integra na ordem das dependências (plano §7.0), com squash, e roda `verify` e E2E depois de cada integração. Os outros executores fazem rebase.
 - No mesmo commit, ele numera a entrada, a move para o REGISTRO e apaga o arquivo pendente. O `check:registro` aceita `R-????` só nas branches `agente/*`.
 - Um arquivo grande é cortado por um agente só, antes do trabalho em paralelo (plano §7.0).
+- Num conflito numa linha de base de `scripts/qualidade/`, o coordenador fica com qualquer um dos lados e roda o `-- --atualizar` de novo. Ele recusa qualquer número acima da linha de base.
 
 **O que cada executor lê antes de começar**
 - Sempre:

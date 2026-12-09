@@ -27,7 +27,9 @@ export async function abrirChamadas(raizDoProjeto, projeto) {
   const mesmaPasta = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
   const chave = Object.keys(configstore.get('activeAccounts') ?? {}).find((p) => mesmaPasta(path.resolve(p), pasta));
   if (!chave) {
-    throw new Error('Esta pasta não tem conta do firebase-tools vinculada. Rode "firebase login:use <conta>" na raiz do projeto.');
+    throw new Error(
+      'Esta pasta não tem conta do firebase-tools vinculada. Rode "firebase login:use <conta>" na raiz do projeto.',
+    );
   }
   const conta = auth.getProjectDefaultAccount(chave);
   if (!conta?.tokens?.refresh_token) {
@@ -44,9 +46,15 @@ export async function abrirChamadas(raizDoProjeto, projeto) {
   async function chamar(metodo, url, corpo, comProjetoDeCota = false) {
     const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
     if (comProjetoDeCota) headers['x-goog-user-project'] = projeto;
+    // O método vem de uma variável, e só o POST leva corpo: o aviso de "body num GET" não se aplica.
+    // oxlint-disable-next-line unicorn/no-invalid-fetch-options
     const resposta = await fetch(url, { method: metodo, headers, body: corpo ? JSON.stringify(corpo) : undefined });
     let json = null;
-    try { json = await resposta.json(); } catch { json = null; }
+    try {
+      json = await resposta.json();
+    } catch {
+      json = null;
+    }
     return { status: resposta.status, json };
   }
 

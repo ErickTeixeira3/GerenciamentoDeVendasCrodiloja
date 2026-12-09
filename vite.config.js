@@ -23,5 +23,7 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [react()],
+    // F0-T09: os atalhos @app, @plataforma e @modulos vêm só do tsconfig.json (plano §4.4).
+    resolve: { tsconfigPaths: true },
   }
 })

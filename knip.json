@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.jsx",
+    "vite.config.js",
+    "vitest.rules.config.ts",
+    "tests/rules/**/*.test.ts",
+    "tests/suporte/sem-rede.mjs"
+  ],
+  "vite": false
+}

@@ -47,15 +47,28 @@ async function lerOuFalhar(nome, metodo, url, corpo) {
 const resumo = { projeto: P, conta: sessao.conta, inicio: new Date().toISOString() };
 
 // 1. Hosting: releases do canal live e arquivos da versão publicada.
-const releases = await lerOuFalhar('hosting', 'GET', `https://firebasehosting.googleapis.com/v1beta1/sites/${P}/channels/live/releases?pageSize=10`);
+const releases = await lerOuFalhar(
+  'hosting',
+  'GET',
+  `https://firebasehosting.googleapis.com/v1beta1/sites/${P}/channels/live/releases?pageSize=10`,
+);
 gravar('hosting/releases.json', releases.json);
 const versaoPublicada = releases.json?.releases?.[0]?.version?.name ?? null;
 resumo.hosting = {
   versaoPublicada,
-  releases: (releases.json?.releases ?? []).map((r) => ({ em: r.releaseTime, tipo: r.type, por: mascararEmail(r.releaseUser?.email), versao: r.version?.name })),
+  releases: (releases.json?.releases ?? []).map((r) => ({
+    em: r.releaseTime,
+    tipo: r.type,
+    por: mascararEmail(r.releaseUser?.email),
+    versao: r.version?.name,
+  })),
 };
 if (versaoPublicada) {
-  const arquivos = await lerOuFalhar('hosting/arquivos', 'GET', `https://firebasehosting.googleapis.com/v1beta1/${versaoPublicada}/files?pageSize=200`);
+  const arquivos = await lerOuFalhar(
+    'hosting/arquivos',
+    'GET',
+    `https://firebasehosting.googleapis.com/v1beta1/${versaoPublicada}/files?pageSize=200`,
+  );
   gravar('hosting/live-files.json', arquivos.json);
 }
 
@@ -64,7 +77,11 @@ const regras = await lerOuFalhar('regras', 'GET', `https://firebaserules.googlea
 gravar('rules/releases.json', regras.json);
 resumo.regras = [];
 for (const release of regras.json?.releases ?? []) {
-  const ruleset = await lerOuFalhar('regras/ruleset', 'GET', `https://firebaserules.googleapis.com/v1/${release.rulesetName}`);
+  const ruleset = await lerOuFalhar(
+    'regras/ruleset',
+    'GET',
+    `https://firebaserules.googleapis.com/v1/${release.rulesetName}`,
+  );
   const nome = release.name.split('/').pop();
   for (const arquivo of ruleset.json?.source?.files ?? []) gravar(`rules/${nome}__${arquivo.name}`, arquivo.content);
   resumo.regras.push({ release: nome, atualizadaEm: release.updateTime });
@@ -77,10 +94,19 @@ resumo.banco = { local: banco.json?.locationId, protecaoContraExclusao: banco.js
 const indices = await lerOuFalhar('índices', 'GET', `${FS}/collectionGroups/-/indexes`);
 gravar('firestore/indexes.json', indices.json);
 resumo.indices = (indices.json?.indexes ?? []).length;
-const configAuth = await lerOuFalhar('auth/config', 'GET', `https://identitytoolkit.googleapis.com/admin/v2/projects/${P}/config`);
+const configAuth = await lerOuFalhar(
+  'auth/config',
+  'GET',
+  `https://identitytoolkit.googleapis.com/admin/v2/projects/${P}/config`,
+);
 gravar('auth/config.json', configAuth.json);
 resumo.auth = { cadastroDesligado: configAuth.json?.client?.permissions?.disabledUserSignup ?? false };
-const contas = await lerOuFalhar('auth/contas', 'POST', `https://identitytoolkit.googleapis.com/v1/projects/${P}/accounts:query`, { returnUserInfo: true, limit: '500' });
+const contas = await lerOuFalhar(
+  'auth/contas',
+  'POST',
+  `https://identitytoolkit.googleapis.com/v1/projects/${P}/accounts:query`,
+  { returnUserInfo: true, limit: '500' },
+);
 const listaDeContas = (contas.json?.userInfo ?? []).map((u) => ({
   uid: u.localId,
   email: u.email,
@@ -104,7 +130,11 @@ async function listarDocumentos(caminhoDaColecao) {
   let pagina = '';
   do {
     const sufixo = pagina ? `&pageToken=${encodeURIComponent(pagina)}` : '';
-    const r = await lerOuFalhar(`coleção ${caminhoDaColecao}`, 'GET', `${FS}/documents/${caminhoNaUrl(caminhoDaColecao)}?pageSize=300&showMissing=true${sufixo}`);
+    const r = await lerOuFalhar(
+      `coleção ${caminhoDaColecao}`,
+      'GET',
+      `${FS}/documents/${caminhoNaUrl(caminhoDaColecao)}?pageSize=300&showMissing=true${sufixo}`,
+    );
     if (r.status !== 200) break;
     documentos.push(...(r.json?.documents ?? []));
     pagina = r.json?.nextPageToken ?? '';
@@ -116,7 +146,12 @@ async function listarSubcolecoes(caminhoDoDocumento) {
   let pagina = '';
   do {
     const corpo = { pageSize: 100, ...(pagina ? { pageToken: pagina } : {}) };
-    const r = await lerOuFalhar(`subcoleções de ${caminhoDoDocumento}`, 'POST', `${FS}/documents/${caminhoNaUrl(caminhoDoDocumento)}:listCollectionIds`, corpo);
+    const r = await lerOuFalhar(
+      `subcoleções de ${caminhoDoDocumento}`,
+      'POST',
+      `${FS}/documents/${caminhoNaUrl(caminhoDoDocumento)}:listCollectionIds`,
+      corpo,
+    );
     if (r.status !== 200) break;
     ids.push(...(r.json?.collectionIds ?? []));
     pagina = r.json?.nextPageToken ?? '';
@@ -158,7 +193,11 @@ for (const colecao of colecoes.json?.collectionIds ?? []) {
   resumo.colecoes[colecao] = documentos.length;
   await percorrerSubcolecoes(listados);
 }
-const subcolecoesEmOrdem = Object.fromEntries(Object.keys(subcolecoes).sort().map((c) => [c, subcolecoes[c]]));
+const subcolecoesEmOrdem = Object.fromEntries(
+  Object.keys(subcolecoes)
+    .sort()
+    .map((c) => [c, subcolecoes[c]]),
+);
 gravar('firestore/subcolecoes.json', subcolecoesEmOrdem);
 resumo.subcolecoes = Object.fromEntries(Object.entries(subcolecoesEmOrdem).map(([c, docs]) => [c, docs.length]));
 resumo.documentosConsultadosPorSubcolecoes = documentosConsultados;
@@ -172,11 +211,21 @@ fs.writeFileSync(path.join(destino, 'manifesto.json'), textoDoManifesto);
 
 const totalDeBytes = Object.values(manifesto).reduce((soma, a) => soma + a.bytes, 0);
 console.log(`Backup em: ${destino}`);
-console.log(`Conta: ${sessao.conta} | hosting: ${versaoPublicada?.split('/').pop() ?? '-'} | índices: ${resumo.indices} | contas: ${resumo.auth.contas} (${resumo.auth.desabilitadas} desabilitadas)`);
-console.log(`Coleções: ${Object.entries(resumo.colecoes).map(([c, n]) => `${c} ${n}`).join(', ')}`);
+console.log(
+  `Conta: ${sessao.conta} | hosting: ${versaoPublicada?.split('/').pop() ?? '-'} | índices: ${resumo.indices} | contas: ${resumo.auth.contas} (${resumo.auth.desabilitadas} desabilitadas)`,
+);
+console.log(
+  `Coleções: ${Object.entries(resumo.colecoes)
+    .map(([c, n]) => `${c} ${n}`)
+    .join(', ')}`,
+);
 const totalSub = Object.values(resumo.subcolecoes).reduce((soma, n) => soma + n, 0);
-console.log(`Subcoleções: ${Object.keys(resumo.subcolecoes).length} (${totalSub} documentos), em ${documentosConsultados} documentos consultados; ausentes com subcoleções: ${ausentesComSubcolecoes}`);
-console.log(`${Object.keys(manifesto).length} arquivos, ${totalDeBytes} bytes; SHA-256 do manifesto: ${crypto.createHash('sha256').update(textoDoManifesto).digest('hex')}`);
+console.log(
+  `Subcoleções: ${Object.keys(resumo.subcolecoes).length} (${totalSub} documentos), em ${documentosConsultados} documentos consultados; ausentes com subcoleções: ${ausentesComSubcolecoes}`,
+);
+console.log(
+  `${Object.keys(manifesto).length} arquivos, ${totalDeBytes} bytes; SHA-256 do manifesto: ${crypto.createHash('sha256').update(textoDoManifesto).digest('hex')}`,
+);
 if (falhas.length) {
   console.error(`ATENÇÃO, ${falhas.length} leitura(s) falharam:\n- ${falhas.join('\n- ')}`);
   process.exit(1);

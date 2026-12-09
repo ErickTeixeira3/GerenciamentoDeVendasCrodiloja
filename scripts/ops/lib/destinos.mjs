@@ -19,19 +19,28 @@ export async function abrirDestinoNoEmulador(env = process.env) {
   try {
     await fetch(`${origem}/`, { signal: AbortSignal.timeout(3000) });
   } catch {
-    throw new Error(`O emulador do Firestore não responde em ${host}:${port}. Rode "npm run emu" com as mesmas variáveis CRODILOJA_EMU_*.`);
+    throw new Error(
+      `O emulador do Firestore não responde em ${host}:${port}. Rode "npm run emu" com as mesmas variáveis CRODILOJA_EMU_*.`,
+    );
   }
 
   async function chamar(metodo, url, corpo) {
-    if (!url.startsWith(`${raiz}/documents`)) throw new Error(`Chamada recusada: ${url} fica fora do emulador ${projeto}.`);
+    if (!url.startsWith(`${raiz}/documents`))
+      throw new Error(`Chamada recusada: ${url} fica fora do emulador ${projeto}.`);
     const resposta = await fetch(url, {
       method: metodo,
       // "owner" é a credencial de administrador do emulador: ignora as regras, como a conta do firebase-tools na nuvem.
       headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      // O método vem de uma variável, e só o POST leva corpo: o aviso de "body num GET" não se aplica.
+      // oxlint-disable-next-line unicorn/no-invalid-fetch-options
       body: corpo ? JSON.stringify(corpo) : undefined,
     });
     let json = null;
-    try { json = await resposta.json(); } catch { json = null; }
+    try {
+      json = await resposta.json();
+    } catch {
+      json = null;
+    }
     return { status: resposta.status, json };
   }
 

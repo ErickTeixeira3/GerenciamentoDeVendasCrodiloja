@@ -6,10 +6,18 @@ import crypto from 'node:crypto';
 import { colecaoDe, jsonCanonico, mesmosCampos, nomeNoProjeto } from './documentos.mjs';
 
 /**
+ * @typedef {'criar' | 'sobrescrever' | 'igual'} Acao
+ * @typedef {{ caminho: string, acao: Acao, fields: object, updateTime?: string }} Operacao
+ * @typedef {{ operacoes: Operacao[], soNoDestino: string[] }} Plano
+ * @typedef {{ update: { name: string, fields: object }, currentDocument: { exists: false } | { updateTime: string } }} Escrita
+ */
+
+/**
  * Compara os documentos escolhidos do backup com o estado atual do destino.
  * @param {Array<{ caminho: string, fields?: object }>} doBackup
  * @param {Map<string, { fields?: object, updateTime: string }>} noDestino estado atual do destino. Numa
  *   restauração por coleção, traz a coleção inteira; numa por ids, só os ids pedidos.
+ * @returns {Plano}
  */
 export function planejar(doBackup, noDestino) {
   const operacoes = doBackup.map(({ caminho, fields = {} }) => {
@@ -23,7 +31,11 @@ export function planejar(doBackup, noDestino) {
   return { operacoes, soNoDestino };
 }
 
-/** Contagens por coleção, para o relatório. */
+/**
+ * Contagens por coleção, para o relatório.
+ * @param {Plano} plano
+ * @returns {Map<string, Record<Acao | 'soNoDestino', string[]>>}
+ */
 export function resumirPorColecao(plano) {
   const porColecao = new Map();
   const linha = (colecao) => {
@@ -38,6 +50,8 @@ export function resumirPorColecao(plano) {
 /**
  * Código de confirmação: muda se mudar o destino, a origem (pasta e manifesto), o backup de
  * segurança, o estado do destino ou qualquer operação. Quem confirma, confirma exatamente o plano simulado.
+ * @param {{ destino: string, origem: string, backupAntes?: string | null, plano: Plano }} p
+ * @returns {string} 8 caracteres hexadecimais maiúsculos
  */
 export function codigoDeConfirmacao({ destino, origem, backupAntes = null, plano }) {
   const resumo = {
@@ -58,6 +72,9 @@ export function codigoDeConfirmacao({ destino, origem, backupAntes = null, plano
 /**
  * Escritas do plano, com pré-condição: `exists: false` para criar e o `updateTime` lido na
  * simulação para sobrescrever. Se o documento mudar depois da simulação, o Firestore recusa o lote.
+ * @param {Plano} plano
+ * @param {string} projeto
+ * @returns {Escrita[]}
  */
 export function escritasDoPlano(plano, projeto) {
   return plano.operacoes
@@ -68,7 +85,13 @@ export function escritasDoPlano(plano, projeto) {
     }));
 }
 
-/** Divide a lista em lotes de até `tamanho` itens. */
+/**
+ * Divide a lista em lotes de até `tamanho` itens.
+ * @template T
+ * @param {T[]} lista
+ * @param {number} tamanho
+ * @returns {T[][]}
+ */
 export function emLotes(lista, tamanho) {
   const lotes = [];
   for (let i = 0; i < lista.length; i += tamanho) lotes.push(lista.slice(i, i + tamanho));

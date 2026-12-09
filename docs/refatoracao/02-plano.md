@@ -1381,7 +1381,11 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - criar os scripts `typecheck`, `test`, `test:rules`, `test:e2e` e `verify`;
     - o `verify` roda lint (com a linha de base), typecheck, testes unitários, dependency-cruiser, `check:caminhos`, tamanho dos arquivos (DoD-13) e size-limit. O código antigo fica numa lista de exceções que só diminui e fica vazia na F5-T08. O knip só gera relatório até a F10-T03.
   - Aceite: `npm run verify` passa. Os avisos atuais ficam registrados como linha de base.
-  - Status: planejada.
+  - Status: concluída (R-0018).
+    - O `verify` também confere a formatação do Prettier (DoD-14) e roda o build antes do size-limit.
+    - As linhas de base ficam em `scripts/qualidade/` e só diminuem: 123 avisos do lint, 12 arquivos acima do limite de tamanho e 48 chamadas que montam caminhos, todas em `firestoreService.js`.
+    - O `check:caminhos` está na versão de base: `collection(`, `doc(` e `collectionGroup(` só em `plataforma/infra`. A F3-T08 o completa.
+    - O hook de pre-commit roda o `verify`. O gitleaks roda à mão (`npm run check:segredos`) até a F8-T06.
 - **F0-T10 · CI (GitHub Actions) rodando `verify`.** Resp.: IA.
   - O CI roda o `verify`, o `check:registro` (DoD-21) e o `test:rules` com dados sintéticos. O E2E, que usa a semente, roda localmente.
   - O CI não faz deploy e não tem segredos.
@@ -1538,7 +1542,7 @@ Status de todas as tarefas da F2: planejada.
 - **F3-T08 · Contexto de empresa e loja e construtor de caminhos** (D-26, D-56, §4.7).
   - `plataforma/tenancy/caminhos.ts` com dois layouts: `raiz` (o de hoje, até a F6) e `empresas` (`Empresas/{empresaId}/…` e `…/Lojas/{lojaId}/…`), só para coleções declaradas.
   - Repositórios criados por contexto (`criarRepositorios({ empresaId, lojaId })`).
-  - Script `check:caminhos` no `verify` (§4.3).
+  - Completa o `check:caminhos` do `verify` (§4.3): caminho montado fora de `caminhos.ts`, nome de coleção fora da declaração do módulo e `collectionGroup` fora de `Membros`. A versão de base entrou na F0-T09 (R-0018).
   - Aceite: os testes de integração passam no layout `raiz`, no emulador, e o layout `empresas` tem testes de unidade dos caminhos.
 - **F3-T09 · Portas e raiz de composição** (D-62).
   - Cria a porta `UnidadeDeTrabalho` em `plataforma/aplicacao`, com os adaptadores Firestore e memória (D-72).
@@ -1712,7 +1716,7 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
   - De 1 a 2 semanas em modo de monitoramento, depois aplicação obrigatória no Firestore e no Auth.
   - Tokens de debug para emulador e E2E.
 - **F8-T05 · Cabeçalhos de segurança no Hosting.** CSP, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` e HSTS.
-- **F8-T06 · gitleaks** no pre-commit e no CI, e revisão do histórico do git.
+- **F8-T06 · gitleaks** no pre-commit e no CI, e revisão do histórico do git. O gitleaks já roda à mão desde a F0-T09 (`npm run check:segredos`). A primeira varredura do histórico, em 19 commits, não achou nada (R-0018).
 - **F8-T07 · Revisão final das contas.**
   - Excluir a conta desconhecida `fir…` (D-38), com confirmação.
   - Política de senha, se o plano permitir.

@@ -1,8 +1,12 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "oxc"],
+  "plugins": ["eslint", "react", "unicorn", "typescript", "oxc", "import", "vitest", "jsx-a11y"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    "vitest/expect-expect": [
+      "warn",
+      { "assertFunctionNames": ["expect", "assertFails", "assertSucceeds", "exigirRecusa"] }
+    ]
   }
 }

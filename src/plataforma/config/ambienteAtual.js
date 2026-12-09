@@ -3,7 +3,11 @@
 // Se a configuração for proibida, mostra o motivo na tela e interrompe o app antes do Firebase.
 import { lerAmbiente, motivoParaBloquear } from './ambiente.js';
 
-/** Mostra uma falha que impede o app de abrir e interrompe a execução. */
+/**
+ * Mostra uma falha que impede o app de abrir e interrompe a execução.
+ * @param {string} mensagem
+ * @returns {never}
+ */
 export function falhaFatal(mensagem) {
   const raiz = typeof document === 'undefined' ? null : document.getElementById('root');
   if (raiz) {
@@ -16,6 +20,7 @@ export function falhaFatal(mensagem) {
   throw new Error(mensagem);
 }
 
+/** @type {import('./ambiente.js').Ambiente} */
 let configuracao;
 try {
   configuracao = lerAmbiente(import.meta.env);

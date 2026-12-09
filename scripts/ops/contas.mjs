@@ -8,7 +8,11 @@ import { abrirSessaoDeLeitura, mascararEmail, PROJETO_PRODUCAO } from './lib/lei
 import { RAIZ_DO_REPOSITORIO } from './lib/pastas.mjs';
 
 const sessao = await abrirSessaoDeLeitura(RAIZ_DO_REPOSITORIO, PROJETO_PRODUCAO);
-const r = await sessao.ler('POST', `https://identitytoolkit.googleapis.com/v1/projects/${PROJETO_PRODUCAO}/accounts:query`, { returnUserInfo: true, limit: '500' });
+const r = await sessao.ler(
+  'POST',
+  `https://identitytoolkit.googleapis.com/v1/projects/${PROJETO_PRODUCAO}/accounts:query`,
+  { returnUserInfo: true, limit: '500' },
+);
 if (r.status !== 200) {
   console.error(`Falha ao ler as contas: HTTP ${r.status} ${r.json?.error?.message ?? ''}`);
   process.exit(1);
