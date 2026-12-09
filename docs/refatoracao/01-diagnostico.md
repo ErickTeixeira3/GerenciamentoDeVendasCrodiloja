@@ -611,7 +611,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 **Grade de produtos**
 - [ ] **PDVCAT-06** Grupos por categoria com cabeçalho "Nome:" e "N item/itens". Produtos em ordem A-Z.
 - [ ] **PDVCAT-07** Grupo "Outros" para produto sem categoria ou com categoria excluída. Só aparece sem filtro.
-- [ ] **PDVCAT-08** Sem produtos: "Nenhum produto cadastrado ainda", com os botões "Carregar Produtos de Teste" (cria 3 categorias e 4 produtos) **[DECIDIR]** e "Ir para Cadastro de Produtos".
+- [ ] **PDVCAT-08** Sem produtos: "Nenhum produto cadastrado ainda", o texto "Cadastre os produtos na aba Produtos para começar a vender." e o botão "Ir para Cadastro de Produtos". **Mudou na F1-T02 (R-0031, D-32, M21):** o botão "Carregar Produtos de Teste", que criava 3 categorias e 4 produtos, saiu do app.
 - [ ] **PDVCAT-09** Sem resultado no filtro: "Nenhum produto encontrado para o filtro selecionado."
 
 **Card do produto**
@@ -938,16 +938,13 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 **Aba Promoções**
 - [ ] **REGRA-18** KPIs: cadastradas (N ativas), por categoria, por coleção e por produto.
 - [ ] **REGRA-19** Ordem: ativas primeiro, depois por nome.
-- [ ] **REGRA-20** Estado vazio com os botões "Carregar Promoções Padrões" **[DECIDIR #9]** e "Criar Promoção".
+- [ ] **REGRA-20** Estado vazio com o botão "Criar Promoção". **Mudou na F1-T02 (R-0031, D-32):** o botão "Carregar Promoções Padrões" saiu do estado vazio e do cabeçalho da aba.
 - [ ] **REGRA-21** Card:
   - Nome e status. Alvo ("Todo o Carrinho" ou "TIPO (n)"). "Todas as origens" ou "N origem(ns)".
   - Condição: "A cada X itens" ou "A partir de X itens". Desconto em % ou R$.
   - Itens: 4 primeiros + "+N outros".
   - Pausar/Ativar com toast ("desativada"/"ativada"). Editar. Excluir com confirmação.
-- [ ] **REGRA-22** Seed padrão:
-  - Cria 3 combos: 3 Cartelas de Adesivos, 3 Bottons Grandes e 5 Bottons Pequenos. Lote, R$5, todas as origens.
-  - Localiza as categorias pelo nome sem acento (heurísticas de tamanho).
-  - **Roda automaticamente** quando não há promoções e há categorias. **[BUG A7]**
+- [ ] **REGRA-22** Sem seed de promoções: abrir Regras de Preço sem nenhuma promoção não grava nada. As promoções já gravadas, como os 3 combos, continuam valendo (D-37). **Mudou na F1-T02 (R-0031, D-32, A7):** antes, a tela criava sozinha 3 combos (3 Cartelas de Adesivos, 3 Bottons Grandes e 5 Bottons Pequenos; lote, R$5, todas as origens), com as categorias achadas por heurísticas de nome, sempre que não havia promoções e havia categorias.
 
 **PromocaoModal**
 - [ ] **REGRA-23** Valores iniciais: categoria, quantidade 3, lote, R$5, todas as origens, ativa.

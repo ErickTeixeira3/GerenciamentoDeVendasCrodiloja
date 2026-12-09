@@ -54,6 +54,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0028](#r-0028) | 2026-12-09 | F0-T13 | Código e arquivos mortos removidos: sobras do template, `getStorage` sem uso, aliases, imports e variáveis sem uso | Não |
 | [R-0029](#r-0029) | 2026-12-09 | F0 | Fim da F0: estado atual do AGENTS.md (§8) atualizado; F0-T08 aguarda o Auth da homologação e o aceite nos tablets | Não |
 | [R-0030](#r-0030) | 2026-12-09 | F0-T08 | Homologação concluída: Auth configurado, contas criadas, commit final publicado e app validado em tela de tablet; fim da F0 | Sim (só o `crodiloja-hml`; produção intocada) |
+| [R-0031](#r-0031) | 2026-12-09 | F1-T02 | Hotfix A7 e M21: sem seed automático de promoções e sem os botões de seed (D-32) | Não |
 
 ## Modelo de entrada
 
@@ -1324,3 +1325,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** a senha das contas de homologação existe só com o usuário; se for perdida, `hml:contas` com uma senha nova a substitui.
 - **Como reverter:** `git revert` do commit; na nuvem, desabilitar as contas pelo console.
 - **Pendências geradas:** restringir a chave da API web aos sites do app; aprovação dos passos de UAT (DoD-01); liberação da F1.
+
+## R-0031
+
+**2026-12-09 · F1-T02 · Hotfix A7 e M21: seeds fora do app**
+
+- **Decisões e IDs:** F1-T02; D-32 (seeds só por script, fora da produção), D-37 (os 3 combos gravados continuam valendo); bugs A7 e M21; itens PDVCAT-08, REGRA-20 e REGRA-22.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0031)` na mensagem.
+- **Ambiente:** local e emulador. Nenhum acesso à produção nem à homologação. A correção chega à produção na R1 (F1-T11).
+- **O que foi feito:**
+  1. `RegrasPrecoView.jsx`: removidos `handleSeedDefaultPromotions` (as heurísticas de categoria e os 3 `addPromotion`), o `useEffect` que o chamava sozinho quando não havia promoções e havia categorias (A7), o `hasSeededRef` e os dois botões "Carregar Promoções Padrões" (cabeçalho da aba e estado vazio). O estado vazio fica com "Criar Promoção". Saíram os imports `useRef`, `useEffect` e `addPromotion`.
+  2. `PDVView.jsx`: removidos `handleSeedDemoData` (3 categorias e 4 produtos fixos) e o botão "Carregar Produtos de Teste" (M21). O texto do estado vazio, que oferecia "carregar exemplos", passa a ser "Cadastre os produtos na aba Produtos para começar a vender."; o botão "Ir para Cadastro de Produtos" continua. Saíram os imports `Sparkles`, `addProduct` e `addCategory`.
+  3. Testes invertidos em `tests/e2e/regras.spec.ts`: `[A7 corrigido] sem promoções, Regras de Preço não cria nenhuma e não oferece seed` (estado vazio visível, nenhum botão de seed, coleção `Promocoes` vazia 1,5 s depois de abrir a aba) e `[M21 corrigido] PDV vazio só leva ao cadastro de produtos`. `tests/e2e/suporte/app.ts`: o comentário explica o título `[xx corrigido]`.
+- **Prova de que o teste pega o bug:** os dois testes novos rodaram antes da correção e falharam (`npm run test:e2e -- -g corrigido`: 2 falharam; o do M21 achou o botão "Carregar Produtos de Teste"). Depois da correção, passaram.
+- **Linhas de base:** lint 104 → 103 avisos (`react-hooks(exhaustive-deps)` do `RegrasPrecoView`, com `npm run lint:base -- --atualizar`); tamanho `PDVView.jsx` 2.095 → 2.039 e `RegrasPrecoView.jsx` 1.301 → 1.164 linhas (`npm run check:tamanho -- --atualizar`).
+- **Execuções:** `npm run verify` verde (bundle 291,87 kB com gzip, antes 292,69 kB); `npm run test:e2e`: 33 passaram (1,9 min).
+- **Arquivos:** alterados `src/components/RegrasPreco/RegrasPrecoView.jsx`, `src/components/PDV/PDVView.jsx`, `tests/e2e/regras.spec.ts`, `tests/e2e/suporte/app.ts`, `scripts/qualidade/linha-de-base-lint.json`, `scripts/qualidade/excecoes-tamanho.json`, `01-diagnostico.md` (PDVCAT-08, REGRA-20 e REGRA-22 descrevem o comportamento novo), `04-matriz-verificacao.md`, `MAPA.md` (3 linhas), `02-plano.md` (F1-T02 concluída) e este registro.
+- **Como verificar:** `npm run test:e2e -- -g "A7 corrigido|M21 corrigido"`. No app: Regras de Preço → Promoções e Combos sem promoções mostra só "Criar Promoção"; o PDV sem produtos mostra só "Ir para Cadastro de Produtos".
+- **Impacto em dados de produção:** nenhum agora. Depois da R1, o app deixa de gravar promoções e produtos de exemplo; as promoções já gravadas, inclusive os 3 combos, não mudam (D-37).
+- **Riscos e pontos de atenção:** uma loja nova começa sem promoções e precisa criá-las pelo "Criar Promoção". Dados de exemplo para teste vêm só da semente (F0-T06).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.

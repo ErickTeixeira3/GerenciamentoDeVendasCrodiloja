@@ -8,9 +8,8 @@ import {
   CreditCard, 
   Banknote, 
   QrCode, 
-  Percent, 
-  Sparkles, 
-  ShoppingBag, 
+  Percent,
+  ShoppingBag,
   ArrowRight, 
   X, 
   Tag,
@@ -22,9 +21,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { 
-  createSale, 
-  addProduct, 
-  addCategory, 
+  createSale,
   getEffectiveProductPrice,
   getEffectiveProductPriceDetails,
   calculateCartPromotions
@@ -634,43 +631,6 @@ export default function PDVView({
       toast.error("Houve um erro ao registrar a venda: " + error.message);
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  // Helper para cadastrar dados de teste caso o Firestore esteja vazio
-  const handleSeedDemoData = async () => {
-    try {
-      const catChaveiro = await addCategory("Chaveiros");
-      const catAdesivo = await addCategory("Adesivos");
-      const catBotons = await addCategory("Bótons");
-
-      await addProduct({
-        nome: "Chaveiro Acrílico Capivara",
-        preco: 15.00,
-        precoCusto: 4.50,
-        categoriaId: catChaveiro.id
-      });
-      await addProduct({
-        nome: "Chaveiro Resinado Gatinho",
-        preco: 18.00,
-        precoCusto: 5.00,
-        categoriaId: catChaveiro.id
-      });
-      await addProduct({
-        nome: "Cartela de Adesivos Holográficos",
-        preco: 10.00,
-        precoCusto: 2.20,
-        categoriaId: catAdesivo.id
-      });
-      await addProduct({
-        nome: "Bóton Metálico 4.5cm",
-        preco: 7.00,
-        precoCusto: 1.50,
-        categoriaId: catBotons.id
-      });
-      toast.success("Produtos de teste adicionados com sucesso!");
-    } catch (err) {
-      toast.error("Erro ao adicionar exemplos: " + err.message);
     }
   };
 
@@ -1349,27 +1309,11 @@ export default function PDVView({
                   Nenhum produto cadastrado ainda
                 </h3>
                 <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', fontSize: '14px' }}>
-                  Sua coleção do Firestore está vazia. Você pode adicionar produtos manualmente ou carregar exemplos para testar a venda.
+                  Cadastre os produtos na aba Produtos para começar a vender.
                 </p>
               </div>
 
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                <button
-                  onClick={handleSeedDemoData}
-                  style={{
-                    background: 'var(--accent)',
-                    color: '#fff',
-                    padding: '10px 18px',
-                    borderRadius: 'var(--radius-md)',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  <Sparkles size={16} /> Carregar Produtos de Teste
-                </button>
-
                 <button
                   onClick={onGoToProducts}
                   style={{

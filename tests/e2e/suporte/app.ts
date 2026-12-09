@@ -2,7 +2,8 @@
 // conta de teste e os dados sintéticos de `dados.ts`. O navegador começa sem localStorage.
 //
 // Os testes descrevem o app como ele é hoje (código `e08771e` mais a F0), inclusive os bugs. Um teste
-// marcado com [BUG xx] registra o comportamento errado: o hotfix correspondente o inverte (plano F1).
+// marcado com [BUG xx] registra o comportamento errado: o hotfix correspondente o inverte (plano F1), e o
+// título passa a dizer [xx corrigido].
 import { expect, test as base, type Page } from '@playwright/test';
 import { emuladorDaInstancia, SENHA_DO_EMULADOR } from '../../../scripts/seed/lib/carga.mjs';
 import { CONTA, D, documentos, type Opcoes, simples } from './dados';

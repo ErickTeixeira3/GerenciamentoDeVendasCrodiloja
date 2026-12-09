@@ -1441,7 +1441,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
   - Sem auto-seed de promoções.
   - Os botões "Carregar Promoções Padrões" e "Carregar Produtos de Teste" são removidos em todos os ambientes (D-32).
   - As 3 promoções "Combo" já gravadas continuam valendo (D-37).
-  - Status: planejada.
+  - Status: concluída (R-0031).
 - **F1-T03 · Hotfix A5** (origem trocada sozinha). Resp.: IA.
   - Status: planejada.
 - **F1-T04 · Hotfix A8** (Enter salva a venda). Resp.: IA.

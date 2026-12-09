@@ -36,31 +36,33 @@ test('formas de pagamento: lê o formato antigo e salva o novo com merge @REGRA-
 test.describe('sem promoções', () => {
   test.use({ dados: { semPromocoes: true } });
 
-  test('[BUG A7] abrir Regras de Preço cria as promoções padrão sozinho @REGRA-20 @REGRA-22', async ({
+  // F1-T02 (A7, D-32): invertido. Antes, abrir a tela criava as 3 promoções padrão sozinho.
+  test('[A7 corrigido] sem promoções, Regras de Preço não cria nenhuma e não oferece seed @REGRA-20 @REGRA-22', async ({
     page,
     banco,
   }) => {
     await abrirRegras(page);
-    // As 3 são gravadas uma depois da outra. Sem categoria "grande"/"pequeno", os alvos dos bottons
-    // viram os produtos com esses nomes dentro das categorias de botton.
-    await expect.poll(async () => (await banco.colecao('Promocoes')).length).toBe(3);
-    const promocoes = Object.fromEntries((await banco.colecao('Promocoes')).map((p) => [p.nome, p]));
-    expect(promocoes['Combo 3 Cartelas de Adesivos']).toMatchObject({
-      tipoAlvo: 'categoria',
-      alvoIds: [D.catAdesivos.id],
-    });
-    expect(promocoes['Combo 3 Bottons Grandes']).toMatchObject({ tipoAlvo: 'produto', alvoIds: [D.bottonG.id] });
-    expect(promocoes['Combo 5 Bottons Pequenos']).toMatchObject({ tipoAlvo: 'produto', alvoIds: [D.bottonP.id] });
+    await page.getByRole('button', { name: /Promoções e Combos/ }).click();
+    await expect(page.getByRole('heading', { name: 'Nenhuma Promoção Criada' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Criar Promoção' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Carregar Promoções Padrões/ })).toHaveCount(0);
+    // O seed antigo rodava assim que as categorias chegavam e gravava em menos de 1 s.
+    await page.waitForTimeout(1500);
+    expect(await banco.colecao('Promocoes')).toHaveLength(0);
+    await expect(page.getByRole('heading', { name: 'Nenhuma Promoção Criada' })).toBeVisible();
   });
 });
 
 test.describe('sem produtos', () => {
   test.use({ dados: { semProdutos: true } });
 
-  test('[BUG M21] PDV vazio oferece "Carregar Produtos de Teste" @PDVCAT-08', async ({ page }) => {
+  // F1-T02 (M21, D-32): invertido. Antes, o PDV vazio oferecia "Carregar Produtos de Teste".
+  test('[M21 corrigido] PDV vazio só leva ao cadastro de produtos @PDVCAT-08', async ({ page, banco }) => {
     await entrar(page);
     await expect(page.getByText('Nenhum produto cadastrado ainda')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Carregar Produtos de Teste/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ir para Cadastro de Produtos' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Carregar Produtos de Teste/ })).toHaveCount(0);
+    expect(await banco.colecao('Produtos')).toHaveLength(0);
   });
 });
 

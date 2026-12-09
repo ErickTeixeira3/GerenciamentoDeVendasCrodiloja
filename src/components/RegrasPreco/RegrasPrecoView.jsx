@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   Sliders, 
   Plus, 
@@ -18,8 +18,7 @@ import {
   togglePriceRuleActive, 
   deletePriceRule,
   togglePromotionActive,
-  deletePromotion,
-  addPromotion
+  deletePromotion
 } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { confirmDialog } from '../Common/ConfirmModal';
@@ -207,102 +206,6 @@ export default function RegrasPrecoView({
     }
   };
 
-  const hasSeededRef = useRef(false);
-
-  const handleSeedDefaultPromotions = async (silent = false) => {
-    // Procura as categorias correspondentes se existirem
-    const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-    const catAdesivos = categories.filter(c => norm(c.nome).includes('adesiv') || norm(c.nome).includes('cartela'));
-    const catBottons = categories.filter(c => norm(c.nome).includes('boton') || norm(c.nome).includes('botton') || norm(c.nome).includes('botom'));
-
-    const bottonsGrandes = catBottons.filter(c => norm(c.nome).includes('grand') || norm(c.nome).includes(' g') || norm(c.nome).endsWith('g') || norm(c.nome).includes('5.5') || norm(c.nome).includes('4.5') || norm(c.nome).includes('5cm') || norm(c.nome).includes('6cm'));
-    const bottonsPequenos = catBottons.filter(c => norm(c.nome).includes('pequen') || norm(c.nome).includes(' p') || norm(c.nome).endsWith('p') || norm(c.nome).includes('3.5') || norm(c.nome).includes('3cm') || norm(c.nome).includes('2.5') || norm(c.nome).includes('4cm'));
-
-    let alvoGrandesTipo = 'categoria';
-    let alvoGrandesIds = bottonsGrandes.map(c => c.id);
-    if (alvoGrandesIds.length === 0) {
-      const prodsGrandes = products.filter(p => {
-        const normName = norm(p.nome);
-        const inBottonCat = catBottons.some(c => c.id === p.categoriaId);
-        return inBottonCat && (normName.includes('grand') || normName.includes('4.5') || normName.includes('5.5') || normName.includes('5cm') || normName.includes('6cm'));
-      });
-      if (prodsGrandes.length > 0) {
-        alvoGrandesTipo = 'produto';
-        alvoGrandesIds = prodsGrandes.map(p => p.id);
-      } else if (catBottons.length > 0) {
-        alvoGrandesTipo = 'categoria';
-        alvoGrandesIds = catBottons.map(c => c.id);
-      }
-    }
-
-    let alvoPequenosTipo = 'categoria';
-    let alvoPequenosIds = bottonsPequenos.map(c => c.id);
-    if (alvoPequenosIds.length === 0) {
-      const prodsPequenos = products.filter(p => {
-        const normName = norm(p.nome);
-        const inBottonCat = catBottons.some(c => c.id === p.categoriaId);
-        return inBottonCat && (normName.includes('pequen') || normName.includes('3.5') || normName.includes('3cm') || normName.includes('2.5') || normName.includes('4cm'));
-      });
-      if (prodsPequenos.length > 0) {
-        alvoPequenosTipo = 'produto';
-        alvoPequenosIds = prodsPequenos.map(p => p.id);
-      } else if (catBottons.length > 0) {
-        alvoPequenosTipo = 'categoria';
-        alvoPequenosIds = catBottons.map(c => c.id);
-      }
-    }
-
-    try {
-      await addPromotion({
-        nome: "Combo 3 Cartelas de Adesivos",
-        tipoAlvo: catAdesivos.length > 0 ? 'categoria' : 'geral',
-        alvoIds: catAdesivos.map(c => c.id),
-        quantidadeMinima: 3,
-        modoAplicacao: 'lote',
-        tipoDesconto: 'val',
-        valorDesconto: 5,
-        origemIds: ['todas'],
-        ativo: true
-      });
-
-      await addPromotion({
-        nome: "Combo 3 Bottons Grandes",
-        tipoAlvo: alvoGrandesTipo,
-        alvoIds: alvoGrandesIds,
-        quantidadeMinima: 3,
-        modoAplicacao: 'lote',
-        tipoDesconto: 'val',
-        valorDesconto: 5,
-        origemIds: ['todas'],
-        ativo: true
-      });
-
-      await addPromotion({
-        nome: "Combo 5 Bottons Pequenos",
-        tipoAlvo: alvoPequenosTipo,
-        alvoIds: alvoPequenosIds,
-        quantidadeMinima: 5,
-        modoAplicacao: 'lote',
-        tipoDesconto: 'val',
-        valorDesconto: 5,
-        origemIds: ['todas'],
-        ativo: true
-      });
-
-      if (!silent) toast.success("Promoções padrões criadas com sucesso!");
-    } catch (err) {
-      if (!silent) toast.error("Erro ao carregar promoções padrões: " + err.message);
-    }
-  };
-
-  // Se nenhuma promoção estiver cadastrada e as categorias já foram carregadas, cria as promoções padrões no banco
-  useEffect(() => {
-    if (promotions.length === 0 && categories.length > 0 && !hasSeededRef.current) {
-      hasSeededRef.current = true;
-      handleSeedDefaultPromotions(true);
-    }
-  }, [promotions.length, categories.length]);
-
   return (
     <div style={{
       flex: 1,
@@ -353,27 +256,6 @@ export default function RegrasPrecoView({
 
         {activeTab === 'promocoes' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {promotions.length === 0 && (
-              <button
-                type="button"
-                onClick={handleSeedDefaultPromotions}
-                style={{
-                  background: 'var(--bg-surface-elevated)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-strong)',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <Sparkles size={15} color="var(--primary)" /> Carregar Promoções Padrões
-              </button>
-            )}
-
             <button
               onClick={handleOpenCreatePromo}
               style={{
@@ -1013,25 +895,6 @@ export default function RegrasPrecoView({
               </div>
 
               <div style={{ display: 'flex', gap: '10px', marginTop: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                <button
-                  type="button"
-                  onClick={handleSeedDefaultPromotions}
-                  style={{
-                    background: 'var(--bg-surface-elevated)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--border-strong)',
-                    padding: '10px 18px',
-                    borderRadius: 'var(--radius-md)',
-                    fontWeight: 600,
-                    fontSize: '13px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}
-                >
-                  <Sparkles size={16} color="var(--primary)" /> Carregar Promoções Padrões
-                </button>
-
                 <button
                   onClick={handleOpenCreatePromo}
                   style={{

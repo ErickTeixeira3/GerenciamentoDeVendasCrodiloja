@@ -190,7 +190,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 415-508 | `addToCart`, recálculo, `updateQuantity`, `removeFromCart` (sem uso), `clearCart` | `state/carrinho.ts` (reducer persistido, D-24) | F4-T01, F5-T03 | planejado |
 | 509-524 | `subtotal` e `discountValue` | `domain/checkout` | F2-T06 | planejado |
 | 525-652 | `handleFinalizeSale` (comissão, taxa, natureza, payload, `clearCart` depois do `await` **M10**) | `useCheckout` + `data/use-cases/vendas/registrarVenda.ts` | F2-T06, F3-T04, F5-T03 | planejado |
-| 653-689 | `handleSeedDemoData` (**M21**) | `scripts/seed/` (só por script, fora da produção; o botão sai do app, D-32) | F1-T02 | planejado |
+| 653-689 | `handleSeedDemoData` (**M21**) | `scripts/seed/` (só por script, fora da produção; o botão sai do app, D-32) | F1-T02 | descartado (R-0031: a função e o botão saíram do app; dados de exemplo entram só pela semente anonimizada do `scripts/seed/`, F0-T06, sem os 4 produtos fixos) |
 | 690-1149 | `renderCartContent` (459 linhas, renderizado 2×) | `features/pdv/carrinho/`: `CarrinhoCabecalho`, `ListaItens`, `CampoDesconto`, `LinhasAjuste`, `SeletorPagamento`, `ResumoFinanceiro`, `BotaoFinalizar` | F5-T03, F7-T02 | planejado |
 | 1150-1320 | Layout, busca e chips de categoria | `features/pdv/PdvPage.tsx`, `BarraBusca.tsx`, `FiltroCategorias.tsx` | F5-T03 | planejado |
 | 1321-1673 | Grade e card do produto | `features/pdv/catalogo/GradeProdutos.tsx`, `CardProduto.tsx` | F5-T03 | planejado |
@@ -278,8 +278,8 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 54-109 | Mapas, regras ordenadas, origens configuradas e KPIs | Seletores + `domain/precificacao` | F4-T01, F5-T06 | planejado |
 | 110-169 | Handlers das regras de origem (criar, editar, pausar, excluir, usar no PDV) | `features/precos/origens/RegrasOrigemTab.tsx` | F5-T06 | planejado |
 | 170-211 | Handlers das promoções | `features/precos/promocoes/PromocoesTab.tsx` | F5-T06 | planejado |
-| 212-298 | `handleSeedDefaultPromotions` (heurísticas de categoria) | `scripts/seed/` (só por script, fora da produção; o botão sai do app, D-32) | F1-T02 | planejado |
-| 299-305 | Auto-seed em `useEffect` (**A7**) | **Descartado** | F1-T02 | planejado |
+| 212-298 | `handleSeedDefaultPromotions` (heurísticas de categoria) | `scripts/seed/` (só por script, fora da produção; o botão sai do app, D-32) | F1-T02 | descartado (R-0031: a função e os 2 botões saíram do app; a semente anonimizada já traz as promoções reais, então as heurísticas não foram levadas para script) |
+| 299-305 | Auto-seed em `useEffect` (**A7**) | **Descartado** | F1-T02 | removido (R-0031) |
 | 306-486 | Cabeçalho e abas | `features/precos/PrecosPage.tsx` (sub-rotas) | F4-T02, F5-T06 | planejado |
 | 487-923 | Aba de origens: KPIs e cards | `RegrasOrigemTab.tsx` + `RegraCard.tsx` | F5-T06 | planejado |
 | 924-1266 | Aba de promoções: KPIs e cards (texto em 1212-1225 desalinhado do motor) | `PromocoesTab.tsx` + `PromocaoCard.tsx`; texto via `domain/promocoes/descrever.ts` | F2-T04, F5-T06 | planejado |

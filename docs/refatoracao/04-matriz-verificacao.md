@@ -18,13 +18,13 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | Bug ou decisão | Teste | Tarefa que inverte |
 |---|---|---|
 | A5 (origem volta para a 1ª) | `shell.spec.ts` › [BUG A5] … | F1-T03 |
-| A7 (seed automático de promoções) | `regras.spec.ts` › [BUG A7] … | F1-T02 |
+| A7 (seed automático de promoções) | `regras.spec.ts` › [A7 corrigido] … | F1-T02: invertido (R-0031) |
 | A8 (Enter salva a venda na edição) | `vendas.spec.ts` › [BUG A8] … | F1-T04 |
 | M1 (cancelamento estorna em dobro) | `vendas.spec.ts` › [BUG M1] … | F1-T06 |
 | M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [BUG M5] | F1-T07 |
 | M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [BUG M9] … | F1-T05 |
 | M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
-| M21 ("Carregar Produtos de Teste") | `regras.spec.ts` › [BUG M21] … | F1-T02 |
+| M21 ("Carregar Produtos de Teste") | `regras.spec.ts` › [M21 corrigido] … | F1-T02: invertido (R-0031) |
 | M6 (desconto manual sobrescrito) [DECIDIR] | `pdv.spec.ts` › o desconto manual é sobrescrito … | F7-T01 e F7-T02 (D-09) |
 
 O M8 (erro de listener vira lista vazia, sem estado de carregamento) não tem teste próprio: provocar o erro exige mexer nas regras do emulador. Os testes esperam os dados antes de agir, porque a tela vazia aparece também durante o carregamento. Entra na F1-T08.
@@ -98,7 +98,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | PDVCAT-05 | "Ver todas" / "Recolher": recolhido é 1 linha com scroll horizontal; expandido quebra… | UAT-01 (passo a aprovar) |
 | PDVCAT-06 | Grupos por categoria com cabeçalho "Nome:" e "N item/itens". Produtos em ordem A-Z. | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
 | PDVCAT-07 | Grupo "Outros" para produto sem categoria ou com categoria excluída. Só aparece sem… | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
-| PDVCAT-08 | Sem produtos: "Nenhum produto cadastrado ainda", com os botões "Carregar Produtos de… | E2E: `regras.spec.ts` › [BUG M21] PDV vazio oferece "Carregar Produtos de Teste" |
+| PDVCAT-08 | Sem produtos: "Nenhum produto cadastrado ainda" e "Ir para Cadastro de Produtos"; sem seed (F1-T02)… | E2E: `regras.spec.ts` › [M21 corrigido] PDV vazio só leva ao cadastro de produtos |
 | PDVCAT-09 | Sem resultado no filtro: "Nenhum produto encontrado para o filtro selecionado." | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria |
 | PDVCAT-10 | Clique adiciona 1 unidade. Ao pressionar, escala para 0,98. | UAT-03 (passo a aprovar) |
 | PDVCAT-11 | Borda primária quando o produto já está no carrinho, com badge de quantidade. | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |
@@ -234,9 +234,9 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | REGRA-17 | Salva só valores maiores que 0. nomeRegra é automático ("Regra - X"). Na edição,… | UAT-11 (passo a aprovar) |
 | REGRA-18 | KPIs: cadastradas (N ativas), por categoria, por coleção e por produto. | UAT-11 (passo a aprovar) |
 | REGRA-19 | Ordem: ativas primeiro, depois por nome. | UAT-11 (passo a aprovar) |
-| REGRA-20 | Estado vazio com os botões "Carregar Promoções Padrões" [DECIDIR #9] e "Criar Promoção". | E2E: `regras.spec.ts` › [BUG A7] abrir Regras de Preço cria as promoções padrão sozinho |
+| REGRA-20 | Estado vazio com o botão "Criar Promoção"; sem "Carregar Promoções Padrões" (F1-T02). | E2E: `regras.spec.ts` › [A7 corrigido] sem promoções, Regras de Preço não cria nenhuma e não oferece seed |
 | REGRA-21 | Card: | UAT-11 (passo a aprovar) |
-| REGRA-22 | Seed padrão: | E2E: `regras.spec.ts` › [BUG A7] abrir Regras de Preço cria as promoções padrão sozinho |
+| REGRA-22 | Sem seed de promoções: abrir a tela sem promoções não grava nada (F1-T02)… | E2E: `regras.spec.ts` › [A7 corrigido] sem promoções, Regras de Preço não cria nenhuma e não oferece seed |
 | REGRA-23 | Valores iniciais: categoria, quantidade 3, lote, R$5, todas as origens, ativa. | UAT-11 (passo a aprovar) |
 | REGRA-24 | 4 tipos de alvo. Trocar o tipo limpa os alvos. | UAT-11 (passo a aprovar) |
 | REGRA-25 | Seletor de alvos: "Selecionados: N", "Marcar todos" (só os filtrados, substitui a… | UAT-11 (passo a aprovar) |
