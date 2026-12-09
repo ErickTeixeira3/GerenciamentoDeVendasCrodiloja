@@ -53,6 +53,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0027](#r-0027) | 2026-12-09 | F0-T12 | Caracterização E2E (33 testes, 90 itens do checklist) no build de produção com dados sintéticos; matriz de verificação com os 204 itens | Não |
 | [R-0028](#r-0028) | 2026-12-09 | F0-T13 | Código e arquivos mortos removidos: sobras do template, `getStorage` sem uso, aliases, imports e variáveis sem uso | Não |
 | [R-0029](#r-0029) | 2026-12-09 | F0 | Fim da F0: estado atual do AGENTS.md (§8) atualizado; F0-T08 aguarda o Auth da homologação e o aceite nos tablets | Não |
+| [R-0030](#r-0030) | 2026-12-09 | F0-T08 | Homologação concluída: Auth configurado, contas criadas, commit final publicado e app validado em tela de tablet; fim da F0 | Sim (só o `crodiloja-hml`; produção intocada) |
 
 ## Modelo de entrada
 
@@ -1298,3 +1299,28 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** as duas da T08 e a aprovação do UAT.
+
+## R-0030
+
+**2026-12-09 · F0-T08 · Homologação concluída e fim da F0**
+
+- **Decisões e IDs:** F0-T08 (continua o R-0025); D-39; AGENTS.md §8.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0030)` na mensagem.
+- **Ambiente:** homologação (`crodiloja-hml`). **Nenhum acesso à produção.**
+- **O que foi feito:**
+  1. O usuário inicializou o Auth do `crodiloja-hml` no console (Authentication → Vamos começar → E-mail/senha), passo que a API só permite com faturamento (R-0025).
+  2. `npm run hml:configurar`: APIs ligadas, banco `(default)` em `southamerica-east1`, e-mail e senha ligados, cadastro público desligado.
+  3. `npm run hml:contas`: as 4 contas da semente criadas com os UIDs reais (`usuario1` a `usuario4@teste.local`; a 4ª desabilitada). A senha foi gerada aleatoriamente, passada em `CRODILOJA_HML_SENHA` e entregue ao usuário na conversa; não foi gravada em arquivo nem no repositório.
+  4. `npm run deploy:hml`: publicado o commit `ba6d57f`, com a cópia de trabalho limpa (o anterior era `d9f3834.mod`).
+- **Validação (script temporário, fora do repositório):**
+  - Auth: login de `usuario1` ok; senha errada → `INVALID_LOGIN_CREDENTIALS`; conta desabilitada → `USER_DISABLED`; cadastro público → `ADMIN_ONLY_OPERATION`.
+  - Regras: com login, as contagens batem com a semente (Produtos 182, Vendas 118, Eventos 8, Categorias 15); sem login, a leitura dá HTTP 403.
+  - App em tela de tablet (Playwright, Galaxy Tab S4 em retrato e paisagem): login, catálogo com 115 produtos ativos, origem selecionada, Vendas com 116 pedidos (as 118 menos as 2 canceladas) em "Todas as Origens" e sem data inicial, versão `v0.0.0+ba6d57f` na tela, nenhum erro na página. Na origem inicial (a 1ª em A-Z), Vendas mostra 0 pedidos, como descrito no VENHIS-01.
+  - Chave da API web: no momento do teste, aceitava chamadas sem `Referer` e de outro site, ou seja, ainda sem restrição de sites (ou a restrição ainda não tinha propagado). A chave é pública por natureza (alerta do GitHub de 2026-12-09); restringi-la fica como próximo passo.
+- **Fim da F0:** as 14 tarefas estão concluídas. Os critérios de saída do plano §7.0 estão cumpridos: `verify` verde no CI (execução 48317030966), semente no emulador e na homologação, E2E de caracterização verde e matriz criada, `deploy:prod` com trava.
+- **Arquivos:** `02-plano.md` (F0-T08 concluída), `MAPA.md`, `AGENTS.md` (§8) e este registro.
+- **Como verificar:** abrir https://crodiloja-hml.web.app e entrar com `usuario1@teste.local`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** a senha das contas de homologação existe só com o usuário; se for perdida, `hml:contas` com uma senha nova a substitui.
+- **Como reverter:** `git revert` do commit; na nuvem, desabilitar as contas pelo console.
+- **Pendências geradas:** restringir a chave da API web aos sites do app; aprovação dos passos de UAT (DoD-01); liberação da F1.
