@@ -21,6 +21,7 @@
     "test:cobertura": "vitest run --coverage",
     "test:rules": "node scripts/emu/executar.mjs --so firestore -- vitest run --config vitest.rules.config.ts",
     "test:e2e": "node scripts/emu/executar.mjs -- playwright test",
+    "test:golden": "vitest run --config vitest.golden.config.ts",
     "check:dependencias": "depcruise src --config .dependency-cruiser.cjs",
     "check:caminhos": "node scripts/qualidade/caminhos.mjs",
     "check:tamanho": "node scripts/qualidade/tamanho.mjs",

@@ -1508,6 +1508,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
   - O teste é local e não vai para o git, porque contém dados de negócio.
   - As diferenças são explicadas no REGISTRO.
   - Como as vendas reais quase não têm promoção, um teste diferencial compara o código antigo (copiado sem mudança, como referência) com o `checkout@1`, em carrinhos gerados pelo fast-check. Esse teste não usa dados reais e vai para o git.
+  - Status: concluída (R-0051). O golden master (`tests/golden/checkoutV1.golden.test.ts`, `npm run test:golden`, fora do `verify`) vai para o git sem nenhum dado: lê a semente local na hora e grava o relatório em `crodiloja-dados/golden/`; sem a semente, é pulado. Nas 118 vendas (226 itens), 0 diferenças. O diferencial (`tests/unidade/diferencial/checkout.test.ts`, 3.000 casos) roda contra a cópia literal do PDV em `tests/referencia/v1/checkout.js`; além do meio centavo, achou uma segunda diferença explicada pelo §5.6: com desconto em % que dá fração de centavo, hoje a comissão e a taxa saem do total sem arredondar (até 1 centavo).
 - **F2-T10 · Trocar as cópias inline pelo domínio.**
   - Arquivos: PDV, VendasList, EditSaleModal, RegrasPrecoView, RegraPrecoModal, FormasPagamentoConfig e ProdutosManager, uma subtarefa por arquivo, depois da R1.
   - Aceite: E2E de caracterização passando; o `dominio/` dos módulos e `plataforma/dominio` com pelo menos 95% de cobertura de branches.

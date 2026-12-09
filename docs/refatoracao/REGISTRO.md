@@ -74,6 +74,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0048](#r-0048) | 2026-12-09 | F2-T12 | Recursos e limites do plano em `plataforma/assinatura`: `temRecurso`, `verificarLimite` e o plano interno sem limites | Não |
 | [R-0049](#r-0049) | 2026-12-09 | F2-T13 | `Quantidade`, registro de tipos de produto e `estoqueAplicado` com política de saída de lote plugável (só os encaixes) | Não |
 | [R-0050](#r-0050) | 2026-12-09 | F2-T14 | Registros de extensão restantes: `ModuloDef`, slots, inicializadores, alertas, tipos de movimento, status, canais e motores, com teste de contrato | Não |
+| [R-0051](#r-0051) | 2026-12-09 | F2-T09 | Golden master local do `checkout@1` (118 vendas, 0 diferenças) e diferencial contra a cópia literal do PDV | Não |
 
 ## Modelo de entrada
 
@@ -1762,3 +1763,30 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** os ids dos tipos de movimento, dos status e dos canais passam a ser contrato com os dados v2; renomear depois exige migração.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** o teste `deploy:prod sem --confirmar` estoura o tempo padrão de 5 s por teste quando a máquina está carregada (o processo filho tem 30 s, mas o teste não). Sugestão de tarefa: dar ao teste um tempo maior (fora do escopo da F2).
+
+## R-0051
+
+**2026-12-09 · F2-T09 · Golden master local e diferencial do `checkout@1`**
+
+- **Decisões e IDs:** F2-T09; D-18 (comportamento preservado); plano §5.6 (centavos em toda etapa, meio centavo para cima); fecha as pendências do R-0041 e do R-0044.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0051)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação. A semente lida é a cópia local em `C:\Users\erick\crodiloja-dados\seed\`; nenhum dado dela entra no git (este registro traz só contagens).
+- **O que foi feito:**
+  1. `tests/golden/checkoutV1.golden.test.ts` e `vitest.golden.config.ts`, com o script `npm run test:golden` (fora do `verify`). O teste não contém dados: decodifica a semente (formato REST do Firestore) na hora, reconstrói itens, regra, promoções, configuração de pagamento da época (`taxaPagamentoConfig` e `descontoFormaPagamento` gravados) e o campo de desconto (pela `auditoriaDesconto`, ou pelo `desconto` gravado), roda `calcularCheckoutV1` e compara subtotal do item, subtotal, desconto, total, taxa, comissão, líquido, natureza e valor automático. Grava o relatório em `crodiloja-dados\golden\checkout-v1.json`. Sem a semente, o teste é pulado. O plano dizia que o teste ficaria fora do git; como não traz dados, foi para o git, e só o relatório fica fora.
+  2. `tests/referencia/v1/checkout.js`: cópia literal das linhas 233-265, 493-507 e 520-615 do `PDVView.jsx` (promoções, desconto da forma, automático, campo, total, comissão, taxa, natureza, auditoria e payload), numa moldura que troca `useMemo` e as refs por valores e importa o `calculateCartPromotions` da referência de promoções.
+  3. `tests/unidade/diferencial/checkout.test.ts`: diferencial com fast-check (3.000 casos por execução): carrinhos com preços de 2 casas, promoções no formato legado (alvo, mínimo, lote ou atingiu, origem), configuração de pagamento nos formatos novo e antigo, regra com comissão em % ou R$ e desconto padrão, e os três modos do campo (AUTO, MANUAL em R$ ou %, REGRA_ORIGEM). Compara promoções, forma, automático, subtotal, desconto, total, comissão, taxa, líquido, natureza e a presença do desconto da forma, do desconto da regra e da taxa gravada.
+  4. `tests/unidade/diferencial/suporte/meioCentavo.ts`: `caiEmMeioCentavo` (movido do diferencial de promoções, que passa a importá-lo) e `percentualCaiEmMeioCentavo`.
+- **Resultados:**
+  - Golden master: 118 vendas, 226 itens, 1 com auditoria de desconto; **0 diferenças**. Em 17 vendas alguma promoção de hoje se aplicaria (o teste usa as promoções da semente, e mesmo assim os valores gravados batem), e em 222 itens o preço gravado é igual ao de hoje.
+  - Pendência do R-0041: nas 2 regras da semente, nenhuma tem `origemId` diferente de `eventoId`. Pendência do R-0044: nenhum dos 226 itens está sem `precoUnitario`; a diferença (c) não ocorre.
+  - Diferencial: 3 execuções seguidas sem falha. Diferenças explicadas, as únicas aceitas:
+    1. meio centavo (já descrita no R-0042): quando algum percentual do caminho cai em meio centavo, até 2 centavos nos valores que dependem dele;
+    2. **nova**: com o desconto do campo em % dando fração de centavo, o PDV de hoje calcula a comissão e a taxa em % sobre o total sem arredondar (por exemplo 66,463353) e grava o total arredondado (66,46); o domínio calcula sobre o total gravado (§5.6). Diferença de até 1 centavo na comissão, na taxa e no líquido; não ocorre nas vendas da semente.
+  - Primeira tentativa do diferencial falhou por um gerador errado (desconto de promoção com 3 casas, que a tela não grava); corrigido para 2 casas.
+- **Execuções:** `npx vitest run tests/unidade/diferencial/` (6 testes) duas vezes; `npm run test:golden` (1 teste, 0 diferenças); `npx tsc --noEmit`, `lint:base` (102, sem subir) e `check:dependencias` sem erro; `npm run verify` no pre-commit.
+- **Arquivos:** novos `tests/golden/checkoutV1.golden.test.ts`, `vitest.golden.config.ts`, `tests/referencia/v1/checkout.js`, `tests/unidade/diferencial/checkout.test.ts` e `tests/unidade/diferencial/suporte/meioCentavo.ts`; alterados `tests/unidade/diferencial/promocoes.test.ts`, `package.json` (script `test:golden`), `AGENTS.md` (§5), `02-plano.md` (F2-T09 concluída), `MAPA.md` (PDV 245-257, 509-524 e 525-652) e este registro.
+- **Como verificar:** `npx vitest run tests/unidade/diferencial/checkout.test.ts`; com a semente local, `npm run test:golden` e o relatório em `crodiloja-dados\golden\checkout-v1.json`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** a diferença 2 passa a valer quando o PDV usar o domínio (F2-T10): em vendas com desconto em % fracionado, a comissão e a taxa podem sair 1 centavo diferentes do que sairiam hoje, coerentes com o total gravado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
