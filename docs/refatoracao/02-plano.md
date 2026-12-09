@@ -1491,6 +1491,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
 - **F2-T04 · Promoções v1 (`modulos/promocoes/dominio`).**
   - Estratégias idênticas às de hoje (PDVVEN-11).
   - `descreverPromocao` vindo da própria estratégia, o que corrige o texto desalinhado.
+  - Status: concluída (R-0042). Em centavos, o meio centavo arredonda para cima; o código de hoje, em float, às vezes arredonda para baixo (10% de R$ 0,35 dá R$ 0,03 hoje e R$ 0,04 no domínio). É a única diferença, explicada no teste diferencial.
 - **F2-T05 · Pagamentos (`modulos/pagamentos/dominio`).**
   - Normalização legado → novo: 4 cópias viram uma.
   - Taxa e desconto.

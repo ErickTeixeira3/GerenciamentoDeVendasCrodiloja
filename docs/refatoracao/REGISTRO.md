@@ -65,6 +65,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0039](#r-0039) | 2026-12-09 | F1-T11 | Release R1: commit `daf8a3c` no Hosting de produção (versão `d8ec8e23013762f2`), conferida; `main` local e tag `prod-20261209-1`; fim da F1 | **Sim** (hosting) |
 | [R-0040](#r-0040) | 2026-12-09 | F2-T01, F2-T02 | Início da F2: cobertura do domínio no `verify` (95%), dinheiro em centavos e bp, e os utilitários de datas, texto, ordenação e ids | Não |
 | [R-0041](#r-0041) | 2026-12-09 | F2-T03, F2-T14 (base) | Precificação no domínio (regra ativa e cadeia de preço por registro), base dos registros de extensão e o primeiro teste diferencial contra o código de hoje | Não |
+| [R-0042](#r-0042) | 2026-12-09 | F2-T04 | Promoções no domínio: estratégias `lote` e `atingiu` num registro, cálculo em centavos, texto do card vindo da estratégia e teste diferencial | Não |
 
 ## Modelo de entrada
 
@@ -1571,3 +1572,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** o PDV aceita a regra com `origemId` **ou** `eventoId` iguais à origem; o domínio usa `origemId || eventoId`, como a VendasList. Só divergem se uma regra tiver os dois campos diferentes, o que o app nunca gravou (os dois vêm da mesma origem no `RegraPrecoModal`); a F2-T09 confere na semente.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** conferir na semente que nenhuma regra tem `origemId` diferente de `eventoId` (F2-T09).
+
+## R-0042
+
+**2026-12-09 · F2-T04 · Promoções v1 no domínio**
+
+- **Decisões e IDs:** F2-T04; D-18, D-63 (tipos de promoção por registro), D-64 (enum aberto); bug M17 (acúmulo sem teto, documentado; corrige no `checkout@2`, F7-T01); itens PDVVEN-11, REGRA-21 e REGRA-29 (sentinela `['todas']`).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0042)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/modulos/promocoes/dominio/promocao.ts`: tipos `Promocao` (com `desconto: Ajuste` e `origemIds: null` para todas as origens), `LinhaParaPromocao`, `PromocaoAplicada` e `EstrategiaDePromocao` (`calcular` e `descreverCondicao`); `criarEstrategiasV1()` registra `lote` (R$: `floor(q/N) × v`; %: `S × (N·floor(q/N) / q) × v%`, com a divisão inteira exata de `dividirArredondando`) e `atingiu` (R$: `v` uma vez; %: `S × v%`) no registro `promocoes.estrategias`; `ESTRATEGIAS_V1` é o registro congelado; `calcularPromocoesV1(linhas, promocoes, origemId, estrategias?)` repete o motor de hoje: pula a inativa, a de fora da origem (inclusive sem origem atual), a sem desconto e a abaixo da quantidade mínima; o desconto fica limitado ao subtotal do alvo; as promoções se acumulam (M17). O alvo é um `Record` interno (geral, categoria, coleção, produto); um alvo desconhecido não casa com nada, como hoje.
+  2. `descricao.ts`: `descreverPromocao` devolve `condicao` (da estratégia), `desconto` ("12.5%" ou "R$ 5,00", como hoje) e `alvo` ("Todo o Carrinho" ou "CATEGORIA (n)"), a partir da promoção normalizada. Com os campos completos, o texto é igual ao de hoje; com campos ausentes, segue o que o motor aplica (modo ausente: "A cada", não "A partir de"; quantidade ausente: 1, não "undefined"; alvo ausente: categoria, sem quebrar a tela).
+  3. `legado.ts`: `promocaoDeLegado` (os padrões do motor: alvo `categoria`, modo `lote`, com qualquer outro valor tratado como "a partir de"; desconto em R$ só com `val`, qualquer outro tipo é percentual; quantidade mínima inteira e pelo menos 1; `origemIds` ausente, vazio ou com `'todas'` → `null`) e `linhaDeItemV1`. API pública em `publico/dominio/index.ts`.
+  4. Testes: `promocoes.test.ts` (unidade, inclusive um tipo novo "leve 3, pague 2" registrado só no teste, sem editar o motor) e `tests/unidade/diferencial/promocoes.test.ts`, contra `tests/referencia/v1/promocoes.js` (cópia sem mudança do `calculateCartPromotions`, firestoreService.js:1275-1355): 3.000 carrinhos e listas de promoções gerados, com campos ausentes, texto no lugar de número, origens e alvos variados.
+- **Diferença explicada (a única):** o código de hoje arredonda em float (`Math.round(x * 100) / 100`); quando o valor exato cai em meio centavo, o float às vezes fica um pouco abaixo e arredonda para baixo. Exemplo: 10% de R$ 0,35 = 0,035 dá R$ 0,03 hoje e R$ 0,04 no domínio (meio para cima, plano §5.6). O teste aceita 1 centavo a mais só quando o valor exato cai em meio centavo, e confere que o total difere exatamente pela soma dessas diferenças. Quantidade casada e multiplicador são sempre iguais.
+- **Execuções:** `npx vitest run --coverage`: 320 testes passando (eram 307); cobertura do domínio 100% (215 branches). `npm run typecheck` sem erro. `npm run verify` no pre-commit.
+- **Arquivos:** `.oxlintrc.json` ganhou `ignorePatterns: ["tests/referencia/**"]` (a cópia do código de hoje fica fora do lint, como do Prettier); novos `src/modulos/promocoes/dominio/{promocao,descricao,legado,promocoes.test}.ts`, `src/modulos/promocoes/publico/dominio/index.ts`, `tests/referencia/v1/promocoes.js` e `tests/unidade/diferencial/promocoes.test.ts`; alterados `02-plano.md` (F2-T04 concluída), `MAPA.md` (2 linhas: `calculateCartPromotions` e o texto da aba de promoções) e este registro.
+- **Como verificar:** `npx vitest run src/modulos/promocoes tests/unidade/diferencial/promocoes.test.ts`.
+- **Impacto em dados de produção:** nenhum. O PDV e a aba de promoções ainda usam o código antigo até a F2-T10. Quando trocarem, uma promoção percentual pode dar 1 centavo a mais nos casos de meio centavo.
+- **Riscos e pontos de atenção:** a quantidade mínima fracionária (que o formulário nunca grava: usa `parseInt`) passa a ser truncada; hoje o motor a usaria como está.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** na F2-T10, atualizar o REGRA-21 e a matriz quando a aba de promoções passar a usar `descreverPromocao`.

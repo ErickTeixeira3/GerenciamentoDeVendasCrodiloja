@@ -101,7 +101,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 1084-1162 | `getEffectiveProductPriceDetails` e `getEffectiveProductPrice` | `src/modulos/precificacao/dominio/cadeiaDePreco.ts` (`resolverPrecoUnitario`, elos no registro `precificacao.elos`) + `legado.ts` (`regraDeLegado`, `itemPrecificavelDeProdutoV1`, `origemPrecoV1`) | F2-T03, F2-T10 | em andamento (R-0041: domínio pronto e igual ao de hoje no teste diferencial `tests/unidade/diferencial/precificacao.test.ts`; hoje nas linhas 1066-1137; as telas trocam na F2-T10) |
 | 1163-1258 | Promoções: subscribe (ativas primeiro), add, update, toggle, delete | `data/repositories/promocoesRepository.ts` (`Versoes`) | F3-T03, M010, F7-T03 | planejado |
 | 1259-1292 | Formas de pagamento: subscribe e save (`merge:true` mistura o formato antigo e o novo) | `data/repositories/configuracoesRepository.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F3-T03, M011 | planejado |
-| 1293-1375 | `calculateCartPromotions` | `domain/promocoes/` (estratégias + registro) e `domain/checkout/` | F2-T04, F7-T01 | planejado |
+| 1293-1375 | `calculateCartPromotions` | `src/modulos/promocoes/dominio/promocao.ts` (`calcularPromocoesV1`, estratégias `lote` e `atingiu` no registro `promocoes.estrategias`) + `legado.ts` (`promocaoDeLegado`, `linhaDeItemV1`) e `domain/checkout/` | F2-T04, F2-T10, F7-T01 | em andamento (R-0042: domínio pronto; hoje nas linhas 1275-1355; igual ao de hoje no teste diferencial, salvo o meio centavo explicado; as telas trocam na F2-T10) |
 | 1376 | Re-export de `storageService` | Removido (importar de `shared/lib/imagem`) | F3-T03 | em andamento (R-0028: sobra só `convertImageToWebP`) |
 
 ### `src/services/storageService.js` (88 linhas)
@@ -283,7 +283,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 299-305 | Auto-seed em `useEffect` (**A7**) | **Descartado** | F1-T02 | removido (R-0031) |
 | 306-486 | Cabeçalho e abas | `features/precos/PrecosPage.tsx` (sub-rotas) | F4-T02, F5-T06 | planejado |
 | 487-923 | Aba de origens: KPIs e cards | `RegrasOrigemTab.tsx` + `RegraCard.tsx` | F5-T06 | planejado |
-| 924-1266 | Aba de promoções: KPIs e cards (texto em 1212-1225 desalinhado do motor) | `PromocoesTab.tsx` + `PromocaoCard.tsx`; texto via `domain/promocoes/descrever.ts` | F2-T04, F5-T06 | planejado |
+| 924-1266 | Aba de promoções: KPIs e cards (texto em 1212-1225 desalinhado do motor) | `PromocoesTab.tsx` + `PromocaoCard.tsx`; texto via `src/modulos/promocoes/dominio/descricao.ts` (`descreverPromocao`) | F2-T04, F2-T10, F5-T06 | em andamento (R-0042: o texto vem da estratégia; hoje nas linhas 1075-1088; a tela troca na F2-T10) |
 | 1267-1301 | Aba de pagamentos e montagem dos modais | `features/precos/pagamentos/PagamentosTab.tsx` | F5-T06 | planejado |
 
 ### `src/components/RegrasPreco/RegraPrecoModal.jsx` (1273 linhas)
