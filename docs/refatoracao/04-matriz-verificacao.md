@@ -20,7 +20,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | A5 (origem volta para a 1ª) | `shell.spec.ts` › [A5 corrigido] … | F1-T03: invertido (R-0034) |
 | A7 (seed automático de promoções) | `regras.spec.ts` › [A7 corrigido] … | F1-T02: invertido (R-0031) |
 | A8 (Enter salva a venda na edição) | `vendas.spec.ts` › [A8 corrigido] … | F1-T04: invertido (R-0035) |
-| M1 (cancelamento estorna em dobro) | `vendas.spec.ts` › [BUG M1] … | F1-T06 |
+| M1 (cancelamento estorna em dobro) | `vendas.spec.ts` › [M1 corrigido] … (2 casos: dois aparelhos e botão travado) | F1-T06: invertido (R-0036) |
 | M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [M5 corrigido] | F1-T07: invertido (R-0032) |
 | M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [BUG M9] … | F1-T05 |
 | M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
@@ -154,7 +154,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | VENHIS-09 | Card da venda: | UAT-05 (passo a aprovar) |
 | VENHIS-10 | O preço "sem regra" é o precoOriginal. Se não houver, usa o prod.preco atual; senão, o… | UAT-05 (passo a aprovar) |
 | VENHIS-11 | "Editar" abre o EditSaleModal. | UAT-05 (passo a aprovar) |
-| VENHIS-12 | "Cancelar": | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro<br>`vendas.spec.ts` › [BUG M1] cancelar a mesma venda em dois aparelhos estorna o estoque duas vezes |
+| VENHIS-12 | "Cancelar": | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro<br>`vendas.spec.ts` › [M1 corrigido] cancelar a mesma venda em dois aparelhos estorna o estoque uma vez só<br>`vendas.spec.ts` › [M1 corrigido] o botão "Cancelar" fica travado enquanto o cancelamento roda |
 | VENHIS-13 | Moeda formatada sem separador de milhar. O estado da tela se perde ao trocar de aba. | UAT-05 (passo a aprovar) |
 | VENEDI-01 | Carrega a origem (eventoId), a forma de pagamento (padrão pix), as observações, o… | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
 | VENEDI-02 | Select de origem com as ativas em A-Z (sem opção vazia). | UAT-06 (passo a aprovar) |
@@ -256,5 +256,5 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | DADOS-05 | Promoções vêm ordenadas com as ativas primeiro e depois por nome. | UAT-11 (passo a aprovar) |
 | DADOS-06 | Vendas são lidas com orderBy criadoEm desc. | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
 | DADOS-07 | Formas de pagamento: setDoc com merge:true em Configuracoes/formasPagamento. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
-| DADOS-08 | replenishStockBatch, createSale, updateSale e deleteSale gravam em batch. | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
+| DADOS-08 | replenishStockBatch, createSale e updateSale gravam em batch; deleteSale, numa transação (F1-T06). | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
 | DADOS-09 | Erro num listener: aviso fixo, um por código de erro na sessão; os dados já carregados ficam (F1-T08)… | E2E: `shell.spec.ts` › [M8 corrigido] conta fora das regras: um aviso fixo de falha de sincronização e nenhum seed<br>Unidade: `src/services/firestoreService.test.ts` › listeners com erro (M8) |

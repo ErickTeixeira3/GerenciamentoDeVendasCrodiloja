@@ -61,7 +61,8 @@ test('cancelar estorna o estoque no depósito da venda e mantém o registro @VEN
   });
 });
 
-test('[BUG M1] cancelar a mesma venda em dois aparelhos estorna o estoque duas vezes @VENHIS-12', async ({
+// F1-T06 (M1): invertido. Antes, os dois cancelamentos estornavam o estoque (10 → 14).
+test('[M1 corrigido] cancelar a mesma venda em dois aparelhos estorna o estoque uma vez só @VENHIS-12', async ({
   page,
   banco,
   context,
@@ -79,10 +80,41 @@ test('[BUG M1] cancelar a mesma venda em dois aparelhos estorna o estoque duas v
   await outro.getByRole('button', { name: 'Sim, cancelar e estornar' }).click();
   await expect(outro.getByText('Venda cancelada e estoque estornado com sucesso!')).toBeVisible();
   await page.getByRole('button', { name: 'Sim, cancelar e estornar' }).click();
-  await expect(page.getByText('Venda cancelada e estoque estornado com sucesso!')).toBeVisible();
+  await expect(page.getByText(/Esta venda já foi cancelada/)).toBeVisible();
+  await expect(page.getByText('Venda cancelada e estoque estornado com sucesso!')).toHaveCount(0);
 
-  // Vendeu 2: o certo seria voltar a 10; volta a 14.
-  expect(await banco.documento(`Produtos/${D.bottonG.id}`)).toMatchObject({ estoque: 14 });
+  // Vendeu 2 bottons e 1 adesivo: um estorno só (bottons 10 → 12).
+  expect(await banco.documento(`Produtos/${D.bottonG.id}`)).toMatchObject({
+    estoque: 12,
+    estoquePorDeposito: { [D.depFeira]: 8, [D.depLoja]: 4 },
+  });
+  expect(await banco.documento(`Produtos/${D.adesivo.id}`)).toMatchObject({
+    estoque: 1,
+    estoquePorDeposito: { [D.depFeira]: 1 },
+  });
+  const logs = (await banco.documento('Vendas/v-hoje')).historicoLogs as { acao: string }[];
+  expect(logs.filter((l) => l.acao === 'CANCELAMENTO')).toHaveLength(1);
+});
+
+// F1-T06 (M1): o commit da transação fica preso na rede até o teste liberar, para ver o botão travado.
+test('[M1 corrigido] o botão "Cancelar" fica travado enquanto o cancelamento roda @VENHIS-12', async ({
+  page,
+  banco,
+}) => {
+  await abrirVendas(page);
+  let liberar = () => {};
+  const commitLiberado = new Promise<void>((r) => (liberar = r));
+  await page.route('**/documents:commit*', async (route) => {
+    await commitLiberado;
+    await route.continue();
+  });
+  const botao = page.getByTitle('Cancelar venda e estornar estoque');
+  await botao.click();
+  await page.getByRole('button', { name: 'Sim, cancelar e estornar' }).click();
+  await expect(botao).toBeDisabled();
+  liberar();
+  await expect(page.getByText('Venda cancelada e estoque estornado com sucesso!')).toBeVisible();
+  expect(await banco.documento(`Produtos/${D.bottonG.id}`)).toMatchObject({ estoque: 12 });
 });
 
 test('editar: adicionar produto e observação, com estoque recalculado no depósito original @VENEDI-01 @VENEDI-04 @VENEDI-06 @VENEDI-12 @VENEDI-13 @VENEDI-14', async ({

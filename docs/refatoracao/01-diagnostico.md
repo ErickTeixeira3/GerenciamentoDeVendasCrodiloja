@@ -758,6 +758,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Pede confirmação: "Cancelar Venda", "…venda de R$ X? O estoque de N unidade(s)… será estornado", com os botões "Sim, cancelar e estornar" / "Não, manter venda".
   - Faz soft delete (`excluido` e `cancelada`), registra log CANCELAMENTO e devolve o estoque ao depósito da venda.
   - Toasts de sucesso e de erro.
+  - **Mudou na F1-T06 (R-0036, M1):** o cancelamento roda numa transação que relê a venda e os produtos; se a venda já foi cancelada (clique duplo ou outro aparelho), nada é gravado, o estoque não é estornado de novo e aparece o erro "Esta venda já foi cancelada…". O botão "Cancelar" daquela venda fica travado enquanto o cancelamento roda. Antes, dois cancelamentos estornavam o estoque duas vezes.
 - [ ] **VENHIS-13** Moeda formatada sem separador de milhar. O estado da tela se perde ao trocar de aba.
 
 ### 9.6 Vendas: edição (EditSaleModal)
@@ -974,7 +975,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **DADOS-05** Promoções vêm ordenadas com as ativas primeiro e depois por nome.
 - [ ] **DADOS-06** Vendas são lidas com `orderBy criadoEm desc`.
 - [ ] **DADOS-07** Formas de pagamento: `setDoc` com `merge:true` em `Configuracoes/formasPagamento`.
-- [ ] **DADOS-08** `replenishStockBatch`, `createSale`, `updateSale` e `deleteSale` gravam em batch.
+- [ ] **DADOS-08** `replenishStockBatch`, `createSale` e `updateSale` gravam em batch. `deleteSale` grava numa transação desde a F1-T06 (R-0036, M1).
 - [ ] **DADOS-09** Erro num listener (por exemplo, `permission-denied` de uma conta fora das regras): aparece um aviso fixo, "Falha ao sincronizar os dados (<coleção>: <código>)…", que só fecha pelo X; um por código de erro na sessão. Os dados já carregados continuam na tela, sem virar lista vazia. Se a leitura ordenada de Vendas falha, a leitura de reserva (sem ordenação) é cancelada no logout junto com a principal. **Item novo da F1-T08 (R-0033, M8):** antes, o erro virava lista vazia em silêncio e a reserva de Vendas nunca era cancelada.
 
 ---

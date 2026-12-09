@@ -271,6 +271,7 @@ export default function VendasList({
     }, 0);
   }, [filteredSales]);
 
+  const [cancelandoId, setCancelandoId] = useState(null); // M1 (F1-T06): trava o botão "Cancelar" durante o cancelamento
   const handleDelete = async (sale) => {
     const itemsCount = (sale.itens || []).reduce((sum, item) => sum + (item.quantidade || 0), 0);
     const confirmed = await confirmDialog({
@@ -280,14 +281,15 @@ export default function VendasList({
       cancelText: "Não, manter venda",
       danger: true
     });
-
-    if (confirmed) {
-      try {
-        await deleteSale(sale);
-        toast.success("Venda cancelada e estoque estornado com sucesso!");
-      } catch (err) {
-        toast.error("Erro ao cancelar venda: " + err.message);
-      }
+    if (!confirmed) return;
+    setCancelandoId(sale.id);
+    try {
+      await deleteSale(sale);
+      toast.success("Venda cancelada e estoque estornado com sucesso!");
+    } catch (err) {
+      toast.error("Erro ao cancelar venda: " + err.message);
+    } finally {
+      setCancelandoId(null);
     }
   };
 
@@ -691,17 +693,15 @@ export default function VendasList({
 
                   <button
                     onClick={() => handleDelete(sale)}
+                    disabled={cancelandoId === sale.id}
                     title="Cancelar venda e estornar estoque"
                     style={{
                       background: 'var(--danger-light)',
                       color: 'var(--danger)',
-                      border: 'none',
-                      padding: '6px 10px',
+                      border: 'none', padding: '6px 10px',
                       borderRadius: 'var(--radius-sm)',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
+                      cursor: cancelandoId === sale.id ? 'not-allowed' : 'pointer', opacity: cancelandoId === sale.id ? 0.6 : 1,
+                      display: 'inline-flex', alignItems: 'center', gap: '5px',
                       fontSize: '12px',
                       fontWeight: 700
                     }}

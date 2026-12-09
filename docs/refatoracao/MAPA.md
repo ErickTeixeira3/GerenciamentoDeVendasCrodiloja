@@ -95,7 +95,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 695-715 | `subscribeSales` (todas as vendas; fallback vaza listener, **M8**) | `data/repositories/vendasRepository.ts` (por período, paginado e incremental) | F1-T08, F3-T03, F9-T02 | em andamento (R-0033: a leitura de reserva, sem ordenação, é cancelada junto com a principal e avisa o erro pelo `onError`) |
 | 716-789 | `createSale` (`getDoc` por item, base legada **A1**, sem offline **A6**) | `data/use-cases/vendas/registrarVenda.ts` | F3-T04, F7-T02 | planejado |
 | 790-889 | `updateSale` (sem recálculo **A9**; aceita venda cancelada **M2**) | `data/use-cases/vendas/editarVenda.ts` + `domain/vendas/planejarEdicao.ts` | F3-T04, F7-T04 | planejado |
-| 890-962 | `deleteSale` (estorno não idempotente, **M1**) | `data/use-cases/vendas/cancelarVenda.ts` + `domain/vendas/planejarCancelamento.ts` | F1-T06, F3-T04, F7-T05 | planejado |
+| 890-962 | `deleteSale` (estorno não idempotente, **M1**) | `data/use-cases/vendas/cancelarVenda.ts` + `domain/vendas/planejarCancelamento.ts` | F1-T06, F3-T04, F7-T05 | em andamento (R-0036: `runTransaction` relê a venda e os produtos e recusa a venda já cancelada; o estorno por depósito, inclusive a base legada do A1, não mudou. Assinatura `deleteSale(saleOrId)`: os itens e o depósito vêm do documento) |
 | 963-995 | `getProductStock` (ignora o estoque implícito do padrão, **A2**) | `domain/estoque/consultarEstoque.ts` (v1 caracterizado, depois v2) | F2-T07, M008 | planejado |
 | 996-1083 | Regras de preço: subscribe, add, update, toggle, delete | `data/repositories/regrasPrecoRepository.ts` (id = `origemId`, `Versoes`) | F3-T03, M009, F7-T03 | planejado |
 | 1084-1162 | `getEffectiveProductPriceDetails` e `getEffectiveProductPrice` | `domain/precificacao/resolverPrecoUnitario.ts` | F2-T03 | planejado |
@@ -212,7 +212,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 138-154 | `totalRevenue` e `priceRulesByEventId` (a última regra, **M4**) | `domain/vendas/kpis.ts` | F7-T06 | planejado |
 | 155-243 | Diferença de preço pela regra (item e venda) | `domain/vendas/diferencaRegra.ts` (preço de tabela gravado) | F7-T06 | planejado |
 | 244-273 | KPIs: faturamento original, ticket, itens e lucro (3 fórmulas) | `domain/vendas/kpis.ts` + `domain/checkout/lucro.ts` (Q-02) | F7-T06 | planejado |
-| 274-293 | `handleDelete` (sem trava, **M1**) | Caso de uso `cancelarVenda` + `useAsyncAction` | F1-T06, F7-T05 | planejado |
+| 274-293 | `handleDelete` (sem trava, **M1**) | Caso de uso `cancelarVenda` + `useAsyncAction` | F1-T06, F7-T05 | em andamento (R-0036: `cancelandoId` trava o botão "Cancelar" da venda durante o cancelamento) |
 | 294-309 | `formatDateTime` | `shared/lib/dates.ts` | F2-T02 | planejado |
 | 310-816 | Render: filtros, KPIs, lista e card | `features/vendas/`: `VendasPage`, `VendasFiltros`, `VendasKpis`, `VendaCard` | F5-T04 | planejado |
 

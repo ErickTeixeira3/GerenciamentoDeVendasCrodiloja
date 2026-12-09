@@ -11,7 +11,8 @@ import {
   increment,
   getDoc,
   setDoc,
-  arrayUnion
+  arrayUnion,
+  runTransaction
 } from "firebase/firestore";
 import { db, auth } from "./firebase";
 
@@ -873,76 +874,71 @@ export async function updateSale(saleId, originalSale, updatedSaleData) {
   return await batch.commit();
 }
 
-export async function deleteSale(saleOrId, maybeItens) {
+// M1 (F1-T06): o cancelamento roda numa transação que relê a venda e os produtos. Se a venda já foi cancelada
+// (clique duplo ou outro aparelho), nada é gravado e o estoque não é estornado de novo.
+export async function deleteSale(saleOrId) {
   const actor = getAuditActor();
   const saleId = typeof saleOrId === 'object' ? saleOrId.id : saleOrId;
-  let itens = typeof saleOrId === 'object' ? saleOrId.itens : maybeItens;
-  let depositoId = typeof saleOrId === 'object' ? saleOrId.depositoId : null;
-
   const saleDocRef = doc(db, "Vendas", saleId);
 
-  if (!itens || depositoId === undefined) {
-    const saleSnap = await getDoc(saleDocRef);
-    if (saleSnap.exists()) {
-      const data = saleSnap.data();
-      if (!itens) itens = data.itens || [];
-      if (!depositoId) depositoId = data.depositoId || null;
+  return await runTransaction(db, async (transaction) => {
+    const saleSnap = await transaction.get(saleDocRef);
+    if (!saleSnap.exists()) throw new Error("Venda não encontrada.");
+    const sale = saleSnap.data();
+    if (sale.cancelada || sale.excluido) {
+      throw new Error("Esta venda já foi cancelada (em outro aparelho ou por outra pessoa). O estoque não foi estornado de novo.");
     }
-  }
+    const depositoId = sale.depositoId || null;
+    const itens = (Array.isArray(sale.itens) ? sale.itens : []).filter((item) => item.produtoId && Number(item.quantidade || 0) > 0);
 
-  const batch = writeBatch(db);
-  // Soft Delete: mantém a venda no banco com excluido: true e cancelada: true
-  batch.update(saleDocRef, {
-    excluido: true,
-    cancelada: true,
-    excluidoEm: serverTimestamp(),
-    excluidoPor: actor.email,
-    excluidoPorUid: actor.uid,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("CANCELAMENTO", "Venda cancelada/excluída em tela (estoque estornado, registro mantido no banco)")
-    )
-  });
-
-  // Estorna o estoque de todos os itens da venda cancelada
-  if (Array.isArray(itens)) {
+    // Numa transação, todas as leituras vêm antes das escritas.
+    const estornos = [];
     for (const item of itens) {
-      if (item.produtoId) {
-        const qty = Number(item.quantidade || 0);
-        if (qty > 0) {
-          const prodRef = doc(db, "Produtos", item.produtoId);
-          const prodSnap = await getDoc(prodRef);
-          if (prodSnap.exists()) {
-            const pData = prodSnap.data();
-            const updateFields = {
-              estoque: increment(qty),
-              atualizadoEm: serverTimestamp(),
-              atualizadoPor: actor.email,
-              historicoLogs: arrayUnion(
-                buildLogEntry("ESTORNO_VENDA", `Estorno de +${qty} un. por cancelamento de venda (${saleId})`, {
-                  vendaId: saleId,
-                  quantidadeEstornada: qty
-                })
-              )
-            };
-            if (depositoId) {
-              const depMap = pData.estoquePorDeposito || {};
-              if (depMap[depositoId] !== undefined) {
-                updateFields[`estoquePorDeposito.${depositoId}`] = increment(qty);
-              } else {
-                const baseStock = typeof pData.estoque === 'number' ? pData.estoque : (Number(pData.estoque) || 0);
-                updateFields[`estoquePorDeposito.${depositoId}`] = baseStock + qty;
-              }
-            }
-            batch.update(prodRef, updateFields);
-          }
+      const prodRef = doc(db, "Produtos", item.produtoId);
+      estornos.push({ qty: Number(item.quantidade), prodRef, prodSnap: await transaction.get(prodRef) });
+    }
+
+    // Soft Delete: mantém a venda no banco com excluido: true e cancelada: true
+    transaction.update(saleDocRef, {
+      excluido: true,
+      cancelada: true,
+      excluidoEm: serverTimestamp(),
+      excluidoPor: actor.email,
+      excluidoPorUid: actor.uid,
+      atualizadoEm: serverTimestamp(),
+      atualizadoPor: actor.email,
+      historicoLogs: arrayUnion(
+        buildLogEntry("CANCELAMENTO", "Venda cancelada/excluída em tela (estoque estornado, registro mantido no banco)")
+      )
+    });
+
+    // Estorna o estoque de todos os itens da venda cancelada
+    for (const { qty, prodRef, prodSnap } of estornos) {
+      if (!prodSnap.exists()) continue;
+      const pData = prodSnap.data();
+      const updateFields = {
+        estoque: increment(qty),
+        atualizadoEm: serverTimestamp(),
+        atualizadoPor: actor.email,
+        historicoLogs: arrayUnion(
+          buildLogEntry("ESTORNO_VENDA", `Estorno de +${qty} un. por cancelamento de venda (${saleId})`, {
+            vendaId: saleId,
+            quantidadeEstornada: qty
+          })
+        )
+      };
+      if (depositoId) {
+        const depMap = pData.estoquePorDeposito || {};
+        if (depMap[depositoId] !== undefined) {
+          updateFields[`estoquePorDeposito.${depositoId}`] = increment(qty);
+        } else {
+          const baseStock = typeof pData.estoque === 'number' ? pData.estoque : (Number(pData.estoque) || 0);
+          updateFields[`estoquePorDeposito.${depositoId}`] = baseStock + qty;
         }
       }
+      transaction.update(prodRef, updateFields);
     }
-  }
-
-  return await batch.commit();
+  });
 }
 
 // --- HELPER: CÁLCULO DE ESTOQUE POR DEPÓSITO OU TOTAL ---

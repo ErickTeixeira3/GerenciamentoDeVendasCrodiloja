@@ -59,6 +59,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0033](#r-0033) | 2026-12-09 | F1-T08 | Hotfix M8: erro de listener vira aviso fixo na tela, sem apagar os dados; a leitura de reserva de Vendas é cancelada; item novo DADOS-09 | Não |
 | [R-0034](#r-0034) | 2026-12-09 | F1-T03 | Hotfix A5: mudanças nas origens não trocam mais a origem escolhida | Não |
 | [R-0035](#r-0035) | 2026-12-09 | F1-T04 | Hotfix A8: Enter não salva mais a venda na edição; só o botão salva | Não |
+| [R-0036](#r-0036) | 2026-12-09 | F1-T06 | Hotfix M1: cancelamento em transação, sem estorno em dobro, e botão travado durante a operação | Não |
 
 ## Modelo de entrada
 
@@ -1433,3 +1434,23 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** quem usava Enter para salvar precisa tocar no botão.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** acompanhar a instabilidade do 1º teste E2E.
+
+## R-0036
+
+**2026-12-09 · F1-T06 · Hotfix M1: cancelamento sem estorno em dobro**
+
+- **Decisões e IDs:** F1-T06; bug M1; D-20 (cancelamento exige conexão); itens VENHIS-12 e DADOS-08.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0036)` na mensagem.
+- **Ambiente:** local e emulador. Nenhum acesso à produção nem à homologação. Chega à produção na R1 (F1-T11).
+- **O que foi feito:**
+  1. `src/services/firestoreService.js`, `deleteSale(saleOrId)`: o `writeBatch` com `getDoc` fora do lote virou um `runTransaction`. Dentro dela, lê a venda; se ela não existe, erro "Venda não encontrada."; se já está `cancelada` ou `excluido`, erro "Esta venda já foi cancelada (em outro aparelho ou por outra pessoa). O estoque não foi estornado de novo." e nada é gravado. Depois lê os produtos dos itens (todas as leituras antes das escritas) e grava, na mesma transação, o soft delete da venda e o estorno de cada item. Os campos gravados, os logs (`CANCELAMENTO` e `ESTORNO_VENDA`) e a regra do estorno por depósito são os mesmos, inclusive a base legada quando o depósito ainda não tem chave (A1, corrigido só na F7-T07). Os itens e o depósito passam a vir do documento lido na transação, não do objeto da tela; o segundo parâmetro (`maybeItens`), que nenhuma tela usava, saiu. Import novo: `runTransaction`.
+  2. `src/components/Vendas/VendasList.jsx`: estado `cancelandoId`; o `handleDelete` o preenche depois da confirmação e o limpa no `finally`; o botão "Cancelar" daquela venda fica `disabled`, com cursor `not-allowed` e opacidade 0,6, enquanto o cancelamento roda. Para o arquivo não passar de 816 linhas (a linha de base só diminui), três propriedades de estilo do próprio botão foram juntadas em linhas já existentes.
+  3. `tests/e2e/vendas.spec.ts`: o teste `[BUG M1]` virou `[M1 corrigido] cancelar a mesma venda em dois aparelhos estorna o estoque uma vez só` (o 2º aparelho vê o erro, sem toast de sucesso; bottons 10 → 12, `Feira` 6 → 8; adesivo 0 → 1; um log `CANCELAMENTO`). Caso novo: `[M1 corrigido] o botão "Cancelar" fica travado enquanto o cancelamento roda`, que segura o `documents:commit` da transação com `page.route` até conferir o botão desabilitado.
+- **Prova de que os testes pegam o bug:** antes da correção, o teste dos dois aparelhos falhou (sem o erro de venda já cancelada). O teste da trava falhou com o `VendasList.jsx` original (botão habilitado) e passou com a correção.
+- **Execuções:** `npm run test:e2e -- tests/e2e/vendas.spec.ts`: 5 passaram (antes do caso novo); `npm run test:e2e`: 35 passaram (1,8 min); `npx vitest run src/services/firestoreService.test.ts`: 19 passaram; `npm run verify` no pre-commit. Tamanho: `firestoreService.js` 1.362 → 1.358 linhas (`npm run check:tamanho -- --atualizar`); `VendasList.jsx` igual (816). Lint sem mudança (102).
+- **Arquivos:** alterados `src/services/firestoreService.js`, `src/components/Vendas/VendasList.jsx`, `tests/e2e/vendas.spec.ts`, `scripts/qualidade/excecoes-tamanho.json`, `01-diagnostico.md` (VENHIS-12 e DADOS-08), `04-matriz-verificacao.md`, `MAPA.md` (2 linhas), `02-plano.md` (F1-T06 concluída) e este registro.
+- **Como verificar:** `npm run test:e2e -- -g "M1.corrigido"` (os 2 casos).
+- **Impacto em dados de produção:** nenhum agora. Depois da R1, um clique duplo ou dois tablets não estornam mais o estoque em dobro.
+- **Riscos e pontos de atenção:** a transação precisa de conexão: sem rede, o cancelamento falha com toast de erro, em vez de ficar na fila como o lote antigo (D-20 e S-08 aceitam isso). Uma transação lê 1 + N documentos (N = itens com produto), as mesmas leituras que o código antigo fazia com `getDoc`.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
