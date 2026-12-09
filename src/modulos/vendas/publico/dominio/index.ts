@@ -3,3 +3,4 @@ export * from '../../dominio/checkout/carrinho';
 export * from '../../dominio/checkout/campoDeDesconto';
 export * from '../../dominio/checkout/checkoutV1';
 export * from '../../dominio/edicao/edicaoV1';
+export * from '../../dominio/filtroDeVendasV1';

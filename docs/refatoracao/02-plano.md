@@ -1502,6 +1502,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
 - **F2-T07 · Estoque v1 (`modulos/estoque/dominio`).** `consultarEstoque` atual (A2 documentado) e planejamento de movimentos.
   - Status: concluída (R-0045). `estoqueV1.ts` (consulta com o A2, depósito padrão, ordem dos depósitos, valor em estoque e resumo do depósito) e `movimentosV1.ts` (as escritas de hoje como planos: somar ou definir, no total e no depósito, com as bases diferentes de venda e da aba Produtos, A1 e M3; e a diferença da edição, que serve à prévia e à escrita). O estoque legado do card da aba Produtos (PROD-11) é leitura direta de `estoque` e fica para a F2-T10.
 - **F2-T08 · Catálogo (`modulos/catalogo/dominio`).** Filtros, agrupamentos e as semânticas atuais de "sem categoria".
+  - Status: concluída (R-0046). `catalogoV1.ts`: o agrupamento da aba Produtos numa implementação só (eram dois ramos espelhados), os filtros da aba Produtos, do Estoque e da reposição, as opções dos seletores e o catálogo do PDV (ranking de 6 meses com "agora" injetado). O filtro da lista de vendas (M11) fica em `modulos/vendas/dominio/filtroDeVendasV1.ts`. As 4 semânticas de "sem categoria" e as sentinelas de hoje ficam como estão até a F7-T09. O estoque do filtro da aba Estoque chega por função, porque o catálogo não depende do estoque (§4.3).
 - **F2-T09 · Golden master.**
   - Recalcula as 118 vendas reais da semente com `checkout@1` e compara com o que está gravado.
   - O teste é local e não vai para o git, porque contém dados de negócio.

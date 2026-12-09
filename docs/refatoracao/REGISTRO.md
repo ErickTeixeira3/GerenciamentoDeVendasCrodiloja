@@ -69,6 +69,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0043](#r-0043) | 2026-12-09 | F2-T05 | Pagamentos no domínio: formas num registro, normalização única do formato legado, desconto e taxa em centavos | Não |
 | [R-0044](#r-0044) | 2026-12-09 | F2-T06 | Motor `checkout@1` no domínio de vendas: carrinho, campo de desconto (M6) num reducer puro, totais, natureza, comissão, taxa, líquido e depósito; edição v1 (A9, M19) | Não |
 | [R-0045](#r-0045) | 2026-12-09 | F2-T07 | Estoque v1 no domínio: consulta com o A2, depósito padrão, valor em estoque e as escritas de hoje como planos (A1, M3), com teste diferencial | Não |
+| [R-0046](#r-0046) | 2026-12-09 | F2-T08 | Catálogo v1 no domínio: agrupamento único, filtros de produtos, estoque e reposição, catálogo do PDV; filtro da lista de vendas (M11) | Não |
 
 ## Modelo de entrada
 
@@ -1655,5 +1656,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/modulos/estoque tests/unidade/diferencial/estoque.test.ts`.
 - **Impacto em dados de produção:** nenhum. As telas e o serviço ainda usam o código antigo até a F2-T10 e a F3.
 - **Riscos e pontos de atenção:** os planos reproduzem também a gravação de linhas repetidas do mesmo produto em escritas separadas na venda e no cancelamento; a infra da F3 precisa manter a ordem das escritas.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0046
+
+**2026-12-09 · F2-T08 · Catálogo v1 e filtro da lista de vendas no domínio**
+
+- **Decisões e IDs:** F2-T08; D-18; bugs M11 (o filtro de vendas usa a categoria atual do produto) e M13 (semânticas diferentes de "sem categoria"), documentados e mantidos até a F7-T06 e a F7-T09; itens PROD-*, EST-*, PDVCAT-* e VENHIS-*.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0046)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/modulos/catalogo/dominio/catalogoV1.ts`: sentinelas `SEM_CATEGORIA`, `SEM_COLECAO` e `OUTROS_PDV`; `agruparProdutosV1` (o `groupProducts` de hoje numa implementação só para os dois sentidos: na ordem da lista, grupo "sem" por último com os ids órfãos, grupo vazio de fora, subgrupos pelo outro eixo); `casaComFiltroV1` (a sentinela do filtro casa só com quem não tem id); `filtrarProdutosV1` (aba Produtos e reposição); `filtrarEstoqueV1` (situação só com um marcado; nível só com 1 ou 2 dos 3 marcados; o estoque chega por função, porque o catálogo não depende do estoque); `opcoesDoFiltroV1`; e o catálogo do PDV: `produtosAtivosV1`, `contarVendasPorCategoriaV1` (últimos 6 meses com "agora" injetado; categoria da linha, senão a atual do produto), `ordenarCategoriasPorVendasV1` e `agruparCatalogoDoPdvV1` ("Outros" com os sem categoria e os órfãos). A busca é a de hoje (`contemTermoV1`, sem ignorar acentos). API pública em `src/modulos/catalogo/publico/dominio/index.ts`.
+  2. `src/modulos/vendas/dominio/filtroDeVendasV1.ts`: `filtrarVendasV1` (origem por `origemId` ou `eventoId`, ou `'ALL'`; período inclusivo no fuso do aparelho, e venda sem data passa; categoria e coleção do produto atual, senão da linha, M11). Exportado na API pública de vendas.
+  3. Testes: `catalogo.test.ts` (7) e `filtroDeVendas.test.ts` (3).
+- **Execuções:** `npx vitest run --coverage`: 362 testes passando (eram 352); cobertura do domínio 100% (549 branches). Numa das execuções, o teste `scripts/deploy/deploy.test.ts > deploy:prod sem --confirmar aborta sem publicar` falhou por tempo (6,5 s) com a máquina carregada e passou nas duas execuções seguintes, sozinho e com a suíte inteira; não tem relação com esta tarefa. `npm run typecheck`, `lint:base`, `check:dependencias` e `check:tamanho` sem erro. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/catalogo/dominio/{catalogoV1,catalogo.test}.ts`, `src/modulos/catalogo/publico/dominio/index.ts` e `src/modulos/vendas/dominio/{filtroDeVendasV1,filtroDeVendas.test}.ts`; alterados `src/modulos/vendas/publico/dominio/index.ts`, `02-plano.md` (F2-T08 concluída), `MAPA.md` (5 linhas: PDVView catálogo; VendasList `filteredSales`; ProdutosManager `groupProducts`, filtro de produtos e os pipelines de estoque e reposição) e este registro.
+- **Como verificar:** `npx vitest run src/modulos/catalogo src/modulos/vendas/dominio/filtroDeVendas.test.ts`.
+- **Impacto em dados de produção:** nenhum. As telas ainda usam o código antigo até a F2-T10.
+- **Riscos e pontos de atenção:** nos grupos, o nome ausente de uma categoria ou coleção vira texto vazio (hoje fica `undefined`); na tela, os dois não mostram nada.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
