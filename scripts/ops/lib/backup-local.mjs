@@ -42,6 +42,8 @@ export function abrirBackup(pasta) {
     /** SHA-256 do manifesto: identifica o conteúdo exato do backup. */
     sha256: crypto.createHash('sha256').update(bytesDoManifesto).digest('hex'),
     consultouSubcolecoes: Boolean(manifesto['firestore/subcolecoes.json']),
+    /** Um arquivo JSON do backup (por exemplo, `auth/users.json`), conferido com o manifesto. */
+    lerJson,
     colecoes: [...raizes, ...Object.keys(subcolecoes).sort()],
     /** Documentos de uma coleção (da raiz ou subcoleção), no formato da API REST. */
     documentos(caminhoDaColecao) {

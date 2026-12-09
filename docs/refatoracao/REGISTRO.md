@@ -42,6 +42,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0016](#r-0016) | 2026-12-08 | F0-T05 | Emulador local (`npm run emu` e `emu:parar`), com projeto e portas por instância para vários agentes, e o app aberto nele. Incidente: emuladores de outro projeto encerrados por engano nos testes | Não |
 | [R-0017](#r-0017) | 2026-12-08 | F0-T03 (parte b) | Restauração seletiva (`ops:restaurar`), backup com subcoleções e a primeira restauração completa no emulador (DoD-05). Desvio: um teste rodou a simulação na produção, só com leitura | Leitura |
 | [R-0018](#r-0018) | 2026-12-08 | F0-T09 | Ferramentas de qualidade: TypeScript, testes (unidade, regras e E2E), `verify` com linhas de base que só diminuem, dependency-cruiser, Prettier, knip, size-limit, gitleaks e lefthook | Não |
+| [R-0019](#r-0019) | 2026-12-09 | F0-T06 | Semente anonimizada (`seed:gerar`), carga no emulador (`emu:seed`) e exportação do emulador sem encerrá-lo (`emu:exportar`) | Leitura (backup local) |
 
 ## Modelo de entrada
 
@@ -1009,3 +1010,41 @@ Copie o bloco abaixo para cada entrada nova.
   - F8-T06: gitleaks no pre-commit e no CI;
   - F10-T03: o knip passa a bloquear;
   - quando o TypeScript 7.1 sair, avaliar a troca do 6.0.3.
+
+## R-0019
+
+**2026-12-09 · F0-T06 · Semente anonimizada**
+
+- **Decisões e IDs:** F0-T06; D-35 (dados de teste ativos na semente), D-78 (semente e dados do emulador fora do OneDrive), RSK-11; AGENTS.md regra 4. Cumpre a pendência do R-0017 de exportar o emulador sem depender do encerramento.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0019)` na mensagem.
+- **Ambiente:** local e emulador (instância 0, `demo-crodiloja`). Leitura só do backup local `2026-12-08-f0-t03b`. Nenhum acesso à produção. O usuário liberou a execução da F0 em 2026-12-09: "Execute a fase 0".
+- **O que foi feito:**
+  1. `scripts/seed/lib/semente.mjs` (funções puras):
+     - `criarAnonimizador`: troca todo e-mail, em valores, textos e chaves, por `usuarioN@teste.local`, sem diferenciar maiúsculas. A numeração segue a ordem de criação das contas; um e-mail sem conta ganha o próximo número;
+     - `montarSemente`: mantém os ids dos documentos e os UIDs das contas, e a conta desabilitada continua desabilitada. Falha se sobrar qualquer e-mail real (`emailsReais`);
+     - `referenciasNoProjeto`: troca o projeto das referências (`referenceValue`), que a produção grava como `projects/crodiloja-599eb/…`.
+  2. `scripts/seed/lib/arquivos.mjs`: a semente fica em `CRODILOJA_DADOS` ou `~/crodiloja-dados`, recusando o repositório e o OneDrive. Grava `firestore.json`, `auth.json` (sem senha) e `manifesto.json` (tipo, backup de origem com o SHA-256, contagens e o SHA-256 dos arquivos). Nunca sobrescreve, e a leitura recusa arquivo alterado.
+  3. `scripts/seed/lib/carga.mjs`: fala só com o emulador local da instância, com a credencial "owner". Apaga documentos e contas pelos endpoints do emulador, cria as contas com o UID e a senha do emulador (`SENHA_DO_EMULADOR`), grava em lotes de 500 e conta por coleção (`runAggregationQuery`). Os testes E2E vão usar a mesma carga.
+  4. `npm run seed:gerar -- --backup <pasta> --tipo teste|ensaio [--nome]` (`scripts/seed/gerar.mjs`): a semente de teste (`seed/teste`) é a congelada; a de ensaio leva o nome do backup. Na tela, só contagens.
+  5. `npm run emu:seed [-- --semente <pasta>]` (`scripts/seed/carregar.mjs`): carrega a semente padrão (`CRODILOJA_SEMENTE` ou `seed/teste`) e confere a contagem de cada coleção com o manifesto.
+  6. `npm run emu:exportar [-- --nome]` (`scripts/emu/exportar.mjs`): roda `emulators:export` contra a instância em execução e grava em `crodiloja-dados/emulador/<projeto>-<nome>`, sem sobrescrever. `CRODILOJA_EMU_IMPORTAR=<pasta> npm run emu` sobe o emulador com esses dados. Para isso, `iniciarEmuladores` (`scripts/emu/portas.mjs`) aceita argumentos a mais, e o caminho do firebase-tools virou a constante `FIREBASE_TOOLS`.
+  7. `scripts/ops/lib/backup-local.mjs`: `abrirBackup` passou a expor `lerJson`, para ler `auth/users.json` com a conferência do manifesto.
+  8. Testes de unidade: `scripts/seed/lib/semente.test.ts` (5, um deles com propriedades do fast-check: nenhum texto sai com e-mail real) e `arquivos.test.ts` (3).
+- **Por quê:** o emulador estava vazio. Sem dados realistas, nem o desenvolvimento nem a caracterização E2E (F0-T12) conseguem reproduzir o comportamento atual, e a homologação (F0-T08) precisa da mesma semente.
+- **Arquivos:**
+  - criados: `scripts/seed/gerar.mjs`, `scripts/seed/carregar.mjs`, `scripts/seed/lib/semente.mjs`, `arquivos.mjs`, `carga.mjs` e os dois testes, e `scripts/emu/exportar.mjs`;
+  - alterados: `scripts/emu/portas.mjs`, `scripts/emu/iniciar.mjs`, `scripts/ops/lib/backup-local.mjs`, `package.json` (3 scripts), o AGENTS.md (§5), o plano (F0-T06), o MAPA e este registro.
+- **Como verificar:**
+  - `npm run seed:gerar -- --backup C:/Users/erick/crodiloja-backups/2026-12-08-f0-t03b --tipo teste` → `C:\Users\erick\crodiloja-dados\seed\teste`, com 357 documentos e 4 contas: Categorias 15, Colecoes 25, Configuracoes 1, Depositos 3, Eventos 8, Produtos 182, Promocoes 3, RegrasPreco 2 e Vendas 118. SHA-256 do `firestore.json`: `3bb5cf09…`; do `auth.json`: `c34855df…`;
+  - busca por `@` nos arquivos da semente: só `usuario1` a `usuario4@teste.local`, com 129 ocorrências nos documentos (118 `criadoPor`, 2 `excluidoPor`, 4 `atualizadoPor` e 5 `historicoLogs.por`), o mesmo número de e-mails do backup;
+  - `npm run emu:seed` com o emulador no ar: as 9 contagens iguais ao manifesto, em cerca de 6 s;
+  - o app no emulador (`vite --mode emulator`), com login de uma conta da equipe da semente: abre o PDV com as categorias e os produtos, sem erro no console;
+  - `npm run emu:exportar -- --nome verificacao-t06` com o emulador no ar → `crodiloja-dados\emulador\demo-crodiloja-verificacao-t06` (`auth_export` e `firestore_export`), e o emulador continuou no ar;
+  - `npm run verify` → ok: lint dentro da linha de base (123), 185 testes em 15 arquivos, 0 violações de dependência, caminhos (48) e tamanhos dentro das exceções, 296,2 kB de 300.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:**
+  - a semente tem os dados de negócio reais (produtos, preços e vendas), só sem e-mails. Ela fica fora do repositório e nunca vai para o GitHub (D-40);
+  - a senha do emulador está no código. Ela só vale no emulador; a homologação (F0-T08) usa outra senha, que não é gravada;
+  - a carga apaga o emulador da instância antes de carregar.
+- **Como reverter:** `git revert` do commit. A semente e a exportação são só pastas em `C:\Users\erick\crodiloja-dados\`.
+- **Pendências geradas:** F0-T08 (carregar a semente na homologação) e F0-T12 (usar a carga nos testes E2E).

@@ -100,13 +100,19 @@ function gravarConfiguracao(instancia) {
   return arquivo;
 }
 
-/** Inicia o firebase-tools do projeto com os emuladores pedidos, na pasta da instância, e grava o PID. */
-export function iniciarEmuladores(instancia, so, opcoesDoSpawn = {}) {
+/** Caminho do firebase-tools do projeto, o mesmo para todos os comandos dos emuladores. */
+export const FIREBASE_TOOLS = path.join(RAIZ, 'node_modules', 'firebase-tools', 'lib', 'bin', 'firebase.js');
+
+/**
+ * Inicia o firebase-tools do projeto com os emuladores pedidos, na pasta da instância, e grava o PID.
+ * `extras` são argumentos a mais do `emulators:start`, como `--import <pasta>`.
+ * @param {string[]} [extras]
+ */
+export function iniciarEmuladores(instancia, so, opcoesDoSpawn = {}, extras = []) {
   const arquivo = gravarConfiguracao(instancia);
-  const firebase = path.join(RAIZ, 'node_modules', 'firebase-tools', 'lib', 'bin', 'firebase.js');
   const processo = spawn(
     process.execPath,
-    [firebase, 'emulators:start', '--only', so, '--project', instancia.projeto, '--config', arquivo],
+    [FIREBASE_TOOLS, 'emulators:start', '--only', so, '--project', instancia.projeto, '--config', arquivo, ...extras],
     { cwd: instancia.pasta, ...opcoesDoSpawn },
   );
   const arquivoDoPid = path.join(instancia.pasta, 'pid');

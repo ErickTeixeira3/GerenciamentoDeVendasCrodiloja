@@ -143,7 +143,7 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 |---|---|
 | `npm run build`, `npm run lint` | Já |
 | `npm run emu`, `npm run emu:parar` | Já (F0-T05, R-0016): Firestore na 8180, Auth na 9099, interface em `http://127.0.0.1:4000` |
-| `npm run emu:seed` | A partir da F0-T06 |
+| `npm run seed:gerar`, `emu:seed` e `emu:exportar` | Já (F0-T06, R-0019). A semente de teste fica em `C:\Users\erick\crodiloja-dados\seed\teste` (ou `CRODILOJA_SEMENTE`). O `emu:seed` apaga o emulador da instância e carrega a semente; as contas têm os UIDs reais, e-mails `usuarioN@teste.local` e a senha `SENHA_DO_EMULADOR` de `scripts/seed/lib/carga.mjs`. O `emu:exportar` grava o emulador em execução em `crodiloja-dados\emulador\`, e `CRODILOJA_EMU_IMPORTAR=<pasta> npm run emu` o sobe com esses dados |
 | `npm run dev` | Liberado desde a F0-T04 (R-0015): usa o emulador, que precisa estar rodando (`npm run emu`) |
 | `npm run verify`, `test`, `test:rules`, `test:e2e` | Já (F0-T09, R-0018). O `test:rules` e o `test:e2e` sobem um emulador próprio, na instância livre mais alta (de 9 a 1), e o encerram no fim. A caracterização E2E vem na F0-T12 |
 | Partes do `verify`: `lint:base`, `format:check`, `typecheck`, `check:dependencias`, `check:caminhos`, `check:tamanho` e `check:bundle` | Já (F0-T09, R-0018). O `npm run format` aplica o Prettier |

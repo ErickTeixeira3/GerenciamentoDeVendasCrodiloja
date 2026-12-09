@@ -1361,7 +1361,10 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - separa a semente de teste, congelada e usada pelos E2E, da semente de ensaio, gerada de um backup novo antes de cada ensaio de migração;
     - exporta para `C:\Users\erick\crodiloja-dados\seed\`, fora do repositório e do OneDrive (RSK-11), apontada por variável de ambiente. Os dados do emulador e o golden master (F2-T09) ficam na mesma pasta.
   - Aceite: no emulador aparecem 182 produtos e 118 vendas; nenhum e-mail real no seed.
-  - Status: planejada.
+  - Status: concluída (R-0019).
+    - `npm run seed:gerar -- --backup <pasta> --tipo teste|ensaio` grava a semente em `seed/<nome>`, com manifesto e SHA-256, e nunca sobrescreve. A de teste (`seed/teste`) é a congelada.
+    - `npm run emu:seed` apaga o emulador da instância e carrega a semente (ou a de `CRODILOJA_SEMENTE`), conferindo as contagens.
+    - `npm run emu:exportar` exporta o emulador em execução para `crodiloja-dados/emulador/`, e `CRODILOJA_EMU_IMPORTAR` o sobe com esses dados.
 - **F0-T07 · Regras e índices versionados.** Resp.: IA.
   - Fazer: `firestore.rules` com cópia exata das regras atuais e `firestore.indexes.json` vazio. Sem deploy.
   - Aceite: diff contra o backup vazio.
