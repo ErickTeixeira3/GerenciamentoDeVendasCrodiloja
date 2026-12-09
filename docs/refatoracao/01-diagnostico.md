@@ -861,7 +861,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Contagens: as de status contam todos os produtos; as de nível contam só os ativos.
   - Status só filtra com exatamente 1 marcado. Nível com 1 ou 2 marcados (OU). Status e nível combinam com E.
 - [ ] **EST-05** Filtros de categoria e coleção, "Mostrando X de Y", "Limpar filtros" e "Organizar".
-- [ ] **EST-06** Estados vazios (o botão do segundo tem o **[BUG M9]**).
+- [ ] **EST-06** Estados vazios. No segundo ("Nenhum produto encontrado com os filtros selecionados"), "Limpar filtros" limpa a busca, os filtros rápidos e os filtros de categoria e de coleção. **Mudou na F1-T05 (R-0037, M9):** antes, o botão chamava funções que não existem e lançava `ReferenceError`.
 
 **Linha do produto**
 - [ ] **EST-07** Badges; preço • custo (custo só se maior que 0); "ESTOQUE ATUAL" com cores; "no {depósito}" ou "(total somado)".

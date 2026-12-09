@@ -60,6 +60,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0034](#r-0034) | 2026-12-09 | F1-T03 | Hotfix A5: mudanças nas origens não trocam mais a origem escolhida | Não |
 | [R-0035](#r-0035) | 2026-12-09 | F1-T04 | Hotfix A8: Enter não salva mais a venda na edição; só o botão salva | Não |
 | [R-0036](#r-0036) | 2026-12-09 | F1-T06 | Hotfix M1: cancelamento em transação, sem estorno em dobro, e botão travado durante a operação | Não |
+| [R-0037](#r-0037) | 2026-12-09 | F1-T05 | Hotfix M9: "Limpar filtros" do estado vazio do estoque funciona | Não |
 
 ## Modelo de entrada
 
@@ -1454,3 +1455,22 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** a transação precisa de conexão: sem rede, o cancelamento falha com toast de erro, em vez de ficar na fila como o lote antigo (D-20 e S-08 aceitam isso). Uma transação lê 1 + N documentos (N = itens com produto), as mesmas leituras que o código antigo fazia com `getDoc`.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0037
+
+**2026-12-09 · F1-T05 · Hotfix M9: "Limpar filtros" do estado vazio do estoque**
+
+- **Decisões e IDs:** F1-T05; bug M9; item EST-06.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0037)` na mensagem.
+- **Ambiente:** local e emulador. Nenhum acesso à produção nem à homologação. Chega à produção na R1 (F1-T11).
+- **O que foi feito:**
+  1. `src/components/Produtos/ProdutosManager.jsx`, botão "Limpar filtros" do estado vazio da aba Estoque: `setStockCategoryFilter('')` e `setStockCollectionFilter('')`, que não existem, viraram `setStockCategoryFilters([])` e `setStockCollectionFilters([])`, como no outro botão "Limpar filtros" da mesma aba. O número de linhas não mudou.
+  2. `tests/e2e/produtos.spec.ts`: o teste `[BUG M9]` virou `[M9 corrigido] "Limpar filtros" do estado vazio do estoque limpa a busca e mostra os produtos`: some o estado vazio, a busca fica vazia, volta o "Mostrando N de M produtos" e não há erro na página.
+- **Prova de que o teste pega o bug:** antes da correção, `npm run test:e2e -- -g "M9.corrigido"` falhou com o `ReferenceError` na lista de erros da página; depois, passou.
+- **Execuções:** `npm run test:e2e -- tests/e2e/produtos.spec.ts`: 6 passaram. `npm run test:e2e`: na 1ª execução, 34 passaram e 1 falhou, "cancelar estorna o estoque…", no `entrar` (o app levou mais de 5 s para entrar e abriu sem nenhum dado, o mesmo sintoma registrado no R-0035); na 2ª, 35 passaram (1,6 min). `npm run verify` no pre-commit. Linhas de base sem mudança.
+- **Arquivos:** alterados `src/components/Produtos/ProdutosManager.jsx`, `tests/e2e/produtos.spec.ts`, `01-diagnostico.md` (EST-06), `04-matriz-verificacao.md`, `MAPA.md` (seção de estoque do `ProdutosManager`), `02-plano.md` (F1-T05 concluída) e este registro.
+- **Como verificar:** `npm run test:e2e -- -g "M9.corrigido"`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** a instabilidade do `entrar` apareceu pela 2ª vez (R-0035); vai ser medida com a suíte repetida antes da R1.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** medir a instabilidade do `entrar` antes da R1.

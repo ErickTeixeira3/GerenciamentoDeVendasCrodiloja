@@ -248,7 +248,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 725-800 | 3 pipelines de filtro e agrupamento (estoque e reposição) | `useFiltrosProdutos` (pipeline único) | F5-T05 | planejado |
 | 801-940 | Início do render: contêiner, título, as 4 abas com contagens e os botões "Novo Produto" e "Reposição de Estoque" (PROD-01 a PROD-03) | `features/catalogo/CatalogoLayout.tsx` (título e abas), com uma rota por aba | F4-T02, F5-T05 | planejado |
 | 941-1521 | Seção: lista de produtos | `features/catalogo/produtos/ProdutosPage.tsx` + `ProdutoCard.tsx` | F5-T05 | planejado |
-| 1522-2438 | Seção: estoque (**M9** em 2322-2323) | `features/catalogo/estoque/EstoquePage.tsx` + `EstoqueKpis`, `EstoqueFiltros`, `EstoqueLinha` | F1-T05, F5-T05 | planejado |
+| 1522-2438 | Seção: estoque (**M9** em 2322-2323) | `features/catalogo/estoque/EstoquePage.tsx` + `EstoqueKpis`, `EstoqueFiltros`, `EstoqueLinha` | F1-T05, F5-T05 | em andamento (R-0037: "Limpar filtros" do estado vazio chama `setStockCategoryFilters([])` e `setStockCollectionFilters([])`, M9) |
 | 2439-2655 | Seção: categorias | `features/catalogo/taxonomia/TaxonomiaPage.tsx` (tipo `categoria`) | F5-T05 | planejado |
 | 2656-2887 | Seção: coleções | `TaxonomiaPage.tsx` (tipo `colecao`) | F5-T05 | planejado |
 | 2888-3247 | Modal de criação e edição de produto | `ProdutoFormModal.tsx` | F5-T05 | planejado |

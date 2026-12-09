@@ -22,7 +22,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | A8 (Enter salva a venda na edição) | `vendas.spec.ts` › [A8 corrigido] … | F1-T04: invertido (R-0035) |
 | M1 (cancelamento estorna em dobro) | `vendas.spec.ts` › [M1 corrigido] … (2 casos: dois aparelhos e botão travado) | F1-T06: invertido (R-0036) |
 | M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [M5 corrigido] | F1-T07: invertido (R-0032) |
-| M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [BUG M9] … | F1-T05 |
+| M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [M9 corrigido] … | F1-T05: invertido (R-0037) |
 | M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
 | M8 (erro de listener vira lista vazia em silêncio) | `shell.spec.ts` › [M8 corrigido] … e `src/services/firestoreService.test.ts` (unidade) | F1-T08: teste novo (R-0033) |
 | M21 ("Carregar Produtos de Teste") | `regras.spec.ts` › [M21 corrigido] … | F1-T02: invertido (R-0031) |
@@ -201,7 +201,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | EST-03 | KPIs (só produtos ativos, no depósito selecionado): | UAT-09 (passo a aprovar) |
 | EST-04 | Busca. Filtros rápidos: | UAT-09 (passo a aprovar) |
 | EST-05 | Filtros de categoria e coleção, "Mostrando X de Y", "Limpar filtros" e "Organizar". | UAT-09 (passo a aprovar) |
-| EST-06 | Estados vazios (o botão do segundo tem o [BUG M9]). | E2E: `produtos.spec.ts` › [BUG M9] "Limpar filtros" do estado vazio do estoque lança ReferenceError |
+| EST-06 | Estados vazios; "Limpar filtros" do segundo limpa busca e filtros (F1-T05). | E2E: `produtos.spec.ts` › [M9 corrigido] "Limpar filtros" do estado vazio do estoque limpa a busca e mostra os produtos |
 | EST-07 | Badges; preço • custo (custo só se maior que 0); "ESTOQUE ATUAL" com cores; "no… | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito |
 | EST-08 | Os ajustes só aparecem com um depósito específico selecionado: | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito |
 | EST-09 | Abertura: zera o mapa e os filtros. O destino é o depósito selecionado, senão o… | UAT-09 (passo a aprovar) |

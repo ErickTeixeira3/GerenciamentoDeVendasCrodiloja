@@ -71,15 +71,22 @@ test('estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito
     .toMatchObject({ [D.depFeira]: 7, [D.depLoja]: 4 });
 });
 
-test('[BUG M9] "Limpar filtros" do estado vazio do estoque lança ReferenceError @EST-06', async ({ page }) => {
+// F1-T05 (M9): invertido. Antes, o botão lançava "ReferenceError: setStockCategoryFilter is not defined".
+test('[M9 corrigido] "Limpar filtros" do estado vazio do estoque limpa a busca e mostra os produtos @EST-06', async ({
+  page,
+}) => {
   const erros: string[] = [];
   page.on('pageerror', (e) => erros.push(e.message));
   await abrirProdutos(page);
   await page.getByRole('button', { name: 'Estoque', exact: true }).click();
-  await page.getByPlaceholder('Buscar produto no estoque...').fill('nada-com-este-nome');
+  const busca = page.getByPlaceholder('Buscar produto no estoque...');
+  await busca.fill('nada-com-este-nome');
   await expect(page.getByText('Nenhum produto encontrado com os filtros selecionados')).toBeVisible();
   await page.getByRole('button', { name: 'Limpar filtros' }).last().click();
-  await expect.poll(() => erros.join(' ')).toMatch(/setStockCategoryFilter is not defined/);
+  await expect(page.getByText('Nenhum produto encontrado com os filtros selecionados')).toHaveCount(0);
+  await expect(busca).toHaveValue('');
+  await expect(page.getByText(/Mostrando \d+ de \d+ produtos/)).toBeVisible();
+  expect(erros).toEqual([]);
 });
 
 test('categorias: criar aceita nome duplicado @TAXDEP-01', async ({ page, banco }) => {

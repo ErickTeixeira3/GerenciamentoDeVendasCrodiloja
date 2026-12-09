@@ -2318,8 +2318,8 @@ export default function ProdutosManager({
                       onClick={() => {
                         setStockSearch('');
                         setStockFilters([]);
-                        setStockCategoryFilter('');
-                        setStockCollectionFilter('');
+                        setStockCategoryFilters([]); // M9 (F1-T05): os nomes certos terminam em s
+                        setStockCollectionFilters([]);
                       }}
                       style={{
                         marginTop: '12px',
