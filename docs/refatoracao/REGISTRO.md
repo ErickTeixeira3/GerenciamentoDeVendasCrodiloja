@@ -67,6 +67,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0041](#r-0041) | 2026-12-09 | F2-T03, F2-T14 (base) | Precificação no domínio (regra ativa e cadeia de preço por registro), base dos registros de extensão e o primeiro teste diferencial contra o código de hoje | Não |
 | [R-0042](#r-0042) | 2026-12-09 | F2-T04 | Promoções no domínio: estratégias `lote` e `atingiu` num registro, cálculo em centavos, texto do card vindo da estratégia e teste diferencial | Não |
 | [R-0043](#r-0043) | 2026-12-09 | F2-T05 | Pagamentos no domínio: formas num registro, normalização única do formato legado, desconto e taxa em centavos | Não |
+| [R-0044](#r-0044) | 2026-12-09 | F2-T06 | Motor `checkout@1` no domínio de vendas: carrinho, campo de desconto (M6) num reducer puro, totais, natureza, comissão, taxa, líquido e depósito; edição v1 (A9, M19) | Não |
 
 ## Modelo de entrada
 
@@ -1614,3 +1615,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** nenhum novo; o formato gravado não muda (a gravação continua no código antigo até a F3-T03 e a F5-T06).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0044
+
+**2026-12-09 · F2-T06 · Motor `checkout@1` e edição v1 no domínio de vendas**
+
+- **Decisões e IDs:** F2-T06; D-18, D-73 (motor com composição fixa); bugs M6 (o manual substitui o automático, e o automático que sobe apaga a edição), A9 (a edição copia a taxa antiga) e M19 (item novo na edição entra pelo preço de tabela), todos documentados e mantidos; itens PDVVEN-04, PDVVEN-05, PDVVEN-10 a PDVVEN-20 e VENEDI-06.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0044)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/modulos/vendas/dominio/checkout/carrinho.ts`: `ItemDoCarrinho` (com o `PrecoResolvido` da precificação), `adicionarAoCarrinho` (soma 1 e reaplica o preço resolvido no clique), `alterarQuantidade` (sem recalcular o preço; 0 ou menos tira o item), `reprecificarCarrinho` (troca de regra, PDVVEN-04; item sem produto na lista fica como está), `subtotalDoItem`, `subtotalDoCarrinho`, `quantidadeDeItens` e `linhaParaPromocao`. Em centavos, preço × quantidade é exato, como o float de hoje.
+  2. `checkout/campoDeDesconto.ts`: a máquina do campo de desconto (PDVView:84-87, 267-296 e 861-937) num reducer puro, no lugar das 3 refs e dos 2 efeitos: `sincronizarComAutomatico` (os dois efeitos na ordem do React, com `formaMudou`; o carrinho vazio zera o número e mantém R$ ou %), `digitarDesconto` (reais ou %, negativo vira 0), `alternarTipoDoDesconto` (o mesmo número no outro tipo: 1000 centavos viram 1000 bp), `podeRestaurarAutomatico`/`restaurarAutomatico` ("⚡ Auto") e `podeAplicarDescontoDaRegra`/`aplicarDescontoDaRegra` ("⚡ Aplicar", que conta como edição, modo `REGRA_ORIGEM`).
+  3. `checkout/checkoutV1.ts`: `VERSAO_CHECKOUT_V1 = 'checkout@1'`; `calcularDescontoAutomaticoV1` (promoções; desconto da forma sobre o que sobrou delas; automático = soma); `descontoDoCampo` (% do subtotal ou R$, até o subtotal); `naturezaDoDescontoV1` (REGRA_ORIGEM > MANUAL > COMBINADO > PROMOCAO_AUTOMATICA > FORMA_PAGAMENTO, senão MANUAL; NENHUM sem desconto); `calcularCheckoutV1` (total nunca negativo; comissão da regra e taxa da forma sobre o total, % ou fixa; líquido = total − taxa, que pode ficar negativo como hoje; os ajustes da forma, da taxa e da regra para a auditoria); `depositoDaVendaV1` (o da origem, senão o padrão, senão nenhum; se o depósito da origem não existe mais, grava o id dele com o nome do padrão, como hoje). O padrão chega já resolvido: a regra dele é da F2-T07.
+  4. `edicao/edicaoV1.ts`: `itemDaEdicaoDeLegado` (EditSaleModal:38-51: quantidade ausente ou 0 vira 1; sem preço unitário, subtotal ÷ quantidade; sem preço original, o unitário gravado), `itemNovoDaEdicaoV1` (preço de tabela, M19), `editarPrecoV1` (`EDICAO_MANUAL`, nunca negativo), `editarQuantidadeV1` (pelo menos 1), `totaisDaEdicaoV1` (desconto pode passar do subtotal; lucro estimado sem a taxa, Q-02; líquido com a taxa antiga só se a venda tinha `valorLiquido`, A9) e `naturezaDaEdicaoV1`.
+  5. API pública em `src/modulos/vendas/publico/dominio/index.ts`. Testes: `checkout/checkout.test.ts` (11) e `edicao/edicao.test.ts` (5).
+- **Diferenças explicadas:** (a) o meio centavo arredonda para cima nos percentuais (desconto do campo, comissão e taxa), como na R-0042 e na R-0043; (b) o número digitado no campo fica em centavos ou em centésimos de ponto percentual (R$ 12,345 vira R$ 12,35); (c) na edição, o item antigo sem `precoUnitario` ganha o preço já arredondado ao centavo (hoje o subtotal da tela usa o preço com todas as casas e só arredonda ao gravar). O diferencial da F2-T09 confere (a) e (b); a F2-T09 conta na semente quantos itens caem em (c).
+- **Execuções:** `npx vitest run --coverage`: 343 testes passando (eram 327); cobertura do domínio 100% (357 branches). `npm run typecheck`, `lint:base`, `check:dependencias` e `check:tamanho` sem erro. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/vendas/dominio/checkout/{carrinho,campoDeDesconto,checkoutV1,checkout.test}.ts`, `src/modulos/vendas/dominio/edicao/{edicaoV1,edicao.test}.ts` e `src/modulos/vendas/publico/dominio/index.ts`; alterados `02-plano.md` (F2-T06 concluída), `MAPA.md` (8 linhas: PDVView `promoCalculation`, efeitos do M6, carrinho, `subtotal`/`discountValue` e `handleFinalizeSale`; EditSaleModal normalização, totais e handlers) e este registro.
+- **Como verificar:** `npx vitest run src/modulos/vendas`.
+- **Impacto em dados de produção:** nenhum. O PDV e a edição ainda usam o código antigo até a F2-T10.
+- **Riscos e pontos de atenção:** o `checkout@1` reproduz também os bugs M6, A9 e M19 (D-18); as correções são do `checkout@2` e da edição v2 (F7-T01 a F7-T04).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** na F2-T09, contar na semente os itens sem `precoUnitario` (diferença c).

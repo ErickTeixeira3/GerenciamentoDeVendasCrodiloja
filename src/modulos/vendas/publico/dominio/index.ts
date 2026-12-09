@@ -1,0 +1,5 @@
+// API pública da camada de domínio de vendas (D-72).
+export * from '../../dominio/checkout/carrinho';
+export * from '../../dominio/checkout/campoDeDesconto';
+export * from '../../dominio/checkout/checkoutV1';
+export * from '../../dominio/edicao/edicaoV1';

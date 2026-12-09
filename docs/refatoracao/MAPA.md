@@ -183,14 +183,14 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 101-112 | ESC do lightbox (listener na `window`) | `shared/ui/Lightbox.tsx` + `useEscapeKey` | F5-T02 | planejado |
 | 113-227 | Celular deitado e esconde/mostra header por scroll, toque e roda | `features/pdv/hooks/useAutoOcultarCabecalho.ts` | F5-T03 | planejado |
 | 228-244 | `categoryMap` (sem uso) e `productCategoryMap` | Seletores da store (`categoryMap` descartado) | F0-T13, F4-T01 | em andamento (R-0028: `categoryMap` removido) |
-| 245-257 | `promoCalculation` | `domain/checkout` via `features/pdv/hooks/useCheckout.ts` | F2-T06 | planejado |
+| 245-257 | `promoCalculation` | `src/modulos/vendas/dominio/checkout/checkoutV1.ts` (`calcularDescontoAutomaticoV1`) via `features/pdv/hooks/useCheckout.ts` | F2-T06, F2-T10 | em andamento (R-0044: domínio pronto; hoje nas linhas 233-244; o PDV troca na F2-T10) |
 | 258-273 | Desconto da forma de pagamento (3 normalizações) | `domain/pagamentos` | F1-T07, F2-T05, F2-T06 | em andamento (R-0043: `descontoDaForma` e `taxaDaForma` em `src/modulos/pagamentos/dominio/configuracao.ts`; o PDV troca na F2-T10. R-0032: `paymentDiscountConfig` normaliza uma vez, e o rótulo do resumo, em `renderCartContent`, lê a mesma configuração do cálculo, M5) |
-| 274-309 | Desconto automático + 2 efeitos de sincronização (**M6**) | `useCheckout` + reducer (`checkout@2` na F7) | F2-T06, F7-T01, F7-T02 | planejado |
+| 274-309 | Desconto automático + 2 efeitos de sincronização (**M6**) | `src/modulos/vendas/dominio/checkout/campoDeDesconto.ts` (`sincronizarComAutomatico` e os botões) + `useCheckout` (`checkout@2` na F7) | F2-T06, F2-T10, F7-T01, F7-T02 | em andamento (R-0044: a máquina de hoje, com o M6, num reducer puro; hoje nas linhas 263-296 e 861-937) |
 | 310-320 | `handleToggleCategory` | `features/pdv/catalogo/FiltroCategorias.tsx` | F5-T03 | planejado |
 | 321-414 | Produtos ativos, vendas por categoria (6 meses), ordenação e agrupamento | `domain/catalogo` + `features/pdv/hooks/useCatalogoPdv.ts`; ranking por agregação na F9-T03 | F2-T08, F5-T03, F9-T03 | planejado |
-| 415-508 | `addToCart`, recálculo, `updateQuantity`, `removeFromCart` (sem uso), `clearCart` | `state/carrinho.ts` (reducer persistido, D-24) | F4-T01, F5-T03 | planejado |
-| 509-524 | `subtotal` e `discountValue` | `domain/checkout` | F2-T06 | planejado |
-| 525-652 | `handleFinalizeSale` (comissão, taxa, natureza, payload, `clearCart` depois do `await` **M10**) | `useCheckout` + `data/use-cases/vendas/registrarVenda.ts` | F2-T06, F3-T04, F5-T03 | planejado |
+| 415-508 | `addToCart`, recálculo, `updateQuantity`, `removeFromCart` (sem uso), `clearCart` | `src/modulos/vendas/dominio/checkout/carrinho.ts` (`adicionarAoCarrinho`, `alterarQuantidade`, `reprecificarCarrinho`) + `state/carrinho.ts` (reducer persistido, D-24) | F2-T06, F2-T10, F4-T01, F5-T03 | em andamento (R-0044: as operações de hoje no domínio; hoje nas linhas 403-491) |
+| 509-524 | `subtotal` e `discountValue` | `src/modulos/vendas/dominio/checkout/checkoutV1.ts` (`descontoDoCampo`) e `carrinho.ts` (`subtotalDoCarrinho`) | F2-T06, F2-T10 | em andamento (R-0044: domínio pronto; hoje nas linhas 493-507) |
+| 525-652 | `handleFinalizeSale` (comissão, taxa, natureza, payload, `clearCart` depois do `await` **M10**) | `useCheckout` + `data/use-cases/vendas/registrarVenda.ts` | F2-T06, F2-T10, F3-T04, F5-T03 | em andamento (R-0044: comissão, taxa, líquido, natureza e depósito em `src/modulos/vendas/dominio/checkout/checkoutV1.ts` (`calcularCheckoutV1`, `naturezaDoDescontoV1`, `depositoDaVendaV1`); o payload e o M10 ficam para a F2-T10 e a F3-T04) |
 | 653-689 | `handleSeedDemoData` (**M21**) | `scripts/seed/` (só por script, fora da produção; o botão sai do app, D-32) | F1-T02 | descartado (R-0031: a função e o botão saíram do app; dados de exemplo entram só pela semente anonimizada do `scripts/seed/`, F0-T06, sem os 4 produtos fixos) |
 | 690-1149 | `renderCartContent` (459 linhas, renderizado 2×) | `features/pdv/carrinho/`: `CarrinhoCabecalho`, `ListaItens`, `CampoDesconto`, `LinhasAjuste`, `SeletorPagamento`, `ResumoFinanceiro`, `BotaoFinalizar` | F5-T03, F7-T02 | planejado |
 | 1150-1320 | Layout, busca e chips de categoria | `features/pdv/PdvPage.tsx`, `BarraBusca.tsx`, `FiltroCategorias.tsx` | F5-T03 | planejado |
@@ -220,10 +220,10 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 18-57 | Carga e normalização da venda (props copiadas em efeito; primeiro frame vazio) | `features/vendas/editar/useEditarVenda.ts` (reducer iniciado uma vez) | F5-T04 | planejado |
+| 18-57 | Carga e normalização da venda (props copiadas em efeito; primeiro frame vazio) | `src/modulos/vendas/dominio/edicao/edicaoV1.ts` (`itemDaEdicaoDeLegado`) + `features/vendas/editar/useEditarVenda.ts` (reducer iniciado uma vez) | F2-T06, F2-T10, F5-T04 | em andamento (R-0044: a normalização dos itens no domínio) |
 | 58-73 | Origens ordenadas e produtos disponíveis (inclui inativos, **M19**) | Seletores + busca sem acento + inativo sinalizado | F5-T04, F7-T04 | planejado |
-| 74-139 | Subtotal, total, custo, lucro e prévia de estoque | `domain/checkout` + `domain/estoque/planejarMovimentos.ts` | F7-T04 | planejado |
-| 140-206 | Handlers de itens (quantidade, preço, remover, adicionar com preço de tabela) | Reducer de `useEditarVenda` (item novo com preço da época, D-14) | F5-T04, F7-T04 | planejado |
+| 74-139 | Subtotal, total, custo, lucro e prévia de estoque | `src/modulos/vendas/dominio/edicao/edicaoV1.ts` (`totaisDaEdicaoV1`) + `domain/estoque/planejarMovimentos.ts` | F2-T06, F2-T07, F2-T10, F7-T04 | em andamento (R-0044: subtotal, total, custo, lucro sem taxa e líquido no domínio; a prévia de estoque é da F2-T07) |
+| 140-206 | Handlers de itens (quantidade, preço, remover, adicionar com preço de tabela) | `src/modulos/vendas/dominio/edicao/edicaoV1.ts` (`editarQuantidadeV1`, `editarPrecoV1`, `itemNovoDaEdicaoV1`, com o M19) + reducer de `useEditarVenda` (item novo com preço da época, D-14) | F2-T06, F2-T10, F5-T04, F7-T04 | em andamento (R-0044: as regras de hoje no domínio) |
 | 207-284 | `handleSubmit` (copia a taxa antiga, **A9**) | Caso de uso `editarVenda` | F7-T04 | planejado |
 | 285-970 | Render (`<form onSubmit>`: Enter salva, **A8**) | `features/vendas/editar/EditarVendaModal.tsx` + subcomponentes | F1-T04, F5-T04 | em andamento (R-0035: o `<form>` só impede o envio, e o botão "Salvar Alterações" é `type="button"` com `onClick={handleSubmit}`, A8) |
 
