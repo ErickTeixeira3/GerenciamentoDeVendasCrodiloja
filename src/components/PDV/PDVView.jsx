@@ -243,10 +243,10 @@ export default function PDVView({
 
   const promoDiscountAmount = promoCalculation.totalDiscount;
 
-  // Cálculo automático do desconto por forma de pagamento
+  // Cálculo automático do desconto por forma de pagamento (formato novo ou antigo); o rótulo do resumo lê a mesma configuração (M5)
+  const paymentDiscountConfig = paymentDiscounts?.[paymentMethod]?.desconto || paymentDiscounts?.[paymentMethod];
   const paymentDiscountAmount = useMemo(() => {
-    const raw = paymentDiscounts?.[paymentMethod];
-    const config = raw?.desconto || raw;
+    const config = paymentDiscountConfig;
     if (!config || !config.ativo || !config.valor || config.valor <= 0) {
       return 0;
     }
@@ -258,7 +258,7 @@ export default function PDVView({
       return Math.round((subtotalAfterPromo * (config.valor / 100)) * 100) / 100;
     }
     return Math.min(subtotalAfterPromo, config.valor);
-  }, [paymentDiscounts, paymentMethod, cart, promoDiscountAmount]);
+  }, [paymentDiscountConfig, cart, promoDiscountAmount]);
 
   const totalAutoDiscount = useMemo(() => {
     return Math.round((promoDiscountAmount + paymentDiscountAmount) * 100) / 100;
@@ -1038,7 +1038,7 @@ export default function PDVView({
               )}
               {paymentDiscountAmount > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#16a34a', marginTop: '2px' }}>
-                  <span>{paymentMethod.toUpperCase()} ({paymentDiscounts[paymentMethod]?.tipo === 'pct' ? `${paymentDiscounts[paymentMethod].valor}%` : `R$ ${paymentDiscounts[paymentMethod]?.valor}`}):</span>
+                  <span>{paymentMethod.toUpperCase()} ({paymentDiscountConfig.tipo === 'pct' ? `${paymentDiscountConfig.valor}%` : `R$ ${paymentDiscountConfig.valor}`}):</span>
                   <span>- R$ {paymentDiscountAmount.toFixed(2).replace('.', ',')}</span>
                 </div>
               )}

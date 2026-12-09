@@ -679,7 +679,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
   - A forma escolhida é mantida entre vendas.
   - O botão mostra o badge "-X%" ou "-R$X" quando há desconto configurado.
-- [ ] **PDVVEN-19** Resumo: Subtotal, "Desconto: - R$", uma linha por promoção, a linha "PIX (…)" do pagamento **[BUG M5]** e "TOTAL A PAGAR".
+- [ ] **PDVVEN-19** Resumo: Subtotal, "Desconto: - R$", uma linha por promoção, a linha "PIX (10%)" ou "DINHEIRO (R$ 2)" do pagamento, lida da mesma configuração do cálculo (formato novo ou antigo), e "TOTAL A PAGAR". **Mudou na F1-T07 (R-0032, M5):** antes, o rótulo lia só o formato antigo e mostrava "PIX (R$ undefined)" no formato novo.
 - [ ] **PDVVEN-20** Taxa e comissão são calculadas só no checkout, sem aparecer na tela.
   - Comissão: % do total ou valor fixo.
   - Taxa: `paymentDiscounts[m].taxa`, em % ou fixa.

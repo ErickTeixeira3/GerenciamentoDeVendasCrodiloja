@@ -21,7 +21,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | A7 (seed automático de promoções) | `regras.spec.ts` › [A7 corrigido] … | F1-T02: invertido (R-0031) |
 | A8 (Enter salva a venda na edição) | `vendas.spec.ts` › [BUG A8] … | F1-T04 |
 | M1 (cancelamento estorna em dobro) | `vendas.spec.ts` › [BUG M1] … | F1-T06 |
-| M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [BUG M5] | F1-T07 |
+| M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [M5 corrigido] | F1-T07: invertido (R-0032) |
 | M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [BUG M9] … | F1-T05 |
 | M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
 | M21 ("Carregar Produtos de Teste") | `regras.spec.ts` › [M21 corrigido] … | F1-T02: invertido (R-0031) |
@@ -118,22 +118,22 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | PDVVEN-09 | Regra ativa: a primeira com origemId ou eventoId igual à origem atual e ativo !== false. | E2E: `pdv.spec.ts` › trocar a origem recalcula o preço do carrinho pela regra<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
 | PDVVEN-10 | Prioridade de preço: produto > coleção > categoria > tabela. Aceita valor ≥ 0. | E2E: `pdv.spec.ts` › trocar a origem recalcula o preço do carrinho pela regra<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
 | PDVVEN-11 | Promoções (motor no service): | E2E: `pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
-| PDVVEN-12 | Desconto da forma de pagamento: lê cfg.desconto // cfg (formato novo ou antigo). | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
-| PDVVEN-13 | Desconto automático = round2(promo + pagamento). Ele preenche o campo de desconto (em… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5]<br>`pdv.spec.ts` › o desconto manual é sobrescrito quando o automático aumenta [DECIDIR M6] |
+| PDVVEN-12 | Desconto da forma de pagamento: lê cfg.desconto // cfg (formato novo ou antigo). | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
+| PDVVEN-13 | Desconto automático = round2(promo + pagamento). Ele preenche o campo de desconto (em… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido]<br>`pdv.spec.ts` › o desconto manual é sobrescrito quando o automático aumenta [DECIDIR M6] |
 | PDVVEN-14 | Botão "⚡ Auto (R$ X)" restaura o automático. Aparece quando o desconto foi editado à… | E2E: `pdv.spec.ts` › o desconto manual é sobrescrito quando o automático aumenta [DECIDIR M6] |
 | PDVVEN-15 | Botão "⚡ Aplicar X% / R$ X": aparece quando a regra tem descontoPadrao.valor > 0 e o… | E2E: `pdv.spec.ts` › desconto padrão da regra: botão "Aplicar" e natureza REGRA_ORIGEM |
 | PDVVEN-16 | Toggle R$/% marca o desconto como MANUAL. Input numérico, mínimo 0, vazio quando o… | E2E: `pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
 | PDVVEN-17 | discountValue: | E2E: `pdv.spec.ts` › desconto padrão da regra: botão "Aplicar" e natureza REGRA_ORIGEM<br>`pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
 | PDVVEN-18 | Formas de pagamento: | UAT-03 (passo a aprovar) |
-| PDVVEN-19 | Resumo: Subtotal, "Desconto: - R$", uma linha por promoção, a linha "PIX (…)" do… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5] |
+| PDVVEN-19 | Resumo: Subtotal, "Desconto: - R$", uma linha por promoção, a linha "PIX (…)" do… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido] |
 | PDVVEN-20 | Taxa e comissão são calculadas só no checkout, sem aparecer na tela. | E2E: `pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam<br>`pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
 | PDVVEN-21 | Carrinho vazio: não faz nada. Sem origem: warning "Por favor, crie ou selecione uma… | UAT-04 (passo a aprovar) |
 | PDVVEN-22 | Durante o envio: botão desabilitado com "Gravando...". | UAT-03 (passo a aprovar) |
-| PDVVEN-23 | Natureza do desconto, por prioridade: REGRA_ORIGEM > MANUAL > COMBINADO >… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam<br>`pdv.spec.ts` › desconto padrão da regra: botão "Aplicar" e natureza REGRA_ORIGEM<br>`pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
-| PDVVEN-24 | Depósito da venda: o da origem; se não houver, o padrão; depois deposits[0]; por fim null. | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
-| PDVVEN-25 | Payload gravado: | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5] |
-| PDVVEN-26 | O estoque é baixado no mesmo batch da venda (com increment). Estoque negativo é permitido. | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5] |
-| PDVVEN-27 | Sucesso: | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5] |
+| PDVVEN-23 | Natureza do desconto, por prioridade: REGRA_ORIGEM > MANUAL > COMBINADO >… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam<br>`pdv.spec.ts` › desconto padrão da regra: botão "Aplicar" e natureza REGRA_ORIGEM<br>`pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
+| PDVVEN-24 | Depósito da venda: o da origem; se não houver, o padrão; depois deposits[0]; por fim null. | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
+| PDVVEN-25 | Payload gravado: | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido] |
+| PDVVEN-26 | O estoque é baixado no mesmo batch da venda (com increment). Estoque negativo é permitido. | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido] |
+| PDVVEN-27 | Sucesso: | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido] |
 | PDVVEN-28 | Erro: toast "Houve um erro ao registrar a venda: {msg}". O carrinho é mantido. | UAT-04 (passo a aprovar) |
 | PDVVEN-29 | Não são resetados após a venda: forma de pagamento, busca, filtros e expansão dos chips. | UAT-03 (passo a aprovar) |
 | PDVVEN-30 | Largura ≥ 900 px: painel lateral de 380 px (máximo 40%). | UAT-01 (passo a aprovar) |
@@ -250,7 +250,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | REGRA-33 | "Salvar Configurações" grava o documento inteiro, com toasts. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
 | DADOS-01 | Soft delete em todas as entidades. Leituras filtram excluido. A função… | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista<br>`vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
 | DADOS-02 | historicoLogs em toda escrita. Ações: CRIACAO, EDICAO, CANCELAMENTO, ESTORNO_VENDA,… | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13]<br>`vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
-| DADOS-03 | criadoPor e atualizadoPor são preenchidos com o e-mail do usuário autenticado,… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [BUG M5] |
+| DADOS-03 | criadoPor e atualizadoPor são preenchidos com o e-mail do usuário autenticado,… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido] |
 | DADOS-04 | Os listeners normalizam o schema legado: | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
 | DADOS-05 | Promoções vêm ordenadas com as ativas primeiro e depois por nome. | UAT-11 (passo a aprovar) |
 | DADOS-06 | Vendas são lidas com orderBy criadoEm desc. | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |

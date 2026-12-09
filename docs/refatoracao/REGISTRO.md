@@ -55,6 +55,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0029](#r-0029) | 2026-12-09 | F0 | Fim da F0: estado atual do AGENTS.md (§8) atualizado; F0-T08 aguarda o Auth da homologação e o aceite nos tablets | Não |
 | [R-0030](#r-0030) | 2026-12-09 | F0-T08 | Homologação concluída: Auth configurado, contas criadas, commit final publicado e app validado em tela de tablet; fim da F0 | Sim (só o `crodiloja-hml`; produção intocada) |
 | [R-0031](#r-0031) | 2026-12-09 | F1-T02 | Hotfix A7 e M21: sem seed automático de promoções e sem os botões de seed (D-32) | Não |
+| [R-0032](#r-0032) | 2026-12-09 | F1-T07 | Hotfix M5: o rótulo do desconto da forma de pagamento lê o formato novo ("PIX (10%)") | Não |
 
 ## Modelo de entrada
 
@@ -1344,5 +1345,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:e2e -- -g "A7 corrigido|M21 corrigido"`. No app: Regras de Preço → Promoções e Combos sem promoções mostra só "Criar Promoção"; o PDV sem produtos mostra só "Ir para Cadastro de Produtos".
 - **Impacto em dados de produção:** nenhum agora. Depois da R1, o app deixa de gravar promoções e produtos de exemplo; as promoções já gravadas, inclusive os 3 combos, não mudam (D-37).
 - **Riscos e pontos de atenção:** uma loja nova começa sem promoções e precisa criá-las pelo "Criar Promoção". Dados de exemplo para teste vêm só da semente (F0-T06).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0032
+
+**2026-12-09 · F1-T07 · Hotfix M5: rótulo do desconto da forma de pagamento**
+
+- **Decisões e IDs:** F1-T07; bug M5; itens PDVVEN-12 e PDVVEN-19.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0032)` na mensagem.
+- **Ambiente:** local e emulador. Nenhum acesso à produção nem à homologação. Chega à produção na R1 (F1-T11).
+- **O que foi feito:**
+  1. `PDVView.jsx`: nova constante `paymentDiscountConfig` (`paymentDiscounts[forma].desconto`, formato novo, ou a própria configuração, formato antigo), calculada uma vez. O `paymentDiscountAmount` a usa (dependências do `useMemo`: `paymentDiscountConfig`, `cart` e `promoDiscountAmount`), e o rótulo do resumo do carrinho, que lia só o formato antigo (`paymentDiscounts[forma].tipo/valor`), passa a ler a mesma configuração. Resultado: "PIX (10%):" no lugar de "PIX (R$ undefined):"; o formato antigo continua "DINHEIRO (R$ 2):". O número de linhas do arquivo não mudou (2.039).
+  2. `tests/e2e/pdv.spec.ts`: o teste "pix com desconto da forma de pagamento (formato novo)…" passa de `[BUG M5]` a `[M5 corrigido]` e exige "PIX (10%):".
+- **Prova de que o teste pega o bug:** antes da correção, `npm run test:e2e -- -g "M5.corrigido"` falhou (o rótulo "PIX (10%):" não aparece); depois, passou.
+- **Execuções:** `npm run test:e2e -- tests/e2e/pdv.spec.ts`: 9 passaram, inclusive o "DINHEIRO (R$ 2):" do formato antigo; `npm run test:e2e`: 33 passaram (1,6 min); `npm run verify` no pre-commit. Linhas de base sem mudança (lint 103, tamanho 13.990).
+- **Correção do R-0031 (campo "Como verificar"):** o `scripts/emu/executar.mjs` repassa os argumentos ao `cmd` do Windows e recusa espaços, e o `|` é lido pelo `cmd`. O comando certo é `npm run test:e2e -- -g "corrigido"` (ou um nome com `.` no lugar do espaço, como `-g "A7.corrigido"`).
+- **Arquivos:** alterados `src/components/PDV/PDVView.jsx`, `tests/e2e/pdv.spec.ts`, `01-diagnostico.md` (PDVVEN-19), `04-matriz-verificacao.md` (título do teste em 9 itens e a tabela de bugs), `MAPA.md` (linha 258-273 do PDV), `02-plano.md` (F1-T07 concluída) e este registro.
+- **Como verificar:** `npm run test:e2e -- -g "M5.corrigido"`. No app: PDV com pix configurado no formato novo e um item no carrinho mostra "PIX (10%):" no resumo.
+- **Impacto em dados de produção:** nenhum. Só muda um texto na tela; o valor do desconto e o documento da venda não mudam.
+- **Riscos e pontos de atenção:** nenhum. O rótulo só aparece com desconto maior que zero, quando a configuração existe.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.

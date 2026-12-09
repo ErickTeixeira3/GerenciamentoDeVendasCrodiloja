@@ -75,15 +75,15 @@ test.describe('carrinho', () => {
 });
 
 test.describe('checkout', () => {
-  test('pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem @PDVVEN-12 @PDVVEN-13 @PDVVEN-19 @PDVVEN-23 @PDVVEN-24 @PDVVEN-25 @PDVVEN-26 @PDVVEN-27 @DADOS-03 [BUG M5]', async ({
+  test('pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem @PDVVEN-12 @PDVVEN-13 @PDVVEN-19 @PDVVEN-23 @PDVVEN-24 @PDVVEN-25 @PDVVEN-26 @PDVVEN-27 @DADOS-03 [M5 corrigido]', async ({
     page,
     banco,
   }) => {
     await abrirPdv(page);
     await adicionar(page, D.bottonG.nome, 2);
     await adicionar(page, D.adesivo.nome);
-    // [BUG M5] o rótulo lê o formato antigo: "PIX (R$ undefined)".
-    await expect(carrinho(page).getByText('PIX (R$ undefined):')).toBeVisible();
+    // F1-T07 (M5): invertido. Antes, o rótulo lia o formato antigo e mostrava "PIX (R$ undefined)".
+    await expect(carrinho(page).getByText('PIX (10%):')).toBeVisible();
     await expect(carrinho(page).getByText(reais(20.7), { exact: true })).toBeVisible();
 
     const venda = await finalizar(page, banco);

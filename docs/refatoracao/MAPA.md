@@ -183,7 +183,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 113-227 | Celular deitado e esconde/mostra header por scroll, toque e roda | `features/pdv/hooks/useAutoOcultarCabecalho.ts` | F5-T03 | planejado |
 | 228-244 | `categoryMap` (sem uso) e `productCategoryMap` | Seletores da store (`categoryMap` descartado) | F0-T13, F4-T01 | em andamento (R-0028: `categoryMap` removido) |
 | 245-257 | `promoCalculation` | `domain/checkout` via `features/pdv/hooks/useCheckout.ts` | F2-T06 | planejado |
-| 258-273 | Desconto da forma de pagamento (3 normalizações) | `domain/pagamentos` | F2-T05 | planejado |
+| 258-273 | Desconto da forma de pagamento (3 normalizações) | `domain/pagamentos` | F1-T07, F2-T05 | em andamento (R-0032: `paymentDiscountConfig` normaliza uma vez, e o rótulo do resumo, em `renderCartContent`, lê a mesma configuração do cálculo, M5) |
 | 274-309 | Desconto automático + 2 efeitos de sincronização (**M6**) | `useCheckout` + reducer (`checkout@2` na F7) | F2-T06, F7-T01, F7-T02 | planejado |
 | 310-320 | `handleToggleCategory` | `features/pdv/catalogo/FiltroCategorias.tsx` | F5-T03 | planejado |
 | 321-414 | Produtos ativos, vendas por categoria (6 meses), ordenação e agrupamento | `domain/catalogo` + `features/pdv/hooks/useCatalogoPdv.ts`; ranking por agregação na F9-T03 | F2-T08, F5-T03, F9-T03 | planejado |

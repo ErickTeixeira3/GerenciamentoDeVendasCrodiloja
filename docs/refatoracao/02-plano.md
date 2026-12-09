@@ -1453,7 +1453,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
   - Botão travado durante a operação.
   - Status: planejada.
 - **F1-T07 · Hotfix M5** (rótulo "PIX (R$ undefined)"). Resp.: IA.
-  - Status: planejada.
+  - Status: concluída (R-0032).
 - **F1-T08 · Hotfix M8.** Resp.: IA.
   - Erro de listener vira aviso na tela.
   - Uma lista vazia por erro não oferece mais seeds.
