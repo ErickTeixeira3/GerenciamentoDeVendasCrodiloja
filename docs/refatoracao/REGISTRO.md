@@ -61,6 +61,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0035](#r-0035) | 2026-12-09 | F1-T04 | Hotfix A8: Enter não salva mais a venda na edição; só o botão salva | Não |
 | [R-0036](#r-0036) | 2026-12-09 | F1-T06 | Hotfix M1: cancelamento em transação, sem estorno em dobro, e botão travado durante a operação | Não |
 | [R-0037](#r-0037) | 2026-12-09 | F1-T05 | Hotfix M9: "Limpar filtros" do estado vazio do estoque funciona | Não |
+| [R-0038](#r-0038) | 2026-12-09 | F1-T09 | Cabeçalhos de cache do Hosting: `no-cache` no `index.html` e nas rotas, um ano `immutable` em `/assets/`; conferidos na homologação | Sim (só o hosting do `crodiloja-hml`; produção só lida) |
 
 ## Modelo de entrada
 
@@ -1474,3 +1475,23 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** a instabilidade do `entrar` apareceu pela 2ª vez (R-0035); vai ser medida com a suíte repetida antes da R1.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** medir a instabilidade do `entrar` antes da R1.
+
+## R-0038
+
+**2026-12-09 · F1-T09 · Cabeçalhos de cache do Hosting**
+
+- **Decisões e IDs:** F1-T09; RSK-02 (tablet com versão antiga); plano §9 (os tablets pegam a versão nova ao recarregar).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0038)` na mensagem.
+- **Ambiente:** local, emulador e homologação (`crodiloja-hml`, só o hosting). Na produção, só a leitura de um cabeçalho com `curl -I`.
+- **O que foi feito:**
+  1. `firebase.json`, `hosting.headers`: a regra `**` manda `Cache-Control: no-cache` (o navegador revalida o `index.html`, as rotas reescritas para ele e os arquivos da raiz, como `favicon.svg` e `logoCrodiloja.svg`, que não têm hash no nome), e a regra `/assets/**`, depois dela, manda `Cache-Control: public, max-age=31536000, immutable` (os arquivos do build têm hash no nome).
+  2. `tests/unidade/cabecalhosDeCache.test.ts` (novo, 3 testes): confere as duas regras, a ordem delas e a reescrita para o `index.html`. Sem os cabeçalhos, os 3 falham.
+- **Conferência na homologação:** `npm run deploy:hml -- --so hosting` (cópia com as mudanças ainda não commitadas, versão `.mod`) e `curl -I`: `/`, `/index.html`, `/vendas`, `/favicon.svg` e `/logoCrodiloja.svg` com `no-cache`; `/assets/index-CwNvmZAL.js` e `/assets/index-hrcsMi8_.css` com `public, max-age=31536000, immutable`. Ou seja, quando as duas regras casam, vale a última, e a ordem do arquivo é a certa. A homologação recebe o commit limpo na R1 (F1-T11).
+- **Produção hoje (só leitura):** `curl -I https://crodiloja-599eb.web.app/` e `/favicon.svg` → `Cache-Control: max-age=3600` (o padrão do Hosting): um tablet pode usar um `index.html` de até 1 hora atrás e, com ele, a versão anterior do app.
+- **Execuções:** `npx vitest run tests/unidade/cabecalhosDeCache.test.ts`: 3 passaram. `npm run test:e2e`: na 1ª execução, 34 passaram e o teste de fumaça "sem usuário, o app abre na tela de login…" falhou, porque o app levou mais de 5 s para mostrar o login (no modo emulador, ele espera o emulador responder) e a suíte levou 2,9 min; na 2ª, 35 passaram (2,1 min). O `vite preview` não usa o `firebase.json`, então essa falha não tem relação com a mudança. `npm run verify` no pre-commit.
+- **Arquivos:** novo `tests/unidade/cabecalhosDeCache.test.ts`; alterados `firebase.json`, `MAPA.md` (linha do `firebase.json`), `02-plano.md` (F1-T09 concluída) e este registro.
+- **Como verificar:** `npx vitest run tests/unidade/cabecalhosDeCache.test.ts`; depois de um deploy, `curl -sI <site>/` e `curl -sI <site>/assets/<arquivo>.js`.
+- **Impacto em dados de produção:** nenhum. O cabeçalho só chega à produção no deploy da R1.
+- **Riscos e pontos de atenção:** com `no-cache`, cada abertura faz uma revalidação do `index.html` (resposta 304, pequena, quando nada mudou). Os arquivos de `/assets/` nunca são revalidados: um arquivo novo sempre tem nome novo.
+- **Como reverter:** `git revert` do commit e novo deploy do hosting.
+- **Pendências geradas:** a instabilidade dos E2E (3ª ocorrência; R-0035 e R-0037) vai ser medida antes da R1.

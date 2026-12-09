@@ -1460,7 +1460,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
   - Status: concluída (R-0033). Os seeds já tinham saído do app na F1-T02 (R-0031).
 - **F1-T09 · Cabeçalhos de cache.** Resp.: IA.
   - `index.html` com `no-cache`; `/assets/**` com `immutable` por um ano. Os tablets pegam a versão nova ao recarregar.
-  - Status: planejada.
+  - Status: concluída (R-0038). Conferido na homologação: `/`, `/index.html`, as rotas e os arquivos da raiz com `no-cache`; `/assets/*` com `public, max-age=31536000, immutable`.
 - **F1-T10 · Proteção contra exclusão do banco.** Resp.: IA, com confirmação.
   - Status: concluída (R-0006).
 - **F1-T11 · Release R1.** Resp.: IA, com sua confirmação.
