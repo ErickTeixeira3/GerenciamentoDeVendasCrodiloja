@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../../services/firebase';
+import { VERSAO_DO_APP } from '../../plataforma/config/versao';
 import { Lock, Mail, Eye, EyeOff, LogIn, AlertCircle, Sun, Moon } from 'lucide-react';
 
 export default function LoginScreen({ theme = 'light', toggleTheme = () => {} }) {
@@ -224,6 +225,7 @@ export default function LoginScreen({ theme = 'light', toggleTheme = () => {} })
             )}
           </button>
         </form>
+        <p className="versao-do-app versao-do-app--login">{VERSAO_DO_APP}</p>
       </div>
     </div>
   );

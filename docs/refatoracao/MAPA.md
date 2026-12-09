@@ -139,6 +139,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 17-34 | Props e `sortedEvents` | `app/layout/Navbar.tsx` + `app/layout/OrigemSelector.tsx` | F4-T05 | planejado |
 | 35-47 | `handleLogout` (`signOut` direto) | `AuthProvider.sair()` + `ConfirmProvider` | F3-T05, F4-T05 | planejado |
 | 48-295 | Render (estilos inline, abas, botão de origem) | `Navbar.tsx` + `Navbar.module.css` | F5-T01, F5-T02 | planejado |
+| (não existe) | Versão do app ao lado do nome (SHELL-27), só com largura ≥ 900 px | `plataforma/config/versao.ts` (`VERSAO_DO_APP`), lida pelo `Navbar.tsx`; o estilo vai para o `Navbar.module.css` | F0-T14, F5-T01 | em andamento (R-0020: `<span className="versao-do-app">` e classes em `src/index.css`) |
 
 ### `src/components/Auth/LoginScreen.jsx` (230 linhas)
 
@@ -146,6 +147,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 |---|---|---|---|---|
 | 6-43 | Estado e `handleLogin` (mapa de erros SHELL-24) | `features/auth/LoginPage.tsx` + `data/firebase/errors.ts` | F3-T05, F4-T05 | planejado |
 | 44-230 | Render | `LoginPage.tsx` + `LoginPage.module.css` | F5-T02 | planejado |
+| (não existe) | Versão do app no rodapé do login (SHELL-27) | `LoginPage.tsx`, com `VERSAO_DO_APP` | F0-T14, F5-T02 | em andamento (R-0020) |
 
 ---
 
@@ -332,12 +334,13 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | `package.json` | Scripts (`deploy` sem build) | Scripts `verify`, `test*`, `emu*`, `deploy:hml`, `deploy:prod`, `backup:prod` e `ops:*` | F0-T03, F0-T04, F0-T05, F0-T09, F0-T11 | em andamento (R-0014: `backup:prod`, `ops:contas` e `ops:comparar`; R-0015: `dev` no emulador e `build:hml`; R-0016: `emu` e `emu:parar`; R-0017: `ops:restaurar`; R-0018: `typecheck`, `test`, `test:rules`, `test:e2e`, `lint:base`, `format`, `format:check`, `check:*`, `knip` e `verify`; R-0019: `seed:gerar`, `emu:seed` e `emu:exportar`) |
 | (não existe) | Scripts de leitura da produção, que só existiam na pasta de rascunho da sessão | `scripts/ops/`: `backup-prod` (com as subcoleções desde o R-0017), `contas`, `comparar-backups` e `restaurar`; em `lib/`, `credencial`, `leitura`, `escrita`, `destinos`, `backup-local`, `documentos`, `restauracao` e `pastas` | F0-T03, F0-T09 | migrado (R-0014; R-0017: restauração e subcoleções; R-0018: testes automatizados, com backups sintéticos e a rede bloqueada) |
 | (não existe) | Emulador: não havia; o app local usava a produção | `scripts/emu/` (`iniciar`, `parar`, `portas` e `executar`): uma instância por projeto `demo-…` e deslocamento de portas, cada uma com pasta e PID próprios. O `executar` sobe uma instância livre só durante um comando, como os testes de regras e o E2E | F0-T05, F0-T06, F0-T09 | migrado (R-0016; R-0018: `executar` e testes; R-0019: `exportar`, que exporta sem encerrar, e `CRODILOJA_EMU_IMPORTAR` no `iniciar`) |
+| (não existe) | Versão do build: não havia | `scripts/build/versao.mjs` (`montarVersao` e `versaoDoBuild`) | F0-T14 | migrado (R-0020) |
 | (não existe) | Semente: não havia; os dados de teste eram criados pelo seed automático do app (A7) | `scripts/seed/`: `gerar` (backup → semente anonimizada, com manifesto) e `carregar` (`emu:seed`); em `lib/`, `semente` (anonimização, funções puras), `arquivos` (pastas e integridade) e `carga` (emulador). A semente fica em `C:\Users\erick\crodiloja-dados\seed\`, fora do repositório e do OneDrive | F0-T06, F0-T08 | migrado (R-0019) |
 | `.oxlintrc.json` | Só `rules-of-hooks` como erro | Regras ampliadas: plugins `eslint`, `typescript`, `unicorn`, `import`, `vitest` e `jsx-a11y`, além de `react` e `oxc`, com a linha de base do `lint:base`. As regras de camada ficam no `.dependency-cruiser.cjs` | F0-T09 | migrado (R-0018) |
 | (não existe) | TypeScript: não havia | `tsconfig.json`: `strict`, `allowJs` na transição e os atalhos `@app`, `@plataforma` e `@modulos` | F0-T09, F10-T02 | em andamento (R-0018) |
 | (não existe) | Testes: não havia | Vitest com os testes ao lado do código e em `tests/unidade/`; regras em `vitest.rules.config.ts` e `tests/rules/`; Playwright em `playwright.config.ts` e `tests/e2e/`; apoio em `tests/suporte/` | F0-T09, F0-T12 | em andamento (R-0018) |
 | (não existe) | Verificações de qualidade: não havia | `scripts/qualidade/` (linhas de base, `caminhos`, `tamanho` e `segredos`), `.dependency-cruiser.cjs`, `.prettierrc.json`, `.prettierignore`, `knip.json`, `.size-limit.json`, `.gitleaks.toml` e `lefthook.yml` | F0-T09, F3-T08, F8-T06, F10-T03 | em andamento (R-0018) |
-| `vite.config.js` | Plugin React | `vite.config.ts` (chunks, PWA, versão do app) | F0-T04, F0-T09, F0-T14, F4-T04, F9-T04 | em andamento (R-0015: valida as variáveis do modo e recusa a produção em `dev` e `preview`; R-0016: no modo emulador, o projeto e as portas vêm de `scripts/emu/portas.mjs`; R-0018: os atalhos `@app`, `@plataforma` e `@modulos` vêm do `tsconfig.json`) |
+| `vite.config.js` | Plugin React | `vite.config.ts` (chunks, PWA, versão do app) | F0-T04, F0-T09, F0-T14, F4-T04, F9-T04 | em andamento (R-0020: `VITE_APP_VERSION` com a versão do `package.json` e o SHA do commit, de `scripts/build/versao.mjs`; R-0015: valida as variáveis do modo e recusa a produção em `dev` e `preview`; R-0016: no modo emulador, o projeto e as portas vêm de `scripts/emu/portas.mjs`; R-0018: os atalhos `@app`, `@plataforma` e `@modulos` vêm do `tsconfig.json`) |
 | (não existe) | Configuração de cada ambiente | `.env.production`, `.env.emulator` e `.env.hml` (a de homologação é preenchida na F0-T08) | F0-T04, F0-T05, F0-T08 | em andamento (R-0015; R-0016: o `.env.emulator` deixou de fixar o projeto e as portas) |
 | `README.md` | Desatualizado (cita regras que não existem) | README novo + runbooks | F10-T04 | planejado |
 | (não existe) | Fins de linha: `core.autocrlf` da máquina deixava 18 arquivos com CRLF na cópia de trabalho | `.gitattributes` (`* text=auto eol=lf` e binários marcados) | F0-T01 | migrado (R-0013) |

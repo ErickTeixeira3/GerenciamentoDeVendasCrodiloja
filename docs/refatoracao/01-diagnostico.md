@@ -574,6 +574,9 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **SHELL-25** Mostrar/ocultar senha. Botão "Entrando..." com opacidade 0,7.
 - [ ] **SHELL-26** Não existe recuperação de senha nem cadastro.
 
+**Versão** (item novo, F0-T14, R-0020; não fazia parte do inventário original de 203 itens)
+- [ ] **SHELL-27** A versão do app (`v<versão>+<SHA>`, com `.mod` em build não commitado) aparece no rodapé do login e ao lado do nome "Crodiloja" na barra. Na barra, só com largura de 900 px ou mais.
+
 ### 9.2 Componentes comuns
 
 **Confirm**

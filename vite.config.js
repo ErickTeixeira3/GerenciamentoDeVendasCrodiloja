@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
+import { versaoDoBuild } from './scripts/build/versao.mjs'
 import { configuracaoDoEmulador } from './scripts/emu/portas.mjs'
 import { lerAmbiente, motivoParaBloquear } from './src/plataforma/config/ambiente.js'
 
@@ -14,6 +15,9 @@ export default defineConfig(({ command, mode }) => {
     process.env.VITE_EMULADOR_PORTA_FIRESTORE = String(emuladores.firestore.port)
     process.env.VITE_EMULADOR_PORTA_AUTH = String(emuladores.auth.port)
   }
+
+  // F0-T14: versão e commit do build, exibidos no app. Uma VITE_APP_VERSION já definida tem prioridade.
+  process.env.VITE_APP_VERSION ??= versaoDoBuild()
 
   // F0-T04: falha já no terminal se faltar variável do modo ou se o servidor local
   // (dev ou preview) for usar o projeto de produção. O app repete a checagem no navegador.

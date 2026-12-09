@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { VERSAO_DO_APP } from '../plataforma/config/versao';
 import { 
   ShoppingCart, 
   Receipt, 
@@ -93,6 +94,7 @@ export default function Navbar({
         <div>
           <div style={{ fontWeight: 700, fontSize: '18px', color: 'var(--text-primary)' }}>
             Crodiloja
+            <span className="versao-do-app versao-do-app--barra">{VERSAO_DO_APP}</span>
           </div>
         </div>
       </div>

@@ -43,6 +43,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0017](#r-0017) | 2026-12-08 | F0-T03 (parte b) | Restauração seletiva (`ops:restaurar`), backup com subcoleções e a primeira restauração completa no emulador (DoD-05). Desvio: um teste rodou a simulação na produção, só com leitura | Leitura |
 | [R-0018](#r-0018) | 2026-12-08 | F0-T09 | Ferramentas de qualidade: TypeScript, testes (unidade, regras e E2E), `verify` com linhas de base que só diminuem, dependency-cruiser, Prettier, knip, size-limit, gitleaks e lefthook | Não |
 | [R-0019](#r-0019) | 2026-12-09 | F0-T06 | Semente anonimizada (`seed:gerar`), carga no emulador (`emu:seed`) e exportação do emulador sem encerrá-lo (`emu:exportar`) | Leitura (backup local) |
+| [R-0020](#r-0020) | 2026-12-09 | F0-T14 | Versão do app (`v<versão>+<SHA>`) no rodapé do login e na barra; item novo SHELL-27 | Não |
 
 ## Modelo de entrada
 
@@ -1048,3 +1049,35 @@ Copie o bloco abaixo para cada entrada nova.
   - a carga apaga o emulador da instância antes de carregar.
 - **Como reverter:** `git revert` do commit. A semente e a exportação são só pastas em `C:\Users\erick\crodiloja-dados\`.
 - **Pendências geradas:** F0-T08 (carregar a semente na homologação) e F0-T12 (usar a carga nos testes E2E).
+
+## R-0020
+
+**2026-12-09 · F0-T14 · Versão do app visível**
+
+- **Decisões e IDs:** F0-T14; AGENTS.md §7 (investigar um bug a partir da versão); item novo do checklist SHELL-27. A mudança visível é a própria tarefa do plano (AGENTS.md regra 6).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0020)` na mensagem.
+- **Ambiente:** local e emulador (instância 0, com a semente do R-0019). Nenhum acesso à produção.
+- **O que foi feito:**
+  1. `scripts/build/versao.mjs`: `montarVersao` (pura) e `versaoDoBuild`, que lê a versão do `package.json` e o SHA curto do `HEAD` (`git rev-parse --short=7`). Com mudanças não commitadas (`git status --porcelain`), acrescenta `.mod`; sem git, `+sem-git`.
+  2. `vite.config.js`: `process.env.VITE_APP_VERSION ??= versaoDoBuild()`. Uma variável já definida, como no CI, tem prioridade.
+  3. `src/plataforma/config/versao.ts` (novo, TypeScript): `rotuloDaVersao` e `VERSAO_DO_APP` (`v0.0.0+<SHA>`).
+  4. `src/components/Auth/LoginScreen.jsx`: um `<p className="versao-do-app versao-do-app--login">` no fim do cartão de login. `src/components/Navbar.jsx`: um `<span className="versao-do-app versao-do-app--barra">` ao lado de "Crodiloja".
+  5. `src/index.css`: as classes `versao-do-app` (11 px, cor secundária). A da barra some abaixo de 900 px, para não apertar a barra em celulares.
+  6. Diagnóstico §9.1: item novo **SHELL-27**, fora dos 203 do inventário original.
+  7. Testes: `scripts/build/versao.test.ts` (2) e `src/plataforma/config/versao.test.ts` (1).
+- **Por quê:** até aqui não havia como saber que versão um tablet estava rodando. Com o SHA na tela, um bug relatado leva ao commit e ao registro.
+- **Tentativa que falhou:** o primeiro teste ficava em `src/` e importava `scripts/build/versao.mjs`. O dependency-cruiser recusou (`src-nao-importa-scripts-nem-testes`), e o teste do build foi para `scripts/build/`.
+- **Arquivos:**
+  - criados: `scripts/build/versao.mjs` e `versao.test.ts`, `src/plataforma/config/versao.ts` e `versao.test.ts`;
+  - alterados: `vite.config.js`, `src/components/Navbar.jsx`, `src/components/Auth/LoginScreen.jsx`, `src/index.css`, o diagnóstico (§9.1), o plano (F0-T14), o MAPA e este registro.
+- **Como verificar:**
+  - app no emulador, com Playwright: a 1280 × 800, o login mostra `v0.0.0+c37a1fd.mod` e a barra também; a 800 × 1200, o login mostra e a barra não;
+  - `npm run build`: o bundle contém `0.0.0+c37a1fd.mod` (build feito antes do commit). Um build depois do commit, como o do deploy, mostra só o SHA;
+  - `npm run verify` → ok: lint dentro da linha de base (123), 188 testes, 0 violações de dependência, caminhos (48) e tamanhos dentro das exceções, 296,39 kB de 300 (+0,19 kB).
+- **Impacto em dados de produção:** nenhum. No próximo deploy, a versão passa a aparecer no login e na barra.
+- **Riscos e pontos de atenção:**
+  - o build feito no pre-commit sempre sai com `.mod`, porque o commit ainda não existe. O deploy (F0-T11) faz o build depois do commit, então mostra o SHA publicado;
+  - uma rodada do `verify`, com o emulador e o Vite abertos, teve 1 teste de unidade com falha, que não se repetiu em 3 rodadas seguidas. Fica em observação: se repetir, vira tarefa;
+  - a versão do `package.json` continua `0.0.0`. A numeração das releases entra com a R1 (F1-T11).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F0-T12: E2E do SHELL-27; F1-T11: número de versão das releases.
