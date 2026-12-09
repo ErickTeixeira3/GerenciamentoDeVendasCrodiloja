@@ -8,7 +8,7 @@ type Escuta = { alvo: unknown; aoMudar: AoMudar; aoFalhar: AoFalhar | undefined;
 
 const escutas: Escuta[] = [];
 
-vi.mock('./firebase', () => ({ db: {}, auth: { currentUser: null } }));
+vi.mock('../plataforma/infra/firebase/cliente', () => ({ db: {}, auth: { currentUser: null } }));
 vi.mock('firebase/firestore', async (original) => ({
   ...(await original<typeof import('firebase/firestore')>()),
   collection: (_db: unknown, nome: string) => ({ colecao: nome }),

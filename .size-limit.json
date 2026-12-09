@@ -1,8 +1,8 @@
 [
   {
-    "name": "JavaScript do app, todos os blocos, com gzip (F0-T09: o tamanho de hoje; DoD-16: 250 kB na abertura)",
+    "name": "JavaScript do app, todos os blocos, com gzip (D-79: sobe só o medido na F3, com folga de até 1,5 kB; na F4-T04 passa a medir a abertura, com a meta de 250 kB da DoD-16)",
     "path": "dist/assets/*.js",
     "gzip": true,
-    "limit": "300 kB"
+    "limit": "316 kB"
   }
 ]

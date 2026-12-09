@@ -12,7 +12,7 @@ import {
   Banknote,
   QrCode
 } from 'lucide-react';
-import { updateSale } from '../../services/firestoreService';
+import { updateSale, mensagemParaTela } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { centavosDeReais, reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import { diferencaDaEdicaoV1 } from '@modulos/estoque/publico/dominio';
@@ -174,7 +174,7 @@ export default function EditSaleModal({ isOpen, onClose, sale, events = [], prod
       onClose();
     } catch (err) {
       console.error("Erro ao atualizar venda:", err);
-      toast.error("Erro ao salvar alterações da venda: " + err.message);
+      toast.error("Erro ao salvar alterações da venda: " + mensagemParaTela(err));
     } finally {
       setIsSubmitting(false);
     }

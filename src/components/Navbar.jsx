@@ -12,7 +12,7 @@ import {
   Sliders
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
-import { auth } from '../services/firebase';
+import { auth } from '../plataforma/infra/firebase/cliente';
 import { confirmDialog } from './Common/ConfirmModal';
 
 export default function Navbar({ 

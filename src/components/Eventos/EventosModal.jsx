@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Calendar, Plus, X, Check, Edit3, Trash2, CheckCircle2, Warehouse } from 'lucide-react';
-import { addEvent, updateEvent, deleteEvent, setEventDeposit } from '../../services/firestoreService';
+import { addEvent, updateEvent, deleteEvent, setEventDeposit, mensagemParaTela } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { confirmDialog } from '../Common/ConfirmModal';
 
@@ -38,7 +38,7 @@ export default function EventosModal({
       setNome('');
       setSelectedDepositoId('');
     } catch (err) {
-      toast.error("Erro ao cadastrar origem: " + err.message);
+      toast.error("Erro ao cadastrar origem: " + mensagemParaTela(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -59,7 +59,7 @@ export default function EventosModal({
       toast.success("Origem atualizada!");
       setEditingEventId(null);
     } catch (err) {
-      toast.error("Erro ao renomear origem: " + err.message);
+      toast.error("Erro ao renomear origem: " + mensagemParaTela(err));
     }
   };
 
@@ -82,7 +82,7 @@ export default function EventosModal({
         }
         toast.success(`Origem "${evNome}" excluída.`);
       } catch (err) {
-        toast.error("Erro ao excluir origem: " + err.message);
+        toast.error("Erro ao excluir origem: " + mensagemParaTela(err));
       }
     }
   };
@@ -285,7 +285,7 @@ export default function EventosModal({
                                       await setEventDeposit(ev.id, newDepId || null);
                                       toast.success(`Depósito de "${ev.nome}" atualizado!`);
                                     } catch (err) {
-                                      toast.error("Erro ao alterar depósito: " + err.message);
+                                      toast.error("Erro ao alterar depósito: " + mensagemParaTela(err));
                                     }
                                   }}
                                   style={{

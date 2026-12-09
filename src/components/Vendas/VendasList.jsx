@@ -9,12 +9,11 @@ import {
   Layers,
   RotateCcw
 } from 'lucide-react';
-import { deleteSale } from '../../services/firestoreService';
+import { deleteSale, mensagemParaTela } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { confirmDialog } from '../Common/ConfirmModal';
 import EditSaleModal from './EditSaleModal';
 import MultiSelectDropdown from '../Common/MultiSelectDropdown';
-
 import { dataDoInstante, formatarMomentoDaVenda, periodoAteHoje } from '@plataforma/dominio/datas';
 import { filtrarVendasV1 } from '@modulos/vendas/publico/dominio';
 
@@ -240,7 +239,7 @@ export default function VendasList({
       await deleteSale(sale);
       toast.success("Venda cancelada e estoque estornado com sucesso!");
     } catch (err) {
-      toast.error("Erro ao cancelar venda: " + err.message);
+      toast.error("Erro ao cancelar venda: " + mensagemParaTela(err));
     } finally {
       setCancelandoId(null);
     }

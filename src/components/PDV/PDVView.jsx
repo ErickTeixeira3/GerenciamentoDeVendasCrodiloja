@@ -20,7 +20,7 @@ import {
   Sliders,
   Image as ImageIcon
 } from 'lucide-react';
-import { createSale } from '../../services/firestoreService';
+import { createSale, mensagemParaTela } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import {
@@ -357,7 +357,7 @@ export default function PDVView({
       setIsMobileCartOpen(false);
     } catch (error) {
       console.error("Erro ao salvar venda:", error);
-      toast.error("Houve um erro ao registrar a venda: " + error.message);
+      toast.error("Houve um erro ao registrar a venda: " + mensagemParaTela(error));
     } finally {
       setIsSubmitting(false);
     }

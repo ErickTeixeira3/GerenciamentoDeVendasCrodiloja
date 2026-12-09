@@ -11,7 +11,7 @@ import {
   TrendingUp,
   Sliders
 } from 'lucide-react';
-import { addPriceRule, updatePriceRule } from '../../services/firestoreService';
+import { addPriceRule, updatePriceRule, mensagemParaTela } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 
 import { reaisDeCentavos } from '@plataforma/dominio/dinheiro';
@@ -299,7 +299,7 @@ export default function RegraPrecoModal({
       onClose();
     } catch (err) {
       console.error("Erro ao salvar regra:", err);
-      toast.error("Erro ao salvar regra: " + err.message);
+      toast.error("Erro ao salvar regra: " + mensagemParaTela(err));
     } finally {
       setIsSubmitting(false);
     }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../../services/firebase';
+import { auth } from '../../plataforma/infra/firebase/cliente';
 import { VERSAO_DO_APP } from '../../plataforma/config/versao';
 import { Lock, Mail, Eye, EyeOff, LogIn, AlertCircle, Sun, Moon } from 'lucide-react';
 

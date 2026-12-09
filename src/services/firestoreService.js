@@ -14,7 +14,7 @@ import {
   arrayUnion,
   runTransaction
 } from "firebase/firestore";
-import { db, auth } from "./firebase";
+import { db, auth } from "../plataforma/infra/firebase/cliente";
 
 // --- AUDITORIA E LOGS IN-DOCUMENT (CUSTO ZERO EXTRA NO FIRESTORE) ---
 function getAuditActor() {
@@ -1158,6 +1158,6 @@ export async function savePaymentDiscounts(discountsData) {
     )
   }, { merge: true });
 }
-
-// --- IMAGENS / STORAGE ---
+// --- IMAGENS E ERROS (F3-T01: a mensagem do Firebase traduzida para as telas antigas) ---
 export { convertImageToWebP } from "./storageService";
+export { mensagemParaTela } from "./erros";

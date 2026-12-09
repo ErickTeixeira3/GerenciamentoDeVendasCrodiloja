@@ -1,0 +1,35 @@
+// Erros como valores (F3-T01; D-72; plano §4.4). Uma falha esperada volta como `Result`, com um `ErroApp` cujo
+// `codigo` segue `area.motivo` (ex.: `acesso.negado`, `concorrencia.conflito`). Exceção fica só para bug.
+// A infra traduz os códigos do Firebase para estes; a tela mostra o texto do código (hoje `plataforma/i18n/erros`,
+// depois `t(codigo)`, F4-T07).
+
+export interface ErroApp {
+  readonly codigo: string;
+  readonly detalhes?: Readonly<Record<string, unknown>>;
+  /** O erro original (do Firebase, por exemplo), para o registro em `ErrosApp`. Nunca é mostrado. */
+  readonly causa?: unknown;
+}
+
+export type Result<T, E = ErroApp> =
+  { readonly ok: true; readonly valor: T } | { readonly ok: false; readonly erro: E };
+
+export const sucesso = <T>(valor: T): Result<T, never> => ({ ok: true, valor });
+
+export const falha = <E = ErroApp>(erro: E): Result<never, E> => ({ ok: false, erro });
+
+export function erroApp(
+  codigo: string,
+  extras: { readonly detalhes?: Readonly<Record<string, unknown>>; readonly causa?: unknown } = {},
+): ErroApp {
+  return { codigo, ...extras };
+}
+
+/** O valor é um `ErroApp`? (objeto com `codigo` no formato `area.motivo`) */
+export function ehErroApp(valor: unknown): valor is ErroApp {
+  if (typeof valor !== 'object' || valor === null || !('codigo' in valor)) return false;
+  const { codigo } = valor;
+  return typeof codigo === 'string' && /^[a-z][\w-]*\.[\w.-]+$/i.test(codigo);
+}
+
+/** Código usado quando a causa não tem tradução: a tela mostra a mensagem original. */
+export const ERRO_INESPERADO = 'erro.inesperado';

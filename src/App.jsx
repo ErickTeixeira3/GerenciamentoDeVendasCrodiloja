@@ -9,7 +9,7 @@ import LoginScreen from './components/Auth/LoginScreen';
 import ToastContainer, { toast } from './components/Common/ToastContainer';
 import ConfirmModal from './components/Common/ConfirmModal';
 import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from './services/firebase';
+import { auth } from './plataforma/infra/firebase/cliente';
 import { 
   subscribeCategories, 
   subscribeCollections,

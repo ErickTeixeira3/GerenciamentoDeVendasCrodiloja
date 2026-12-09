@@ -255,6 +255,7 @@ A coluna "Origem" indica quem decidiu:
 | D-76 | **Releases e hotfix** (revisão final): todas as releases saem da `refactor/arquitetura`, a começar pela R1, e `main` avança até o commit publicado. O hotfix sai de `main` e, depois da R2, é refeito no destino que o MAPA indica. Entre a F6-T02 e a F6-T07, nada da branch é publicado | IA (técnica) | §6.1, §9, §12, F1-T11 |
 | D-77 | **Trabalho com vários agentes** (revisão final): um coordenador integra, numera os registros e é o único que acessa a homologação e a produção; os executores trabalham em worktrees fora do OneDrive, com emulador próprio e arquivos exclusivos. Arquivos grandes são explorados por faixas do MAPA e cortados por um agente só, antes do trabalho em paralelo (AGENTS.md §9) | Usuário (pedido) e IA (protocolo) | §7.0, §12, AGENTS.md §9 |
 | D-78 | **Operação com custo mínimo no Spark** (revisão final):<br>• backup incremental a partir da F6, e auditorias (`audit:*`) sobre o backup local, sem ler a produção;<br>• a auditoria da criação não copia o documento, e a da edição guarda só o que mudou;<br>• `ErrosApp` com id determinístico: um documento por erro, conta e dia;<br>• resumos diários com os recortes que os KPIs usam;<br>• lucro em período longo medido antes; se passar do orçamento, um resumo diário de custo entra numa tarefa própria;<br>• semente, dados do emulador e golden master fora do OneDrive | IA (técnica) | §3.4, §5.1, §5.2, §10, F0-T06, F6-T04, F7-T06 |
+| D-79 | **Limite de tamanho do JavaScript na F3 e na F4** (pedido de 2026-12-09, na liberação da F3: "aumente o limite da forma que precisa, mas de forma otimizada ainda"):<br>• o cache offline do Firestore (D-20, A6), o Zod e as camadas novas aumentam o bundle antes da divisão em partes (F4-T04);<br>• a cada tarefa, o limite do `check:bundle` sobe só o que foi medido, com folga de até 1,5 kB, e só depois das otimizações possíveis (por exemplo, Auth só com e-mail e senha e `zod/mini`), anotadas no REGISTRO;<br>• na F4-T04, o `check:bundle` passa a medir o JavaScript da abertura, com a meta de 250 kB da DoD-16. Exceção à regra de que as linhas de base só descem (AGENTS.md §2, regra 8) | Usuário | F3, F4-T04, DoD-16 |
 
 ### 2.2 Correção dos bugs do diagnóstico
 
@@ -1535,6 +1536,8 @@ Status das tarefas da F2 sem linha de status: planejada.
 
 ### F3. Camada de dados (schema v1, mesmo comportamento visível)
 
+**Liberada pelo usuário em 2026-12-09** (R-0058), com a D-79. Trabalho de um agente só, uma tarefa ou subtarefa por commit; o estado de cada tarefa fica na linha "Status" dela.
+
 **Como as telas antigas usam a camada nova (R2 e R3):** o `firestoreService.js` vira uma fachada com as mesmas assinaturas, que chama os casos de uso; na F4, cada tela antiga ganha um contêiner que lê as stores e repassa as mesmas props. Os dois entram no MAPA e saem na F5-T08. A ordem de execução está no §7.0.
 
 - **F3-T01 · `plataforma/infra/firebase`.**
@@ -1542,6 +1545,9 @@ Status das tarefas da F2 sem linha de status: planejada.
   - Emuladores.
   - App Check preparado, ainda desligado.
   - `errors.ts` traduz os códigos para português, no lugar dos 36 `err.message`.
+  - Status: concluída (R-0058).
+    - `plataforma/infra/firebase/cliente.ts` substitui o `src/services/firebase.js`: Firestore com `persistentLocalCache` e `persistentMultipleTabManager`, Auth só com e-mail e senha (`initializeAuth`, sem o popup e o redirecionamento do `getAuth`) e App Check preparado pela variável `VITE_APP_CHECK_CHAVE_SITE`, vazia (fora do build).
+    - Erros: `Result` e `ErroApp` em `plataforma/dominio/erros.ts`; `erroDoFirebase` em `plataforma/infra/firebase/erros.ts`; textos em `plataforma/i18n/erros.ts`. As telas antigas usam `mensagemParaTela`, reexportada pela fachada, em 32 pontos; o login continua com o mapa dele até a F3-T05.
 - **F3-T02 · Schemas Zod e mappers v1,** no `infra/` do módulo dono de cada coleção.
   - Toda a compatibilidade com o legado fica aqui: `Nome`/`nome`, `colecao` como referência ou string, fallbacks de foto e formato antigo de pagamento.
   - O resto do app passa a usar só os tipos de domínio v2: centavos e ids string. O mapper v1 de vendas lê e grava o formato atual (PDVVEN-25) e é reaproveitado pela M012.

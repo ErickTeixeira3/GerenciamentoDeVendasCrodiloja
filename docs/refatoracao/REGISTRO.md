@@ -81,6 +81,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0055](#r-0055) | 2026-12-09 | F2-T10d | As telas de regras de preço usam o domínio: texto do card da promoção, helpers de moeda e formas de pagamento | Não |
 | [R-0056](#r-0056) | 2026-12-09 | F2-T10e | Produtos e depósitos usam o domínio: estoque (com o A2), agrupamento, filtros, valor em estoque e resumo do depósito; F2-T10 concluída | Não |
 | [R-0057](#r-0057) | 2026-12-09 | F2-T10 | Fim da F2: estado atual e próximos passos no AGENTS.md §8 | Não |
+| [R-0058](#r-0058) | 2026-12-09 | F3-T01 | Liberação da F3 e D-79 (limite do bundle); cliente do Firebase com cache persistente, Auth enxuto, App Check preparado e erros traduzidos | Não |
 
 ## Modelo de entrada
 
@@ -1912,3 +1913,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma além das listadas no §8.
+
+## R-0058
+
+**2026-12-09 · F3-T01 · Liberação da F3, D-79 e cliente do Firebase em `plataforma/infra/firebase`**
+
+- **Decisões e IDs:** F3-T01; liberação da F3 pelo usuário em 2026-12-09 ("Inicie a fase 3"), trabalhando sozinho, uma tarefa por commit, para facilitar a retomada; **D-79, nova** ("aumente o limite da forma que precisa, mas de forma otimizada ainda"); D-20 (offline primeiro), D-72 (erros como valores); A6 (o cache offline é a base da correção, que termina na F3-T04).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0058)` na mensagem.
+- **Ambiente:** local e emulador. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/plataforma/infra/firebase/cliente.ts` (novo) substitui o `src/services/firebase.js` (removido): `initializeFirestore` com `persistentLocalCache({ tabManager: persistentMultipleTabManager() })`; `initializeAuth` com `indexedDBLocalPersistence` e `browserLocalPersistence`, sem o popup e o redirecionamento que o `getAuth` inclui (o app só usa e-mail e senha); conexão aos emuladores como antes; App Check preparado: só é carregado quando `VITE_APP_CHECK_CHAVE_SITE` tem valor. A variável entrou vazia nos três `.env`, e o build não inclui o código do App Check (conferido: nenhum bloco a mais no `dist`).
+  2. Erros: `src/plataforma/dominio/erros.ts` (`ErroApp`, `Result`, `sucesso`, `falha`, `erroApp`, `ehErroApp`); `src/plataforma/infra/firebase/erros.ts` (`erroDoFirebase`: `permission-denied` → `acesso.negado`, `unauthenticated` → `sessao.expirada`, `aborted` e `failed-precondition` → `concorrencia.conflito`, `unavailable` e `deadline-exceeded` → `rede.indisponivel`, `resource-exhausted` → `cota.esgotada`, `not-found`, `invalid-argument` e 7 códigos do Auth; o resto vira `erro.inesperado`, com o código original nos detalhes); `src/plataforma/i18n/erros.ts` (textos pt-BR, os do login iguais aos de hoje, e `mensagemDoErro`); `src/services/erros.ts` (`mensagemParaTela`, para as telas antigas, reexportada pela fachada `firestoreService.js`).
+  3. As 32 mensagens `"Erro ao …: " + err.message` de 10 telas passam a usar `mensagemParaTela(err)`, importada na mesma linha da fachada. O login (`LoginScreen`) fica com o mapa dele até a F3-T05; o erro de imagem do ProdutosManager não vem do Firebase e não mudou. Os imports do `auth` em `App.jsx`, `Navbar.jsx` e `LoginScreen.jsx` apontam para o cliente novo até a F3-T05.
+  4. D-79: `.size-limit.json` de 300 para 316 kB. Medido (gzip, build dividido por pacote só para a medição, na pasta de rascunho): Firestore 169,4 kB, React 68,3 kB, telas antigas 48,8 kB, Auth 18,9 kB, domínio novo 9,5 kB, ícones 5,9 kB. O cache persistente acrescentou 22,6 kB (296,42 → 318,99 kB); o Auth enxuto devolveu 4,1 kB (→ 314,86 kB). Não há outro corte sem perder o offline.
+- **Mudança visível:** quando o Firebase devolve um erro conhecido, a mensagem aparece em português ("Erro ao salvar produto: Sem permissão para esta operação…", no lugar do texto em inglês do SDK). Erros escritos pelo app e códigos desconhecidos mostram a mensagem de antes. Nenhum item do checklist cita esses textos. Com o cache persistente, os dados ficam no aparelho entre as aberturas e as escritas sem rede entram na fila; a venda sem rede só deixa de travar na F3-T04 (A6).
+- **Execuções:** `npx vitest run` dos arquivos novos: 51 passando (a primeira rodada falhou em 1: `mensagemDoErro` com causa em texto devolvia o código; corrigido); `npm run test:cobertura`: 431 testes, 100% do domínio (686 branches); `typecheck`, `lint:base` (91, sem subir), `format:check`, `check:dependencias` (99 módulos, 0 violações) e `check:caminhos` (48) sem erro; `check:tamanho`: a primeira versão pôs o import numa linha nova e subiu 10 arquivos em 1 linha; refeito com o import na linha da fachada, e a VendasList desceu 755 → 754 (linha de base atualizada); `check:bundle` 314,86 kB de 316 kB; **`npm run test:e2e`: 35 passando** com o cache persistente; `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/infra/firebase/{cliente,erros,erros.test}.ts`, `src/plataforma/dominio/{erros,erros.test}.ts`, `src/plataforma/i18n/erros.ts` e `src/services/{erros,erros.test}.ts`; removido `src/services/firebase.js`; alterados `src/services/firestoreService.js` (import e reexportação), `src/services/firestoreService.test.ts` (caminho do mock), `src/App.jsx`, `src/components/Navbar.jsx`, `src/components/Auth/LoginScreen.jsx`, 10 telas com `mensagemParaTela`, `.env.emulator`, `.env.hml`, `.env.production` (variável vazia do App Check), `.size-limit.json`, `scripts/qualidade/excecoes-tamanho.json`, `02-plano.md` (D-79, liberação da F3 e F3-T01 concluída), `MAPA.md` (linha do `firebase.js` e linha nova dos erros) e este registro.
+- **Como verificar:** `npx vitest run src/plataforma src/services`; `npm run test:e2e`; no emulador, com o app aberto, a aba Application do navegador mostra o banco `firestore/…` no IndexedDB.
+- **Impacto em dados de produção:** nenhum até a R2. Depois dela, cada aparelho guarda no IndexedDB uma cópia dos dados que lê.
+- **Riscos e pontos de atenção:** até a F4-T06, a troca de conta no mesmo aparelho não apaga o cache local. Hoje as 3 contas da equipe veem tudo (regras de contenção), então nada vaza; a F4-T06 apaga o cache antes de carregar dados de outra conta, só sem envios pendentes (RSK-20).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.

@@ -18,7 +18,7 @@ import {
   togglePriceRuleActive, 
   deletePriceRule,
   togglePromotionActive,
-  deletePromotion
+  deletePromotion, mensagemParaTela
 } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { confirmDialog } from '../Common/ConfirmModal';
@@ -134,7 +134,7 @@ export default function RegrasPrecoView({
         ? `Regra de "${rule.origemNome || rule.eventoNome}" pausada.` 
         : `Regra de "${rule.origemNome || rule.eventoNome}" ativada.`);
     } catch (err) {
-      toast.error("Erro ao alterar status: " + err.message);
+      toast.error("Erro ao alterar status: " + mensagemParaTela(err));
     }
   };
 
@@ -153,7 +153,7 @@ export default function RegrasPrecoView({
         await deletePriceRule(rule.id);
         toast.success(`Regra excluída.`);
       } catch (err) {
-        toast.error("Erro ao excluir: " + err.message);
+        toast.error("Erro ao excluir: " + mensagemParaTela(err));
       }
     }
   };
@@ -183,7 +183,7 @@ export default function RegrasPrecoView({
       await togglePromotionActive(promo.id, promo.ativo !== false);
       toast.info(promo.ativo !== false ? `Promoção "${promo.nome}" desativada.` : `Promoção "${promo.nome}" ativada.`);
     } catch (err) {
-      toast.error("Erro ao alterar status: " + err.message);
+      toast.error("Erro ao alterar status: " + mensagemParaTela(err));
     }
   };
 
@@ -202,7 +202,7 @@ export default function RegrasPrecoView({
         await deletePromotion(promo.id);
         toast.success("Promoção excluída.");
       } catch (err) {
-        toast.error("Erro ao excluir promoção: " + err.message);
+        toast.error("Erro ao excluir promoção: " + mensagemParaTela(err));
       }
     }
   };

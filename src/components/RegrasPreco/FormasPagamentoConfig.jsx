@@ -5,7 +5,7 @@ import {
   Banknote,
   Save
 } from 'lucide-react';
-import { savePaymentDiscounts } from '../../services/firestoreService';
+import { savePaymentDiscounts, mensagemParaTela } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { FORMAS_V1, normalizarFormasV1 } from '@modulos/pagamentos/publico/dominio';
 
@@ -119,7 +119,7 @@ export default function FormasPagamentoConfig({ paymentDiscounts = {} }) {
       toast.success("Taxas e descontos salvos com sucesso!");
     } catch (err) {
       console.error(err);
-      toast.error("Erro ao salvar configurações: " + err.message);
+      toast.error("Erro ao salvar configurações: " + mensagemParaTela(err));
     } finally {
       setIsSaving(false);
     }

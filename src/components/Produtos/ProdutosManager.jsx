@@ -35,7 +35,7 @@ import {
   updateProductStock,
   adjustProductStock,
   replenishStockBatch,
-  convertImageToWebP
+  convertImageToWebP, mensagemParaTela
 } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { confirmDialog } from '../Common/ConfirmModal';
@@ -344,7 +344,7 @@ export default function ProdutosManager({
 
       setIsModalOpen(false);
     } catch (err) {
-      toast.error("Erro ao salvar produto: " + err.message);
+      toast.error("Erro ao salvar produto: " + mensagemParaTela(err));
     } finally {
       setIsUploadingImage(false);
     }
@@ -364,7 +364,7 @@ export default function ProdutosManager({
         await deleteProduct(prodId);
         toast.success(`Produto "${prodNome}" excluído.`);
       } catch (err) {
-        toast.error("Erro ao excluir produto: " + err.message);
+        toast.error("Erro ao excluir produto: " + mensagemParaTela(err));
       }
     }
   };
@@ -375,7 +375,7 @@ export default function ProdutosManager({
       await toggleProductActive(product.id, product.ativo !== false);
       toast.info(nextStatus ? `"${product.nome}" ativado.` : `"${product.nome}" inativado (não aparecerá no PDV).`);
     } catch (err) {
-      toast.error("Erro ao alterar status do produto: " + err.message);
+      toast.error("Erro ao alterar status do produto: " + mensagemParaTela(err));
     }
   };
 
@@ -394,7 +394,7 @@ export default function ProdutosManager({
       setEditingStockId(null);
       toast.success("Estoque atualizado com sucesso!");
     } catch (err) {
-      toast.error("Erro ao atualizar estoque: " + err.message);
+      toast.error("Erro ao atualizar estoque: " + mensagemParaTela(err));
     }
   };
 
@@ -405,7 +405,7 @@ export default function ProdutosManager({
       const hasSpecificStock = !!(product.estoquePorDeposito && product.estoquePorDeposito[selectedDepositId] !== undefined);
       await adjustProductStock(product.id, delta, selectedDepositId, currentDepStock, hasSpecificStock);
     } catch (err) {
-      toast.error("Erro ao atualizar estoque: " + err.message);
+      toast.error("Erro ao atualizar estoque: " + mensagemParaTela(err));
     }
   };
 
@@ -494,7 +494,7 @@ export default function ProdutosManager({
       setReplenishMap({});
       toast.success(`Reposição de +${totalUnidades} unidades concluída com sucesso${depMsg}!`);
     } catch (err) {
-      toast.error("Erro ao realizar reposição em lote: " + err.message);
+      toast.error("Erro ao realizar reposição em lote: " + mensagemParaTela(err));
     } finally {
       setIsReplenishing(false);
     }
@@ -509,7 +509,7 @@ export default function ProdutosManager({
       toast.success(`Categoria "${newCatInput.trim()}" criada!`);
       setNewCatInput('');
     } catch (err) {
-      toast.error("Erro ao adicionar categoria: " + err.message);
+      toast.error("Erro ao adicionar categoria: " + mensagemParaTela(err));
     }
   };
 
@@ -520,7 +520,7 @@ export default function ProdutosManager({
       toast.success("Categoria atualizada!");
       setEditingCatId(null);
     } catch (err) {
-      toast.error("Erro ao renomear categoria: " + err.message);
+      toast.error("Erro ao renomear categoria: " + mensagemParaTela(err));
     }
   };
 
@@ -544,7 +544,7 @@ export default function ProdutosManager({
         await deleteCategory(catId);
         toast.success(`Categoria "${catNome}" excluída.`);
       } catch (err) {
-        toast.error("Erro ao excluir categoria: " + err.message);
+        toast.error("Erro ao excluir categoria: " + mensagemParaTela(err));
       }
     }
   };
@@ -558,7 +558,7 @@ export default function ProdutosManager({
       toast.success(`Coleção "${newColInput.trim()}" criada!`);
       setNewColInput('');
     } catch (err) {
-      toast.error("Erro ao adicionar coleção: " + err.message);
+      toast.error("Erro ao adicionar coleção: " + mensagemParaTela(err));
     }
   };
 
@@ -569,7 +569,7 @@ export default function ProdutosManager({
       toast.success("Coleção atualizada!");
       setEditingColId(null);
     } catch (err) {
-      toast.error("Erro ao renomear coleção: " + err.message);
+      toast.error("Erro ao renomear coleção: " + mensagemParaTela(err));
     }
   };
 
@@ -593,7 +593,7 @@ export default function ProdutosManager({
         await deleteCollectionDoc(colId);
         toast.success(`Coleção "${colNome}" excluída.`);
       } catch (err) {
-        toast.error("Erro ao excluir coleção: " + err.message);
+        toast.error("Erro ao excluir coleção: " + mensagemParaTela(err));
       }
     }
   };

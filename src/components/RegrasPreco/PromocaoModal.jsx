@@ -8,7 +8,7 @@ import {
   Package,
   Search
 } from 'lucide-react';
-import { addPromotion, updatePromotion } from '../../services/firestoreService';
+import { addPromotion, updatePromotion, mensagemParaTela } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 
 export default function PromocaoModal({
@@ -158,7 +158,7 @@ export default function PromocaoModal({
       onClose();
     } catch (err) {
       console.error(err);
-      toast.error("Erro ao salvar promoção: " + err.message);
+      toast.error("Erro ao salvar promoção: " + mensagemParaTela(err));
     } finally {
       setIsSubmitting(false);
     }

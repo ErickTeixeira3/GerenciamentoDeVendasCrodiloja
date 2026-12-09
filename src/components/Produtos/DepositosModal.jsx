@@ -13,7 +13,7 @@ import {
   addDeposit, 
   updateDeposit, 
   deleteDeposit, 
-  setEventDeposit
+  setEventDeposit, mensagemParaTela
 } from '../../services/firestoreService';
 import {
   depositoPadraoV1,
@@ -73,7 +73,7 @@ export default function DepositosModal({
       setDescricao('');
       setPadrao(false);
     } catch (err) {
-      toast.error("Erro ao cadastrar depósito: " + err.message);
+      toast.error("Erro ao cadastrar depósito: " + mensagemParaTela(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -90,7 +90,7 @@ export default function DepositosModal({
       });
       toast.success("Depósito Principal criado com sucesso!");
     } catch (err) {
-      toast.error("Erro ao criar depósito padrão: " + err.message);
+      toast.error("Erro ao criar depósito padrão: " + mensagemParaTela(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -120,7 +120,7 @@ export default function DepositosModal({
       toast.success("Depósito atualizado com sucesso!");
       setEditingDepositId(null);
     } catch (err) {
-      toast.error("Erro ao atualizar depósito: " + err.message);
+      toast.error("Erro ao atualizar depósito: " + mensagemParaTela(err));
     }
   };
 
@@ -135,7 +135,7 @@ export default function DepositosModal({
       await Promise.all(promises);
       toast.success("Depósito padrão alterado!");
     } catch (err) {
-      toast.error("Erro ao definir depósito padrão: " + err.message);
+      toast.error("Erro ao definir depósito padrão: " + mensagemParaTela(err));
     }
   };
 
@@ -165,7 +165,7 @@ export default function DepositosModal({
         await deleteDeposit(dId);
         toast.success(`Depósito "${dNome}" excluído.`);
       } catch (err) {
-        toast.error("Erro ao excluir depósito: " + err.message);
+        toast.error("Erro ao excluir depósito: " + mensagemParaTela(err));
       }
     }
   };
@@ -181,7 +181,7 @@ export default function DepositosModal({
         toast.info(`"${eventNome}" agora usa o depósito padrão geral.`);
       }
     } catch (err) {
-      toast.error("Erro ao vincular origem ao depósito: " + err.message);
+      toast.error("Erro ao vincular origem ao depósito: " + mensagemParaTela(err));
     }
   };
 
