@@ -79,6 +79,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0053](#r-0053) | 2026-12-09 | F2-T10b | A lista de vendas usa o domínio: período padrão, filtro (com o M11) e data da venda | Não |
 | [R-0054](#r-0054) | 2026-12-09 | F2-T10c | A edição de venda usa o domínio: normalização, totais, prévia do estoque, itens gravados e formas | Não |
 | [R-0055](#r-0055) | 2026-12-09 | F2-T10d | As telas de regras de preço usam o domínio: texto do card da promoção, helpers de moeda e formas de pagamento | Não |
+| [R-0056](#r-0056) | 2026-12-09 | F2-T10e | Produtos e depósitos usam o domínio: estoque (com o A2), agrupamento, filtros, valor em estoque e resumo do depósito; F2-T10 concluída | Não |
 
 ## Modelo de entrada
 
@@ -1872,5 +1873,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:e2e -- tests/e2e/regras.spec.ts`; na tela de regras, os cards das promoções mostram o mesmo texto; a configuração das formas abre com os valores gravados.
 - **Impacto em dados de produção:** nenhum.
 - **Riscos e pontos de atenção:** o UAT-11 (REGRA-21) e o de formas de pagamento cobrem o visual; o texto tem teste de unidade.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0056
+
+**2026-12-09 · F2-T10e · Produtos e depósitos usam o domínio (F2-T10 concluída)**
+
+- **Decisões e IDs:** F2-T10 (subtarefa e: ProdutosManager e DepositosModal); D-18; A2 e M13 preservados; itens PROD-*, EST-*, TAXDEP-* e DEP-*, cobertos pelo E2E de caracterização, sem mudança na tela.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0056)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/components/Produtos/ProdutosManager.jsx`: os helpers de moeda usam `lerCampoDeReaisV1`, `formatarReaisV1` e `mascararCentavosV1`; o estoque do produto é `consultarEstoqueV1(estoqueDoProdutoDeLegado(p), ...)` (com o A2), num helper local com o nome de antes para não mexer nas 14 chamadas; o `groupProducts` de 115 linhas virou `agruparProdutosV1` (uma implementação para os dois sentidos), com os campos que a tela usa; depósito padrão por `depositoPadraoV1`; valor em estoque por `valorEmEstoqueV1`; opções dos filtros por `opcoesDoFiltroV1`; os filtros da aba Produtos e da reposição por `filtrarProdutosV1` e o da aba Estoque por `filtrarEstoqueV1`. 3874 → 3702 linhas.
+  2. `src/components/Produtos/DepositosModal.jsx`: ordem dos depósitos por `ordenarDepositosV1`, padrão por `depositoPadraoV1` e o resumo do card (produtos com estoque e unidades) por `resumoDoDepositoV1`. 782 → 774 linhas.
+  3. `src/services/firestoreService.js`: saiu o `getProductStock`, sem outros usuários (a cópia literal fica em `tests/referencia/v1/estoque.js`). 1196 → 1163 linhas.
+- **Fim da F2-T10:** as 7 telas do plano, mais o DepositosModal, usam o domínio (R-0052 a R-0056). Saíram do service as cópias de preço, promoções e estoque. Continuam fora do domínio, como o MAPA prevê: a regra pela última e os KPIs da lista de vendas (F7-T06), a conta de estoque da gravação no service (F7-T04 e F3) e os formulários (F5).
+- **Execuções:** `npm run build` sem erro; `check:bundle` 296,42 kB (limite 300 kB); `npm run test:e2e -- tests/e2e/produtos.spec.ts`: 6 passando; **`npm run test:e2e` inteiro: 35 passando** (aceite da F2-T10); `lint:base` abaixo da linha de base, atualizada (`no-useless-spread` 4 → 0 no ProdutosManager; `no-unused-vars` 2 → 1 no service); `check:tamanho` abaixo, atualizada; `npm run verify` no pre-commit.
+- **Arquivos:** `src/components/Produtos/ProdutosManager.jsx`, `src/components/Produtos/DepositosModal.jsx`, `src/services/firestoreService.js`, `scripts/qualidade/linha-de-base-lint.json`, `scripts/qualidade/excecoes-tamanho.json`, `02-plano.md` (F2-T10e e F2-T10 concluída), `MAPA.md` (5 linhas do ProdutosManager, 1 do DepositosModal e 1 do service) e este registro.
+- **Como verificar:** `npm run test:e2e`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** o valor em estoque passa a somar em centavos (preço de venda com mais de 2 casas é arredondado antes de multiplicar).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.

@@ -35,158 +35,49 @@ import {
   updateProductStock,
   adjustProductStock,
   replenishStockBatch,
-  getProductStock,
   convertImageToWebP
 } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 import { confirmDialog } from '../Common/ConfirmModal';
 import MultiSelectDropdown from '../Common/MultiSelectDropdown';
 import DepositosModal from './DepositosModal';
+import { centavosDeReais, reaisDeCentavos } from '@plataforma/dominio/dinheiro';
+import { formatarReaisV1, lerCampoDeReaisV1, mascararCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
+import {
+  agruparProdutosV1,
+  filtrarEstoqueV1,
+  filtrarProdutosV1,
+  opcoesDoFiltroV1
+} from '@modulos/catalogo/publico/dominio';
+import {
+  consultarEstoqueV1,
+  depositoPadraoV1,
+  estoqueDoProdutoDeLegado,
+  valorEmEstoqueV1
+} from '@modulos/estoque/publico/dominio';
 
-// Helpers para formatação de moeda em tempo real no próprio campo
-const parseCurrencyInput = (val) => {
-  if (!val) return 0;
-  const normalized = String(val)
-    .replace('R$', '')
-    .replace(/\s/g, '')
-    .replace(/\./g, '')
-    .replace(',', '.')
-    .trim();
-  const num = parseFloat(normalized);
-  if (isNaN(num)) return 0;
-  return Math.round(num * 100) / 100;
-};
+// Helpers para formatação de moeda em tempo real no próprio campo: os formatos de hoje, do domínio (F2-T01)
+const parseCurrencyInput = (val) => reaisDeCentavos(lerCampoDeReaisV1(val ? String(val) : ''));
 
 const formatCurrencyDisplay = (numOrStr) => {
   if (numOrStr === '' || numOrStr === null || numOrStr === undefined) return '';
-  const num = typeof numOrStr === 'number' ? numOrStr : parseCurrencyInput(numOrStr);
-  return `R$ ${num.toFixed(2).replace('.', ',')}`;
+  return formatarReaisV1(typeof numOrStr === 'number' ? numOrStr : parseCurrencyInput(numOrStr));
 };
 
-const handleCurrencyInputChange = (val, setter) => {
-  const digits = String(val).replace(/\D/g, '');
-  if (!digits) {
-    setter('');
-    return;
-  }
-  const num = parseInt(digits, 10) / 100;
-  setter(`R$ ${num.toFixed(2).replace('.', ',')}`);
-};
+const handleCurrencyInputChange = (val, setter) => setter(mascararCentavosV1(String(val)));
 
-// Helper para agrupar produtos por Categoria e Coleção (ou vice-versa)
-const groupProducts = (productList, categoriesList, collectionsList, groupBy = 'categoria') => {
-  const categoryMap = new Map();
-  categoriesList.forEach(c => categoryMap.set(c.id, c.nome));
+// Estoque do produto num depósito, como hoje (com o A2): domínio do estoque (F2-T07)
+const getProductStock = (product, depositoId, defaultDepositId = null) =>
+  consultarEstoqueV1(product ? estoqueDoProdutoDeLegado(product) : null, depositoId || null, defaultDepositId || null);
 
-  const collectionMap = new Map();
-  collectionsList.forEach(c => collectionMap.set(c.id, c.nome));
-
-  if (groupBy === 'categoria') {
-    const catKeys = [...categoriesList.map(c => ({ id: c.id, nome: c.nome }))];
-    const hasUncat = productList.some(p => !p.categoriaId || !categoryMap.has(p.categoriaId));
-    if (hasUncat) {
-      catKeys.push({ id: '__sem_categoria__', nome: 'Sem Categoria' });
-    }
-
-    const groups = [];
-
-    catKeys.forEach(cat => {
-      const prodsInCat = productList.filter(p => {
-        if (cat.id === '__sem_categoria__') {
-          return !p.categoriaId || !categoryMap.has(p.categoriaId);
-        }
-        return p.categoriaId === cat.id;
-      });
-
-      if (prodsInCat.length === 0) return;
-
-      const colKeys = [...collectionsList.map(c => ({ id: c.id, nome: c.nome }))];
-      const hasUncol = prodsInCat.some(p => !p.colecaoId || !collectionMap.has(p.colecaoId));
-      if (hasUncol) {
-        colKeys.push({ id: '__sem_colecao__', nome: 'Geral / Sem Coleção' });
-      }
-
-      const subgroups = [];
-      colKeys.forEach(col => {
-        const prodsInCol = prodsInCat.filter(p => {
-          if (col.id === '__sem_colecao__') {
-            return !p.colecaoId || !collectionMap.has(p.colecaoId);
-          }
-          return p.colecaoId === col.id;
-        });
-
-        if (prodsInCol.length > 0) {
-          subgroups.push({
-            id: col.id,
-            nome: col.nome,
-            products: prodsInCol
-          });
-        }
-      });
-
-      groups.push({
-        id: cat.id,
-        nome: cat.nome,
-        totalCount: prodsInCat.length,
-        subgroups
-      });
-    });
-
-    return groups;
-  } else {
-    const colKeys = [...collectionsList.map(c => ({ id: c.id, nome: c.nome }))];
-    const hasUncol = productList.some(p => !p.colecaoId || !collectionMap.has(p.colecaoId));
-    if (hasUncol) {
-      colKeys.push({ id: '__sem_colecao__', nome: 'Geral / Sem Coleção' });
-    }
-
-    const groups = [];
-
-    colKeys.forEach(col => {
-      const prodsInCol = productList.filter(p => {
-        if (col.id === '__sem_colecao__') {
-          return !p.colecaoId || !collectionMap.has(p.colecaoId);
-        }
-        return p.colecaoId === col.id;
-      });
-
-      if (prodsInCol.length === 0) return;
-
-      const catKeys = [...categoriesList.map(c => ({ id: c.id, nome: c.nome }))];
-      const hasUncat = prodsInCol.some(p => !p.categoriaId || !categoryMap.has(p.categoriaId));
-      if (hasUncat) {
-        catKeys.push({ id: '__sem_categoria__', nome: 'Sem Categoria' });
-      }
-
-      const subgroups = [];
-      catKeys.forEach(cat => {
-        const prodsInCat = prodsInCol.filter(p => {
-          if (cat.id === '__sem_categoria__') {
-            return !p.categoriaId || !categoryMap.has(p.categoriaId);
-          }
-          return p.categoriaId === cat.id;
-        });
-
-        if (prodsInCat.length > 0) {
-          subgroups.push({
-            id: cat.id,
-            nome: cat.nome,
-            products: prodsInCat
-          });
-        }
-      });
-
-      groups.push({
-        id: col.id,
-        nome: col.nome,
-        totalCount: prodsInCol.length,
-        subgroups
-      });
-    });
-
-    return groups;
-  }
-};
+// Agrupa produtos por Categoria e Coleção (ou vice-versa): domínio do catálogo (F2-T08), nos campos que a tela usa
+const groupProducts = (productList, categoriesList, collectionsList, groupBy = 'categoria') =>
+  agruparProdutosV1(productList, categoriesList, collectionsList, groupBy).map((g) => ({
+    id: g.id,
+    nome: g.nome,
+    totalCount: g.total,
+    subgroups: g.subgrupos.map((sub) => ({ id: sub.id, nome: sub.nome, products: sub.produtos }))
+  }));
 
 export default function ProdutosManager({ 
   products = [], 
@@ -274,9 +165,7 @@ export default function ProdutosManager({
   const [isDepositsModalOpen, setIsDepositsModalOpen] = useState(false);
 
   // Depósito padrão (padrao: true ou o primeiro)
-  const defaultDeposit = useMemo(() => {
-    return deposits.find(d => d.padrao) || deposits[0] || null;
-  }, [deposits]);
+  const defaultDeposit = useMemo(() => depositoPadraoV1(deposits), [deposits]);
 
   const selectedDeposit = useMemo(() => {
     if (selectedDepositId === 'all') return null;
@@ -285,12 +174,16 @@ export default function ProdutosManager({
 
   // Valor total em estoque: soma de (estoque * preco_venda) de todos os produtos ativos
   const totalStockValue = useMemo(() => {
-    return products
-      .filter(p => p.ativo !== false)
-      .reduce((acc, p) => {
-        const est = getProductStock(p, selectedDepositId, defaultDeposit?.id);
-        return acc + (est > 0 ? (est * (p.preco || 0)) : 0);
-      }, 0);
+    const centavos = valorEmEstoqueV1(
+      products.map((p) => ({
+        ativo: p.ativo !== false,
+        precoCentavos: centavosDeReais(Number(p.preco) || 0),
+        estoque: estoqueDoProdutoDeLegado(p)
+      })),
+      selectedDepositId,
+      defaultDeposit?.id || null
+    );
+    return reaisDeCentavos(centavos);
   }, [products, selectedDepositId, defaultDeposit]);
 
   // Depósito alvo na reposição em lote
@@ -319,15 +212,9 @@ export default function ProdutosManager({
   }, [collections]);
 
   // Opções para os componentes MultiSelectDropdown
-  const categorySelectOptions = useMemo(() => [
-    ...sortedCategories.map(c => ({ id: c.id, label: c.nome })),
-    { id: '__sem_categoria__', label: 'Sem categoria' }
-  ], [sortedCategories]);
+  const categorySelectOptions = useMemo(() => opcoesDoFiltroV1(sortedCategories, 'categoria'), [sortedCategories]);
 
-  const collectionSelectOptions = useMemo(() => [
-    ...sortedCollections.map(c => ({ id: c.id, label: c.nome })),
-    { id: '__sem_colecao__', label: 'Sem coleção' }
-  ], [sortedCollections]);
+  const collectionSelectOptions = useMemo(() => opcoesDoFiltroV1(sortedCollections, 'colecao'), [sortedCollections]);
 
   // Listas filtradas pela pesquisa em Categorias e Coleções
   const filteredCategoriesList = useMemo(() => {
@@ -342,22 +229,12 @@ export default function ProdutosManager({
     return sortedCollections.filter(c => (c.nome || '').toLowerCase().includes(term));
   }, [sortedCollections, collectionSearch]);
 
+  // Filtro da aba Produtos (nome, categorias e coleções), do domínio do catálogo
   const productFilteredList = useMemo(() => {
-    const term = productSearch.trim().toLowerCase();
-    return sortedProducts.filter((p) => {
-      const matchName = !term || (p.nome || '').toLowerCase().includes(term);
-
-      let matchCat = true;
-      if (productCategoryFilters.length > 0) {
-        matchCat = productCategoryFilters.some(cf => cf === '__sem_categoria__' ? !p.categoriaId : p.categoriaId === cf);
-      }
-
-      let matchCol = true;
-      if (productCollectionFilters.length > 0) {
-        matchCol = productCollectionFilters.some(cf => cf === '__sem_colecao__' ? !p.colecaoId : p.colecaoId === cf);
-      }
-
-      return matchName && matchCat && matchCol;
+    return filtrarProdutosV1(sortedProducts, {
+      termo: productSearch,
+      categorias: productCategoryFilters,
+      colecoes: productCollectionFilters
     });
   }, [sortedProducts, productSearch, productCategoryFilters, productCollectionFilters]);
 
@@ -721,74 +598,25 @@ export default function ProdutosManager({
     }
   };
 
+  // Filtro da aba Estoque: o de produtos, mais situação e nível de estoque no depósito selecionado
   const stockFilteredProducts = useMemo(() => {
-    const term = stockSearch.trim().toLowerCase();
-
-    const selectedStatus = stockFilters.filter(f => f === 'ativos' || f === 'inativos');
-    const selectedLevels = stockFilters.filter(f => f === 'com_estoque' || f === 'zerados' || f === 'negativos');
-
-    return sortedProducts.filter((p) => {
-      // 1. Busca textual por nome
-      const matchSearch = !term || (p.nome || '').toLowerCase().includes(term);
-      if (!matchSearch) return false;
-
-      // 2. Filtro de Categoria (múltipla seleção)
-      let matchCat = true;
-      if (stockCategoryFilters.length > 0) {
-        matchCat = stockCategoryFilters.some(cf => cf === '__sem_categoria__' ? !p.categoriaId : p.categoriaId === cf);
-      }
-      if (!matchCat) return false;
-
-      // 3. Filtro de Coleção (múltipla seleção)
-      let matchCol = true;
-      if (stockCollectionFilters.length > 0) {
-        matchCol = stockCollectionFilters.some(cf => cf === '__sem_colecao__' ? !p.colecaoId : p.colecaoId === cf);
-      }
-      if (!matchCol) return false;
-
-      // 4. Filtro de Status (Ativos / Inativos) - combinável
-      let matchStatus = true;
-      if (selectedStatus.length === 1) {
-        if (selectedStatus[0] === 'ativos') matchStatus = p.ativo !== false;
-        if (selectedStatus[0] === 'inativos') matchStatus = p.ativo === false;
-      }
-
-      // 5. Filtro de Nível de Estoque (Com estoque / Zerados / Negativos) - combinável
-      let matchLevel = true;
-      if (selectedLevels.length > 0 && selectedLevels.length < 3) {
-        const est = getProductStock(p, selectedDepositId, defaultDeposit?.id);
-        matchLevel = selectedLevels.some(lvl => {
-          if (lvl === 'com_estoque') return est > 0;
-          if (lvl === 'zerados') return est === 0;
-          if (lvl === 'negativos') return est < 0;
-          return false;
-        });
-      }
-
-      return matchStatus && matchLevel;
-    });
+    return filtrarEstoqueV1(
+      sortedProducts,
+      { termo: stockSearch, categorias: stockCategoryFilters, colecoes: stockCollectionFilters, marcados: stockFilters },
+      (p) => getProductStock(p, selectedDepositId, defaultDeposit?.id)
+    );
   }, [sortedProducts, stockSearch, stockFilters, stockCategoryFilters, stockCollectionFilters, selectedDepositId, defaultDeposit]);
 
   const stockGrouped = useMemo(() => {
     return groupProducts(stockFilteredProducts, sortedCategories, sortedCollections, stockGroupBy);
   }, [stockFilteredProducts, sortedCategories, sortedCollections, stockGroupBy]);
 
+  // Filtro da reposição em lote: o mesmo da aba Produtos
   const replenishFilteredProducts = useMemo(() => {
-    const term = replenishSearch.trim().toLowerCase();
-    return sortedProducts.filter((p) => {
-      const matchName = !term || (p.nome || '').toLowerCase().includes(term);
-
-      let matchCat = true;
-      if (replenishCategoryFilters.length > 0) {
-        matchCat = replenishCategoryFilters.some(cf => cf === '__sem_categoria__' ? !p.categoriaId : p.categoriaId === cf);
-      }
-
-      let matchCol = true;
-      if (replenishCollectionFilters.length > 0) {
-        matchCol = replenishCollectionFilters.some(cf => cf === '__sem_colecao__' ? !p.colecaoId : p.colecaoId === cf);
-      }
-
-      return matchName && matchCat && matchCol;
+    return filtrarProdutosV1(sortedProducts, {
+      termo: replenishSearch,
+      categorias: replenishCategoryFilters,
+      colecoes: replenishCollectionFilters
     });
   }, [sortedProducts, replenishSearch, replenishCategoryFilters, replenishCollectionFilters]);
 

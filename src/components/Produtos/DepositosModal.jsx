@@ -13,9 +13,14 @@ import {
   addDeposit, 
   updateDeposit, 
   deleteDeposit, 
-  setEventDeposit,
-  getProductStock
+  setEventDeposit
 } from '../../services/firestoreService';
+import {
+  depositoPadraoV1,
+  estoqueDoProdutoDeLegado,
+  ordenarDepositosV1,
+  resumoDoDepositoV1
+} from '@modulos/estoque/publico/dominio';
 import { toast } from '../Common/ToastContainer';
 import { confirmDialog } from '../Common/ConfirmModal';
 
@@ -37,19 +42,10 @@ export default function DepositosModal({
   const [editingName, setEditingName] = useState('');
   const [editingDescricao, setEditingDescricao] = useState('');
 
-  // Ordenação dos depósitos: padrão primeiro, depois alfabético
-  const sortedDeposits = useMemo(() => {
-    return [...deposits].sort((a, b) => {
-      if (a.padrao && !b.padrao) return -1;
-      if (!a.padrao && b.padrao) return 1;
-      return (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' });
-    });
-  }, [deposits]);
-
-  // Depósito padrão atual
-  const defaultDeposit = useMemo(() => {
-    return deposits.find(d => d.padrao) || deposits[0] || null;
-  }, [deposits]);
+  // Ordenação dos depósitos (padrão primeiro, depois alfabético) e depósito padrão atual: domínio do estoque
+  const sortedDeposits = useMemo(() => ordenarDepositosV1(deposits), [deposits]);
+  const defaultDeposit = useMemo(() => depositoPadraoV1(deposits), [deposits]);
+  const estoques = useMemo(() => products.map(estoqueDoProdutoDeLegado), [products]);
 
   // Se o modal não estiver aberto, não renderiza
   if (!isOpen) return null;
@@ -539,11 +535,7 @@ export default function DepositosModal({
                   const linkedEvents = events.filter(ev => ev.depositoId === d.id);
                   
                   // Total de unidades e produtos com estoque neste depósito
-                  const prodsWithStock = products.filter(p => {
-                    const st = getProductStock(p, d.id, defaultDeposit?.id);
-                    return st > 0;
-                  });
-                  const totalUnits = prodsWithStock.reduce((acc, p) => acc + getProductStock(p, d.id, defaultDeposit?.id), 0);
+                  const { produtosComEstoque, unidades: totalUnits } = resumoDoDepositoV1(estoques, d.id, defaultDeposit?.id || null);
 
                   return (
                     <div
@@ -737,7 +729,7 @@ export default function DepositosModal({
                               </span>
                               <span>•</span>
                               <span>
-                                <strong>{prodsWithStock.length}</strong> produtos
+                                <strong>{produtosComEstoque}</strong> produtos
                               </span>
                             </div>
                           </div>
