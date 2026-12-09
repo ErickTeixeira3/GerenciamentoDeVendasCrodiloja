@@ -1481,7 +1481,9 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
   - Formatação com `Intl` em BRL, com separador de milhar.
   - Arredondamento half-up.
   - Os testes incluem os casos atuais, como 1,25% de 10,00.
+  - Status: concluída (R-0040). O formato com milhar (`formatarMoeda`) fica pronto, mas as telas antigas continuam com "R$ 1234,56" até a F5, que move os textos e formatos de cada tela (F4-T07): trocar na F2-T10 mudaria o que aparece na tela (D-18). Para a F2-T10, `dinheiroLegado.ts` reproduz os formatos de hoje.
 - **F2-T02 · Utilitários comuns** (`plataforma/dominio`): `datas`, `texto` (busca sem acento), `ordenacao` (collator pt-BR) e `ids`.
+  - Status: concluída (R-0040). A busca sem acento fica pronta, mas as telas antigas continuam com a busca de hoje (`contemTermoV1`) até a F5, pelo mesmo motivo.
 - **F2-T03 · Precificação (`modulos/precificacao/dominio`).**
   - `resolverRegraAtiva` (hoje: a primeira ativa; a divergência M4 fica documentada).
   - `resolverPrecoUnitario` (PDVVEN-10), com os elos da cadeia de preço num registro (§4.8).
@@ -1515,7 +1517,9 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
   - Registros de tipos de promoção, formas de pagamento, tipos de produto, políticas de lote, tipos de movimento, status da venda, canais, motores (só o `checkout@1`), fontes de alerta, slots de interface e inicializadores de empresa e loja (D-73), com as entradas de hoje e teste de contrato.
   - As estratégias atuais passam a ser entradas dos registros sem mudar nenhum resultado (golden master da F2-T09).
 
-Status de todas as tarefas da F2: planejada.
+Status das tarefas da F2 sem linha de status: planejada.
+
+**Ordem (R-0040):** a base da F2-T14 (`criarRegistro<T>()` e `ModuloDef`) vem logo depois da F2-T02, porque a F2-T03 já usa um registro (os elos da cadeia de preço). A cobertura do domínio (pelo menos 95%, DoD-15) é conferida pelo `verify` desde a F2-T01 (`npm run test:cobertura`).
 
 ### F3. Camada de dados (schema v1, mesmo comportamento visível)
 

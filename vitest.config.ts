@@ -13,5 +13,17 @@ export default defineConfig({
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,
+    // Cobertura (F2, DoD-15): `npm run test:cobertura`, que o `verify` roda, exige pelo menos 95% no domínio puro:
+    // `plataforma/dominio`, as regras puras da plataforma e o `dominio/` de cada módulo.
+    coverage: {
+      provider: 'v8',
+      include: [
+        'src/plataforma/{dominio,acesso,assinatura,registros,alertas,eventos}/**/*.ts',
+        'src/modulos/*/dominio/**/*.ts',
+      ],
+      exclude: ['**/*.test.ts', '**/index.ts'],
+      reporter: ['text-summary'],
+      thresholds: { branches: 95, statements: 95, functions: 95, lines: 95 },
+    },
   },
 });

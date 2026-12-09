@@ -1,0 +1,20 @@
+// Texto e busca (F2-T02; diagnóstico §6.2: nenhuma das 11 buscas de hoje ignora acentos).
+
+/** Minúsculas, sem acentos e sem espaços nas pontas: "  Ação " → "acao". */
+export function normalizarParaBusca(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}
+
+/** O texto contém o termo, ignorando maiúsculas e acentos? Termo vazio casa com tudo. */
+export function contemTermo(texto: string, termo: string): boolean {
+  return normalizarParaBusca(texto).includes(normalizarParaBusca(termo));
+}
+
+/** A busca das telas de hoje: ignora maiúsculas, mas não acentos (`toLowerCase().includes(termo.trim())`). */
+export function contemTermoV1(texto: string, termo: string): boolean {
+  return texto.toLowerCase().includes(termo.toLowerCase().trim());
+}

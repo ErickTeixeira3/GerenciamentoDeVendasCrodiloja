@@ -63,6 +63,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0037](#r-0037) | 2026-12-09 | F1-T05 | Hotfix M9: "Limpar filtros" do estado vazio do estoque funciona | Não |
 | [R-0038](#r-0038) | 2026-12-09 | F1-T09 | Cabeçalhos de cache do Hosting: `no-cache` no `index.html` e nas rotas, um ano `immutable` em `/assets/`; conferidos na homologação | Sim (só o hosting do `crodiloja-hml`; produção só lida) |
 | [R-0039](#r-0039) | 2026-12-09 | F1-T11 | Release R1: commit `daf8a3c` no Hosting de produção (versão `d8ec8e23013762f2`), conferida; `main` local e tag `prod-20261209-1`; fim da F1 | **Sim** (hosting) |
+| [R-0040](#r-0040) | 2026-12-09 | F2-T01, F2-T02 | Início da F2: cobertura do domínio no `verify` (95%), dinheiro em centavos e bp, e os utilitários de datas, texto, ordenação e ids | Não |
 
 ## Modelo de entrada
 
@@ -1523,3 +1524,27 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** o cancelamento de venda agora exige conexão (D-20, S-08). Instabilidade ocasional dos E2E nas esperas de 5 s do início (R-0035, R-0037, R-0038), sem falha nas 105 execuções seguidas.
 - **Como reverter:** `firebase hosting:clone crodiloja-599eb@b9c40f53eca8a369 crodiloja-599eb:live` (ou console: Hosting → histórico → Reverter), com nova confirmação do usuário (AGENTS.md §6). Cerca de 1 minuto. No git, `main` volta com `git branch -f main e08771e` e a tag sai com `git tag -d prod-20261209-1` (ambos só locais).
 - **Pendências geradas:** recarregar o app nos tablets (usuário); push da `main` e da tag, se o usuário pedir; restringir a chave da API web; aprovação dos passos de UAT (DoD-01); liberação da F2.
+
+## R-0040
+
+**2026-12-09 · F2-T01, F2-T02 · Início da F2: cobertura do domínio, dinheiro e utilitários comuns**
+
+- **Decisões e IDs:** F2-T01 e F2-T02; D-18 (sem mudar comportamento), D-19 (dinheiro em centavos), D-67 (pt-BR, BRL e fuso da loja), D-68 (chave do resumo no fuso); DoD-15 (cobertura do domínio); plano §4.4 (Value Object) e §5.1; lista "baixa" do §2.2 (moeda: 1,25% de 10,00, parse de "1.234,56" e separador de milhar).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0040)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação. Acesso externo: o registro do npm.
+- **Liberação:** o usuário liberou a F2 em 2026-12-09: "Execute a fase 2. Se precisar demorar mais pra comer menos token, pode fazer".
+- **O que foi feito:**
+  1. Cobertura: `@vitest/coverage-v8` 5.1.2 (a mesma versão do vitest), com o lockfile indo de 965 para 976 pacotes. `vitest.config.ts` ganhou `coverage` (v8), restrita ao domínio puro: `src/plataforma/{dominio,acesso,assinatura,registros,alertas,eventos}` e `src/modulos/*/dominio`, sem os testes e os `index.ts`, com limiar de 95% em branches, linhas, funções e instruções. Script novo `npm run test:cobertura` (`vitest run --coverage`), que substitui o `test` no `verify`: um arquivo de domínio sem teste derruba o commit.
+  2. `src/plataforma/dominio/dinheiro.ts` (F2-T01): tipos `Centavos`, `Bp` e `Ajuste` (marcados, sem mistura com `number` comum); `centavos()` e `bp()` só aceitam inteiros seguros; `arredondarMeioParaCima` (meio para longe do zero, com limpeza do ruído do float em 12 dígitos: 1,005 × 100 → 101); `dividirArredondando` (inteiros exatos com BigInt); `centavosDeReais`, `reaisDeCentavos`, `bpDePercentual`, `percentualDeBp`; `aplicarBp` (`round(base × bp / 10000)`, plano §5.6), `valorDoAjuste`, `somar`, `subtrair`, `multiplicar`, `minimo`, `maximo` e `naoNegativo`; `interpretarValorPtBr` ("R$ 1.234,56", "12,5", "12.50", "1.234" como milhar, negativo; inválido → `null`) e `interpretarPercentualPtBr`; `formatarMoeda` (Intl, com milhar, pela localidade e moeda, padrão pt-BR e BRL) e `formatarPercentual`.
+  3. `src/plataforma/dominio/dinheiroLegado.ts`: os formatos das telas de hoje, para a F2-T10 trocar as cópias sem mudar a tela: `formatarReaisV1` ("R$ 1234,56"), `mascararCentavosV1` (dígitos ÷ 100) e `lerCampoDeReaisV1` (a leitura dos helpers de moeda do `ProdutosManager` e do `RegraPrecoModal`). Sai na F5-T08.
+  4. `src/plataforma/dominio/datas.ts` (F2-T02): `dataDoInstante` (o `getSaleDateObj` de hoje, inclusive `{ seconds: 0 }` → `null`), `dataIsoLocal`, `periodoAteHoje`, `limitesDoDiaLocal`, `subtrairMeses` (como o `setMonth`), `formatarMomentoDaVenda` (o `formatDateTime` da VendasList), `diaNoFuso` e `mesNoFuso` (chaves de `Resumos` e `Uso`). O "agora" sempre entra por parâmetro.
+  5. `texto.ts` (`normalizarParaBusca`, `contemTermo` sem acento e `contemTermoV1`, a busca de hoje), `ordenacao.ts` (um `Intl.Collator('pt-BR', { sensitivity: 'base' })`: `compararTexto`, `compararPorNome`, `ordenarPorNome`) e `ids.ts` (`ehIdDeDocumento`, para a validação do M15 e dos caminhos, e `codigoCurto`).
+  6. Testes: `dinheiro.test.ts` (34, com 3 propriedades do fast-check: a divisão difere da exata em no máximo meio; centavos → reais → centavos é a identidade; no texto da máscara, a leitura antiga e a nova coincidem) e `utilitarios.test.ts` (10).
+- **Decisão de execução (registrada no plano):** o formato com milhar e a busca sem acento ficam prontos no domínio, mas as telas antigas só os recebem na F5, junto com os textos (F4-T07). Trocar na F2-T10 mudaria o que aparece na tela, e a F2 não muda comportamento (D-18). A base da F2-T14 (`criarRegistro` e `ModuloDef`) é antecipada para antes da F2-T03.
+- **Execuções:** `npm run test:cobertura`: 24 arquivos, 291 testes passando (eram 247); cobertura do domínio 100% (126 instruções, 84 branches, 41 funções). `npm run lint:base`: sem mudança (102). `npm run typecheck` e `npm run check:dependencias` (39 módulos) sem erro. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/dominio/{dinheiro,dinheiroLegado,datas,texto,ordenacao,ids}.ts`, `dinheiro.test.ts` e `utilitarios.test.ts`; alterados `package.json`, `package-lock.json`, `vitest.config.ts`, `AGENTS.md` (§5, partes do `verify`), `02-plano.md` (F2-T01 e F2-T02 concluídas; ordem da F2), `MAPA.md` (5 linhas: helpers de moeda do `ProdutosManager` e do `RegraPrecoModal`, `getSaleDateObj`, as datas da VendasList e o `formatDateTime`) e este registro.
+- **Como verificar:** `npm run test:cobertura` (291 testes; 100% no domínio).
+- **Impacto em dados de produção:** nenhum. Nada do app mudou: as telas ainda usam as cópias antigas até a F2-T10.
+- **Riscos e pontos de atenção:** a cobertura passa a valer para todo arquivo novo do domínio; abaixo de 95%, o commit é recusado. O `formatarMoeda` usa espaço não separável depois de "R$", como o Intl.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.

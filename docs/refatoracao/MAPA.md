@@ -177,7 +177,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 34-40 | `getSaleDateObj` (duplicado em VendasList) | `shared/lib/dates.ts` | F2-T02 | planejado |
+| 34-40 | `getSaleDateObj` (duplicado em VendasList) | `src/plataforma/dominio/datas.ts` (`dataDoInstante`) | F2-T02, F2-T10 | em andamento (R-0040: domínio pronto, com o caso `{ seconds: 0 }` → `null` preservado; hoje em PDVView 31-37; a tela troca na F2-T10) |
 | 65-87 | Depósito da origem, depósito padrão e regra ativa (a primeira, **M4**) | `domain/precificacao/resolverRegraAtiva.ts` + `domain/estoque/resolverDepositoDaVenda.ts` | F2-T03, F2-T07 | planejado |
 | 88-100 | 3 refs da máquina de estado do desconto | `features/pdv/hooks/useAjustes.ts` (reducer) | F5-T03, F7-T02 | planejado |
 | 101-112 | ESC do lightbox (listener na `window`) | `shared/ui/Lightbox.tsx` + `useEscapeKey` | F5-T02 | planejado |
@@ -206,14 +206,14 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 19-43 | `formatDateToISO`, `getDefaultDates`, `getSaleDateObj` (duplicado) | `shared/lib/dates.ts` | F2-T02 | planejado |
+| 19-43 | `formatDateToISO`, `getDefaultDates`, `getSaleDateObj` (duplicado) | `src/plataforma/dominio/datas.ts` (`dataIsoLocal`, `periodoAteHoje`, `dataDoInstante`) | F2-T02, F2-T10 | em andamento (R-0040: domínio pronto, com o "agora" por parâmetro; a tela troca na F2-T10) |
 | 61-91 | Listas ordenadas, opções dos filtros e `productsMap` | Seletores da store | F4-T01 | planejado |
 | 92-137 | `filteredSales` (usa a categoria **atual** do produto, **M11**) | `domain/vendas/filtrarVendas.ts` (só snapshot, D-13) | F2-T08, F7-T06 | planejado |
 | 138-154 | `totalRevenue` e `priceRulesByEventId` (a última regra, **M4**) | `domain/vendas/kpis.ts` | F7-T06 | planejado |
 | 155-243 | Diferença de preço pela regra (item e venda) | `domain/vendas/diferencaRegra.ts` (preço de tabela gravado) | F7-T06 | planejado |
 | 244-273 | KPIs: faturamento original, ticket, itens e lucro (3 fórmulas) | `domain/vendas/kpis.ts` + `domain/checkout/lucro.ts` (Q-02) | F7-T06 | planejado |
 | 274-293 | `handleDelete` (sem trava, **M1**) | Caso de uso `cancelarVenda` + `useAsyncAction` | F1-T06, F7-T05 | em andamento (R-0036: `cancelandoId` trava o botão "Cancelar" da venda durante o cancelamento) |
-| 294-309 | `formatDateTime` | `shared/lib/dates.ts` | F2-T02 | planejado |
+| 294-309 | `formatDateTime` | `src/plataforma/dominio/datas.ts` (`formatarMomentoDaVenda`) | F2-T02, F2-T10 | em andamento (R-0040: domínio pronto; hora no idioma do aparelho e data em pt-BR, como hoje; a tela troca na F2-T10) |
 | 310-816 | Render: filtros, KPIs, lista e card | `features/vendas/`: `VendasPage`, `VendasFiltros`, `VendasKpis`, `VendaCard` | F5-T04 | planejado |
 
 ### `src/components/Vendas/EditSaleModal.jsx` (970 linhas)
@@ -235,7 +235,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 48-77 | Helpers de moeda (duplicados em RegraPrecoModal) | `shared/lib/money.ts` + `shared/ui/CurrencyInput.tsx` | F2-T01, F5-T02 | planejado |
+| 48-77 | Helpers de moeda (duplicados em RegraPrecoModal) | `src/plataforma/dominio/dinheiro.ts` e `dinheiroLegado.ts` (`lerCampoDeReaisV1`, `formatarReaisV1`, `mascararCentavosV1`) + `plataforma/ui/CurrencyInput.tsx` | F2-T01, F2-T10, F5-T02 | em andamento (R-0040: domínio pronto; a tela troca na F2-T10) |
 | 78-191 | `groupProducts` (grupos "Sem Categoria" com ids órfãos) | `domain/catalogo/agrupar.ts` | F2-T08, F7-T09 | planejado |
 | 192-277 | 46 `useState` + efeitos (depósito salvo inválido **M15**, edição inline **M16**) | Stores + hooks por aba | F4-T01, F5-T05 | planejado |
 | 278-309 | Depósito padrão, depósito selecionado e valor em estoque | `domain/estoque` + seletores | F2-T07, F4-T01 | planejado |
@@ -290,7 +290,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 23-50 | Helpers de moeda (duplicados) | `shared/lib/money.ts` | F2-T01 | planejado |
+| 23-50 | Helpers de moeda (duplicados) | `src/plataforma/dominio/dinheiro.ts` e `dinheiroLegado.ts` | F2-T01, F2-T10 | em andamento (R-0040: domínio pronto; hoje nas linhas 18-45; a tela troca na F2-T10) |
 | 52-181 | Estado + efeito de inicialização (reinicia a cada snapshot, **M12**) | `features/precos/origens/useRegraForm.ts` (iniciado por id) | F5-T06 | planejado |
 | 182-239 | Origens disponíveis, listas ordenadas, contagens e produtos filtrados | Seletores + `domain/catalogo` | F5-T06 | planejado |
 | 240-329 | `handleSave` (validações REGRA-16 e REGRA-17) | Caso de uso `salvarRegra` + schema Zod | F5-T06, F7-T03 | planejado |
