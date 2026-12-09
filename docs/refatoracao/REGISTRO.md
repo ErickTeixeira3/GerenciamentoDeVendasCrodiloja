@@ -70,6 +70,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0044](#r-0044) | 2026-12-09 | F2-T06 | Motor `checkout@1` no domínio de vendas: carrinho, campo de desconto (M6) num reducer puro, totais, natureza, comissão, taxa, líquido e depósito; edição v1 (A9, M19) | Não |
 | [R-0045](#r-0045) | 2026-12-09 | F2-T07 | Estoque v1 no domínio: consulta com o A2, depósito padrão, valor em estoque e as escritas de hoje como planos (A1, M3), com teste diferencial | Não |
 | [R-0046](#r-0046) | 2026-12-09 | F2-T08 | Catálogo v1 no domínio: agrupamento único, filtros de produtos, estoque e reposição, catálogo do PDV; filtro da lista de vendas (M11) | Não |
+| [R-0047](#r-0047) | 2026-12-09 | F2-T11 | Permissões por ação em `plataforma/acesso`: grupos com escopo, 31 ações da matriz do §5.5, papéis como predefinições de grupos e `pode` | Não |
 
 ## Modelo de entrada
 
@@ -1675,5 +1676,23 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/modulos/catalogo src/modulos/vendas/dominio/filtroDeVendas.test.ts`.
 - **Impacto em dados de produção:** nenhum. As telas ainda usam o código antigo até a F2-T10.
 - **Riscos e pontos de atenção:** nos grupos, o nome ausente de uma categoria ou coleção vira texto vazio (hoje fica `undefined`); na tela, os dois não mostram nada.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0047
+
+**2026-12-09 · F2-T11 · Permissões por ação em `plataforma/acesso`**
+
+- **Decisões e IDs:** F2-T11; D-47 (perguntar "pode fazer esta ação?"), D-57 (papéis), D-71 (grupos de permissão resolvidos no membro), D-46 (o vendedor edita e cancela vendas); E-19 (papel personalizado) e E-24 (segundo fator) preparados; plano §5.5 (matriz de permissões).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0047)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/plataforma/acesso/acesso.ts`: registro `acesso.grupos` com 15 grupos de permissão, cada um com escopo (`empresa`: assinatura, lojas, equipe da empresa, equipe das lojas, catálogo e auditoria da empresa; `loja`: vendedores da loja, custo, configuração da loja, PDV, desconto manual, ver vendas, alterar vendas, estoque e auditoria da loja); registro `acesso.acoes` com as 31 ações da matriz do §5.5 (por exemplo `venda.editar`, `estoque.ajustar`, `custo.ver`), cada uma num grupo e com `exigeSegundoFator` reservado; `PAPEIS_DA_EMPRESA` (titular e gerente; os grupos de loja deles valem em todas as lojas) e `PAPEIS_DA_LOJA` (gerente e vendedor) como predefinições de grupos; `resolverPermissoes(papelEmpresa, lojas)` (o `permissoes` que o membro guarda, sem repetir na loja o que já vem da empresa); `pode(ator, acao, lojaId?)` (o admin da plataforma pode tudo; ação de loja exige a loja; ação ou grupo desconhecido é negado); `exigeSegundoFator`; `conferirAcoes` (contrato das ações que os módulos vão registrar).
+  2. Testes: `acesso.test.ts` (6), com a matriz do §5.5 escrita como dado independente (31 ações × 4 papéis), isolamento entre lojas, admin, papel personalizado e o contrato.
+- **Execuções:** `npx vitest run --coverage`: 368 testes passando (eram 362); cobertura do domínio 100% (570 branches). `npm run typecheck`, `lint:base` e `check:dependencias` sem erro. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/acesso/{acesso,acesso.test}.ts`; alterados `02-plano.md` (F2-T11 concluída) e este registro. O MAPA não muda: é código novo, sem trecho de origem (o app de hoje não tem papéis).
+- **Como verificar:** `npx vitest run src/plataforma/acesso`.
+- **Impacto em dados de produção:** nenhum. Nada usa a tabela ainda; as regras geradas a partir dela entram na F6-T06, com o teste de paridade.
+- **Riscos e pontos de atenção:** os nomes das ações e dos grupos passam a ser contrato com as regras e com o `permissoes` dos membros (F6); renomear depois exige migração.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
