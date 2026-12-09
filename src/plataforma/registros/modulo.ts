@@ -1,7 +1,8 @@
 // Definição de módulo (F2-T14; D-62, D-72, D-73; plano §4.8). O `app/modulos.ts` lista os módulos e a raiz de
 // composição monta os registros a partir deles. A parte de dados (coleções, schemas, ações, recursos, regras e
 // migrações) e a de interface (rotas, menu, slots e textos) ficam em arquivos separados (`modulo.dados.ts` e
-// `modulo.ui.ts`, D-72); aqui está só o contrato comum que as duas compartilham, conferido na montagem.
+// `modulo.ui.ts`, D-72); aqui está o contrato comum que as duas compartilham, conferido na montagem.
+import type { DeclaracaoDeColecao } from './colecoes';
 
 export interface ModuloDef {
   /** Igual ao nome da pasta em `src/modulos/`. */
@@ -10,6 +11,14 @@ export interface ModuloDef {
   readonly dependeDe: readonly string[];
   /** Recurso do plano que liga o módulo; ausente = sempre ligado (D-59). */
   readonly requerRecurso?: string;
+}
+
+/**
+ * Parte de dados do módulo (`modulo.dados.ts`, D-72): sem React, carregável pelos scripts. Começa com as coleções
+ * (F3-T08); ações, recursos, trecho das regras e migrações entram nas tarefas que os usam (F4-T08, F6).
+ */
+export interface ModuloDadosDef extends ModuloDef {
+  readonly colecoes: readonly DeclaracaoDeColecao[];
 }
 
 /**

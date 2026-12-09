@@ -82,6 +82,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0056](#r-0056) | 2026-12-09 | F2-T10e | Produtos e depósitos usam o domínio: estoque (com o A2), agrupamento, filtros, valor em estoque e resumo do depósito; F2-T10 concluída | Não |
 | [R-0057](#r-0057) | 2026-12-09 | F2-T10 | Fim da F2: estado atual e próximos passos no AGENTS.md §8 | Não |
 | [R-0058](#r-0058) | 2026-12-09 | F3-T01 | Liberação da F3 e D-79 (limite do bundle); cliente do Firebase com cache persistente, Auth enxuto, App Check preparado e erros traduzidos | Não |
+| [R-0059](#r-0059) | 2026-12-09 | F3-T08 | Declaração de coleções por módulo, construtor de caminhos (layouts `raiz` e `empresas`) e `check:caminhos` completo | Não |
 
 ## Modelo de entrada
 
@@ -1934,3 +1935,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** até a F4-T06, a troca de conta no mesmo aparelho não apaga o cache local. Hoje as 3 contas da equipe veem tudo (regras de contenção), então nada vaza; a F4-T06 apaga o cache antes de carregar dados de outra conta, só sem envios pendentes (RSK-20).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0059
+
+**2026-12-09 · F3-T08 · Declaração de coleções e construtor de caminhos por empresa e loja**
+
+- **Decisões e IDs:** F3-T08; D-25, D-26, D-56 (empresa acima das lojas), D-62, D-72 (só a infra importa os caminhos), D-73; plano §4.3 (`check:caminhos`) e §4.7; AGENTS.md §2.13.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0059)` na mensagem.
+- **Ambiente:** local. Nenhum acesso ao emulador, à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/registros/colecoes.ts` (novo): `declararColecao(escopo, nome, { dono, documento?, nomeNaRaiz? })`, com escopo `global`, `empresa` ou `loja`; `chaveDaColecao` (`escopo/Nome` ou `escopo/Nome/documento`); `conferirColecoes` (nome em PascalCase, dono, documento vazio, repetição) e `criarRegistroDeColecoes` (registro `plataforma.colecoes`, congelado). `ModuloDadosDef` (`registros/modulo.ts`) passou a ter `colecoes`.
+  2. Os 7 `modulo.dados.ts` declaram as coleções de hoje: catalogo (`empresa/Categorias`, `Colecoes` e `Produtos`), estoque (`empresa/Depositos`), origens, novo (`loja/Origens`, com `nomeNaRaiz: 'Eventos'`), precificacao (`loja/RegrasPreco`), promocoes (`empresa/Promocoes`), pagamentos (`loja/Configuracoes`, documento `formasPagamento`) e vendas (`loja/Vendas`). `src/app/modulos.ts` (novo) junta os módulos de dados e as coleções (`MODULOS_DE_DADOS`, `COLECOES_DECLARADAS`).
+  3. `src/plataforma/tenancy/caminhos.ts` (novo): `criarCaminhos(layout, contexto, colecoes)` devolve `colecao(chave)`, `documento(chave, id?)` e `grupoDeColecoes(chave)`. Layout `raiz`: os nomes de hoje (`nomeNaRaiz ?? nome`), e recusa um contexto diferente do da raiz (`crodiloja/principal`). Layout `empresas`: `Empresas/{empresaId}/Nome` e `Empresas/{empresaId}/Lojas/{lojaId}/Nome`. Chave não declarada, id inválido (`ehIdDeDocumento`), `documento` sem id numa coleção comum e `grupoDeColecoes` fora de `empresa/Membros` lançam erro. Só monta texto, sem Firebase.
+  4. `check:caminhos` completo (`scripts/qualidade/caminhos.mjs`, regras puras em `caminhosRegras.mjs`, testadas em `caminhos.test.ts`): (a) SDK do Firestore fora de `plataforma/infra`, linha de base `excecoes-caminhos.json` (48, sem mudança); (b) `collectionGroup` fora de `grupoDeColecoes`, sem tolerância; (c) nome de coleção (texto PascalCase igual a um nome declarado, ou `Empresas`/`Lojas`) fora das declarações e de `plataforma/tenancy`, linha de base nova `excecoes-colecoes.json` (46, todos no `firestoreService.js`). Imports relativos e de pacote não contam.
+  5. O grafo de módulos saiu do `.dependency-cruiser.cjs` para `scripts/qualidade/grafo.cjs`; `tests/unidade/modulos.test.ts` (novo) confere que o `dependeDe` de cada módulo de dados é igual ao grafo, que cada coleção tem um dono registrado e que o layout `raiz` dá exatamente os caminhos de hoje.
+- **Mudança visível:** nenhuma. Nenhum código do app usa os caminhos ainda; os repositórios passam a usá-los na F3-T03.
+- **Execuções:** testes dos arquivos novos (28 nos de caminhos e módulos, 7 nas regras do `check:caminhos`); a primeira rodada do `check:dependencias` acusou o teste da plataforma importando `app/` e um `createRequire` em `src/` lendo `scripts/` (refeitos: declarações locais no teste da plataforma e o teste de módulos em `tests/unidade`); a primeira versão do `check:caminhos` contava imports como `./components/Vendas/…` (passou a ignorar especificadores com `.` ou `@`); o `lint:base` acusou 2 avisos novos nos testes (`toThrow` sem mensagem e `expect` com 2 argumentos), corrigidos. **`npm run verify`: ok** — 469 testes, 100% de branches no domínio, lint 91, `check:dependencias` 111 módulos e 0 violações, `check:caminhos` 48 / grupos ok / 46, `check:tamanho` 13099, bundle 314,83 kB de 316 kB.
+- **Arquivos:** novos `src/plataforma/registros/{colecoes,colecoes.test}.ts`, `src/plataforma/tenancy/{caminhos,caminhos.test}.ts`, `src/modulos/{catalogo,estoque,pagamentos,precificacao,promocoes,vendas}/modulo.dados.ts`, `src/modulos/origens/modulo.dados.ts`, `src/app/modulos.ts`, `tests/unidade/modulos.test.ts`, `scripts/qualidade/{caminhosRegras.mjs,caminhos.test.ts,grafo.cjs,excecoes-colecoes.json}`; alterados `src/plataforma/registros/modulo.ts`, `scripts/qualidade/caminhos.mjs`, `.dependency-cruiser.cjs`, `02-plano.md` (F3-T08 concluída), `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/tenancy src/plataforma/registros tests/unidade/modulos.test.ts scripts/qualidade`; `npm run check:caminhos`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** a regra (c) só reconhece nomes declarados; uma coleção nova escrita à mão com nome não declarado só é pega pela (a), porque a chamada ao SDK fora da infra já conta. A linha de base 46 vai a zero quando a fachada sair (F5-T08).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** `criarRepositorios({ empresaId, lojaId })` na F3-T03; aceite de integração no layout `raiz` na F3-T06.

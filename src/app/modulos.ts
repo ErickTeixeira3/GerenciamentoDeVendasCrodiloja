@@ -1,0 +1,24 @@
+// Módulos ativos (F3-T08; D-62, D-72; plano §4.2 e §4.8). Por ora, só a parte de dados: as coleções que cada
+// módulo declara. A F4-T08 acrescenta a parte de interface (rotas, menus e slots) de cada um.
+import { DADOS_DO_CATALOGO } from '@modulos/catalogo/modulo.dados';
+import { DADOS_DO_ESTOQUE } from '@modulos/estoque/modulo.dados';
+import { DADOS_DAS_ORIGENS } from '@modulos/origens/modulo.dados';
+import { DADOS_DE_PAGAMENTOS } from '@modulos/pagamentos/modulo.dados';
+import { DADOS_DA_PRECIFICACAO } from '@modulos/precificacao/modulo.dados';
+import { DADOS_DAS_PROMOCOES } from '@modulos/promocoes/modulo.dados';
+import { DADOS_DE_VENDAS } from '@modulos/vendas/modulo.dados';
+import type { DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
+import type { ModuloDadosDef } from '@plataforma/registros/modulo';
+
+export const MODULOS_DE_DADOS: readonly ModuloDadosDef[] = [
+  DADOS_DO_CATALOGO,
+  DADOS_DE_PAGAMENTOS,
+  DADOS_DO_ESTOQUE,
+  DADOS_DAS_ORIGENS,
+  DADOS_DAS_PROMOCOES,
+  DADOS_DA_PRECIFICACAO,
+  DADOS_DE_VENDAS,
+];
+
+/** Todas as coleções declaradas pelos módulos ativos (a plataforma declara as dela na F6-T01). */
+export const COLECOES_DECLARADAS: readonly DeclaracaoDeColecao[] = MODULOS_DE_DADOS.flatMap((m) => m.colecoes);

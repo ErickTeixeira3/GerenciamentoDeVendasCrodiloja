@@ -8,20 +8,7 @@
 // Os testes (*.test.*) ficam fora das regras de camada: testam a camada e podem montar adaptadores.
 // As regras são conferidas com um projeto de exemplo em tests/unidade/dependencias.test.ts.
 
-/** De quais módulos cada módulo pode depender (plano §4.3). Um módulo fora da lista é futuro e pode depender dos que existem. */
-const GRAFO = {
-  catalogo: [],
-  pagamentos: [],
-  equipe: [],
-  empresa: [],
-  estoque: ['catalogo'],
-  origens: ['estoque'],
-  promocoes: ['catalogo', 'origens'],
-  precificacao: ['catalogo', 'origens'],
-  vendas: ['catalogo', 'estoque', 'precificacao', 'promocoes', 'pagamentos', 'origens'],
-  relatorios: ['vendas', 'catalogo', 'estoque', 'origens'],
-  admin: ['empresa', 'equipe'],
-};
+const { GRAFO } = require('./scripts/qualidade/grafo.cjs');
 
 const TESTE = '\\.test\\.[jt]sx?$';
 const REACT = '(^|/)node_modules/(react|react-dom)/';

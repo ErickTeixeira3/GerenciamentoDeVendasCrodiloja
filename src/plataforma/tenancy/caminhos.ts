@@ -1,0 +1,86 @@
+// O ÚNICO construtor de caminhos do Firestore (F3-T08; D-25, D-56, D-72; plano §4.3 e §4.7). Monta texto, sem
+// Firebase, e só a infra o importa. Telas e casos de uso nunca recebem um caminho: os repositórios são criados com
+// um `Caminhos` da empresa e da loja da sessão.
+//
+// Dois layouts:
+// - `raiz`: o de hoje (v1), com as coleções na raiz do banco. Só atende o contexto da raiz (Crodiloja, loja
+//   principal), recebido como dado: outro contexto é recusado, para nada de outra empresa cair na raiz;
+// - `empresas`: o v2, `Empresas/{empresaId}/…` e `Empresas/{empresaId}/Lojas/{lojaId}/…`. Entra na F6-T02.
+import { ehIdDeDocumento } from '../dominio/ids';
+import type { DeclaracaoDeColecao } from '../registros/colecoes';
+import type { Registro } from '../registros/registro';
+
+export interface ContextoDeTenancy {
+  readonly empresaId: string;
+  readonly lojaId: string;
+}
+
+export type LayoutDeCaminhos =
+  { readonly tipo: 'raiz'; readonly contextoDaRaiz: ContextoDeTenancy } | { readonly tipo: 'empresas' };
+
+export interface Caminhos {
+  readonly layout: LayoutDeCaminhos['tipo'];
+  readonly contexto: ContextoDeTenancy;
+  /** Caminho da coleção declarada com esta chave (`escopo/Nome`). */
+  colecao(chave: string): string;
+  /** Caminho de um documento. Na declaração por documento (`escopo/Configuracoes/<id>`), sem `id`. */
+  documento(chave: string, id?: string): string;
+  /** Nome para `collectionGroup`. Só `empresa/Membros` (plano §4.3): a única consulta entre empresas. */
+  grupoDeColecoes(chave: string): string;
+}
+
+const GRUPOS_PERMITIDOS = new Set(['empresa/Membros']);
+
+function exigirId(id: string, oQue: string): string {
+  if (!ehIdDeDocumento(id)) throw new Error(`Caminhos: ${oQue} inválido: ${JSON.stringify(id)}`);
+  return id;
+}
+
+export function criarCaminhos(
+  layout: LayoutDeCaminhos,
+  contexto: ContextoDeTenancy,
+  colecoes: Registro<DeclaracaoDeColecao>,
+): Caminhos {
+  const empresaId = exigirId(contexto.empresaId, 'empresaId');
+  const lojaId = exigirId(contexto.lojaId, 'lojaId');
+  if (
+    layout.tipo === 'raiz' &&
+    (layout.contextoDaRaiz.empresaId !== empresaId || layout.contextoDaRaiz.lojaId !== lojaId)
+  ) {
+    throw new Error(
+      `Caminhos: o layout raiz só atende ${layout.contextoDaRaiz.empresaId}/${layout.contextoDaRaiz.lojaId}, ` +
+        `não ${empresaId}/${lojaId}`,
+    );
+  }
+
+  const baseDoEscopo = (d: DeclaracaoDeColecao): string => {
+    if (d.escopo === 'global') return d.nome;
+    if (layout.tipo === 'raiz') return d.nomeNaRaiz ?? d.nome;
+    const daEmpresa = `Empresas/${empresaId}`;
+    return d.escopo === 'empresa' ? `${daEmpresa}/${d.nome}` : `${daEmpresa}/Lojas/${lojaId}/${d.nome}`;
+  };
+
+  return {
+    layout: layout.tipo,
+    contexto: { empresaId, lojaId },
+    colecao(chave) {
+      const d = colecoes.exigir(chave);
+      if (d.documento) throw new Error(`Caminhos: ${chave} é declarada por documento; use documento("${chave}")`);
+      return baseDoEscopo(d);
+    },
+    documento(chave, id) {
+      const d = colecoes.exigir(chave);
+      if (d.documento) {
+        if (id !== undefined) throw new Error(`Caminhos: ${chave} já é um documento; não recebe id`);
+        return `${baseDoEscopo(d)}/${d.documento}`;
+      }
+      if (id === undefined) throw new Error(`Caminhos: ${chave} exige o id do documento`);
+      return `${baseDoEscopo(d)}/${exigirId(id, `id em ${chave}`)}`;
+    },
+    grupoDeColecoes(chave) {
+      if (!GRUPOS_PERMITIDOS.has(chave))
+        throw new Error(`Caminhos: collectionGroup só em empresa/Membros, não ${chave}`);
+      return colecoes.exigir(chave).nome;
+    },
+  };
+}

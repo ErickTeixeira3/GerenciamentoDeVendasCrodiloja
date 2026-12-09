@@ -1571,6 +1571,12 @@ Status das tarefas da F2 sem linha de status: planejada.
   - Repositórios criados por contexto (`criarRepositorios({ empresaId, lojaId })`).
   - Completa o `check:caminhos` do `verify` (§4.3): caminho montado fora de `caminhos.ts`, nome de coleção fora da declaração do módulo e `collectionGroup` fora de `Membros`. A versão de base entrou na F0-T09 (R-0018).
   - Aceite: os testes de integração passam no layout `raiz`, no emulador, e o layout `empresas` tem testes de unidade dos caminhos.
+  - Status: concluída (R-0059).
+    - `plataforma/registros/colecoes.ts`: `declararColecao(escopo, nome, { dono, documento?, nomeNaRaiz? })` e o registro `plataforma.colecoes`, que confere nome em PascalCase, dono e repetição. Cada módulo declara as suas no `modulo.dados.ts` (`ModuloDadosDef.colecoes`); o módulo `origens` ganhou o dele (`Origens`, que na raiz se chama `Eventos`). `app/modulos.ts` junta tudo em `COLECOES_DECLARADAS`.
+    - `plataforma/tenancy/caminhos.ts`: `criarCaminhos(layout, contexto, colecoes)` com `colecao`, `documento` e `grupoDeColecoes` (só `empresa/Membros`). O layout `raiz` dá os nomes de hoje e recusa outro contexto que não o da Crodiloja; o layout `empresas` dá `Empresas/{e}/…` e `Empresas/{e}/Lojas/{l}/…`. Os ids passam por `ehIdDeDocumento`.
+    - `check:caminhos` completo: SDK fora de `plataforma/infra` (linha de base de 48), `collectionGroup` fora de `grupoDeColecoes` (sem tolerância) e nome de coleção fora das declarações (linha de base nova, 46, toda no `firestoreService.js`).
+    - O grafo de módulos saiu do `.dependency-cruiser.cjs` para `scripts/qualidade/grafo.cjs`, e um teste confere que o `dependeDe` dos módulos é igual a ele.
+    - Ficam para depois: `criarRepositorios({ empresaId, lojaId })` na F3-T03, que é quando há repositórios; o aceite de integração no layout `raiz` na F3-T06.
 - **F3-T09 · Portas e raiz de composição** (D-62).
   - Cria a porta `UnidadeDeTrabalho` em `plataforma/aplicacao`, com os adaptadores Firestore e memória (D-72).
   - Os casos de uso recebem repositórios e provedores por portas. `app/composicao.ts` liga o Firestore no app e implementações em memória nos testes.
