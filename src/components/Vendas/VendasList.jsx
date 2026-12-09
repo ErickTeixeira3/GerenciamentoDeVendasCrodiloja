@@ -15,30 +15,13 @@ import { confirmDialog } from '../Common/ConfirmModal';
 import EditSaleModal from './EditSaleModal';
 import MultiSelectDropdown from '../Common/MultiSelectDropdown';
 
-// Helper para formatar data em YYYY-MM-DD
-const formatDateToISO = (date) => {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-};
+import { dataDoInstante, formatarMomentoDaVenda, periodoAteHoje } from '@plataforma/dominio/datas';
+import { filtrarVendasV1 } from '@modulos/vendas/publico/dominio';
 
+// Período padrão do filtro: os últimos 90 dias (VENHIS-02)
 const getDefaultDates = () => {
-  const today = new Date();
-  const past90 = new Date();
-  past90.setDate(past90.getDate() - 90);
-  return {
-    start: formatDateToISO(past90),
-    end: formatDateToISO(today)
-  };
-};
-
-const getSaleDateObj = (timestamp) => {
-  if (!timestamp) return null;
-  if (timestamp.toDate) return timestamp.toDate();
-  if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
-  const d = new Date(timestamp);
-  return isNaN(d.getTime()) ? null : d;
+  const { inicio, fim } = periodoAteHoje(new Date(), 90);
+  return { start: inicio, end: fim };
 };
 
 export default function VendasList({ 
@@ -89,49 +72,19 @@ export default function VendasList({
   }, [products]);
 
   // Filtragem por origem, intervalo de datas, categorias e coleções selecionadas
+  // (domínio, F2-T08: a categoria e a coleção atuais do produto valem antes das gravadas na venda, M11)
   const filteredSales = useMemo(() => {
-    return sales.filter((s) => {
-      // 1. Filtro por Origem
-      const matchEvent = filterEventId === 'ALL' || s.origemId === filterEventId || s.eventoId === filterEventId;
-      if (!matchEvent) return false;
-
-      // 2. Filtro por Data
-      if (startDate || endDate) {
-        const saleDate = getSaleDateObj(s.criadoEm);
-        if (saleDate) {
-          if (startDate) {
-            const start = new Date(`${startDate}T00:00:00`);
-            if (saleDate < start) return false;
-          }
-          if (endDate) {
-            const end = new Date(`${endDate}T23:59:59.999`);
-            if (saleDate > end) return false;
-          }
-        }
-      }
-
-      // 3. Filtro por Categorias selecionadas (múltipla seleção)
-      if (selectedCategoryFilters.length > 0) {
-        const hasMatchingCategory = (s.itens || []).some(item => {
-          const prod = productsMap.get(item.produtoId);
-          const catId = prod?.categoriaId || item.categoriaId || '';
-          return selectedCategoryFilters.some(cf => cf === '__sem_categoria__' ? !catId : catId === cf);
-        });
-        if (!hasMatchingCategory) return false;
-      }
-
-      // 4. Filtro por Coleções selecionadas (múltipla seleção)
-      if (selectedCollectionFilters.length > 0) {
-        const hasMatchingCollection = (s.itens || []).some(item => {
-          const prod = productsMap.get(item.produtoId);
-          const colId = prod?.colecaoId || item.colecaoId || '';
-          return selectedCollectionFilters.some(cf => cf === '__sem_colecao__' ? !colId : colId === cf);
-        });
-        if (!hasMatchingCollection) return false;
-      }
-
-      return true;
-    });
+    return filtrarVendasV1(
+      sales,
+      {
+        origemId: filterEventId,
+        inicio: startDate,
+        fim: endDate,
+        categorias: selectedCategoryFilters,
+        colecoes: selectedCollectionFilters
+      },
+      productsMap
+    );
   }, [sales, filterEventId, startDate, endDate, selectedCategoryFilters, selectedCollectionFilters, productsMap]);
 
   // Totais do Período e Filtros Selecionados
@@ -293,21 +246,7 @@ export default function VendasList({
     }
   };
 
-  const formatDateTime = (timestamp) => {
-    if (!timestamp) return "Hoje";
-    const dateObj = getSaleDateObj(timestamp);
-    if (!dateObj) return "Hoje";
-
-    const today = new Date();
-    const isToday = dateObj.toDateString() === today.toDateString();
-    const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-    if (isToday) {
-      return `Hoje, ${timeStr}`;
-    }
-    const dateStr = dateObj.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    return `${dateStr} às ${timeStr}`;
-  };
+  const formatDateTime = (timestamp) => formatarMomentoDaVenda(dataDoInstante(timestamp), new Date());
 
   return (
     <div style={{

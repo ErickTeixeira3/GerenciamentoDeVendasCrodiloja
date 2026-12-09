@@ -206,14 +206,14 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 19-43 | `formatDateToISO`, `getDefaultDates`, `getSaleDateObj` (duplicado) | `src/plataforma/dominio/datas.ts` (`dataIsoLocal`, `periodoAteHoje`, `dataDoInstante`) | F2-T02, F2-T10 | em andamento (R-0040: domínio pronto, com o "agora" por parâmetro; a tela troca na F2-T10) |
+| 19-43 | `formatDateToISO`, `getDefaultDates`, `getSaleDateObj` (duplicado) | `src/plataforma/dominio/datas.ts` (`dataIsoLocal`, `periodoAteHoje`, `dataDoInstante`) | F2-T02, F2-T10 | em andamento (R-0040: domínio pronto, com o "agora" por parâmetro; a tela troca na F2-T10); R-0053: a lista de vendas usa o domínio (F2-T10b) |
 | 61-91 | Listas ordenadas, opções dos filtros e `productsMap` | Seletores da store | F4-T01 | planejado |
-| 92-137 | `filteredSales` (usa a categoria **atual** do produto, **M11**) | `src/modulos/vendas/dominio/filtroDeVendasV1.ts` (`filtrarVendasV1`, com o M11; só snapshot na F7-T06, D-13) | F2-T08, F2-T10, F7-T06 | em andamento (R-0046: o filtro de hoje no domínio; hoje nas linhas 92-135) |
+| 92-137 | `filteredSales` (usa a categoria **atual** do produto, **M11**) | `src/modulos/vendas/dominio/filtroDeVendasV1.ts` (`filtrarVendasV1`, com o M11; só snapshot na F7-T06, D-13) | F2-T08, F2-T10, F7-T06 | em andamento (R-0046: o filtro de hoje no domínio; hoje nas linhas 92-135); R-0053: a lista de vendas usa o domínio (F2-T10b) |
 | 138-154 | `totalRevenue` e `priceRulesByEventId` (a última regra, **M4**) | `domain/vendas/kpis.ts`; a regra pela última em `src/modulos/precificacao/dominio/regra.ts` (`resolverRegraAtivaPelaUltima`, M4) | F2-T03, F7-T06 | em andamento (R-0041: a escolha da regra pela última está no domínio, até a M009) |
 | 155-243 | Diferença de preço pela regra (item e venda) | `domain/vendas/diferencaRegra.ts` (preço de tabela gravado) | F7-T06 | planejado |
 | 244-273 | KPIs: faturamento original, ticket, itens e lucro (3 fórmulas) | `domain/vendas/kpis.ts` + `domain/checkout/lucro.ts` (Q-02) | F7-T06 | planejado |
 | 274-293 | `handleDelete` (sem trava, **M1**) | Caso de uso `cancelarVenda` + `useAsyncAction` | F1-T06, F7-T05 | em andamento (R-0036: `cancelandoId` trava o botão "Cancelar" da venda durante o cancelamento) |
-| 294-309 | `formatDateTime` | `src/plataforma/dominio/datas.ts` (`formatarMomentoDaVenda`) | F2-T02, F2-T10 | em andamento (R-0040: domínio pronto; hora no idioma do aparelho e data em pt-BR, como hoje; a tela troca na F2-T10) |
+| 294-309 | `formatDateTime` | `src/plataforma/dominio/datas.ts` (`formatarMomentoDaVenda`) | F2-T02, F2-T10 | em andamento (R-0040: domínio pronto; hora no idioma do aparelho e data em pt-BR, como hoje; a tela troca na F2-T10); R-0053: a lista de vendas usa o domínio (F2-T10b) |
 | 310-816 | Render: filtros, KPIs, lista e card | `features/vendas/`: `VendasPage`, `VendasFiltros`, `VendasKpis`, `VendaCard` | F5-T04 | planejado |
 
 ### `src/components/Vendas/EditSaleModal.jsx` (970 linhas)

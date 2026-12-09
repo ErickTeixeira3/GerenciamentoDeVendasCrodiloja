@@ -76,6 +76,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0050](#r-0050) | 2026-12-09 | F2-T14 | Registros de extensão restantes: `ModuloDef`, slots, inicializadores, alertas, tipos de movimento, status, canais e motores, com teste de contrato | Não |
 | [R-0051](#r-0051) | 2026-12-09 | F2-T09 | Golden master local do `checkout@1` (118 vendas, 0 diferenças) e diferencial contra a cópia literal do PDV | Não |
 | [R-0052](#r-0052) | 2026-12-09 | F2-T10a | O PDV calcula pelo domínio (`checkout@1`, carrinho, campo de desconto, catálogo e formas) e grava a venda pelo adaptador v1 | Não |
+| [R-0053](#r-0053) | 2026-12-09 | F2-T10b | A lista de vendas usa o domínio: período padrão, filtro (com o M11) e data da venda | Não |
 
 ## Modelo de entrada
 
@@ -1814,5 +1815,21 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:e2e -- tests/e2e/pdv.spec.ts`; `npx vitest run tests/unidade/diferencial/checkout.test.ts src/modulos/vendas`; no emulador, uma venda com promoção, desconto da forma e regra grava os mesmos campos de antes.
 - **Impacto em dados de produção:** nenhum até a próxima publicação. Depois dela, as vendas novas seguem o formato de hoje, com as diferenças acima.
 - **Riscos e pontos de atenção:** o bundle está a 3,4 kB do limite; as próximas subtarefas da F2-T10 removem cópias e devem compensar, mas o limite pode precisar de revisão (sugestão, fora do escopo).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0053
+
+**2026-12-09 · F2-T10b · A lista de vendas usa o domínio**
+
+- **Decisões e IDs:** F2-T10 (subtarefa b, VendasList); D-18; M11 preservado; VENHIS-02, VENHIS-03 a VENHIS-06 (filtros) e VENHIS-09 (data), cobertos pelo E2E de caracterização, sem mudança na tela.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0053)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:** em `src/components/Vendas/VendasList.jsx`, `formatDateToISO` e o cálculo dos 90 dias viraram `periodoAteHoje`, o `getSaleDateObj` local saiu, o `filteredSales` passou a ser `filtrarVendasV1` (origem, período inclusivo no fuso do aparelho, categorias e coleções com a classificação atual do produto antes da gravada, M11) e o `formatDateTime` passou a ser `formatarMomentoDaVenda(dataDoInstante(...), new Date())`. 816 → 755 linhas. A regra pela última (M4), os KPIs e a diferença de preço ficam para a F7-T06, como no MAPA.
+- **Execuções:** `npm run build` sem erro; `check:bundle` 296,68 kB (limite 300 kB); `npm run test:e2e -- tests/e2e/vendas.spec.ts`: 6 passando; `lint:base` sem subir; `check:tamanho` abaixo da linha de base, atualizada; `npm run verify` no pre-commit.
+- **Arquivos:** `src/components/Vendas/VendasList.jsx`, `scripts/qualidade/excecoes-tamanho.json`, `02-plano.md` (F2-T10b), `MAPA.md` (3 linhas da VendasList) e este registro.
+- **Como verificar:** `npm run test:e2e -- tests/e2e/vendas.spec.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** nenhum novo; o filtro e as datas do domínio já tinham testes de unidade (R-0040, R-0046).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
