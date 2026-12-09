@@ -7,67 +7,26 @@ import {
 } from 'lucide-react';
 import { savePaymentDiscounts } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
+import { FORMAS_V1, normalizarFormasV1 } from '@modulos/pagamentos/publico/dominio';
 
-const DEFAULT_METHODS = [
-  { id: 'pix', label: 'Pix', icon: QrCode, color: '#0ea5e9' },
-  { id: 'dinheiro', label: 'Dinheiro', icon: Banknote, color: '#f59e0b' },
-  { id: 'debito', label: 'Cartão de Débito', icon: CreditCard, color: '#3b82f6' },
-  { id: 'credito', label: 'Cartão de Crédito', icon: CreditCard, color: '#8b5cf6' }
-];
+// As formas vêm do registro `pagamentos.formas`; os ícones ficam na tela
+const ICONES_DAS_FORMAS = { pix: QrCode, dinheiro: Banknote, debito: CreditCard, credito: CreditCard };
+const DEFAULT_METHODS = FORMAS_V1.entradas().map(([id, forma]) => ({
+  id,
+  label: forma.rotuloCompleto,
+  icon: ICONES_DAS_FORMAS[id] || CreditCard,
+  color: forma.cor
+}));
 
 export default function FormasPagamentoConfig({ paymentDiscounts = {} }) {
-  const [config, setConfig] = useState({
-    pix: {
-      taxa: { ativo: false, tipo: 'pct', valor: 0 },
-      desconto: { ativo: false, tipo: 'pct', valor: 0 }
-    },
-    dinheiro: {
-      taxa: { ativo: false, tipo: 'pct', valor: 0 },
-      desconto: { ativo: false, tipo: 'pct', valor: 0 }
-    },
-    debito: {
-      taxa: { ativo: false, tipo: 'pct', valor: 0 },
-      desconto: { ativo: false, tipo: 'pct', valor: 0 }
-    },
-    credito: {
-      taxa: { ativo: false, tipo: 'pct', valor: 0 },
-      desconto: { ativo: false, tipo: 'pct', valor: 0 }
-    }
-  });
+  const [config, setConfig] = useState(() => normalizarFormasV1({}));
 
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (paymentDiscounts && Object.keys(paymentDiscounts).length > 0) {
-      const nextConfig = {};
-      DEFAULT_METHODS.forEach(m => {
-        const d = paymentDiscounts[m.id];
-        if (!d) {
-          nextConfig[m.id] = {
-            taxa: { ativo: false, tipo: 'pct', valor: 0 },
-            desconto: { ativo: false, tipo: 'pct', valor: 0 }
-          };
-          return;
-        }
-
-        // Suporta tanto o novo schema { taxa, desconto } quanto o formato antigo direto
-        const taxa = d.taxa || { ativo: false, tipo: 'pct', valor: 0 };
-        let desconto = d.desconto;
-        if (!desconto) {
-          if (d.valor !== undefined) {
-            desconto = {
-              ativo: d.ativo || false,
-              tipo: d.tipo || 'pct',
-              valor: d.valor || 0
-            };
-          } else {
-            desconto = { ativo: false, tipo: 'pct', valor: 0 };
-          }
-        }
-
-        nextConfig[m.id] = { taxa, desconto };
-      });
-      setConfig(nextConfig);
+      // Formato novo { taxa, desconto } ou antigo (desconto direto na forma), normalizado no domínio
+      setConfig(normalizarFormasV1(paymentDiscounts));
     }
   }, [paymentDiscounts]);
 

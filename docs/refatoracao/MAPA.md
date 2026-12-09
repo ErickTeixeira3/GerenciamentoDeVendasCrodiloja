@@ -283,14 +283,14 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 299-305 | Auto-seed em `useEffect` (**A7**) | **Descartado** | F1-T02 | removido (R-0031) |
 | 306-486 | Cabeçalho e abas | `features/precos/PrecosPage.tsx` (sub-rotas) | F4-T02, F5-T06 | planejado |
 | 487-923 | Aba de origens: KPIs e cards | `RegrasOrigemTab.tsx` + `RegraCard.tsx` | F5-T06 | planejado |
-| 924-1266 | Aba de promoções: KPIs e cards (texto em 1212-1225 desalinhado do motor) | `PromocoesTab.tsx` + `PromocaoCard.tsx`; texto via `src/modulos/promocoes/dominio/descricao.ts` (`descreverPromocao`) | F2-T04, F2-T10, F5-T06 | em andamento (R-0042: o texto vem da estratégia; hoje nas linhas 1075-1088; a tela troca na F2-T10) |
+| 924-1266 | Aba de promoções: KPIs e cards (texto em 1212-1225 desalinhado do motor) | `PromocoesTab.tsx` + `PromocaoCard.tsx`; texto via `src/modulos/promocoes/dominio/descricao.ts` (`descreverPromocao`) | F2-T04, F2-T10, F5-T06 | em andamento (R-0042: o texto vem da estratégia; hoje nas linhas 1075-1088; a tela troca na F2-T10); R-0055: alvo, condição e desconto do card por `descreverPromocao` (F2-T10d) |
 | 1267-1301 | Aba de pagamentos e montagem dos modais | `features/precos/pagamentos/PagamentosTab.tsx` | F5-T06 | planejado |
 
 ### `src/components/RegrasPreco/RegraPrecoModal.jsx` (1273 linhas)
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 23-50 | Helpers de moeda (duplicados) | `src/plataforma/dominio/dinheiro.ts` e `dinheiroLegado.ts` | F2-T01, F2-T10 | em andamento (R-0040: domínio pronto; hoje nas linhas 18-45; a tela troca na F2-T10) |
+| 23-50 | Helpers de moeda (duplicados) | `src/plataforma/dominio/dinheiro.ts` e `dinheiroLegado.ts` | F2-T01, F2-T10 | em andamento (R-0040: domínio pronto; hoje nas linhas 18-45; a tela troca na F2-T10); R-0055: os helpers usam `lerCampoDeReaisV1`, `formatarReaisV1` e `mascararCentavosV1` (F2-T10d) |
 | 52-181 | Estado + efeito de inicialização (reinicia a cada snapshot, **M12**) | `features/precos/origens/useRegraForm.ts` (iniciado por id) | F5-T06 | planejado |
 | 182-239 | Origens disponíveis, listas ordenadas, contagens e produtos filtrados | Seletores + `domain/catalogo` | F5-T06 | planejado |
 | 240-329 | `handleSave` (validações REGRA-16 e REGRA-17) | Caso de uso `salvarRegra` + schema Zod | F5-T06, F7-T03 | planejado |
@@ -312,8 +312,8 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 13-19 | `DEFAULT_METHODS` (a lista de formas aparece 4× no código) | `src/modulos/pagamentos/dominio/formas.ts` (registro `pagamentos.formas`, `FORMAS_V1`) | F2-T05, F2-T10 | em andamento (R-0043: registro pronto; as telas trocam na F2-T10); R-0052: os botões de forma do PDV vêm do registro; R-0054: a edição de venda também |
-| 20-76 | Estado + normalização em efeito (sobrescreve edições, **M12**) | `features/precos/pagamentos/usePagamentosForm.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F5-T06 | em andamento (R-0043: a normalização está em `src/modulos/pagamentos/dominio/configuracao.ts`, `normalizarFormasV1`; o formulário e a M12 ficam para a F5-T06) |
+| 13-19 | `DEFAULT_METHODS` (a lista de formas aparece 4× no código) | `src/modulos/pagamentos/dominio/formas.ts` (registro `pagamentos.formas`, `FORMAS_V1`) | F2-T05, F2-T10 | em andamento (R-0043: registro pronto; as telas trocam na F2-T10); R-0052: os botões de forma do PDV vêm do registro; R-0054: a edição de venda também; R-0055: a tela de configuração também, com o `rotuloCompleto`; sobra a cópia do padrão no service |
+| 20-76 | Estado + normalização em efeito (sobrescreve edições, **M12**) | `features/precos/pagamentos/usePagamentosForm.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F5-T06 | em andamento (R-0043: a normalização está em `src/modulos/pagamentos/dominio/configuracao.ts`, `normalizarFormasV1`; o formulário e a M12 ficam para a F5-T06); R-0055: o estado inicial e o efeito usam `normalizarFormasV1`; a M12 (o efeito sobrescreve edições) continua |
 | 77-157 | 6 handlers quase iguais | `shared/ui/AdjustmentField.tsx` ×8 | F5-T06 | planejado |
 | 158-170 | `handleSave` (documento inteiro com `merge`) | Caso de uso `salvarFormasPagamento` (`Versoes`) | F5-T06, F7-T03, M011 | planejado |
 | 171-422 | Render | `PagamentosTab.tsx` | F5-T06 | planejado |

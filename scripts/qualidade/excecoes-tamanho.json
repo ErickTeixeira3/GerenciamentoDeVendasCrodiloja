@@ -4,10 +4,10 @@
   "src/components/PDV/PDVView.jsx": 1747,
   "src/components/Produtos/DepositosModal.jsx": 782,
   "src/components/Produtos/ProdutosManager.jsx": 3874,
-  "src/components/RegrasPreco/FormasPagamentoConfig.jsx": 420,
+  "src/components/RegrasPreco/FormasPagamentoConfig.jsx": 379,
   "src/components/RegrasPreco/PromocaoModal.jsx": 617,
-  "src/components/RegrasPreco/RegraPrecoModal.jsx": 1268,
-  "src/components/RegrasPreco/RegrasPrecoView.jsx": 1164,
+  "src/components/RegrasPreco/RegraPrecoModal.jsx": 1251,
+  "src/components/RegrasPreco/RegrasPrecoView.jsx": 1162,
   "src/components/Vendas/EditSaleModal.jsx": 874,
   "src/components/Vendas/VendasList.jsx": 755,
   "src/services/firestoreService.js": 1196

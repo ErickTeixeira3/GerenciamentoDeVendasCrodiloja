@@ -14,35 +14,18 @@ import {
 import { addPriceRule, updatePriceRule } from '../../services/firestoreService';
 import { toast } from '../Common/ToastContainer';
 
-// Helpers para manipulação de moeda
-const parseCurrency = (val) => {
-  if (typeof val === 'number') return val;
-  if (!val) return 0;
-  const cleaned = String(val)
-    .replace('R$', '')
-    .replace(/\s/g, '')
-    .replace(/\./g, '')
-    .replace(',', '.')
-    .trim();
-  const num = parseFloat(cleaned);
-  return isNaN(num) ? 0 : Math.round(num * 100) / 100;
-};
+import { reaisDeCentavos } from '@plataforma/dominio/dinheiro';
+import { formatarReaisV1, lerCampoDeReaisV1, mascararCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
+
+// Helpers para manipulação de moeda: os formatos de hoje, do domínio (F2-T01)
+const parseCurrency = (val) => (typeof val === 'number' ? val : reaisDeCentavos(lerCampoDeReaisV1(val ? String(val) : '')));
 
 const formatCurrency = (val) => {
   if (val === undefined || val === null || val === '') return '';
-  const num = typeof val === 'number' ? val : parseCurrency(val);
-  return `R$ ${num.toFixed(2).replace('.', ',')}`;
+  return formatarReaisV1(typeof val === 'number' ? val : parseCurrency(val));
 };
 
-const handleMaskInput = (rawVal, onUpdate) => {
-  const digits = String(rawVal).replace(/\D/g, '');
-  if (!digits) {
-    onUpdate('');
-    return;
-  }
-  const num = parseInt(digits, 10) / 100;
-  onUpdate(`R$ ${num.toFixed(2).replace('.', ',')}`);
-};
+const handleMaskInput = (rawVal, onUpdate) => onUpdate(mascararCentavosV1(String(rawVal)));
 
 export default function RegraPrecoModal({
   isOpen,

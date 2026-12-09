@@ -78,6 +78,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0052](#r-0052) | 2026-12-09 | F2-T10a | O PDV calcula pelo domínio (`checkout@1`, carrinho, campo de desconto, catálogo e formas) e grava a venda pelo adaptador v1 | Não |
 | [R-0053](#r-0053) | 2026-12-09 | F2-T10b | A lista de vendas usa o domínio: período padrão, filtro (com o M11) e data da venda | Não |
 | [R-0054](#r-0054) | 2026-12-09 | F2-T10c | A edição de venda usa o domínio: normalização, totais, prévia do estoque, itens gravados e formas | Não |
+| [R-0055](#r-0055) | 2026-12-09 | F2-T10d | As telas de regras de preço usam o domínio: texto do card da promoção, helpers de moeda e formas de pagamento | Não |
 
 ## Modelo de entrada
 
@@ -1851,5 +1852,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:e2e -- tests/e2e/vendas.spec.ts`.
 - **Impacto em dados de produção:** nenhum até a próxima publicação.
 - **Riscos e pontos de atenção:** a gravação do estoque (`updateSale` no service) ainda usa a própria conta; ela vai para o caso de uso `editarVenda` na F7-T04, já com `planejarEdicaoV1`.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0055
+
+**2026-12-09 · F2-T10d · As telas de regras de preço usam o domínio**
+
+- **Decisões e IDs:** F2-T10 (subtarefa d: RegrasPrecoView, RegraPrecoModal e FormasPagamentoConfig); D-18; F2-T04 (texto do card pela estratégia, R-0042); M5 e M12 (a M12 continua); itens REGRA-21 (mudou, ver abaixo), REGRA-30 a REGRA-32 (formas de pagamento).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0055)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/components/RegrasPreco/RegrasPrecoView.jsx`: no card da promoção, alvo, condição e desconto vêm de `descreverPromocao(promocaoDeLegado(promo))`. Fecha a pendência do R-0042.
+  2. `src/components/RegrasPreco/RegraPrecoModal.jsx`: `parseCurrency`, `formatCurrency` e `handleMaskInput` passam a usar `lerCampoDeReaisV1`, `formatarReaisV1` e `mascararCentavosV1` (`dinheiroLegado`, F2-T01), com a mesma aceitação de hoje (número passa direto).
+  3. `src/components/RegrasPreco/FormasPagamentoConfig.jsx`: a lista de formas vem do registro `FORMAS_V1` (`rotuloCompleto` e `cor`; os ícones ficam na tela); o estado inicial e a normalização do efeito usam `normalizarFormasV1` (formato novo ou antigo). O efeito continua sobrescrevendo as edições quando a configuração muda (M12, F5-T06). 420 → 379 linhas.
+- **Mudança visível (REGRA-21, decidida na F2-T04):** com os campos completos, o card mostra o mesmo texto; com campos ausentes, segue o motor (modo ausente: "A cada X itens", não "A partir de"; quantidade ausente: 1, não "undefined"; alvo ausente: "CATEGORIA (n)", em vez de quebrar a tela). Checklist (diagnóstico §9) e matriz atualizados.
+- **Execuções:** `npm run build` sem erro; `check:bundle` 296,4 kB (limite 300 kB); `npm run test:e2e -- tests/e2e/regras.spec.ts`: 5 passando; `lint:base` sem subir; `check:tamanho` abaixo da linha de base, atualizada; `npm run verify` no pre-commit.
+- **Arquivos:** os 3 componentes, `scripts/qualidade/excecoes-tamanho.json`, `01-diagnostico.md` (REGRA-21), `04-matriz-verificacao.md` (REGRA-21), `02-plano.md` (F2-T10d), `MAPA.md` (4 linhas) e este registro.
+- **Como verificar:** `npm run test:e2e -- tests/e2e/regras.spec.ts`; na tela de regras, os cards das promoções mostram o mesmo texto; a configuração das formas abre com os valores gravados.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** o UAT-11 (REGRA-21) e o de formas de pagamento cobrem o visual; o texto tem teste de unidade.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.

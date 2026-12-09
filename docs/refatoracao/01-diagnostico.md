@@ -945,6 +945,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Condição: "A cada X itens" ou "A partir de X itens". Desconto em % ou R$.
   - Itens: 4 primeiros + "+N outros".
   - Pausar/Ativar com toast ("desativada"/"ativada"). Editar. Excluir com confirmação.
+  - **Mudou na F2-T10d (R-0055, F2-T04):** alvo, condição e desconto vêm de `descreverPromocao`, da promoção normalizada como o motor a aplica. Com os campos completos, o texto é o mesmo; com campos ausentes, o card segue o motor: modo ausente mostra "A cada X itens" (antes, "A partir de"), quantidade ausente mostra 1 (antes, "undefined") e alvo ausente mostra "CATEGORIA (n)" (antes, a tela quebrava).
 - [ ] **REGRA-22** Sem seed de promoções: abrir Regras de Preço sem nenhuma promoção não grava nada. As promoções já gravadas, como os 3 combos, continuam valendo (D-37). **Mudou na F1-T02 (R-0031, D-32, A7):** antes, a tela criava sozinha 3 combos (3 Cartelas de Adesivos, 3 Bottons Grandes e 5 Bottons Pequenos; lote, R$5, todas as origens), com as categorias achadas por heurísticas de nome, sempre que não havia promoções e havia categorias.
 
 **PromocaoModal**

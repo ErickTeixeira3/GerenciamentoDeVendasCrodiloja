@@ -25,6 +25,7 @@ import { confirmDialog } from '../Common/ConfirmModal';
 import RegraPrecoModal from './RegraPrecoModal';
 import PromocaoModal from './PromocaoModal';
 import FormasPagamentoConfig from './FormasPagamentoConfig';
+import { descreverPromocao, promocaoDeLegado } from '@modulos/promocoes/publico/dominio';
 
 export default function RegrasPrecoView({
   priceRules = [],
@@ -918,7 +919,8 @@ export default function RegrasPrecoView({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               {promotions.map(promo => {
                 const isActive = promo.ativo !== false;
-                const alvoCount = Array.isArray(promo.alvoIds) ? promo.alvoIds.length : 0;
+                // Alvo, condição e desconto vêm da promoção normalizada, como o motor a aplica (REGRA-21, F2-T04)
+                const descricao = descreverPromocao(promocaoDeLegado(promo));
                 const isAllOrigins = !promo.origemIds || promo.origemIds.length === 0 || promo.origemIds.includes('todas');
 
                 // Nomes dos alvos
@@ -991,7 +993,7 @@ export default function RegrasPrecoView({
                         </span>
 
                         <span className="badge" style={{ fontSize: '11px' }}>
-                          {promo.tipoAlvo === 'geral' ? 'Todo o Carrinho' : `${promo.tipoAlvo.toUpperCase()} (${alvoCount})`}
+                          {descricao.alvo}
                         </span>
 
                         {isAllOrigins ? (
@@ -1072,9 +1074,7 @@ export default function RegrasPrecoView({
                       <div>
                         <span style={{ color: 'var(--text-muted)' }}>Condição: </span>
                         <strong>
-                          {promo.modoAplicacao === 'lote' 
-                            ? `A cada ${promo.quantidadeMinima} itens` 
-                            : `A partir de ${promo.quantidadeMinima} itens`}
+                          {descricao.condicao}
                         </strong>
                       </div>
 
@@ -1083,9 +1083,7 @@ export default function RegrasPrecoView({
                       <div>
                         <span style={{ color: 'var(--text-muted)' }}>Desconto: </span>
                         <strong style={{ color: '#16a34a' }}>
-                          {promo.tipoDesconto === 'pct'
-                            ? `${promo.valorDesconto}%`
-                            : `R$ ${Number(promo.valorDesconto).toFixed(2).replace('.', ',')}`}
+                          {descricao.desconto}
                         </strong>
                       </div>
 

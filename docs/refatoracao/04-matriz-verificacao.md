@@ -236,7 +236,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | REGRA-18 | KPIs: cadastradas (N ativas), por categoria, por coleção e por produto. | UAT-11 (passo a aprovar) |
 | REGRA-19 | Ordem: ativas primeiro, depois por nome. | UAT-11 (passo a aprovar) |
 | REGRA-20 | Estado vazio com o botão "Criar Promoção"; sem "Carregar Promoções Padrões" (F1-T02). | E2E: `regras.spec.ts` › [A7 corrigido] sem promoções, Regras de Preço não cria nenhuma e não oferece seed |
-| REGRA-21 | Card: | UAT-11 (passo a aprovar) |
+| REGRA-21 | Card: | UAT-11 (passo a aprovar); texto do card: `src/modulos/promocoes/dominio/promocoes.test.ts` (`descreverPromocao`, unidade; a tela usa desde a F2-T10d, R-0055) |
 | REGRA-22 | Sem seed de promoções: abrir a tela sem promoções não grava nada (F1-T02)… | E2E: `regras.spec.ts` › [A7 corrigido] sem promoções, Regras de Preço não cria nenhuma e não oferece seed |
 | REGRA-23 | Valores iniciais: categoria, quantidade 3, lote, R$5, todas as origens, ativa. | UAT-11 (passo a aprovar) |
 | REGRA-24 | 4 tipos de alvo. Trocar o tipo limpa os alvos. | UAT-11 (passo a aprovar) |
