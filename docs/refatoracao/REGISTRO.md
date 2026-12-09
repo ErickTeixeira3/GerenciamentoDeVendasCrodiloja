@@ -71,6 +71,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0045](#r-0045) | 2026-12-09 | F2-T07 | Estoque v1 no domínio: consulta com o A2, depósito padrão, valor em estoque e as escritas de hoje como planos (A1, M3), com teste diferencial | Não |
 | [R-0046](#r-0046) | 2026-12-09 | F2-T08 | Catálogo v1 no domínio: agrupamento único, filtros de produtos, estoque e reposição, catálogo do PDV; filtro da lista de vendas (M11) | Não |
 | [R-0047](#r-0047) | 2026-12-09 | F2-T11 | Permissões por ação em `plataforma/acesso`: grupos com escopo, 31 ações da matriz do §5.5, papéis como predefinições de grupos e `pode` | Não |
+| [R-0048](#r-0048) | 2026-12-09 | F2-T12 | Recursos e limites do plano em `plataforma/assinatura`: `temRecurso`, `verificarLimite` e o plano interno sem limites | Não |
 
 ## Modelo de entrada
 
@@ -1696,3 +1697,22 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** os nomes das ações e dos grupos passam a ser contrato com as regras e com o `permissoes` dos membros (F6); renomear depois exige migração.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0048
+
+**2026-12-09 · F2-T12 · Recursos e limites do plano em `plataforma/assinatura`**
+
+- **Decisões e IDs:** F2-T12; D-59 (assinatura com limites e recursos; a venda nunca é bloqueada, só contada), D-62; Q-30 (níveis e valores definidos depois); E-26 (mecanismo dos limites).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0048)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/plataforma/assinatura/assinatura.ts`: `LIMITES` (`lojas`, `produtos`, `depositos`, `membros`, `fotos`, `vendasMes`) e `LIMITES_QUE_SO_AVISAM` (`vendasMes`); tipos `PlanoDef` (o documento `Planos/{planoId}` do §5.2) e `Assinatura` (a cópia resolvida em `Empresas/{id}.assinatura`); `PLANO_INTERNO` (o da Crodiloja: todos os limites `null`, sem teste); `resolverAssinatura` (copia limites e recursos e calcula `testeAte`); `temRecurso` (só `true` liga; recurso que o plano não cita fica desligado); `verificarLimite(assinatura, nome, usoAtual, acrescimo = 1)` (`sem_limite`, `dentro` ou `excedido`, com `limite`, `usoDepois`, `restante` e `bloqueia`, conferindo o uso depois da operação como o `getAfter` das regras); `cabeNoLimite`.
+  2. Limite ausente no plano vale como sem limite, para que um limite novo entre como campo opcional, sem migrar os planos (§4.8).
+  3. Testes: `assinatura.test.ts` (5): plano sem limites, cópia resolvida, limite de cadastro atingido, vendas do mês que só avisam, limite nulo ou ausente e recurso desligado.
+- **Execuções:** `npx vitest run --coverage`: 373 testes passando (eram 368); cobertura do domínio 100% (584 branches). `npm run typecheck`, `lint:base` e `check:dependencias` sem erro. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/assinatura/{assinatura,assinatura.test}.ts`; alterados `02-plano.md` (F2-T12 concluída) e este registro. O MAPA não muda: é código novo, sem trecho de origem.
+- **Como verificar:** `npx vitest run src/plataforma/assinatura`.
+- **Impacto em dados de produção:** nenhum. Nada usa ainda; os contadores e as regras de limite entram na F6.
+- **Riscos e pontos de atenção:** o efeito da situação da empresa (suspensa, encerrada, teste vencido) não foi construído aqui: o plano diz o que vale para `suspensa` e `encerrada`, mas não o que acontece depois do `testeAte`. Fica para a F6-T06 e a F6-T10, com pergunta ao usuário se continuar ambíguo.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** na F6, definir com o usuário o que acontece com uma empresa `em_teste` depois do `testeAte`.
