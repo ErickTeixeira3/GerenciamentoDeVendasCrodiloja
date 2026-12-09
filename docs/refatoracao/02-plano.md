@@ -1496,6 +1496,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
   - Normalização legado → novo: 4 cópias viram uma.
   - Taxa e desconto.
   - Lista única de formas de pagamento.
+  - Status: concluída (R-0043). As formas ficam no registro `pagamentos.formas` (Pix, Dinheiro, Débito e Crédito, na ordem de hoje), e a normalização é a da tela de formas de pagamento, a mais completa das 4. Desconto e taxa em centavos; o meio centavo arredonda para cima, como nas promoções. O desconto da forma ainda é aplicado pelo PDV até a F2-T10, pelo `checkout@1` (F2-T06).
 - **F2-T06 · Checkout com `checkout@1` (`modulos/vendas/dominio/checkout`).** Reproduz o PDV atual: substituição manual, natureza do desconto, comissão, taxa e líquido. É o único motor da F2, com composição congelada; o registro de etapas nasce na F7-T01 (D-73).
 - **F2-T07 · Estoque v1 (`modulos/estoque/dominio`).** `consultarEstoque` atual (A2 documentado) e planejamento de movimentos.
 - **F2-T08 · Catálogo (`modulos/catalogo/dominio`).** Filtros, agrupamentos e as semânticas atuais de "sem categoria".

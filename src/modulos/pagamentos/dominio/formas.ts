@@ -1,0 +1,37 @@
+// Formas de pagamento (F2-T05; plano §4.8, registro de formas; PDVVEN-18, REGRA-30).
+//
+// Uma lista só, no lugar das 4 cópias de hoje (FormasPagamentoConfig, PDV, EditSaleModal e o padrão do service).
+// Uma forma nova (vale-troca, fiado, Pix integrado) entra registrando-se, sem editar quem usa a lista.
+import { criarRegistro, type ExigeRecurso, type Registro } from '@plataforma/registros/registro';
+
+export interface FormaDePagamento extends ExigeRecurso {
+  /** Rótulo curto, do PDV e da edição de venda ("Débito"). */
+  readonly rotulo: string;
+  /** Rótulo da tela de configuração ("Cartão de Débito"). */
+  readonly rotuloCompleto: string;
+  /** Cor de destaque de hoje. Vira token de tema na F5 (D-53). */
+  readonly cor: string;
+  /** A forma pode ter taxa da operadora. */
+  readonly temTaxa: boolean;
+  /** Aceita parcelas (E-03). Nenhuma das de hoje divide a venda. */
+  readonly aceitaParcelas: boolean;
+}
+
+const forma = (rotulo: string, rotuloCompleto: string, cor: string): FormaDePagamento => ({
+  rotulo,
+  rotuloCompleto,
+  cor,
+  temTaxa: true,
+  aceitaParcelas: false,
+});
+
+/** As 4 formas de hoje, na ordem das telas. */
+export function criarFormasV1(): Registro<FormaDePagamento> {
+  return criarRegistro<FormaDePagamento>('pagamentos.formas')
+    .registrar('pix', forma('Pix', 'Pix', '#0ea5e9'))
+    .registrar('dinheiro', forma('Dinheiro', 'Dinheiro', '#f59e0b'))
+    .registrar('debito', forma('Débito', 'Cartão de Débito', '#3b82f6'))
+    .registrar('credito', forma('Crédito', 'Cartão de Crédito', '#8b5cf6'));
+}
+
+export const FORMAS_V1 = criarFormasV1().congelar();

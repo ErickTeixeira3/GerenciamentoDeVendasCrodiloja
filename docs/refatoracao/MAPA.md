@@ -100,7 +100,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 996-1083 | Regras de preço: subscribe, add, update, toggle, delete | `data/repositories/regrasPrecoRepository.ts` (id = `origemId`, `Versoes`) | F3-T03, M009, F7-T03 | planejado |
 | 1084-1162 | `getEffectiveProductPriceDetails` e `getEffectiveProductPrice` | `src/modulos/precificacao/dominio/cadeiaDePreco.ts` (`resolverPrecoUnitario`, elos no registro `precificacao.elos`) + `legado.ts` (`regraDeLegado`, `itemPrecificavelDeProdutoV1`, `origemPrecoV1`) | F2-T03, F2-T10 | em andamento (R-0041: domínio pronto e igual ao de hoje no teste diferencial `tests/unidade/diferencial/precificacao.test.ts`; hoje nas linhas 1066-1137; as telas trocam na F2-T10) |
 | 1163-1258 | Promoções: subscribe (ativas primeiro), add, update, toggle, delete | `data/repositories/promocoesRepository.ts` (`Versoes`) | F3-T03, M010, F7-T03 | planejado |
-| 1259-1292 | Formas de pagamento: subscribe e save (`merge:true` mistura o formato antigo e o novo) | `data/repositories/configuracoesRepository.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F3-T03, M011 | planejado |
+| 1259-1292 | Formas de pagamento: subscribe e save (`merge:true` mistura o formato antigo e o novo) | `data/repositories/configuracoesRepository.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F3-T03, M011 | em andamento (R-0043: normalização em `src/modulos/pagamentos/dominio/configuracao.ts`, `normalizarFormasV1` e `configDePagamentosDeLegado`; o repositório vem na F3-T03) |
 | 1293-1375 | `calculateCartPromotions` | `src/modulos/promocoes/dominio/promocao.ts` (`calcularPromocoesV1`, estratégias `lote` e `atingiu` no registro `promocoes.estrategias`) + `legado.ts` (`promocaoDeLegado`, `linhaDeItemV1`) e `domain/checkout/` | F2-T04, F2-T10, F7-T01 | em andamento (R-0042: domínio pronto; hoje nas linhas 1275-1355; igual ao de hoje no teste diferencial, salvo o meio centavo explicado; as telas trocam na F2-T10) |
 | 1376 | Re-export de `storageService` | Removido (importar de `shared/lib/imagem`) | F3-T03 | em andamento (R-0028: sobra só `convertImageToWebP`) |
 
@@ -184,7 +184,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 113-227 | Celular deitado e esconde/mostra header por scroll, toque e roda | `features/pdv/hooks/useAutoOcultarCabecalho.ts` | F5-T03 | planejado |
 | 228-244 | `categoryMap` (sem uso) e `productCategoryMap` | Seletores da store (`categoryMap` descartado) | F0-T13, F4-T01 | em andamento (R-0028: `categoryMap` removido) |
 | 245-257 | `promoCalculation` | `domain/checkout` via `features/pdv/hooks/useCheckout.ts` | F2-T06 | planejado |
-| 258-273 | Desconto da forma de pagamento (3 normalizações) | `domain/pagamentos` | F1-T07, F2-T05 | em andamento (R-0032: `paymentDiscountConfig` normaliza uma vez, e o rótulo do resumo, em `renderCartContent`, lê a mesma configuração do cálculo, M5) |
+| 258-273 | Desconto da forma de pagamento (3 normalizações) | `domain/pagamentos` | F1-T07, F2-T05, F2-T06 | em andamento (R-0043: `descontoDaForma` e `taxaDaForma` em `src/modulos/pagamentos/dominio/configuracao.ts`; o PDV troca na F2-T10. R-0032: `paymentDiscountConfig` normaliza uma vez, e o rótulo do resumo, em `renderCartContent`, lê a mesma configuração do cálculo, M5) |
 | 274-309 | Desconto automático + 2 efeitos de sincronização (**M6**) | `useCheckout` + reducer (`checkout@2` na F7) | F2-T06, F7-T01, F7-T02 | planejado |
 | 310-320 | `handleToggleCategory` | `features/pdv/catalogo/FiltroCategorias.tsx` | F5-T03 | planejado |
 | 321-414 | Produtos ativos, vendas por categoria (6 meses), ordenação e agrupamento | `domain/catalogo` + `features/pdv/hooks/useCatalogoPdv.ts`; ranking por agregação na F9-T03 | F2-T08, F5-T03, F9-T03 | planejado |
@@ -312,8 +312,8 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 13-19 | `DEFAULT_METHODS` (a lista de formas aparece 4× no código) | `shared/config/formasPagamento.ts` | F2-T05 | planejado |
-| 20-76 | Estado + normalização em efeito (sobrescreve edições, **M12**) | `features/precos/pagamentos/usePagamentosForm.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F5-T06 | planejado |
+| 13-19 | `DEFAULT_METHODS` (a lista de formas aparece 4× no código) | `src/modulos/pagamentos/dominio/formas.ts` (registro `pagamentos.formas`, `FORMAS_V1`) | F2-T05, F2-T10 | em andamento (R-0043: registro pronto; as telas trocam na F2-T10) |
+| 20-76 | Estado + normalização em efeito (sobrescreve edições, **M12**) | `features/precos/pagamentos/usePagamentosForm.ts` + `domain/pagamentos/normalizarConfig.ts` | F2-T05, F5-T06 | em andamento (R-0043: a normalização está em `src/modulos/pagamentos/dominio/configuracao.ts`, `normalizarFormasV1`; o formulário e a M12 ficam para a F5-T06) |
 | 77-157 | 6 handlers quase iguais | `shared/ui/AdjustmentField.tsx` ×8 | F5-T06 | planejado |
 | 158-170 | `handleSave` (documento inteiro com `merge`) | Caso de uso `salvarFormasPagamento` (`Versoes`) | F5-T06, F7-T03, M011 | planejado |
 | 171-422 | Render | `PagamentosTab.tsx` | F5-T06 | planejado |

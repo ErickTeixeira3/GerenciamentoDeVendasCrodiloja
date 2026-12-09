@@ -66,6 +66,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0040](#r-0040) | 2026-12-09 | F2-T01, F2-T02 | Início da F2: cobertura do domínio no `verify` (95%), dinheiro em centavos e bp, e os utilitários de datas, texto, ordenação e ids | Não |
 | [R-0041](#r-0041) | 2026-12-09 | F2-T03, F2-T14 (base) | Precificação no domínio (regra ativa e cadeia de preço por registro), base dos registros de extensão e o primeiro teste diferencial contra o código de hoje | Não |
 | [R-0042](#r-0042) | 2026-12-09 | F2-T04 | Promoções no domínio: estratégias `lote` e `atingiu` num registro, cálculo em centavos, texto do card vindo da estratégia e teste diferencial | Não |
+| [R-0043](#r-0043) | 2026-12-09 | F2-T05 | Pagamentos no domínio: formas num registro, normalização única do formato legado, desconto e taxa em centavos | Não |
 
 ## Modelo de entrada
 
@@ -1593,3 +1594,23 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** a quantidade mínima fracionária (que o formulário nunca grava: usa `parseInt`) passa a ser truncada; hoje o motor a usaria como está.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** na F2-T10, atualizar o REGRA-21 e a matriz quando a aba de promoções passar a usar `descreverPromocao`.
+
+## R-0043
+
+**2026-12-09 · F2-T05 · Pagamentos no domínio**
+
+- **Decisões e IDs:** F2-T05; D-18, D-63 (formas de pagamento por registro); bugs M5 (normalização divergente, já tratada no PDV pela R-0032) e M12 (efeito que sobrescreve edições: fica para a F5-T06); itens PDVVEN-12, PDVVEN-18, PDVVEN-20 e REGRA-32.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0043)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/modulos/pagamentos/dominio/formas.ts`: `FormaDePagamento` (rótulo curto e completo, cor, `temTaxa`, `aceitaParcelas` e o `requerRecurso` opcional de `ExigeRecurso`); `criarFormasV1()` registra Pix, Dinheiro, Débito e Crédito, na ordem e com as cores de hoje, no registro `pagamentos.formas`; `FORMAS_V1` é o registro congelado. A lista que hoje aparece 4 vezes vira uma.
+  2. `configuracao.ts`: `normalizarFormasV1(doc, formas?)` é a regra da `FormasPagamentoConfig` (a mais completa das 4 cópias): forma ausente fica desligada; a taxa vem de `taxa`; o desconto vem de `desconto`, senão do formato antigo (`{ativo, tipo, valor}` direto na forma), senão desligado. `configDePagamentosDeLegado` converte para `Ajuste` e só liga o ajuste com `ativo` e valor maior que zero, como o PDV aplica hoje; por isso as 4 cópias têm o mesmo efeito no cálculo. `ajusteLigado`, `descontoDaForma` (% sobre a base; R$ limitado à base), `taxaDaForma` (% do total ou valor fixo, sem teto, como hoje) e `textoDoAjusteV1` (o texto "10%"/"R$ 2" e o compacto "-10%"/"-R$2" do PDV). API pública em `publico/dominio/index.ts`.
+  3. Testes: `pagamentos.test.ts` (7 testes: formas e contrato, inclusive uma forma nova registrada só no teste; normalização dos formatos novo, antigo, parcial e ausente; desconto, taxa, ajuste ligado e texto).
+- **Diferença explicada:** como nas promoções (R-0042), o meio centavo arredonda para cima; o PDV de hoje, em float (`round2` no desconto e `toFixed(2)` na taxa), às vezes arredonda para baixo. Fica coberta pelo diferencial do checkout (F2-T09).
+- **Execuções:** `npx vitest run --coverage`: 327 testes passando (eram 320); cobertura do domínio 100% (252 branches). `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/pagamentos/dominio/{formas,configuracao,pagamentos.test}.ts` e `src/modulos/pagamentos/publico/dominio/index.ts`; alterados `02-plano.md` (F2-T05 concluída), `MAPA.md` (4 linhas: firestoreService 1259-1292, PDVView 258-273 e FormasPagamentoConfig 13-19 e 20-76) e este registro.
+- **Como verificar:** `npx vitest run src/modulos/pagamentos`.
+- **Impacto em dados de produção:** nenhum. As telas ainda usam o código antigo até a F2-T10.
+- **Riscos e pontos de atenção:** nenhum novo; o formato gravado não muda (a gravação continua no código antigo até a F3-T03 e a F5-T06).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
