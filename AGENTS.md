@@ -147,6 +147,7 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 | `npm run dev` | Liberado desde a F0-T04 (R-0015): usa o emulador, que precisa estar rodando (`npm run emu`) |
 | `npm run verify`, `test`, `test:rules`, `test:e2e` | Já (F0-T09, R-0018). O `test:rules` e o `test:e2e` sobem um emulador próprio, na instância livre mais alta (de 9 a 1), e o encerram no fim. A caracterização E2E vem na F0-T12 |
 | Partes do `verify`: `lint:base`, `format:check`, `typecheck`, `check:dependencias`, `check:caminhos`, `check:tamanho` e `check:bundle` | Já (F0-T09, R-0018). O `npm run format` aplica o Prettier |
+| `npm run check:registro` (DoD-21): REGISTRO em sequência, índice completo e todo commit desde o `e08771e` citando uma entrada existente. Roda no CI | Já (F0-T10, R-0022). O CI (`.github/workflows/verify.yml`) roda o `verify`, o `check:registro` e o `test:rules` a cada push na `refactor/arquitetura`, sem deploy e sem segredos |
 | `npm run check:segredos` (gitleaks; com `-- --historico`, varre todos os commits) e `npm run knip` (só relatório até a F10-T03) | Já (F0-T09, R-0018). Não rodam no `verify`: o gitleaks entra no pre-commit e no CI na F8-T06 |
 | `npm run backup:prod` (somente leitura), `ops:contas` e `ops:comparar` | Já (F0-T03, R-0014) |
 | `npm run ops:restaurar` | Já (F0-T03, R-0017). Simula por padrão e só grava com `--confirmar <código>`. Na produção, exige `--backup-antes` e o protocolo do §6 |

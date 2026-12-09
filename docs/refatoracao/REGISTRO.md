@@ -45,6 +45,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0019](#r-0019) | 2026-12-09 | F0-T06 | Semente anonimizada (`seed:gerar`), carga no emulador (`emu:seed`) e exportação do emulador sem encerrá-lo (`emu:exportar`) | Leitura (backup local) |
 | [R-0020](#r-0020) | 2026-12-09 | F0-T14 | Versão do app (`v<versão>+<SHA>`) no rodapé do login e na barra; item novo SHELL-27 | Não |
 | [R-0021](#r-0021) | 2026-12-09 | F0-T07 | `firestore.indexes.json` vazio, igual à produção, ligado no `firebase.json` | Leitura |
+| [R-0022](#r-0022) | 2026-12-09 | F0-T10 | CI no GitHub Actions (`verify`, `check:registro` e `test:rules`) e o `check:registro` (DoD-21) | Não |
 
 ## Modelo de entrada
 
@@ -1104,3 +1105,37 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** o `npm run deploy` antigo (`firebase deploy`, sem `--only`) passaria a publicar também os índices. Com o arquivo vazio e a produção vazia, não muda nada; a F0-T11 troca esse comando por `deploy:hml` e `deploy:prod`, com trava.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0022
+
+**2026-12-09 · F0-T10 · CI e check:registro**
+
+- **Decisões e IDs:** F0-T10; DoD-11, DoD-14 e DoD-21; D-40 (a branch pode ir para o GitHub); AGENTS.md §3 e §9 (`R-????` nas branches `agente/*`).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0022)` na mensagem.
+- **Ambiente:** local e GitHub Actions (repositório público, sem segredos). Nenhum acesso à produção.
+- **O que foi feito:**
+  1. `scripts/qualidade/conferirRegistro.mjs` (funções puras):
+     - `problemasDoRegistro`: as entradas `## R-nnnn` em sequência a partir de R-0001, sem buraco nem repetição; uma linha no índice por entrada, na mesma ordem, com a âncora certa;
+     - `numerosCitados`: lê no fim da mensagem `(R-nnnn)`, a faixa `(R-nnnn–R-mmmm)`, a lista `(R-nnnn, R-mmmm)` ou `(R-????)`;
+     - `problemasDosCommits`: todo commit cita uma entrada que existe; `(R-????)` só numa branch `agente/*`.
+  2. `scripts/qualidade/registro.mjs` (`npm run check:registro [-- --desde <commit>]`): confere o REGISTRO e os commits sem merge desde o baseline `e08771e`, exclusive. A branch vem de `GITHUB_HEAD_REF`, `GITHUB_REF_NAME` ou do git.
+  3. `.github/workflows/verify.yml`: a cada push na `refactor/arquitetura`, em pull requests e sob demanda:
+     - job `verify`: Node 24, `npm ci`, `npm run verify` e `npm run check:registro`, com o histórico completo (`fetch-depth: 0`);
+     - job `regras`: Node 24, Java 21 (Temurin) e `npm run test:rules`, que sobe o próprio emulador;
+     - `permissions: contents: read`, sem segredos e sem deploy; `LEFTHOOK=0`, para não instalar hooks no CI.
+  4. O E2E fica fora do CI: ele usa a semente, que só existe na máquina do coordenador (R-0019).
+  5. Testes: `scripts/qualidade/conferirRegistro.test.ts` (6).
+- **Por quê:** o `verify` só rodava no pre-commit desta máquina, e o hook pode ser pulado. O CI repete a verificação num ambiente limpo, em Linux, e o `check:registro` garante que nenhum commit fica sem registro (DoD-21).
+- **Arquivos:** criados `.github/workflows/verify.yml`, `scripts/qualidade/conferirRegistro.mjs`, `registro.mjs` e `conferirRegistro.test.ts`; alterados `package.json` (script `check:registro`), o AGENTS.md (§5), o plano (F0-T10), o MAPA e este registro.
+- **Como verificar:**
+  - `npm run check:registro` → "Registro: ok (21 entradas e 17 commits desde e08771e, branch refactor/arquitetura)", antes deste commit;
+  - `npx vitest run scripts/qualidade` → 13 testes;
+  - `npm run verify` → ok, no hook de pre-commit;
+  - no GitHub: a aba Actions do repositório, workflow "verify", no push deste commit. O resultado da primeira execução fica anotado na próxima entrada.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:**
+  - é a primeira vez que o `verify` e o `test:rules` rodam em Linux. Diferenças de plataforma (caminhos, processos e portas) podem aparecer só lá;
+  - em repositório público, o GitHub Actions não tem custo;
+  - o CI não roda o gitleaks até a F8-T06.
+- **Como reverter:** `git revert` do commit. O workflow deixa de existir no próximo push.
+- **Pendências geradas:** conferir a primeira execução no GitHub.

@@ -1393,7 +1393,7 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
   - O CI roda o `verify`, o `check:registro` (DoD-21) e o `test:rules` com dados sintéticos. O E2E, que usa a semente, roda localmente.
   - O CI não faz deploy e não tem segredos.
   - Liberado pela D-40: a branch de refatoração já pode ir para o GitHub.
-  - Status: planejada.
+  - Status: concluída (R-0022). `.github/workflows/verify.yml`, com dois jobs: `verify` + `check:registro`, e `test:rules`. O `check:registro` (`npm run check:registro`) confere a sequência e o índice do REGISTRO e que todo commit desde o `e08771e` cita uma entrada existente; `(R-????)` só vale em `agente/*`.
 - **F0-T11 · Deploy com trava.** Resp.: IA.
   - Fazer:
     - `predeploy: npm run build` (hoje o deploy não roda o build);
