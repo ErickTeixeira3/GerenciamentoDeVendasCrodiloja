@@ -72,6 +72,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0046](#r-0046) | 2026-12-09 | F2-T08 | Catálogo v1 no domínio: agrupamento único, filtros de produtos, estoque e reposição, catálogo do PDV; filtro da lista de vendas (M11) | Não |
 | [R-0047](#r-0047) | 2026-12-09 | F2-T11 | Permissões por ação em `plataforma/acesso`: grupos com escopo, 31 ações da matriz do §5.5, papéis como predefinições de grupos e `pode` | Não |
 | [R-0048](#r-0048) | 2026-12-09 | F2-T12 | Recursos e limites do plano em `plataforma/assinatura`: `temRecurso`, `verificarLimite` e o plano interno sem limites | Não |
+| [R-0049](#r-0049) | 2026-12-09 | F2-T13 | `Quantidade`, registro de tipos de produto e `estoqueAplicado` com política de saída de lote plugável (só os encaixes) | Não |
 
 ## Modelo de entrada
 
@@ -1716,3 +1717,23 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** o efeito da situação da empresa (suspensa, encerrada, teste vencido) não foi construído aqui: o plano diz o que vale para `suspensa` e `encerrada`, mas não o que acontece depois do `testeAte`. Fica para a F6-T06 e a F6-T10, com pergunta ao usuário se continuar ambíguo.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** na F6, definir com o usuário o que acontece com uma empresa `em_teste` depois do `testeAte`.
+
+## R-0049
+
+**2026-12-09 · F2-T13 · Quantidade, tipos de produto e `estoqueAplicado` com política de lote**
+
+- **Decisões e IDs:** F2-T13; D-33 (quantidade inteira), D-43 (`estoqueAplicado`), D-61 (lote e validade), D-63 (registros); E-11 (kits e serviços), E-12 (venda por peso) e E-13 (lote e validade), preparadas sem construir (AGENTS.md §2, regra 14).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0049)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. `src/plataforma/dominio/quantidade.ts`: tipo marcado `Quantidade` (inteiro na menor unidade; `quantidade(n)` recusa não inteiros), `UnidadeDeMedida` e `UNIDADE_PADRAO` (`un`, 0 casas), `quantidadeDoDecimal` (1,25 kg → 1250, meio para cima), `decimalDaQuantidade`, `somarQuantidades` e `formatarQuantidade` ("3 un", "1,250 kg").
+  2. `src/modulos/catalogo/dominio/tiposDeProduto.ts`: `ProdutoParaBaixa` (`tipo`, `controlaEstoque`, `componentes`), `TipoDeProduto.baixa` (o que sai do estoque por uma linha), registro `catalogo.tiposDeProduto` só com `simples` (baixa a própria variante; nada, se o produto não controla estoque) e `tipoDoProduto` (tipo vazio vale `simples`, o valor padrão do campo novo).
+  3. `src/modulos/estoque/dominio/estoqueAplicado.ts`: `ItemDoEstoqueAplicado` (`varianteId`, `depositoId`, `loteId`, `quantidade`), `PoliticaDeSaidaDeLote`, registro `estoque.politicasDeLote` só com `sem_lote`, e `planejarEstoqueAplicado` (tipo do produto → variantes baixadas; variante que controla lote → política escolhida; junta o que cai na mesma variante e lote).
+  4. Testes: `quantidade.test.ts` (3) e `estoqueAplicado.test.ts` (3), com um tipo `kit` e uma política FEFO registrados só no teste, sem editar o planejamento.
+- **Execuções:** `npx vitest run --coverage`: 379 testes passando (eram 373); cobertura do domínio 100% (609 branches). `npm run typecheck`, `lint:base` e `check:dependencias` sem erro. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/dominio/{quantidade,quantidade.test}.ts`, `src/modulos/catalogo/dominio/tiposDeProduto.ts` e `src/modulos/estoque/dominio/{estoqueAplicado,estoqueAplicado.test}.ts`; alterados `src/modulos/catalogo/publico/dominio/index.ts`, `src/modulos/estoque/publico/dominio/index.ts`, `02-plano.md` (F2-T13 concluída) e este registro. O MAPA não muda: é código novo, sem trecho de origem.
+- **Como verificar:** `npx vitest run src/plataforma/dominio/quantidade.test.ts src/modulos/estoque/dominio/estoqueAplicado.test.ts`.
+- **Impacto em dados de produção:** nenhum. Nada usa ainda; a venda v2 grava o `estoqueAplicado` a partir da F6.
+- **Riscos e pontos de atenção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.

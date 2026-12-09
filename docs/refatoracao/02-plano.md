@@ -1520,6 +1520,7 @@ Os hotfixes F1-T02 a F1-T08 invertem o teste de caracterização do bug (F0-T12)
   - `estoqueAplicado` com `loteId` e política de saída de lote plugável (hoje, "sem lote").
   - Baixa decidida pelo tipo de produto, para que um kit possa baixar componentes.
   - Só domínio e testes, com tipos e políticas de mentira. A Crodiloja continua com unidade inteira e sem lote.
+  - Status: concluída (R-0049). `plataforma/dominio/quantidade.ts` (`Quantidade` inteira na menor unidade, `UnidadeDeMedida`, conversão de e para decimal e formatação); `modulos/catalogo/dominio/tiposDeProduto.ts` (registro `catalogo.tiposDeProduto`, só com `simples`, que baixa a própria variante quando o produto controla estoque); `modulos/estoque/dominio/estoqueAplicado.ts` (registro `estoque.politicasDeLote`, só com `sem_lote`, e `planejarEstoqueAplicado`, que passa cada linha pelo tipo do produto e, se a variante controla lote, pela política). O kit e a política FEFO existem só nos testes.
 - **F2-T14 · Registros de extensão** (D-63, §4.8).
   - `criarRegistro<T>()` e `ModuloDef`.
   - Registros de tipos de promoção, formas de pagamento, tipos de produto, políticas de lote, tipos de movimento, status da venda, canais, motores (só o `checkout@1`), fontes de alerta, slots de interface e inicializadores de empresa e loja (D-73), com as entradas de hoje e teste de contrato.
