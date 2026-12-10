@@ -10,6 +10,8 @@ export const TEXTOS_DOS_ERROS: Readonly<Record<string, string>> = {
   'cota.esgotada': 'O limite diário de uso do banco de dados foi atingido. Tente de novo mais tarde.',
   'documento.inexistente': 'O registro não foi encontrado. Ele pode ter sido excluído.',
   'dados.invalidos': 'Dados inválidos para gravar.',
+  'documento.existente': 'Já existe um registro com este identificador. Tente de novo.',
+  'lote.grandeDemais': 'Operação grande demais para gravar de uma vez. Divida em partes menores.',
   'login.credenciaisInvalidas': 'E-mail ou senha incorretos.',
   'login.emailInvalido': 'E-mail inválido.',
   'login.contaDesativada': 'Esta conta está desativada.',

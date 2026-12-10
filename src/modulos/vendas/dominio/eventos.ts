@@ -12,6 +12,21 @@ export interface VendaRegistradaV1 {
   readonly eventoNome: string;
 }
 
+/** Os dados do evento a partir do documento da venda, como o `createSale` de hoje os registrava. */
+export function vendaRegistradaDeV1(venda: Readonly<Record<string, unknown>>): VendaRegistradaV1 {
+  const valorTotal = Number(venda['valorTotal'] || 0);
+  const desconto = Number(venda['desconto'] || 0);
+  const auditoria = venda['auditoriaDesconto'] as { readonly natureza?: unknown } | null | undefined;
+  return {
+    valorTotal,
+    subtotal: Number(venda['subtotal'] || valorTotal),
+    desconto,
+    naturezaDesconto: String(auditoria?.natureza || (desconto > 0 ? 'NAO_ESPECIFICADO' : 'NENHUM')),
+    formaPagamento: String(venda['formaPagamento'] || 'pix'),
+    eventoNome: String(venda['eventoNome'] || ''),
+  };
+}
+
 export const VENDA_REGISTRADA = definirEvento<'VendaRegistrada', VendaRegistradaV1>({
   tipo: 'VendaRegistrada',
   versao: 1,

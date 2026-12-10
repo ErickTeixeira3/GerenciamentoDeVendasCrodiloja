@@ -88,6 +88,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0062](#r-0062) | 2026-12-10 | F3-T03 | Leitor e repositório base v1, repositórios dos 7 módulos com as coleções em `colecoes.ts`, e a fachada delegando leituras e cadastros a eles | Não |
 | [R-0063](#r-0063) | 2026-12-10 | F2-T06 | Teste diferencial do checkout: 3ª diferença explicada (resto de float que vira natureza `COMBINADO`), com o contraexemplo como caso fixo | Não |
 | [R-0064](#r-0064) | 2026-12-10 | F3-T10 | Eventos de domínio (registro, assinantes e catálogo v1 de vendas e estoque) e contribuidores do lote de venda, montados na raiz de composição | Não |
+| [R-0065](#r-0065) | 2026-12-10 | F3-T04 | Caso de uso `registrarVenda`: venda gravada no aparelho num lote só, com evento e contribuidores; corrige o A6 (venda sem rede) | Não |
 
 ## Modelo de entrada
 
@@ -2071,3 +2072,27 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma (os casos de uso da F3-T04 usam os eventos e os contribuidores).
+
+## R-0065
+
+**2026-12-10 · F3-T04a · Caso de uso `registrarVenda` (A6)**
+
+- **Decisões e IDs:** F3-T04 (subtarefa a); A6 (venda sem rede); D-18 (uma correção por subtarefa), D-20 (cache offline), D-69 (evento no mesmo lote), D-72 (portas), D-79 (limite do bundle); PDVVEN-22 e PDVVEN-26; A1 mantido até a M008.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0065)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. Porta `DocumentosV1` (`src/plataforma/aplicacao/documentosV1.ts`, nova): `alvo`, `lerDoCache`, `criarNoLote`, `camposDeEdicao`, `camposDeExclusao` e `metadadosDeEdicao`. O repositório base a implementa (`camposDeExclusao` e `metadadosDeEdicao` novos; `excluir` passou a usar `camposDeExclusao`), e `RegistroDoLog` virou a `AuditoriaV1` dos eventos.
+  2. `src/modulos/estoque/aplicacao/escritasV1.ts` (novo, exportado por `estoque/publico/aplicacao`): `escreverMovimentoV1` transforma o `MovimentoV1` do domínio num incremento (`estoque` e `estoquePorDeposito.<id>`), com os valores absolutos (depósito sem entrada) e os metadados nos extras.
+  3. `src/modulos/vendas/aplicacao/registrarVenda.ts` (novo) e `dependencias.ts`: `registrarVendaV1` lê do cache do aparelho o estoque dos produtos da venda (só com depósito), planeja a baixa (`planejarBaixaDaVendaV1`), cria a venda com o id gerado no aparelho, o histórico e o evento `VendaRegistrada` (`vendaRegistradaDeV1`, novo no domínio), aplica os contribuidores do lote e envia um lote só; publica o evento aos assinantes depois da gravação local e devolve `{ id, noServidor }`.
+  4. `src/app/composicao.ts`: `ComposicaoDaSessao.casosDeUso` (`criarCasosDeUso`), com os repositórios de vendas e produtos e os registros de extensão; a falha de um assinante vai para o console.
+  5. Fachada: `createSale` chama o caso de uso e devolve `{ id }` logo depois da gravação no aparelho; a recusa do servidor, se vier, vai para o console ("Venda recusada pelo servidor:"). O import `collection`, sem uso, saiu.
+  6. Textos novos em `plataforma/i18n/erros.ts`: `documento.existente` e `lote.grandeDemais`.
+  7. E2E: caso novo `pdv.spec.ts` › sem rede › [A6 corrigido] (a venda feita com o navegador sem rede aparece como registrada, não chega ao emulador enquanto a rede está fora, e chega com a baixa do estoque quando ela volta). O ajudante `finalizar` passou a esperar a venda chegar ao emulador (`expect.poll`), porque a tela agora confirma antes do servidor; os valores conferidos não mudaram.
+- **Mudança visível (A6, PDVVEN-22):** sem rede, a venda é registrada no aparelho na hora ("Venda Registrada!" e carrinho limpo) e sobe sozinha quando a conexão volta. Antes, o botão ficava em "Gravando..." até a rede voltar, e recarregar a página perdia a venda. O texto do histórico da venda passou a usar vírgula ("Total: R$ 25,00"; lista "baixa"). Checklist (PDVVEN-22) e matriz (PDVVEN-22 e PDVVEN-26) atualizados.
+- **Execuções:** `npx vitest run src/modulos/vendas`: os 5 casos de `registrarVenda.test.ts` (com rede; sem rede, com a confirmação depois da volta; produto fora do cache e quantidade ausente; produto inexistente recusa a venda inteira, sem gravar nada; contribuidor no mesmo lote e assinante com falha isolada) e os de `vendaRegistradaDeV1` passando. `npm run test:e2e -- tests/e2e/pdv.spec.ts`: a primeira rodada falhou em 4 casos do checkout, que liam o emulador logo depois do "Venda Registrada!" (agora a tela confirma antes do servidor); com a espera no `finalizar`, 10 passando (os 9 de antes e o novo). `npm run verify`: 566 testes, 100% dos branches do domínio (754); linhas de base atualizadas: `lint:base` 91 → 90 (`no-unused-vars` da fachada), `check:caminhos` 10 → 7 e 13 → 11, `check:tamanho` 12427 → 12363 (fachada 491 → 427). **D-79:** o `check:bundle` mediu 327,1 kB (limite 327 kB); o limite foi a **328 kB** (folga de 0,9 kB).
+- **Arquivos:** novos `src/plataforma/aplicacao/documentosV1.ts`, `src/modulos/estoque/aplicacao/escritasV1.ts`, `src/modulos/estoque/publico/aplicacao/index.ts`, `src/modulos/vendas/aplicacao/{dependencias,registrarVenda,registrarVenda.test}.ts`; alterados `src/plataforma/infra/repositorioBaseV1.ts`, `src/plataforma/i18n/erros.ts`, `src/modulos/vendas/dominio/eventos{,.test}.ts`, `src/modulos/vendas/publico/aplicacao/index.ts`, `src/app/composicao.ts`, `src/services/firestoreService.js`, `tests/e2e/pdv.spec.ts`, `scripts/qualidade/{linha-de-base-lint,excecoes-caminhos,excecoes-colecoes,excecoes-tamanho}.json`, `.size-limit.json`, `01-diagnostico.md` (PDVVEN-22), `02-plano.md`, `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/modulos/vendas`; `npm run test:e2e -- tests/e2e/pdv.spec.ts`. Nos tablets (R2): modo avião, registrar uma venda, conferir que aparece na lista; tirar do modo avião e conferir no outro aparelho.
+- **Impacto em dados de produção:** nenhum agora. Na R2, a venda e a baixa gravam os mesmos campos de hoje.
+- **Riscos e pontos de atenção:** uma venda feita sem rede que o servidor recuse depois (regras) some do aparelho quando a recusa chega, com o aviso só no console; a fila de envios pendentes e o aviso na tela vêm na F4 (§4.6). Uma venda sem rede seguida de troca de conta no mesmo aparelho é coberta na F4-T06.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F3-T04b a F3-T04e.

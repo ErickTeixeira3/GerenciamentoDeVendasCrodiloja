@@ -687,7 +687,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
 **Checkout**
 - [ ] **PDVVEN-21** Carrinho vazio: não faz nada. Sem origem: warning "Por favor, crie ou selecione uma origem no topo antes de registrar a venda!".
-- [ ] **PDVVEN-22** Durante o envio: botão desabilitado com "Gravando...".
+- [ ] **PDVVEN-22** Durante o envio: botão desabilitado com "Gravando...". **Mudou na F3-T04 (R-0065, A6):** a venda é gravada no aparelho e a tela confirma na hora, com ou sem rede; o envio ao banco segue depois, sozinho, quando há conexão. Antes, sem rede, o botão ficava em "Gravando..." até a rede voltar.
 - [ ] **PDVVEN-23** Natureza do desconto, por prioridade: `REGRA_ORIGEM` > `MANUAL` > `COMBINADO` > `PROMOCAO_AUTOMATICA` > `FORMA_PAGAMENTO`. Sem desconto: `NENHUM`.
 - [ ] **PDVVEN-24** Depósito da venda: o da origem; se não houver, o padrão; depois `deposits[0]`; por fim `null`.
 - [ ] **PDVVEN-25** Payload gravado:

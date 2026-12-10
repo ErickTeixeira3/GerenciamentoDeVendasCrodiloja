@@ -12,7 +12,13 @@ import { criarRepositoriosDeOrigens } from '@modulos/origens/publico/infra';
 import { criarRepositoriosDePagamentos } from '@modulos/pagamentos/publico/infra';
 import { criarRepositoriosDaPrecificacao } from '@modulos/precificacao/publico/infra';
 import { criarRepositoriosDePromocoes } from '@modulos/promocoes/publico/infra';
-import { criarRegistroDeContribuidoresDoLote, type ContribuidorDoLoteDeVenda } from '@modulos/vendas/publico/aplicacao';
+import {
+  criarRegistroDeContribuidoresDoLote,
+  registrarVendaV1,
+  type ContribuidorDoLoteDeVenda,
+  type DependenciasDeVendas,
+  type DocumentoDaVendaV1,
+} from '@modulos/vendas/publico/aplicacao';
 import { criarRepositoriosDeVendas } from '@modulos/vendas/publico/infra';
 import {
   criarArmazenamentoDaSessao,
@@ -59,6 +65,30 @@ function criarRepositorios(ctx: ContextoDoRepositorio) {
 
 export type Repositorios = ReturnType<typeof criarRepositorios>;
 
+/** Casos de uso da sessão (F3-T04), sobre os repositórios e os pontos de extensão do app. */
+function criarCasosDeUso(
+  repositorios: Repositorios,
+  unidadeDeTrabalho: UnidadeDeTrabalho,
+  extensoes: RegistrosDeExtensao,
+) {
+  const vendas: DependenciasDeVendas = {
+    unidadeDeTrabalho,
+    vendas: repositorios.vendas.base,
+    produtos: repositorios.produtos.base,
+    contribuidores: extensoes.contribuidoresDoLoteDeVenda,
+    assinantes: extensoes.assinantesDeEventos,
+    aoFalharAssinante: (erro, assinante, evento) =>
+      console.error(`Assinante "${assinante}" falhou em ${evento.tipo}:`, erro),
+  };
+  return {
+    vendas: {
+      registrar: (venda: DocumentoDaVendaV1) => registrarVendaV1(vendas, venda),
+    },
+  };
+}
+
+export type CasosDeUso = ReturnType<typeof criarCasosDeUso>;
+
 export interface ComposicaoDaSessao {
   readonly contexto: ContextoDaSessao;
   readonly dados: DadosDaSessao;
@@ -68,6 +98,7 @@ export interface ComposicaoDaSessao {
   readonly geradorDeId: GeradorDeId;
   readonly contadorDeUso: ContadorDeUso;
   readonly repositorios: Repositorios;
+  readonly casosDeUso: CasosDeUso;
 }
 
 /** Pontos de extensão abertos ao app (D-73): recebem as entradas antes de congelar. */
@@ -128,6 +159,7 @@ export function criarComposicaoDoApp(
       });
       return {
         repositorios,
+        casosDeUso: criarCasosDeUso(repositorios, dados.unidadeDeTrabalho, extensoes),
         contexto,
         dados,
         unidadeDeTrabalho: dados.unidadeDeTrabalho,

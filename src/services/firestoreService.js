@@ -1,5 +1,4 @@
 import { 
-  collection, 
   updateDoc, 
   doc, 
   serverTimestamp, 
@@ -16,6 +15,7 @@ import { sessaoDaContaAtual } from "../app/composicao.firebase";
 // cadastros passam pelos repositórios dos módulos (src/modulos/*/infra/repositorios.ts); as gravações de venda e
 // de estoque passam para os casos de uso na F3-T04. Sai na F5-T08.
 const repositorios = () => sessaoDaContaAtual().repositorios;
+const casosDeUso = () => sessaoDaContaAtual().casosDeUso;
 
 // Os repositórios devolvem Result; as telas antigas esperam uma exceção, mostrada com mensagemParaTela.
 async function exigir(promessa) {
@@ -224,78 +224,14 @@ export async function replenishStockBatch(replenishments, depositoId = null) {
 export const subscribeSales = (callback, onError) =>
   repositorios().vendas.ouvirParaTelaV1(callback, aoFalhar("Vendas", onError));
 
+// A6 (F3-T04): a venda é registrada no aparelho e a função volta na hora, mesmo sem rede. A recusa do servidor,
+// se vier depois, fica no console (o estoque e a venda voltam sozinhos no cache).
 export async function createSale(saleData) {
-  const actor = getAuditActor();
-  const batch = writeBatch(db);
-
-  const totalFinal = Number(saleData.valorTotal || 0);
-  const descFinal = Number(saleData.desconto || 0);
-  const naturezaDesc = saleData.auditoriaDesconto?.natureza || (descFinal > 0 ? "NAO_ESPECIFICADO" : "NENHUM");
-
-  // 1. Cria a venda com trilha de auditoria completa no próprio documento
-  const salesColRef = collection(db, "Vendas");
-  const newSaleDocRef = doc(salesColRef);
-  batch.set(newSaleDocRef, {
-    ...saleData,
-    excluido: false,
-    criadoPor: actor.email,
-    criadoPorUid: actor.uid,
-    atualizadoPor: actor.email,
-    criadoEm: serverTimestamp(),
-    atualizadoEm: serverTimestamp(),
-    historicoLogs: [
-      buildLogEntry(
-        "CRIACAO",
-        `Venda criada no PDV (Total: R$ ${totalFinal.toFixed(2)}${descFinal > 0 ? ` | Desc: R$ ${descFinal.toFixed(2)} [${naturezaDesc}]` : ''})`,
-        {
-          valorTotal: totalFinal,
-          subtotal: Number(saleData.subtotal || totalFinal),
-          desconto: descFinal,
-          naturezaDesconto: naturezaDesc,
-          formaPagamento: saleData.formaPagamento || "pix",
-          eventoNome: saleData.eventoNome || ""
-        }
-      )
-    ]
+  const { id, noServidor } = await exigir(casosDeUso().vendas.registrar(saleData));
+  noServidor.then((r) => {
+    if (!r.ok) console.error("Venda recusada pelo servidor:", r.erro.causa ?? r.erro);
   });
-
-  // 2. Abate do estoque de cada item vendido (valores negativos permitidos)
-  if (Array.isArray(saleData.itens)) {
-    for (const item of saleData.itens) {
-      if (item.produtoId) {
-        const prodRef = doc(db, "Produtos", item.produtoId);
-        const qty = Number(item.quantidade || 1);
-        const updateFields = {
-          estoque: increment(-qty),
-          atualizadoEm: serverTimestamp(),
-          atualizadoPor: actor.email
-        };
-        if (saleData.depositoId) {
-          try {
-            const prodSnap = await getDoc(prodRef);
-            if (prodSnap.exists()) {
-              const pData = prodSnap.data();
-              const depMap = pData.estoquePorDeposito || {};
-              if (depMap[saleData.depositoId] !== undefined) {
-                updateFields[`estoquePorDeposito.${saleData.depositoId}`] = increment(-qty);
-              } else {
-                const baseStock = typeof pData.estoque === 'number' ? pData.estoque : (Number(pData.estoque) || 0);
-                updateFields[`estoquePorDeposito.${saleData.depositoId}`] = baseStock - qty;
-              }
-            } else {
-              updateFields[`estoquePorDeposito.${saleData.depositoId}`] = increment(-qty);
-            }
-          } catch (e) {
-            updateFields[`estoquePorDeposito.${saleData.depositoId}`] = increment(-qty);
-          }
-        }
-        batch.update(prodRef, updateFields);
-      }
-    }
-  }
-
-  await batch.commit();
-  return newSaleDocRef;
+  return { id };
 }
 
 export async function updateSale(saleId, originalSale, updatedSaleData) {

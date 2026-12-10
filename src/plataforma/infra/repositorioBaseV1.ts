@@ -3,6 +3,8 @@
 // (relógio do aparelho, porque o `serverTimestamp` não funciona dentro de listas; a `Auditoria` com a hora do servidor
 // chega na F6). Os repositórios de cada módulo (no `infra/` dele) usam esta base com os textos de log de hoje.
 import { sucesso, type Result } from '../dominio/erros';
+import type { AuditoriaV1 } from '../dominio/eventos';
+import type { DocumentosV1 } from '../aplicacao/documentosV1';
 import type { GeradorDeId, Relogio } from '../aplicacao/portas';
 import {
   horaDoServidor,
@@ -25,11 +27,8 @@ export interface ContextoDoRepositorio {
   readonly autor: () => AutorV1;
 }
 
-export interface RegistroDoLog {
-  readonly acao: string;
-  readonly detalhes?: string;
-  readonly alteracoes?: Readonly<Record<string, unknown>> | null;
-}
+/** A entrada do histórico: a mesma `auditoriaV1` dos eventos de domínio (F3-T10). */
+export type RegistroDoLog = AuditoriaV1;
 
 /** Grava um lote e espera a confirmação do servidor (as gravações de cadastro mostram o erro na tela, como hoje). */
 export async function gravarEConfirmar(uow: UnidadeDeTrabalho, montar: (lote: Lote) => void): Promise<Result<void>> {
@@ -58,6 +57,16 @@ export function criarRepositorioBaseV1(colecao: string, ctx: ContextoDoRepositor
     historicoLogs: unirAoArray(entrada(registro)),
   });
 
+  const metadadosDeEdicao = (): Dados => ({ atualizadoEm: horaDoServidor(), atualizadoPor: ctx.autor().email });
+
+  const camposDeExclusao = (registro: RegistroDoLog, extras: Dados = {}): Dados => {
+    const autor = ctx.autor();
+    return camposDeEdicao(
+      { excluido: true, ...extras, excluidoEm: horaDoServidor(), excluidoPor: autor.email, excluidoPorUid: autor.uid },
+      registro,
+    );
+  };
+
   /** Acrescenta a criação a um lote; devolve o id gerado no aparelho. */
   const criarNoLote = (escritas: Escritas, dados: Dados, registro: RegistroDoLog): string => {
     const id = ctx.geradorDeId.novoId();
@@ -75,11 +84,18 @@ export function criarRepositorioBaseV1(colecao: string, ctx: ContextoDoRepositor
     return id;
   };
 
-  return {
-    colecao,
+  const documentos: DocumentosV1 = {
     alvo,
-    camposDeEdicao,
+    lerDoCache: (id: string) => ctx.leitor.lerDoCache(alvo(id)),
     criarNoLote,
+    camposDeEdicao,
+    camposDeExclusao,
+    metadadosDeEdicao,
+  };
+
+  return {
+    ...documentos,
+    colecao,
 
     ouvirDocumentos(
       aoMudar: (documentos: readonly DocumentoLido[]) => void,
@@ -88,8 +104,6 @@ export function criarRepositorioBaseV1(colecao: string, ctx: ContextoDoRepositor
     ): () => void {
       return ctx.leitor.ouvirColecao(colecao, ordem, aoMudar, aoFalhar);
     },
-
-    lerDoCache: (id: string) => ctx.leitor.lerDoCache(alvo(id)),
 
     async criar(dados: Dados, registro: RegistroDoLog): Promise<Result<{ readonly id: string }>> {
       let id = '';
@@ -107,21 +121,8 @@ export function criarRepositorioBaseV1(colecao: string, ctx: ContextoDoRepositor
 
     /** Exclusão lógica: o documento fica no banco com `excluido: true` (AGENTS.md §2.10). */
     excluir(id: string, registro: RegistroDoLog, extras: Dados = {}): Promise<Result<void>> {
-      const autor = ctx.autor();
       return gravarEConfirmar(ctx.unidadeDeTrabalho, (lote) =>
-        lote.atualizarParcial(
-          alvo(id),
-          camposDeEdicao(
-            {
-              excluido: true,
-              ...extras,
-              excluidoEm: horaDoServidor(),
-              excluidoPor: autor.email,
-              excluidoPorUid: autor.uid,
-            },
-            registro,
-          ),
-        ),
+        lote.atualizarParcial(alvo(id), camposDeExclusao(registro, extras)),
       );
     },
 

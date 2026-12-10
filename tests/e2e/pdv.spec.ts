@@ -13,13 +13,16 @@ const pagarCom = (page: Page, forma: 'Pix' | 'Dinheiro' | 'Débito' | 'Crédito'
     .getByRole('button', { name: new RegExp(`^${forma}`) })
     .click();
 
-/** Finaliza e devolve a venda nova gravada no emulador. */
+/**
+ * Finaliza e devolve a venda nova gravada no emulador. Desde a F3-T04 (A6), a tela confirma a venda assim que ela é
+ * gravada no aparelho; o envio ao banco vem logo depois, por isso a leitura espera a venda chegar.
+ */
 async function finalizar(page: Page, banco: Banco) {
   await carrinho(page).getByTitle('Finalizar Venda').click();
   await expect(page.getByText('Venda Registrada!')).toBeVisible();
-  const novas = (await banco.colecao('Vendas')).filter((v) => !v.id.startsWith('v-'));
-  expect(novas).toHaveLength(1);
-  return novas[0] as Record<string, unknown>;
+  const novas = async () => (await banco.colecao('Vendas')).filter((v) => !v.id.startsWith('v-'));
+  await expect.poll(async () => (await novas()).length).toBe(1);
+  return (await novas())[0] as Record<string, unknown>;
 }
 
 test.describe('catálogo', () => {
@@ -255,5 +258,26 @@ test.describe('checkout', () => {
     await expect(carrinho(page).getByRole('button', { name: '⚡ Auto (R$ 0,30)' })).toBeVisible();
     await adicionar(page, D.adesivo.nome); // automático sobe para 0,60 e apaga o manual
     await expect(desconto).toHaveValue('0.6');
+  });
+});
+
+test.describe('sem rede', () => {
+  test('[A6 corrigido] a venda é registrada no aparelho e chega ao banco quando a rede volta @PDVVEN-22 @PDVVEN-26', async ({
+    page,
+    context,
+    banco,
+  }) => {
+    await abrirPdv(page);
+    await adicionar(page, D.chaveiro.nome);
+    // F3-T04 (A6): antes, sem rede, o botão ficava em "Gravando..." até a rede voltar, e recarregar perdia a venda.
+    await context.setOffline(true);
+    await carrinho(page).getByTitle('Finalizar Venda').click();
+    await expect(page.getByText('Venda Registrada!')).toBeVisible();
+    const novas = async () => (await banco.colecao('Vendas')).filter((v) => !v.id.startsWith('v-'));
+    expect(await novas()).toHaveLength(0);
+    await context.setOffline(false);
+    await expect.poll(async () => (await novas()).length, { timeout: 20_000 }).toBe(1);
+    const produto = (await banco.colecao('Produtos')).find((p) => p.id === D.chaveiro.id);
+    expect(produto).toMatchObject({ estoque: -2 });
   });
 });
