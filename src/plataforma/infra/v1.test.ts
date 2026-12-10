@@ -68,5 +68,8 @@ describe('formato v1: escrita do histórico', () => {
     });
     expect(entradaDeLogV1('EDICAO', autor, em, 'x', {})).not.toHaveProperty('alteracoes');
     expect(entradaDeLogV1('EDICAO', autor, em, 'x', { a: 1 })).toMatchObject({ alteracoes: { a: 1 } });
+    // F3-T07: a versão do app que gravou, quando dada
+    expect(entradaDeLogV1('EDICAO', autor, em, 'x', null, '0.0.0+abc')).toMatchObject({ appVersao: '0.0.0+abc' });
+    expect(entradaDeLogV1('EDICAO', autor, em, 'x', null, '')).not.toHaveProperty('appVersao');
   });
 });

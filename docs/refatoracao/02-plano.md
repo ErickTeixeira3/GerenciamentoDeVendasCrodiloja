@@ -1581,6 +1581,7 @@ Status das tarefas da F2 sem linha de status: planejada.
   - Status: concluída (R-0070). Porta `Autenticacao` (`plataforma/aplicacao/autenticacao.ts`), adaptadores `plataforma/infra/auth/{firebase,memoria}.ts`, `AdaptadoresDoApp.autenticacao` no lugar do `contaAtual`, `mensagemDoLogin` com os textos de hoje (SHELL-24). Regras novas no `check:dependencias`: o SDK do Firebase só entra pela infra, e o cliente do Firebase só pela raiz de composição.
 - **F3-T06 · Testes de integração no emulador.** Cobrem cada repositório e caso de uso, inclusive concorrência entre dois clientes e uso offline.
 - **F3-T07 · `appVersao` gravado** nas vendas e na auditoria. É um campo novo, que não quebra nada.
+  - Status: concluída (R-0071). A versão do build (`0.0.0+<sha>`, `VERSAO_GRAVADA` em `plataforma/config/versao.ts`) vem pela composição (`AdaptadoresDoApp.appVersao`); vai na venda registrada e em cada entrada do `historicoLogs`, a auditoria de hoje. A coleção `Auditoria` (F8) também a terá.
 - **F3-T08 · Contexto de empresa e loja e construtor de caminhos** (D-26, D-56, §4.7).
   - `plataforma/tenancy/caminhos.ts` com dois layouts: `raiz` (o de hoje, até a F6) e `empresas` (`Empresas/{empresaId}/…` e `…/Lojas/{lojaId}/…`), só para coleções declaradas.
   - Repositórios criados por contexto (`criarRepositorios({ empresaId, lojaId })`).

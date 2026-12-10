@@ -261,6 +261,16 @@ test.describe('checkout', () => {
   });
 });
 
+// F3-T07: a versão do build vai na venda e na entrada do histórico (campo novo, sem efeito na tela).
+test('a venda grava a versão do app que a registrou @PDVVEN-25', async ({ page, banco }) => {
+  await abrirPdv(page);
+  await adicionar(page, D.chaveiro.nome);
+  const venda = await finalizar(page, banco);
+  const versao = /^\d+\.\d+\.\d+\+[0-9a-f]{7,}(\.mod)?$/;
+  expect(venda['appVersao']).toMatch(versao);
+  expect((venda['historicoLogs'] as Record<string, unknown>[])[0]?.['appVersao']).toBe(venda['appVersao']);
+});
+
 test.describe('sem rede', () => {
   test('[A6 corrigido] a venda é registrada no aparelho e chega ao banco quando a rede volta @PDVVEN-22 @PDVVEN-26', async ({
     page,

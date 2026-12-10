@@ -25,6 +25,8 @@ export interface ContextoDoRepositorio {
   readonly relogio: Relogio;
   /** Quem está gravando (a conta da sessão). */
   readonly autor: () => AutorV1;
+  /** A versão do app que grava, em cada entrada do histórico (F3-T07). */
+  readonly appVersao: string;
 }
 
 /** A entrada do histórico: a mesma `auditoriaV1` dos eventos de domínio (F3-T10). */
@@ -47,6 +49,7 @@ export function criarRepositorioBaseV1(colecao: string, ctx: ContextoDoRepositor
       ctx.relogio.agora(),
       registro.detalhes ?? '',
       registro.alteracoes ?? null,
+      ctx.appVersao,
     );
 
   /** Campos de uma edição: os dados, `atualizadoEm`, `atualizadoPor` e a entrada no histórico. */

@@ -62,6 +62,8 @@ export interface AdaptadoresDoApp {
   readonly contadorDeUso: ContadorDeUso;
   /** O Auth (F3-T05): a conta logada é a que grava. */
   readonly autenticacao: Autenticacao;
+  /** A versão do build, gravada nas vendas e no histórico (F3-T07). */
+  readonly appVersao: string;
 }
 
 function criarRepositorios(ctx: ContextoDoRepositorio) {
@@ -83,8 +85,10 @@ function criarCasosDeUso(
   repositorios: Repositorios,
   unidadeDeTrabalho: UnidadeDeTrabalho,
   extensoes: RegistrosDeExtensao,
+  appVersao: string,
 ) {
   const vendas: DependenciasDeVendas = {
+    appVersao,
     unidadeDeTrabalho,
     vendas: repositorios.vendas.base,
     produtos: repositorios.produtos.base,
@@ -184,10 +188,11 @@ export function criarComposicaoDoApp(
         geradorDeId: adaptadores.geradorDeId,
         relogio: adaptadores.relogio,
         autor: () => autorV1(adaptadores.autenticacao.contaAtual()),
+        appVersao: adaptadores.appVersao,
       });
       return {
         repositorios,
-        casosDeUso: criarCasosDeUso(repositorios, dados.unidadeDeTrabalho, extensoes),
+        casosDeUso: criarCasosDeUso(repositorios, dados.unidadeDeTrabalho, extensoes, adaptadores.appVersao),
         contexto,
         dados,
         unidadeDeTrabalho: dados.unidadeDeTrabalho,

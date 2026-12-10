@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { criarRegistroDeAssinantes } from '@plataforma/eventos/registros';
-import { AGORA_DOS_TESTES, criarContextoEmMemoria } from '@plataforma/infra/contextoEmMemoria';
+import { AGORA_DOS_TESTES, APP_VERSAO_DOS_TESTES, criarContextoEmMemoria } from '@plataforma/infra/contextoEmMemoria';
 import { criarRepositorioBaseV1 } from '@plataforma/infra/repositorioBaseV1';
 import { declararColecao } from '@plataforma/registros/colecoes';
 import { COLECAO_DE_VENDAS } from '../colecoes';
@@ -28,6 +28,7 @@ function preparar() {
       reagir: (e) => recebidos.push(`${e.tipo}:${e.agregadoId}`),
     }),
     aoFalharAssinante: vi.fn<DependenciasDeVendas['aoFalharAssinante']>(),
+    appVersao: APP_VERSAO_DOS_TESTES,
   };
   tudo.banco.semear('Produtos/p1', { estoque: 8, estoquePorDeposito: { d1: 2 } });
   tudo.banco.semear('Produtos/p2', { estoque: 6 });

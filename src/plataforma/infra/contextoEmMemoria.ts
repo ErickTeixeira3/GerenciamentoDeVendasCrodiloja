@@ -12,6 +12,7 @@ import { autorV1 } from './v1';
 
 export const AGORA_DOS_TESTES = new Date('2026-12-10T12:00:00Z');
 export const CONTA_DOS_TESTES = Object.freeze({ uid: 'u1', email: 'u1@teste.local' });
+export const APP_VERSAO_DOS_TESTES = '0.0.0+teste';
 
 export function criarContextoEmMemoria(declaracoes: readonly DeclaracaoDeColecao[]) {
   const relogio = criarRelogioManual(AGORA_DOS_TESTES);
@@ -23,6 +24,7 @@ export function criarContextoEmMemoria(declaracoes: readonly DeclaracaoDeColecao
     geradorDeId: criarGeradorSequencial(),
     relogio,
     autor: () => autorV1(CONTA_DOS_TESTES),
+    appVersao: APP_VERSAO_DOS_TESTES,
   };
   return { banco, caminhos, relogio, ctx };
 }

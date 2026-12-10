@@ -70,9 +70,12 @@ export function entradaDeLogV1(
   em: Date,
   detalhes = '',
   alteracoes: Readonly<Record<string, unknown>> | null = null,
+  appVersao?: string,
 ): Record<string, unknown> {
   const entrada: Record<string, unknown> = { acao, por: autor.email, uid: autor.uid, em: em.toISOString(), detalhes };
   if (alteracoes && Object.keys(alteracoes).length > 0) entrada['alteracoes'] = alteracoes;
+  // F3-T07: a versão do app que gravou (campo novo; o buildLogEntry de hoje não tinha).
+  if (appVersao) entrada['appVersao'] = appVersao;
   return entrada;
 }
 

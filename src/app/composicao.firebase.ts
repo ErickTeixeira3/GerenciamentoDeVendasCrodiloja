@@ -13,6 +13,7 @@ import type { Autenticacao } from '@plataforma/aplicacao/autenticacao';
 import { criarAutenticacaoFirebase } from '@plataforma/infra/auth/firebase';
 import { auth, db } from '@plataforma/infra/firebase/cliente';
 import { CONTEXTO_DA_RAIZ, criarFonteFirestore } from '@plataforma/infra/fonteDeDados';
+import { VERSAO_GRAVADA } from '@plataforma/config/versao';
 
 let composicao: ComposicaoDoApp | null = null;
 
@@ -24,6 +25,7 @@ export function composicaoDoApp(): ComposicaoDoApp {
     armazenamento: criarArmazenamentoDoNavegador(),
     contadorDeUso: SEM_CONTAGEM_DE_USO,
     autenticacao: criarAutenticacaoFirebase(auth),
+    appVersao: VERSAO_GRAVADA,
   });
   return composicao;
 }

@@ -15,4 +15,6 @@ export interface DependenciasDeVendas {
   readonly assinantes: Registro<AssinanteDeEvento>;
   /** A falha de um assinante não desfaz a venda; o app a mostra no console. */
   readonly aoFalharAssinante: (erro: unknown, assinante: string, evento: EventoDeDominio) => void;
+  /** A versão do app, gravada na venda registrada (F3-T07). */
+  readonly appVersao: string;
 }

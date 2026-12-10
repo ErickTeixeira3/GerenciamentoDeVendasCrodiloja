@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { declararColecao } from '../registros/colecoes';
-import { AGORA_DOS_TESTES, aguardarAvisos, criarContextoEmMemoria } from './contextoEmMemoria';
+import { AGORA_DOS_TESTES, aguardarAvisos, APP_VERSAO_DOS_TESTES, criarContextoEmMemoria } from './contextoEmMemoria';
 import { criarRepositorioBaseV1, gravarEConfirmar } from './repositorioBaseV1';
 
 const DECLARACOES = [declararColecao('empresa', 'Coisas', { dono: 'teste' })];
 const EM = AGORA_DOS_TESTES.toISOString();
-const LOG = { por: 'u1@teste.local', uid: 'u1', em: EM };
+// F3-T07: cada entrada leva a versão do app que gravou.
+const LOG = { por: 'u1@teste.local', uid: 'u1', em: EM, appVersao: APP_VERSAO_DOS_TESTES };
 
 function preparar() {
   const tudo = criarContextoEmMemoria(DECLARACOES);

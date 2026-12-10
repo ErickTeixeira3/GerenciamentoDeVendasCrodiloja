@@ -700,6 +700,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
     valorTotal, formaPagamento, observacoes:"", criadoPor }
   ```
   O service ainda adiciona `excluido:false`, os campos de auditoria e `historicoLogs[CRIACAO]`.
+  **Mudou na F3-T07 (R-0071):** a venda ganha o campo `appVersao` (a versão do build que a registrou, como `0.0.0+daf8a3c`), e cada entrada do `historicoLogs` de qualquer documento também. Nada muda na tela.
 - [ ] **PDVVEN-26** O estoque é baixado no mesmo batch da venda (com `increment`). Estoque negativo é permitido.
 - [ ] **PDVVEN-27** Sucesso:
   - Modal "Venda Registrada!" com a forma de pagamento, "(N itens)", o total e o botão "Nova Venda (Próximo Cliente)".

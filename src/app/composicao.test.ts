@@ -18,6 +18,7 @@ function composicaoEmMemoria() {
     armazenamento,
     contadorDeUso: SEM_CONTAGEM_DE_USO,
     autenticacao: criarAutenticacaoEmMemoria([], { uid: 'u1', email: 'u1@teste.local' }),
+    appVersao: '0.0.0+teste',
   });
   return { app, banco, armazenamento };
 }

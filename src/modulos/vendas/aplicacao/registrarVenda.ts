@@ -41,7 +41,11 @@ export async function registrarVendaV1(
 
   const dados = vendaRegistradaDeV1(venda);
   const lote = deps.unidadeDeTrabalho.lote();
-  const id = deps.vendas.criarNoLote(lote, { ...venda }, VENDA_REGISTRADA.auditoriaV1(dados));
+  const id = deps.vendas.criarNoLote(
+    lote,
+    { ...venda, appVersao: deps.appVersao },
+    VENDA_REGISTRADA.auditoriaV1(dados),
+  );
   const evento = VENDA_REGISTRADA.criar(id, dados);
   const metadados = deps.produtos.metadadosDeEdicao();
   for (const movimento of planejarBaixaDaVendaV1(linhas, depositoId, estoques)) {

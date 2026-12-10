@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { criarRegistroDeAssinantes } from '@plataforma/eventos/registros';
-import { aguardarAvisos, AGORA_DOS_TESTES, criarContextoEmMemoria } from '@plataforma/infra/contextoEmMemoria';
+import {
+  aguardarAvisos,
+  AGORA_DOS_TESTES,
+  APP_VERSAO_DOS_TESTES,
+  criarContextoEmMemoria,
+} from '@plataforma/infra/contextoEmMemoria';
 import { criarRepositorioBaseV1 } from '@plataforma/infra/repositorioBaseV1';
 import { declararColecao } from '@plataforma/registros/colecoes';
 import type { Registro } from '@plataforma/registros/registro';
@@ -29,6 +34,7 @@ function preparar(
     contribuidores: extras.contribuidores ?? criarRegistroDeContribuidoresDoLote(),
     assinantes: extras.assinantes ?? criarRegistroDeAssinantes(),
     aoFalharAssinante,
+    appVersao: APP_VERSAO_DOS_TESTES,
   };
   tudo.banco.semear('Produtos/p1', { nome: 'Brinco', estoque: 10, estoquePorDeposito: { d1: 4 } });
   tudo.banco.semear('Produtos/p2', { nome: 'Anel', estoque: 7 });
@@ -64,9 +70,12 @@ describe('registrarVendaV1 (A6)', () => {
       criadoPor: 'u1@teste.local',
       criadoPorUid: 'u1',
       criadoEm: AGORA_DOS_TESTES,
+      // F3-T07: a versão do app, na venda e na entrada do histórico
+      appVersao: APP_VERSAO_DOS_TESTES,
       historicoLogs: [
         {
           acao: 'CRIACAO',
+          appVersao: APP_VERSAO_DOS_TESTES,
           detalhes: 'Venda criada no PDV (Total: R$ 25,00 | Desc: R$ 5,00 [MANUAL])',
           alteracoes: {
             valorTotal: 25,

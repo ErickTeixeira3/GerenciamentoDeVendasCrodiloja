@@ -94,6 +94,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0068](#r-0068) | 2026-12-10 | F3-T04 | Casos de uso do estoque (definir, ajustar e repor); reposição em lotes de até 400 itens; a fachada sai do SDK do Firestore | Não |
 | [R-0069](#r-0069) | 2026-12-10 | F3-T04 | "Tornar Padrão" grava todos os depósitos num lote só (`definirDepositoPadrao`); F3-T04 concluída | Não |
 | [R-0070](#r-0070) | 2026-12-10 | F3-T05 | Auth atrás da porta `Autenticacao` (`plataforma/infra/auth`); App, Navbar e Login sem `firebase/auth`; regras de dependência do Firebase | Não |
+| [R-0071](#r-0071) | 2026-12-10 | F3-T07 | `appVersao` gravado na venda e em cada entrada do histórico | Não |
 
 ## Modelo de entrada
 
@@ -2247,3 +2248,36 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma. O `AuthProvider` e a tela nova de login vêm na F4.
+
+## R-0071
+
+**2026-12-10 · F3-T07 · `appVersao` gravado na venda e no histórico**
+
+- **Decisões e IDs:** F3-T07; AGENTS.md §7 (versão do app → commit); §2.15 (campo novo, opcional, aceito pelas regras antes do app que o grava); PDVVEN-25.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0071)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `plataforma/config/versao.ts`: `versaoGravada` e `VERSAO_GRAVADA`, a versão do build sem o "v" (`0.0.0+daf8a3c`, com `.mod` em build não commitado). Sem a versão, grava "desconhecida".
+  2. A versão chega pela raiz de composição:
+     - `AdaptadoresDoApp.appVersao` (`composicao.firebase.ts` passa a `VERSAO_GRAVADA`);
+     - `ContextoDoRepositorio.appVersao`;
+     - `DependenciasDeVendas.appVersao`.
+  3. `entradaDeLogV1` ganhou o parâmetro opcional `appVersao`. O repositório base o passa em toda entrada do `historicoLogs` (criação, edição, exclusão, restauração e as auditorias dos eventos), a auditoria de hoje.
+  4. `registrarVendaV1` grava `appVersao` na venda. Ele vem depois dos dados da tela, que não o sobrescrevem. A edição não o muda.
+  5. Testes:
+     - `versao.test.ts`, `v1.test.ts` e `registrarVenda.test.ts` ganharam casos;
+     - o `repositorioBaseV1.test.ts`, que compara as entradas inteiras, passou a esperar o campo;
+     - o contexto em memória dos testes usa `APP_VERSAO_DOS_TESTES` (`0.0.0+teste`);
+     - E2E novo: `pdv.spec.ts` › a venda grava a versão do app que a registrou. A venda e a 1ª entrada do histórico trazem a versão do build, no formato `x.y.z+sha`.
+- **Mudança visível:** nenhuma na tela. Nos dados, a venda e as entradas novas do histórico ganham `appVersao`. As regras de contenção (R-0006) aceitam o campo, e as telas antigas não leem o histórico. Checklist (PDVVEN-25) e matriz (PDVVEN-25) atualizados.
+- **Execuções:**
+  - `npx vitest run`: 85 arquivos. A 1ª rodada falhou nos 2 casos do `repositorioBaseV1.test.ts` que comparam a entrada inteira (esperado; atualizados). Depois, `src/modulos/vendas` e `src/plataforma` com 275 passando.
+  - `npm run test:e2e -- tests/e2e/pdv.spec.ts`: 11 passando, com o novo.
+  - `lint:base` 90. `check:dependencias`: 210 módulos e 0 violações. `check:bundle` 328,25 kB de 329 kB. `npm run verify` no pre-commit.
+- **Arquivos:**
+  - alterados: `src/plataforma/config/versao{,.test}.ts`, `src/plataforma/infra/{v1,v1.test,repositorioBaseV1,repositorioBaseV1.test,contextoEmMemoria}.ts`, `src/modulos/vendas/aplicacao/{dependencias,registrarVenda,registrarVenda.test,cancelarVenda.test,editarVenda.test}.ts`, `src/app/composicao{,.firebase,.test}.ts` e `tests/e2e/pdv.spec.ts`;
+  - documentação: `01-diagnostico.md` (PDVVEN-25), `02-plano.md`, `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/plataforma src/modulos/vendas`; `npm run test:e2e -- tests/e2e/pdv.spec.ts`. Depois da R2, uma venda nova traz `appVersao` com o commit publicado.
+- **Impacto em dados de produção:** nenhum agora. Na R2, as vendas novas e as entradas novas do histórico ganham o campo. Os documentos antigos não mudam.
+- **Como reverter:** `git revert` do commit. Os documentos gravados com o campo continuam válidos, porque ninguém o lê.
+- **Pendências geradas:** nenhuma. O mapper v1 de vendas e a M012 podem levar o campo para o `appVersao` da venda v2.
