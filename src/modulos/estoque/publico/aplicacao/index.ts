@@ -9,4 +9,5 @@ export {
   type DependenciasDoEstoque,
   type ItemDaReposicao,
 } from '../../aplicacao/ajustesDeEstoque';
+export { definirDepositoPadraoV1, type DependenciasDoDepositoPadrao } from '../../aplicacao/depositoPadrao';
 export { escreverMovimentoV1 } from '../../aplicacao/escritasV1';

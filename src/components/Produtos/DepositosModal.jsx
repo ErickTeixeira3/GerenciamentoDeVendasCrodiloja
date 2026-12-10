@@ -13,7 +13,7 @@ import {
   addDeposit, 
   updateDeposit, 
   deleteDeposit, 
-  setEventDeposit, mensagemParaTela
+  setEventDeposit, setDefaultDeposit, mensagemParaTela
 } from '../../services/firestoreService';
 import {
   depositoPadraoV1,
@@ -128,11 +128,8 @@ export default function DepositosModal({
   const handleSetDefault = async (dId, e) => {
     e?.stopPropagation();
     try {
-      // Remove o status padrão dos outros depósitos e define para este
-      const promises = deposits.map(d => {
-        return updateDeposit(d.id, { padrao: d.id === dId });
-      });
-      await Promise.all(promises);
+      // Remove o status padrão dos outros depósitos e define para este, num lote só (F3-T04)
+      await setDefaultDeposit(dId, deposits.map(d => d.id));
       toast.success("Depósito padrão alterado!");
     } catch (err) {
       toast.error("Erro ao definir depósito padrão: " + mensagemParaTela(err));

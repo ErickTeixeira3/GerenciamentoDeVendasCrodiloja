@@ -894,7 +894,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - O select grava na hora.
   - Mensagens próprias para quando não há origens ou não há depósitos.
 - [ ] **TAXDEP-07** Lista com o padrão primeiro.
-  - Badge "★ Depósito Principal". Botão "Tornar Padrão" (N updates).
+  - Badge "★ Depósito Principal". Botão "Tornar Padrão" (N updates). **Mudou na F3-T04 (R-0069):** um lote só, com a mesma entrada de histórico em cada depósito; se um falhar, nenhum muda (antes, podiam ficar dois padrões ou nenhum).
   - Renomear nome e descrição.
   - Excluir: a confirmação lista as origens vinculadas; desvincula as origens e faz soft delete.
   - Chips de origens vinculadas.

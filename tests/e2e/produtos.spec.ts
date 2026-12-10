@@ -99,3 +99,18 @@ test('categorias: criar aceita nome duplicado @TAXDEP-01', async ({ page, banco 
     .poll(async () => (await banco.colecao('Categorias')).filter((c) => c.nome === D.catBottons.nome).length)
     .toBe(2);
 });
+
+// F3-T04e: "Tornar Padrão" grava todos os depósitos num lote só (antes, uma gravação por depósito).
+test('depósitos: "Tornar Padrão" troca o padrão de todos de uma vez @TAXDEP-07', async ({ page, banco }) => {
+  await abrirProdutos(page);
+  await page.getByRole('button', { name: 'Estoque', exact: true }).click();
+  await page.getByRole('button', { name: /Gerenciar Depósitos/ }).click();
+  await page.getByRole('button', { name: 'Tornar Padrão' }).click();
+  await expect(page.getByText('Depósito padrão alterado!')).toBeVisible();
+  await expect
+    .poll(async () => (await banco.colecao('Depositos')).map((d) => [d.nome, d.padrao]).sort())
+    .toEqual([
+      ['Feira', true],
+      ['Loja', false],
+    ]);
+});

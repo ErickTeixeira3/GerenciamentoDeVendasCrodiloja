@@ -1571,11 +1571,12 @@ Status das tarefas da F2 sem linha de status: planejada.
   - `reporEstoque`: lotes de no máximo 400.
   - `definirDepositoPadrao`: atômico.
   - Corrige A6, M1, M2 e o estouro do lote acima de 500, uma subtarefa por correção (D-18). O rascunho é limpo logo depois do commit local, porque as regras de contenção ainda aceitariam um reenvio (§4.6).
-  - Status: em andamento.
+  - Status: concluída (R-0065 a R-0069).
     - F3-T04a, `registrarVenda` (R-0065): `vendas/aplicacao/registrarVenda.ts`, sobre a porta `DocumentosV1` (`plataforma/aplicacao/documentosV1.ts`, que o repositório base implementa) e a escrita de movimento `estoque/aplicacao/escritasV1.ts`; casos de uso montados por sessão (`ComposicaoDaSessao.casosDeUso`). Corrige A6: a fachada volta depois da gravação no aparelho, e o PDV limpa o carrinho na hora, com ou sem rede.
     - F3-T04b, `cancelarVenda` (R-0066): `vendas/aplicacao/cancelarVenda.ts`, a transação do M1 (F1-T06) como caso de uso, com os eventos `VendaCancelada` e `EstoqueAjustado` (um por estorno) e os contribuidores do lote.
     - F3-T04c, `editarVenda` (R-0067): `vendas/aplicacao/editarVenda.ts`, em transação, relendo a venda gravada; corrige o M2 (recusa a venda cancelada).
     - F3-T04d, estoque (R-0068): `estoque/aplicacao/ajustesDeEstoque.ts` (`definirEstoqueV1`, `ajustarEstoqueV1` e `reporEstoqueV1`), com o evento `EstoqueAjustado`; a reposição vai em lotes de até 400 itens (corrige o estouro acima de 500). A fachada não usa mais o SDK do Firestore.
+    - F3-T04e, `definirDepositoPadrao` (R-0069): `estoque/aplicacao/depositoPadrao.ts`, todos os depósitos da lista num lote só (antes, N gravações soltas). O A3 (trocar o padrão realoca o estoque implícito) continua até a F7-T07.
 - **F3-T05 · Auth atrás de `plataforma/infra/auth`.** Acaba o `firebase/auth` direto em App, Navbar e Login.
 - **F3-T06 · Testes de integração no emulador.** Cobrem cada repositório e caso de uso, inclusive concorrência entre dois clientes e uso offline.
 - **F3-T07 · `appVersao` gravado** nas vendas e na auditoria. É um campo novo, que não quebra nada.

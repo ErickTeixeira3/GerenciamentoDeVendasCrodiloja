@@ -9,6 +9,7 @@ import { COLECOES_DECLARADAS, EVENTOS_DECLARADOS } from './modulos';
 import { criarRepositoriosDoCatalogo } from '@modulos/catalogo/publico/infra';
 import {
   ajustarEstoqueV1,
+  definirDepositoPadraoV1,
   definirEstoqueV1,
   reporEstoqueV1,
   type AjusteDeEstoque,
@@ -102,6 +103,8 @@ function criarCasosDeUso(
       ajustar: (ajuste: AjusteDeEstoque) => ajustarEstoqueV1(estoque, ajuste),
       repor: (itens: readonly ItemDaReposicao[], depositoId: string | null) =>
         reporEstoqueV1(estoque, itens, depositoId),
+      definirDepositoPadrao: (depositoId: string, ids: readonly string[]) =>
+        definirDepositoPadraoV1(estoque, depositoId, ids),
     },
     vendas: {
       registrar: (venda: DocumentoDaVendaV1) => registrarVendaV1(vendas, venda),

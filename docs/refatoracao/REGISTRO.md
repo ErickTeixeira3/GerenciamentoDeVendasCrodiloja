@@ -92,6 +92,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0066](#r-0066) | 2026-12-10 | F3-T04 | Caso de uso `cancelarVenda`: a transação do M1 com os eventos `VendaCancelada` e `EstoqueAjustado` e os contribuidores do lote | Não |
 | [R-0067](#r-0067) | 2026-12-10 | F3-T04 | Caso de uso `editarVenda` em transação, relendo a venda gravada; corrige o M2 (edição de venda cancelada) | Não |
 | [R-0068](#r-0068) | 2026-12-10 | F3-T04 | Casos de uso do estoque (definir, ajustar e repor); reposição em lotes de até 400 itens; a fachada sai do SDK do Firestore | Não |
+| [R-0069](#r-0069) | 2026-12-10 | F3-T04 | "Tornar Padrão" grava todos os depósitos num lote só (`definirDepositoPadrao`); F3-T04 concluída | Não |
 
 ## Modelo de entrada
 
@@ -2171,3 +2172,29 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum agora. Na R2, o estoque grava os mesmos campos de hoje.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F3-T04e (`definirDepositoPadrao`).
+
+## R-0069
+
+**2026-12-10 · F3-T04e · `definirDepositoPadrao` atômico; F3-T04 concluída**
+
+- **Decisões e IDs:** F3-T04 (subtarefa e: "`definirDepositoPadrao`: atômico"); D-18, D-72; TAXDEP-07; A3 mantido até a F7-T07.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0069)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/modulos/estoque/aplicacao/depositoPadrao.ts` (novo, exportado por `estoque/publico/aplicacao`): `definirDepositoPadraoV1(deps, depositoId, ids)` grava `padrao` em todos os depósitos da lista num lote só, cada um com a entrada de hoje (`EDICAO`, "Depósito atualizado", `{ padrao }`) e os metadados de edição pela porta `DocumentosV1`. Espera a confirmação do servidor, como antes.
+  2. `casosDeUso.estoque.definirDepositoPadrao` em `src/app/composicao.ts`.
+  3. Fachada `setDefaultDeposit(depositoId, ids)` (nova). O `handleSetDefault` do `DepositosModal.jsx` passou a chamá-la, em vez de um `updateDeposit` por depósito.
+  4. E2E novo: `produtos.spec.ts` › depósitos: "Tornar Padrão" troca o padrão de todos de uma vez.
+- **Mudança visível (TAXDEP-07):** nenhuma no caminho feliz. Se uma das gravações falhar, nenhum depósito muda; antes, podiam ficar dois padrões ou nenhum. Checklist (TAXDEP-07) e matriz (TAXDEP-07) atualizados.
+- **Execuções:**
+  - `depositoPadrao.test.ts`: 3 casos (lote completo com o histórico, sem repetir id; um depósito inexistente faz o lote inteiro falhar, sem gravar nada; sem rede, a confirmação só depois da volta), passando.
+  - `npm run test:e2e -- tests/e2e/produtos.spec.ts`: 7 passando, com o novo.
+  - `lint:base` 90. `check:caminhos` 0 e 4. `check:tamanho`: o 1º `verify` falhou porque o `DepositosModal.jsx` ficou abaixo da linha de base (774 → 771); atualizada. `check:bundle` 326,81 kB de 328 kB. `npm run verify` no pre-commit.
+- **Arquivos:**
+  - novos: `src/modulos/estoque/aplicacao/{depositoPadrao,depositoPadrao.test}.ts`;
+  - alterados: `src/modulos/estoque/publico/aplicacao/index.ts`, `src/app/composicao.ts`, `src/services/firestoreService.js`, `src/components/Produtos/DepositosModal.jsx`, `tests/e2e/produtos.spec.ts` e `scripts/qualidade/excecoes-tamanho.json`;
+  - documentação: `01-diagnostico.md` (TAXDEP-07), `02-plano.md` (F3-T04 concluída), `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/modulos/estoque/aplicacao`; `npm run test:e2e -- tests/e2e/produtos.spec.ts`.
+- **Impacto em dados de produção:** nenhum agora. Na R2, os depósitos gravam os mesmos campos de hoje.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma. A F3-T04 está concluída (R-0065 a R-0069).

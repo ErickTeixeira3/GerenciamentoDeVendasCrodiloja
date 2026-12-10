@@ -215,7 +215,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | TAXDEP-04 | Excluir: confirmação; se houver produtos vinculados, mostra "ATENÇÃO: Existem N… | UAT-10 (passo a aprovar) |
 | TAXDEP-05 | Criar: nome obrigatório ("Informe o nome do depósito!") e descrição. | UAT-10 (passo a aprovar) |
 | TAXDEP-06 | Vínculo de origens: | UAT-10 (passo a aprovar) |
-| TAXDEP-07 | Lista com o padrão primeiro. | UAT-10 (passo a aprovar) |
+| TAXDEP-07 | Lista com o padrão primeiro. | UAT-10 (passo a aprovar)<br>E2E: `produtos.spec.ts` › depósitos: "Tornar Padrão" troca o padrão de todos de uma vez<br>unidade: `src/modulos/estoque/aplicacao/depositoPadrao.test.ts` |
 | REGRA-01 | Título "Regras de Preço". | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem |
 | REGRA-02 | Abas "Preços por Origem (N)", "Promoções e Combos (N)" e "Formas de Pagamento". Abre… | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem |
 | REGRA-03 | O botão do cabeçalho muda conforme a aba. "Nova Regra por Origem" fica desabilitado… | UAT-11 (passo a aprovar) |

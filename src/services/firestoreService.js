@@ -56,6 +56,8 @@ export const subscribeDeposits = (callback, onError) =>
 export const addDeposit = (data) => exigir(repositorios().depositos.criar(data));
 export const updateDeposit = (id, data) => exigir(repositorios().depositos.atualizar(id, data));
 export const deleteDeposit = (id) => exigir(repositorios().depositos.excluir(id));
+// "Tornar Padrão": todos os depósitos da lista num lote só (F3-T04).
+export const setDefaultDeposit = (depositoId, ids) => exigir(casosDeUso().estoque.definirDepositoPadrao(depositoId, ids));
 
 // --- PRODUTOS ---
 export const subscribeProducts = (callback, onError) =>
