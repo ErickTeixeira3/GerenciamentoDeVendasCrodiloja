@@ -111,6 +111,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0085](#r-0085) | 2026-12-10 | F4-T03.e | `ConexaoProvider` e `useConexao`: o estado de conexão do aparelho, como ponto de encaixe | Não |
 | [R-0086](#r-0086) | 2026-12-10 | F4-T03.d1 | `Sistema` declarada pela plataforma, regra de leitura de `Sistema/app` e o repositório na sessão | Não |
 | [R-0087](#r-0087) | 2026-12-10 | F4-T03.d2 | VersionGate: com rede e versão menor que a mínima, "Atualização necessária" (SHELL-29); fim da F4-T03 | Não |
+| [R-0088](#r-0088) | 2026-12-10 | F4-T05.a | Barra e seletor de origem em `src/app/layout/`, em TypeScript, sem mudança visível | Não |
 
 ## Modelo de entrada
 
@@ -2760,3 +2761,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/app/gates src/plataforma/aplicacao`.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** a F4-T03 está concluída. Próximas: **T05, T06, T07 e T08** (podem andar em paralelo; fichas no plano) e a **T04** por último. A release (R2 + R3) inclui criar `Sistema/app` na produção (§6), quando for necessária ou pedida (D-80).
+
+## R-0088
+
+**2026-12-10 · F4-T05.a · Barra e seletor de origem**
+
+- **Decisões e IDs:** F4-T05 (1ª parte); D-18 (sem mudança visível); SHELL-15 a SHELL-19, SHELL-27. A T05 foi dividida em T05.a (barra e seletor) e T05.b (login), anotadas na ficha.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0088)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/app/layout/Navbar.tsx`: a barra (logo, nome, versão, seletor, abas, tema e logout com confirmação), com o mesmo HTML e os mesmos estilos. As 4 abas saem de uma lista (`ABAS`); o tema vem do `useTema` (R-0083), em vez das props `theme` e `toggleTheme`.
+  2. `src/app/layout/SeletorOrigem.tsx`: o seletor da origem atual (A-Z em pt-BR, "+ Criar 1ª Origem" sem nenhuma e o "+" que abre o modal), com props tipadas.
+  3. Sai `src/components/Navbar.jsx` (`git rm`). O `AppShell` usa a barra nova e não recebe mais `theme` e `toggleTheme`; `telasAntigas.ts` perdeu a `Navbar`.
+- **Mudança visível:** nenhuma (D-18).
+- **Execuções:**
+  - `npm run test:e2e` completo: 47 passando, inclusive os do shell (abas, versão, origem, tema e logout).
+  - `typecheck` ok; `lint:base` 86; `check:dependencias` 0 violações (273 módulos); `check:tamanho`, `check:caminhos` e `format:check` ok. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/app/layout/{Navbar,SeletorOrigem}.tsx`; removido `src/components/Navbar.jsx`; alterados `src/app/layout/{AppShell.tsx,telasAntigas.ts}` e `src/app/App.tsx`; documentação: `02-plano.md` (subtarefas da T05 e andamento), `MAPA.md` (`Navbar.jsx`) e este registro.
+- **Como verificar:** `npm run test:e2e -- -g SHELL`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T05.b** (tela de login em `modulos/equipe/ui`; ficha no plano).

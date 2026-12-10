@@ -108,7 +108,7 @@ export default function App() {
   return (
     <ProvedorDaSessao store={sessao.sessao}>
       <VersionGate sistema={sessao.sistema} versaoDoApp={VERSAO_GRAVADA}>
-        <AppShell sessao={sessao} onde={onde} user={user} theme={theme} toggleTheme={toggleTheme} />
+        <AppShell sessao={sessao} onde={onde} user={user} />
       </VersionGate>
     </ProvedorDaSessao>
   );

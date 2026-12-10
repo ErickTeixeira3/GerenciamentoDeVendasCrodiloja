@@ -16,13 +16,13 @@ import {
   subDaAbaInterna,
 } from '../rotas';
 import { ErrorBoundary } from '../gates/ErrorBoundary';
+import { Navbar } from './Navbar';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { useValores } from '@plataforma/ui/dados/useValores';
 
 import {
   ConfirmModal,
   EventosModal,
-  Navbar,
   PDVView,
   ProdutosManager,
   RegrasPrecoView,
@@ -48,11 +48,9 @@ interface Props {
   readonly sessao: ComposicaoDaSessao;
   readonly onde: EmpresaELoja;
   readonly user: ContaLogada;
-  readonly theme: 'light' | 'dark';
-  readonly toggleTheme: () => void;
 }
 
-export function AppShell({ sessao, onde, user, theme, toggleTheme }: Props) {
+export function AppShell({ sessao, onde, user }: Props) {
   const rota = lerRota(useLocation().pathname);
   const navegar = useNavigate();
   const secaoAtual: Secao = rota.tipo === 'loja' && rota.secao ? rota.secao : SECAO_INICIAL;
@@ -138,8 +136,6 @@ export function AppShell({ sessao, onde, user, theme, toggleTheme }: Props) {
         onOpenNewEventModal={() => setIsEventModalOpen(true)}
         user={user}
         isHeaderHidden={isHeaderHidden}
-        theme={theme}
-        toggleTheme={toggleTheme}
       />
 
       {/* Conteúdo Principal de acordo com a Aba */}

@@ -138,13 +138,13 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 173-179 | `handleTabChange` | `app/router.tsx` (rotas) | F4-T02 | em andamento (R-0078: a aba ativa vem da URL, `lerRota` em `src/app/rotas.ts`; trocar de aba navega para `/e/{empresa}/l/{loja}/{secao}`, e o shell redireciona por `destinoDaRota`). R-0081: em `src/app/layout/AppShell.tsx`. Concluído |
 | 180-281 | Render com abas `&&`, que desmontam a view (**M7**) | `app/router.tsx` + `app/layout/AppShell.tsx` | F4-T02 | em andamento (R-0078: a seção vem da URL; as telas ainda desmontam ao trocar até a F4-T02.b, com o `<Activity>`). R-0079: cada seção monta na 1ª visita e depois fica num `<Activity>` escondido (M7); a mudança para `app/` fica com a F4-T02.d. R-0081: em `src/app/layout/AppShell.tsx` (as telas antigas passam por `src/app/layout/telasAntigas.ts`, sem conferência de tipos das props até a F5); o carregamento, o login e o destino da rota em `src/app/App.tsx`. Concluído |
 
-### `src/components/Navbar.jsx` (295 linhas)
+### `src/components/Navbar.jsx` (295 linhas; removido no R-0088, hoje `src/app/layout/Navbar.tsx` e `SeletorOrigem.tsx`)
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 17-34 | Props e `sortedEvents` | `app/layout/Navbar.tsx` + `app/layout/OrigemSelector.tsx` | F4-T05 | planejado |
-| 35-47 | `handleLogout` (`signOut` direto) | `AuthProvider.sair()` + `ConfirmProvider` | F3-T05, F4-T05 | em andamento (R-0070: `autenticacao().sair()`, pela porta do Auth; o provider vem na F4) |
-| 48-295 | Render (estilos inline, abas, botão de origem) | `Navbar.tsx` + `Navbar.module.css` | F5-T01, F5-T02 | planejado |
+| 17-34 | Props e `sortedEvents` | `app/layout/Navbar.tsx` + `app/layout/OrigemSelector.tsx` | F4-T05 | concluído (R-0088: `src/app/layout/Navbar.tsx` e `src/app/layout/SeletorOrigem.tsx`, em TypeScript; o tema vem do `useTema`) |
+| 35-47 | `handleLogout` (`signOut` direto) | `AuthProvider.sair()` + `ConfirmProvider` | F3-T05, F4-T05 | em andamento (R-0070: `autenticacao().sair()`, pela porta do Auth; o provider vem na F4. R-0088: em `src/app/layout/Navbar.tsx`, com o `confirmDialog` da fila, R-0082) |
+| 48-295 | Render (estilos inline, abas, botão de origem) | `Navbar.tsx` + `Navbar.module.css` | F5-T01, F5-T02 | em andamento (R-0088: o render foi, sem mudança visível, para `src/app/layout/Navbar.tsx` (as 4 abas por uma lista) e `SeletorOrigem.tsx`; os estilos continuam inline até a F5) |
 | (não existe) | Versão do app ao lado do nome (SHELL-27), só com largura ≥ 900 px | `plataforma/config/versao.ts` (`VERSAO_DO_APP`), lida pelo `Navbar.tsx`; o estilo vai para o `Navbar.module.css` | F0-T14, F5-T01 | em andamento (R-0020: `<span className="versao-do-app">` e classes em `src/index.css`) |
 
 ### `src/components/Auth/LoginScreen.jsx` (230 linhas)
