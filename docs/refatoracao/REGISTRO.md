@@ -106,6 +106,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0080](#r-0080) | 2026-12-10 | F4-T02.c | Sub-rotas das abas internas de Produtos e Preços: recarregar mantém a aba interna e o voltar troca de aba | Não |
 | [R-0081](#r-0081) | 2026-12-10 | F4-T02.d | Shell em `src/app/` (TypeScript): `main.tsx`, `App.tsx` e `layout/AppShell.tsx`, sem mudar o comportamento; fim da F4-T02 | Não |
 | [R-0082](#r-0082) | 2026-12-10 | F4-T03.a | Confirm em fila: dois pedidos seguidos aparecem um de cada vez, cada um com a própria resposta (corrige M20) | Não |
+| [R-0083](#r-0083) | 2026-12-10 | F4-T03.b | Tema no `TemaProvider` e toasts numa store sem React, atrás da mesma fachada `toast` | Não |
 
 ## Modelo de entrada
 
@@ -2639,3 +2640,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T03.b** (tema e toasts; ficha no plano). Depois T03.c a T03.e, T05 a T08 (em paralelo) e a T04 por último.
+
+## R-0083
+
+**2026-12-10 · F4-T03.b · Tema e toasts**
+
+- **Decisões e IDs:** F4-T03.b; D-18; SHELL-06 a SHELL-08, SHELL-13.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0083)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/app/providers/tema.ts`: `Tema`, `CHAVE_DO_TEMA` (`crodiloja_theme`, a mesma que o script anti-flash do `index.html` lê), `lerTemaSalvo`, `ContextoDoTema` e `useTema()` (erro claro fora do provider). `src/app/providers/TemaProvider.tsx`: o estado do tema, que aplica `data-theme` no `<html>` e grava no aparelho; fica no `router.tsx`, em volta do `App`. O `App.tsx` deixou de ter o estado e o efeito do tema e usa `useTema()`; a barra e o login continuam recebendo `theme` e `toggleTheme` por props.
+  2. `src/plataforma/ui/avisos/toasts.ts`: `criarAvisos(agendar?)`, uma store sem React com `mostrar`, `remover`, `lista` e `assinar`; o agendador é injetável (o padrão é o `setTimeout`). As regras de antes ficaram: sem ninguém assinando, o aviso se perde; duração 0 fica até ser fechado; ao sair o último que assina, a lista se esvazia (antes, o estado sumia com o componente).
+  3. `src/components/Common/ToastContainer.jsx`: o `Set` de listeners e o estado do componente saíram; a fachada `toast` (`show`, `success`, `error`, `warning` e `info`, com as mesmas durações) chama `avisos.mostrar`, e o componente lê a lista com `useSyncExternalStore`. O desenho do toast não mudou. O id passou de `Date.now() + Math.random()` para um contador.
+- **Mudança visível:** nenhuma (D-18).
+- **Execuções:**
+  - `npx vitest run src/plataforma/ui/avisos src/app/providers`: 6 passando (avisos: ordem, duração, fixo até fechar, perdido sem assinante, lista esvaziada, agendador padrão; tema: padrão e valor guardado, alternância no `<html>` e no aparelho, erro fora do provider).
+  - `npm run test:e2e` completo: 47 passando (2,5 min), inclusive o do tema (SHELL-06 a SHELL-08) e os que dependem dos toasts.
+  - `typecheck` ok; `lint:base` 86. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/app/providers/{tema.ts,TemaProvider.tsx,tema.test.tsx}` e `src/plataforma/ui/avisos/{toasts,toasts.test}.ts`; alterados `src/app/App.tsx`, `src/app/router.tsx` e `src/components/Common/ToastContainer.jsx`; documentação: `02-plano.md` (T03.b e andamento), `04-matriz-verificacao.md` (SHELL-06, SHELL-07), `MAPA.md` (`App.jsx` 55-82, `ToastContainer.jsx` 5-24) e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/ui/avisos src/app/providers`; `npm run test:e2e -- -g tema`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T03.c** (ErrorBoundary por seção; ficha no plano). Depois T03.d (VersionGate), T03.e (conexão), T05 a T08 (em paralelo) e a T04 por último.

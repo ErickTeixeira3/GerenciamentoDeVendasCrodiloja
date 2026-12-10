@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { CheckCircle2, AlertTriangle, AlertCircle, Info, X } from 'lucide-react';
 
-// Sistema simples e desacoplado de eventos para disparar toasts de qualquer lugar
-const listeners = new Set();
+import { criarAvisos } from '@plataforma/ui/avisos/toasts';
+
+// F4-T03.b: os toasts numa store sem React (`plataforma/ui/avisos`); a fachada `toast` continua a mesma
+const avisos = criarAvisos();
 
 export const toast = {
   show: (message, type = 'info', duration = 4000) => {
-    listeners.forEach((listener) => listener({ id: Date.now() + Math.random(), message, type, duration }));
+    avisos.mostrar(message, type, duration);
   },
   success: (message, duration = 3500) => {
     toast.show(message, 'success', duration);
@@ -23,26 +25,8 @@ export const toast = {
 };
 
 export default function ToastContainer() {
-  const [toasts, setToasts] = useState([]);
-
-  useEffect(() => {
-    const handleAdd = (newToast) => {
-      setToasts((prev) => [...prev, newToast]);
-
-      if (newToast.duration > 0) {
-        setTimeout(() => {
-          setToasts((prev) => prev.filter((t) => t.id !== newToast.id));
-        }, newToast.duration);
-      }
-    };
-
-    listeners.add(handleAdd);
-    return () => listeners.delete(handleAdd);
-  }, []);
-
-  const removeToast = (id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  const toasts = useSyncExternalStore(avisos.assinar, avisos.lista);
+  const removeToast = avisos.remover;
 
   if (toasts.length === 0) return null;
 

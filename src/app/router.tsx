@@ -5,11 +5,14 @@
 import { BrowserRouter } from 'react-router';
 
 import App from './App';
+import { TemaProvider } from './providers/TemaProvider';
 
 export function Rotas() {
   return (
     <BrowserRouter>
-      <App />
+      <TemaProvider>
+        <App />
+      </TemaProvider>
     </BrowserRouter>
   );
 }

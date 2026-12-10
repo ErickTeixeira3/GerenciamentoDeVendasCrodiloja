@@ -6,13 +6,12 @@ import { Navigate, useLocation } from 'react-router';
 import LoginScreen from '../components/Auth/LoginScreen';
 import { toast } from '../components/Common/ToastContainer';
 import { autenticacao } from './composicao.firebase';
+import { useTema } from './providers/tema';
 import { AppShell } from './layout/AppShell';
 import { destinoDaRota, lerRota } from './rotas';
 import { useSessaoDaConta } from './useSessaoDaConta';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
-
-type Tema = 'light' | 'dark';
 
 export default function App() {
   const [user, setUser] = useState<ContaLogada | null>(null);
@@ -21,19 +20,8 @@ export default function App() {
   const sessao = useSessaoDaConta(user);
   const rota = lerRota(useLocation().pathname);
 
-  // Tema: Claro por padrão, com opção para Escuro
-  const [theme, setTheme] = useState<Tema>(() =>
-    localStorage.getItem('crodiloja_theme') === 'dark' ? 'dark' : 'light',
-  );
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('crodiloja_theme', theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
+  // Tema: claro por padrão, com opção para escuro (F4-T03.b: `TemaProvider`)
+  const { tema: theme, alternar: toggleTheme } = useTema();
 
   // Monitora o estado de autenticação
   useEffect(() => {
