@@ -11,6 +11,9 @@ export const TEXTOS_DOS_ERROS: Readonly<Record<string, string>> = {
   'documento.inexistente': 'O registro não foi encontrado. Ele pode ter sido excluído.',
   'dados.invalidos': 'Dados inválidos para gravar.',
   'documento.existente': 'Já existe um registro com este identificador. Tente de novo.',
+  'vendas.naoEncontrada': 'Venda não encontrada.',
+  'vendas.jaCancelada':
+    'Esta venda já foi cancelada (em outro aparelho ou por outra pessoa). O estoque não foi estornado de novo.',
   'lote.grandeDemais': 'Operação grande demais para gravar de uma vez. Divida em partes menores.',
   'login.credenciaisInvalidas': 'E-mail ou senha incorretos.',
   'login.emailInvalido': 'E-mail inválido.',

@@ -13,17 +13,12 @@ import { escreverMovimentoV1 } from '@modulos/estoque/publico/aplicacao';
 import { VENDA_REGISTRADA, vendaRegistradaDeV1 } from '../dominio/eventos';
 import { aplicarContribuidores } from './contribuidores';
 import type { DependenciasDeVendas } from './dependencias';
+import { depositoDaVenda, linhasDaVenda } from './linhasDaVenda';
 
 export interface VendaRegistradaNoAparelho {
   readonly id: string;
   /** Resolve quando o servidor confirma ou recusa a venda; sem rede, fica pendente até a volta da conexão. */
   readonly noServidor: Promise<Result<void>>;
-}
-
-interface LinhaDaVenda {
-  readonly produtoId: string;
-  readonly nome?: string;
-  readonly quantidade: unknown;
 }
 
 /** O documento da venda no formato de hoje (`vendaDoPdvV1`), em reais. */
@@ -33,8 +28,8 @@ export async function registrarVendaV1(
   deps: DependenciasDeVendas,
   venda: DocumentoDaVendaV1,
 ): Promise<Result<VendaRegistradaNoAparelho>> {
-  const linhas = (Array.isArray(venda['itens']) ? venda['itens'] : []) as readonly LinhaDaVenda[];
-  const depositoId = typeof venda['depositoId'] === 'string' && venda['depositoId'] ? venda['depositoId'] : null;
+  const linhas = linhasDaVenda(venda);
+  const depositoId = depositoDaVenda(venda);
 
   const estoques = new Map<string, EstoqueDoProdutoV1>();
   if (depositoId) {

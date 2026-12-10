@@ -89,6 +89,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0063](#r-0063) | 2026-12-10 | F2-T06 | Teste diferencial do checkout: 3ª diferença explicada (resto de float que vira natureza `COMBINADO`), com o contraexemplo como caso fixo | Não |
 | [R-0064](#r-0064) | 2026-12-10 | F3-T10 | Eventos de domínio (registro, assinantes e catálogo v1 de vendas e estoque) e contribuidores do lote de venda, montados na raiz de composição | Não |
 | [R-0065](#r-0065) | 2026-12-10 | F3-T04 | Caso de uso `registrarVenda`: venda gravada no aparelho num lote só, com evento e contribuidores; corrige o A6 (venda sem rede) | Não |
+| [R-0066](#r-0066) | 2026-12-10 | F3-T04 | Caso de uso `cancelarVenda`: a transação do M1 com os eventos `VendaCancelada` e `EstoqueAjustado` e os contribuidores do lote | Não |
 
 ## Modelo de entrada
 
@@ -2096,3 +2097,23 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** uma venda feita sem rede que o servidor recuse depois (regras) some do aparelho quando a recusa chega, com o aviso só no console; a fila de envios pendentes e o aviso na tela vêm na F4 (§4.6). Uma venda sem rede seguida de troca de conta no mesmo aparelho é coberta na F4-T06.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F3-T04b a F3-T04e.
+
+## R-0066
+
+**2026-12-10 · F3-T04b · Caso de uso `cancelarVenda` (M1)**
+
+- **Decisões e IDs:** F3-T04 (subtarefa b); M1 (corrigido na F1-T06, R-0036, e trazido para o caso de uso); D-69 (eventos), D-72; VENHIS-12; A1 mantido até a M008.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0066)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/modulos/vendas/aplicacao/cancelarVenda.ts` (novo): `cancelarVendaV1` roda na transação da Unidade de Trabalho; relê a venda (recusa a inexistente, `vendas.naoEncontrada`, e a já cancelada, `vendas.jaCancelada`) e os produtos antes de escrever; grava a exclusão lógica (`camposDeExclusao` com `cancelada: true` e a entrada `CANCELAMENTO`), o estorno de cada item no depósito da venda (`planejarEstornoV1`, `escreverMovimentoV1`) com a entrada `ESTORNO_VENDA` no produto (evento `EstoqueAjustado`), e os contribuidores do lote com o evento `VendaCancelada`. Publica os eventos depois do sucesso. A lista de eventos recomeça a cada tentativa da transação.
+  2. `src/modulos/vendas/aplicacao/linhasDaVenda.ts` (novo): `linhasDaVenda` e `depositoDaVenda`, também usados pelo `registrarVenda`.
+  3. Textos `vendas.naoEncontrada` ("Venda não encontrada.") e `vendas.jaCancelada` (o texto de hoje, "Esta venda já foi cancelada (em outro aparelho ou por outra pessoa). O estoque não foi estornado de novo.") em `plataforma/i18n/erros.ts`.
+  4. `ComposicaoDaSessao.casosDeUso.vendas.cancelar`; a fachada `deleteSale(saleOrId)` só chama o caso de uso. Saiu o `runTransaction` da fachada.
+- **Mudança visível:** nenhuma. Os textos, os campos gravados e o estorno são os de hoje.
+- **Execuções:** `cancelarVenda.test.ts`: 4 casos (gravação completa com contribuidor e assinante; recusa da venda já cancelada sem gravar nada; venda inexistente, sem depósito e sem itens; sem rede, recusa com `rede.indisponivel`), passando. `npm run test:e2e -- tests/e2e/vendas.spec.ts`: 6 passando (inclusive os 2 do M1). `lint:base` acusou 1 `vi.fn` sem tipo no teste novo (corrigido; 90). Linhas de base atualizadas: `check:caminhos` 7 → 5 e 11 → 9; `check:tamanho`: a fachada ficou abaixo do limite de tamanho (427 → fora da lista, 366 linhas). `check:dependencias`: 200 módulos e 0 violações. `check:bundle` 327,06 kB de 328 kB. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/vendas/aplicacao/{cancelarVenda,cancelarVenda.test,linhasDaVenda}.ts`; alterados `src/modulos/vendas/aplicacao/registrarVenda.ts`, `src/modulos/vendas/publico/aplicacao/index.ts`, `src/plataforma/i18n/erros.ts`, `src/app/composicao.ts`, `src/services/firestoreService.js`, `scripts/qualidade/{excecoes-caminhos,excecoes-colecoes,excecoes-tamanho}.json`, `02-plano.md`, `04-matriz-verificacao.md` (VENHIS-12), `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/modulos/vendas/aplicacao/cancelarVenda.test.ts`; `npm run test:e2e -- tests/e2e/vendas.spec.ts`.
+- **Impacto em dados de produção:** nenhum agora; na R2, o cancelamento grava os mesmos campos de hoje.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.

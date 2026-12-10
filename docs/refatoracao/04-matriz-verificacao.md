@@ -154,7 +154,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | VENHIS-09 | Card da venda: | UAT-05 (passo a aprovar) |
 | VENHIS-10 | O preço "sem regra" é o precoOriginal. Se não houver, usa o prod.preco atual; senão, o… | UAT-05 (passo a aprovar) |
 | VENHIS-11 | "Editar" abre o EditSaleModal. | UAT-05 (passo a aprovar) |
-| VENHIS-12 | "Cancelar": | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro<br>`vendas.spec.ts` › [M1 corrigido] cancelar a mesma venda em dois aparelhos estorna o estoque uma vez só<br>`vendas.spec.ts` › [M1 corrigido] o botão "Cancelar" fica travado enquanto o cancelamento roda |
+| VENHIS-12 | "Cancelar": | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro<br>`vendas.spec.ts` › [M1 corrigido] cancelar a mesma venda em dois aparelhos estorna o estoque uma vez só<br>`vendas.spec.ts` › [M1 corrigido] o botão "Cancelar" fica travado enquanto o cancelamento roda<br>unidade: `src/modulos/vendas/aplicacao/cancelarVenda.test.ts` |
 | VENHIS-13 | Moeda formatada sem separador de milhar. O estado da tela se perde ao trocar de aba. | UAT-05 (passo a aprovar) |
 | VENEDI-01 | Carrega a origem (eventoId), a forma de pagamento (padrão pix), as observações, o… | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
 | VENEDI-02 | Select de origem com as ativas em A-Z (sem opção vazia). | UAT-06 (passo a aprovar) |

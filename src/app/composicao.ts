@@ -13,6 +13,7 @@ import { criarRepositoriosDePagamentos } from '@modulos/pagamentos/publico/infra
 import { criarRepositoriosDaPrecificacao } from '@modulos/precificacao/publico/infra';
 import { criarRepositoriosDePromocoes } from '@modulos/promocoes/publico/infra';
 import {
+  cancelarVendaV1,
   criarRegistroDeContribuidoresDoLote,
   registrarVendaV1,
   type ContribuidorDoLoteDeVenda,
@@ -83,6 +84,7 @@ function criarCasosDeUso(
   return {
     vendas: {
       registrar: (venda: DocumentoDaVendaV1) => registrarVendaV1(vendas, venda),
+      cancelar: (vendaId: string) => cancelarVendaV1(vendas, vendaId),
     },
   };
 }
