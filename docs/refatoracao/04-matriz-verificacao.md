@@ -24,7 +24,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [M5 corrigido] | F1-T07: invertido (R-0032) |
 | M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [M9 corrigido] … | F1-T05: invertido (R-0037) |
 | M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
-| M8 (erro de listener vira lista vazia em silêncio) | `shell.spec.ts` › [M8 corrigido] … e `src/services/firestoreService.test.ts` (unidade) | F1-T08: teste novo (R-0033) |
+| M8 (erro de listener vira lista vazia em silêncio) | `shell.spec.ts` › [M8 corrigido] … e `src/app/colecoesDaSessao.test.ts` (unidade; até o R-0074, `src/services/firestoreService.test.ts`) | F1-T08: teste novo (R-0033) |
 | M21 ("Carregar Produtos de Teste") | `regras.spec.ts` › [M21 corrigido] … | F1-T02: invertido (R-0031) |
 | M6 (desconto manual sobrescrito) [DECIDIR] | `pdv.spec.ts` › o desconto manual é sobrescrito … | F7-T01 e F7-T02 (D-09) |
 
@@ -55,7 +55,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 |---|---|---|
 | SHELL-01 | Enquanto o onAuthStateChanged não responde, aparece a tela "Carregando Crodiloja..."… Desde o R-0074, também enquanto a sessão da conta abre (participações). | UAT-01 (passo a aprovar); `src/app/composicao.test.ts` (abrir a sessão) |
 | SHELL-02 | Sem usuário, renderiza o LoginScreen (recebe theme e toggleTheme). | E2E: `abre-no-emulador.spec.ts` › sem usuário, o app abre na tela de login conectado ao emulador |
-| SHELL-03 | Após o login, abre os 9 listeners. Eles são cancelados no logout ou na troca de usuário. Desde o R-0074, abrem depois que a sessão da conta abre. | UAT-12 (passo a aprovar); E2E inteiro (todas as telas dependem dos listeners) |
+| SHELL-03 | Após o login, abre os 9 listeners. Eles são cancelados no logout ou na troca de usuário. Desde o R-0074, abrem depois que a sessão da conta abre. | UAT-12 (passo a aprovar); E2E inteiro (todas as telas dependem dos listeners); `src/app/colecoesDaSessao.test.ts` (um listener por coleção, cancelados juntos) |
 | SHELL-04 | Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z); mudanças nas origens mantêm a escolhida (F1-T03)… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho<br>`shell.spec.ts` › [A5 corrigido] numa sessão que começou sem origem salva, mudanças nas origens mantêm a escolhida |
 | SHELL-05 | O currentEventId fica salvo em localStorage.crodiloja_event_id (só quando tem valor).… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho |
 | SHELL-06 | Padrão light, salvo em localStorage.crodiloja_theme. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
@@ -257,4 +257,4 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | DADOS-06 | Vendas são lidas com orderBy criadoEm desc. | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
 | DADOS-07 | Formas de pagamento: setDoc com merge:true em Configuracoes/formasPagamento. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
 | DADOS-08 | replenishStockBatch, createSale e updateSale gravam em batch; deleteSale, numa transação (F1-T06). | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
-| DADOS-09 | Erro num listener: aviso fixo, um por código de erro na sessão; os dados já carregados ficam (F1-T08)… | E2E: `shell.spec.ts` › [M8 corrigido] conta fora das regras: um aviso fixo de falha de sincronização e nenhum seed<br>Unidade: `src/services/firestoreService.test.ts` › listeners com erro (M8) |
+| DADOS-09 | Erro num listener: aviso fixo, um por código de erro na sessão; os dados já carregados ficam (F1-T08)… | E2E: `shell.spec.ts` › [M8 corrigido] conta fora das regras: um aviso fixo de falha de sincronização e nenhum seed<br>Unidade: `src/services/firestoreService.test.ts` › listeners com erro (M8); unidade: `src/app/colecoesDaSessao.test.ts` (desde o R-0075) |

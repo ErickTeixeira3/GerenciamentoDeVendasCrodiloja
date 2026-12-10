@@ -98,6 +98,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0072](#r-0072) | 2026-12-10 | F3-T06 | Testes de integração no emulador (`test:integracao`): repositórios no layout raiz, casos de uso, concorrência e falta de rede; corrige o "na hora" do R-0067 | Não |
 | [R-0073](#r-0073) | 2026-12-10 | F4 | Plano: R2 adiada (D-80), fim da F3 no AGENTS.md, fichas da F4 e divisão entre agentes | Não |
 | [R-0074](#r-0074) | 2026-12-10 | F4-T01.a | Sessão: porta de participações com o adaptador v1 (D-70), store da sessão com o ator e as permissões, `entrarNaLoja` e Zustand 5.1.0 | Não |
+| [R-0075](#r-0075) | 2026-12-10 | F4-T01.c | Coleções em stores da sessão: um listener por coleção para o app todo; os `subscribe*` saem da fachada; nenhum nome de coleção fora das declarações | Não |
 
 ## Modelo de entrada
 
@@ -2390,3 +2391,45 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit e `npm install`.
 - **De onde continuar:** F4-T01.b (origem e depósito atuais, M15).
+
+## R-0075
+
+**2026-12-10 · F4-T01.c · Stores das coleções**
+
+- **Decisões e IDs:** F4-T01.c; D-72, D-79; M8; SHELL-03, SHELL-04, DADOS-09. Ordem: a T01.c veio antes da T01.b, anotada no plano (a validação da origem salva precisa do estado "carregada" das stores).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0075)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/ui/dados/storeDeColecao.ts`: `criarStoreDeColecao<T>(inicial)`, uma store *vanilla* com `carregada` (falso até o 1º valor), `valor` e `erro`, e as ações `receber` e `falhar`. O erro não apaga o valor (M8), e o valor seguinte limpa o erro. `criarStoreDeListaV1` e o tipo `ObjetoDeTelaV1` são o formato das telas antigas até a F5.
+  2. `src/plataforma/ui/dados/useValores.ts`: junta os valores de várias stores num objeto, que só muda quando algum valor muda (`useSyncExternalStore`). Sem stores, antes da sessão, devolve o vazio.
+  3. Uma fábrica de stores no `ui/` de cada módulo dono, exportada pelo `publico/ui` (novo nos 7 módulos):
+     - catálogo: categorias, coleções e produtos;
+     - estoque: depósitos;
+     - origens: origens;
+     - precificação: regras;
+     - promoções: promoções;
+     - pagamentos: formas (objeto, `{}` até chegar);
+     - vendas: vendas.
+  4. `src/app/colecoesDaSessao.ts`:
+     - `criarColecoesDaSessao()` cria as 9 stores com a sessão (`ComposicaoDaSessao.colecoes`);
+     - `ligarColecoes(stores, repositorios, avisar)` abre um listener por coleção pelo `ouvirParaTelaV1` dos repositórios e devolve o cancelamento de todos. No erro, faz o mesmo aviso no console de antes, guarda o erro na store e passa o erro original (com o `code` do Firebase) ao shell, com o rótulo do aviso de hoje;
+     - a sessão expõe `ligarColecoes(avisar)`.
+  5. `src/App.jsx`: os 9 `useState` e os 9 `subscribe*` deram lugar a `useValores(sessao.colecoes)` e a um efeito que liga as coleções. O aviso fixo do M8 (um por código de erro na sessão) e a regra do A5 (a 1ª origem quando não há escolha, agora assinando a store das origens) continuam no shell. O `App.jsx` foi de 296 para 266 linhas.
+  6. `src/services/firestoreService.js`: saíram os 9 `subscribe*` e o `aoFalhar`. Com isso, o `check:caminhos` não acha mais nenhum nome de coleção fora das declarações dos módulos: a linha de base `scripts/qualidade/excecoes-colecoes.json` foi de 4 para 0 (`-- --atualizar`).
+  7. Teste do M8 movido com `git mv` de `src/services/firestoreService.test.ts` para `src/app/colecoesDaSessao.test.ts`, com o mesmo Firestore simulado e os mesmos casos, agora na ligação da sessão. São 12: um listener por coleção; para cada uma das 9, o aviso uma vez com o rótulo de hoje e sem trocar o valor; os dados entregues ficam depois do erro; a reserva de Vendas entrega as vendas e é cancelada junto.
+- **Mudança visível:** nenhuma. Os rótulos e textos do aviso são os de hoje, e as telas recebem as mesmas listas. Uma troca de conta descarta as stores com a sessão (antes, os `useState` do App guardavam as listas da conta anterior até o novo listener responder). Matriz: M8, SHELL-03 e DADOS-09 apontam para o teste novo.
+- **Execuções:**
+  - `npx vitest run src/app src/plataforma/ui`: 19 em `src/app` (7 da composição e 12 das coleções) e 6 em `src/plataforma/ui` (store, `useValores`, sessão). O 1º `lint:base` recusou o contador de renders do teste (`react(globals)` e depois `react(immutability)`); ele passou a ser um `vi.fn`.
+  - `npm run test:e2e`: 39 passando (2,0 min).
+  - `check:dependencias` (240 módulos, 0 violações), `check:tamanho` ok, `lint:base` 90.
+  - `check:bundle`: 330,34 kB de 331 kB. Correção do R-0074: no commit dele, o `verify` mediu 330,01 kB, e não os 329,99 kB anotados (a medida da entrada foi feita antes do hook `useSessaoDaConta`).
+  - `npm run verify` no pre-commit.
+- **Arquivos:**
+  - novos: `src/plataforma/ui/dados/{storeDeColecao.ts,useValores.ts,dados.test.tsx}`, `src/modulos/{catalogo,estoque,origens,pagamentos,precificacao,promocoes,vendas}/ui/stores.ts` e `…/publico/ui/index.ts`, e `src/app/colecoesDaSessao.ts`;
+  - movido: `src/services/firestoreService.test.ts` → `src/app/colecoesDaSessao.test.ts`;
+  - alterados: `src/app/composicao.ts`, `src/App.jsx`, `src/services/firestoreService.js` e `scripts/qualidade/excecoes-colecoes.json`;
+  - documentação: `02-plano.md` (T01.c, ordem e andamento), `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/app src/plataforma/ui`; `npm run test:e2e`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** F4-T01.b (origem e depósito atuais, M15), usando `sessao.colecoes.origens` e `sessao.colecoes.depositos` (`carregada`) e o armazenamento da sessão.

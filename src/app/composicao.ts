@@ -6,6 +6,12 @@
 // - Os eventos de domínio declarados pelos módulos e os pontos de extensão que só o app (ou um módulo acima do dono)
 //   registra: assinantes de eventos e contribuidores do lote de venda (F3-T10; D-63, D-69, D-73).
 // Os adaptadores do navegador ficam em `composicao.firebase.ts`, para os testes não carregarem o Firebase.
+import {
+  criarColecoesDaSessao,
+  ligarColecoes,
+  type AvisarFalhaDeLeitura,
+  type ColecoesDaSessao,
+} from './colecoesDaSessao';
 import { COLECOES_DECLARADAS, EVENTOS_DECLARADOS } from './modulos';
 import { criarRepositoriosDoCatalogo } from '@modulos/catalogo/publico/infra';
 import {
@@ -143,6 +149,10 @@ export interface ComposicaoDaSessao {
   readonly casosDeUso: CasosDeUso;
   /** Conta, contexto e ator (F4-T01.a). */
   readonly sessao: StoreDaSessao;
+  /** Uma store por coleção (F4-T01.c), alimentada depois de `ligarColecoes`. */
+  readonly colecoes: ColecoesDaSessao;
+  /** Abre um listener por coleção para as stores; devolve o cancelamento (F4-T01.c, M8). */
+  ligarColecoes(avisar: AvisarFalhaDeLeitura): () => void;
 }
 
 /** Pontos de extensão abertos ao app (D-73): recebem as entradas antes de congelar. */
@@ -204,6 +214,7 @@ export function criarComposicaoDoApp(
       autor: () => autorV1(adaptadores.autenticacao.contaAtual()),
       appVersao: adaptadores.appVersao,
     });
+    const colecoes = criarColecoesDaSessao();
     return {
       repositorios,
       casosDeUso: criarCasosDeUso(repositorios, dados.unidadeDeTrabalho, extensoes, adaptadores.appVersao),
@@ -215,6 +226,8 @@ export function criarComposicaoDoApp(
       geradorDeId: adaptadores.geradorDeId,
       contadorDeUso: adaptadores.contadorDeUso,
       sessao: criarStoreDaSessao(conta, contexto, ator),
+      colecoes,
+      ligarColecoes: (avisar) => ligarColecoes(colecoes, repositorios, avisar),
     };
   };
   return {

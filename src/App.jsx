@@ -11,17 +11,13 @@ import ConfirmModal from './components/Common/ConfirmModal';
 import { autenticacao } from './app/composicao.firebase';
 import { useSessaoDaConta } from './app/useSessaoDaConta';
 import { ProvedorDaSessao } from './plataforma/ui/sessao/ProvedorDaSessao';
-import { 
-  subscribeCategories, 
-  subscribeCollections,
-  subscribeEvents, 
-  subscribeProducts, 
-  subscribeSales,
-  subscribeDeposits,
-  subscribePriceRules,
-  subscribePromotions,
-  subscribePaymentDiscounts
-} from './services/firestoreService';
+import { useValores } from './plataforma/ui/dados/useValores';
+
+// Antes da sessão abrir, as listas vazias de antes (F4-T01.c).
+const SEM_DADOS = Object.freeze({
+  categorias: [], colecoes: [], origens: [], depositos: [], produtos: [],
+  vendas: [], regras: [], promocoes: [], formas: {},
+});
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -31,16 +27,11 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState('pdv'); // 'pdv', 'vendas', 'produtos'
   
-  // Dados do Firestore
-  const [categories, setCategories] = useState([]);
-  const [collections, setCollections] = useState([]);
-  const [events, setEvents] = useState([]);
-  const [deposits, setDeposits] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [sales, setSales] = useState([]);
-  const [priceRules, setPriceRules] = useState([]);
-  const [promotions, setPromotions] = useState([]);
-  const [paymentDiscounts, setPaymentDiscounts] = useState({});
+  // Dados do Firestore: as stores da sessão, um listener por coleção (F4-T01.c)
+  const {
+    categorias: categories, colecoes: collections, origens: events, depositos: deposits, produtos: products,
+    vendas: sales, regras: priceRules, promocoes: promotions, formas: paymentDiscounts,
+  } = useValores(sessao?.colecoes ?? null, SEM_DADOS);
 
   // Origem selecionada
   const [currentEventId, setCurrentEventId] = useState(() => {
@@ -91,45 +82,24 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Escuta em tempo real no Firestore apenas com a sessão aberta
+  // Um listener por coleção, com a sessão aberta (F4-T01.c)
   useEffect(() => {
     if (!sessao) return;
-
+    // A5 (F1-T03): lê a origem atual, não a capturada quando o listener abriu.
+    const pararOrigens = sessao.colecoes.origens.subscribe(({ valor }) => {
+      if (valor.length > 0) setCurrentEventId((atual) => atual || valor[0].id);
+    });
     // M8 (F1-T08): erro de listener vira um aviso fixo na tela, um por tipo de erro na sessão.
     const errosAvisados = new Set();
-    const avisarFalha = (nome) => (error) => {
+    const desligar = sessao.ligarColecoes((nome, error) => {
       const codigo = error?.code || 'erro-desconhecido';
       if (errosAvisados.has(codigo)) return;
       errosAvisados.add(codigo);
       toast.error(`Falha ao sincronizar os dados (${nome}: ${codigo}). Os dados na tela podem estar incompletos ou desatualizados. Recarregue a página; se o aviso continuar, fale com o administrador.`, 0);
-    };
-
-    const unsubCat = subscribeCategories(setCategories, avisarFalha('Categorias'));
-    const unsubCol = subscribeCollections(setCollections, avisarFalha('Coleções'));
-    const unsubEv = subscribeEvents((list) => {
-      setEvents(list);
-      // A5 (F1-T03): lê a origem atual, não a capturada quando o listener abriu.
-      if (list.length > 0) {
-        setCurrentEventId((atual) => atual || list[0].id);
-      }
-    }, avisarFalha('Origens'));
-    const unsubDep = subscribeDeposits(setDeposits, avisarFalha('Depósitos'));
-    const unsubProd = subscribeProducts(setProducts, avisarFalha('Produtos'));
-    const unsubSales = subscribeSales(setSales, avisarFalha('Vendas'));
-    const unsubRules = subscribePriceRules(setPriceRules, avisarFalha('Regras de Preço'));
-    const unsubPromos = subscribePromotions(setPromotions, avisarFalha('Promoções'));
-    const unsubPayDesc = subscribePaymentDiscounts(setPaymentDiscounts, avisarFalha('Formas de Pagamento'));
-
+    });
     return () => {
-      unsubCat();
-      unsubCol();
-      unsubEv();
-      unsubDep();
-      unsubProd();
-      unsubSales();
-      unsubRules();
-      unsubPromos();
-      unsubPayDesc();
+      desligar();
+      pararOrigens();
     };
   }, [sessao]);
 
