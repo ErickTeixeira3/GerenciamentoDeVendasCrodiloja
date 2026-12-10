@@ -101,6 +101,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0075](#r-0075) | 2026-12-10 | F4-T01.c | Coleções em stores da sessão: um listener por coleção para o app todo; os `subscribe*` saem da fachada; nenhum nome de coleção fora das declarações | Não |
 | [R-0076](#r-0076) | 2026-12-10 | F4-T01.b | Origem atual e depósito do estoque como seleções validadas da sessão (corrige M15), com as chaves antigas do aparelho passadas uma vez | Não |
 | [R-0077](#r-0077) | 2026-12-10 | F4-T01.d | Carrinho do PDV como rascunho da sessão: sobrevive à troca de aba e ao recarregamento (D-24); fim da F4-T01 | Não |
+| [R-0078](#r-0078) | 2026-12-10 | F4-T02.a | Rotas: a loja e a seção na URL, recarregar mantém a aba e o voltar do navegador troca de tela (D-24) | Não |
 
 ## Modelo de entrada
 
@@ -2506,3 +2507,35 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum (só o armazenamento do aparelho).
 - **Como reverter:** `git revert` do commit. O rascunho guardado nos aparelhos fica sem uso.
 - **De onde continuar:** **F4-T02** (router com rotas lazy; ficha no plano). Ela fecha o resto do M7 (filtros e formulários) com o `<Activity>` e põe a seção na URL (SHELL-10). A divisão sugerida é T02.a (router, `main.tsx`, rotas e voltar) e T02.b (seções mantidas e sub-rotas de Produtos e Preços).
+
+## R-0078
+
+**2026-12-10 · F4-T02.a · Rotas: a loja e a seção na URL**
+
+- **Decisões e IDs:** F4-T02.a; D-19, D-24, D-79; M7 (a parte da URL); SHELL-10, SHELL-18. Revisão da decisão de implementação "Rotas" da F4 (plano, F4).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0078)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `react-router` 8.5.4 (versão exata) em `package.json`.
+  2. `src/app/rotas.ts`: só o texto dos caminhos, sem React. `SECOES` (`pdv`, `vendas`, `produtos`, `precos`), `caminhoDaSecao(onde, secao)` (`/e/{empresa}/l/{loja}/{secao}`, com `encodeURIComponent`), `lerRota(caminho)` (login, escolher, loja com seção ou `null`, outra; um `%` malformado vira "outra" em vez de quebrar), `abaDaSecao` e `secaoDaAba` (a aba `regras` é a seção `precos`) e `destinoDaRota(rota, logado, loja)`: sem conta, tudo vai para `/login`; com a sessão, fica na seção pedida da loja da sessão, e `/`, `/login`, `/escolher`, caminho desconhecido ou de outra loja vão para o PDV dela (a escolha de verdade entre lojas é da F4-T06).
+  3. `src/app/router.tsx`: `Rotas`, com o `BrowserRouter` em volta do `App`. O `src/main.jsx` renderiza `Rotas`.
+  4. `src/App.jsx`: o `useState('pdv')` da aba saiu. A aba ativa vem da URL (`useLocation` + `lerRota`); trocar de aba navega (`useNavigate`) e continua zerando o header oculto; um `<Navigate replace>` aplica o `destinoDaRota` depois que a autenticação e a sessão carregam.
+  5. **Decisão revista (técnica):** o plano previa o modo *data* (`createBrowserRouter`, rotas `lazy`). Medido no `check:bundle`: +30 kB com gzip no modo *data* contra +13 kB no declarativo (`BrowserRouter`). O app não usa *loaders*, porque os dados vêm das stores da sessão, e a carga sob demanda da F4-T04 pode usar `React.lazy`. Fica o declarativo; o plano foi atualizado.
+- **Mudança visível (D-24, parte do M7; SHELL-10):** a aba aberta fica na URL; recarregar mantém a aba, e o voltar do navegador (e do Android) volta à aba anterior. Sem login, qualquer caminho leva a `/login`. Checklist (SHELL-10) e matriz (SHELL-10, SHELL-18) atualizados.
+- **Ficou para a F4-T02.b (anotado na ficha):** `<Activity>` (as telas ainda desmontam ao trocar de seção), sub-rotas de Produtos e Preços, e a mudança de `main.jsx` e `App.jsx` para `app/main.tsx`, `app/App.tsx` e `app/layout/AppShell.tsx`. Limitações conhecidas: o login aberto por um link profundo cai no PDV, não na seção pedida; o voltar do navegador não reexibe o header escondido (só a troca de aba o faz, como antes).
+- **Execuções:**
+  - `npx vitest run src/app/rotas.test.ts`: 3 passando (caminhos e leitura, inclusive `%` malformado; abas e seções; destinos com e sem conta).
+  - E2E novos em `shell.spec.ts`: "[F4-T02] a seção fica na URL, sobrevive ao recarregamento e o voltar do navegador troca de tela" e "[F4-T02] sem login, qualquer caminho leva ao login; logado, caminho desconhecido ou de outra loja volta ao PDV". `npm run test:e2e -- -g F4-T02`: 2 passando.
+  - `npm run test:e2e` completo: 45 passando (3,3 min). Rodou antes da proteção contra `%` malformado em `lerRota`, que é coberta pelo teste de unidade.
+  - `npm run test:cobertura`: 633 passando; domínio com 100% de branches.
+  - `lint:base` 86 (nada acima da linha de base); `check:dependencias` 0 violações (250 módulos); `check:tamanho`, `format:check` e `check:caminhos` ok.
+  - **D-79:** o `check:bundle` mediu 344,37 kB (limite 332 kB; +13,19 kB, quase tudo do `react-router`). Limite a **345 kB**.
+  - `npm run verify` no pre-commit.
+- **Arquivos:**
+  - novos: `src/app/{rotas,rotas.test}.ts` e `src/app/router.tsx`;
+  - alterados: `package.json`, `package-lock.json`, `src/main.jsx`, `src/App.jsx`, `tests/e2e/shell.spec.ts` e `.size-limit.json`;
+  - documentação: `01-diagnostico.md` (SHELL-10), `02-plano.md` (decisão de rotas revista, subtarefas T02.a e T02.b e andamento), `04-matriz-verificacao.md`, `MAPA.md` (`main.jsx` 1-10, `App.jsx` 173-179 e 180-281) e este registro.
+- **Como verificar:** `npx vitest run src/app/rotas.test.ts`; `npm run test:e2e -- -g F4-T02`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit (os endereços `/e/...` deixam de existir; o Hosting continua reescrevendo para o `index.html`).
+- **De onde continuar:** **F4-T02.b** (ficha no plano): `<Activity>` para as 4 seções, sub-rotas das abas de Produtos e Preços e o shell em `app/`. Depois, T03, T05, T06, T07 e T08 em paralelo, e a T04 por último.

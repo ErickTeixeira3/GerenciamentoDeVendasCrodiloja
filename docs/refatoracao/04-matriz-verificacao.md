@@ -63,7 +63,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-07 | Aplicado em <html data-theme> por um script anti-flash no index.html e também pelo App. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-08 | Toggle Sol/Lua no Navbar e no Login, com tooltip "Mudar para Modo Claro/Escuro". | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-09 | Logo invertido no tema escuro (.crodiloja-logo). | UAT-01 (passo a aprovar) |
-| SHELL-10 | Abas pdv (padrão, não persistida), vendas, produtos e regras. Trocar de aba zera o… | E2E: `shell.spec.ts` › abas e versão na barra; `pdv.spec.ts` › o carrinho sobrevive à troca de aba e ao recarregamento (F4-T01.d) |
+| SHELL-10 | Abas pdv (padrão, não persistida), vendas, produtos e regras. Trocar de aba zera o… | E2E: `shell.spec.ts` › abas e versão na barra; `pdv.spec.ts` › o carrinho sobrevive à troca de aba e ao recarregamento (F4-T01.d); `shell.spec.ts` › [F4-T02] a seção fica na URL… e [F4-T02] sem login, qualquer caminho leva ao login… (F4-T02.a) |
 | SHELL-11 | Layout com 100dvh, em coluna e overflow: hidden. | UAT-01 (passo a aprovar) |
 | SHELL-12 | O header só se esconde automaticamente com celular deitado (innerW>innerH &&… | UAT-01 (passo a aprovar) |
 | SHELL-13 | O EventosModal fica sempre montado. Toast e Confirm só existem no ramo autenticado. | UAT-12 (passo a aprovar) |
@@ -71,7 +71,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-15 | Logo + "Crodiloja". | E2E: `shell.spec.ts` › abas e versão na barra |
 | SHELL-16 | Select "Origem:" ordenado. Troca sem confirmação, mesmo com carrinho aberto. | E2E: `pdv.spec.ts` › trocar a origem recalcula o preço do carrinho pela regra<br>`shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho |
 | SHELL-17 | "+ Criar 1ª Origem" quando não há origens. Botão "+" ("Adicionar nova origem") que… | E2E: `regras.spec.ts` › origens: criar seleciona a nova |
-| SHELL-18 | 4 abas (PDV, Vendas, Produtos, Regras de Preço), com estilo de aba ativa. | E2E: `shell.spec.ts` › abas e versão na barra |
+| SHELL-18 | 4 abas (PDV, Vendas, Produtos, Regras de Preço), com estilo de aba ativa. | E2E: `shell.spec.ts` › abas e versão na barra; [F4-T02] a seção fica na URL… (F4-T02.a) |
 | SHELL-19 | Logout com tooltip "Sair (email)" e confirmDialog ("Sair do Sistema", "Deseja… | E2E: `shell.spec.ts` › logout pede confirmação |
 | SHELL-20 | Oculta com isHeaderHidden: maxHeight 0, opacity 0, translateY(-100%), transição de 0,28 s. | UAT-01 (passo a aprovar) |
 | SHELL-21 | Sticky com z-index 40. Com altura ≤520 px em paisagem, o padding é compactado (index.css). | UAT-01 (passo a aprovar) |

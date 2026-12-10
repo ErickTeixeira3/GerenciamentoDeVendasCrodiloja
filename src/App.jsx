@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import Navbar from './components/Navbar';
 import PDVView from './components/PDV/PDVView';
 import VendasList from './components/Vendas/VendasList';
@@ -12,6 +13,7 @@ import { autenticacao } from './app/composicao.firebase';
 import { useSessaoDaConta } from './app/useSessaoDaConta';
 import { ProvedorDaSessao } from './plataforma/ui/sessao/ProvedorDaSessao';
 import { useValores } from './plataforma/ui/dados/useValores';
+import { abaDaSecao, caminhoDaSecao, destinoDaRota, lerRota, SECAO_INICIAL, secaoDaAba } from './app/rotas';
 
 // Antes da sessão abrir, as listas vazias de antes (F4-T01.c).
 const SEM_DADOS = Object.freeze({
@@ -26,7 +28,10 @@ export default function App() {
   // Sessão da conta na loja (F4-T01.a): conta, empresa, loja e permissões, aberta depois do login.
   const sessao = useSessaoDaConta(user);
 
-  const [activeTab, setActiveTab] = useState('pdv'); // 'pdv', 'vendas', 'produtos'
+  // A seção vem da URL (F4-T02): `/e/{empresa}/l/{loja}/{secao}`; o botão voltar do aparelho troca de tela.
+  const rota = lerRota(useLocation().pathname);
+  const navegar = useNavigate();
+  const activeTab = abaDaSecao(rota.tipo === 'loja' && rota.secao ? rota.secao : SECAO_INICIAL);
   
   // Dados do Firestore: as stores da sessão, um listener por coleção (F4-T01.c)
   const {
@@ -99,6 +104,10 @@ export default function App() {
     };
   }, [sessao]);
 
+  const onde = sessao ? { empresaId: sessao.contexto.empresaId, lojaId: sessao.contexto.lojaId } : null;
+  const destino = loadingAuth || (user && !sessao) ? null : destinoDaRota(rota, Boolean(user), onde);
+  if (destino) return <Navigate to={destino} replace />;
+
   // Carregamento inicial da autenticação e da sessão
   if (loadingAuth || (user && !sessao)) {
     return (
@@ -143,7 +152,7 @@ export default function App() {
   }
 
   const handleTabChange = (tab) => {
-    setActiveTab(tab);
+    if (tab !== activeTab) navegar(caminhoDaSecao(onde, secaoDaAba(tab)));
     setIsHeaderHidden(false);
   };
 

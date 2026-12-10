@@ -1,14 +1,14 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.jsx'
+import { Rotas } from './app/router'
 import { verificarEmulador } from './plataforma/config/ambiente.js'
 import { ambiente, falhaFatal } from './plataforma/config/ambienteAtual.js'
 
 function iniciar() {
   createRoot(document.getElementById('root')).render(
     <StrictMode>
-      <App />
+      <Rotas />
     </StrictMode>,
   )
 }

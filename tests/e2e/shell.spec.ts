@@ -137,3 +137,39 @@ test('[M8 corrigido] conta fora das regras: um aviso fixo de falha de sincroniza
   await expect(aviso).toHaveCount(1);
   await expect(aviso).toBeVisible();
 });
+
+// F4-T02.a (R-0078, D-24): a loja e a seção ficam na URL; recarregar mantém a seção e o voltar do navegador troca de tela.
+const LOJA = '/e/crodiloja/l/principal';
+
+test('[F4-T02] a seção fica na URL, sobrevive ao recarregamento e o voltar do navegador troca de tela @SHELL-10 @SHELL-18', async ({
+  page,
+}) => {
+  await entrar(page);
+  await expect(page).toHaveURL(`${LOJA}/pdv`);
+  await irPara(page, 'Vendas');
+  await expect(page).toHaveURL(`${LOJA}/vendas`);
+  await expect(page.getByText('Histórico de Vendas')).toBeVisible();
+  await irPara(page, 'Regras de Preço');
+  await expect(page).toHaveURL(`${LOJA}/precos`);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Regras de Preço' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(`${LOJA}/vendas`);
+  await expect(page.getByText('Histórico de Vendas')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(`${LOJA}/pdv`);
+});
+
+test('[F4-T02] sem login, qualquer caminho leva ao login; logado, caminho desconhecido ou de outra loja volta ao PDV @SHELL-10', async ({
+  page,
+}) => {
+  await page.goto(`${LOJA}/vendas`);
+  await expect(page).toHaveURL('/login');
+  await entrar(page);
+  await page.goto(`${LOJA}/nao-existe`);
+  await expect(page).toHaveURL(`${LOJA}/pdv`);
+  await page.goto('/e/outra/l/loja/vendas');
+  await expect(page).toHaveURL(`${LOJA}/pdv`);
+  await page.goto(`${LOJA}/produtos`);
+  await expect(page.getByText('Catálogo & Categorias')).toBeVisible();
+});
