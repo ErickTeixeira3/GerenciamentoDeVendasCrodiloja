@@ -2,13 +2,17 @@
 // de hoje, copiados sem mudança em tests/referencia/v1/checkout.js, em carrinhos, promoções, configurações de
 // pagamento, regras e estados do campo de desconto gerados pelo fast-check (sem dados reais).
 //
-// Diferenças explicadas (só estas duas, plano §5.6: o domínio arredonda cada passo em centavos):
+// Diferenças explicadas (só estas três, plano §5.6: o domínio arredonda cada passo em centavos):
 // 1. quando algum percentual do caminho (promoção, desconto da forma, desconto do campo em %, comissão ou taxa) cai
 //    exatamente em meio centavo, o float de hoje às vezes arredonda para baixo e o domínio arredonda para cima. Só
 //    nesse caso aceita-se até 2 centavos nos valores que dependem dele (o total e o líquido herdam a diferença);
 // 2. quando o desconto do campo em % dá fração de centavo, hoje a comissão e a taxa em % são calculadas sobre o total
 //    sem arredondar (por exemplo 66,463353) e o domínio usa o total gravado (66,46). Só nesse caso aceita-se 1 centavo
-//    na comissão, na taxa e no líquido.
+//    na comissão, na taxa e no líquido;
+// 3. quando a promoção zera o carrinho, o float de hoje pode deixar um resto menor que meio centavo (5 × 0,17 dá
+//    0,8500000000000001; menos 0,85 sobra 1e-16). O desconto da forma sobre esse resto é positivo e a natureza vira
+//    `COMBINADO`; no domínio o resto é 0 e a natureza é `PROMOCAO_AUTOMATICA`. Os valores são iguais. Só nesse caso
+//    aceita-se a natureza diferente, também no documento (R-0063).
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { centavosDeReais, bpDePercentual, type Ajuste } from '../../../src/plataforma/dominio/dinheiro';
@@ -102,6 +106,37 @@ const emCentavos = (v: unknown, soForma: boolean): unknown => {
   return v;
 };
 const bpDe = (a: Ajuste | null) => (a?.modo === 'percentual' ? a.bp : null);
+/** Um desconto automático de hoje positivo, mas menor que meio centavo (resto de float). */
+const restoDeFloat = (...valores: number[]) => valores.some((v) => v > 0 && c(v) === 0);
+const comNatureza = (doc: Record<string, unknown>, natureza: string) => ({
+  ...doc,
+  auditoriaDesconto: { ...(doc['auditoriaDesconto'] as Record<string, unknown>), natureza },
+});
+
+/** O contraexemplo do resto de float (R-0063), sempre testado. */
+const RESTO_DE_FLOAT = [
+  [
+    { produtoId: 'a', categoriaId: '', colecaoId: 'a', quantidade: 5, precoUnitario: 0.17, subtotal: 5 * 0.17 },
+    { produtoId: 'a', categoriaId: 'a', colecaoId: '', quantidade: 1, precoUnitario: 0, subtotal: 0 },
+  ],
+  [
+    {
+      nome: 'P',
+      ativo: true,
+      tipoAlvo: 'geral',
+      alvoIds: [],
+      quantidadeMinima: 1,
+      modoAplicacao: 'lote',
+      tipoDesconto: 'val',
+      valorDesconto: 1,
+      origemIds: undefined,
+    },
+  ],
+  { dinheiro: { taxa: { ativo: false, tipo: 'pct', valor: 0 }, desconto: { ativo: true, tipo: 'val', valor: 0.01 } } },
+  'dinheiro',
+  null,
+  { modo: 'AUTO' },
+] as const;
 
 describe('checkout@1: domínio × PDV de hoje', () => {
   it('mesmos valores, salvo o meio centavo explicado', () => {
@@ -223,7 +258,8 @@ describe('checkout@1: domínio × PDV de hoje', () => {
           const problemas = pares
             .filter(([nome, a, n]) => Math.abs(a - n) > limite(nome))
             .map(([nome, a, n]) => `${nome}: ${a} → ${n}`);
-          if (hoje.naturezaDesconto !== novo.natureza && tolerancia === 0) {
+          const resto = restoDeFloat(hoje.promoDiscountAmount, hoje.paymentDiscountAmount);
+          if (hoje.naturezaDesconto !== novo.natureza && tolerancia === 0 && !resto) {
             problemas.push(`natureza: ${hoje.naturezaDesconto} → ${novo.natureza}`);
           }
           if (Boolean(hoje.auditoriaDesconto.descontoFormaPagamento) !== (novo.ajusteDaForma !== null)) {
@@ -246,7 +282,10 @@ describe('checkout@1: domínio × PDV de hoje', () => {
             criadoPor: '',
           });
           const soForma = tolerancia > 0 || fracao;
-          const docHoje = emCentavos(semItens(hoje.salePayload), soForma);
+          const docHoje = emCentavos(
+            semItens(resto ? comNatureza(hoje.salePayload, novo.natureza) : hoje.salePayload),
+            soForma,
+          );
           const docNovo = emCentavos(semItens(gravado), soForma);
           if (JSON.stringify(docHoje) !== JSON.stringify(docNovo)) {
             problemas.push(`documento: ${JSON.stringify(docHoje)} → ${JSON.stringify(docNovo)}`);
@@ -254,7 +293,7 @@ describe('checkout@1: domínio × PDV de hoje', () => {
           expect(problemas).toEqual([]);
         },
       ),
-      { numRuns: 3000 },
+      { numRuns: 3000, examples: [RESTO_DE_FLOAT as never] },
     );
   }, 60_000); // 3.000 casos: com a cobertura ligada e a máquina carregada, passa dos 5 s padrão
 });

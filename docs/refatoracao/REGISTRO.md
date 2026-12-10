@@ -86,6 +86,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0060](#r-0060) | 2026-12-10 | F3-T09 | Porta `UnidadeDeTrabalho` (lote offline e transação), portas comuns, adaptadores Firestore e memória e raiz de composição | Não |
 | [R-0061](#r-0061) | 2026-12-10 | F3-T02 | Zod 4.6.7 (`zod/mini`), auxiliares v1 e mappers v1 de cada módulo, com teste diferencial das normalizações das telas antigas | Não |
 | [R-0062](#r-0062) | 2026-12-10 | F3-T03 | Leitor e repositório base v1, repositórios dos 7 módulos com as coleções em `colecoes.ts`, e a fachada delegando leituras e cadastros a eles | Não |
+| [R-0063](#r-0063) | 2026-12-10 | F2-T06 | Teste diferencial do checkout: 3ª diferença explicada (resto de float que vira natureza `COMBINADO`), com o contraexemplo como caso fixo | Não |
 
 ## Modelo de entrada
 
@@ -2029,3 +2030,21 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** o `contextoEmMemoria.ts` existe só para os testes (o `knip` o lista até a F10-T03). A sessão da fachada é a da conta atual, na raiz (`crodiloja/principal`); a troca de conta abre outra sessão pelo uid.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** R-0063 (diferença explicada do teste diferencial).
+
+## R-0063
+
+**2026-12-10 · F2-T06 · Terceira diferença explicada no teste diferencial do checkout**
+
+- **Decisões e IDs:** F2-T06 e F2-T09 (teste diferencial do `checkout@1`); plano §5.6 (o domínio arredonda cada passo em centavos); D-18. Achado durante a R-0062.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0063)` na mensagem.
+- **Ambiente:** local. Nenhum acesso ao emulador, à homologação ou à produção.
+- **O que aconteceu:** numa rodada do `verify` da R-0062, o `tests/unidade/diferencial/checkout.test.ts` (fast-check, semente aleatória, 3.000 casos) falhou; repetido sozinho, falhou 1 vez em 16 rodadas, sempre no mesmo tipo de caso. Contraexemplo reduzido: 5 × R$ 0,17 (subtotal 0,8500000000000001 no float de hoje), uma promoção geral de R$ 1,00 (limitada a R$ 0,85) e desconto em valor de R$ 0,01 no dinheiro. Hoje, `subtotalAfterPromo` fica em 1e-16, o desconto da forma é 1e-16 (positivo) e a natureza gravada é `COMBINADO`; o domínio, em centavos, tem resto 0, desconto da forma 0 e natureza `PROMOCAO_AUTOMATICA`. Subtotal, desconto, total, comissão, taxa e líquido são iguais; só o rótulo da auditoria muda.
+- **Decisão:** o domínio está certo (não houve desconto da forma), e a diferença é da mesma família das duas já explicadas (arredondamento em centavos). Nada muda no código do app.
+- **O que foi feito:** no teste, a 3ª diferença explicada no cabeçalho; `restoDeFloat` (um desconto automático de hoje positivo e menor que meio centavo) dispensa só a comparação da natureza, também no documento (`comNatureza`); e o contraexemplo entrou como caso fixo (`examples` do fast-check, `RESTO_DE_FLOAT`), testado em toda rodada.
+- **Mudança visível:** nenhuma agora. Na R2, quando o PDV passa a gravar pelo domínio (F2-T10), uma venda nesse caso raro grava `PROMOCAO_AUTOMATICA` em vez de `COMBINADO` na `auditoriaDesconto.natureza`.
+- **Execuções:** sem a dispensa, o teste falha no 1º caso (o fixo), com o mesmo contraexemplo; com ela, 20 rodadas seguidas de 3.000 casos sem falha; `typecheck` sem erro; `npm run verify` no pre-commit.
+- **Arquivos:** `tests/unidade/diferencial/checkout.test.ts` e este registro. MAPA e matriz sem linha afetada (só o teste mudou).
+- **Como verificar:** `npx vitest run tests/unidade/diferencial/checkout.test.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
