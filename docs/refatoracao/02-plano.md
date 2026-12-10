@@ -1582,6 +1582,11 @@ Status das tarefas da F2 sem linha de status: planejada.
   - Os casos de uso recebem repositórios e provedores por portas. `app/composicao.ts` liga o Firestore no app e implementações em memória nos testes.
   - Armazenamento local atrás de uma porta, com chaves por conta, empresa e loja.
   - Aceite: cada caso de uso tem teste em memória e teste de integração no emulador.
+  - Status: concluída (R-0060).
+    - Porta `UnidadeDeTrabalho` (`plataforma/aplicacao/unidadeDeTrabalho.ts`): `lote()` com `criar`, `mesclar`, `atualizarParcial` e `incrementar` e `enviar()`, que aplica no cache local na hora e devolve à parte a confirmação do servidor (A6); `emTransacao`, com `ler` e `exigirVersao`, que só grava se o caso de uso devolver sucesso. Valores especiais sem Firebase (`horaDoServidor`, `incremento`, `unirAoArray`) e limite de 500 operações por lote (`lote.grandeDemais`).
+    - Portas comuns (`portas.ts`): `ContextoDaSessao`, `Relogio`, `GeradorDeId` e `ContadorDeUso` (sem contagem até a F6). Armazenamento no aparelho (`armazenamentoLocal.ts`) com chaves `{area}:{uid}:{empresaId}:{lojaId}:{nome}` e `apagarDadosDaConta` para a F4-T06.
+    - Adaptadores em `plataforma/infra`: Firestore (`unidadeDeTrabalho/firestore.ts`) e memória (`unidadeDeTrabalho/memoria.ts`, com simulação sem rede); relógio, ids de 20 caracteres gerados no aparelho e `localStorage` (`adaptadores.ts`); `fonteDeDados.ts` junta caminhos e Unidade de Trabalho de uma empresa e loja, no layout `raiz` até a F6.
+    - `app/composicao.ts` (`criarComposicaoDoApp`, `abrirSessao`) e `app/composicao.firebase.ts` (adaptadores do navegador). Os casos de uso chegam na F3-T04, com os testes em memória; os de integração, na F3-T06.
 - **F3-T10 · Eventos de domínio e contribuidores do lote** (D-63, D-69).
   - Catálogo de eventos tipados (`VendaRegistrada`, `VendaEditada`, `VendaCancelada`, `EstoqueAjustado`…), gravados no mesmo lote. Até a F6, no formato de auditoria atual.
   - Registros de contribuidores do lote de venda e de assinantes de eventos, testados com entradas de teste. A primeira entrada real é o resumo diário (F6-T10).

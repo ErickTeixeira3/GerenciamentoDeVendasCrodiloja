@@ -83,6 +83,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0057](#r-0057) | 2026-12-09 | F2-T10 | Fim da F2: estado atual e próximos passos no AGENTS.md §8 | Não |
 | [R-0058](#r-0058) | 2026-12-09 | F3-T01 | Liberação da F3 e D-79 (limite do bundle); cliente do Firebase com cache persistente, Auth enxuto, App Check preparado e erros traduzidos | Não |
 | [R-0059](#r-0059) | 2026-12-09 | F3-T08 | Declaração de coleções por módulo, construtor de caminhos (layouts `raiz` e `empresas`) e `check:caminhos` completo | Não |
+| [R-0060](#r-0060) | 2026-12-10 | F3-T09 | Porta `UnidadeDeTrabalho` (lote offline e transação), portas comuns, adaptadores Firestore e memória e raiz de composição | Não |
 
 ## Modelo de entrada
 
@@ -1957,3 +1958,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** a regra (c) só reconhece nomes declarados; uma coleção nova escrita à mão com nome não declarado só é pega pela (a), porque a chamada ao SDK fora da infra já conta. A linha de base 46 vai a zero quando a fachada sair (F5-T08).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** `criarRepositorios({ empresaId, lojaId })` na F3-T03; aceite de integração no layout `raiz` na F3-T06.
+
+## R-0060
+
+**2026-12-10 · F3-T09 · Portas comuns, Unidade de Trabalho e raiz de composição**
+
+- **Decisões e IDs:** F3-T09; D-20 (offline primeiro), D-43 (um lote sem leituras), D-62, D-72 (portas em `plataforma/aplicacao`, adaptadores em `plataforma/infra`, duas raízes de composição); A6, M1 e M2 (a base; as correções são da F3-T04); pedido do usuário em 2026-12-10: "Finalize a fase 3".
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0060)` na mensagem.
+- **Ambiente:** local. Nenhum acesso ao emulador, à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/aplicacao/unidadeDeTrabalho.ts` (novo): a porta. `lote()` acumula `criar` (set), `mesclar` (set com merge), `atualizarParcial` (update, com `a.b` como campo de mapa) e `incrementar`; `enviar()` devolve `Result<{ noServidor }>`: o sucesso imediato quer dizer aplicado no cache local, e `noServidor` resolve com a confirmação ou a recusa do servidor. `emTransacao(executar)` dá `ler` e `exigirVersao` (versão ausente vale 0) e só aplica as escritas se `executar` devolver sucesso. `ValorEspecial` (`horaDoServidor`, `incremento`, `unirAoArray`), `LIMITE_DO_LOTE = 500` (`lote.grandeDemais`), `acumularEscritas`, `conferirVersao`.
+  2. `src/plataforma/aplicacao/portas.ts` (`ContextoDaSessao`, `Relogio`, `GeradorDeId`, `ContadorDeUso` e `SEM_CONTAGEM_DE_USO`) e `armazenamentoLocal.ts` (porta, `chaveLocal` = `{area}:{uid}:{empresaId}:{lojaId}:{nome}`, `criarArmazenamentoDaSessao` com leitura validada e `apagarDadosDaConta`).
+  3. `src/plataforma/infra/unidadeDeTrabalho/firestore.ts`: `writeBatch` e `runTransaction`, com os valores especiais trocados por `serverTimestamp`, `increment` e `arrayUnion` (`paraFirestore`) e os erros traduzidos por `erroDoFirebase`. `memoria.ts`: banco em memória com os caminhos reais, atômico, que recusa `update` de documento ausente e `criar` de documento existente (como as regras da F6) e simula a falta de rede (lote aplicado na hora e confirmado na volta; transação recusada com `rede.indisponivel`).
+  4. `src/plataforma/infra/adaptadores.ts` (relógio do sistema e manual, ids de 20 caracteres sorteados sem viés, ids sequenciais dos testes, `localStorage` que ignora falhas do navegador e armazenamento em memória) e `fonteDeDados.ts` (`criarFonteFirestore` e `criarFonteEmMemoria`: caminhos e Unidade de Trabalho de uma empresa e loja; `LAYOUT_DE_HOJE` = `raiz` com `crodiloja/principal`). A raiz de composição não importa `plataforma/tenancy` (AGENTS.md §2.13).
+  5. `src/app/composicao.ts` (`criarComposicaoDoApp`, `abrirSessao`) e `src/app/composicao.firebase.ts` (`composicaoDoApp()`, com os adaptadores do navegador; montada só quando pedida). Nenhuma tela usa a composição ainda: o bundle não mudou.
+- **Mudança visível:** nenhuma.
+- **Execuções:** testes novos: 48 (memória 12, Firestore com o SDK simulado 6, adaptadores e portas 9, composição 3, mais os já existentes nas pastas). Lint: a primeira rodada acusou `expect` condicional, `toThrow` sem mensagem e `vi.fn` sem tipo nos testes novos (corrigidos); `tsc`: a união `WriteBatch | Transaction` não junta as sobrecargas do `set` (resolvido com uma conversão comentada). `check:dependencias`: 124 módulos, 0 violações. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/aplicacao/{unidadeDeTrabalho,portas,armazenamentoLocal}.ts`, `src/plataforma/infra/{adaptadores,adaptadores.test,fonteDeDados}.ts`, `src/plataforma/infra/unidadeDeTrabalho/{firestore,firestore.test,memoria,memoria.test}.ts`, `src/app/{composicao,composicao.test,composicao.firebase}.ts`; alterados `02-plano.md` (F3-T09 concluída), `MAPA.md` (linha nova das gravações) e este registro.
+- **Como verificar:** `npx vitest run src/app src/plataforma/aplicacao src/plataforma/infra`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** o adaptador em memória é mais estrito que o Firestore de hoje em `criar`; os testes de integração (F3-T06) conferem o comportamento real, inclusive sem rede.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma além das tarefas seguintes da F3.
