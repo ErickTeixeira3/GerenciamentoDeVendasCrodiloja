@@ -54,6 +54,26 @@ export function criarArmazenamentoDaSessao(base: ArmazenamentoLocal, escopo: Con
   };
 }
 
+/**
+ * Passa uma chave antiga do aparelho (sem conta, empresa e loja, como `crodiloja_event_id`) para a chave da sessão,
+ * uma vez só (F4-T01.b): só se a nova ainda não existir; a antiga é apagada, para outra conta não herdá-la depois.
+ * O valor antigo é texto puro e vai como JSON. Devolve se passou.
+ */
+export function migrarChaveAntiga(
+  base: ArmazenamentoLocal,
+  antiga: string,
+  escopo: ContextoDaSessao,
+  destino: { readonly area: string; readonly nome: string },
+): boolean {
+  const valor = base.ler(antiga);
+  if (valor === null) return false;
+  base.remover(antiga);
+  const nova = chaveLocal(destino.area, escopo, destino.nome);
+  if (base.ler(nova) !== null) return false;
+  base.gravar(nova, JSON.stringify(valor));
+  return true;
+}
+
 /** Apaga as chaves de uma conta (troca de conta no aparelho, F4-T06). Devolve quantas apagou. */
 export function apagarDadosDaConta(base: ArmazenamentoLocal, uid: string): number {
   const daConta = base.chaves().filter((chave) => chave.split(SEPARADOR)[1] === uid);

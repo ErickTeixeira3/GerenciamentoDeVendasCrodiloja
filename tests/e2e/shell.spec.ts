@@ -1,7 +1,7 @@
 // Caracterização do shell (F0-T12): login, tema, abas, origem atual e logout.
-import { D, tipar } from './suporte/dados';
+import { CONTA, D, tipar } from './suporte/dados';
 import { SENHA_DO_EMULADOR } from '../../scripts/seed/lib/carga.mjs';
-import { entrar, expect, irPara, seletorDeOrigem, test } from './suporte/app';
+import { entrar, expect, irPara, lerDaSessao, seletorDeOrigem, test } from './suporte/app';
 
 test('index.html: idioma, título e versão no login @SHELL-14 @SHELL-27 @SHELL-26', async ({ page }) => {
   await page.goto('/');
@@ -20,7 +20,7 @@ test('mensagens de erro do login @SHELL-23 @SHELL-24', async ({ page }) => {
     await page.getByPlaceholder('seu.email@exemplo.com').evaluate((e) => (e as HTMLInputElement).validity.valueMissing),
   ).toBe(true);
   await expect(page.getByText('Por favor, preencha o e-mail e a senha.')).toHaveCount(0);
-  await page.getByPlaceholder('seu.email@exemplo.com').fill('usuario1@teste.local');
+  await page.getByPlaceholder('seu.email@exemplo.com').fill(CONTA.email);
   await page.locator('input[type="password"]').fill('senha-errada');
   await page.getByRole('button', { name: /Entrar no Sistema/ }).click();
   await expect(page.getByText('E-mail ou senha incorretos.')).toBeVisible();
@@ -69,7 +69,40 @@ test('[A5 corrigido] numa sessão que começou sem origem salva, mudanças nas o
   await banco.alterar(`Eventos/${D.origemBeta.id}`, { nome: tipar('Beta Loja Centro') });
   await expect(seletorDeOrigem(page).locator('option', { hasText: 'Beta Loja Centro' })).toHaveCount(1);
   await expect(seletorDeOrigem(page)).toHaveValue(D.origemBeta.id);
-  expect(await page.evaluate(() => localStorage.getItem('crodiloja_event_id'))).toBe(D.origemBeta.id);
+  // F4-T01.b: a origem fica na chave da sessão (conta, empresa e loja), não mais em `crodiloja_event_id`.
+  expect(await lerDaSessao(page, 'origens', 'atual')).toBe(D.origemBeta.id);
+});
+
+// F4-T01.b (M15): antes, uma origem salva que não existia mais ficava como a atual (filtro fantasma em Vendas).
+test('[M15 corrigido] origem salva que não existe mais: vale a 1ª em A-Z @SHELL-04 @SHELL-05', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('semeado')) {
+      sessionStorage.setItem('semeado', '1');
+      localStorage.setItem('crodiloja_event_id', 'origem-excluida');
+    }
+  });
+  await entrar(page);
+  await expect(seletorDeOrigem(page)).toHaveValue(D.origemAlpha.id);
+  await irPara(page, 'Vendas');
+  await expect(page.locator('select').filter({ has: page.locator('option[value="ALL"]') })).toHaveValue(
+    D.origemAlpha.id,
+  );
+});
+
+test('a origem salva no aparelho antes da F4 passa para a chave da sessão @SHELL-05', async ({ page }) => {
+  await page.addInitScript((id) => {
+    if (!sessionStorage.getItem('semeado')) {
+      sessionStorage.setItem('semeado', '1');
+      localStorage.setItem('crodiloja_event_id', id);
+    }
+  }, D.origemBeta.id);
+  await page.goto('/');
+  await page.getByPlaceholder('seu.email@exemplo.com').fill(CONTA.email);
+  await page.locator('input[type="password"]').fill(SENHA_DO_EMULADOR);
+  await page.getByRole('button', { name: /Entrar no Sistema/ }).click();
+  await expect(seletorDeOrigem(page)).toHaveValue(D.origemBeta.id);
+  expect(await lerDaSessao(page, 'origens', 'atual')).toBe(D.origemBeta.id);
+  expect(await page.evaluate(() => localStorage.getItem('crodiloja_event_id'))).toBeNull();
 });
 
 test('logout pede confirmação @SHELL-19 @COMUM-01 @COMUM-02', async ({ page }) => {

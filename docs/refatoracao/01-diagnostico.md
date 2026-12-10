@@ -261,7 +261,7 @@ Os itens abaixo já foram deduplicados entre as auditorias. **✔** indica que f
 | M12 | O formulário de regra reinicia a cada snapshot de regras ou eventos. `FormasPagamentoConfig` sobrescreve edições a cada snapshot | RegraPrecoModal:96-179; FormasPagamentoConfig:42-74 |
 | M13 | "Sem categoria" tem semânticas diferentes: o agrupamento inclui ids órfãos, o filtro não. Editar ou criar produto **atribui a 1ª categoria e coleção** sem aviso | ProdutosManager:87, 353, 375-392 |
 | M14 | Criar depósito marcado como "padrão" não desmarca o anterior, resultando em 2 padrões. `setDefault` não é atômico | DepositosModal:77, 137-149 |
-| M15 | Chaves de localStorage desatualizadas não são validadas. `crodiloja_selected_deposit` aponta para depósito inexistente, e os ajustes gravam numa chave fantasma. `crodiloja_event_id` aponta para origem excluída, gerando filtro fantasma em Vendas e id inválido em Regras | ProdutosManager:262-272; App:43, 178 |
+| M15 ✔ | Chaves de localStorage desatualizadas não são validadas. `crodiloja_selected_deposit` aponta para depósito inexistente, e os ajustes gravam numa chave fantasma. `crodiloja_event_id` aponta para origem excluída, gerando filtro fantasma em Vendas e id inválido em Regras | ProdutosManager:262-272; App:43, 178 |
 | M16 | A edição inline de estoque persiste ao trocar de depósito A→B: Enter grava em B o valor que era de A | ProdutosManager:267-272 |
 | M17 | Promoções acumulam **sem teto nem prioridade**: duas de 60% sobre o mesmo item somam 120%, limitado só pelo total ≥ 0 | fs:1293-1373 |
 | M18 | Foto em base64 mais logs no mesmo documento caminham para 1 MiB. Ao estourar, cancelar uma venda daquele produto falha, porque o estorno grava log | fs:936 |
@@ -539,7 +539,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
 **Origem atual**
 - [ ] **SHELL-04** Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z). Uma mudança nas origens (renomear, vincular depósito, outro tablet) mantém a origem escolhida. **Mudou na F1-T03 (R-0034, A5):** antes, numa sessão que começava sem origem salva, qualquer mudança nas origens voltava a seleção para a 1ª.
-- [ ] **SHELL-05** O `currentEventId` fica salvo em `localStorage.crodiloja_event_id` (só quando tem valor). O `currentEvent` cai para `events[0]` se o id for inválido.
+- [ ] **SHELL-05** O `currentEventId` fica salvo em `localStorage.crodiloja_event_id` (só quando tem valor). O `currentEvent` cai para `events[0]` se o id for inválido. **Mudou na F4-T01.b (R-0076, M15):** a origem fica na chave da sessão (`origens:{uid}:{empresa}:{loja}:atual`); a chave antiga passa para ela uma vez e é apagada. Uma origem salva que não existe mais é trocada pela 1ª em A-Z, depois que as origens carregam (antes, o id inválido seguia para Vendas e Regras).
 
 **Tema**
 - [ ] **SHELL-06** Padrão `light`, salvo em `localStorage.crodiloja_theme`.
@@ -849,7 +849,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 ### 9.9 Produtos: estoque e reposição
 
 **Seleção de depósito**
-- [ ] **EST-01** Select "📦 Todos os depósitos" / "🏢 nome ★", salvo em `localStorage.crodiloja_selected_deposit` (padrão `all`). Escolher "all" cancela a edição inline.
+- [ ] **EST-01** Select "📦 Todos os depósitos" / "🏢 nome ★", salvo em `localStorage.crodiloja_selected_deposit` (padrão `all`). Escolher "all" cancela a edição inline. **Mudou na F4-T01.b (R-0076, M15):** salvo na chave da sessão (`estoque:{uid}:{empresa}:{loja}:depositoSelecionado`), com a chave antiga passada uma vez; um depósito salvo que não existe mais volta a `all` (antes, os ajustes iam para uma chave fantasma).
 - [ ] **EST-02** "Gerenciar Depósitos (N)" abre o DepositosModal.
 
 **KPIs e filtros**

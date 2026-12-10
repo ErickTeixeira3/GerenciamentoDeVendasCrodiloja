@@ -84,7 +84,10 @@ export default function ProdutosManager({
   categories = [], 
   collections = [],
   events = [],
-  deposits = []
+  deposits = [],
+  // F4-T01.b (M15): o depósito escolhido vem da sessão, guardado por conta, empresa e loja e validado contra os depósitos
+  selectedDepositId = 'all',
+  setSelectedDepositId = () => {}
 }) {
   // Aba interna: 'produtos', 'estoque', 'categorias' ou 'colecoes'
   const [activeSection, setActiveSection] = useState('produtos');
@@ -149,13 +152,7 @@ export default function ProdutosManager({
   const [editingStockVal, setEditingStockVal] = useState('');
 
   // Seletor de Depósito ativo na tela de Estoque ('all' = Todos os depósitos, ou id do depósito)
-  const [selectedDepositId, setSelectedDepositId] = useState(() => {
-    return localStorage.getItem('crodiloja_selected_deposit') || 'all';
-  });
-
-  // Salva depósito selecionado no localStorage
   useEffect(() => {
-    localStorage.setItem('crodiloja_selected_deposit', selectedDepositId);
     if (selectedDepositId === 'all') {
       setEditingStockId(null);
     }

@@ -22,6 +22,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | A8 (Enter salva a venda na edição) | `vendas.spec.ts` › [A8 corrigido] … | F1-T04: invertido (R-0035) |
 | M1 (cancelamento estorna em dobro) | `vendas.spec.ts` › [M1 corrigido] … (2 casos: dois aparelhos e botão travado) | F1-T06: invertido (R-0036) |
 | M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [M5 corrigido] | F1-T07: invertido (R-0032) |
+| M15 (origem e depósito salvos sem validação) | `shell.spec.ts` › [M15 corrigido] origem salva … e `produtos.spec.ts` › [M15 corrigido] depósito salvo …; unidade: `src/plataforma/ui/dados/selecao.test.ts` e `src/app/composicao.test.ts` | F4-T01.b: teste novo (R-0076) |
 | M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [M9 corrigido] … | F1-T05: invertido (R-0037) |
 | M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
 | M8 (erro de listener vira lista vazia em silêncio) | `shell.spec.ts` › [M8 corrigido] … e `src/app/colecoesDaSessao.test.ts` (unidade; até o R-0074, `src/services/firestoreService.test.ts`) | F1-T08: teste novo (R-0033) |
@@ -56,8 +57,8 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-01 | Enquanto o onAuthStateChanged não responde, aparece a tela "Carregando Crodiloja..."… Desde o R-0074, também enquanto a sessão da conta abre (participações). | UAT-01 (passo a aprovar); `src/app/composicao.test.ts` (abrir a sessão) |
 | SHELL-02 | Sem usuário, renderiza o LoginScreen (recebe theme e toggleTheme). | E2E: `abre-no-emulador.spec.ts` › sem usuário, o app abre na tela de login conectado ao emulador |
 | SHELL-03 | Após o login, abre os 9 listeners. Eles são cancelados no logout ou na troca de usuário. Desde o R-0074, abrem depois que a sessão da conta abre. | UAT-12 (passo a aprovar); E2E inteiro (todas as telas dependem dos listeners); `src/app/colecoesDaSessao.test.ts` (um listener por coleção, cancelados juntos) |
-| SHELL-04 | Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z); mudanças nas origens mantêm a escolhida (F1-T03)… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho<br>`shell.spec.ts` › [A5 corrigido] numa sessão que começou sem origem salva, mudanças nas origens mantêm a escolhida |
-| SHELL-05 | O currentEventId fica salvo em localStorage.crodiloja_event_id (só quando tem valor).… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho |
+| SHELL-04 | Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z); mudanças nas origens mantêm a escolhida (F1-T03)… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho<br>`shell.spec.ts` › [A5 corrigido] numa sessão que começou sem origem salva, mudanças nas origens mantêm a escolhida; `src/plataforma/ui/dados/selecao.test.ts` (F4-T01.b) |
+| SHELL-05 | A origem atual fica salva no aparelho, na chave da sessão desde a F4-T01.b (antes, `crodiloja_event_id`); id inválido → 1ª em A-Z (M15).… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho; `shell.spec.ts` › [M15 corrigido] … e › a origem salva no aparelho antes da F4 passa para a chave da sessão |
 | SHELL-06 | Padrão light, salvo em localStorage.crodiloja_theme. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-07 | Aplicado em <html data-theme> por um script anti-flash no index.html e também pelo App. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-08 | Toggle Sol/Lua no Navbar e no Login, com tooltip "Mudar para Modo Claro/Escuro". | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
@@ -196,7 +197,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | PROD-18 | Campos: | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] |
 | PROD-19 | Validação: "Informe o nome do produto e um preço de venda válido!". O custo não é… | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] |
 | PROD-20 | Botão "Salvando..." / "Atualizar Produto" / "Cadastrar Produto". Enter submete. Fecha… | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] |
-| EST-01 | Select "📦 Todos os depósitos" / "🏢 nome ★", salvo em… | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito |
+| EST-01 | Select "📦 Todos os depósitos" / "🏢 nome ★", salvo em… | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito; `produtos.spec.ts` › [M15 corrigido] depósito salvo que não existe mais … |
 | EST-02 | "Gerenciar Depósitos (N)" abre o DepositosModal. | UAT-09 (passo a aprovar) |
 | EST-03 | KPIs (só produtos ativos, no depósito selecionado): | UAT-09 (passo a aprovar) |
 | EST-04 | Busca. Filtros rápidos: | UAT-09 (passo a aprovar) |

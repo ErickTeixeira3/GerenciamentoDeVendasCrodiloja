@@ -83,6 +83,30 @@ describe('raiz de composição', () => {
     });
   });
 
+  it('seleções da sessão: as chaves antigas passam para as da sessão e são validadas contra as listas (F4-T01.b)', () => {
+    const { app, armazenamento } = composicaoEmMemoria();
+    armazenamento.gravar('crodiloja_event_id', 'beta');
+    armazenamento.gravar('crodiloja_selected_deposit', 'deposito-excluido');
+    const { selecoes, colecoes } = app.abrirSessao(CONTA, LOJA);
+    expect(armazenamento.ler('crodiloja_event_id')).toBeNull();
+    expect(armazenamento.ler('origens:u1:crodiloja:principal:atual')).toBe('"beta"');
+    expect(selecoes.origemAtual.getState().valor).toBe('beta');
+    expect(selecoes.depositoSelecionado.getState().valor).toBe('deposito-excluido');
+    colecoes.origens.receber([{ id: 'alfa' }, { id: 'beta' }]);
+    colecoes.depositos.receber([{ id: 'feira' }]);
+    expect(selecoes.origemAtual.getState().valor).toBe('beta');
+    expect(selecoes.depositoSelecionado.getState().valor).toBe('all');
+  });
+
+  it('sem nada guardado, o depósito começa em "todos" e a origem, vazia até as origens chegarem', () => {
+    const { app } = composicaoEmMemoria();
+    const { selecoes, colecoes } = app.abrirSessao(CONTA, LOJA);
+    expect(selecoes.depositoSelecionado.getState().valor).toBe('all');
+    expect(selecoes.origemAtual.getState().valor).toBe('');
+    colecoes.origens.receber([{ id: 'alfa' }]);
+    expect(selecoes.origemAtual.getState().valor).toBe('alfa');
+  });
+
   it('o armazenamento da sessão usa chaves da conta, da empresa e da loja', () => {
     const { app, armazenamento } = composicaoEmMemoria();
     app.abrirSessao(CONTA, LOJA).armazenamento.gravarJson('pdv', 'carrinho', []);

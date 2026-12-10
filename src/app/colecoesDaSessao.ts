@@ -3,12 +3,18 @@
 // telas antigas (`ouvirParaTelaV1`). Erro de listener (M8): o aviso no console, como antes, e quem ligou recebe o
 // erro original do Firebase (o shell mostra o aviso fixo); a store guarda o erro sem apagar o que já tinha.
 import { criarStoresDoCatalogo } from '@modulos/catalogo/publico/ui';
-import { criarStoresDoEstoque } from '@modulos/estoque/publico/ui';
-import { criarStoresDasOrigens } from '@modulos/origens/publico/ui';
+import { criarDepositoSelecionado, criarStoresDoEstoque, DEPOSITO_SELECIONADO } from '@modulos/estoque/publico/ui';
+import { criarOrigemAtual, criarStoresDasOrigens, ORIGEM_ATUAL } from '@modulos/origens/publico/ui';
 import { criarStoresDePagamentos } from '@modulos/pagamentos/publico/ui';
 import { criarStoresDaPrecificacao } from '@modulos/precificacao/publico/ui';
 import { criarStoresDePromocoes } from '@modulos/promocoes/publico/ui';
 import { criarStoresDeVendas } from '@modulos/vendas/publico/ui';
+import {
+  migrarChaveAntiga,
+  type ArmazenamentoDaSessao,
+  type ArmazenamentoLocal,
+} from '@plataforma/aplicacao/armazenamentoLocal';
+import type { ContextoDaSessao } from '@plataforma/aplicacao/portas';
 import type { ErroApp } from '@plataforma/dominio/erros';
 import type { StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 
@@ -70,3 +76,28 @@ export function ligarColecoes(
   });
   return () => cancelar.forEach((c) => c());
 }
+
+/** As chaves antigas do aparelho (sem conta, empresa e loja) e para onde vão, uma vez só (F4-T01.b). */
+const CHAVES_ANTIGAS = [
+  ['crodiloja_event_id', ORIGEM_ATUAL],
+  ['crodiloja_selected_deposit', DEPOSITO_SELECIONADO],
+] as const;
+
+/**
+ * As seleções da sessão, validadas contra as listas (F4-T01.b; M15): a origem atual e o depósito da tela de estoque.
+ * Antes, passa as chaves antigas do aparelho para as da sessão.
+ */
+export function criarSelecoesDaSessao(
+  base: ArmazenamentoLocal,
+  contexto: ContextoDaSessao,
+  armazenamento: ArmazenamentoDaSessao,
+  colecoes: ColecoesDaSessao,
+) {
+  for (const [antiga, destino] of CHAVES_ANTIGAS) migrarChaveAntiga(base, antiga, contexto, destino);
+  return {
+    origemAtual: criarOrigemAtual(armazenamento, colecoes.origens),
+    depositoSelecionado: criarDepositoSelecionado(armazenamento, colecoes.depositos),
+  };
+}
+
+export type SelecoesDaSessao = ReturnType<typeof criarSelecoesDaSessao>;

@@ -18,6 +18,7 @@ const SEM_DADOS = Object.freeze({
   categorias: [], colecoes: [], origens: [], depositos: [], produtos: [],
   vendas: [], regras: [], promocoes: [], formas: {},
 });
+const SEM_SELECOES = Object.freeze({ origemAtual: '', depositoSelecionado: 'all' });
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -33,10 +34,10 @@ export default function App() {
     vendas: sales, regras: priceRules, promocoes: promotions, formas: paymentDiscounts,
   } = useValores(sessao?.colecoes ?? null, SEM_DADOS);
 
-  // Origem selecionada
-  const [currentEventId, setCurrentEventId] = useState(() => {
-    return localStorage.getItem('crodiloja_event_id') || '';
-  });
+  // Origem e depósito selecionados: guardados por conta, empresa e loja e validados contra as listas (F4-T01.b, M15)
+  const { origemAtual: currentEventId, depositoSelecionado } = useValores(sessao?.selecoes ?? null, SEM_SELECOES);
+  const setCurrentEventId = (id) => sessao?.selecoes.origemAtual.escolher(id);
+  const setDepositoSelecionado = (id) => sessao?.selecoes.depositoSelecionado.escolher(id);
 
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
@@ -85,10 +86,6 @@ export default function App() {
   // Um listener por coleção, com a sessão aberta (F4-T01.c)
   useEffect(() => {
     if (!sessao) return;
-    // A5 (F1-T03): lê a origem atual, não a capturada quando o listener abriu.
-    const pararOrigens = sessao.colecoes.origens.subscribe(({ valor }) => {
-      if (valor.length > 0) setCurrentEventId((atual) => atual || valor[0].id);
-    });
     // M8 (F1-T08): erro de listener vira um aviso fixo na tela, um por tipo de erro na sessão.
     const errosAvisados = new Set();
     const desligar = sessao.ligarColecoes((nome, error) => {
@@ -99,16 +96,8 @@ export default function App() {
     });
     return () => {
       desligar();
-      pararOrigens();
     };
   }, [sessao]);
-
-  // Salva a origem ativa no localStorage para não perder ao recarregar no tablet
-  useEffect(() => {
-    if (currentEventId) {
-      localStorage.setItem('crodiloja_event_id', currentEventId);
-    }
-  }, [currentEventId]);
 
   // Carregamento inicial da autenticação e da sessão
   if (loadingAuth || (user && !sessao)) {
@@ -225,6 +214,8 @@ export default function App() {
             collections={collections}
             events={events}
             deposits={deposits}
+            selectedDepositId={depositoSelecionado}
+            setSelectedDepositId={setDepositoSelecionado}
           />
         )}
 

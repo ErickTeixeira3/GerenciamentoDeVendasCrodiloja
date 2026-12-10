@@ -99,6 +99,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0073](#r-0073) | 2026-12-10 | F4 | Plano: R2 adiada (D-80), fim da F3 no AGENTS.md, fichas da F4 e divisão entre agentes | Não |
 | [R-0074](#r-0074) | 2026-12-10 | F4-T01.a | Sessão: porta de participações com o adaptador v1 (D-70), store da sessão com o ator e as permissões, `entrarNaLoja` e Zustand 5.1.0 | Não |
 | [R-0075](#r-0075) | 2026-12-10 | F4-T01.c | Coleções em stores da sessão: um listener por coleção para o app todo; os `subscribe*` saem da fachada; nenhum nome de coleção fora das declarações | Não |
+| [R-0076](#r-0076) | 2026-12-10 | F4-T01.b | Origem atual e depósito do estoque como seleções validadas da sessão (corrige M15), com as chaves antigas do aparelho passadas uma vez | Não |
 
 ## Modelo de entrada
 
@@ -2433,3 +2434,44 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** F4-T01.b (origem e depósito atuais, M15), usando `sessao.colecoes.origens` e `sessao.colecoes.depositos` (`carregada`) e o armazenamento da sessão.
+
+## R-0076
+
+**2026-12-10 · F4-T01.b · Origem atual e depósito selecionado (M15)**
+
+- **Decisões e IDs:** F4-T01.b; M15 (corrigido), A5; D-24; AGENTS.md §2.13 (chaves no aparelho com conta, empresa e loja); SHELL-04, SHELL-05, EST-01, EST-07.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0076)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/ui/dados/selecao.ts`: `criarSelecaoValidada(armazenamento, lista, definicao)`. É uma store com o id escolhido, guardado na chave da sessão (`{area}:{uid}:{empresa}:{loja}:{nome}`) e conferido a cada mudança da lista, mas só depois que ela carregou; enquanto carrega, vale o guardado. Um id que não está na lista cai no substituto, que é guardado: uma mudança posterior na lista não troca a escolha (o A5 vira um caso disso). Opções: `inicial`, `semprevalido` e `substituto`. A regra pura é `selecaoConferida`.
+  2. `migrarChaveAntiga` (`src/plataforma/aplicacao/armazenamentoLocal.ts`): passa uma chave antiga do aparelho para a da sessão uma vez, só se a nova não existir, e apaga a antiga para outra conta não herdá-la.
+  3. As seleções nos módulos donos:
+     - `src/modulos/origens/ui/origemAtual.ts` (`origens:…:atual`; substituto: a 1ª em A-Z);
+     - `src/modulos/estoque/ui/depositoSelecionado.ts` (`estoque:…:depositoSelecionado`; começa em `all`, que sempre vale e é o substituto).
+  4. `src/app/colecoesDaSessao.ts`: `criarSelecoesDaSessao` migra `crodiloja_event_id` e `crodiloja_selected_deposit` e cria as duas seleções; a sessão as expõe em `ComposicaoDaSessao.selecoes`.
+  5. `src/App.jsx`: a origem atual vem de `sessao.selecoes` (`useValores`); saíram o `useState` com o `localStorage`, o efeito que gravava a chave e a assinatura do A5. `setCurrentEventId` chama `escolher`. O `ProdutosManager.jsx` recebe `selectedDepositId` e `setSelectedDepositId` por props e não lê nem grava mais o `localStorage` (o efeito que cancela a edição inline com "all" continua).
+- **Mudança visível (M15):**
+  - uma origem salva que não existe mais vira a 1ª em A-Z quando as origens carregam. Antes, o id inválido seguia como filtro em Vendas e em Regras;
+  - um depósito salvo que não existe mais volta a "Todos os depósitos". Antes, os ajustes iam para uma chave fantasma.
+
+  O valor fica na chave da sessão, e a chave antiga passa para ela uma vez: os tablets não perdem a origem nem o depósito escolhidos. Checklist (SHELL-05, EST-01), bug M15 marcado como corrigido no diagnóstico, matriz (M15, SHELL-04, SHELL-05, EST-01) atualizados.
+- **Execuções:**
+  - `npx vitest run src/plataforma/ui/dados src/app`: 10 casos em `dados/` (8 novos em `selecao.test.ts`) e 21 em `src/app` (2 novos na composição: a migração das chaves e o depósito em "todos").
+  - E2E: `shell.spec.ts`, `produtos.spec.ts` e `regras.spec.ts`, 23 passando; `pdv.spec.ts`, `vendas.spec.ts` e `abre-no-emulador.spec.ts`, 19 passando; 42 no total. Os ajustes nos testes existentes:
+    - o `entrar` dos E2E espera a origem na chave da sessão (`lerDaSessao`, novo em `tests/e2e/suporte/app.ts`);
+    - o teste do A5 e o do EST-01 leem a chave nova.
+
+    Três casos novos:
+    - [M15 corrigido] origem salva que não existe mais (a 1ª em A-Z, também no filtro de Vendas);
+    - a origem salva antes da F4 passa para a chave da sessão, e a antiga some;
+    - [M15 corrigido] depósito salvo que não existe mais (volta a "todos", sem os botões de ajuste).
+  - Os 2 casos do M15 rodados com o `src/` do commit anterior (`git stash push -- src`): os 2 falham, mas já na espera do login (`Expected: "ev-alpha"`, `Received: null`), porque o código de antes não tinha a chave da sessão. A falha não chega à verificação do M15 em si. A prova do comportamento novo está nos testes de unidade (`selecaoConferida`).
+  - `lint:base` 90; `check:dependencias` 0 violações (244 módulos). `check:tamanho` pediu para baixar a linha de base: `ProdutosManager.jsx` foi de 3.702 para 3.699 linhas (`-- --atualizar`). `check:bundle` 330,78 kB de 331 kB. `npm run verify` no pre-commit.
+- **Arquivos:**
+  - novos: `src/plataforma/ui/dados/{selecao,selecao.test}.ts`, `src/modulos/origens/ui/origemAtual.ts` e `src/modulos/estoque/ui/depositoSelecionado.ts`;
+  - alterados: `src/plataforma/aplicacao/armazenamentoLocal.ts`, `src/app/{colecoesDaSessao,composicao,composicao.test}.ts`, `src/modulos/{origens,estoque}/publico/ui/index.ts`, `src/App.jsx`, `src/components/Produtos/ProdutosManager.jsx`, `tests/e2e/{shell,produtos}.spec.ts`, `tests/e2e/suporte/app.ts` e `scripts/qualidade/excecoes-tamanho.json`;
+  - documentação: `01-diagnostico.md` (M15, SHELL-05, EST-01), `02-plano.md`, `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/ui/dados src/app`; `npm run test:e2e -- -g M15`.
+- **Impacto em dados de produção:** nenhum (só o armazenamento do aparelho, quando a versão chegar aos tablets).
+- **Como reverter:** `git revert` do commit. Um aparelho que já rodou esta versão fica sem a chave antiga: a origem volta a ser a 1ª em A-Z, e o depósito, "todos".
+- **De onde continuar:** F4-T01.d (carrinho persistido por conta, empresa e loja; `PDVView.jsx`, MAPA 415-508).

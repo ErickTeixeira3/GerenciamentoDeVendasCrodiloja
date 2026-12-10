@@ -1,7 +1,7 @@
 // Caracterização de Produtos (F0-T12): catálogo, cadastro, estoque por depósito e categorias.
 import type { Page } from '@playwright/test';
 import { D } from './suporte/dados';
-import { entrar, expect, irPara, test } from './suporte/app';
+import { entrar, expect, irPara, lerDaSessao, test } from './suporte/app';
 
 async function abrirProdutos(page: Page) {
   await entrar(page);
@@ -63,7 +63,8 @@ test('estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito
   await page.getByRole('button', { name: 'Estoque', exact: true }).click();
   await expect(page.getByTitle('Aumentar 1 unidade')).toHaveCount(0);
   await page.locator('select', { has: page.locator('option[value="all"]') }).selectOption(D.depFeira);
-  expect(await page.evaluate(() => localStorage.getItem('crodiloja_selected_deposit'))).toBe(D.depFeira);
+  // F4-T01.b: o depósito fica na chave da sessão, não mais em `crodiloja_selected_deposit`.
+  expect(await lerDaSessao(page, 'estoque', 'depositoSelecionado')).toBe(D.depFeira);
   await page.getByPlaceholder('Buscar produto no estoque...').fill(D.bottonG.nome);
   await page.getByTitle('Aumentar 1 unidade').click();
   await expect
@@ -113,4 +114,21 @@ test('depósitos: "Tornar Padrão" troca o padrão de todos de uma vez @TAXDEP-0
       ['Feira', true],
       ['Loja', false],
     ]);
+});
+
+// F4-T01.b (M15): antes, um depósito salvo que não existia mais ficava escolhido, e os ajustes iam para uma chave fantasma.
+test('[M15 corrigido] depósito salvo que não existe mais: volta a "todos", sem ajuste @EST-01 @EST-07', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('semeado')) {
+      sessionStorage.setItem('semeado', '1');
+      localStorage.setItem('crodiloja_selected_deposit', 'deposito-excluido');
+    }
+  });
+  await abrirProdutos(page);
+  await page.getByRole('button', { name: 'Estoque', exact: true }).click();
+  await expect(page.locator('select', { has: page.locator('option[value="all"]') })).toHaveValue('all');
+  await expect(page.getByTitle('Aumentar 1 unidade')).toHaveCount(0);
+  expect(await lerDaSessao(page, 'estoque', 'depositoSelecionado')).toBe('all');
 });

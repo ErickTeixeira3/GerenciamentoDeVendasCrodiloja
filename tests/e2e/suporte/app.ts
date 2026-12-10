@@ -57,6 +57,19 @@ export const test = base.extend<{ banco: Banco; dados: Opcoes }>({
 });
 export { expect };
 
+/** A chave do aparelho na sessão da conta de teste (F4-T01.b): `{area}:{uid}:{empresa}:{loja}:{nome}`. */
+export const chaveDaSessao = (area: string, nome: string) => `${area}:${CONTA.uid}:crodiloja:principal:${nome}`;
+
+/** O valor guardado na chave da sessão (JSON), ou `null`. */
+export const lerDaSessao = (page: Page, area: string, nome: string): Promise<unknown> =>
+  page.evaluate(
+    (chave) => {
+      const texto = localStorage.getItem(chave);
+      return texto === null ? null : (JSON.parse(texto) as unknown);
+    },
+    chaveDaSessao(area, nome),
+  );
+
 /** Faz o login com a conta de teste e espera o app autenticado. */
 export async function entrar(page: Page) {
   await page.goto('/');
@@ -66,7 +79,8 @@ export async function entrar(page: Page) {
   await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible();
   // As origens chegam depois do login, e a tela de Vendas lê a origem atual só ao abrir: sem esta espera,
   // abrir Vendas cedo demais começa em "Todas as Origens". A 1ª origem em A-Z vira a atual (SHELL-04).
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('crodiloja_event_id'))).toBe(D.origemAlpha.id);
+  // Desde a F4-T01.b, a origem atual fica na chave da sessão.
+  await expect.poll(() => lerDaSessao(page, 'origens', 'atual')).toBe(D.origemAlpha.id);
 }
 
 /** Login e espera o catálogo do PDV carregar (o app não tem estado de carregamento: bug M8). */

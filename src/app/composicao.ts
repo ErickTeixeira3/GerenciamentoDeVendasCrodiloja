@@ -8,9 +8,11 @@
 // Os adaptadores do navegador ficam em `composicao.firebase.ts`, para os testes não carregarem o Firebase.
 import {
   criarColecoesDaSessao,
+  criarSelecoesDaSessao,
   ligarColecoes,
   type AvisarFalhaDeLeitura,
   type ColecoesDaSessao,
+  type SelecoesDaSessao,
 } from './colecoesDaSessao';
 import { COLECOES_DECLARADAS, EVENTOS_DECLARADOS } from './modulos';
 import { criarRepositoriosDoCatalogo } from '@modulos/catalogo/publico/infra';
@@ -151,6 +153,8 @@ export interface ComposicaoDaSessao {
   readonly sessao: StoreDaSessao;
   /** Uma store por coleção (F4-T01.c), alimentada depois de `ligarColecoes`. */
   readonly colecoes: ColecoesDaSessao;
+  /** A origem atual e o depósito da tela de estoque, validados contra as listas (F4-T01.b, M15). */
+  readonly selecoes: SelecoesDaSessao;
   /** Abre um listener por coleção para as stores; devolve o cancelamento (F4-T01.c, M8). */
   ligarColecoes(avisar: AvisarFalhaDeLeitura): () => void;
 }
@@ -215,18 +219,20 @@ export function criarComposicaoDoApp(
       appVersao: adaptadores.appVersao,
     });
     const colecoes = criarColecoesDaSessao();
+    const armazenamento = criarArmazenamentoDaSessao(adaptadores.armazenamento, contexto);
     return {
       repositorios,
       casosDeUso: criarCasosDeUso(repositorios, dados.unidadeDeTrabalho, extensoes, adaptadores.appVersao),
       contexto,
       dados,
       unidadeDeTrabalho: dados.unidadeDeTrabalho,
-      armazenamento: criarArmazenamentoDaSessao(adaptadores.armazenamento, contexto),
+      armazenamento,
       relogio: adaptadores.relogio,
       geradorDeId: adaptadores.geradorDeId,
       contadorDeUso: adaptadores.contadorDeUso,
       sessao: criarStoreDaSessao(conta, contexto, ator),
       colecoes,
+      selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, colecoes),
       ligarColecoes: (avisar) => ligarColecoes(colecoes, repositorios, avisar),
     };
   };
