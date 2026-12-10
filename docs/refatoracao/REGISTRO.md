@@ -95,6 +95,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0069](#r-0069) | 2026-12-10 | F3-T04 | "Tornar Padrão" grava todos os depósitos num lote só (`definirDepositoPadrao`); F3-T04 concluída | Não |
 | [R-0070](#r-0070) | 2026-12-10 | F3-T05 | Auth atrás da porta `Autenticacao` (`plataforma/infra/auth`); App, Navbar e Login sem `firebase/auth`; regras de dependência do Firebase | Não |
 | [R-0071](#r-0071) | 2026-12-10 | F3-T07 | `appVersao` gravado na venda e em cada entrada do histórico | Não |
+| [R-0072](#r-0072) | 2026-12-10 | F3-T06 | Testes de integração no emulador (`test:integracao`): repositórios no layout raiz, casos de uso, concorrência e falta de rede; corrige o "na hora" do R-0067 | Não |
 
 ## Modelo de entrada
 
@@ -2281,3 +2282,51 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum agora. Na R2, as vendas novas e as entradas novas do histórico ganham o campo. Os documentos antigos não mudam.
 - **Como reverter:** `git revert` do commit. Os documentos gravados com o campo continuam válidos, porque ninguém o lê.
 - **Pendências geradas:** nenhuma. O mapper v1 de vendas e a M012 podem levar o campo para o `appVersao` da venda v2.
+
+## R-0072
+
+**2026-12-10 · F3-T06 · Testes de integração no emulador**
+
+- **Decisões e IDs:** F3-T06; aceite da F3-T08 (integração no layout `raiz`); DoD-15; A6, M1, M2; PDVVEN-22, PDVVEN-26, VENHIS-12, VENEDI-13, EST-13, TAXDEP-07. Corrige uma afirmação do R-0067 (AGENTS.md §2.11: a correção vem numa entrada nova).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0072)` na mensagem.
+- **Ambiente:** emulador próprio (instância 9, `demo-teste-9`), com dados sintéticos. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `npm run test:integracao`: `scripts/emu/executar.mjs --so firestore` com o `vitest.integracao.config.ts` (novo; `tests/integracao/**`).
+  2. `tests/integracao/suporte.ts`: `criarAparelho()` monta um cliente do SDK modular. Cada cliente tem:
+     - cache próprio em memória;
+     - a composição real do app (`criarComposicaoDoApp`, `abrirSessao` no layout `raiz`);
+     - a conta pelo `mockUserToken`, com um uid da equipe, porque o emulador carrega as regras de contenção.
+
+     Também tem `limparEmulador()` (endpoint do emulador), `esperarAviso` (listeners) e `portaSemServidor()`. Com uma porta sem servidor, o aparelho fica sem servidor para as transações.
+  3. `repositorios.test.ts`, com 10 casos:
+     - os 7 repositórios de cadastro gravam nos nomes de hoje (`Categorias`, `Colecoes`, `Produtos`, `Depositos`, `Eventos`, `RegrasPreco`, `Promocoes`), com o autor e a versão no histórico, e a tela recebe pelo listener;
+     - editar, excluir (lógico) e restaurar;
+     - `documento.inexistente`;
+     - as formas de pagamento em `Configuracoes`.
+  4. `casosDeUso.test.ts`, com 11 casos:
+     - venda num lote só, com `appVersao`;
+     - venda sem rede, que volta na hora e sobe quando a rede volta;
+     - duas vendas ao mesmo tempo, com as duas baixas;
+     - dois aparelhos cancelando a mesma venda: um cancela, o outro recebe "já cancelada", e o estorno vale uma vez;
+     - cancelamento sem servidor (`rede.indisponivel`);
+     - edição de venda cancelada em outro aparelho (recusada);
+     - edição com a diferença no depósito original;
+     - ajustes simultâneos;
+     - definir estoque;
+     - reposição de 600 itens em vários lotes;
+     - depósito padrão.
+  5. O CI roda o `test:integracao` no job `regras`. Em `AGENTS.md`, o §2.8 e o §5 citam o comando.
+- **O que se aprendeu:**
+  - O `disableNetwork` do SDK não bloqueia as transações, que usam chamadas próprias. Na 1ª rodada, o cancelamento "sem rede" foi gravado. O teste passou a usar um aparelho apontado para uma porta sem servidor.
+  - **Correção do R-0067:** sem servidor, o cancelamento e a edição só devolvem `rede.indisponivel` ("Falha de conexão. Verifique sua internet.") depois de cerca de **9 s**, as 5 tentativas da transação do SDK (medido: 8,9 s). Não é "na hora". O botão fica travado nesse tempo (F1-T06).
+  - A 1ª rodada falhou também no caso das promoções: o teste mandava uma promoção sem os campos que o resumo do histórico lê, e o Firestore recusa `undefined` (`dados.invalidos`). Com os campos da tela, passou. É o comportamento de hoje.
+- **Mudança visível:** nenhuma; só testes, CI e documentação. Matriz: os 6 itens acima ganharam a referência à integração.
+- **Execuções:** `npm run test:integracao`: 21 passando, em 19 s. `lint:base` 90. `npm run verify` no pre-commit; ele não roda a integração, que fica no CI e no `test:integracao`.
+- **Arquivos:**
+  - novos: `tests/integracao/{suporte,repositorios.test,casosDeUso.test}.ts` e `vitest.integracao.config.ts`;
+  - alterados: `package.json` (script `test:integracao`), `.github/workflows/verify.yml` e `AGENTS.md` (§2.8 e §5);
+  - documentação: `02-plano.md` (F3-T06, e o aceite da F3-T08), `04-matriz-verificacao.md` e este registro. MAPA sem linha afetada: nenhum trecho do código antigo mudou.
+- **Como verificar:** `npm run test:integracao`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **Sugestão (fora do escopo):** conferir `navigator.onLine` antes da transação, para o "Falha de conexão" aparecer na hora em vez de depois de cerca de 9 s. Muda o comportamento: precisa de tarefa e de decisão.

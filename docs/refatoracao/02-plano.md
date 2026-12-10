@@ -1580,6 +1580,7 @@ Status das tarefas da F2 sem linha de status: planejada.
 - **F3-T05 · Auth atrás de `plataforma/infra/auth`.** Acaba o `firebase/auth` direto em App, Navbar e Login.
   - Status: concluída (R-0070). Porta `Autenticacao` (`plataforma/aplicacao/autenticacao.ts`), adaptadores `plataforma/infra/auth/{firebase,memoria}.ts`, `AdaptadoresDoApp.autenticacao` no lugar do `contaAtual`, `mensagemDoLogin` com os textos de hoje (SHELL-24). Regras novas no `check:dependencias`: o SDK do Firebase só entra pela infra, e o cliente do Firebase só pela raiz de composição.
 - **F3-T06 · Testes de integração no emulador.** Cobrem cada repositório e caso de uso, inclusive concorrência entre dois clientes e uso offline.
+  - Status: concluída (R-0072). `npm run test:integracao` (`tests/integracao/`, `vitest.integracao.config.ts`), também no CI. Cada aparelho é um cliente do SDK com cache próprio e a composição real do app, no layout `raiz` (o aceite da F3-T08).
 - **F3-T07 · `appVersao` gravado** nas vendas e na auditoria. É um campo novo, que não quebra nada.
   - Status: concluída (R-0071). A versão do build (`0.0.0+<sha>`, `VERSAO_GRAVADA` em `plataforma/config/versao.ts`) vem pela composição (`AdaptadoresDoApp.appVersao`); vai na venda registrada e em cada entrada do `historicoLogs`, a auditoria de hoje. A coleção `Auditoria` (F8) também a terá.
 - **F3-T08 · Contexto de empresa e loja e construtor de caminhos** (D-26, D-56, §4.7).
@@ -1592,7 +1593,7 @@ Status das tarefas da F2 sem linha de status: planejada.
     - `plataforma/tenancy/caminhos.ts`: `criarCaminhos(layout, contexto, colecoes)` com `colecao`, `documento` e `grupoDeColecoes` (só `empresa/Membros`). O layout `raiz` dá os nomes de hoje e recusa outro contexto que não o da Crodiloja; o layout `empresas` dá `Empresas/{e}/…` e `Empresas/{e}/Lojas/{l}/…`. Os ids passam por `ehIdDeDocumento`.
     - `check:caminhos` completo: SDK fora de `plataforma/infra` (linha de base de 48), `collectionGroup` fora de `grupoDeColecoes` (sem tolerância) e nome de coleção fora das declarações (linha de base nova, 46, toda no `firestoreService.js`).
     - O grafo de módulos saiu do `.dependency-cruiser.cjs` para `scripts/qualidade/grafo.cjs`, e um teste confere que o `dependeDe` dos módulos é igual a ele.
-    - Ficam para depois: `criarRepositorios({ empresaId, lojaId })` na F3-T03, que é quando há repositórios (feito em R-0062: `abrirSessao` da raiz de composição); o aceite de integração no layout `raiz` na F3-T06.
+    - Ficam para depois: `criarRepositorios({ empresaId, lojaId })` na F3-T03, que é quando há repositórios (feito em R-0062: `abrirSessao` da raiz de composição); o aceite de integração no layout `raiz` na F3-T06 (feito em R-0072).
 - **F3-T09 · Portas e raiz de composição** (D-62).
   - Cria a porta `UnidadeDeTrabalho` em `plataforma/aplicacao`, com os adaptadores Firestore e memória (D-72).
   - Os casos de uso recebem repositórios e provedores por portas. `app/composicao.ts` liga o Firestore no app e implementações em memória nos testes.

@@ -67,6 +67,7 @@ Se ainda houver dúvida, **pergunte ao usuário**.
    - As linhas de base de `scripts/qualidade/` só diminuem. Quando o código melhora, o `verify` falha até a linha de base ser atualizada no mesmo commit, com `-- --atualizar` no script que falhou (por exemplo, `npm run lint:base -- --atualizar`).
    - Mudança nas regras do Firestore: rode também `npm run test:rules`.
    - Mudança em fluxo de uso: rode também `npm run test:e2e`.
+   - Mudança em repositório, caso de uso ou adaptador do Firestore: rode também `npm run test:integracao`.
 9. **REGISTRO e MAPA vão no mesmo commit da mudança** (§3). Sem exceção.
 10. **Exclusão definitiva é proibida.** No app, só exclusão lógica. Em scripts, só com confirmação e backup.
 11. **Não edite entradas antigas do REGISTRO.** Correções viram entradas novas.
@@ -146,9 +147,10 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 | `npm run seed:gerar`, `emu:seed` e `emu:exportar` | Já (F0-T06, R-0019). A semente de teste fica em `C:\Users\erick\crodiloja-dados\seed\teste` (ou `CRODILOJA_SEMENTE`). O `emu:seed` apaga o emulador da instância e carrega a semente; as contas têm os UIDs reais, e-mails `usuarioN@teste.local` e a senha `SENHA_DO_EMULADOR` de `scripts/seed/lib/carga.mjs`. O `emu:exportar` grava o emulador em execução em `crodiloja-dados\emulador\`, e `CRODILOJA_EMU_IMPORTAR=<pasta> npm run emu` o sobe com esses dados |
 | `npm run dev` | Liberado desde a F0-T04 (R-0015): usa o emulador, que precisa estar rodando (`npm run emu`) |
 | `npm run verify`, `test`, `test:rules`, `test:e2e` | Já (F0-T09, R-0018). O `test:rules` e o `test:e2e` sobem um emulador próprio, na instância livre mais alta (de 9 a 1), e o encerram no fim. O `test:e2e` roda a caracterização (F0-T12, R-0027) no build de produção servido pelo `vite preview`, com os dados sintéticos de `tests/e2e/suporte/dados.ts` recarregados antes de cada teste. A matriz `docs/refatoracao/04-matriz-verificacao.md` liga cada item do checklist ao teste ou ao passo de UAT |
+| `npm run test:integracao` (F3-T06, R-0072): repositórios e casos de uso no emulador próprio, no layout `raiz`, com dois aparelhos (concorrência) e um sem servidor. Dados sintéticos; roda no CI | Já |
 | `npm run test:golden` (F2-T09, R-0051): recalcula as vendas da semente local com o `checkout@1` e grava o relatório em `crodiloja-dados\golden\`. Fora do `verify`; sem a semente, é pulado | Já |
 | Partes do `verify`: `lint:base`, `format:check`, `typecheck`, `test:cobertura` (os testes de unidade, exigindo pelo menos 95% de cobertura no domínio puro; R-0040), `check:dependencias`, `check:caminhos`, `check:tamanho` e `check:bundle` | Já (F0-T09, R-0018). O `npm run format` aplica o Prettier |
-| `npm run check:registro` (DoD-21): REGISTRO em sequência, índice completo e todo commit desde o `e08771e` citando uma entrada existente. Roda no CI | Já (F0-T10, R-0022). O CI (`.github/workflows/verify.yml`) roda o `verify`, o `check:registro` e o `test:rules` a cada push na `refactor/arquitetura`, sem deploy e sem segredos |
+| `npm run check:registro` (DoD-21): REGISTRO em sequência, índice completo e todo commit desde o `e08771e` citando uma entrada existente. Roda no CI | Já (F0-T10, R-0022). O CI (`.github/workflows/verify.yml`) roda o `verify`, o `check:registro`, o `test:rules` e o `test:integracao` a cada push na `refactor/arquitetura`, sem deploy e sem segredos |
 | `npm run check:segredos` (gitleaks; com `-- --historico`, varre todos os commits) e `npm run knip` (só relatório até a F10-T03) | Já (F0-T09, R-0018). Não rodam no `verify`: o gitleaks entra no pre-commit e no CI na F8-T06 |
 | `npm run backup:prod` (somente leitura), `ops:contas` e `ops:comparar` | Já (F0-T03, R-0014) |
 | `npm run hml:configurar` e `hml:contas` | Já (F0-T08, R-0025). Só tocam o `crodiloja-hml`, por uma lista fechada. O `hml:contas` cria as contas da semente com a senha de `CRODILOJA_HML_SENHA`, que nunca é gravada |

@@ -129,11 +129,11 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | PDVVEN-19 | Resumo: Subtotal, "Desconto: - R$", uma linha por promoção, a linha "PIX (…)" do… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido] |
 | PDVVEN-20 | Taxa e comissão são calculadas só no checkout, sem aparecer na tela. | E2E: `pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam<br>`pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
 | PDVVEN-21 | Carrinho vazio: não faz nada. Sem origem: warning "Por favor, crie ou selecione uma… | UAT-04 (passo a aprovar) |
-| PDVVEN-22 | Durante o envio: botão desabilitado com "Gravando...". Desde a F3-T04 (A6), sem rede a venda fica no aparelho e sobe quando a rede volta. | UAT-03 (passo a aprovar); E2E: `pdv.spec.ts` › sem rede › [A6 corrigido] a venda é registrada no aparelho e chega ao banco quando a rede volta |
+| PDVVEN-22 | Durante o envio: botão desabilitado com "Gravando...". Desde a F3-T04 (A6), sem rede a venda fica no aparelho e sobe quando a rede volta. | UAT-03 (passo a aprovar); E2E: `pdv.spec.ts` › sem rede › [A6 corrigido] a venda é registrada no aparelho e chega ao banco quando a rede volta<br>integração: `tests/integracao/casosDeUso.test.ts` |
 | PDVVEN-23 | Natureza do desconto, por prioridade: REGRA_ORIGEM > MANUAL > COMBINADO >… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam<br>`pdv.spec.ts` › desconto padrão da regra: botão "Aplicar" e natureza REGRA_ORIGEM<br>`pdv.spec.ts` › desconto manual e taxa do débito (só no checkout) |
 | PDVVEN-24 | Depósito da venda: o da origem; se não houver, o padrão; depois deposits[0]; por fim null. | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido]<br>`pdv.spec.ts` › regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam |
 | PDVVEN-25 | Payload gravado: | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido]<br>`pdv.spec.ts` › a venda grava a versão do app que a registrou |
-| PDVVEN-26 | O estoque é baixado no mesmo batch da venda (com increment). Estoque negativo é permitido. | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido]; `pdv.spec.ts` › sem rede › [A6 corrigido]; unidade: `src/modulos/vendas/aplicacao/registrarVenda.test.ts` |
+| PDVVEN-26 | O estoque é baixado no mesmo batch da venda (com increment). Estoque negativo é permitido. | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido]; `pdv.spec.ts` › sem rede › [A6 corrigido]; unidade: `src/modulos/vendas/aplicacao/registrarVenda.test.ts`<br>integração: `tests/integracao/casosDeUso.test.ts` |
 | PDVVEN-27 | Sucesso: | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido] |
 | PDVVEN-28 | Erro: toast "Houve um erro ao registrar a venda: {msg}". O carrinho é mantido. | UAT-04 (passo a aprovar) |
 | PDVVEN-29 | Não são resetados após a venda: forma de pagamento, busca, filtros e expansão dos chips. | UAT-03 (passo a aprovar) |
@@ -154,7 +154,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | VENHIS-09 | Card da venda: | UAT-05 (passo a aprovar) |
 | VENHIS-10 | O preço "sem regra" é o precoOriginal. Se não houver, usa o prod.preco atual; senão, o… | UAT-05 (passo a aprovar) |
 | VENHIS-11 | "Editar" abre o EditSaleModal. | UAT-05 (passo a aprovar) |
-| VENHIS-12 | "Cancelar": | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro<br>`vendas.spec.ts` › [M1 corrigido] cancelar a mesma venda em dois aparelhos estorna o estoque uma vez só<br>`vendas.spec.ts` › [M1 corrigido] o botão "Cancelar" fica travado enquanto o cancelamento roda<br>unidade: `src/modulos/vendas/aplicacao/cancelarVenda.test.ts` |
+| VENHIS-12 | "Cancelar": | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro<br>`vendas.spec.ts` › [M1 corrigido] cancelar a mesma venda em dois aparelhos estorna o estoque uma vez só<br>`vendas.spec.ts` › [M1 corrigido] o botão "Cancelar" fica travado enquanto o cancelamento roda<br>unidade: `src/modulos/vendas/aplicacao/cancelarVenda.test.ts`<br>integração: `tests/integracao/casosDeUso.test.ts` |
 | VENHIS-13 | Moeda formatada sem separador de milhar. O estado da tela se perde ao trocar de aba. | UAT-05 (passo a aprovar) |
 | VENEDI-01 | Carrega a origem (eventoId), a forma de pagamento (padrão pix), as observações, o… | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
 | VENEDI-02 | Select de origem com as ativas em A-Z (sem opção vazia). | UAT-06 (passo a aprovar) |
@@ -168,7 +168,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | VENEDI-10 | Sem itens: "A venda precisa conter pelo menos 1 item…". | UAT-06 (passo a aprovar) |
 | VENEDI-11 | Sem origem: "Por favor, selecione uma origem/feira para a venda." | UAT-06 (passo a aprovar) |
 | VENEDI-12 | Payload: origem e nome atuais. taxaPagamento e taxaPagamentoConfig copiadas da venda… | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
-| VENEDI-13 | O service: | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original<br>`vendas.spec.ts` › [M2 corrigido] salvar a edição de uma venda cancelada em outro aparelho é recusado<br>unidade: `src/modulos/vendas/aplicacao/editarVenda.test.ts` |
+| VENEDI-13 | O service: | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original<br>`vendas.spec.ts` › [M2 corrigido] salvar a edição de uma venda cancelada em outro aparelho é recusado<br>unidade: `src/modulos/vendas/aplicacao/editarVenda.test.ts`<br>integração: `tests/integracao/casosDeUso.test.ts` |
 | VENEDI-14 | Toasts "Venda atualizada com sucesso! O estoque foi recalculado." e de erro. Botão… Só o botão salva (F1-T04). | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original<br>`vendas.spec.ts` › [A8 corrigido] Enter na edição não salva a venda; só o botão salva<br>`vendas.spec.ts` › [M2 corrigido] salvar a edição de uma venda cancelada em outro aparelho é recusado |
 | ORIG-01 | Criar: nome obrigatório ("Ex: Shinobi Spirit"). Select "Depósito de estoque" (só… | E2E: `regras.spec.ts` › origens: criar seleciona a nova |
 | ORIG-02 | Lista: A-Z, com máximo de 280 px. Vazia: "Nenhuma origem criada ainda." Clicar… | UAT-07 (passo a aprovar) |
@@ -208,14 +208,14 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | EST-10 | "Depósito de Destino:" (se houver depósitos). Busca, filtros e "Organizar". Lista com… | UAT-09 (passo a aprovar) |
 | EST-11 | Linha: "Atual: N un" e "➔ Novo: N un (+q)". Botões +1, +5 e +10. Input com mínimo 0;… | UAT-09 (passo a aprovar) |
 | EST-12 | Rodapé: "N produto(s) no lote", "Total a repor: +N unidades", "Limpar" e "Confirmar… | UAT-09 (passo a aprovar) |
-| EST-13 | Confirmação não-danger, depois replenishStockBatch (writeBatch) e toast. O X descarta… | UAT-09 (passo a aprovar)<br>unidade: `src/modulos/estoque/aplicacao/ajustesDeEstoque.test.ts` (lotes de até 400) |
+| EST-13 | Confirmação não-danger, depois replenishStockBatch (writeBatch) e toast. O X descarta… | UAT-09 (passo a aprovar)<br>unidade: `src/modulos/estoque/aplicacao/ajustesDeEstoque.test.ts` (lotes de até 400)<br>integração: `tests/integracao/casosDeUso.test.ts` |
 | TAXDEP-01 | Criar: obrigatório, toast "X" criada!. Aceita duplicados. | E2E: `produtos.spec.ts` › categorias: criar aceita nome duplicado |
 | TAXDEP-02 | Busca (só se houver itens). Lista A-Z com "(N produtos)", contando inativos. | UAT-10 (passo a aprovar) |
 | TAXDEP-03 | Renomear inline com ✓ e ✕. Toast "Categoria atualizada!". | UAT-10 (passo a aprovar) |
 | TAXDEP-04 | Excluir: confirmação; se houver produtos vinculados, mostra "ATENÇÃO: Existem N… | UAT-10 (passo a aprovar) |
 | TAXDEP-05 | Criar: nome obrigatório ("Informe o nome do depósito!") e descrição. | UAT-10 (passo a aprovar) |
 | TAXDEP-06 | Vínculo de origens: | UAT-10 (passo a aprovar) |
-| TAXDEP-07 | Lista com o padrão primeiro. | UAT-10 (passo a aprovar)<br>E2E: `produtos.spec.ts` › depósitos: "Tornar Padrão" troca o padrão de todos de uma vez<br>unidade: `src/modulos/estoque/aplicacao/depositoPadrao.test.ts` |
+| TAXDEP-07 | Lista com o padrão primeiro. | UAT-10 (passo a aprovar)<br>E2E: `produtos.spec.ts` › depósitos: "Tornar Padrão" troca o padrão de todos de uma vez<br>unidade: `src/modulos/estoque/aplicacao/depositoPadrao.test.ts`<br>integração: `tests/integracao/casosDeUso.test.ts` |
 | REGRA-01 | Título "Regras de Preço". | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem |
 | REGRA-02 | Abas "Preços por Origem (N)", "Promoções e Combos (N)" e "Formas de Pagamento". Abre… | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem |
 | REGRA-03 | O botão do cabeçalho muda conforme a aba. "Nova Regra por Origem" fica desabilitado… | UAT-11 (passo a aprovar) |

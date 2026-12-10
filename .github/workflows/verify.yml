@@ -1,7 +1,8 @@
 # CI da refatoração (F0-T10; DoD-11, DoD-14, DoD-21). Plano §7: "O CI não faz deploy e não tem segredos".
 #
 # - verify: o mesmo `npm run verify` do pre-commit, e o `check:registro` (todo commit cita uma entrada do REGISTRO).
-# - regras: `npm run test:rules`, com o emulador do Firestore e dados sintéticos (tests/rules/).
+# - regras: `npm run test:rules` e `npm run test:integracao` (F3-T06), com o emulador do Firestore e dados sintéticos
+#   (tests/rules/ e tests/integracao/).
 # O E2E usa a semente, que fica só na máquina do coordenador, então roda localmente (`npm run test:e2e`).
 name: verify
 
@@ -57,3 +58,4 @@ jobs:
       - run: npm install -g npm@11.6.1
       - run: node scripts/qualidade/ci-passo.mjs npm ci
       - run: node scripts/qualidade/ci-passo.mjs npm run test:rules
+      - run: node scripts/qualidade/ci-passo.mjs npm run test:integracao
