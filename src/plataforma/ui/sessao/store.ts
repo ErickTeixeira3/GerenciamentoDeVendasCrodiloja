@@ -2,29 +2,39 @@
 // empresa e loja, e descartada com ela: a conta, o contexto (empresa e loja) e o ator, com as permissões efetivas.
 // Store *vanilla* do Zustand: sem React aqui; os componentes a leem por `useSessao` (`ProvedorDaSessao.tsx`).
 // O ator muda sem trocar a sessão quando as permissões do membro mudarem (F6, listener de `Membros`).
+// Os recursos do plano (F4-T08.a; D-59) vêm da assinatura da empresa a partir da F6; até lá, os do plano interno.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { acessaLoja, podeNaLoja } from '../../aplicacao/participacoes';
 import type { ContaLogada } from '../../aplicacao/autenticacao';
 import type { ContextoDaSessao } from '../../aplicacao/portas';
 import type { Ator } from '../../acesso/acesso';
+import { PLANO_INTERNO, temRecurso, type Recursos } from '../../assinatura/assinatura';
 
 export interface EstadoDaSessao {
   readonly conta: ContaLogada;
   readonly contexto: ContextoDaSessao;
   readonly ator: Ator;
+  /** Recursos ligados no plano da empresa. */
+  readonly recursos: Recursos;
   /** Troca o ator (permissões atualizadas), sem trocar a sessão. */
   readonly atualizarAtor: (ator: Ator) => void;
 }
 
 export type StoreDaSessao = StoreApi<EstadoDaSessao>;
 
-export function criarStoreDaSessao(conta: ContaLogada, contexto: ContextoDaSessao, ator: Ator): StoreDaSessao {
+export function criarStoreDaSessao(
+  conta: ContaLogada,
+  contexto: ContextoDaSessao,
+  ator: Ator,
+  recursos: Recursos = PLANO_INTERNO.recursos,
+): StoreDaSessao {
   if (conta.uid !== contexto.uid) throw new Error(`Sessão de ${contexto.uid} aberta para a conta ${conta.uid}`);
   return createStore<EstadoDaSessao>()((set) => ({
     conta,
     contexto,
     ator,
+    recursos,
     atualizarAtor: (novo) => set({ ator: novo }),
   }));
 }
@@ -36,3 +46,9 @@ export const podeNaSessao =
     podeNaLoja(estado.ator, acaoId, estado.contexto.lojaId);
 
 export const acessaALojaDaSessao = (estado: EstadoDaSessao): boolean => acessaLoja(estado.ator, estado.contexto.lojaId);
+
+/** Recurso do plano ligado? Também uma pergunta, nunca "qual é o plano?" (D-59). */
+export const temRecursoNaSessao =
+  (recurso: string) =>
+  (estado: EstadoDaSessao): boolean =>
+    temRecurso(estado, recurso);

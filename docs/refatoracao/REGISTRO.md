@@ -116,6 +116,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0090](#r-0090) | 2026-12-10 | F4-T07.a | `t()` e o catálogo pt-BR; os textos de erro passam a sair dele, sem mudar | Não |
 | [R-0091](#r-0091) | 2026-12-10 | F4-T07.b | Formatação de moeda, número, percentual e data pela localidade (`pt-BR`, `BRL`, `America/Sao_Paulo`) | Não |
 | [R-0092](#r-0092) | 2026-12-10 | F4-T07.c | Marca do sistema em `plataforma/config/marca.ts` e textos do shell e do login pelo `t()`, sem mudar texto | Não |
+| [R-0093](#r-0093) | 2026-12-10 | F4-T08.a | `PermissaoGate` e `RecursoGate`; recursos do plano na store da sessão (`useRecurso`); T08 dividida em a–d | Não |
 
 ## Modelo de entrada
 
@@ -2877,3 +2878,27 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T06** (EmpresaLojaGate e `/escolher`; levar o `VersionGate` para antes da escolha da loja) ou **F4-T08** (registro de módulos, `PermissaoGate` e `RecursoGate`), e a **F4-T04** por último. Fichas no plano.
+
+
+## R-0093
+
+**2026-12-10 · F4-T08.a · `PermissaoGate` e `RecursoGate`**
+
+- **Decisões e IDs:** F4-T08 (1ª parte); D-47, D-59; plano §4.7.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0093)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. A ficha da F4-T08 foi dividida em quatro subtarefas no plano: T08.a (gates), T08.b (`ModuloUiDef`, `modulo.ui.ts`, e o router e a Navbar lendo o registro), T08.c (ações nos `modulo.dados.ts`) e T08.d (`tests/extensao/`, DoD-27).
+  2. `src/plataforma/ui/sessao/store.ts`: `EstadoDaSessao.recursos` (os recursos ligados no plano da empresa); `criarStoreDaSessao` recebe `recursos` opcional, com padrão `PLANO_INTERNO.recursos` (vazio) até a assinatura da empresa ser lida (F6); seletor `temRecursoNaSessao(recurso)`, pelo `temRecurso` de `plataforma/assinatura`.
+  3. `src/plataforma/ui/sessao/useSessao.ts`: `useRecurso(recurso)`.
+  4. `src/app/gates/PermissaoGate.tsx` (`acao`) e `src/app/gates/RecursoGate.tsx` (`recurso`): mostram `children` se a sessão pode fazer a ação ou tem o recurso, senão `senao` (padrão: nada). A pergunta é sempre "pode?" ou "tem o recurso?", nunca o papel ou o plano (D-47, D-59). Nenhuma tela usa ainda; as da F5 em diante passam a usar.
+- **Mudança visível:** nenhuma.
+- **Execuções:**
+  - `npx vitest run src/app/gates src/plataforma/ui/sessao`: 10 passando (2 novos em `src/app/gates/gates.test.tsx`: o `PermissaoGate` acompanha a troca do ator e nega ação de empresa ao gerente de loja; o `RecursoGate` mostra o recurso ligado, o `senao` do desligado e nada do não citado; o plano interno não liga nenhum recurso).
+  - `typecheck` ok; `lint:base` 84; `check:dependencias` 0 violações (283 módulos). `npm run verify` no pre-commit.
+  - Sem E2E: nenhum fluxo mudou (a raiz de composição continua chamando `criarStoreDaSessao` com três argumentos).
+- **Arquivos:** novos `src/app/gates/{PermissaoGate,RecursoGate}.tsx` e `src/app/gates/gates.test.tsx`; alterados `src/plataforma/ui/sessao/{store,useSessao}.ts`; documentação: `02-plano.md` (subtarefas da T08 e andamento) e este registro. MAPA sem mudança: nenhum trecho do código antigo foi movido.
+- **Como verificar:** `npx vitest run src/app/gates`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T08.b** (`ModuloUiDef` e um `modulo.ui.ts` por módulo; o router e a Navbar leem o registro) ou **F4-T06**; a **F4-T04** por último. Fichas no plano.
