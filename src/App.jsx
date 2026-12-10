@@ -9,6 +9,8 @@ import LoginScreen from './components/Auth/LoginScreen';
 import ToastContainer, { toast } from './components/Common/ToastContainer';
 import ConfirmModal from './components/Common/ConfirmModal';
 import { autenticacao } from './app/composicao.firebase';
+import { useSessaoDaConta } from './app/useSessaoDaConta';
+import { ProvedorDaSessao } from './plataforma/ui/sessao/ProvedorDaSessao';
 import { 
   subscribeCategories, 
   subscribeCollections,
@@ -24,6 +26,8 @@ import {
 export default function App() {
   const [user, setUser] = useState(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
+  // Sessão da conta na loja (F4-T01.a): conta, empresa, loja e permissões, aberta depois do login.
+  const sessao = useSessaoDaConta(user);
 
   const [activeTab, setActiveTab] = useState('pdv'); // 'pdv', 'vendas', 'produtos'
   
@@ -87,9 +91,9 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Escuta em tempo real no Firestore apenas quando o usuário estiver autenticado
+  // Escuta em tempo real no Firestore apenas com a sessão aberta
   useEffect(() => {
-    if (!user) return;
+    if (!sessao) return;
 
     // M8 (F1-T08): erro de listener vira um aviso fixo na tela, um por tipo de erro na sessão.
     const errosAvisados = new Set();
@@ -127,7 +131,7 @@ export default function App() {
       unsubPromos();
       unsubPayDesc();
     };
-  }, [user]);
+  }, [sessao]);
 
   // Salva a origem ativa no localStorage para não perder ao recarregar no tablet
   useEffect(() => {
@@ -136,8 +140,8 @@ export default function App() {
     }
   }, [currentEventId]);
 
-  // Carregamento inicial da autenticação
-  if (loadingAuth) {
+  // Carregamento inicial da autenticação e da sessão
+  if (loadingAuth || (user && !sessao)) {
     return (
       <div style={{
         minHeight: '100dvh',
@@ -187,6 +191,7 @@ export default function App() {
   const currentEvent = events.find((e) => e.id === currentEventId) || events[0];
 
   return (
+    <ProvedorDaSessao store={sessao.sessao}>
     <div style={{
       minHeight: '100dvh',
       height: '100dvh',
@@ -286,5 +291,6 @@ export default function App() {
       {/* Modais de Confirmação na Tela */}
       <ConfirmModal />
     </div>
+    </ProvedorDaSessao>
   );
 }

@@ -19,6 +19,7 @@ import { criarComposicaoDoApp, type ComposicaoDaSessao } from '@app/composicao';
 import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
 import { criarArmazenamentoEmMemoria, criarGeradorAleatorio, RELOGIO_DO_SISTEMA } from '@plataforma/infra/adaptadores';
 import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
+import { criarParticipacoesEmMemoria } from '@plataforma/infra/participacoes/memoria';
 import { CONTEXTO_DA_RAIZ, criarFonteFirestore } from '@plataforma/infra/fonteDeDados';
 import { configuracaoDoEmulador } from '../../scripts/emu/portas.mjs';
 
@@ -59,9 +60,10 @@ export function criarAparelho(porta: number = port): Aparelho {
     contadorDeUso: SEM_CONTAGEM_DE_USO,
     autenticacao: criarAutenticacaoEmMemoria([], CONTA),
     appVersao: APP_VERSAO,
+    participacoes: criarParticipacoesEmMemoria(),
   });
   return {
-    sessao: composicao.abrirSessao({ uid: CONTA.uid, ...CONTEXTO_DA_RAIZ }),
+    sessao: composicao.abrirSessao(CONTA, CONTEXTO_DA_RAIZ),
     async ler(caminho) {
       const snap = await getDocFromServer(doc(db, caminho));
       return snap.exists() ? snap.data() : null;

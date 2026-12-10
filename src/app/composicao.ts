@@ -1,7 +1,8 @@
 // Raízes de composição (F3-T09; D-62, D-72; plano §4.2 e §4.4).
 // - A do app junta os adaptadores (Firestore no app, memória nos testes) e os registros, imutáveis.
 // - A da sessão é aberta para uma conta, empresa e loja e descartada na troca: a Unidade de Trabalho, o
-//   armazenamento no aparelho com chaves da sessão e os repositórios dos módulos (F3-T03).
+//   armazenamento no aparelho com chaves da sessão, os repositórios dos módulos (F3-T03) e a store da sessão, com o
+//   ator e as permissões efetivas, resolvidos pela porta de participações (F4-T01.a).
 // - Os eventos de domínio declarados pelos módulos e os pontos de extensão que só o app (ou um módulo acima do dono)
 //   registra: assinantes de eventos e contribuidores do lote de venda (F3-T10; D-63, D-69, D-73).
 // Os adaptadores do navegador ficam em `composicao.firebase.ts`, para os testes não carregarem o Firebase.
@@ -37,7 +38,11 @@ import {
   type ArmazenamentoDaSessao,
   type ArmazenamentoLocal,
 } from '@plataforma/aplicacao/armazenamentoLocal';
-import type { Autenticacao } from '@plataforma/aplicacao/autenticacao';
+import type { Autenticacao, ContaLogada } from '@plataforma/aplicacao/autenticacao';
+import { ATOR_SEM_ACESSO, atorNaEmpresa, type FonteDeParticipacoes } from '@plataforma/aplicacao/participacoes';
+import type { Ator } from '@plataforma/acesso/acesso';
+import { sucesso, type Result } from '@plataforma/dominio/erros';
+import { criarStoreDaSessao, type StoreDaSessao } from '@plataforma/ui/sessao/store';
 import type { ContadorDeUso, ContextoDaSessao, GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import type { IdentidadeDoEvento } from '@plataforma/dominio/eventos';
@@ -64,7 +69,12 @@ export interface AdaptadoresDoApp {
   readonly autenticacao: Autenticacao;
   /** A versão do build, gravada nas vendas e no histórico (F3-T07). */
   readonly appVersao: string;
+  /** De que empresas e lojas a conta participa, e se é admin da plataforma (F4-T01.a). */
+  readonly participacoes: FonteDeParticipacoes;
 }
+
+/** A empresa e a loja em que a conta entra (a conta vem à parte). */
+export type EmpresaELoja = Omit<ContextoDaSessao, 'uid'>;
 
 function criarRepositorios(ctx: ContextoDoRepositorio) {
   return {
@@ -131,6 +141,8 @@ export interface ComposicaoDaSessao {
   readonly contadorDeUso: ContadorDeUso;
   readonly repositorios: Repositorios;
   readonly casosDeUso: CasosDeUso;
+  /** Conta, contexto e ator (F4-T01.a). */
+  readonly sessao: StoreDaSessao;
 }
 
 /** Pontos de extensão abertos ao app (D-73): recebem as entradas antes de congelar. */
@@ -144,7 +156,13 @@ export interface ComposicaoDoApp {
   readonly eventos: Registro<IdentidadeDoEvento>;
   readonly extensoes: RegistrosDeExtensao;
   readonly adaptadores: AdaptadoresDoApp;
-  abrirSessao(contexto: ContextoDaSessao): ComposicaoDaSessao;
+  /** Abre a sessão com o ator dado (sem ator: sem acesso, como nos testes de integração). */
+  abrirSessao(conta: ContaLogada, onde: EmpresaELoja, ator?: Ator): ComposicaoDaSessao;
+  /**
+   * Resolve as participações da conta e abre a sessão com o ator na empresa. Não recusa quem não participa: hoje
+   * essa conta entra e as regras negam a leitura (DADOS-09); o `EmpresaLojaGate` (F4-T06) mostra "sem acesso".
+   */
+  entrarNaLoja(conta: ContaLogada, onde: EmpresaELoja): Promise<Result<ComposicaoDaSessao>>;
 }
 
 /** O registro das coleções declaradas pelos módulos ativos, montado uma vez. */
@@ -175,32 +193,40 @@ export function criarComposicaoDoApp(
   const eventos = criarRegistroDeEventos(EVENTOS_DECLARADOS).congelar();
   const extensoes = criarExtensoes(eventos, registrarExtensoes);
   const fonteDeDados = adaptadores.criarFonteDeDados(colecoes);
+  const abrirSessao = (conta: ContaLogada, onde: EmpresaELoja, ator: Ator = ATOR_SEM_ACESSO): ComposicaoDaSessao => {
+    const contexto: ContextoDaSessao = { uid: conta.uid, empresaId: onde.empresaId, lojaId: onde.lojaId };
+    const dados = fonteDeDados.abrirSessao(contexto);
+    const repositorios = criarRepositorios({
+      leitor: dados.leitor,
+      unidadeDeTrabalho: dados.unidadeDeTrabalho,
+      geradorDeId: adaptadores.geradorDeId,
+      relogio: adaptadores.relogio,
+      autor: () => autorV1(adaptadores.autenticacao.contaAtual()),
+      appVersao: adaptadores.appVersao,
+    });
+    return {
+      repositorios,
+      casosDeUso: criarCasosDeUso(repositorios, dados.unidadeDeTrabalho, extensoes, adaptadores.appVersao),
+      contexto,
+      dados,
+      unidadeDeTrabalho: dados.unidadeDeTrabalho,
+      armazenamento: criarArmazenamentoDaSessao(adaptadores.armazenamento, contexto),
+      relogio: adaptadores.relogio,
+      geradorDeId: adaptadores.geradorDeId,
+      contadorDeUso: adaptadores.contadorDeUso,
+      sessao: criarStoreDaSessao(conta, contexto, ator),
+    };
+  };
   return {
     colecoes,
     eventos,
     extensoes,
     adaptadores,
-    abrirSessao(contexto) {
-      const dados = fonteDeDados.abrirSessao(contexto);
-      const repositorios = criarRepositorios({
-        leitor: dados.leitor,
-        unidadeDeTrabalho: dados.unidadeDeTrabalho,
-        geradorDeId: adaptadores.geradorDeId,
-        relogio: adaptadores.relogio,
-        autor: () => autorV1(adaptadores.autenticacao.contaAtual()),
-        appVersao: adaptadores.appVersao,
-      });
-      return {
-        repositorios,
-        casosDeUso: criarCasosDeUso(repositorios, dados.unidadeDeTrabalho, extensoes, adaptadores.appVersao),
-        contexto,
-        dados,
-        unidadeDeTrabalho: dados.unidadeDeTrabalho,
-        armazenamento: criarArmazenamentoDaSessao(adaptadores.armazenamento, contexto),
-        relogio: adaptadores.relogio,
-        geradorDeId: adaptadores.geradorDeId,
-        contadorDeUso: adaptadores.contadorDeUso,
-      };
+    abrirSessao,
+    async entrarNaLoja(conta, onde) {
+      const participacoes = await adaptadores.participacoes.daConta(conta.uid);
+      if (!participacoes.ok) return participacoes;
+      return sucesso(abrirSessao(conta, onde, atorNaEmpresa(participacoes.valor, onde.empresaId)));
     },
   };
 }

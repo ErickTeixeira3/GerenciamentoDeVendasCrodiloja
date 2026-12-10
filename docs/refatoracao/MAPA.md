@@ -47,7 +47,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | `data/audit` | `plataforma/eventos` e `plataforma/infra/RepositorioBase` |
 | `data/imagens` | `modulos/catalogo/infra/` |
 | `data/sync`, `state/sync` | `plataforma/infra/sync` |
-| `state/sessao` | `plataforma/aplicacao` (contexto da sessão), montado pela raiz de composição da sessão em `app/composicao.ts` (D-72). A origem atual vai para a store de `modulos/origens/ui` (F4-T01) |
+| `state/sessao` | `plataforma/aplicacao` (contexto da sessão), montado pela raiz de composição da sessão em `app/composicao.ts` (D-72). A origem atual vai para a store de `modulos/origens/ui` (F4-T01). R-0074: porta `Participacoes` (`plataforma/aplicacao/participacoes.ts`), adaptador v1 (`plataforma/infra/participacoes/v1.ts`) e store da sessão (`plataforma/ui/sessao/`: conta, contexto e ator; `useSessao` e `usePode`) |
 | `state/<assunto>` (catálogo, preços, estoque, vendas e carrinho) | `modulos/<dono>/ui/`; o carrinho fica em `modulos/vendas/ui` |
 | `features/auth`, `features/equipe` | `modulos/equipe/ui` |
 | `features/pdv`, `features/vendas` | `modulos/vendas/ui` |
@@ -130,7 +130,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 25-54 | 16 `useState` globais (dados das 9 coleções, sessão, tema, header) | `src/state/*` (stores Zustand) | F4-T01 | planejado |
+| 25-54 | 16 `useState` globais (dados das 9 coleções, sessão, tema, header) | Stores Zustand: sessão em `src/plataforma/ui/sessao/`; coleções e origem nos `ui/` dos módulos donos | F4-T01 | em andamento (R-0074: a sessão da conta é aberta depois do login, por `abrirSessaoDaConta` em `src/app/composicao.firebase.ts`, com o ator das participações v1, e chega às telas pelo `ProvedorDaSessao`; os listeners só abrem com a sessão aberta. Coleções na F4-T01.c) |
 | 55-82 | Tema: aplica `data-theme`, salva em `localStorage` e alterna | `app/providers/ThemeProvider.tsx` | F4-T03 | planejado |
 | 83-91 | `onAuthStateChanged` direto | porta `Autenticacao` (`src/plataforma/aplicacao/autenticacao.ts`, adaptador `src/plataforma/infra/auth/firebase.ts`) + `app/providers/AuthProvider.tsx` | F3-T05, F4-T03 | em andamento (R-0070: `autenticacao().observarConta`, pela raiz de composição; o `user` virou `{ uid, email }`. O provider vem na F4-T03) |
 | 92-123 | 9 listeners sem filtro; **A5** em 97-102 (closure de `currentEventId`) | `state/sync` (inicialização única) + `state/sessao` (origem validada) | F1-T03, F1-T08, F4-T01 | em andamento (R-0033: `avisarFalha` liga cada listener a um aviso fixo, um por código de erro na sessão, M8; R-0034: o listener de origens usa `setCurrentEventId((atual) => atual || list[0].id)`, sem a closure obsoleta, A5. Validar a origem salva, M15, fica para a F4-T01) |

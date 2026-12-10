@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { criarComposicaoDoApp } from './composicao';
 import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
+import { erroApp, falha } from '@plataforma/dominio/erros';
 import { criarArmazenamentoEmMemoria, criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/adaptadores';
 import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
+import { criarParticipacoesEmMemoria } from '@plataforma/infra/participacoes/memoria';
+import { resolverPermissoes } from '@plataforma/acesso/acesso';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
 import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 
@@ -19,17 +22,26 @@ function composicaoEmMemoria() {
     contadorDeUso: SEM_CONTAGEM_DE_USO,
     autenticacao: criarAutenticacaoEmMemoria([], { uid: 'u1', email: 'u1@teste.local' }),
     appVersao: '0.0.0+teste',
+    participacoes: criarParticipacoesEmMemoria({
+      u1: {
+        admin: false,
+        participacoes: [
+          { empresaId: 'crodiloja', papelEmpresa: 'gerente', lojas: {}, permissoes: resolverPermissoes('gerente', {}) },
+        ],
+      },
+    }),
   });
   return { app, banco, armazenamento };
 }
 
-const SESSAO = { uid: 'u1', empresaId: 'crodiloja', lojaId: 'principal' };
+const CONTA = { uid: 'u1', email: 'u1@teste.local' };
+const LOJA = { empresaId: 'crodiloja', lojaId: 'principal' };
 
 describe('raiz de composição', () => {
   it('a sessão grava nos caminhos de hoje (layout raiz) pelas coleções declaradas dos módulos', () => {
     const { app, banco } = composicaoEmMemoria();
     expect(app.colecoes.chaves()).toContain('loja/Vendas');
-    const sessao = app.abrirSessao(SESSAO);
+    const sessao = app.abrirSessao(CONTA, LOJA);
     const lote = sessao.unidadeDeTrabalho.lote();
     lote.criar({ colecao: 'loja/Vendas', id: sessao.geradorDeId.novoId() }, { total: 1 });
     lote.mesclar({ colecao: 'loja/Configuracoes/formasPagamento' }, { pix: {} });
@@ -42,12 +54,38 @@ describe('raiz de composição', () => {
 
   it('recusa abrir sessão de outra empresa ou loja enquanto os dados estão na raiz', () => {
     const { app } = composicaoEmMemoria();
-    expect(() => app.abrirSessao({ ...SESSAO, empresaId: 'outra' })).toThrow('não outra/principal');
+    expect(() => app.abrirSessao(CONTA, { ...LOJA, empresaId: 'outra' })).toThrow('não outra/principal');
+  });
+
+  it('entrar na loja resolve as participações: a sessão tem a conta, o contexto e o ator (F4-T01.a)', async () => {
+    const { app } = composicaoEmMemoria();
+    const membro = await app.entrarNaLoja(CONTA, LOJA);
+    if (!membro.ok) throw new Error('esperava sucesso');
+    const estado = membro.valor.sessao.getState();
+    expect(estado.contexto).toEqual({ uid: 'u1', ...LOJA });
+    expect(membro.valor.contexto).toEqual(estado.contexto);
+    expect(estado.ator.permissoes.empresa).toContain('pdv.vender');
+    // Quem não participa entra sem acesso (o gate da F4-T06 mostra "sem acesso"); sem ator, também.
+    const estranho = await app.entrarNaLoja({ uid: 'u9', email: null }, LOJA);
+    expect(estranho.ok && estranho.valor.sessao.getState().ator.permissoes.empresa).toEqual([]);
+    expect(app.abrirSessao(CONTA, LOJA).sessao.getState().ator.admin).toBe(false);
+  });
+
+  it('se as participações falham, não abre a sessão', async () => {
+    const { app } = composicaoEmMemoria();
+    const comFalha = criarComposicaoDoApp({
+      ...app.adaptadores,
+      participacoes: { daConta: () => Promise.resolve(falha(erroApp('rede.indisponivel'))) },
+    });
+    expect(await comFalha.entrarNaLoja(CONTA, LOJA)).toMatchObject({
+      ok: false,
+      erro: { codigo: 'rede.indisponivel' },
+    });
   });
 
   it('o armazenamento da sessão usa chaves da conta, da empresa e da loja', () => {
     const { app, armazenamento } = composicaoEmMemoria();
-    app.abrirSessao(SESSAO).armazenamento.gravarJson('pdv', 'carrinho', []);
+    app.abrirSessao(CONTA, LOJA).armazenamento.gravarJson('pdv', 'carrinho', []);
     expect(armazenamento.chaves()).toEqual(['pdv:u1:crodiloja:principal:carrinho']);
   });
 });

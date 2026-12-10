@@ -97,6 +97,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0071](#r-0071) | 2026-12-10 | F3-T07 | `appVersao` gravado na venda e em cada entrada do histórico | Não |
 | [R-0072](#r-0072) | 2026-12-10 | F3-T06 | Testes de integração no emulador (`test:integracao`): repositórios no layout raiz, casos de uso, concorrência e falta de rede; corrige o "na hora" do R-0067 | Não |
 | [R-0073](#r-0073) | 2026-12-10 | F4 | Plano: R2 adiada (D-80), fim da F3 no AGENTS.md, fichas da F4 e divisão entre agentes | Não |
+| [R-0074](#r-0074) | 2026-12-10 | F4-T01.a | Sessão: porta de participações com o adaptador v1 (D-70), store da sessão com o ator e as permissões, `entrarNaLoja` e Zustand 5.1.0 | Não |
 
 ## Modelo de entrada
 
@@ -2351,3 +2352,41 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. A produção continua com a R1 (`daf8a3c`).
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** F4-T01.a (sessão).
+
+## R-0074
+
+**2026-12-10 · F4-T01.a · Store da sessão e participações v1**
+
+- **Decisões e IDs:** F4-T01.a; D-47, D-57, D-70, D-71, D-72, D-79; SHELL-01, SHELL-03, DADOS-09.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0074)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. Dependência nova: `zustand` **5.1.0** (versão exata, `npm install --save-exact`).
+  2. Porta `FonteDeParticipacoes` (`src/plataforma/aplicacao/participacoes.ts`): `daConta(uid)` devolve `Result<{ admin, participacoes[] }>`, cada participação com a empresa, o papel na empresa, os papéis por loja e as permissões resolvidas (D-71). Funções puras: `atorNaEmpresa` (admin pode tudo; membro, os grupos dele; quem não participa, `ATOR_SEM_ACESSO`), `acessaLoja` e `podeNaLoja`.
+  3. Adaptadores em `src/plataforma/infra/participacoes/`:
+     - `v1.ts` (`PARTICIPACOES_V1`): fixo até a F6, com os 3 UIDs do `firestore.rules` (R-0006), sem e-mail. `mar…` é titular e `cro…` gerente da empresa `crodiloja`; `eri…` é só admin da plataforma (D-70);
+     - `memoria.ts` (`criarParticipacoesEmMemoria`), para os testes.
+  4. Store da sessão (`src/plataforma/ui/sessao/`): `store.ts` (store *vanilla* com a conta, o contexto e o ator; `atualizarAtor`; seletores `podeNaSessao` e `acessaALojaDaSessao`), `ProvedorDaSessao.tsx`, `useSessao.ts` (`useSessao(seletor)` e `usePode(acao)`) e `contexto.ts`. Recusa abrir a sessão de uma conta para outra.
+  5. Raiz de composição (`src/app/composicao.ts`):
+     - `AdaptadoresDoApp.participacoes`;
+     - `ComposicaoDaSessao.sessao`, a store;
+     - `abrirSessao(conta, { empresaId, lojaId }, ator?)`, que antes recebia o contexto com o uid; sem ator, abre sem acesso (testes de integração);
+     - `entrarNaLoja(conta, onde)`, que resolve as participações e abre a sessão com o ator na empresa. Não recusa quem não participa: hoje essa conta entra e as regras negam a leitura (DADOS-09); quem recusa é o `EmpresaLojaGate` (F4-T06).
+  6. `src/app/composicao.firebase.ts`: as participações v1 entram nos adaptadores; `abrirSessaoDaConta(conta)` abre a sessão da conta logada na loja de hoje (raiz); `sessaoDaContaAtual()` só devolve a sessão já aberta da conta logada e não abre mais por conta própria.
+  7. `src/App.jsx`: depois do login, abre a sessão pelo hook `useSessaoDaConta` (`src/app/useSessaoDaConta.ts`); a tela "Carregando Crodiloja..." fica até ela abrir; os 9 listeners abrem com a sessão aberta (antes, com a conta); o conteúdo vai dentro do `ProvedorDaSessao`. A sessão só vale se for da conta logada, derivada sem `setState` dentro do efeito (o `lint:base` recusou a 1ª versão, com `react(set-state-in-effect)`; corrigido).
+- **Mudança visível:** nenhuma. A tela de carregamento dura também o tempo de abrir a sessão, que no v1 é imediato. Matriz: SHELL-01 e SHELL-03 com a nota e os testes.
+- **Execuções:**
+  - `npx vitest run src/plataforma/infra/participacoes src/plataforma/ui`: 9 passando (as 3 contas podem as 17 ações das telas de hoje na loja `principal`; só a titular gere lojas; o vendedor só acessa a loja dele; a store e o provedor acompanham a troca do ator). `src/app/composicao.test.ts`: 7 passando (2 novos: `entrarNaLoja` e falha das participações).
+  - `npm run test:e2e`: 39 passando (2,9 min). `npm run test:integracao`: 21 passando.
+  - `lint:base` 90; o 1º `lint:base` também recusou hooks e componente no mesmo arquivo (fast refresh), e o provedor foi separado dos hooks. `check:dependencias`: 0 violações. `check:caminhos` ok.
+  - **D-79:** `check:bundle` mediu **329,99 kB** (limite 329 kB, +1,74 kB: o mecanismo de acesso com os registros de grupos e ações, a store *vanilla* e a sessão). Limite a **331 kB**. Sem otimização possível sem tirar o próprio código.
+  - `npm audit`: avisos altos em `@grpc/grpc-js` e `re2js` (dependências do Firebase no Node). Já existiam sem esta mudança (conferido com `git stash`). Ficam fora do escopo.
+  - O 1º `verify` do pre-commit falhou: os 19 casos de `src/services/firestoreService.test.ts` dependiam de a fachada abrir a sessão sozinha (`Sessão não aberta para a conta logada`). O teste passou a abrir a sessão antes, como o `App.jsx`, com uma conta simulada no Auth: 23 passando. O 2º `verify` falhou no `check:tamanho`: o `App.jsx` foi a 310 linhas (limite 300). A abertura da sessão saiu para o hook `useSessaoDaConta` (296 linhas), e os E2E do shell e do PDV passaram de novo (19). Depois, `npm run verify` no pre-commit, com 621 testes de unidade.
+- **Arquivos:**
+  - novos: `src/app/useSessaoDaConta.ts`, `src/plataforma/aplicacao/participacoes.ts`, `src/plataforma/infra/participacoes/{v1,memoria,participacoes.test}.ts` e `src/plataforma/ui/sessao/{store.ts,contexto.ts,ProvedorDaSessao.tsx,useSessao.ts,sessao.test.tsx}`;
+  - alterados: `src/app/composicao{,.firebase,.test}.ts`, `src/App.jsx`, `src/services/firestoreService.test.ts`, `tests/integracao/suporte.ts`, `package.json`, `package-lock.json` e `.size-limit.json`;
+  - documentação: `02-plano.md` (T01.a e andamento), `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/infra/participacoes src/plataforma/ui src/app`; `npm run test:e2e -- tests/e2e/shell.spec.ts`; `npm run test:integracao`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit e `npm install`.
+- **De onde continuar:** F4-T01.b (origem e depósito atuais, M15).

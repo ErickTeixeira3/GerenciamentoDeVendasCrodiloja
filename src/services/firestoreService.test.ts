@@ -8,7 +8,8 @@ type Escuta = { alvo: unknown; aoMudar: AoMudar; aoFalhar: AoFalhar | undefined;
 
 const escutas: Escuta[] = [];
 
-vi.mock('../plataforma/infra/firebase/cliente', () => ({ db: {}, auth: { currentUser: null } }));
+const CONTA = { uid: 'u-teste', email: null };
+vi.mock('../plataforma/infra/firebase/cliente', () => ({ db: {}, auth: { currentUser: CONTA } }));
 vi.mock('firebase/firestore', async (original) => ({
   ...(await original<typeof import('firebase/firestore')>()),
   collection: (_db: unknown, nome: string) => ({ colecao: nome }),
@@ -23,6 +24,8 @@ vi.mock('firebase/firestore', async (original) => ({
 }));
 
 const servico = await import('./firestoreService');
+// Como no App.jsx (F4-T01.a): a fachada usa a sessão aberta depois do login.
+await (await import('../app/composicao.firebase')).abrirSessaoDaConta(CONTA);
 
 const ASSINATURAS = [
   'subscribeCategories',

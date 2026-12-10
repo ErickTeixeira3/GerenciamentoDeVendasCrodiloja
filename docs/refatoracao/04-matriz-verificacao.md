@@ -53,9 +53,9 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 
 | Item | Comportamento | Coberto por |
 |---|---|---|
-| SHELL-01 | Enquanto o onAuthStateChanged não responde, aparece a tela "Carregando Crodiloja..."… | UAT-01 (passo a aprovar) |
+| SHELL-01 | Enquanto o onAuthStateChanged não responde, aparece a tela "Carregando Crodiloja..."… Desde o R-0074, também enquanto a sessão da conta abre (participações). | UAT-01 (passo a aprovar); `src/app/composicao.test.ts` (abrir a sessão) |
 | SHELL-02 | Sem usuário, renderiza o LoginScreen (recebe theme e toggleTheme). | E2E: `abre-no-emulador.spec.ts` › sem usuário, o app abre na tela de login conectado ao emulador |
-| SHELL-03 | Após o login, abre os 9 listeners. Eles são cancelados no logout ou na troca de usuário. | UAT-12 (passo a aprovar) |
+| SHELL-03 | Após o login, abre os 9 listeners. Eles são cancelados no logout ou na troca de usuário. Desde o R-0074, abrem depois que a sessão da conta abre. | UAT-12 (passo a aprovar); E2E inteiro (todas as telas dependem dos listeners) |
 | SHELL-04 | Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z); mudanças nas origens mantêm a escolhida (F1-T03)… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho<br>`shell.spec.ts` › [A5 corrigido] numa sessão que começou sem origem salva, mudanças nas origens mantêm a escolhida |
 | SHELL-05 | O currentEventId fica salvo em localStorage.crodiloja_event_id (só quando tem valor).… | E2E: `shell.spec.ts` › origem atual: 1ª em A-Z, troca pela barra e fica salva no aparelho |
 | SHELL-06 | Padrão light, salvo em localStorage.crodiloja_theme. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
