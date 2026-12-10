@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/main.jsx",
+    "src/app/main.tsx",
     "vite.config.js",
     "vitest.rules.config.ts",
     "tests/rules/**/*.test.ts",

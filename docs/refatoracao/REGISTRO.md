@@ -104,6 +104,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0078](#r-0078) | 2026-12-10 | F4-T02.a | Rotas: a loja e a seção na URL, recarregar mantém a aba e o voltar do navegador troca de tela (D-24) | Não |
 | [R-0079](#r-0079) | 2026-12-10 | F4-T02.b | Seções mantidas com o `<Activity>`: trocar de aba não perde filtros e formulários (corrige M7) | Não |
 | [R-0080](#r-0080) | 2026-12-10 | F4-T02.c | Sub-rotas das abas internas de Produtos e Preços: recarregar mantém a aba interna e o voltar troca de aba | Não |
+| [R-0081](#r-0081) | 2026-12-10 | F4-T02.d | Shell em `src/app/` (TypeScript): `main.tsx`, `App.tsx` e `layout/AppShell.tsx`, sem mudar o comportamento; fim da F4-T02 | Não |
 
 ## Modelo de entrada
 
@@ -2585,3 +2586,32 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit (as abas internas voltam a ser estado da tela).
 - **De onde continuar:** **F4-T02.d** (ficha no plano): `src/app/main.tsx`, `src/app/App.tsx` e `src/app/layout/AppShell.tsx`, em TypeScript, saindo `src/main.jsx` e `src/App.jsx`, sem mudar o comportamento. Ela fecha a F4-T02. Depois, T03, T05, T06, T07 e T08 em paralelo, e a T04 por último.
+
+## R-0081
+
+**2026-12-10 · F4-T02.d · Shell em `src/app/`**
+
+- **Decisões e IDs:** F4-T02.d; D-18 (sem mudar o comportamento), D-72. Fim da F4-T02 (R-0078 a R-0081).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0081)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `git mv src/main.jsx src/app/main.tsx` e `git mv src/App.jsx src/app/App.tsx`, reescritos em TypeScript; o `index.html` carrega `/src/app/main.tsx`, e o `knip.json` o tem como entrada. Os dois saíram do `.prettierignore` (agora seguem o Prettier).
+  2. `src/app/App.tsx`: conta (`autenticacao().observarConta`), sessão (`useSessaoDaConta`), tema, ligação das coleções com o aviso do M8, o destino da rota (`destinoDaRota`), o carregamento e o login; com a sessão aberta, `ProvedorDaSessao` + `AppShell`.
+  3. `src/app/layout/AppShell.tsx`: barra, as 4 seções com o `<Activity>` (T02.b), as sub-rotas (T02.c), o header oculto e a detecção do celular deitado, o modal de origens, os toasts e o confirm. Recebe a sessão, a loja, a conta e o tema por props.
+  4. `src/app/layout/telasAntigas.ts`: as 8 telas antigas (JS) vistas pelo shell em TS como `ComponentType<Record<string, unknown>>`. Sem isso, o TS deduz das props com valor padrão tipos que não servem (`= []` vira `never[]`); as props passam como antes, sem conferência, até a F5 reescrever as telas.
+  5. Diferenças de código sem efeito na tela: `collections`, `events` e `onGoToEvents` deixaram de ser passados ao `PDVView`, que não os recebe desde o R-0077; o tema guardado só é aceito como `dark` ou `light` (outro valor vira `light`, como o padrão de antes).
+- **Mudança visível:** nenhuma (D-18).
+- **Execuções:**
+  - `typecheck` ok (a 1ª tentativa, sem `telasAntigas.ts`, deu 20+ erros TS4104 e TS2322 nas props das telas antigas); `lint:base` 86; `check:dependencias` 0 violações (252 módulos); `check:tamanho`, `check:caminhos` e `format:check` ok; `check:bundle` 344,30 kB de 345 kB.
+  - `npm run test:cobertura`: 633 passando; domínio com 100% de branches.
+  - `npm run test:e2e` completo: 47 passando (2,9 min). Uma 1ª rodada, iniciada com `&` num comando do terminal, ficou órfã sem saída quando o comando terminou; a árvore de processos dela (iniciada por esta sessão) foi encerrada pelo PID com `taskkill /T` e a suíte rodou de novo.
+  - `npm run verify` no pre-commit.
+- **Arquivos:**
+  - movidos e reescritos: `src/main.jsx` → `src/app/main.tsx` e `src/App.jsx` → `src/app/App.tsx`;
+  - novos: `src/app/layout/{AppShell.tsx,telasAntigas.ts}`;
+  - alterados: `src/app/router.tsx`, `index.html`, `knip.json` e `.prettierignore`;
+  - documentação: `02-plano.md` (T02.d e F4-T02 concluídas, andamento), `MAPA.md` (`main.jsx` 1-10 e `App.jsx` 55-82, 124-172, 173-179 e 180-281) e este registro.
+- **Como verificar:** `npm run typecheck`; `npm run test:e2e`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** a F4-T02 está concluída. Próximas: **T03, T05, T06, T07 e T08**, que podem andar em paralelo (AGENTS.md §9), e a **T04** por último; as fichas estão no plano. A T03 (providers) mexe no tema e nos toasts que agora estão em `src/app/App.tsx` e `src/app/layout/AppShell.tsx`.

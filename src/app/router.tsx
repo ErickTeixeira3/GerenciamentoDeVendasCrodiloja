@@ -4,7 +4,7 @@
 // Até a F4-T08, o shell (`App.jsx`) lê a seção da URL (`rotas.ts`).
 import { BrowserRouter } from 'react-router';
 
-import App from '../App.jsx';
+import App from './App';
 
 export function Rotas() {
   return (
