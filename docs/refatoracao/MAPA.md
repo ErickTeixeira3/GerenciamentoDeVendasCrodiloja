@@ -79,14 +79,15 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 |---|---|---|---|---|
 | 19-27 | `getAuditActor` | `data/audit/ator.ts` (uid do Auth) | F3-T03 | planejado |
 | 28-42 | `buildLogEntry` (`historicoLogs` com relógio do cliente) | `data/audit/auditWriter.ts`, que grava em `Auditoria` com `request.time` | F3-T03, M013 | planejado |
-| 43-51 | `attachDeletedMetadata` | `data/repositories/base.ts` (exclusão lógica) | F3-T03 | planejado |
+| 43-51 | `attachDeletedMetadata` | `src/plataforma/infra/v1.ts` (`listaComExcluidosV1`, igual no teste diferencial) e, para o código novo, a exclusão lógica do `RepositorioBase` | F3-T02, F3-T03 | em andamento (R-0061: função pronta; a fachada passa a usá-la na F3-T03) |
 | 68-1272 (os 9 `subscribe*`) | Erro de listener: `callback([])` ou `callback({})` em silêncio (**M8**) | `onError` do assinante (F1-T08); estados carregando, pronto e erro nos repositórios (F3-T03) | F1-T08, F3-T03 | em andamento (R-0033: o erro chama `onError` e não troca os dados já entregues por lista vazia) |
 | 52-67 | `restoreDeletedDocument` (sem uso na interface) | `data/repositories/base.ts` (`restaurar`, só para admin) | F3-T03 | planejado |
 | 68-134 | Categorias: subscribe, add, update, delete | `data/repositories/categoriasRepository.ts` + `data/mappers/categoria.ts` | F3-T02, F3-T03, M003 | planejado |
 | 135-204 | Coleções: CRUD e 3 aliases (`addColecao`…) | `data/repositories/colecoesRepository.ts` (aliases removidos) | F3-T03, F0-T13 | em andamento (R-0028: aliases removidos) |
 | 207-295 | Eventos/Origens: CRUD, `setEventDeposit` e 5 aliases | `data/repositories/origensRepository.ts` | F3-T03, M004 | em andamento (R-0028: os 5 aliases, sem uso, removidos) |
 | 298-389 | Depósitos: subscribe (padrão primeiro), add, update, delete | `data/repositories/depositosRepository.ts` + casos de uso `definirDepositoPadrao` e `excluirDeposito` | F3-T03, F3-T04, F7-T07 | planejado |
-| 390-424 | `subscribeProducts` (normalização de `Nome`, `colecao` e fallbacks de foto) | `data/mappers/produto.ts` + `produtosRepository.ts` | F3-T02 | planejado |
+| 390-424 | `subscribeProducts` (normalização de `Nome`, `colecao` e fallbacks de foto) | `src/modulos/catalogo/infra/mapperV1.ts` (`produtoParaTelaV1` para as telas antigas, `produtoDeV1` para o código novo) + repositório de produtos | F3-T02, F3-T03 | em andamento (R-0061: mapper pronto, igual ao de hoje no teste diferencial `tests/unidade/normalizacoesV1.test.ts`; a fachada passa a usá-lo na F3-T03) |
+| (não existe) | Mappers v1 das outras coleções: hoje a normalização está espalhada nos `subscribe*` e nas telas | `src/modulos/{catalogo,estoque,origens,precificacao,promocoes,pagamentos,vendas}/infra/mapperV1.ts` (esquemas `zod/mini` e leitura para as entidades do domínio), `src/plataforma/infra/v1.ts` (leitura tolerante, datas, referências, autor e `historicoLogs` no formato de hoje) | F3-T02, F3-T03, F6 | em andamento (R-0061: prontos; os repositórios passam a usá-los na F3-T03; a F6 troca pelos mappers v2) |
 | 425-467 | `addProduct` | `data/use-cases/salvarProduto.ts` | F3-T04 | planejado |
 | 468-544 | `updateProduct` (grava estoque absoluto, **A4**; diff para o log) | `salvarProduto.ts` (sem estoque) + `Produtos/{id}/Versoes` | F3-T04, F7-T03, F7-T08 | planejado |
 | 545-560 | `toggleProductActive` | `produtosRepository.definirAtivo` | F3-T03 | planejado |

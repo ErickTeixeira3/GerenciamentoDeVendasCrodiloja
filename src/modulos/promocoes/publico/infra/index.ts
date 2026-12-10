@@ -1,0 +1,2 @@
+// API pública da camada de infra de promoções (D-72).
+export * from '../../infra/mapperV1';

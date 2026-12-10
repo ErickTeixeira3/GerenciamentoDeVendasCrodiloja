@@ -84,6 +84,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0058](#r-0058) | 2026-12-09 | F3-T01 | Liberação da F3 e D-79 (limite do bundle); cliente do Firebase com cache persistente, Auth enxuto, App Check preparado e erros traduzidos | Não |
 | [R-0059](#r-0059) | 2026-12-09 | F3-T08 | Declaração de coleções por módulo, construtor de caminhos (layouts `raiz` e `empresas`) e `check:caminhos` completo | Não |
 | [R-0060](#r-0060) | 2026-12-10 | F3-T09 | Porta `UnidadeDeTrabalho` (lote offline e transação), portas comuns, adaptadores Firestore e memória e raiz de composição | Não |
+| [R-0061](#r-0061) | 2026-12-10 | F3-T02 | Zod 4.6.7 (`zod/mini`), auxiliares v1 e mappers v1 de cada módulo, com teste diferencial das normalizações das telas antigas | Não |
 
 ## Modelo de entrada
 
@@ -1980,3 +1981,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** o adaptador em memória é mais estrito que o Firestore de hoje em `criar`; os testes de integração (F3-T06) conferem o comportamento real, inclusive sem rede.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma além das tarefas seguintes da F3.
+
+## R-0061
+
+**2026-12-10 · F3-T02 · Esquemas Zod e mappers v1**
+
+- **Decisões e IDs:** F3-T02; D-64 (mapper com upcaster, formato gravado não vaza), D-72 (esquemas sem Firebase), D-79 (`zod/mini` pelo tamanho); PDVVEN-25 (formato da venda); M15 (leitura validada).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0061)` na mensagem.
+- **Ambiente:** local. Nenhum acesso ao emulador, à homologação ou à produção.
+- **Dependência:** `zod` **4.6.7** instalado com `--save-exact` (a última estável em 2026-12-10). Ele não tem dependências próprias. O `npm audit` continua com os 35 avisos que já existiam nas outras dependências.
+- **O que foi feito:**
+  1. `src/plataforma/infra/v1.ts` (novo): `lerV1(esquema, dados)` (o que não for objeto é lido como `{}`), `TEXTO_V1`, `NUMERO_V1` (`Number(v) || 0`, como hoje), `MAPA_V1`, `LISTA_V1`, `nomeV1`, `referenciaV1`/`idDeReferenciaV1` (referência como objeto com `id` ou texto), `dataV1`, `autorV1` e `entradaDeLogV1` (o `getAuditActor` e o `buildLogEntry` de hoje), `listaComExcluidosV1` (o `attachDeletedMetadata`) e `compararNomeV1`.
+  2. Mappers por módulo (`src/modulos/<m>/infra/mapperV1.ts`, exportados por `publico/infra`): catálogo (`produtoDeV1`, `classificacaoDeV1`, `produtoParaTelaV1`, `classificacaoParaTelaV1`); estoque (`depositoDeV1`, `estoqueDoProdutoDeV1`, `depositoParaTelaV1`, `compararDepositosV1`); origens, com domínio novo (`Origem`, `origemDeV1`, `origemParaTelaV1`); precificação (`regraDeV1`); promoções (`promocaoDeV1`, `compararPromocoesV1`); pagamentos (`configDePagamentosDeV1`, `formasPadraoParaTelaV1`); vendas (`vendaDeV1`, `vendaCanceladaV1`), com a entidade `VendaGravada` (status, versão, itens e totais em centavos).
+  3. Entidades novas no domínio: `catalogo/dominio/entidades.ts` (`Produto`, `ClassificacaoDoCatalogo`, `Categoria`, `Colecao`), `estoque/dominio/deposito.ts`, `origens/dominio/origem.ts` e `vendas/dominio/venda.ts`.
+  4. Teste diferencial `tests/unidade/normalizacoesV1.test.ts` contra `tests/referencia/v1/normalizacoes.js` (cópias literais dos `subscribe*` e do `attachDeletedMetadata` no commit 453b4a6): 7 documentos com os formatos legados e casos de borda, mais as ordenações e a lista com excluídos.
+- **Mudança visível:** nenhuma. A fachada passa a usar os mappers na F3-T03.
+- **Execuções:** `npx vitest run src/plataforma/infra src/modulos tests/unidade`: 160 passando. A primeira rodada falhou em 5: `NUMERO_V1` sem `optional` recusava o campo ausente (o Zod 4 exige a chave), e a referência com `id` não textual (`{ id: 7 }`) dava `''`, quando hoje dá `7` (`referenciaV1` passou a devolver o `id` como está, e `idDeReferenciaV1` o converte em texto); `Classificacao` repetia um nome do `catalogoV1` (virou `ClassificacaoDoCatalogo`). `lint:base` 91, `check:dependencias` 153 módulos e 0 violações, `check:caminhos` 48 / ok / 46, `check:tamanho` 13099, `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/infra/{v1,v1.test}.ts`; `src/modulos/{catalogo,estoque,origens,precificacao,promocoes,pagamentos,vendas}/infra/{mapperV1,mapperV1.test}.ts` e `publico/infra/index.ts`; `src/modulos/catalogo/dominio/entidades.ts`, `src/modulos/estoque/dominio/deposito.ts`, `src/modulos/origens/dominio/origem.ts` e `publico/dominio/index.ts`, `src/modulos/vendas/dominio/venda.ts`; `tests/referencia/v1/normalizacoes.js`, `tests/unidade/normalizacoesV1.test.ts`; alterados `package.json`, `package-lock.json`, os `publico/dominio/index.ts` de catálogo, estoque e vendas, `02-plano.md` (F3-T02 concluída), `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/modulos tests/unidade/normalizacoesV1.test.ts src/plataforma/infra/v1.test.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** os mappers ainda não estão no bundle (nada do app os importa); o peso do `zod/mini` entra na F3-T03 e é medido lá (D-79).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.

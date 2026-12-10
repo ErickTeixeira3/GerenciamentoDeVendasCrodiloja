@@ -1551,6 +1551,10 @@ Status das tarefas da F2 sem linha de status: planejada.
 - **F3-T02 · Schemas Zod e mappers v1,** no `infra/` do módulo dono de cada coleção.
   - Toda a compatibilidade com o legado fica aqui: `Nome`/`nome`, `colecao` como referência ou string, fallbacks de foto e formato antigo de pagamento.
   - O resto do app passa a usar só os tipos de domínio v2: centavos e ids string. O mapper v1 de vendas lê e grava o formato atual (PDVVEN-25) e é reaproveitado pela M012.
+  - Status: concluída (R-0061).
+    - Zod 4.6.7 (versão exata), usado como `zod/mini`. Auxiliares comuns em `plataforma/infra/v1.ts`: leitura tolerante (`lerV1`, `TEXTO_V1`, `NUMERO_V1`, `MAPA_V1`, `LISTA_V1`), `nomeV1`, `referenciaV1`, `dataV1` (Timestamp, Date, segundos ou texto), `autorV1`, `entradaDeLogV1` (o `buildLogEntry` de hoje), `listaComExcluidosV1` e `compararNomeV1`.
+    - Um `infra/mapperV1.ts` por módulo, com esquema e leitura para as entidades do domínio (novas: `Produto`, `ClassificacaoDoCatalogo`, `Deposito`, `Origem`, `VendaGravada`; existentes: `RegraDePreco`, `Promocao`, `ConfigDePagamentos`, `EstoqueDoProdutoV1`), e as normalizações das telas antigas (`produtoParaTelaV1`, `classificacaoParaTelaV1`, `depositoParaTelaV1`, `origemParaTelaV1`, ordenações e o padrão das formas de pagamento), iguais às de hoje no teste diferencial contra cópias literais (`tests/referencia/v1/normalizacoes.js`).
+    - As funções `*DeLegado` do domínio continuam onde estão, porque as telas antigas as usam até a F5-T08; os mappers as chamam. A gravação no formato de hoje fica com os repositórios e casos de uso (F3-T03 e F3-T04).
 - **F3-T03 · Repositórios.**
   - Base genérica (`plataforma/infra/RepositorioBase`) com exclusão lógica, metadados e auditoria no formato atual; um repositório por agregado, no `infra/` do módulo.
   - Listeners com os estados carregando, pronto e erro.
