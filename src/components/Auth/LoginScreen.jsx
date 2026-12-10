@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../../plataforma/infra/firebase/cliente';
+import { autenticacao } from '../../app/composicao.firebase';
+import { mensagemDoLogin } from '../../plataforma/i18n/erros';
 import { VERSAO_DO_APP } from '../../plataforma/config/versao';
 import { Lock, Mail, Eye, EyeOff, LogIn, AlertCircle, Sun, Moon } from 'lucide-react';
 
@@ -21,21 +21,11 @@ export default function LoginScreen({ theme = 'light', toggleTheme = () => {} })
     try {
       setLoading(true);
       setErrorMsg('');
-      await signInWithEmailAndPassword(auth, email.trim(), password);
-    } catch (err) {
-      console.error("Erro no login:", err);
-      if (
-        err.code === 'auth/invalid-credential' || 
-        err.code === 'auth/wrong-password' || 
-        err.code === 'auth/user-not-found'
-      ) {
-        setErrorMsg("E-mail ou senha incorretos.");
-      } else if (err.code === 'auth/too-many-requests') {
-        setErrorMsg("Muitas tentativas sem sucesso. Aguarde um momento.");
-      } else if (err.code === 'auth/network-request-failed') {
-        setErrorMsg("Falha de conexão. Verifique sua internet.");
-      } else {
-        setErrorMsg("Erro ao entrar: " + err.message);
+      // F3-T05: pela porta do Auth; as mensagens são as de hoje (SHELL-24).
+      const r = await autenticacao().entrar(email.trim(), password);
+      if (!r.ok) {
+        console.error("Erro no login:", r.erro.causa ?? r.erro);
+        setErrorMsg(mensagemDoLogin(r.erro));
       }
     } finally {
       setLoading(false);

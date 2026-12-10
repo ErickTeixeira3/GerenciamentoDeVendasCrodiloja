@@ -26,6 +26,9 @@ const PERMITIDAS = {
     "import { centavos } from '../dominio/dinheiro';\nexport const caminho = centavos;",
   'src/plataforma/infra/firestore.ts':
     "import { caminho } from '../tenancy/caminhos';\nimport 'firebase/firestore';\nexport const f = caminho;",
+  'src/plataforma/infra/firebase/cliente.ts': "import 'firebase/firestore';\nexport const db = 1;",
+  'src/app/composicao.firebase.ts':
+    "import { db } from '../plataforma/infra/firebase/cliente';\nexport const app = db;",
 };
 
 const PROIBIDAS = {
@@ -43,6 +46,7 @@ const PROIBIDAS = {
   'src/modulos/estoque/dominio/b.ts': "import './a';\nexport const b = 1;",
   'src/modulos/vendas/usaApp.ts': "import '../../app/modulos';",
   'src/usaScript.ts': "import '../scripts/x';",
+  'src/components/Tela.tsx': "import 'firebase/firestore';\nimport '../plataforma/infra/firebase/cliente';",
   'scripts/x.ts': 'export const x = 1;',
 };
 
@@ -65,6 +69,9 @@ const ESPERADAS = [
   'aplicacao-camadas: src/modulos/estoque/aplicacao/usaInfra.ts → src/modulos/estoque/infra/repositorio.ts',
   'infra-nao-usa-outros-modulos: src/modulos/estoque/infra/outroModulo.ts → src/modulos/catalogo/publico/dominio/index.ts',
   `ui-sem-firebase: src/modulos/estoque/ui/Errado.tsx → ${FIREBASE}`,
+  `firebase-so-na-infra: src/modulos/estoque/ui/Errado.tsx → ${FIREBASE}`,
+  `firebase-so-na-infra: src/components/Tela.tsx → ${FIREBASE}`,
+  'cliente-do-firebase-so-no-app: src/components/Tela.tsx → src/plataforma/infra/firebase/cliente.ts',
   'ui-camadas: src/modulos/estoque/ui/Errado.tsx → src/modulos/estoque/infra/repositorio.ts',
   'ui-camadas: src/modulos/estoque/ui/Errado.tsx → src/plataforma/tenancy/caminhos.ts',
   'tenancy-so-na-infra: src/modulos/estoque/ui/Errado.tsx → src/plataforma/tenancy/caminhos.ts',

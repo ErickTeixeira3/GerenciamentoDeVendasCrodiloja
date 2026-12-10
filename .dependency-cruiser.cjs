@@ -5,6 +5,7 @@
 // - Entre módulos, só pelo `publico/` e seguindo o grafo de dependências (os antigos nunca dependem dos novos).
 // - Dentro de um módulo, as camadas da tabela do §4.3; a plataforma segue as mesmas camadas (D-72).
 // - `plataforma/tenancy` (caminhos do Firestore) só é importada pela infra.
+// - O SDK do Firebase só entra pela infra, e o cliente do Firebase só pela raiz de composição (F3-T05).
 // Os testes (*.test.*) ficam fora das regras de camada: testam a camada e podem montar adaptadores.
 // As regras são conferidas com um projeto de exemplo em tests/unidade/dependencias.test.ts.
 
@@ -148,6 +149,22 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/modulos/[^/]+/ui/', pathNot: TESTE },
       to: { path: FIREBASE },
+    },
+    {
+      name: 'firebase-so-na-infra',
+      comment:
+        'Desde a F3-T05, só a infra (da plataforma e dos módulos) importa o SDK do Firebase; as telas antigas também não.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: ['^src/plataforma/infra/', '^src/modulos/[^/]+/infra/', TESTE] },
+      to: { path: FIREBASE },
+    },
+    {
+      name: 'cliente-do-firebase-so-no-app',
+      comment:
+        'O cliente do Firebase (app, Firestore e Auth inicializados) só é montado pela raiz de composição (F3-T05).',
+      severity: 'error',
+      from: { path: '^src/', pathNot: ['^src/app/', '^src/plataforma/infra/', TESTE] },
+      to: { path: '^src/plataforma/infra/firebase/cliente' },
     },
 
     // Camadas da plataforma (D-72)

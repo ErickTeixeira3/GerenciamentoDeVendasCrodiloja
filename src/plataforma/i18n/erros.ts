@@ -42,3 +42,21 @@ export function mensagemDoErro(erro: unknown): string {
   if (erro instanceof Error) return erro.message;
   return String(erro);
 }
+
+const CODIGOS_COM_TEXTO_NO_LOGIN = new Set([
+  'login.credenciaisInvalidas',
+  'login.muitasTentativas',
+  'rede.indisponivel',
+]);
+
+/**
+ * Mensagem do login (SHELL-24), como hoje: credenciais inválidas, muitas tentativas e falha de rede têm texto próprio;
+ * o resto (e-mail inválido, conta desativada…) mostra "Erro ao entrar: " e a mensagem original do Firebase.
+ */
+export function mensagemDoLogin(erro: unknown): string {
+  const texto = ehErroApp(erro) && CODIGOS_COM_TEXTO_NO_LOGIN.has(erro.codigo) ? textoDoErro(erro.codigo) : undefined;
+  if (texto) return texto;
+  const causa = ehErroApp(erro) ? erro.causa : erro;
+  const mensagem = typeof causa === 'object' && causa !== null && 'message' in causa ? causa.message : causa;
+  return `Erro ao entrar: ${String(mensagem)}`;
+}

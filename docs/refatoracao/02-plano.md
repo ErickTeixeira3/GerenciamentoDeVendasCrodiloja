@@ -1578,6 +1578,7 @@ Status das tarefas da F2 sem linha de status: planejada.
     - F3-T04d, estoque (R-0068): `estoque/aplicacao/ajustesDeEstoque.ts` (`definirEstoqueV1`, `ajustarEstoqueV1` e `reporEstoqueV1`), com o evento `EstoqueAjustado`; a reposição vai em lotes de até 400 itens (corrige o estouro acima de 500). A fachada não usa mais o SDK do Firestore.
     - F3-T04e, `definirDepositoPadrao` (R-0069): `estoque/aplicacao/depositoPadrao.ts`, todos os depósitos da lista num lote só (antes, N gravações soltas). O A3 (trocar o padrão realoca o estoque implícito) continua até a F7-T07.
 - **F3-T05 · Auth atrás de `plataforma/infra/auth`.** Acaba o `firebase/auth` direto em App, Navbar e Login.
+  - Status: concluída (R-0070). Porta `Autenticacao` (`plataforma/aplicacao/autenticacao.ts`), adaptadores `plataforma/infra/auth/{firebase,memoria}.ts`, `AdaptadoresDoApp.autenticacao` no lugar do `contaAtual`, `mensagemDoLogin` com os textos de hoje (SHELL-24). Regras novas no `check:dependencias`: o SDK do Firebase só entra pela infra, e o cliente do Firebase só pela raiz de composição.
 - **F3-T06 · Testes de integração no emulador.** Cobrem cada repositório e caso de uso, inclusive concorrência entre dois clientes e uso offline.
 - **F3-T07 · `appVersao` gravado** nas vendas e na auditoria. É um campo novo, que não quebra nada.
 - **F3-T08 · Contexto de empresa e loja e construtor de caminhos** (D-26, D-56, §4.7).

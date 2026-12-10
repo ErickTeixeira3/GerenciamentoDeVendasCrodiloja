@@ -74,9 +74,9 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-19 | Logout com tooltip "Sair (email)" e confirmDialog ("Sair do Sistema", "Deseja… | E2E: `shell.spec.ts` › logout pede confirmação |
 | SHELL-20 | Oculta com isHeaderHidden: maxHeight 0, opacity 0, translateY(-100%), transição de 0,28 s. | UAT-01 (passo a aprovar) |
 | SHELL-21 | Sticky com z-index 40. Com altura ≤520 px em paisagem, o padding é compactado (index.css). | UAT-01 (passo a aprovar) |
-| SHELL-22 | signInWithEmailAndPassword(email.trim(), senha). | UAT-12 (passo a aprovar) |
+| SHELL-22 | signInWithEmailAndPassword(email.trim(), senha). | UAT-12 (passo a aprovar)<br>unidade: `src/plataforma/infra/auth/autenticacao.test.ts` |
 | SHELL-23 | Campos vazios: "Por favor, preencha o e-mail e a senha." | E2E: `shell.spec.ts` › mensagens de erro do login |
-| SHELL-24 | Mensagens de erro: | E2E: `shell.spec.ts` › mensagens de erro do login |
+| SHELL-24 | Mensagens de erro: | E2E: `shell.spec.ts` › mensagens de erro do login<br>unidade: `src/plataforma/infra/auth/autenticacao.test.ts` › mensagemDoLogin |
 | SHELL-25 | Mostrar/ocultar senha. Botão "Entrando..." com opacidade 0,7. | UAT-12 (passo a aprovar) |
 | SHELL-26 | Não existe recuperação de senha nem cadastro. | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login |
 | SHELL-27 | A versão do app (v<versão>+<SHA>, com .mod em build não commitado) aparece no rodapé… | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login<br>`shell.spec.ts` › abas e versão na barra |

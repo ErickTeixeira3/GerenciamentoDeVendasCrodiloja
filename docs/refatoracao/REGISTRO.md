@@ -93,6 +93,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0067](#r-0067) | 2026-12-10 | F3-T04 | Caso de uso `editarVenda` em transação, relendo a venda gravada; corrige o M2 (edição de venda cancelada) | Não |
 | [R-0068](#r-0068) | 2026-12-10 | F3-T04 | Casos de uso do estoque (definir, ajustar e repor); reposição em lotes de até 400 itens; a fachada sai do SDK do Firestore | Não |
 | [R-0069](#r-0069) | 2026-12-10 | F3-T04 | "Tornar Padrão" grava todos os depósitos num lote só (`definirDepositoPadrao`); F3-T04 concluída | Não |
+| [R-0070](#r-0070) | 2026-12-10 | F3-T05 | Auth atrás da porta `Autenticacao` (`plataforma/infra/auth`); App, Navbar e Login sem `firebase/auth`; regras de dependência do Firebase | Não |
 
 ## Modelo de entrada
 
@@ -2198,3 +2199,51 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum agora. Na R2, os depósitos gravam os mesmos campos de hoje.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma. A F3-T04 está concluída (R-0065 a R-0069).
+
+## R-0070
+
+**2026-12-10 · F3-T05 · Auth atrás de `plataforma/infra/auth`**
+
+- **Decisões e IDs:** F3-T05; D-18, D-72, D-79 (limite do bundle); SHELL-19, SHELL-22, SHELL-24; AGENTS.md §4 ("um componente nunca importa o Firebase").
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0070)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. Porta `Autenticacao` (`src/plataforma/aplicacao/autenticacao.ts`, nova), com quatro operações:
+     - `contaAtual()`;
+     - `observarConta(aoMudar)`;
+     - `entrar(email, senha)`, que devolve `Result<ContaLogada>`;
+     - `sair()`.
+
+     A conta logada é só `{ uid, email }`.
+  2. Adaptadores:
+     - `src/plataforma/infra/auth/firebase.ts` (`criarAutenticacaoFirebase(auth)`): o único lugar que chama o `firebase/auth` depois da inicialização. Os erros passam pelo `erroDoFirebase`;
+     - `src/plataforma/infra/auth/memoria.ts` (`criarAutenticacaoEmMemoria`): para os testes.
+  3. `AdaptadoresDoApp.autenticacao` substitui o `contaAtual`. O autor das gravações vem de `autenticacao.contaAtual()`. `src/app/composicao.firebase.ts` monta o adaptador do Firebase e exporta `autenticacao()`, e o `sessaoDaContaAtual` usa a porta.
+  4. `mensagemDoLogin` em `src/plataforma/i18n/erros.ts`, com os textos de hoje (SHELL-24):
+     - credenciais inválidas, muitas tentativas e falha de rede têm texto próprio;
+     - o resto mostra "Erro ao entrar: " e a mensagem original. "Conta desativada" e "e-mail inválido" continuam assim, como hoje.
+  5. Telas antigas:
+     - `App.jsx` observa a conta por `autenticacao().observarConta`;
+     - `LoginScreen.jsx` entra por `autenticacao().entrar` e mostra `mensagemDoLogin`;
+     - `Navbar.jsx` sai por `autenticacao().sair()`.
+
+     Nenhuma delas importa mais o `firebase/auth` nem o cliente do Firebase.
+  6. Regras novas no `.dependency-cruiser.cjs`, com casos novos no projeto de exemplo (`tests/unidade/dependencias.test.ts`):
+     - `firebase-so-na-infra`: o SDK do Firebase só entra pela infra da plataforma e dos módulos;
+     - `cliente-do-firebase-so-no-app`: o cliente do Firebase só entra pela raiz de composição e pela infra.
+- **Mudança visível:** nenhuma. Os textos do login, o logout e a troca de conta são os de hoje. O `user` que o `App.jsx` passa às telas virou `{ uid, email }` (antes, o `User` do Firebase); as telas só usam o `email`.
+- **Execuções:**
+  - `autenticacao.test.ts`: 15 casos, passando (o adaptador do Firebase com o SDK simulado, o adaptador em memória e as 8 mensagens do login). `composicao.test.ts` usa o adaptador em memória. `dependencias.test.ts`: 2 passando, com as violações novas esperadas.
+  - `check:dependencias`: 210 módulos e 0 violações; conferi que os `.jsx` antigos entram na análise.
+  - `npm run test:e2e -- tests/e2e/shell.spec.ts`: 8 passando (login, mensagens de erro, logout e conta fora das regras).
+  - `lint:base` acusou 2 `vi.fn` sem tipo no teste novo (corrigido; 90).
+  - **D-79:** o `check:bundle` mediu 328,18 kB (limite 328 kB), e o limite foi a **329 kB** (folga de 0,82 kB). Medido com os blocos separados num build de análise, o código novo soma 0,13 kB com gzip; o resto vem da compressão do bloco único, que muda com a ordem dos módulos.
+  - `npm run verify` no pre-commit.
+- **Arquivos:**
+  - novos: `src/plataforma/aplicacao/autenticacao.ts` e `src/plataforma/infra/auth/{firebase,memoria,autenticacao.test}.ts`;
+  - alterados: `src/plataforma/i18n/erros.ts`, `src/app/composicao{,.firebase,.test}.ts`, `src/App.jsx`, `src/components/Auth/LoginScreen.jsx`, `src/components/Navbar.jsx`, `.dependency-cruiser.cjs`, `tests/unidade/dependencias.test.ts` e `.size-limit.json`;
+  - documentação: `02-plano.md`, `04-matriz-verificacao.md` (SHELL-22 e SHELL-24), `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/infra/auth tests/unidade/dependencias.test.ts`; `npm run test:e2e -- tests/e2e/shell.spec.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma. O `AuthProvider` e a tela nova de login vêm na F4.

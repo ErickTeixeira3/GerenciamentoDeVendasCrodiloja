@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { criarComposicaoDoApp } from './composicao';
 import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
 import { criarArmazenamentoEmMemoria, criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/adaptadores';
+import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
 import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 
@@ -16,7 +17,7 @@ function composicaoEmMemoria() {
     geradorDeId: criarGeradorSequencial(),
     armazenamento,
     contadorDeUso: SEM_CONTAGEM_DE_USO,
-    contaAtual: () => ({ uid: 'u1', email: 'u1@teste.local' }),
+    autenticacao: criarAutenticacaoEmMemoria([], { uid: 'u1', email: 'u1@teste.local' }),
   });
   return { app, banco, armazenamento };
 }

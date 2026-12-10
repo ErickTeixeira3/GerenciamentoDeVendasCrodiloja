@@ -37,6 +37,7 @@ import {
   type ArmazenamentoDaSessao,
   type ArmazenamentoLocal,
 } from '@plataforma/aplicacao/armazenamentoLocal';
+import type { Autenticacao } from '@plataforma/aplicacao/autenticacao';
 import type { ContadorDeUso, ContextoDaSessao, GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import type { IdentidadeDoEvento } from '@plataforma/dominio/eventos';
@@ -59,8 +60,8 @@ export interface AdaptadoresDoApp {
   readonly geradorDeId: GeradorDeId;
   readonly armazenamento: ArmazenamentoLocal;
   readonly contadorDeUso: ContadorDeUso;
-  /** A conta que está gravando (o Auth do app; nos testes, uma conta fixa). A F3-T05 troca pela porta do Auth. */
-  readonly contaAtual: () => { readonly uid?: string | null; readonly email?: string | null } | null;
+  /** O Auth (F3-T05): a conta logada é a que grava. */
+  readonly autenticacao: Autenticacao;
 }
 
 function criarRepositorios(ctx: ContextoDoRepositorio) {
@@ -182,7 +183,7 @@ export function criarComposicaoDoApp(
         unidadeDeTrabalho: dados.unidadeDeTrabalho,
         geradorDeId: adaptadores.geradorDeId,
         relogio: adaptadores.relogio,
-        autor: () => autorV1(adaptadores.contaAtual()),
+        autor: () => autorV1(adaptadores.autenticacao.contaAtual()),
       });
       return {
         repositorios,

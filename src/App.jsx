@@ -8,8 +8,7 @@ import EventosModal from './components/Eventos/EventosModal';
 import LoginScreen from './components/Auth/LoginScreen';
 import ToastContainer, { toast } from './components/Common/ToastContainer';
 import ConfirmModal from './components/Common/ConfirmModal';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth } from './plataforma/infra/firebase/cliente';
+import { autenticacao } from './app/composicao.firebase';
 import { 
   subscribeCategories, 
   subscribeCollections,
@@ -81,8 +80,8 @@ export default function App() {
 
   // Monitora o estado de autenticação
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    const unsubscribe = autenticacao().observarConta((conta) => {
+      setUser(conta);
       setLoadingAuth(false);
     });
     return () => unsubscribe();

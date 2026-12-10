@@ -11,8 +11,7 @@ import {
   Moon,
   Sliders
 } from 'lucide-react';
-import { signOut } from 'firebase/auth';
-import { auth } from '../plataforma/infra/firebase/cliente';
+import { autenticacao } from '../app/composicao.firebase';
 import { confirmDialog } from './Common/ConfirmModal';
 
 export default function Navbar({ 
@@ -40,7 +39,7 @@ export default function Navbar({
       danger: true
     });
     if (confirmed) {
-      signOut(auth);
+      void autenticacao().sair();
     }
   };
 

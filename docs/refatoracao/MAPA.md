@@ -79,7 +79,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 19-27 | `getAuditActor` | `src/plataforma/infra/v1.ts` (`autorV1`), com a conta vinda de `AdaptadoresDoApp.contaAtual` (`src/app/composicao.firebase.ts`; a porta do Auth na F3-T05) | F3-T02, F3-T03, F3-T05 | em andamento (R-0062: os repositórios usam `autorV1`; a cópia na fachada serve só a estoque e vendas até a F3-T04. R-0068: saiu da fachada; a conta vem da porta do Auth na F3-T05) |
+| 19-27 | `getAuditActor` | `src/plataforma/infra/v1.ts` (`autorV1`), com a conta vinda da porta `Autenticacao` (`AdaptadoresDoApp.autenticacao`, `src/app/composicao.firebase.ts`) | F3-T02, F3-T03, F3-T05 | migrado (R-0062: os repositórios usam `autorV1`; a cópia na fachada serve só a estoque e vendas até a F3-T04. R-0068: saiu da fachada. R-0070: a conta vem da porta do Auth) |
 | 28-42 | `buildLogEntry` (`historicoLogs` com relógio do cliente) | `src/plataforma/infra/v1.ts` (`entradaDeLogV1`) e `src/plataforma/infra/repositorioBaseV1.ts` (histórico de cada gravação, relógio pela porta `Relogio`); depois, `Auditoria` com `request.time` | F3-T03, F3-T10, M013 | migrado (R-0062: os cadastros gravam pelo repositório base; a cópia na fachada serve só a estoque e vendas até a F3-T04. R-0068: saiu da fachada; todo histórico sai do repositório base ou de um evento) |
 | 43-51 | `attachDeletedMetadata` | `src/plataforma/infra/v1.ts` (`listaComExcluidosV1`, igual no teste diferencial) e, para o código novo, a exclusão lógica do `RepositorioBase` | F3-T02, F3-T03 | migrado (R-0062: os `ouvirParaTelaV1` dos repositórios a usam; a função saiu da fachada) |
 | 68-1272 (os 9 `subscribe*`) | Erro de listener: `callback([])` ou `callback({})` em silêncio (**M8**) | `onError` do assinante (F1-T08); porta `Leitor` (`src/plataforma/infra/leitura.ts`) e `ouvirComEstado` (carregando, pronto e erro) nos `ouvir` dos repositórios | F1-T08, F3-T03, F4-T01 | migrado (R-0033: o erro chama `onError` e não troca os dados já entregues por lista vazia. R-0062: os 9 `subscribe*` delegam ao `ouvirParaTelaV1` dos repositórios, com o erro traduzido no `onError`; as stores da F4-T01 usam o `ouvir`) |
@@ -132,7 +132,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 |---|---|---|---|---|
 | 25-54 | 16 `useState` globais (dados das 9 coleções, sessão, tema, header) | `src/state/*` (stores Zustand) | F4-T01 | planejado |
 | 55-82 | Tema: aplica `data-theme`, salva em `localStorage` e alterna | `app/providers/ThemeProvider.tsx` | F4-T03 | planejado |
-| 83-91 | `onAuthStateChanged` direto | `app/providers/AuthProvider.tsx` + `data/auth/authService.ts` | F3-T05, F4-T03 | planejado |
+| 83-91 | `onAuthStateChanged` direto | porta `Autenticacao` (`src/plataforma/aplicacao/autenticacao.ts`, adaptador `src/plataforma/infra/auth/firebase.ts`) + `app/providers/AuthProvider.tsx` | F3-T05, F4-T03 | em andamento (R-0070: `autenticacao().observarConta`, pela raiz de composição; o `user` virou `{ uid, email }`. O provider vem na F4-T03) |
 | 92-123 | 9 listeners sem filtro; **A5** em 97-102 (closure de `currentEventId`) | `state/sync` (inicialização única) + `state/sessao` (origem validada) | F1-T03, F1-T08, F4-T01 | em andamento (R-0033: `avisarFalha` liga cada listener a um aviso fixo, um por código de erro na sessão, M8; R-0034: o listener de origens usa `setCurrentEventId((atual) => atual || list[0].id)`, sem a closure obsoleta, A5. Validar a origem salva, M15, fica para a F4-T01) |
 | 124-172 | Detecção de celular deitado e header oculto | `shared/hooks/useMediaQuery.ts` + CSS do layout | F4-T05, F5-T03 | planejado |
 | 173-179 | `handleTabChange` | `app/router.tsx` (rotas) | F4-T02 | planejado |
@@ -143,7 +143,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
 | 17-34 | Props e `sortedEvents` | `app/layout/Navbar.tsx` + `app/layout/OrigemSelector.tsx` | F4-T05 | planejado |
-| 35-47 | `handleLogout` (`signOut` direto) | `AuthProvider.sair()` + `ConfirmProvider` | F3-T05, F4-T05 | planejado |
+| 35-47 | `handleLogout` (`signOut` direto) | `AuthProvider.sair()` + `ConfirmProvider` | F3-T05, F4-T05 | em andamento (R-0070: `autenticacao().sair()`, pela porta do Auth; o provider vem na F4) |
 | 48-295 | Render (estilos inline, abas, botão de origem) | `Navbar.tsx` + `Navbar.module.css` | F5-T01, F5-T02 | planejado |
 | (não existe) | Versão do app ao lado do nome (SHELL-27), só com largura ≥ 900 px | `plataforma/config/versao.ts` (`VERSAO_DO_APP`), lida pelo `Navbar.tsx`; o estilo vai para o `Navbar.module.css` | F0-T14, F5-T01 | em andamento (R-0020: `<span className="versao-do-app">` e classes em `src/index.css`) |
 
@@ -151,7 +151,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 6-43 | Estado e `handleLogin` (mapa de erros SHELL-24) | `features/auth/LoginPage.tsx` + `data/firebase/errors.ts` | F3-T05, F4-T05 | planejado |
+| 6-43 | Estado e `handleLogin` (mapa de erros SHELL-24) | `features/auth/LoginPage.tsx` + `src/plataforma/i18n/erros.ts` (`mensagemDoLogin`) + porta `Autenticacao` | F3-T05, F4-T05 | em andamento (R-0070: `autenticacao().entrar` e `mensagemDoLogin`, com os textos de hoje; a tela nova vem na F4-T05) |
 | 44-230 | Render | `LoginPage.tsx` + `LoginPage.module.css` | F5-T02 | planejado |
 | (não existe) | Versão do app no rodapé do login (SHELL-27) | `LoginPage.tsx`, com `VERSAO_DO_APP` | F0-T14, F5-T02 | em andamento (R-0020) |
 
