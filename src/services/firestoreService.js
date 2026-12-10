@@ -233,104 +233,10 @@ export async function createSale(saleData) {
   return { id };
 }
 
-export async function updateSale(saleId, originalSale, updatedSaleData) {
-  const actor = getAuditActor();
-  const batch = writeBatch(db);
-  const saleDocRef = doc(db, "Vendas", saleId);
-
-  // Se originalSale não foi passado completo com itens, busca do Firestore
-  let orig = originalSale;
-  if (!orig || !orig.itens) {
-    const saleSnap = await getDoc(saleDocRef);
-    if (saleSnap.exists()) {
-      orig = saleSnap.data();
-    }
-  }
-
-  const diff = {};
-  const summaryParts = [];
-  if (orig) {
-    if (Number(orig.valorTotal || 0) !== Number(updatedSaleData.valorTotal || 0)) {
-      diff.valorTotal = { de: Number(orig.valorTotal || 0), para: Number(updatedSaleData.valorTotal || 0) };
-      summaryParts.push(`total: R$ ${Number(orig.valorTotal || 0).toFixed(2)} -> R$ ${Number(updatedSaleData.valorTotal || 0).toFixed(2)}`);
-    }
-    if (Number(orig.desconto || 0) !== Number(updatedSaleData.desconto || 0)) {
-      diff.desconto = { de: Number(orig.desconto || 0), para: Number(updatedSaleData.desconto || 0) };
-      summaryParts.push(`desconto: R$ ${Number(orig.desconto || 0).toFixed(2)} -> R$ ${Number(updatedSaleData.desconto || 0).toFixed(2)}`);
-    }
-    if ((orig.formaPagamento || "") !== (updatedSaleData.formaPagamento || "")) {
-      diff.formaPagamento = { de: orig.formaPagamento || "", para: updatedSaleData.formaPagamento || "" };
-      summaryParts.push(`pagamento: ${orig.formaPagamento} -> ${updatedSaleData.formaPagamento}`);
-    }
-    if ((orig.eventoNome || "") !== (updatedSaleData.eventoNome || "")) {
-      diff.eventoNome = { de: orig.eventoNome || "", para: updatedSaleData.eventoNome || "" };
-      summaryParts.push(`origem: ${orig.eventoNome} -> ${updatedSaleData.eventoNome}`);
-    }
-    const oldItemsStr = (orig.itens || []).map(i => `${i.quantidade}x ${i.nome} (R$${Number(i.precoUnitario || 0).toFixed(2)})`).join(", ");
-    const newItemsStr = (updatedSaleData.itens || []).map(i => `${i.quantidade}x ${i.nome} (R$${Number(i.precoUnitario || 0).toFixed(2)})`).join(", ");
-    if (oldItemsStr !== newItemsStr) {
-      diff.itens = { de: oldItemsStr, para: newItemsStr };
-      summaryParts.push(`itens alterados`);
-    }
-  }
-
-  const logDetails = summaryParts.length > 0
-    ? `Venda editada (${summaryParts.join(" | ")})`
-    : `Venda editada`;
-
-  // 1. Atualiza os dados da venda
-  batch.update(saleDocRef, {
-    ...updatedSaleData,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(buildLogEntry("EDICAO", logDetails, diff))
-  });
-
-  const depositoId = updatedSaleData?.depositoId || orig?.depositoId || null;
-
-  // 2. Calcula a diferença de estoque por produto:
-  const productDeltas = new Map();
-
-  (orig?.itens || []).forEach((item) => {
-    if (item.produtoId) {
-      const current = productDeltas.get(item.produtoId) || 0;
-      productDeltas.set(item.produtoId, current + Number(item.quantidade || 0));
-    }
-  });
-
-  (updatedSaleData?.itens || []).forEach((item) => {
-    if (item.produtoId) {
-      const current = productDeltas.get(item.produtoId) || 0;
-      productDeltas.set(item.produtoId, current - Number(item.quantidade || 0));
-    }
-  });
-
-  for (const [produtoId, delta] of productDeltas.entries()) {
-    if (delta !== 0) {
-      const prodRef = doc(db, "Produtos", produtoId);
-      const prodSnap = await getDoc(prodRef);
-      if (prodSnap.exists()) {
-        const pData = prodSnap.data();
-        const updateFields = {
-          estoque: increment(delta),
-          atualizadoEm: serverTimestamp(),
-          atualizadoPor: actor.email
-        };
-        if (depositoId) {
-          const depMap = pData.estoquePorDeposito || {};
-          if (depMap[depositoId] !== undefined) {
-            updateFields[`estoquePorDeposito.${depositoId}`] = increment(delta);
-          } else {
-            const baseStock = typeof pData.estoque === 'number' ? pData.estoque : (Number(pData.estoque) || 0);
-            updateFields[`estoquePorDeposito.${depositoId}`] = baseStock + delta;
-          }
-        }
-        batch.update(prodRef, updateFields);
-      }
-    }
-  }
-
-  return await batch.commit();
+// M2 (F3-T04): a edição roda numa transação que relê a venda gravada (não a cópia que a tela abriu, o
+// `originalSale`) e recusa a venda cancelada.
+export async function updateSale(saleId, _originalSale, updatedSaleData) {
+  return exigir(casosDeUso().vendas.editar(saleId, updatedSaleData));
 }
 
 // M1 (F1-T06; desde a F3-T04, no caso de uso cancelarVenda): uma transação relê a venda e os produtos. Se a venda

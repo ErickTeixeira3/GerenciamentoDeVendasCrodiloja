@@ -15,6 +15,7 @@ import { criarRepositoriosDePromocoes } from '@modulos/promocoes/publico/infra';
 import {
   cancelarVendaV1,
   criarRegistroDeContribuidoresDoLote,
+  editarVendaV1,
   registrarVendaV1,
   type ContribuidorDoLoteDeVenda,
   type DependenciasDeVendas,
@@ -85,6 +86,7 @@ function criarCasosDeUso(
     vendas: {
       registrar: (venda: DocumentoDaVendaV1) => registrarVendaV1(vendas, venda),
       cancelar: (vendaId: string) => cancelarVendaV1(vendas, vendaId),
+      editar: (vendaId: string, editada: DocumentoDaVendaV1) => editarVendaV1(vendas, vendaId, editada),
     },
   };
 }

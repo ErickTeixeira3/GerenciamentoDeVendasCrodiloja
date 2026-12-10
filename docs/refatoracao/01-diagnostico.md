@@ -792,6 +792,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - calcula o delta de estoque por produto (original − novo) sobre o **depósito original**;
   - ignora produto inexistente;
   - faz tudo em batch.
+  - **Mudou na F3-T04 (R-0067, M2):** tudo roda numa transação que relê a venda gravada (não a cópia aberta na tela) e recusa a venda cancelada, com o erro "Esta venda foi cancelada (em outro aparelho ou por outra pessoa) e não pode mais ser editada." Os itens no histórico saem como "2x Brinco (R$ 12,50)" (antes, "(R$12.50)"). Como o cancelamento, a edição precisa de rede: sem rede, aparece "Falha de conexão. Verifique sua internet." (antes, a tela ficava em "Salvando..." até a rede voltar).
 - [ ] **VENEDI-14** Toasts "Venda atualizada com sucesso! O estoque foi recalculado." e de erro. Botão "Salvando..." durante o envio. Não fecha com ESC nem com clique no fundo. A venda só é salva pelo botão "Salvar Alterações": Enter num campo não salva. **Mudou na F1-T04 (R-0035, A8):** antes, o modal era um `<form onSubmit>`, e Enter em qualquer campo (por exemplo, na busca de produto) salvava a venda e mexia no estoque.
 
 ### 9.7 Origens (EventosModal)

@@ -168,8 +168,8 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | VENEDI-10 | Sem itens: "A venda precisa conter pelo menos 1 item…". | UAT-06 (passo a aprovar) |
 | VENEDI-11 | Sem origem: "Por favor, selecione uma origem/feira para a venda." | UAT-06 (passo a aprovar) |
 | VENEDI-12 | Payload: origem e nome atuais. taxaPagamento e taxaPagamentoConfig copiadas da venda… | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
-| VENEDI-13 | O service: | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original |
-| VENEDI-14 | Toasts "Venda atualizada com sucesso! O estoque foi recalculado." e de erro. Botão… Só o botão salva (F1-T04). | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original<br>`vendas.spec.ts` › [A8 corrigido] Enter na edição não salva a venda; só o botão salva |
+| VENEDI-13 | O service: | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original<br>`vendas.spec.ts` › [M2 corrigido] salvar a edição de uma venda cancelada em outro aparelho é recusado<br>unidade: `src/modulos/vendas/aplicacao/editarVenda.test.ts` |
+| VENEDI-14 | Toasts "Venda atualizada com sucesso! O estoque foi recalculado." e de erro. Botão… Só o botão salva (F1-T04). | E2E: `vendas.spec.ts` › editar: adicionar produto e observação, com estoque recalculado no depósito original<br>`vendas.spec.ts` › [A8 corrigido] Enter na edição não salva a venda; só o botão salva<br>`vendas.spec.ts` › [M2 corrigido] salvar a edição de uma venda cancelada em outro aparelho é recusado |
 | ORIG-01 | Criar: nome obrigatório ("Ex: Shinobi Spirit"). Select "Depósito de estoque" (só… | E2E: `regras.spec.ts` › origens: criar seleciona a nova |
 | ORIG-02 | Lista: A-Z, com máximo de 280 px. Vazia: "Nenhuma origem criada ainda." Clicar… | UAT-07 (passo a aprovar) |
 | ORIG-03 | Depósito por linha: select que grava na hora (setEventDeposit). Valor null significa o… | UAT-07 (passo a aprovar) |

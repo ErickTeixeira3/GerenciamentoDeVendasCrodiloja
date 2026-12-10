@@ -147,6 +147,33 @@ test('editar: adicionar produto e observação, com estoque recalculado no depó
   expect(await banco.documento(`Produtos/${D.ima.id}`)).toMatchObject({ estoque: 4 });
 });
 
+// F3-T04 (M2): antes, a edição aceitava a venda já cancelada em outro aparelho e mexia no estoque de novo.
+test('[M2 corrigido] salvar a edição de uma venda cancelada em outro aparelho é recusado @VENEDI-13 @VENEDI-14', async ({
+  page,
+  banco,
+  context,
+}) => {
+  await abrirVendas(page);
+  await page.getByTitle('Editar venda').click();
+  await expect(page.getByRole('heading', { name: 'Editar Venda' })).toBeVisible();
+
+  const outro = await context.newPage();
+  await outro.goto('/');
+  await irPara(outro, 'Vendas');
+  await outro.getByTitle('Cancelar venda e estornar estoque').click();
+  await outro.getByRole('button', { name: 'Sim, cancelar e estornar' }).click();
+  await expect(outro.getByText('Venda cancelada e estoque estornado com sucesso!')).toBeVisible();
+  const depoisDoCancelamento = await banco.documento(`Produtos/${D.bottonG.id}`);
+
+  await page.getByPlaceholder('Ex: cliente pagou uma parte em dinheiro, brinde aplicado, etc.').fill('depois');
+  await page.getByRole('button', { name: 'Salvar Alterações' }).click();
+  await expect(page.getByText(/Esta venda foi cancelada .* e não pode mais ser editada/)).toBeVisible();
+  const venda = await banco.documento('Vendas/v-hoje');
+  expect(venda).toMatchObject({ cancelada: true });
+  expect(venda.observacoes).not.toBe('depois');
+  expect(await banco.documento(`Produtos/${D.bottonG.id}`)).toEqual(depoisDoCancelamento);
+});
+
 // F1-T04 (A8): invertido. Antes, Enter na busca salvava a venda e mexia no estoque.
 test('[A8 corrigido] Enter na edição não salva a venda; só o botão salva @VENEDI-06', async ({ page, banco }) => {
   await abrirVendas(page);

@@ -54,6 +54,30 @@ export interface VendaEditadaV1 {
   readonly itens?: DePara<string>;
 }
 
+type DocumentoV1 = Readonly<Record<string, unknown>>;
+
+/** Os itens em texto, para comparar e registrar ("2x Brinco (R$ 12,50)"; antes, "(R$12.50)"). */
+export const itensEmTextoV1 = (itens: unknown): string =>
+  (Array.isArray(itens) ? (itens as DocumentoV1[]) : [])
+    .map(
+      (i) => `${String(i['quantidade'])}x ${String(i['nome'])} (${formatarReaisV1(Number(i['precoUnitario'] || 0))})`,
+    )
+    .join(', ');
+
+/** O que mudou entre a venda gravada e a editada, como o `updateSale` de hoje compara. */
+export function vendaEditadaDeV1(original: DocumentoV1, editada: DocumentoV1): VendaEditadaV1 {
+  const numero = (d: DocumentoV1, campo: string) => Number(d[campo] || 0);
+  const texto = (d: DocumentoV1, campo: string) => String(d[campo] || '');
+  const mudou = <T>(campo: string, de: T, para: T) => (de === para ? {} : { [campo]: { de, para } });
+  return {
+    ...mudou('valorTotal', numero(original, 'valorTotal'), numero(editada, 'valorTotal')),
+    ...mudou('desconto', numero(original, 'desconto'), numero(editada, 'desconto')),
+    ...mudou('formaPagamento', texto(original, 'formaPagamento'), texto(editada, 'formaPagamento')),
+    ...mudou('eventoNome', texto(original, 'eventoNome'), texto(editada, 'eventoNome')),
+    ...mudou('itens', itensEmTextoV1(original['itens']), itensEmTextoV1(editada['itens'])),
+  };
+}
+
 export const VENDA_EDITADA = definirEvento<'VendaEditada', VendaEditadaV1>({
   tipo: 'VendaEditada',
   versao: 1,

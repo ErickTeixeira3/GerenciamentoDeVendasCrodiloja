@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { EVENTOS_DE_VENDAS, VENDA_CANCELADA, VENDA_EDITADA, VENDA_REGISTRADA, vendaRegistradaDeV1 } from './eventos';
+import {
+  EVENTOS_DE_VENDAS,
+  itensEmTextoV1,
+  VENDA_CANCELADA,
+  VENDA_EDITADA,
+  VENDA_REGISTRADA,
+  vendaEditadaDeV1,
+  vendaRegistradaDeV1,
+} from './eventos';
 
 const REGISTRADA = {
   valorTotal: 90,
@@ -75,5 +83,23 @@ describe('vendaRegistradaDeV1', () => {
       subtotal: 0,
       naturezaDesconto: 'NENHUM',
     });
+  });
+});
+
+describe('vendaEditadaDeV1', () => {
+  it('registra só o que mudou, com os itens em texto', () => {
+    const original = { valorTotal: 10, desconto: 0, formaPagamento: 'pix', eventoNome: 'Feira', itens: [] };
+    expect(vendaEditadaDeV1(original, { ...original })).toEqual({});
+    expect(vendaEditadaDeV1({}, { valorTotal: 2, formaPagamento: 'pix' })).toEqual({
+      valorTotal: { de: 0, para: 2 },
+      formaPagamento: { de: '', para: 'pix' },
+    });
+    expect(
+      itensEmTextoV1([
+        { quantidade: 2, nome: 'Brinco', precoUnitario: 12.5 },
+        { quantidade: 1, nome: 'X' },
+      ]),
+    ).toBe('2x Brinco (R$ 12,50), 1x X (R$ 0,00)');
+    expect(itensEmTextoV1(null)).toBe('');
   });
 });

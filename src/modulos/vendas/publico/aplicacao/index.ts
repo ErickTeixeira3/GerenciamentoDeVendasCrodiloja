@@ -7,6 +7,7 @@ export {
 } from '../../aplicacao/contribuidores';
 export { cancelarVendaV1 } from '../../aplicacao/cancelarVenda';
 export type { DependenciasDeVendas } from '../../aplicacao/dependencias';
+export { editarVendaV1 } from '../../aplicacao/editarVenda';
 export {
   registrarVendaV1,
   type DocumentoDaVendaV1,

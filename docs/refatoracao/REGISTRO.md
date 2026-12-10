@@ -90,6 +90,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0064](#r-0064) | 2026-12-10 | F3-T10 | Eventos de domínio (registro, assinantes e catálogo v1 de vendas e estoque) e contribuidores do lote de venda, montados na raiz de composição | Não |
 | [R-0065](#r-0065) | 2026-12-10 | F3-T04 | Caso de uso `registrarVenda`: venda gravada no aparelho num lote só, com evento e contribuidores; corrige o A6 (venda sem rede) | Não |
 | [R-0066](#r-0066) | 2026-12-10 | F3-T04 | Caso de uso `cancelarVenda`: a transação do M1 com os eventos `VendaCancelada` e `EstoqueAjustado` e os contribuidores do lote | Não |
+| [R-0067](#r-0067) | 2026-12-10 | F3-T04 | Caso de uso `editarVenda` em transação, relendo a venda gravada; corrige o M2 (edição de venda cancelada) | Não |
 
 ## Modelo de entrada
 
@@ -2115,5 +2116,26 @@ Copie o bloco abaixo para cada entrada nova.
 - **Arquivos:** novos `src/modulos/vendas/aplicacao/{cancelarVenda,cancelarVenda.test,linhasDaVenda}.ts`; alterados `src/modulos/vendas/aplicacao/registrarVenda.ts`, `src/modulos/vendas/publico/aplicacao/index.ts`, `src/plataforma/i18n/erros.ts`, `src/app/composicao.ts`, `src/services/firestoreService.js`, `scripts/qualidade/{excecoes-caminhos,excecoes-colecoes,excecoes-tamanho}.json`, `02-plano.md`, `04-matriz-verificacao.md` (VENHIS-12), `MAPA.md` e este registro.
 - **Como verificar:** `npx vitest run src/modulos/vendas/aplicacao/cancelarVenda.test.ts`; `npm run test:e2e -- tests/e2e/vendas.spec.ts`.
 - **Impacto em dados de produção:** nenhum agora; na R2, o cancelamento grava os mesmos campos de hoje.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
+
+## R-0067
+
+**2026-12-10 · F3-T04c · Caso de uso `editarVenda` (M2)**
+
+- **Decisões e IDs:** F3-T04 (subtarefa c); M2 (a edição aceitava a venda cancelada e usava a cópia desatualizada aberta na tela); D-18, D-69, D-72; VENEDI-13 e VENEDI-14; lista "baixa" (valores com vírgula); A1 mantido até a M008; A9 (recálculo) fica para a F7-T04.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0067)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/modulos/vendas/aplicacao/editarVenda.ts` (novo): `editarVendaV1` roda na transação; relê a venda gravada (não o `originalSale` que a tela abriu), recusa a inexistente (`vendas.naoEncontrada`) e a cancelada (`vendas.canceladaNaoEdita`), lê os produtos com diferença antes de escrever, grava a venda editada com a entrada `EDICAO` (evento `VendaEditada`), aplica a diferença por produto no depósito original (`diferencaDaEdicaoV1`, `planejarEdicaoV1`; produto inexistente fica de fora, como hoje) e chama os contribuidores do lote.
+  2. Domínio (`vendas/dominio/eventos.ts`): `vendaEditadaDeV1` (o que mudou: total, desconto, pagamento, origem e itens, como o `updateSale` compara) e `itensEmTextoV1` ("2x Brinco (R$ 12,50)").
+  3. Texto `vendas.canceladaNaoEdita`: "Esta venda foi cancelada (em outro aparelho ou por outra pessoa) e não pode mais ser editada."
+  4. `casosDeUso.vendas.editar`; a fachada `updateSale(saleId, _originalSale, updatedSaleData)` só chama o caso de uso (o 2º parâmetro fica, sem uso, pela assinatura das telas).
+  5. E2E novo: `vendas.spec.ts` › [M2 corrigido] (um aparelho abre a edição, outro cancela a venda, o primeiro salva: aparece o erro, a venda continua cancelada e sem a mudança, e o estoque não muda de novo).
+- **Mudança visível (M2, VENEDI-13):** salvar a edição de uma venda cancelada mostra o erro acima e não grava nada (antes, gravava e mexia no estoque de novo). Os itens no histórico da edição saem com vírgula ("(R$ 12,50)"; antes "(R$12.50)") e o resumo "pagamento"/"origem" mostra vazio em vez de "undefined" quando o valor antigo não existia. Sem rede, a edição mostra "Falha de conexão. Verifique sua internet." na hora, como o cancelamento (antes, ficava em "Salvando..." até a rede voltar). Checklist (VENEDI-13) e matriz (VENEDI-13 e VENEDI-14) atualizados.
+- **Execuções:** `editarVenda.test.ts`: 3 casos (gravação completa, com produto novo, produto removido, depósito sem entrada, produto inexistente, contribuidor e assinante; venda cancelada recusada sem gravar; sem mudança, inexistente e sem rede) e os de `vendaEditadaDeV1`, passando; a 1ª rodada falhou por um import faltando no teste do domínio (corrigido). `npm run test:e2e -- tests/e2e/vendas.spec.ts`: 7 passando, com o novo. `lint:base` acusou 1 `no-unsafe-optional-chaining` no teste novo (corrigido; 90). Linhas de base: `check:caminhos` 5 → 3 e 9 → 7. `check:dependencias`: 202 módulos e 0 violações. `check:bundle` 326,97 kB de 328 kB. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/vendas/aplicacao/{editarVenda,editarVenda.test}.ts`; alterados `src/modulos/vendas/dominio/eventos{,.test}.ts`, `src/modulos/vendas/publico/aplicacao/index.ts`, `src/plataforma/i18n/erros.ts`, `src/app/composicao.ts`, `src/services/firestoreService.js`, `tests/e2e/vendas.spec.ts`, `scripts/qualidade/{excecoes-caminhos,excecoes-colecoes}.json`, `01-diagnostico.md` (VENEDI-13), `02-plano.md`, `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/modulos/vendas`; `npm run test:e2e -- tests/e2e/vendas.spec.ts`.
+- **Impacto em dados de produção:** nenhum agora; na R2, a edição grava os mesmos campos de hoje.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
