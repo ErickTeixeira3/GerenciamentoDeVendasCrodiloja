@@ -114,6 +114,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0088](#r-0088) | 2026-12-10 | F4-T05.a | Barra e seletor de origem em `src/app/layout/`, em TypeScript, sem mudança visível | Não |
 | [R-0089](#r-0089) | 2026-12-10 | F4-T05.b | Tela de login no módulo `equipe` (`TelaDeLogin.tsx`), sem mudança visível; fim da F4-T05 | Não |
 | [R-0090](#r-0090) | 2026-12-10 | F4-T07.a | `t()` e o catálogo pt-BR; os textos de erro passam a sair dele, sem mudar | Não |
+| [R-0091](#r-0091) | 2026-12-10 | F4-T07.b | Formatação de moeda, número, percentual e data pela localidade (`pt-BR`, `BRL`, `America/Sao_Paulo`) | Não |
 
 ## Modelo de entrada
 
@@ -2829,3 +2830,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T07.b** (formatação de moeda, número e data pela localidade; ficha no plano).
+
+## R-0091
+
+**2026-12-10 · F4-T07.b · Formatação pela localidade**
+
+- **Decisões e IDs:** F4-T07 (2ª parte); D-67.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0091)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/i18n/formatacao.ts`: `Localidade { idioma, moeda, fuso }`, `LOCALIDADE_PADRAO` (`pt-BR`, `BRL`, `America/Sao_Paulo`, D-67), `criarFormatacao(localidade)` e `formatacao` (a da localidade padrão), com `moeda(centavos)`, `numero(valor, casas?)`, `percentual(bp)`, `data` e `dataHora`, pelo `Intl`, no fuso da loja. A moeda converte por `reaisDeCentavos` só para exibir.
+  2. Nenhuma tela usa ainda: as da F5 trocam por isto o "R$ " + `toFixed(2)` de hoje. Na troca, o texto muda um pouco: o `Intl` põe um espaço fixo (U+00A0) depois do "R$" e separa os milhares ("R$ 1.234,50"), e as telas antigas não ("R$ 1234,50"). Anotado no arquivo e na ficha.
+- **Mudança visível:** nenhuma.
+- **Execuções:**
+  - `npx vitest run src/plataforma/i18n/formatacao.test.ts`: 3 passando (moeda, número e percentual em pt-BR; data e hora no fuso de São Paulo, com 00:30 UTC ainda no dia anterior; outra localidade muda moeda, separadores e fuso).
+  - A 1ª tentativa de gravar os arquivos por um comando do terminal com heredoc foi barrada pela verificação de segurança do Claude Code, que não conseguiu interpretar o comando (o comando não apagava nada). Os arquivos foram gravados pela ferramenta de escrita.
+  - `typecheck` ok; `lint:base` 84; `check:dependencias` 0 violações (279 módulos). `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/i18n/{formatacao,formatacao.test}.ts`; documentação: `02-plano.md` (T07.b e andamento) e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/i18n`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T07.c** (`plataforma/config/marca.ts` e os textos do shell pelo `t()`; ficha no plano).
