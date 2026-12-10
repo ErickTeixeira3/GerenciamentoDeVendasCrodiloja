@@ -74,6 +74,24 @@ describe('regras de contenção (R-0006)', () => {
     await assertFails(deFora.doc('Vendas/v1/Itens/i1').get());
   });
 
+  it('Sistema/app (F4-T03.d, D-44): qualquer conta logada lê; sem login, não; de fora da equipe, não grava', async () => {
+    await ambiente.withSecurityRulesDisabled(async (contexto) => {
+      await contexto.firestore().doc('Sistema/app').set({ versaoMinimaApp: '1.0.0' });
+    });
+    const deFora = ambiente.authenticatedContext(CONTA_DESCONHECIDA).firestore();
+    await assertSucceeds(deFora.doc('Sistema/app').get());
+    await assertFails(deFora.doc('Sistema/app').set({ versaoMinimaApp: '0.0.0' }));
+    await assertFails(deFora.doc('Sistema/outro').get());
+    await assertFails(ambiente.unauthenticatedContext().firestore().doc('Sistema/app').get());
+    await assertSucceeds(
+      ambiente
+        .authenticatedContext(CONTAS_DA_EQUIPE[0] ?? '')
+        .firestore()
+        .doc('Sistema/app')
+        .get(),
+    );
+  });
+
   it('negam a exclusão até para a equipe', async () => {
     for (const uid of CONTAS_DA_EQUIPE) {
       const db = ambiente.authenticatedContext(uid).firestore();

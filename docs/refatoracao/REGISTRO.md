@@ -109,6 +109,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0083](#r-0083) | 2026-12-10 | F4-T03.b | Tema no `TemaProvider` e toasts numa store sem React, atrás da mesma fachada `toast` | Não |
 | [R-0084](#r-0084) | 2026-12-10 | F4-T03.c | ErrorBoundary por seção: um erro numa tela fica nela, com "Tentar de novo" (SHELL-28) | Não |
 | [R-0085](#r-0085) | 2026-12-10 | F4-T03.e | `ConexaoProvider` e `useConexao`: o estado de conexão do aparelho, como ponto de encaixe | Não |
+| [R-0086](#r-0086) | 2026-12-10 | F4-T03.d1 | `Sistema` declarada pela plataforma, regra de leitura de `Sistema/app` e o repositório na sessão | Não |
 
 ## Modelo de entrada
 
@@ -2709,3 +2710,30 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T03.d** (VersionGate), a última da T03: a plataforma declara `global/Sistema`, as regras liberam a leitura de `Sistema/app` (com teste de regras), o repositório de leitura fica em `plataforma/infra` e o gate compara a versão do app com a mínima (versão menor, igual, documento ausente e sem rede, que não bloqueia: A6). Criar o documento na produção é escrita (§6) e vai com a release. Depois T05 a T08 (em paralelo) e a T04 por último.
+
+## R-0086
+
+**2026-12-10 · F4-T03.d1 · Leitura de `Sistema/app`**
+
+- **Decisões e IDs:** F4-T03.d (1ª parte); D-44, D-72, D-73. A T03.d foi dividida em d1 (leitura) e d2 (gate), anotadas na ficha.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0086)` na mensagem.
+- **Ambiente:** local e emulador (regras, integração e E2E, instâncias próprias). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/modulo.dados.ts`: `COLECAO_DO_SISTEMA` (`global/Sistema`, dona a plataforma), `DOCUMENTO_DO_APP` (`app`) e `COLECOES_DA_PLATAFORMA`. Em `src/app/modulos.ts`, `COLECOES_DECLARADAS` passou a somar as da plataforma às dos módulos. O `check:caminhos` agora protege 13 nomes (era 12), com `Sistema`.
+  2. `src/plataforma/aplicacao/sistema.ts`: `ConfiguracaoDoSistema { versaoMinimaApp }` e a porta `RepositorioDoSistema.ouvir`.
+  3. `src/plataforma/infra/sistema/repositorio.ts`: `lerConfiguracaoDoSistema` (só um texto não vazio vale como versão mínima) e `criarRepositorioDoSistema(leitor, chave, id)`, que ouve o documento pelo leitor da sessão (o caminho de uma coleção global não depende da empresa nem da loja). A chave e o id vêm da raiz de composição; a infra não cita o nome da coleção.
+  4. `src/app/composicao.ts`: `ComposicaoDaSessao.sistema`.
+  5. `firestore.rules`: `match /Sistema/app { allow read: if request.auth != null; }`, antes do curinga de contenção. Qualquer conta logada lê o documento (D-44: o VersionGate roda antes da escolha da loja). A escrita continua só com a equipe, pelo curinga, até as regras v2 (F6-T06), que a deixam só para scripts. `Sistema` é global e não tem dados de empresa nem de loja, por isso não há teste com membro de outra empresa ou loja (AGENTS.md §2, regra 13): o documento é o mesmo para todos.
+- **Mudança visível:** nenhuma.
+- **Execuções:**
+  - `npx vitest run src/plataforma/infra/sistema src/app`: 33 passando (2 novos: leitura da versão mínima; o repositório ouve pela chave e id dados, entrega `null` sem documento e repassa o erro).
+  - `npm run test:rules`: 8 passando (1 novo: conta de fora da equipe lê `Sistema/app` e não grava; não lê outro documento de `Sistema`; sem login, não lê; a equipe lê).
+  - `npm run test:integracao`: 22 passando (1 novo: a sessão ouve `Sistema/app` no emulador; sem o documento, `null`; depois de gravado, a versão mínima).
+  - `npm run test:e2e` completo: 47 passando.
+  - O 1º pre-commit falhou em 2 testes que conferem as coleções declaradas e não conheciam `Sistema`: `scripts/qualidade/caminhos.test.ts` (`nomesDeclarados` passou a ler também `src/plataforma/modulo.dados.ts`) e `tests/unidade/modulos.test.ts` (caminho de `global/Sistema` no layout raiz: `Sistema`). Os dois foram atualizados.
+  - `typecheck` ok; `lint:base` 86; `check:dependencias` 0 violações (269 módulos); `check:caminhos` ok. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/modulo.dados.ts`, `src/plataforma/aplicacao/sistema.ts` e `src/plataforma/infra/sistema/{repositorio,repositorio.test}.ts`; alterados `src/app/{modulos,composicao}.ts`, `firestore.rules`, `tests/rules/contencao.test.ts`, `tests/integracao/repositorios.test.ts`, `tests/unidade/modulos.test.ts` e `scripts/qualidade/caminhos.test.ts`; documentação: `02-plano.md` (T03.d em duas partes, d1 e andamento) e este registro.
+- **Impacto em produção:** nenhum agora. A regra nova só chega à produção num deploy de regras, com a release e o protocolo do §6; até lá, a produção continua com as regras de contenção, e o gate (d2) não bloqueia sem o documento.
+- **Como verificar:** `npm run test:rules`; `npm run test:integracao`.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T03.d2** (comparação de versões e `app/gates/VersionGate.tsx`; ficha no plano).

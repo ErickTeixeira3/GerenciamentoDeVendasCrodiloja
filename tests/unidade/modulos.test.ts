@@ -42,6 +42,7 @@ describe('módulos de dados (app/modulos.ts)', () => {
       ]),
     );
     expect(porChave).toEqual({
+      'global/Sistema': 'Sistema',
       'empresa/Categorias': 'Categorias',
       'empresa/Colecoes': 'Colecoes',
       'empresa/Produtos': 'Produtos',

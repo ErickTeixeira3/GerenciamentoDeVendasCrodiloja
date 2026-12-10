@@ -63,7 +63,11 @@ import {
 } from '@plataforma/eventos/registros';
 import type { DadosDaSessao, FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import type { ContextoDoRepositorio } from '@plataforma/infra/repositorioBaseV1';
+import { criarRepositorioDoSistema } from '@plataforma/infra/sistema/repositorio';
 import { autorV1 } from '@plataforma/infra/v1';
+import type { RepositorioDoSistema } from '@plataforma/aplicacao/sistema';
+import { chaveDaColecao } from '@plataforma/registros/colecoes';
+import { COLECAO_DO_SISTEMA, DOCUMENTO_DO_APP } from '@plataforma/modulo.dados';
 import { criarRegistroDeColecoes, type DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
 import type { Registro } from '@plataforma/registros/registro';
 
@@ -158,6 +162,8 @@ export interface ComposicaoDaSessao {
   readonly carrinho: StoreDoCarrinho;
   /** A origem atual e o depósito da tela de estoque, validados contra as listas (F4-T01.b, M15). */
   readonly selecoes: SelecoesDaSessao;
+  /** A configuração global do app, `Sistema/app` (F4-T03.d, D-44), para o VersionGate. */
+  readonly sistema: RepositorioDoSistema;
   /** Abre um listener por coleção para as stores; devolve o cancelamento (F4-T01.c, M8). */
   ligarColecoes(avisar: AvisarFalhaDeLeitura): () => void;
 }
@@ -238,6 +244,7 @@ export function criarComposicaoDoApp(
       carrinho: criarCarrinhoDaSessao(armazenamento),
       selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, colecoes),
       ligarColecoes: (avisar) => ligarColecoes(colecoes, repositorios, avisar),
+      sistema: criarRepositorioDoSistema(dados.leitor, chaveDaColecao(COLECAO_DO_SISTEMA), DOCUMENTO_DO_APP),
     };
   };
   return {

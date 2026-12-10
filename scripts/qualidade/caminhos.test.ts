@@ -15,13 +15,13 @@ import {
 } from './caminhosRegras.mjs';
 
 describe('nomesDeclarados', () => {
-  it('lê das declarações dos módulos (modulo.dados.ts e colecoes.ts) os mesmos nomes do registro (nome e nomeNaRaiz), mais Empresas e Lojas', () => {
+  it('lê das declarações dos módulos (modulo.dados.ts e colecoes.ts) e da plataforma os mesmos nomes do registro (nome e nomeNaRaiz), mais Empresas e Lojas', () => {
     const textos = MODULOS_DE_DADOS.flatMap((m) =>
       ['modulo.dados.ts', 'colecoes.ts'].map((arquivo) => {
         const caminho = `src/modulos/${m.id}/${arquivo}`;
         return existsSync(caminho) ? readFileSync(caminho, 'utf8') : '';
       }),
-    );
+    ).concat(readFileSync('src/plataforma/modulo.dados.ts', 'utf8')); // F4-T03.d: as da plataforma
     const esperado = new Set([
       ...NOMES_DE_ESTRUTURA,
       ...COLECOES_DECLARADAS.flatMap((c) => (c.nomeNaRaiz ? [c.nome, c.nomeNaRaiz] : [c.nome])),

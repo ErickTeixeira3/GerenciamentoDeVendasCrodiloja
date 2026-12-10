@@ -20,6 +20,12 @@ service cloud.firestore {
       ];
     }
 
+    // Configuração global do app (F4-T03.d, R-0086; D-44): a versão mínima, lida pelo VersionGate de qualquer
+    // conta logada. A escrita continua só com a equipe até as regras v2, que a deixam só para scripts (F6-T06).
+    match /Sistema/app {
+      allow read: if request.auth != null;
+    }
+
     match /{document=**} {
       allow read, create, update: if contaConhecida();
       allow delete: if false;
