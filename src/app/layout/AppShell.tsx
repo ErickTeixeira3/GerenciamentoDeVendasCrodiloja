@@ -15,6 +15,7 @@ import {
   secaoDaAba,
   subDaAbaInterna,
 } from '../rotas';
+import { ErrorBoundary } from '../gates/ErrorBoundary';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { useValores } from '@plataforma/ui/dados/useValores';
 
@@ -145,69 +146,77 @@ export function AppShell({ sessao, onde, user, theme, toggleTheme }: Props) {
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
         {visitadas.includes('pdv') && (
           <Activity mode={modo('pdv')}>
-            <PDVView
-              products={products}
-              categories={categories}
-              deposits={deposits}
-              priceRules={priceRules}
-              promotions={promotions}
-              paymentDiscounts={paymentDiscounts}
-              sales={sales}
-              currentEvent={currentEvent}
-              user={user}
-              onGoToProducts={() => handleTabChange('produtos')}
-              isHeaderHidden={isHeaderHidden}
-              setIsHeaderHidden={setIsHeaderHidden}
-              carrinho={sessao.carrinho}
-            />
+            <ErrorBoundary secao="PDV">
+              <PDVView
+                products={products}
+                categories={categories}
+                deposits={deposits}
+                priceRules={priceRules}
+                promotions={promotions}
+                paymentDiscounts={paymentDiscounts}
+                sales={sales}
+                currentEvent={currentEvent}
+                user={user}
+                onGoToProducts={() => handleTabChange('produtos')}
+                isHeaderHidden={isHeaderHidden}
+                setIsHeaderHidden={setIsHeaderHidden}
+                carrinho={sessao.carrinho}
+              />
+            </ErrorBoundary>
           </Activity>
         )}
 
         {visitadas.includes('vendas') && (
           <Activity mode={modo('vendas')}>
-            <VendasList
-              sales={sales}
-              events={events}
-              currentEventId={currentEventId}
-              products={products}
-              categories={categories}
-              collections={collections}
-              priceRules={priceRules}
-            />
+            <ErrorBoundary secao="Vendas">
+              <VendasList
+                sales={sales}
+                events={events}
+                currentEventId={currentEventId}
+                products={products}
+                categories={categories}
+                collections={collections}
+                priceRules={priceRules}
+              />
+            </ErrorBoundary>
           </Activity>
         )}
 
         {visitadas.includes('produtos') && (
           <Activity mode={modo('produtos')}>
-            <ProdutosManager
-              products={products}
-              categories={categories}
-              collections={collections}
-              events={events}
-              deposits={deposits}
-              selectedDepositId={depositoSelecionado}
-              setSelectedDepositId={setDepositoSelecionado}
-              {...abaInterna('produtos')}
-            />
+            <ErrorBoundary secao="Produtos">
+              <ProdutosManager
+                products={products}
+                categories={categories}
+                collections={collections}
+                events={events}
+                deposits={deposits}
+                selectedDepositId={depositoSelecionado}
+                setSelectedDepositId={setDepositoSelecionado}
+                {...abaInterna('produtos')}
+              />
+            </ErrorBoundary>
           </Activity>
         )}
 
         {visitadas.includes('regras') && (
           <Activity mode={modo('regras')}>
-            <RegrasPrecoView
-              priceRules={priceRules}
-              promotions={promotions}
-              paymentDiscounts={paymentDiscounts}
-              events={events}
-              categories={categories}
-              collections={collections}
-              products={products}
-              currentEventId={currentEventId}
-              setCurrentEventId={setCurrentEventId}
-              onGoToPDV={() => handleTabChange('pdv')}
-              onOpenNewEventModal={() => setIsEventModalOpen(true)}
-              {...abaInterna('precos')}
-            />
+            <ErrorBoundary secao="Regras de Preço">
+              <RegrasPrecoView
+                priceRules={priceRules}
+                promotions={promotions}
+                paymentDiscounts={paymentDiscounts}
+                events={events}
+                categories={categories}
+                collections={collections}
+                products={products}
+                currentEventId={currentEventId}
+                setCurrentEventId={setCurrentEventId}
+                onGoToPDV={() => handleTabChange('pdv')}
+                onOpenNewEventModal={() => setIsEventModalOpen(true)}
+                {...abaInterna('precos')}
+              />
+            </ErrorBoundary>
           </Activity>
         )}
       </main>

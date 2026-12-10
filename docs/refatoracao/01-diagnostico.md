@@ -576,6 +576,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
 **Versão** (item novo, F0-T14, R-0020; não fazia parte do inventário original de 203 itens)
 - [ ] **SHELL-27** A versão do app (`v<versão>+<SHA>`, com `.mod` em build não commitado) aparece no rodapé do login e ao lado do nome "Crodiloja" na barra. Na barra, só com largura de 900 px ou mais.
+- [ ] **SHELL-28** Um erro de render numa seção (PDV, Vendas, Produtos ou Regras de Preço) fica nela: ela mostra "Algo deu errado na tela …" com o botão "Tentar de novo", e a barra e as outras seções continuam funcionando. O erro vai para o console. **Novo na F4-T03.c (R-0084; plano F4-T03):** antes, o app inteiro ficava em branco.
 
 ### 9.2 Componentes comuns
 

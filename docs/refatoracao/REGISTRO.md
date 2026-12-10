@@ -107,6 +107,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0081](#r-0081) | 2026-12-10 | F4-T02.d | Shell em `src/app/` (TypeScript): `main.tsx`, `App.tsx` e `layout/AppShell.tsx`, sem mudar o comportamento; fim da F4-T02 | Não |
 | [R-0082](#r-0082) | 2026-12-10 | F4-T03.a | Confirm em fila: dois pedidos seguidos aparecem um de cada vez, cada um com a própria resposta (corrige M20) | Não |
 | [R-0083](#r-0083) | 2026-12-10 | F4-T03.b | Tema no `TemaProvider` e toasts numa store sem React, atrás da mesma fachada `toast` | Não |
+| [R-0084](#r-0084) | 2026-12-10 | F4-T03.c | ErrorBoundary por seção: um erro numa tela fica nela, com "Tentar de novo" (SHELL-28) | Não |
 
 ## Modelo de entrada
 
@@ -2662,3 +2663,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T03.c** (ErrorBoundary por seção; ficha no plano). Depois T03.d (VersionGate), T03.e (conexão), T05 a T08 (em paralelo) e a T04 por último.
+
+## R-0084
+
+**2026-12-10 · F4-T03.c · ErrorBoundary por seção**
+
+- **Decisões e IDs:** F4-T03.c (plano F4-T03: "ErrorBoundary por rota"); diagnóstico §406 ("não há ErrorBoundary"); item novo **SHELL-28**.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0084)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/app/gates/ErrorBoundary.tsx`: `ErrorBoundary` (classe, `getDerivedStateFromError` e `componentDidCatch`), com a prop `secao`. Com erro, mostra "Algo deu errado na tela {secao}." e um botão "Tentar de novo", que zera o erro e renderiza a seção de novo; o erro vai para o console (`Erro na seção {secao}:`). A partir da F8, também para `ErrosApp`.
+  2. `src/app/layout/AppShell.tsx`: cada uma das 4 seções (PDV, Vendas, Produtos e Regras de Preço) fica numa `ErrorBoundary` própria, dentro do `<Activity>`.
+- **Mudança visível (SHELL-28, novo no checklist e na matriz: 206 itens):** um erro de render numa seção fica nela: a seção mostra o aviso com "Tentar de novo", e a barra e as outras seções continuam funcionando. Antes, o app inteiro ficava em branco. Sem erro, nada muda.
+- **Execuções:**
+  - `npx vitest run src/app/gates`: 1 passando (a seção que quebra mostra o aviso, a vizinha continua, o erro vai ao console e "Tentar de novo" renderiza de novo).
+  - `npm run test:e2e` completo: 47 passando (2,5 min).
+  - `typecheck` ok; `lint:base` 86. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/app/gates/{ErrorBoundary,ErrorBoundary.test}.tsx`; alterado `src/app/layout/AppShell.tsx`; documentação: `01-diagnostico.md` (SHELL-28), `02-plano.md` (T03.c e andamento), `04-matriz-verificacao.md` (SHELL-28, contagem) e este registro.
+- **Como verificar:** `npx vitest run src/app/gates`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T03.d** (VersionGate: `global/Sistema` declarada pela plataforma, regras com teste, repositório de leitura de `Sistema/app` em `plataforma/infra` e o gate; ficha no plano). Criar o documento `Sistema/app` na produção é escrita (§6) e vai com a release. Depois T03.e, T05 a T08 (em paralelo) e a T04 por último.
