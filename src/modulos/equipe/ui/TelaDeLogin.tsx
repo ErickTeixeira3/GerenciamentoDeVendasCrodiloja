@@ -7,6 +7,7 @@ import { type FormEvent, useState } from 'react';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { Result } from '@plataforma/dominio/erros';
 import { mensagemDoLogin } from '@plataforma/i18n/erros';
+import { t } from '@plataforma/i18n/t';
 
 interface Props {
   readonly entrar: (email: string, senha: string) => Promise<Result<ContaLogada>>;
@@ -14,9 +15,11 @@ interface Props {
   readonly versao: string;
   readonly tema: 'light' | 'dark';
   readonly alternarTema: () => void;
+  /** Nome, descrição e logo do sistema (`plataforma/config/marca.ts`, D-66). */
+  readonly marca: { readonly nome: string; readonly descricao: string; readonly logo: string };
 }
 
-export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleTheme }: Props) {
+export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleTheme, marca }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -26,7 +29,7 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-      setErrorMsg('Por favor, preencha o e-mail e a senha.');
+      setErrorMsg(t('login.preencha'));
       return;
     }
 
@@ -59,7 +62,7 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
       {/* Botão de Alternar Modo Claro / Escuro na Tela de Login */}
       <button
         onClick={toggleTheme}
-        title={theme === 'dark' ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro'}
+        title={theme === 'dark' ? t('shell.tema.paraClaro') : t('shell.tema.paraEscuro')}
         style={{
           position: 'absolute',
           top: '20px',
@@ -110,16 +113,14 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
             }}
           >
             <img
-              src="/logoCrodiloja.svg"
-              alt="Crodiloja"
+              src={marca.logo}
+              alt={marca.nome}
               className="crodiloja-logo"
               style={{ width: '100%', height: '100%', objectFit: 'contain' }}
             />
           </div>
-          <h1 style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>Crodiloja</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginTop: '6px' }}>
-            Sistema de gerenciamento de vendas
-          </p>
+          <h1 style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{marca.nome}</h1>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginTop: '6px' }}>{marca.descricao}</p>
         </div>
 
         {/* Mensagem de Erro */}
@@ -156,7 +157,7 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
                 marginBottom: '6px',
               }}
             >
-              E-mail
+              {t('login.email')}
             </label>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <Mail size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '12px' }} />
@@ -164,7 +165,7 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
                 id="login-email"
                 type="email"
                 required
-                placeholder="seu.email@exemplo.com"
+                placeholder={t('login.emailExemplo')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 style={{
@@ -188,7 +189,7 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
                 marginBottom: '6px',
               }}
             >
-              Senha
+              {t('login.senha')}
             </label>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
               <Lock size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '12px' }} />
@@ -245,11 +246,11 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
             }}
           >
             {loading ? (
-              <span>Entrando...</span>
+              <span>{t('login.entrando')}</span>
             ) : (
               <>
                 <LogIn size={18} />
-                <span>Entrar no Sistema</span>
+                <span>{t('login.entrar')}</span>
               </>
             )}
           </button>

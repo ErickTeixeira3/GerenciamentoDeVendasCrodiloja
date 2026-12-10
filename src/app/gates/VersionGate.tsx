@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import { useConexao } from '../providers/conexao';
 import { type ConfiguracaoDoSistema, decidirVersao, type RepositorioDoSistema } from '@plataforma/aplicacao/sistema';
+import { t } from '@plataforma/i18n/t';
 
 interface Props {
   readonly sistema: RepositorioDoSistema;
@@ -45,10 +46,9 @@ export function VersionGate({ sistema, versaoDoApp, recarregar = () => location.
         color: 'var(--text-secondary)',
       }}
     >
-      <div style={{ fontWeight: 700, fontSize: '18px', color: 'var(--text-primary)' }}>Atualização necessária</div>
+      <div style={{ fontWeight: 700, fontSize: '18px', color: 'var(--text-primary)' }}>{t('shell.versao.titulo')}</div>
       <div style={{ fontSize: '14px', maxWidth: '420px' }}>
-        Esta versão do app ({versaoDoApp}) é anterior à mínima ({configuracao?.versaoMinimaApp}). Atualize para
-        continuar.
+        {t('shell.versao.mensagem', { atual: versaoDoApp, minima: configuracao?.versaoMinimaApp ?? '' })}
       </div>
       <button
         type="button"
@@ -63,7 +63,7 @@ export function VersionGate({ sistema, versaoDoApp, recarregar = () => location.
           cursor: 'pointer',
         }}
       >
-        Atualizar agora
+        {t('shell.versao.atualizar')}
       </button>
     </div>
   );

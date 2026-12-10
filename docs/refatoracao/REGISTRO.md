@@ -115,6 +115,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0089](#r-0089) | 2026-12-10 | F4-T05.b | Tela de login no módulo `equipe` (`TelaDeLogin.tsx`), sem mudança visível; fim da F4-T05 | Não |
 | [R-0090](#r-0090) | 2026-12-10 | F4-T07.a | `t()` e o catálogo pt-BR; os textos de erro passam a sair dele, sem mudar | Não |
 | [R-0091](#r-0091) | 2026-12-10 | F4-T07.b | Formatação de moeda, número, percentual e data pela localidade (`pt-BR`, `BRL`, `America/Sao_Paulo`) | Não |
+| [R-0092](#r-0092) | 2026-12-10 | F4-T07.c | Marca do sistema em `plataforma/config/marca.ts` e textos do shell e do login pelo `t()`, sem mudar texto | Não |
 
 ## Modelo de entrada
 
@@ -2851,3 +2852,28 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T07.c** (`plataforma/config/marca.ts` e os textos do shell pelo `t()`; ficha no plano).
+
+
+## R-0092
+
+**2026-12-10 · F4-T07.c · Marca e textos do shell**
+
+- **Decisões e IDs:** F4-T07 (3ª e última parte; **F4-T07 concluída**); D-66; MAPA `public/logoCrodiloja.svg`.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0092)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/config/marca.ts`: `MARCA` (`nome` "Crodiloja", `descricao` "Sistema de gerenciamento de vendas", `logo` "/logoCrodiloja.svg") e o tipo `Marca`. O nome muda num lugar só quando o usuário escolher outro (D-53, D-66).
+  2. `src/plataforma/i18n/catalogo.pt-BR.ts`: chaves `shell.*` (carregamento, abas, tema, sair e a confirmação, seletor de origem, `ErrorBoundary` e `VersionGate`) e `login.*` (rótulos, exemplo de e-mail, aviso de campos vazios, botão). Parâmetros `{sistema}`, `{email}`, `{secao}`, `{atual}` e `{minima}`.
+  3. `src/app/App.tsx`, `src/app/layout/{Navbar,SeletorOrigem}.tsx` e `src/app/gates/{ErrorBoundary,VersionGate}.tsx` usam `t()` e `MARCA`. O título do botão Sair passa o e-mail por `String(user.email)`, que dá o mesmo texto do template antigo quando o e-mail é nulo.
+  4. `src/modulos/equipe/ui/TelaDeLogin.tsx` recebe a marca pela propriedade `marca` (a `ui` de um módulo não importa `plataforma/config`, D-72) e usa `t()` nos textos; `App.tsx` passa `MARCA`.
+- **Mudança visível:** nenhuma; todos os textos ficaram iguais.
+- **Execuções:**
+  - `typecheck` ok; `lint:base` 84; `check:dependencias` 0 violações (280 módulos); `check:caminhos` ok.
+  - `npx vitest run src/app src/modulos/equipe src/plataforma/i18n`: 40 passando (9 arquivos).
+  - `npm run test:e2e` completo: 47 passando, inclusive os textos do login, da barra e da confirmação de saída.
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novo `src/plataforma/config/marca.ts`; alterados `src/plataforma/i18n/catalogo.pt-BR.ts`, `src/app/App.tsx`, `src/app/layout/{Navbar,SeletorOrigem}.tsx`, `src/app/gates/{ErrorBoundary,VersionGate}.tsx` e `src/modulos/equipe/ui/TelaDeLogin.tsx`; documentação: `02-plano.md` (T07.c e andamento), `MAPA.md` (logo) e este registro.
+- **Como verificar:** `npm run test:e2e` (textos iguais) e `grep -rn "Crodiloja" src/app src/modulos/equipe` (só por `MARCA`).
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T06** (EmpresaLojaGate e `/escolher`; levar o `VersionGate` para antes da escolha da loja) ou **F4-T08** (registro de módulos, `PermissaoGate` e `RecursoGate`), e a **F4-T04** por último. Fichas no plano.

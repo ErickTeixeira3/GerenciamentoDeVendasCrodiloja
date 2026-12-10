@@ -358,4 +358,4 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | `.gitignore` | Ignorados do template do Vite | Ampliado com backups, sementes, relatórios de teste e arquivos locais do Firebase | F0-T02 | migrado (R-0005) |
 | `package-lock.json` | Versões travadas das dependências | Atualizado a cada dependência instalada, só pelo coordenador (AGENTS.md §9) | F0-T09 | em andamento (R-0018: ferramentas de qualidade e de teste) |
 | `public/favicon.svg` | Ícone da aba (SHELL-14) | Mantido (D-66); serve de base para os ícones do manifest | F9-T04 | planejado |
-| `public/logoCrodiloja.svg` | Logo do shell, do login e da barra (`App.jsx`, `LoginScreen.jsx` e `Navbar.jsx`) | Referenciado por `plataforma/config/marca.ts` (D-66) | F4-T07 | planejado |
+| `public/logoCrodiloja.svg` | Logo do shell, do login e da barra (`App.jsx`, `LoginScreen.jsx` e `Navbar.jsx`) | Referenciado por `plataforma/config/marca.ts` (D-66): `MARCA.logo`, usado em `app/App.tsx`, `app/layout/Navbar.tsx` e, por propriedade, em `modulos/equipe/ui/TelaDeLogin.tsx` | F4-T07 | concluído (R-0092) |

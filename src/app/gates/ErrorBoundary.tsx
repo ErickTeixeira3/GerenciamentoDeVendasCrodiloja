@@ -3,6 +3,8 @@
 // branco. O erro vai para o console; a partir da F8, também para `ErrosApp`.
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
+import { t } from '@plataforma/i18n/t';
+
 interface Props {
   /** Nome da seção, para o aviso e o console. */
   readonly secao: string;
@@ -41,10 +43,10 @@ export class ErrorBoundary extends Component<Props, Estado> {
           color: 'var(--text-secondary)',
         }}
       >
-        <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Algo deu errado na tela {this.props.secao}.</div>
-        <div style={{ fontSize: '13px' }}>
-          As outras telas continuam funcionando. Tente de novo; se o erro continuar, recarregue a página.
+        <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+          {t('shell.erroNaSecao.titulo', { secao: this.props.secao })}
         </div>
+        <div style={{ fontSize: '13px' }}>{t('shell.erroNaSecao.mensagem')}</div>
         <button
           type="button"
           onClick={() => this.setState({ erro: null })}
@@ -58,7 +60,7 @@ export class ErrorBoundary extends Component<Props, Estado> {
             cursor: 'pointer',
           }}
         >
-          Tentar de novo
+          {t('shell.erroNaSecao.tentar')}
         </button>
       </div>
     );

@@ -7,14 +7,16 @@ import { autenticacao } from '../composicao.firebase';
 import { useTema } from '../providers/tema';
 import { SeletorOrigem } from './SeletorOrigem';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
+import { MARCA } from '@plataforma/config/marca';
 import { VERSAO_DO_APP } from '@plataforma/config/versao';
+import { t } from '@plataforma/i18n/t';
 import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 
 const ABAS: readonly { readonly aba: string; readonly rotulo: string; readonly Icone: LucideIcon }[] = [
-  { aba: 'pdv', rotulo: 'PDV', Icone: ShoppingCart },
-  { aba: 'vendas', rotulo: 'Vendas', Icone: Receipt },
-  { aba: 'produtos', rotulo: 'Produtos', Icone: Package },
-  { aba: 'regras', rotulo: 'Regras de Preço', Icone: Sliders },
+  { aba: 'pdv', rotulo: t('shell.aba.pdv'), Icone: ShoppingCart },
+  { aba: 'vendas', rotulo: t('shell.aba.vendas'), Icone: Receipt },
+  { aba: 'produtos', rotulo: t('shell.aba.produtos'), Icone: Package },
+  { aba: 'regras', rotulo: t('shell.aba.regras'), Icone: Sliders },
 ];
 
 interface Props {
@@ -42,10 +44,10 @@ export function Navbar({
 
   const handleLogout = async () => {
     const confirmed = await confirmDialog({
-      title: 'Sair do Sistema',
-      message: 'Deseja realmente sair da sua conta?',
-      confirmText: 'Sim, sair',
-      cancelText: 'Cancelar',
+      title: t('shell.sair.confirmar.titulo'),
+      message: t('shell.sair.confirmar.mensagem'),
+      confirmText: t('shell.sair.confirmar.sim'),
+      cancelText: t('shell.sair.confirmar.nao'),
       danger: true,
     });
     if (confirmed) {
@@ -94,15 +96,15 @@ export function Navbar({
           }}
         >
           <img
-            src="/logoCrodiloja.svg"
-            alt="Crodiloja"
+            src={MARCA.logo}
+            alt={MARCA.nome}
             className="crodiloja-logo"
             style={{ width: '100%', height: '100%', objectFit: 'contain' }}
           />
         </div>
         <div>
           <div style={{ fontWeight: 700, fontSize: '18px', color: 'var(--text-primary)' }}>
-            Crodiloja
+            {MARCA.nome}
             <span className="versao-do-app versao-do-app--barra">{VERSAO_DO_APP}</span>
           </div>
         </div>
@@ -153,7 +155,7 @@ export function Navbar({
         {/* Alternador de Tema Claro / Escuro */}
         <button
           onClick={toggleTheme}
-          title={theme === 'dark' ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro'}
+          title={theme === 'dark' ? t('shell.tema.paraClaro') : t('shell.tema.paraEscuro')}
           style={{
             background: 'var(--bg-surface-elevated)',
             color: theme === 'dark' ? '#f59e0b' : 'var(--primary)',
@@ -173,7 +175,7 @@ export function Navbar({
         {user && (
           <button
             onClick={() => void handleLogout()}
-            title={`Sair (${user.email})`}
+            title={t('shell.sair.titulo', { email: String(user.email) })}
             style={{
               background: 'var(--bg-surface-elevated)',
               color: 'var(--text-muted)',

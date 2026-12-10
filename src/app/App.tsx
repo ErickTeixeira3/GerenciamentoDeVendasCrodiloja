@@ -12,7 +12,9 @@ import { destinoDaRota, lerRota } from './rotas';
 import { useSessaoDaConta } from './useSessaoDaConta';
 import { TelaDeLogin } from '@modulos/equipe/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
+import { MARCA } from '@plataforma/config/marca';
 import { VERSAO_DO_APP, VERSAO_GRAVADA } from '@plataforma/config/versao';
+import { t } from '@plataforma/i18n/t';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
 
 export default function App() {
@@ -88,13 +90,15 @@ export default function App() {
             }}
           >
             <img
-              src="/logoCrodiloja.svg"
-              alt="Crodiloja"
+              src={MARCA.logo}
+              alt={MARCA.nome}
               className="crodiloja-logo"
               style={{ width: '100%', height: '100%', objectFit: 'contain' }}
             />
           </div>
-          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Carregando Crodiloja...</div>
+          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+            {t('shell.carregando', { sistema: MARCA.nome })}
+          </div>
         </div>
       </div>
     );
@@ -106,6 +110,7 @@ export default function App() {
       <TelaDeLogin
         entrar={(email, senha) => autenticacao().entrar(email, senha)}
         versao={VERSAO_DO_APP}
+        marca={MARCA}
         tema={theme}
         alternarTema={toggleTheme}
       />

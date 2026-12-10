@@ -3,6 +3,7 @@
 import { Calendar, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 
+import { t } from '@plataforma/i18n/t';
 import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 
 interface Props {
@@ -34,7 +35,7 @@ export function SeletorOrigem({ origens, origemAtual, escolher, abrirOrigens }: 
       }}
     >
       <Calendar size={16} color="var(--primary)" />
-      <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Origem:</span>
+      <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{t('shell.origem.rotulo')}</span>
 
       {ordenadas.length > 0 ? (
         <select
@@ -72,13 +73,13 @@ export function SeletorOrigem({ origens, origemAtual, escolher, abrirOrigens }: 
             padding: '4px 6px',
           }}
         >
-          + Criar 1ª Origem
+          {t('shell.origem.criarPrimeira')}
         </button>
       )}
 
       <button
         onClick={abrirOrigens}
-        title="Adicionar nova origem"
+        title={t('shell.origem.adicionar')}
         style={{
           background: 'var(--bg-surface-hover)',
           color: 'var(--text-primary)',
