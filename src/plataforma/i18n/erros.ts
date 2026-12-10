@@ -1,31 +1,21 @@
-// Textos dos erros esperados, em pt-BR (F3-T01; D-72). É o começo do catálogo de textos: a F4-T07 o leva para o
-// `t(codigo)`, sem mudar os textos. Os de login são os de hoje (LoginScreen, SHELL-24).
+// Textos dos erros esperados, em pt-BR (F3-T01; D-72). Desde a F4-T07.a, os textos estão no catálogo
+// (`catalogo.pt-BR.ts`, chaves `erro.<código>`) e saem pelo `t()`, sem mudar. Os de login são os de hoje (LoginScreen, SHELL-24).
 import { ehErroApp } from '../dominio/erros';
+import { CATALOGO_PT_BR } from './catalogo.pt-BR';
+import { t, temTexto } from './t';
 
-export const TEXTOS_DOS_ERROS: Readonly<Record<string, string>> = {
-  'acesso.negado': 'Sem permissão para esta operação. Se continuar, fale com o administrador.',
-  'sessao.expirada': 'Sua sessão expirou. Saia e entre de novo.',
-  'concorrencia.conflito': 'Os dados mudaram em outro aparelho. Confira e tente de novo.',
-  'rede.indisponivel': 'Falha de conexão. Verifique sua internet.',
-  'cota.esgotada': 'O limite diário de uso do banco de dados foi atingido. Tente de novo mais tarde.',
-  'documento.inexistente': 'O registro não foi encontrado. Ele pode ter sido excluído.',
-  'dados.invalidos': 'Dados inválidos para gravar.',
-  'documento.existente': 'Já existe um registro com este identificador. Tente de novo.',
-  'vendas.naoEncontrada': 'Venda não encontrada.',
-  'vendas.jaCancelada':
-    'Esta venda já foi cancelada (em outro aparelho ou por outra pessoa). O estoque não foi estornado de novo.',
-  'vendas.canceladaNaoEdita':
-    'Esta venda foi cancelada (em outro aparelho ou por outra pessoa) e não pode mais ser editada.',
-  'lote.grandeDemais': 'Operação grande demais para gravar de uma vez. Divida em partes menores.',
-  'login.credenciaisInvalidas': 'E-mail ou senha incorretos.',
-  'login.emailInvalido': 'E-mail inválido.',
-  'login.contaDesativada': 'Esta conta está desativada.',
-  'login.muitasTentativas': 'Muitas tentativas sem sucesso. Aguarde um momento.',
-};
+const PREFIXO = 'erro.';
+
+/** Os textos dos códigos de erro, lidos do catálogo (chaves `erro.<código>`, F4-T07.a). */
+export const TEXTOS_DOS_ERROS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(CATALOGO_PT_BR)
+    .filter(([chave]) => chave.startsWith(PREFIXO))
+    .map(([chave, texto]) => [chave.slice(PREFIXO.length), texto]),
+);
 
 /** Texto do código, ou `undefined` se o código não tiver texto (a tela decide o que mostrar). */
 export function textoDoErro(codigo: string): string | undefined {
-  return TEXTOS_DOS_ERROS[codigo];
+  return temTexto(PREFIXO + codigo) ? t(PREFIXO + codigo) : undefined;
 }
 
 /**

@@ -113,6 +113,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0087](#r-0087) | 2026-12-10 | F4-T03.d2 | VersionGate: com rede e versão menor que a mínima, "Atualização necessária" (SHELL-29); fim da F4-T03 | Não |
 | [R-0088](#r-0088) | 2026-12-10 | F4-T05.a | Barra e seletor de origem em `src/app/layout/`, em TypeScript, sem mudança visível | Não |
 | [R-0089](#r-0089) | 2026-12-10 | F4-T05.b | Tela de login no módulo `equipe` (`TelaDeLogin.tsx`), sem mudança visível; fim da F4-T05 | Não |
+| [R-0090](#r-0090) | 2026-12-10 | F4-T07.a | `t()` e o catálogo pt-BR; os textos de erro passam a sair dele, sem mudar | Não |
 
 ## Modelo de entrada
 
@@ -2805,3 +2806,26 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** as próximas são **T06, T07 e T08** (podem andar em paralelo; fichas no plano) e a **T04** por último.
+
+## R-0090
+
+**2026-12-10 · F4-T07.a · `t()` e catálogo pt-BR**
+
+- **Decisões e IDs:** F4-T07 (1ª parte); D-67, E-23; SHELL-24. A T07 foi dividida em T07.a (`t()` e catálogo), T07.b (formatação) e T07.c (marca e textos do shell), anotadas na ficha.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0090)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/i18n/catalogo.pt-BR.ts`: `CATALOGO_PT_BR`, com os 16 textos de erro (os mesmos de antes) nas chaves `erro.<código>`.
+  2. `src/plataforma/i18n/t.ts`: `criarTradutor(catalogo)`, `t` (o do catálogo pt-BR), `preencher` (parâmetros `{nome}`; um que não veio fica como está) e `temTexto`. Sem a chave, o `t()` devolve a própria chave (o texto que falta aparece, em vez de sumir). `Object.hasOwn`, para `toString` e afins não passarem por chave.
+  3. `src/plataforma/i18n/erros.ts`: `TEXTOS_DOS_ERROS` passou a ser lido do catálogo (as chaves `erro.` sem o prefixo) e `textoDoErro` usa `temTexto` e `t`. `mensagemDoErro` e `mensagemDoLogin` não mudaram.
+- **Mudança visível:** nenhuma.
+- **Execuções:**
+  - `npx vitest run src/plataforma/i18n src/services/erros.test.ts src/plataforma/infra/auth`: passando (3 novos do `t()`: chave e parâmetros, parâmetro ausente, catálogo sem texto vazio). A 1ª versão do teste passou da linha de base do lint (`vitest(valid-expect)`, `expect` com 2 argumentos): corrigida.
+  - `npm run test:cobertura`: 657 passando; domínio com 100% de branches.
+  - `npm run test:e2e` completo: 47 passando, inclusive as mensagens de erro do login (SHELL-24).
+  - `typecheck` ok; `lint:base` 84. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/i18n/{catalogo.pt-BR,t,t.test}.ts`; alterado `src/plataforma/i18n/erros.ts`; documentação: `02-plano.md` (subtarefas da T07 e andamento) e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/i18n src/services/erros.test.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T07.b** (formatação de moeda, número e data pela localidade; ficha no plano).
