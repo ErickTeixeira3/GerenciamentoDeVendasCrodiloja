@@ -192,6 +192,7 @@ export default function App() {
             onGoToEvents={() => setIsEventModalOpen(true)}
             isHeaderHidden={isHeaderHidden}
             setIsHeaderHidden={setIsHeaderHidden}
+            carrinho={sessao.carrinho}
           />
         )}
 

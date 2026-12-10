@@ -2,7 +2,7 @@
 // Os valores esperados saem das fórmulas do diagnóstico §9.4 aplicadas aos dados de `suporte/dados.ts`.
 import type { Page } from '@playwright/test';
 import { D } from './suporte/dados';
-import { abrirPdv, type Banco, expect, reais, seletorDeOrigem, test } from './suporte/app';
+import { abrirPdv, type Banco, expect, irPara, reais, seletorDeOrigem, test } from './suporte/app';
 
 const carrinho = (page: Page) => page.locator('.desktop-cart-panel');
 const adicionar = async (page: Page, nome: string, vezes = 1) => {
@@ -49,6 +49,23 @@ test.describe('catálogo', () => {
 });
 
 test.describe('carrinho', () => {
+  // F4-T01.d (D-24, M7 no carrinho): antes, trocar de aba ou recarregar perdia o carrinho.
+  test('o carrinho sobrevive à troca de aba e ao recarregamento @PDVVEN-01 @SHELL-10', async ({ page }) => {
+    await abrirPdv(page);
+    await adicionar(page, D.chaveiro.nome, 2);
+    await pagarCom(page, 'Crédito');
+    await expect(carrinho(page).getByText(reais(50), { exact: true }).first()).toBeVisible();
+    await irPara(page, 'Vendas');
+    await irPara(page, 'PDV');
+    await expect(carrinho(page).getByText(`${reais(25)} cada`)).toBeVisible();
+    await page.reload();
+    await expect(carrinho(page).getByText(`${reais(25)} cada`)).toBeVisible();
+    await expect(carrinho(page).getByText(reais(50), { exact: true }).first()).toBeVisible();
+    await carrinho(page).getByRole('button', { name: 'Limpar' }).click();
+    await page.reload();
+    await expect(carrinho(page).getByText('Carrinho vazio')).toBeVisible();
+  });
+
   test('soma, diminui, remove e limpa sem confirmação @PDVVEN-01 @PDVVEN-03 @PDVVEN-05 @PDVVEN-06 @PDVVEN-08 @PDVCAT-11', async ({
     page,
   }) => {

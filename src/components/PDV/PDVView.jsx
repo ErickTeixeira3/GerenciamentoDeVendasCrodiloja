@@ -38,8 +38,8 @@ import {
   resolverRegraAtiva
 } from '@modulos/precificacao/publico/dominio';
 import { promocaoDeLegado } from '@modulos/promocoes/publico/dominio';
+import { useParteDoCarrinho } from '@modulos/vendas/publico/ui';
 import {
-  CAMPO_INICIAL,
   adicionarAoCarrinho,
   alterarQuantidade,
   alternarTipoDoDesconto,
@@ -66,8 +66,6 @@ const ICONES_DAS_FORMAS = { pix: QrCode, dinheiro: Banknote, debito: CreditCard,
 export default function PDVView({ 
   products, 
   categories, 
-  collections = [],
-  events = [],
   deposits = [],
   priceRules = [],
   promotions = [],
@@ -76,9 +74,9 @@ export default function PDVView({
   currentEvent, 
   user,
   onGoToProducts,
-  onGoToEvents,
   isHeaderHidden = false,
-  setIsHeaderHidden = () => {}
+  setIsHeaderHidden = () => {},
+  carrinho // F4-T01.d (D-24): o rascunho do carrinho, da sessão
 }) {
   // Estados da busca e categoria
   const [selectedCategoryIds, setSelectedCategoryIds] = useState([]);
@@ -98,14 +96,14 @@ export default function PDVView({
     [currentEvent, priceRules]
   );
 
-  // Carrinho da venda atual (itens do domínio, em centavos; `cart` é a forma gravada e mostrada hoje)
-  const [itens, setItens] = useState([]);
+  // Carrinho: rascunho da sessão, que sobrevive à troca de tela e ao recarregamento (F4-T01.d); `cart` é a forma gravada
+  const [itens, setItens] = useParteDoCarrinho(carrinho, 'itens');
   const cart = useMemo(() => itens.map(itemDaVendaV1), [itens]);
-  const [paymentMethod, setPaymentMethod] = useState('pix'); // 'pix', 'dinheiro', 'debito', 'credito'
-  const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useParteDoCarrinho(carrinho, 'formaDePagamento'); // 'pix', 'dinheiro', 'debito', 'credito'
+  const [notes, setNotes] = useParteDoCarrinho(carrinho, 'observacao');
 
   // Campo de desconto: a máquina do checkout@1 (automático, manual e desconto da regra, com o M6)
-  const [campo, setCampo] = useState(CAMPO_INICIAL);
+  const [campo, setCampo] = useParteDoCarrinho(carrinho, 'campo');
   
   // Modal de sucesso ou finalização no mobile
   const [isMobileCartOpen, setIsMobileCartOpen] = useState(false);
@@ -259,7 +257,7 @@ export default function PDVView({
     const formaMudou = formaAnteriorRef.current !== paymentMethod;
     formaAnteriorRef.current = paymentMethod;
     setCampo((atual) => sincronizarComAutomatico(atual, { carrinhoVazio: itens.length === 0, automatico, formaMudou }));
-  }, [automatico, itens.length, paymentMethod]);
+  }, [automatico, itens.length, paymentMethod, setCampo]);
 
   // Alterna seleção múltipla de categorias
   const handleToggleCategory = (catId) => {
@@ -296,12 +294,13 @@ export default function PDVView({
     setItens((prev) => adicionarAoCarrinho(prev, produtoDoCarrinhoDeLegado(product), regraAtiva));
   };
 
-  // Recalcula preços do carrinho caso a origem ou regra de preço ativa mude
+  // Recalcula preços quando a regra ativa muda e, uma vez, quando os produtos chegam (carrinho restaurado, F4-T01.d)
+  const produtosCarregados = products.length > 0;
   useEffect(() => {
     if (itens.length === 0) return;
     const atuais = new Map(products.map((p) => [p.id, itemPrecificavelDeProdutoV1(p)]));
     setItens((prev) => reprecificarCarrinho(prev, atuais, regraAtiva));
-  }, [regraAtiva]);
+  }, [regraAtiva, produtosCarregados, setItens]);
 
   const updateQuantity = (productId, delta) => {
     setItens((prev) => alterarQuantidade(prev, productId, delta));

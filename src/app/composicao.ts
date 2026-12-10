@@ -41,6 +41,7 @@ import {
   type DocumentoDaVendaV1,
 } from '@modulos/vendas/publico/aplicacao';
 import { criarRepositoriosDeVendas } from '@modulos/vendas/publico/infra';
+import { criarCarrinhoDaSessao, type StoreDoCarrinho } from '@modulos/vendas/publico/ui';
 import {
   criarArmazenamentoDaSessao,
   type ArmazenamentoDaSessao,
@@ -153,6 +154,8 @@ export interface ComposicaoDaSessao {
   readonly sessao: StoreDaSessao;
   /** Uma store por coleção (F4-T01.c), alimentada depois de `ligarColecoes`. */
   readonly colecoes: ColecoesDaSessao;
+  /** O rascunho do carrinho do PDV, guardado no aparelho por conta, empresa e loja (F4-T01.d, D-24). */
+  readonly carrinho: StoreDoCarrinho;
   /** A origem atual e o depósito da tela de estoque, validados contra as listas (F4-T01.b, M15). */
   readonly selecoes: SelecoesDaSessao;
   /** Abre um listener por coleção para as stores; devolve o cancelamento (F4-T01.c, M8). */
@@ -232,6 +235,7 @@ export function criarComposicaoDoApp(
       contadorDeUso: adaptadores.contadorDeUso,
       sessao: criarStoreDaSessao(conta, contexto, ator),
       colecoes,
+      carrinho: criarCarrinhoDaSessao(armazenamento),
       selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, colecoes),
       ligarColecoes: (avisar) => ligarColecoes(colecoes, repositorios, avisar),
     };

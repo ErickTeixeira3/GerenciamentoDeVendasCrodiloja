@@ -100,6 +100,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0074](#r-0074) | 2026-12-10 | F4-T01.a | Sessão: porta de participações com o adaptador v1 (D-70), store da sessão com o ator e as permissões, `entrarNaLoja` e Zustand 5.1.0 | Não |
 | [R-0075](#r-0075) | 2026-12-10 | F4-T01.c | Coleções em stores da sessão: um listener por coleção para o app todo; os `subscribe*` saem da fachada; nenhum nome de coleção fora das declarações | Não |
 | [R-0076](#r-0076) | 2026-12-10 | F4-T01.b | Origem atual e depósito do estoque como seleções validadas da sessão (corrige M15), com as chaves antigas do aparelho passadas uma vez | Não |
+| [R-0077](#r-0077) | 2026-12-10 | F4-T01.d | Carrinho do PDV como rascunho da sessão: sobrevive à troca de aba e ao recarregamento (D-24); fim da F4-T01 | Não |
 
 ## Modelo de entrada
 
@@ -2475,3 +2476,33 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum (só o armazenamento do aparelho, quando a versão chegar aos tablets).
 - **Como reverter:** `git revert` do commit. Um aparelho que já rodou esta versão fica sem a chave antiga: a origem volta a ser a 1ª em A-Z, e o depósito, "todos".
 - **De onde continuar:** F4-T01.d (carrinho persistido por conta, empresa e loja; `PDVView.jsx`, MAPA 415-508).
+
+## R-0077
+
+**2026-12-10 · F4-T01.d · Carrinho persistido por conta, empresa e loja**
+
+- **Decisões e IDs:** F4-T01.d; D-24, D-79; M7 (a parte do carrinho); SHELL-10, PDVVEN-01. Fim da F4-T01 (R-0074 a R-0077).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0077)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/modulos/vendas/ui/carrinho.ts`: `criarCarrinhoDaSessao(armazenamento)`, uma store *vanilla* com o rascunho `{ versao: 1, itens, formaDePagamento, observacao, campo }`, guardado em `pdv:{uid}:{empresa}:{loja}:carrinho` a cada mudança. `alterar(parte, valor ou função)` funciona como o `setState` do React e não regrava o mesmo valor. Na leitura, `ehRascunhoDoCarrinho` confere os itens (`ItemDoCarrinho`, com o preço resolvido) e o campo de desconto; um rascunho inválido ou de outra versão é descartado.
+  2. `src/modulos/vendas/ui/useCarrinho.ts`: `useParteDoCarrinho(carrinho, parte)` devolve `[valor, alterar]`.
+  3. A sessão cria o carrinho (`ComposicaoDaSessao.carrinho`), e o `App.jsx` o passa ao PDV. No `PDVView.jsx`, os 4 `useState` (itens, forma de pagamento, observação e campo de desconto) viraram `useParteDoCarrinho`. O efeito que reprecifica com a regra ativa passou a rodar também uma vez quando os produtos chegam (`produtosCarregados`): um carrinho restaurado depois de recarregar não fica com preços antigos.
+  4. Arrumação para o `check:tamanho` (o PDV foi a 1.752 linhas, acima das 1.747 da linha de base): comentários encurtados e 3 parâmetros sem uso removidos do `PDVView` (`collections`, `events`, `onGoToEvents`, que o lint já acusava). Resultado: 1.746 linhas; `no-unused-vars` do arquivo foi de 3 para 0 e `set-state-in-effect` de 1 para 0 (o setter da store não é o `setState` do React). Linhas de base atualizadas com `-- --atualizar`.
+- **Mudança visível (D-24, parte do M7):** o carrinho (itens, forma de pagamento, observação e campo de desconto) sobrevive à troca de aba e ao recarregamento. "Limpar" e a venda finalizada o esvaziam como antes. Outra conta ou outra loja no aparelho tem o próprio rascunho. Filtros e formulários das outras telas continuam se perdendo ao trocar de aba até a F4-T02. Checklist (SHELL-10) e matriz (SHELL-10, PDVVEN-01) atualizados.
+- **Execuções:**
+  - `npx vitest run src/modulos/vendas/ui`: 4 passando (guarda e volta numa sessão nova; outra conta tem o próprio rascunho; o mesmo valor não regrava; rascunho inválido descartado; validação dos itens e do campo). A 1ª versão do teste não compilou: `origemPreco: 'produto'` não é um `OrigemPreco`; corrigido para `'TABELA'`.
+  - E2E novo em `pdv.spec.ts`: o carrinho sobrevive à troca de aba e ao recarregamento; "Limpar" e recarregar mostra o carrinho vazio.
+  - `npm run test:e2e -- tests/e2e/pdv.spec.ts`: na 1ª rodada, 11 passando e 1 falha intermitente no caso "pix com desconto da forma de pagamento" (`Expected: 1`, `Received: 0`). Sozinho, ele passou; o arquivo inteiro passou de novo (12) e, depois do corte de linhas, mais uma vez (12). Cada teste usa um navegador novo, sem rascunho guardado, e a falha não se repetiu. Parece a instabilidade já conhecida das esperas com o emulador lento (R-0035, R-0037, R-0038).
+  - `npm run test:e2e` completo: 43 passando (2,7 min).
+  - `lint:base`: só baixou. `check:dependencias` 0 violações (247 módulos).
+  - **D-79:** o `check:bundle` mediu 331,18 kB (limite 331 kB, +0,40 kB do carrinho e da validação). Limite a **332 kB**.
+  - `npm run verify` no pre-commit.
+- **Arquivos:**
+  - novos: `src/modulos/vendas/ui/{carrinho,useCarrinho,carrinho.test}.ts`;
+  - alterados: `src/modulos/vendas/publico/ui/index.ts`, `src/app/composicao.ts`, `src/App.jsx`, `src/components/PDV/PDVView.jsx`, `tests/e2e/pdv.spec.ts`, `.size-limit.json` e `scripts/qualidade/{excecoes-tamanho,linha-de-base-lint}.json`;
+  - documentação: `01-diagnostico.md` (SHELL-10), `02-plano.md` (T01.d, F4-T01 concluída e andamento), `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/modulos/vendas/ui`; `npm run test:e2e -- tests/e2e/pdv.spec.ts`.
+- **Impacto em dados de produção:** nenhum (só o armazenamento do aparelho).
+- **Como reverter:** `git revert` do commit. O rascunho guardado nos aparelhos fica sem uso.
+- **De onde continuar:** **F4-T02** (router com rotas lazy; ficha no plano). Ela fecha o resto do M7 (filtros e formulários) com o `<Activity>` e põe a seção na URL (SHELL-10). A divisão sugerida é T02.a (router, `main.tsx`, rotas e voltar) e T02.b (seções mantidas e sub-rotas de Produtos e Preços).

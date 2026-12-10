@@ -63,7 +63,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-07 | Aplicado em <html data-theme> por um script anti-flash no index.html e também pelo App. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-08 | Toggle Sol/Lua no Navbar e no Login, com tooltip "Mudar para Modo Claro/Escuro". | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-09 | Logo invertido no tema escuro (.crodiloja-logo). | UAT-01 (passo a aprovar) |
-| SHELL-10 | Abas pdv (padrão, não persistida), vendas, produtos e regras. Trocar de aba zera o… | E2E: `shell.spec.ts` › abas e versão na barra |
+| SHELL-10 | Abas pdv (padrão, não persistida), vendas, produtos e regras. Trocar de aba zera o… | E2E: `shell.spec.ts` › abas e versão na barra; `pdv.spec.ts` › o carrinho sobrevive à troca de aba e ao recarregamento (F4-T01.d) |
 | SHELL-11 | Layout com 100dvh, em coluna e overflow: hidden. | UAT-01 (passo a aprovar) |
 | SHELL-12 | O header só se esconde automaticamente com celular deitado (innerW>innerH &&… | UAT-01 (passo a aprovar) |
 | SHELL-13 | O EventosModal fica sempre montado. Toast e Confirm só existem no ramo autenticado. | UAT-12 (passo a aprovar) |
@@ -109,7 +109,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | PDVCAT-14 | Botão "−" aparece quando a quantidade é maior que 0 (com stopPropagation). O "+" é só… | UAT-03 (passo a aprovar) |
 | PDVCAT-15 | Mostra o preço efetivo da regra. O preço de tabela aparece riscado sempre que for… | UAT-03 (passo a aprovar) |
 | PDVCAT-16 | Fecha com clique fora, X ou ESC. Mostra o nome e a imagem com no máximo 65vh. | UAT-03 (passo a aprovar) |
-| PDVVEN-01 | addToCart: se o item já existe, soma 1 e recalcula o preço da linha. Se não existe,… | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |
+| PDVVEN-01 | addToCart: se o item já existe, soma 1 e recalcula o preço da linha. Se não existe,… | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação; `pdv.spec.ts` › o carrinho sobrevive …; unidade: `src/modulos/vendas/ui/carrinho.test.ts` |
 | PDVVEN-02 | Não verifica estoque nem mostra estoque no PDV. [DECIDIR] | UAT-03 (passo a aprovar) |
 | PDVVEN-03 | updateQuantity ±1. Com quantidade ≤ 0, remove a linha. Não recalcula o preço. | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |
 | PDVVEN-04 | Troca da regra ou da origem recalcula o preço do carrinho todo. | E2E: `pdv.spec.ts` › trocar a origem recalcula o preço do carrinho pela regra |
