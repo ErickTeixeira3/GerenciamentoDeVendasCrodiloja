@@ -7,10 +7,12 @@ import LoginScreen from '../components/Auth/LoginScreen';
 import { toast } from '../components/Common/ToastContainer';
 import { autenticacao } from './composicao.firebase';
 import { useTema } from './providers/tema';
+import { VersionGate } from './gates/VersionGate';
 import { AppShell } from './layout/AppShell';
 import { destinoDaRota, lerRota } from './rotas';
 import { useSessaoDaConta } from './useSessaoDaConta';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
+import { VERSAO_GRAVADA } from '@plataforma/config/versao';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
 
 export default function App() {
@@ -105,7 +107,9 @@ export default function App() {
 
   return (
     <ProvedorDaSessao store={sessao.sessao}>
-      <AppShell sessao={sessao} onde={onde} user={user} theme={theme} toggleTheme={toggleTheme} />
+      <VersionGate sistema={sessao.sistema} versaoDoApp={VERSAO_GRAVADA}>
+        <AppShell sessao={sessao} onde={onde} user={user} theme={theme} toggleTheme={toggleTheme} />
+      </VersionGate>
     </ProvedorDaSessao>
   );
 }

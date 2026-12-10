@@ -110,6 +110,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0084](#r-0084) | 2026-12-10 | F4-T03.c | ErrorBoundary por seção: um erro numa tela fica nela, com "Tentar de novo" (SHELL-28) | Não |
 | [R-0085](#r-0085) | 2026-12-10 | F4-T03.e | `ConexaoProvider` e `useConexao`: o estado de conexão do aparelho, como ponto de encaixe | Não |
 | [R-0086](#r-0086) | 2026-12-10 | F4-T03.d1 | `Sistema` declarada pela plataforma, regra de leitura de `Sistema/app` e o repositório na sessão | Não |
+| [R-0087](#r-0087) | 2026-12-10 | F4-T03.d2 | VersionGate: com rede e versão menor que a mínima, "Atualização necessária" (SHELL-29); fim da F4-T03 | Não |
 
 ## Modelo de entrada
 
@@ -2737,3 +2738,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:rules`; `npm run test:integracao`.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T03.d2** (comparação de versões e `app/gates/VersionGate.tsx`; ficha no plano).
+
+## R-0087
+
+**2026-12-10 · F4-T03.d2 · VersionGate**
+
+- **Decisões e IDs:** F4-T03.d (2ª parte); D-44, A6; item novo **SHELL-29**. Fim da F4-T03 (R-0082 a R-0087).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0087)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/aplicacao/sistema.ts`: `compararVersoes(a, b)` (compara `maior.menor.correção`, ignora o `+commit` do build e um sufixo `-…`; `null` se uma das duas não se lê) e `decidirVersao(versaoDoApp, configuracao, online)`: `atualizar` só com rede e com a versão do app menor que a mínima; sem rede, sem o documento, sem mínimo ou com uma versão ilegível (como `desconhecida`, num build sem versão), `liberado`.
+  2. `src/app/gates/VersionGate.tsx`: ouve `Sistema/app` pelo `RepositorioDoSistema` da sessão e lê a conexão (`useConexao`, R-0085). Bloqueado, mostra "Atualização necessária", as duas versões e o botão "Atualizar agora", que recarrega a página (o Hosting serve o `index.html` sem cache, R-0038). Um erro na leitura volta a liberar e avisa no console.
+  3. `src/app/App.tsx`: o gate fica em volta do `AppShell`, com a sessão aberta e a versão gravada do build (`VERSAO_GRAVADA`). Na F4-T06, com a escolha de loja, ele sobe para antes dela (D-44); anotado na ficha.
+- **Mudança visível (SHELL-29, novo no checklist e na matriz: 207 itens):** com rede e a versão do app menor que `Sistema/app.versaoMinimaApp`, a loja não abre e aparece "Atualização necessária". O documento ainda não existe em nenhum ambiente, então hoje nada muda; criá-lo na produção é escrita e vai com a release, pelo protocolo do §6.
+- **Execuções:**
+  - `npx vitest run src/app/gates src/plataforma/aplicacao/sistema.test.ts`: 6 passando (2 da comparação e da decisão; 3 do gate: versão menor bloqueia e "Atualizar agora" recarrega; igual, ausente e sem rede liberam; erro na leitura libera e avisa; e o da ErrorBoundary).
+  - `npm run test:e2e` completo: 47 passando.
+  - `typecheck` ok; `lint:base` 86. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/app/gates/{VersionGate,VersionGate.test}.tsx` e `src/plataforma/aplicacao/sistema.test.ts`; alterados `src/plataforma/aplicacao/sistema.ts` e `src/app/App.tsx`; documentação: `01-diagnostico.md` (SHELL-29), `02-plano.md` (d2, F4-T03 concluída e andamento), `04-matriz-verificacao.md` (SHELL-29, contagem) e este registro.
+- **Impacto em dados de produção:** nenhum.
+- **Como verificar:** `npx vitest run src/app/gates src/plataforma/aplicacao`.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** a F4-T03 está concluída. Próximas: **T05, T06, T07 e T08** (podem andar em paralelo; fichas no plano) e a **T04** por último. A release (R2 + R3) inclui criar `Sistema/app` na produção (§6), quando for necessária ou pedida (D-80).

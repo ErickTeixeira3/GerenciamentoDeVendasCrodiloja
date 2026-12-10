@@ -6,7 +6,7 @@ Montada na F0-T12 a partir das marcas `@ID` nos títulos dos testes de `tests/e2
 
 ## Resumo
 
-- Itens: 206 (os 203 do inventário original, o SHELL-27, o DADOS-09 e o SHELL-28).
+- Itens: 207 (os 203 do inventário original, o SHELL-27, o DADOS-09, o SHELL-28 e o SHELL-29).
 - Com teste E2E: 91. Só com passo de UAT: 114. Pendentes: 0.
 - Os testes rodam com `npm run test:e2e`: o build de produção (modo `emulator`) servido pelo `vite preview`, num emulador próprio, com os dados sintéticos de `tests/e2e/suporte/dados.ts`, recarregados antes de cada teste.
 - Caracterização (D-18): os testes descrevem o comportamento de hoje, inclusive os bugs. Nenhum caso existente é alterado ou apagado sem uma decisão ou um bug que o justifique (AGENTS.md §2, regra 6, e §9).
@@ -84,6 +84,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-26 | Não existe recuperação de senha nem cadastro. | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login |
 | SHELL-27 | A versão do app (v<versão>+<SHA>, com .mod em build não commitado) aparece no rodapé… | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login<br>`shell.spec.ts` › abas e versão na barra |
 | SHELL-28 | Um erro de render numa seção fica nela: aviso com "Tentar de novo"; barra e outras seções seguem… | unidade: `src/app/gates/ErrorBoundary.test.tsx` (F4-T03.c) |
+| SHELL-29 | Com rede e versão do app menor que Sistema/app.versaoMinimaApp: "Atualização necessária" e "Atualizar agora"… | unidade: `src/app/gates/VersionGate.test.tsx` e `src/plataforma/aplicacao/sistema.test.ts` (F4-T03.d) |
 | COMUM-01 | await confirmDialog({title, message, confirmText, cancelText, danger}) devolve um… | E2E: `shell.spec.ts` › logout pede confirmação; unidade: `ConfirmModal.test.tsx` (F4-T03.a) |
 | COMUM-02 | Valores padrão: "Confirmação", "Tem certeza que deseja prosseguir?", "Confirmar",… | E2E: `shell.spec.ts` › logout pede confirmação |
 | COMUM-03 | ESC, clique no fundo e X cancelam. Confirmar tem autoFocus, então Enter confirma. | UAT-02 (passo a aprovar) |
