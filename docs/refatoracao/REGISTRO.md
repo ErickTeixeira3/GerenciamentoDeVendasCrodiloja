@@ -108,6 +108,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0082](#r-0082) | 2026-12-10 | F4-T03.a | Confirm em fila: dois pedidos seguidos aparecem um de cada vez, cada um com a própria resposta (corrige M20) | Não |
 | [R-0083](#r-0083) | 2026-12-10 | F4-T03.b | Tema no `TemaProvider` e toasts numa store sem React, atrás da mesma fachada `toast` | Não |
 | [R-0084](#r-0084) | 2026-12-10 | F4-T03.c | ErrorBoundary por seção: um erro numa tela fica nela, com "Tentar de novo" (SHELL-28) | Não |
+| [R-0085](#r-0085) | 2026-12-10 | F4-T03.e | `ConexaoProvider` e `useConexao`: o estado de conexão do aparelho, como ponto de encaixe | Não |
 
 ## Modelo de entrada
 
@@ -2684,3 +2685,27 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T03.d** (VersionGate: `global/Sistema` declarada pela plataforma, regras com teste, repositório de leitura de `Sistema/app` em `plataforma/infra` e o gate; ficha no plano). Criar o documento `Sistema/app` na produção é escrita (§6) e vai com a release. Depois T03.e, T05 a T08 (em paralelo) e a T04 por último.
+
+## R-0085
+
+**2026-12-10 · F4-T03.e · Estado de conexão**
+
+- **Decisões e IDs:** F4-T03.e (plano F4-T03: "Estado de conexão"); D-79 (limite do bundle). Feita antes da T03.d, por ser pequena.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0085)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/app/providers/conexao.ts`: `ValorDaConexao { online }`, `ContextoDaConexao` e `useConexao()` (erro claro fora do provider).
+  2. `src/app/providers/ConexaoProvider.tsx`: `online` por `useSyncExternalStore`, seguindo o `navigator.onLine` e os eventos `online` e `offline` da janela. Fica no `router.tsx`, por fora do `TemaProvider`.
+  3. Só o ponto de encaixe: nada lê a conexão ainda. O VersionGate (T03.d) a usa para não bloquear sem rede, e o aviso de "sem conexão" vem com as telas da F5.
+- **Mudança visível:** nenhuma.
+- **Execuções:**
+  - `npx vitest run src/app/providers`: 5 passando (os 3 do tema e 2 novos: segue o `navigator.onLine` e os eventos; erro fora do provider).
+  - `npm run test:e2e` completo: 47 passando.
+  - `typecheck` ok; `lint:base` 86.
+  - **D-79:** o `check:bundle` mediu 345,04 kB (limite 345 kB; +0,74 kB desde o R-0078, somando a fila de confirmações, os avisos, o tema, a ErrorBoundary e a conexão). Limite a **346 kB**.
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/app/providers/{conexao.ts,ConexaoProvider.tsx,conexao.test.tsx}`; alterados `src/app/router.tsx` e `.size-limit.json`; documentação: `02-plano.md` (T03.e e andamento) e este registro.
+- **Como verificar:** `npx vitest run src/app/providers`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T03.d** (VersionGate), a última da T03: a plataforma declara `global/Sistema`, as regras liberam a leitura de `Sistema/app` (com teste de regras), o repositório de leitura fica em `plataforma/infra` e o gate compara a versão do app com a mínima (versão menor, igual, documento ausente e sem rede, que não bloqueia: A6). Criar o documento na produção é escrita (§6) e vai com a release. Depois T05 a T08 (em paralelo) e a T04 por último.
