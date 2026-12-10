@@ -13,7 +13,7 @@ import { autenticacao } from './app/composicao.firebase';
 import { useSessaoDaConta } from './app/useSessaoDaConta';
 import { ProvedorDaSessao } from './plataforma/ui/sessao/ProvedorDaSessao';
 import { useValores } from './plataforma/ui/dados/useValores';
-import { abaDaSecao, caminhoDaSecao, destinoDaRota, lerRota, SECAO_INICIAL, secaoDaAba } from './app/rotas';
+import { abaDaSecao, abaInternaDaSub, caminhoDaSecao, destinoDaRota, lerRota, SECAO_INICIAL, secaoDaAba, subDaAbaInterna } from './app/rotas';
 
 // Antes da sessão abrir, as listas vazias de antes (F4-T01.c).
 const SEM_DADOS = Object.freeze({
@@ -36,6 +36,10 @@ export default function App() {
   const [visitadas, setVisitadas] = useState(() => [activeTab]);
   if (!visitadas.includes(activeTab)) setVisitadas([...visitadas, activeTab]);
   const modo = (aba) => (aba === activeTab ? 'visible' : 'hidden');
+  // Sub-rotas (F4-T02.c): a última aba interna de cada seção, para voltar a ela ao trocar de seção.
+  const [subs, setSubs] = useState({});
+  const subDaUrl = rota.tipo === 'loja' && rota.secao ? rota.sub : null;
+  if (subDaUrl && subs[rota.secao] !== subDaUrl) setSubs({ ...subs, [rota.secao]: subDaUrl });
   
   // Dados do Firestore: as stores da sessão, um listener por coleção (F4-T01.c)
   const {
@@ -156,10 +160,14 @@ export default function App() {
   }
 
   const handleTabChange = (tab) => {
-    if (tab !== activeTab) navegar(caminhoDaSecao(onde, secaoDaAba(tab)));
+    if (tab !== activeTab) navegar(caminhoDaSecao(onde, secaoDaAba(tab), subs[secaoDaAba(tab)]));
     setIsHeaderHidden(false);
   };
 
+  const abaInterna = (secao) => ({
+    abaInterna: abaInternaDaSub(secao, subs[secao]),
+    trocarAbaInterna: (aba) => navegar(caminhoDaSecao(onde, secao, subDaAbaInterna(secao, aba))),
+  });
   const currentEvent = events.find((e) => e.id === currentEventId) || events[0];
 
   return (
@@ -235,6 +243,7 @@ export default function App() {
             deposits={deposits}
             selectedDepositId={depositoSelecionado}
             setSelectedDepositId={setDepositoSelecionado}
+            {...abaInterna('produtos')}
           />
           </Activity>
         )}
@@ -253,6 +262,7 @@ export default function App() {
             setCurrentEventId={setCurrentEventId}
             onGoToPDV={() => handleTabChange('pdv')}
             onOpenNewEventModal={() => setIsEventModalOpen(true)}
+            {...abaInterna('precos')}
           />
           </Activity>
         )}

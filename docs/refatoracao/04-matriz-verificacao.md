@@ -64,7 +64,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-07 | Aplicado em <html data-theme> por um script anti-flash no index.html e também pelo App. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-08 | Toggle Sol/Lua no Navbar e no Login, com tooltip "Mudar para Modo Claro/Escuro". | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-09 | Logo invertido no tema escuro (.crodiloja-logo). | UAT-01 (passo a aprovar) |
-| SHELL-10 | Abas pdv (padrão, não persistida), vendas, produtos e regras. Trocar de aba zera o… | E2E: `shell.spec.ts` › abas e versão na barra; `pdv.spec.ts` › o carrinho sobrevive à troca de aba e ao recarregamento (F4-T01.d); `shell.spec.ts` › [F4-T02] a seção fica na URL… e [F4-T02] sem login, qualquer caminho leva ao login… (F4-T02.a); [M7 corrigido] trocar de seção não perde o filtro… (F4-T02.b) |
+| SHELL-10 | Abas pdv (padrão, não persistida), vendas, produtos e regras. Trocar de aba zera o… | E2E: `shell.spec.ts` › abas e versão na barra; `pdv.spec.ts` › o carrinho sobrevive à troca de aba e ao recarregamento (F4-T01.d); `shell.spec.ts` › [F4-T02] a seção fica na URL… e [F4-T02] sem login, qualquer caminho leva ao login… (F4-T02.a); [M7 corrigido] trocar de seção não perde o filtro… (F4-T02.b); [F4-T02] abas internas de Produtos e Preços na URL… (F4-T02.c) |
 | SHELL-11 | Layout com 100dvh, em coluna e overflow: hidden. | UAT-01 (passo a aprovar) |
 | SHELL-12 | O header só se esconde automaticamente com celular deitado (innerW>innerH &&… | UAT-01 (passo a aprovar) |
 | SHELL-13 | O EventosModal fica sempre montado. Toast e Confirm só existem no ramo autenticado. | UAT-12 (passo a aprovar) |
@@ -179,7 +179,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | ORIG-05 | Excluir: confirmação "Excluir Origem" e soft delete. Se era a origem atual, seleciona… | UAT-07 (passo a aprovar) |
 | ORIG-06 | Os campos digitados persistem entre fechar e abrir o modal (ele está sempre montado). | UAT-07 (passo a aprovar) |
 | PROD-01 | Título "Catálogo & Categorias". Largura máxima de 1050. | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos |
-| PROD-02 | 4 abas: "Produtos (N)", "Estoque", "Categorias (N)" e "Coleções (N)". As contagens… | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos |
+| PROD-02 | 4 abas: "Produtos (N)", "Estoque", "Categorias (N)" e "Coleções (N)". As contagens… | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos; `shell.spec.ts` › [F4-T02] abas internas de Produtos e Preços na URL… (F4-T02.c) |
 | PROD-03 | Botão "Novo Produto" só na aba Produtos. | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos |
 | PROD-04 | Ordem A-Z pt-BR. Busca por nome com X. | UAT-08 (passo a aprovar) |
 | PROD-05 | Filtros múltiplos de categoria e coleção, com "Sem categoria" e "Sem coleção" (casam… | UAT-08 (passo a aprovar) |
@@ -219,7 +219,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | TAXDEP-06 | Vínculo de origens: | UAT-10 (passo a aprovar) |
 | TAXDEP-07 | Lista com o padrão primeiro. | UAT-10 (passo a aprovar)<br>E2E: `produtos.spec.ts` › depósitos: "Tornar Padrão" troca o padrão de todos de uma vez<br>unidade: `src/modulos/estoque/aplicacao/depositoPadrao.test.ts`<br>integração: `tests/integracao/casosDeUso.test.ts` |
 | REGRA-01 | Título "Regras de Preço". | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem |
-| REGRA-02 | Abas "Preços por Origem (N)", "Promoções e Combos (N)" e "Formas de Pagamento". Abre… | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem |
+| REGRA-02 | Abas "Preços por Origem (N)", "Promoções e Combos (N)" e "Formas de Pagamento". Abre… | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem; `shell.spec.ts` › [F4-T02] abas internas de Produtos e Preços na URL… (F4-T02.c) |
 | REGRA-03 | O botão do cabeçalho muda conforme a aba. "Nova Regra por Origem" fica desabilitado… | UAT-11 (passo a aprovar) |
 | REGRA-04 | KPIs: regras configuradas (N ativas), origens vinculadas (configuradas/total),… | UAT-11 (passo a aprovar) |
 | REGRA-05 | Ordem: ativas primeiro, depois por nome da origem. Estado vazio com o botão "Criar… | UAT-11 (passo a aprovar) |

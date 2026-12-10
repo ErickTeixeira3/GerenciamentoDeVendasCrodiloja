@@ -103,6 +103,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0077](#r-0077) | 2026-12-10 | F4-T01.d | Carrinho do PDV como rascunho da sessão: sobrevive à troca de aba e ao recarregamento (D-24); fim da F4-T01 | Não |
 | [R-0078](#r-0078) | 2026-12-10 | F4-T02.a | Rotas: a loja e a seção na URL, recarregar mantém a aba e o voltar do navegador troca de tela (D-24) | Não |
 | [R-0079](#r-0079) | 2026-12-10 | F4-T02.b | Seções mantidas com o `<Activity>`: trocar de aba não perde filtros e formulários (corrige M7) | Não |
+| [R-0080](#r-0080) | 2026-12-10 | F4-T02.c | Sub-rotas das abas internas de Produtos e Preços: recarregar mantém a aba interna e o voltar troca de aba | Não |
 
 ## Modelo de entrada
 
@@ -2561,3 +2562,26 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit (as seções voltam a desmontar ao trocar de aba).
 - **De onde continuar:** **F4-T02.c** (ficha no plano): sub-rotas das abas internas de Produtos (`ProdutosManager.jsx` 801-940) e de Preços (`RegrasPrecoView.jsx` 306-486) e o shell em `app/main.tsx`, `app/App.tsx` e `app/layout/AppShell.tsx`. Depois, T03, T05, T06, T07 e T08 em paralelo, e a T04 por último.
+
+## R-0080
+
+**2026-12-10 · F4-T02.c · Sub-rotas das abas de Produtos e Preços**
+
+- **Decisões e IDs:** F4-T02.c; D-24; M7; SHELL-10, PROD-02, REGRA-02. A mudança do shell para `app/` passou para uma 4ª subtarefa, a T02.d (plano e MAPA atualizados).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0080)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/app/rotas.ts`: `SUBSECOES` (trecho da URL → valor da aba da tela antiga: `produtos/{lista,estoque,categorias,colecoes}` e `precos/{origens,promocoes,pagamentos}`; a 1ª é a padrão), `caminhoDaSecao(onde, secao, sub?)` (ignora uma sub-rota inválida para a seção), `abaInternaDaSub` e `subDaAbaInterna`. `lerRota` devolve também `sub` (só se válida para a seção; `Object.hasOwn`, para `toString` e afins não passarem).
+  2. `src/App.jsx`: `subs`, a última aba interna de cada seção (estado derivado durante o render, como as `visitadas` da T02.b). Trocar de seção navega para a última aba interna dela. Produtos e Regras de Preço recebem `abaInterna` e `trocarAbaInterna` (que navega).
+  3. `ProdutosManager.jsx` e `RegrasPrecoView.jsx`: o `useState` da aba interna saiu; `activeSection` e `setActiveSection` (e `activeTab` e `setActiveTab`) vêm das props com os mesmos nomes, e o resto da tela não mudou. `ProdutosManager.jsx` foi de 3.699 para 3.698 linhas (linha de base atualizada com `-- --atualizar`).
+- **Mudança visível (D-24; SHELL-10, PROD-02, REGRA-02):** a aba interna de Produtos e de Regras de Preço fica na URL; recarregar a mantém, o voltar do navegador volta à aba interna anterior, e trocar de seção volta à última aba interna aberta. Sem a sub-rota, as telas abrem como antes (Produtos e Origens). Diagnóstico, matriz e MAPA (`ProdutosManager.jsx` 801-940, `RegrasPrecoView.jsx` 306-486) atualizados.
+- **Execuções:**
+  - `npx vitest run src/app/rotas.test.ts`: 4 passando (o novo cobre as sub-rotas, as inválidas e a conversão nos dois sentidos).
+  - E2E novo em `shell.spec.ts`: "[F4-T02] abas internas de Produtos e Preços na URL: recarregar mantém, trocar de seção volta à última". `npm run test:e2e -- -g PROD-01`: 2 passando (o novo, antes da troca da marca para `@PROD-02 @REGRA-02`, e o antigo).
+  - `npm run test:e2e` completo: 47 passando (3,4 min).
+  - `lint:base` 86; `typecheck` ok; `check:tamanho` ok depois do `--atualizar`. `npm run verify` no pre-commit.
+- **Arquivos:** `src/app/{rotas,rotas.test}.ts`, `src/App.jsx`, `src/components/Produtos/ProdutosManager.jsx`, `src/components/RegrasPreco/RegrasPrecoView.jsx`, `tests/e2e/shell.spec.ts` e `scripts/qualidade/excecoes-tamanho.json`; documentação: `01-diagnostico.md` (SHELL-10, PROD-02, REGRA-02), `02-plano.md` (T02.c concluída, T02.d e andamento), `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/app/rotas.test.ts`; `npm run test:e2e -- -g REGRA-02`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit (as abas internas voltam a ser estado da tela).
+- **De onde continuar:** **F4-T02.d** (ficha no plano): `src/app/main.tsx`, `src/app/App.tsx` e `src/app/layout/AppShell.tsx`, em TypeScript, saindo `src/main.jsx` e `src/App.jsx`, sem mudar o comportamento. Ela fecha a F4-T02. Depois, T03, T05, T06, T07 e T08 em paralelo, e a T04 por último.

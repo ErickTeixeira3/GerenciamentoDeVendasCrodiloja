@@ -548,7 +548,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **SHELL-09** Logo invertido no tema escuro (`.crodiloja-logo`).
 
 **Abas e layout**
-- [ ] **SHELL-10** Abas `pdv` (padrão, não persistida), `vendas`, `produtos` e `regras`. Trocar de aba zera o header oculto. **Mudou na F4-T01.d (R-0077, D-24; parte do M7):** o carrinho do PDV (itens, forma de pagamento, observação e campo de desconto) sobrevive à troca de aba e ao recarregamento, guardado em `pdv:{uid}:{empresa}:{loja}:carrinho`; "Limpar" e a venda finalizada o esvaziam. Filtros e formulários das outras telas continuam se perdendo até a F4-T02. **Mudou na F4-T02.a (R-0078, D-24; parte do M7):** a aba aberta fica na URL (`/e/{empresa}/l/{loja}/{pdv|vendas|produtos|precos}`; a aba `regras` é a seção `precos`): recarregar mantém a aba, e o voltar do navegador (e do Android) volta à aba anterior. Sem login, qualquer caminho leva a `/login`; logado, caminho desconhecido ou de outra loja leva ao PDV. **Mudou na F4-T02.b (R-0079; corrige o M7):** cada tela monta na 1ª visita e, ao trocar de aba, só se esconde (`<Activity>` do React 19.2): filtros, buscas e formulários abertos voltam como estavam. Recarregar a página ainda os perde (só a aba e o carrinho voltam).
+- [ ] **SHELL-10** Abas `pdv` (padrão, não persistida), `vendas`, `produtos` e `regras`. Trocar de aba zera o header oculto. **Mudou na F4-T01.d (R-0077, D-24; parte do M7):** o carrinho do PDV (itens, forma de pagamento, observação e campo de desconto) sobrevive à troca de aba e ao recarregamento, guardado em `pdv:{uid}:{empresa}:{loja}:carrinho`; "Limpar" e a venda finalizada o esvaziam. Filtros e formulários das outras telas continuam se perdendo até a F4-T02. **Mudou na F4-T02.a (R-0078, D-24; parte do M7):** a aba aberta fica na URL (`/e/{empresa}/l/{loja}/{pdv|vendas|produtos|precos}`; a aba `regras` é a seção `precos`): recarregar mantém a aba, e o voltar do navegador (e do Android) volta à aba anterior. Sem login, qualquer caminho leva a `/login`; logado, caminho desconhecido ou de outra loja leva ao PDV. **Mudou na F4-T02.b (R-0079; corrige o M7):** cada tela monta na 1ª visita e, ao trocar de aba, só se esconde (`<Activity>` do React 19.2): filtros, buscas e formulários abertos voltam como estavam. Recarregar a página ainda os perde (só a aba e o carrinho voltam). **Mudou na F4-T02.c (R-0080):** as abas internas de Produtos (`produtos/{lista,estoque,categorias,colecoes}`) e de Regras de Preço (`precos/{origens,promocoes,pagamentos}`) também ficam na URL: recarregar mantém a aba interna, o voltar do navegador volta à aba interna anterior e, ao trocar de seção, volta-se à última aba interna aberta.
 - [ ] **SHELL-11** Layout com `100dvh`, em coluna e `overflow: hidden`.
 - [ ] **SHELL-12** O header só se esconde automaticamente com celular deitado (`innerW>innerH && innerH≤550 && innerW≤1050`). Fora disso, qualquer resize força o header visível.
 - [ ] **SHELL-13** O EventosModal fica sempre montado. Toast e Confirm só existem no ramo autenticado.
@@ -809,7 +809,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
 **Tela**
 - [ ] **PROD-01** Título "Catálogo & Categorias". Largura máxima de 1050.
-- [ ] **PROD-02** 4 abas: "Produtos (N)", "Estoque", "Categorias (N)" e "Coleções (N)". As contagens incluem inativos.
+- [ ] **PROD-02** 4 abas: "Produtos (N)", "Estoque", "Categorias (N)" e "Coleções (N)". As contagens incluem inativos. **Mudou na F4-T02.c (R-0080):** a aba fica na URL (`produtos/lista`, `produtos/estoque`, `produtos/categorias` e `produtos/colecoes`); veja SHELL-10.
 - [ ] **PROD-03** Botão "Novo Produto" só na aba Produtos.
 
 **Lista**
@@ -905,7 +905,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
 **Tela**
 - [ ] **REGRA-01** Título "Regras de Preço".
-- [ ] **REGRA-02** Abas "Preços por Origem (N)", "Promoções e Combos (N)" e "Formas de Pagamento". Abre em Origens.
+- [ ] **REGRA-02** Abas "Preços por Origem (N)", "Promoções e Combos (N)" e "Formas de Pagamento". Abre em Origens. **Mudou na F4-T02.c (R-0080):** a aba fica na URL (`precos/origens`, `precos/promocoes` e `precos/pagamentos`; sem a sub-rota, abre em Origens); veja SHELL-10.
 - [ ] **REGRA-03** O botão do cabeçalho muda conforme a aba. "Nova Regra por Origem" fica desabilitado quando todas as origens já têm regra.
 
 **Aba Origens**

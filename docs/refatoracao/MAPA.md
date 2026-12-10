@@ -124,7 +124,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 1-10 | `createRoot` + `StrictMode` + `index.css` | `src/app/main.tsx` | F4-T02 | em andamento. R-0015: no modo emulador, só renderiza depois de confirmar que o emulador responde (F0-T04). R-0078: renderiza `Rotas` (`src/app/router.tsx`, `BrowserRouter`) no lugar do `App`; a mudança para `app/main.tsx` fica com a F4-T02.b |
+| 1-10 | `createRoot` + `StrictMode` + `index.css` | `src/app/main.tsx` | F4-T02 | em andamento. R-0015: no modo emulador, só renderiza depois de confirmar que o emulador responde (F0-T04). R-0078: renderiza `Rotas` (`src/app/router.tsx`, `BrowserRouter`) no lugar do `App`; a mudança para `app/main.tsx` fica com a F4-T02.d |
 
 ### `src/App.jsx` (281 linhas)
 
@@ -136,7 +136,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 92-123 | 9 listeners sem filtro; **A5** em 97-102 (closure de `currentEventId`) | `state/sync` (inicialização única) + `state/sessao` (origem validada) | F1-T03, F1-T08, F4-T01 | em andamento (R-0033: `avisarFalha` liga cada listener a um aviso fixo, um por código de erro na sessão, M8; R-0034: o listener de origens usa `setCurrentEventId((atual) => atual || list[0].id)`, sem a closure obsoleta, A5. Validar a origem salva, M15, fica para a F4-T01. R-0075: os 9 listeners viraram stores da sessão (uma por coleção, no `ui/` do módulo dono, `src/modulos/*/ui/stores.ts`), ligadas por `sessao.ligarColecoes` no `App.jsx`; o aviso fixo do M8 continua no shell; a regra do A5 assina a store das origens até a F4-T01.b). R-0076: a origem atual saiu do `App.jsx` para `src/modulos/origens/ui/origemAtual.ts` (seleção validada da sessão, `src/plataforma/ui/dados/selecao.ts`), que cobre o A5 e o M15 |
 | 124-172 | Detecção de celular deitado e header oculto | `shared/hooks/useMediaQuery.ts` + CSS do layout | F4-T05, F5-T03 | planejado |
 | 173-179 | `handleTabChange` | `app/router.tsx` (rotas) | F4-T02 | em andamento (R-0078: a aba ativa vem da URL, `lerRota` em `src/app/rotas.ts`; trocar de aba navega para `/e/{empresa}/l/{loja}/{secao}`, e o shell redireciona por `destinoDaRota`) |
-| 180-281 | Render com abas `&&`, que desmontam a view (**M7**) | `app/router.tsx` + `app/layout/AppShell.tsx` | F4-T02 | em andamento (R-0078: a seção vem da URL; as telas ainda desmontam ao trocar até a F4-T02.b, com o `<Activity>`). R-0079: cada seção monta na 1ª visita e depois fica num `<Activity>` escondido (M7); a mudança para `app/` fica com a F4-T02.c |
+| 180-281 | Render com abas `&&`, que desmontam a view (**M7**) | `app/router.tsx` + `app/layout/AppShell.tsx` | F4-T02 | em andamento (R-0078: a seção vem da URL; as telas ainda desmontam ao trocar até a F4-T02.b, com o `<Activity>`). R-0079: cada seção monta na 1ª visita e depois fica num `<Activity>` escondido (M7); a mudança para `app/` fica com a F4-T02.d |
 
 ### `src/components/Navbar.jsx` (295 linhas)
 
@@ -251,7 +251,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 537-627 | Reposição em lote (abrir, quantidades, ±, confirmar) | `features/catalogo/estoque/ReposicaoLoteModal.tsx` + `reporEstoque` | F5-T05 | planejado |
 | 628-724 | Categorias e coleções (handlers espelhados) | `features/catalogo/taxonomia/` (componente genérico) | F5-T05 | planejado |
 | 725-800 | 3 pipelines de filtro e agrupamento (estoque e reposição) | `src/modulos/catalogo/dominio/catalogoV1.ts` (`filtrarEstoqueV1`, `filtrarProdutosV1`) + `useFiltrosProdutos` (pipeline único) | F2-T08, F2-T10, F5-T05 | em andamento (R-0046: os filtros de hoje no domínio; hoje nas linhas 724-797); R-0056: a tela usa o domínio (F2-T10e) |
-| 801-940 | Início do render: contêiner, título, as 4 abas com contagens e os botões "Novo Produto" e "Reposição de Estoque" (PROD-01 a PROD-03) | `features/catalogo/CatalogoLayout.tsx` (título e abas), com uma rota por aba | F4-T02, F5-T05 | planejado |
+| 801-940 | Início do render: contêiner, título, as 4 abas com contagens e os botões "Novo Produto" e "Reposição de Estoque" (PROD-01 a PROD-03) | `features/catalogo/CatalogoLayout.tsx` (título e abas), com uma rota por aba | F4-T02, F5-T05 | em andamento (R-0080: a aba interna vem da URL pelas props `abaInterna` e `trocarAbaInterna`, sub-rotas em `src/app/rotas.ts`; o layout novo é da F5-T05) |
 | 941-1521 | Seção: lista de produtos | `features/catalogo/produtos/ProdutosPage.tsx` + `ProdutoCard.tsx` | F5-T05 | planejado |
 | 1522-2438 | Seção: estoque (**M9** em 2322-2323) | `features/catalogo/estoque/EstoquePage.tsx` + `EstoqueKpis`, `EstoqueFiltros`, `EstoqueLinha` | F1-T05, F5-T05 | em andamento (R-0037: "Limpar filtros" do estado vazio chama `setStockCategoryFilters([])` e `setStockCollectionFilters([])`, M9) |
 | 2439-2655 | Seção: categorias | `features/catalogo/taxonomia/TaxonomiaPage.tsx` (tipo `categoria`) | F5-T05 | planejado |
@@ -286,7 +286,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 170-211 | Handlers das promoções | `features/precos/promocoes/PromocoesTab.tsx` | F5-T06 | planejado |
 | 212-298 | `handleSeedDefaultPromotions` (heurísticas de categoria) | `scripts/seed/` (só por script, fora da produção; o botão sai do app, D-32) | F1-T02 | descartado (R-0031: a função e os 2 botões saíram do app; a semente anonimizada já traz as promoções reais, então as heurísticas não foram levadas para script) |
 | 299-305 | Auto-seed em `useEffect` (**A7**) | **Descartado** | F1-T02 | removido (R-0031) |
-| 306-486 | Cabeçalho e abas | `features/precos/PrecosPage.tsx` (sub-rotas) | F4-T02, F5-T06 | planejado |
+| 306-486 | Cabeçalho e abas | `features/precos/PrecosPage.tsx` (sub-rotas) | F4-T02, F5-T06 | em andamento (R-0080: a aba interna vem da URL pelas props `abaInterna` e `trocarAbaInterna`, sub-rotas em `src/app/rotas.ts`; a página nova é da F5-T06) |
 | 487-923 | Aba de origens: KPIs e cards | `RegrasOrigemTab.tsx` + `RegraCard.tsx` | F5-T06 | planejado |
 | 924-1266 | Aba de promoções: KPIs e cards (texto em 1212-1225 desalinhado do motor) | `PromocoesTab.tsx` + `PromocaoCard.tsx`; texto via `src/modulos/promocoes/dominio/descricao.ts` (`descreverPromocao`) | F2-T04, F2-T10, F5-T06 | em andamento (R-0042: o texto vem da estratégia; hoje nas linhas 1075-1088; a tela troca na F2-T10); R-0055: alvo, condição e desconto do card por `descreverPromocao` (F2-T10d) |
 | 1267-1301 | Aba de pagamentos e montagem dos modais | `features/precos/pagamentos/PagamentosTab.tsx` | F5-T06 | planejado |

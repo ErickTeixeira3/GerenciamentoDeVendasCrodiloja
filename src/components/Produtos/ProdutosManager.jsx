@@ -87,10 +87,9 @@ export default function ProdutosManager({
   deposits = [],
   // F4-T01.b (M15): o depósito escolhido vem da sessão, guardado por conta, empresa e loja e validado contra os depósitos
   selectedDepositId = 'all',
-  setSelectedDepositId = () => {}
+  setSelectedDepositId = () => {},
+  abaInterna: activeSection, trocarAbaInterna: setActiveSection // F4-T02.c: a aba interna ('produtos', 'estoque', 'categorias' ou 'colecoes') vem da URL
 }) {
-  // Aba interna: 'produtos', 'estoque', 'categorias' ou 'colecoes'
-  const [activeSection, setActiveSection] = useState('produtos');
 
   // Modal Produto
   const [isModalOpen, setIsModalOpen] = useState(false);

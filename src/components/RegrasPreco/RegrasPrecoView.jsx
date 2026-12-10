@@ -38,9 +38,9 @@ export default function RegrasPrecoView({
   currentEventId,
   setCurrentEventId,
   onGoToPDV = () => {},
-  onOpenNewEventModal = () => {}
+  onOpenNewEventModal = () => {},
+  abaInterna: activeTab, trocarAbaInterna: setActiveTab // F4-T02.c: a aba interna ('origens', 'promocoes' ou 'pagamentos') vem da URL
 }) {
-  const [activeTab, setActiveTab] = useState('origens'); // 'origens', 'promocoes', 'pagamentos'
   
   // Modais de Origem
   const [isModalOpen, setIsModalOpen] = useState(false);

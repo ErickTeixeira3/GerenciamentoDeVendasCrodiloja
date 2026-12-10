@@ -13,13 +13,42 @@ export const CAMINHO_DA_ESCOLHA = '/escolher';
 export type RotaLida =
   | { readonly tipo: 'login' }
   | { readonly tipo: 'escolher' }
-  | { readonly tipo: 'loja'; readonly empresaId: string; readonly lojaId: string; readonly secao: Secao | null }
+  | {
+      readonly tipo: 'loja';
+      readonly empresaId: string;
+      readonly lojaId: string;
+      readonly secao: Secao | null;
+      /** A aba interna da seção, se a URL traz uma válida para ela (F4-T02.c). */
+      readonly sub: string | null;
+    }
   | { readonly tipo: 'outra' };
 
 const ehSecao = (texto: string): texto is Secao => (SECOES as readonly string[]).includes(texto);
 
-export const caminhoDaSecao = (onde: EmpresaELoja, secao: Secao): string =>
-  `/e/${encodeURIComponent(onde.empresaId)}/l/${encodeURIComponent(onde.lojaId)}/${secao}`;
+/**
+ * As abas internas que viram sub-rotas (F4-T02.c): o trecho da URL e o valor que a tela antiga usa. A 1ª é a padrão.
+ */
+const SUBSECOES: Readonly<Partial<Record<Secao, Readonly<Record<string, string>>>>> = {
+  produtos: { lista: 'produtos', estoque: 'estoque', categorias: 'categorias', colecoes: 'colecoes' },
+  precos: { origens: 'origens', promocoes: 'promocoes', pagamentos: 'pagamentos' },
+};
+
+const ehSub = (secao: Secao, sub: string): boolean => Object.hasOwn(SUBSECOES[secao] ?? {}, sub);
+
+export const caminhoDaSecao = (onde: EmpresaELoja, secao: Secao, sub?: string): string =>
+  `/e/${encodeURIComponent(onde.empresaId)}/l/${encodeURIComponent(onde.lojaId)}/${secao}` +
+  (sub !== undefined && ehSub(secao, sub) ? `/${sub}` : '');
+
+/** O valor da aba interna da tela antiga para a sub-rota (sem sub-rota válida: a 1ª aba da seção). */
+export const abaInternaDaSub = (secao: Secao, sub: string | null | undefined): string | undefined => {
+  const subs = SUBSECOES[secao];
+  if (!subs) return undefined;
+  return sub && ehSub(secao, sub) ? subs[sub] : Object.values(subs)[0];
+};
+
+/** A sub-rota da aba interna da tela antiga. */
+export const subDaAbaInterna = (secao: Secao, aba: string): string | undefined =>
+  Object.entries(SUBSECOES[secao] ?? {}).find(([, valor]) => valor === aba)?.[0];
 
 /** Lê o caminho; numa loja, uma seção desconhecida (ou nenhuma) vem como `null`. */
 export function lerRota(caminho: string): RotaLida {
@@ -31,9 +60,16 @@ export function lerRota(caminho: string): RotaLida {
   }
   if (partes.length === 1 && partes[0] === 'login') return { tipo: 'login' };
   if (partes.length === 1 && partes[0] === 'escolher') return { tipo: 'escolher' };
-  const [e, empresaId, l, lojaId, secao] = partes;
+  const [e, empresaId, l, lojaId, secao, sub] = partes;
   if (e === 'e' && l === 'l' && empresaId && lojaId) {
-    return { tipo: 'loja', empresaId, lojaId, secao: secao !== undefined && ehSecao(secao) ? secao : null };
+    const valida = secao !== undefined && ehSecao(secao) ? secao : null;
+    return {
+      tipo: 'loja',
+      empresaId,
+      lojaId,
+      secao: valida,
+      sub: valida && sub !== undefined && ehSub(valida, sub) ? sub : null,
+    };
   }
   return { tipo: 'outra' };
 }

@@ -186,3 +186,25 @@ test('[M7 corrigido] trocar de seção não perde o filtro digitado em Produtos 
   await irPara(page, 'Produtos');
   await expect(busca).toHaveValue('Botton');
 });
+
+test('[F4-T02] abas internas de Produtos e Preços na URL: recarregar mantém, trocar de seção volta à última @SHELL-10 @PROD-02 @REGRA-02', async ({
+  page,
+}) => {
+  // F4-T02.c (R-0080): as abas internas viram sub-rotas; o voltar do navegador também troca de aba interna.
+  await entrar(page);
+  await irPara(page, 'Produtos');
+  await page.getByRole('button', { name: 'Estoque', exact: true }).click();
+  await expect(page).toHaveURL(`${LOJA}/produtos/estoque`);
+  await page.reload();
+  await expect(page.getByPlaceholder('Buscar produto no estoque...')).toBeVisible();
+  await irPara(page, 'Regras de Preço');
+  await page.getByRole('button', { name: /Promoções e Combos/ }).click();
+  await expect(page).toHaveURL(`${LOJA}/precos/promocoes`);
+  await irPara(page, 'Produtos');
+  await expect(page).toHaveURL(`${LOJA}/produtos/estoque`);
+  await expect(page.getByPlaceholder('Buscar produto no estoque...')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(`${LOJA}/precos/promocoes`);
+  await page.goBack();
+  await expect(page).toHaveURL(`${LOJA}/precos`);
+});
