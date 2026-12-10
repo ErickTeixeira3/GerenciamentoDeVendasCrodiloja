@@ -1,5 +1,4 @@
 {
-  "src/components/Auth/LoginScreen.jsx :: jsx-a11y(label-has-associated-control)": 2,
   "src/components/Common/ConfirmModal.jsx :: jsx-a11y(click-events-have-key-events)": 2,
   "src/components/Common/ConfirmModal.jsx :: jsx-a11y(no-autofocus)": 1,
   "src/components/Common/ConfirmModal.jsx :: jsx-a11y(no-static-element-interactions)": 2,

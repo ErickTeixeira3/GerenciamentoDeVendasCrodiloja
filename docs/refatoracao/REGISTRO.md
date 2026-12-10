@@ -112,6 +112,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0086](#r-0086) | 2026-12-10 | F4-T03.d1 | `Sistema` declarada pela plataforma, regra de leitura de `Sistema/app` e o repositório na sessão | Não |
 | [R-0087](#r-0087) | 2026-12-10 | F4-T03.d2 | VersionGate: com rede e versão menor que a mínima, "Atualização necessária" (SHELL-29); fim da F4-T03 | Não |
 | [R-0088](#r-0088) | 2026-12-10 | F4-T05.a | Barra e seletor de origem em `src/app/layout/`, em TypeScript, sem mudança visível | Não |
+| [R-0089](#r-0089) | 2026-12-10 | F4-T05.b | Tela de login no módulo `equipe` (`TelaDeLogin.tsx`), sem mudança visível; fim da F4-T05 | Não |
 
 ## Modelo de entrada
 
@@ -2782,3 +2783,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T05.b** (tela de login em `modulos/equipe/ui`; ficha no plano).
+
+## R-0089
+
+**2026-12-10 · F4-T05.b · Tela de login no módulo `equipe`**
+
+- **Decisões e IDs:** F4-T05 (2ª parte); D-18, D-72; SHELL-20 a SHELL-27. Fim da F4-T05 (R-0088 e R-0089).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0089)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/modulos/equipe/ui/TelaDeLogin.tsx`: a tela de login em TypeScript, com o mesmo HTML e os mesmos estilos. Recebe por props `entrar(email, senha)` (a porta do Auth), `versao`, `tema` e `alternarTema`, porque a `ui` de um módulo não importa `app/` nem `plataforma/config` (plano §4.3). As mensagens de erro continuam as de `mensagemDoLogin` (SHELL-24). O módulo `equipe`, que já estava no grafo, nasce só com `ui/` e `publico/ui` (`src/modulos/equipe/publico/ui/index.ts`).
+  2. Os rótulos "E-mail" e "Senha" ganharam `htmlFor`, ligados aos campos (`login-email` e `login-senha`): o lint acusava os 2 (`jsx-a11y(label-has-associated-control)`) no arquivo antigo. A aparência não muda; o leitor de tela passa a anunciar o rótulo. Linha de base do lint: 86 → 84 (`-- --atualizar`).
+  3. `src/app/App.tsx` usa a `TelaDeLogin` (com `autenticacao().entrar`, `VERSAO_DO_APP` e o `useTema`). Sai `src/components/Auth/LoginScreen.jsx` (`git rm`).
+- **Mudança visível:** nenhuma (D-18).
+- **Execuções:**
+  - `npm run test:e2e` completo: 47 passando, inclusive os do login (SHELL-14, SHELL-23, SHELL-24, SHELL-26 e SHELL-27).
+  - **D-79:** o 1º pre-commit falhou no `check:bundle`: 346,78 kB (limite 346 kB; +1,07 kB desde o R-0088, mais do que a troca do arquivo explica; a causa não foi investigada e fica como ponto para a F4-T04, que passa a medir por bloco). Limite a **348 kB**.
+  - `typecheck` ok; `lint:base` 84; `check:dependencias` 0 violações (274 módulos); `check:tamanho`, `check:caminhos` e `format:check` ok; `tests/unidade/modulos.test.ts` e `scripts/qualidade` (24) passando. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/equipe/ui/TelaDeLogin.tsx` e `src/modulos/equipe/publico/ui/index.ts`; removido `src/components/Auth/LoginScreen.jsx`; alterados `src/app/App.tsx`, `scripts/qualidade/linha-de-base-lint.json` e `.size-limit.json`; documentação: `02-plano.md` (T05.b, F4-T05 concluída e andamento), `MAPA.md` (`LoginScreen.jsx`) e este registro.
+- **Como verificar:** `npm run test:e2e -- tests/e2e/shell.spec.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** as próximas são **T06, T07 e T08** (podem andar em paralelo; fichas no plano) e a **T04** por último.

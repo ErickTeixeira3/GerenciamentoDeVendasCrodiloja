@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router';
 
-import LoginScreen from '../components/Auth/LoginScreen';
 import { toast } from '../components/Common/ToastContainer';
 import { autenticacao } from './composicao.firebase';
 import { useTema } from './providers/tema';
@@ -11,8 +10,9 @@ import { VersionGate } from './gates/VersionGate';
 import { AppShell } from './layout/AppShell';
 import { destinoDaRota, lerRota } from './rotas';
 import { useSessaoDaConta } from './useSessaoDaConta';
+import { TelaDeLogin } from '@modulos/equipe/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
-import { VERSAO_GRAVADA } from '@plataforma/config/versao';
+import { VERSAO_DO_APP, VERSAO_GRAVADA } from '@plataforma/config/versao';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
 
 export default function App() {
@@ -102,7 +102,14 @@ export default function App() {
 
   // Se não estiver logado, exibe a tela de login
   if (!user || !sessao || !onde) {
-    return <LoginScreen theme={theme} toggleTheme={toggleTheme} />;
+    return (
+      <TelaDeLogin
+        entrar={(email, senha) => autenticacao().entrar(email, senha)}
+        versao={VERSAO_DO_APP}
+        tema={theme}
+        alternarTema={toggleTheme}
+      />
+    );
   }
 
   return (

@@ -147,13 +147,13 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 48-295 | Render (estilos inline, abas, botão de origem) | `Navbar.tsx` + `Navbar.module.css` | F5-T01, F5-T02 | em andamento (R-0088: o render foi, sem mudança visível, para `src/app/layout/Navbar.tsx` (as 4 abas por uma lista) e `SeletorOrigem.tsx`; os estilos continuam inline até a F5) |
 | (não existe) | Versão do app ao lado do nome (SHELL-27), só com largura ≥ 900 px | `plataforma/config/versao.ts` (`VERSAO_DO_APP`), lida pelo `Navbar.tsx`; o estilo vai para o `Navbar.module.css` | F0-T14, F5-T01 | em andamento (R-0020: `<span className="versao-do-app">` e classes em `src/index.css`) |
 
-### `src/components/Auth/LoginScreen.jsx` (230 linhas)
+### `src/components/Auth/LoginScreen.jsx` (230 linhas; removido no R-0089, hoje `src/modulos/equipe/ui/TelaDeLogin.tsx`)
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 6-43 | Estado e `handleLogin` (mapa de erros SHELL-24) | `features/auth/LoginPage.tsx` + `src/plataforma/i18n/erros.ts` (`mensagemDoLogin`) + porta `Autenticacao` | F3-T05, F4-T05 | em andamento (R-0070: `autenticacao().entrar` e `mensagemDoLogin`, com os textos de hoje; a tela nova vem na F4-T05) |
-| 44-230 | Render | `LoginPage.tsx` + `LoginPage.module.css` | F5-T02 | planejado |
-| (não existe) | Versão do app no rodapé do login (SHELL-27) | `LoginPage.tsx`, com `VERSAO_DO_APP` | F0-T14, F5-T02 | em andamento (R-0020) |
+| 6-43 | Estado e `handleLogin` (mapa de erros SHELL-24) | `features/auth/LoginPage.tsx` + `src/plataforma/i18n/erros.ts` (`mensagemDoLogin`) + porta `Autenticacao` | F3-T05, F4-T05 | em andamento (R-0070: `autenticacao().entrar` e `mensagemDoLogin`, com os textos de hoje; a tela nova vem na F4-T05). R-0089: em `src/modulos/equipe/ui/TelaDeLogin.tsx`, que recebe `entrar` por props (o `App.tsx` passa `autenticacao().entrar`) |
+| 44-230 | Render | `LoginPage.tsx` + `LoginPage.module.css` | F5-T02 | em andamento (R-0089: o render foi, sem mudança visível, para `TelaDeLogin.tsx`; os rótulos de e-mail e senha ganharam `htmlFor` ligado aos campos; os estilos continuam inline até a F5) |
+| (não existe) | Versão do app no rodapé do login (SHELL-27) | `LoginPage.tsx`, com `VERSAO_DO_APP` | F0-T14, F5-T02 | em andamento (R-0020). R-0089: a `TelaDeLogin` recebe a versão pela prop `versao` |
 
 ---
 
