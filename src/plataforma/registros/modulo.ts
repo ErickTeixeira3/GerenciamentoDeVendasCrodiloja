@@ -2,6 +2,7 @@
 // composição monta os registros a partir deles. A parte de dados (coleções, schemas, ações, recursos, regras e
 // migrações) e a de interface (rotas, menu, slots e textos) ficam em arquivos separados (`modulo.dados.ts` e
 // `modulo.ui.ts`, D-72); aqui está o contrato comum que as duas compartilham, conferido na montagem.
+import type { IdentidadeDoEvento } from '../dominio/eventos';
 import type { DeclaracaoDeColecao } from './colecoes';
 
 export interface ModuloDef {
@@ -15,10 +16,12 @@ export interface ModuloDef {
 
 /**
  * Parte de dados do módulo (`modulo.dados.ts`, D-72): sem React, carregável pelos scripts. Começa com as coleções
- * (F3-T08); ações, recursos, trecho das regras e migrações entram nas tarefas que os usam (F4-T08, F6).
+ * (F3-T08) e os eventos (F3-T10); ações, recursos, trecho das regras e migrações entram nas tarefas que os usam (F4-T08, F6).
  */
 export interface ModuloDadosDef extends ModuloDef {
   readonly colecoes: readonly DeclaracaoDeColecao[];
+  /** Eventos de domínio que o módulo grava (F3-T10, D-69); ausente = nenhum. */
+  readonly eventos?: readonly IdentidadeDoEvento[];
 }
 
 /**

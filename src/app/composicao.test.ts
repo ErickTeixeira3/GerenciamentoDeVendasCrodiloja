@@ -49,3 +49,35 @@ describe('raiz de composição', () => {
     expect(armazenamento.chaves()).toEqual(['pdv:u1:crodiloja:principal:carrinho']);
   });
 });
+
+describe('raiz de composição: eventos e extensões (F3-T10)', () => {
+  it('registra os eventos declarados pelos módulos e congela os registros de extensão vazios', () => {
+    const { app } = composicaoEmMemoria();
+    expect(app.eventos.chaves()).toEqual([
+      'EstoqueAjustado@1',
+      'VendaRegistrada@1',
+      'VendaEditada@1',
+      'VendaCancelada@1',
+    ]);
+    expect(app.extensoes.assinantesDeEventos.chaves()).toEqual([]);
+    expect(app.extensoes.contribuidoresDoLoteDeVenda.congelado).toBe(true);
+  });
+
+  it('aceita entradas de teste do app antes de congelar e recusa assinante de evento que não existe', () => {
+    const adaptadores = composicaoEmMemoria().app.adaptadores;
+    const app = criarComposicaoDoApp(adaptadores, (r) => {
+      r.assinantesDeEventos.registrar('avisoDeTeste', { tipos: ['VendaRegistrada'], reagir: () => undefined });
+      r.contribuidoresDoLoteDeVenda.registrar('resumoDeTeste', { contribuir: () => undefined });
+    });
+    expect(app.extensoes.assinantesDeEventos.chaves()).toEqual(['avisoDeTeste']);
+    expect(app.extensoes.contribuidoresDoLoteDeVenda.chaves()).toEqual(['resumoDeTeste']);
+    expect(() => app.extensoes.assinantesDeEventos.registrar('tarde', { tipos: [], reagir: () => undefined })).toThrow(
+      'congelado',
+    );
+    expect(() =>
+      criarComposicaoDoApp(adaptadores, (r) => {
+        r.assinantesDeEventos.registrar('errado', { tipos: ['VendaSumiu'], reagir: () => undefined });
+      }),
+    ).toThrow('errado: VendaSumiu');
+  });
+});

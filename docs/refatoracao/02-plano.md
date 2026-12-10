@@ -1598,6 +1598,10 @@ Status das tarefas da F2 sem linha de status: planejada.
 - **F3-T10 · Eventos de domínio e contribuidores do lote** (D-63, D-69).
   - Catálogo de eventos tipados (`VendaRegistrada`, `VendaEditada`, `VendaCancelada`, `EstoqueAjustado`…), gravados no mesmo lote. Até a F6, no formato de auditoria atual.
   - Registros de contribuidores do lote de venda e de assinantes de eventos, testados com entradas de teste. A primeira entrada real é o resumo diário (F6-T10).
+  - Status: concluída (R-0064).
+    - `plataforma/dominio/eventos.ts`: `EventoDeDominio` (tipo, versão, id do agregado, dados e `auditoriaV1`, a entrada do histórico de hoje) e `definirEvento`. `plataforma/eventos/registros.ts`: o registro `plataforma.eventos` (chave `Tipo@versao`, com contrato), o de assinantes (`plataforma.eventos.assinantes`), `assinantesSemEvento` e `publicarEventos` (a falha de um assinante não desfaz a operação).
+    - Catálogo v1: `VendaRegistrada`, `VendaEditada` e `VendaCancelada` (`vendas/dominio/eventos.ts`) e `EstoqueAjustado` (definição, ajuste, reposição e estorno; `estoque/dominio/eventos.ts`), com os textos de hoje e valores com vírgula. Os módulos os declaram no `modulo.dados.ts` (`ModuloDadosDef.eventos`, opcional) e o `app/modulos.ts` os junta em `EVENTOS_DECLARADOS`.
+    - Contribuidores do lote de venda: `vendas/aplicacao/contribuidores.ts` (`vendas.contribuidoresDoLote`, só `criar` e `incrementar`), exportado por `vendas/publico/aplicacao`. A raiz de composição monta os três registros, aceita entradas do app antes de congelar (`registrarExtensoes`) e recusa assinante de evento que não existe. Os casos de uso da F3-T04 gravam os eventos e chamam os contribuidores.
 - **Release R2,** com um roteiro curto de teste nos tablets, porque muda a gravação e o uso sem rede.
 
 ### F4. Shell do app

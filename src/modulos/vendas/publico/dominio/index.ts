@@ -7,3 +7,4 @@ export * from '../../dominio/filtroDeVendasV1';
 export * from '../../dominio/registrosDeVendas';
 export * from '../../dominio/checkout/vendaDoPdvV1';
 export * from '../../dominio/venda';
+export * from '../../dominio/eventos';

@@ -2,14 +2,17 @@
 // - A do app junta os adaptadores (Firestore no app, memória nos testes) e os registros, imutáveis.
 // - A da sessão é aberta para uma conta, empresa e loja e descartada na troca: a Unidade de Trabalho, o
 //   armazenamento no aparelho com chaves da sessão e os repositórios dos módulos (F3-T03).
+// - Os eventos de domínio declarados pelos módulos e os pontos de extensão que só o app (ou um módulo acima do dono)
+//   registra: assinantes de eventos e contribuidores do lote de venda (F3-T10; D-63, D-69, D-73).
 // Os adaptadores do navegador ficam em `composicao.firebase.ts`, para os testes não carregarem o Firebase.
-import { COLECOES_DECLARADAS } from './modulos';
+import { COLECOES_DECLARADAS, EVENTOS_DECLARADOS } from './modulos';
 import { criarRepositoriosDoCatalogo } from '@modulos/catalogo/publico/infra';
 import { criarRepositoriosDoEstoque } from '@modulos/estoque/publico/infra';
 import { criarRepositoriosDeOrigens } from '@modulos/origens/publico/infra';
 import { criarRepositoriosDePagamentos } from '@modulos/pagamentos/publico/infra';
 import { criarRepositoriosDaPrecificacao } from '@modulos/precificacao/publico/infra';
 import { criarRepositoriosDePromocoes } from '@modulos/promocoes/publico/infra';
+import { criarRegistroDeContribuidoresDoLote, type ContribuidorDoLoteDeVenda } from '@modulos/vendas/publico/aplicacao';
 import { criarRepositoriosDeVendas } from '@modulos/vendas/publico/infra';
 import {
   criarArmazenamentoDaSessao,
@@ -18,6 +21,13 @@ import {
 } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { ContadorDeUso, ContextoDaSessao, GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
+import type { IdentidadeDoEvento } from '@plataforma/dominio/eventos';
+import {
+  assinantesSemEvento,
+  criarRegistroDeAssinantes,
+  criarRegistroDeEventos,
+  type AssinanteDeEvento,
+} from '@plataforma/eventos/registros';
 import type { DadosDaSessao, FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import type { ContextoDoRepositorio } from '@plataforma/infra/repositorioBaseV1';
 import { autorV1 } from '@plataforma/infra/v1';
@@ -60,8 +70,16 @@ export interface ComposicaoDaSessao {
   readonly repositorios: Repositorios;
 }
 
+/** Pontos de extensão abertos ao app (D-73): recebem as entradas antes de congelar. */
+export interface RegistrosDeExtensao {
+  readonly assinantesDeEventos: Registro<AssinanteDeEvento>;
+  readonly contribuidoresDoLoteDeVenda: Registro<ContribuidorDoLoteDeVenda>;
+}
+
 export interface ComposicaoDoApp {
   readonly colecoes: Registro<DeclaracaoDeColecao>;
+  readonly eventos: Registro<IdentidadeDoEvento>;
+  readonly extensoes: RegistrosDeExtensao;
   readonly adaptadores: AdaptadoresDoApp;
   abrirSessao(contexto: ContextoDaSessao): ComposicaoDaSessao;
 }
@@ -69,11 +87,35 @@ export interface ComposicaoDoApp {
 /** O registro das coleções declaradas pelos módulos ativos, montado uma vez. */
 export const criarColecoesDoApp = (): Registro<DeclaracaoDeColecao> => criarRegistroDeColecoes(COLECOES_DECLARADAS);
 
-export function criarComposicaoDoApp(adaptadores: AdaptadoresDoApp): ComposicaoDoApp {
+/** Monta os registros de extensão; o app não registra nada ainda (a 1ª entrada real é o resumo diário, F6-T10). */
+function criarExtensoes(
+  eventos: Registro<IdentidadeDoEvento>,
+  registrar: (registros: RegistrosDeExtensao) => void,
+): RegistrosDeExtensao {
+  const extensoes: RegistrosDeExtensao = {
+    assinantesDeEventos: criarRegistroDeAssinantes(),
+    contribuidoresDoLoteDeVenda: criarRegistroDeContribuidoresDoLote(),
+  };
+  registrar(extensoes);
+  const semEvento = assinantesSemEvento(extensoes.assinantesDeEventos, eventos);
+  if (semEvento.length > 0) throw new Error(`Assinantes de eventos que não existem: ${semEvento.join('; ')}`);
+  extensoes.assinantesDeEventos.congelar();
+  extensoes.contribuidoresDoLoteDeVenda.congelar();
+  return extensoes;
+}
+
+export function criarComposicaoDoApp(
+  adaptadores: AdaptadoresDoApp,
+  registrarExtensoes: (registros: RegistrosDeExtensao) => void = () => undefined,
+): ComposicaoDoApp {
   const colecoes = criarColecoesDoApp();
+  const eventos = criarRegistroDeEventos(EVENTOS_DECLARADOS).congelar();
+  const extensoes = criarExtensoes(eventos, registrarExtensoes);
   const fonteDeDados = adaptadores.criarFonteDeDados(colecoes);
   return {
     colecoes,
+    eventos,
+    extensoes,
     adaptadores,
     abrirSessao(contexto) {
       const dados = fonteDeDados.abrirSessao(contexto);

@@ -87,6 +87,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0061](#r-0061) | 2026-12-10 | F3-T02 | Zod 4.6.7 (`zod/mini`), auxiliares v1 e mappers v1 de cada módulo, com teste diferencial das normalizações das telas antigas | Não |
 | [R-0062](#r-0062) | 2026-12-10 | F3-T03 | Leitor e repositório base v1, repositórios dos 7 módulos com as coleções em `colecoes.ts`, e a fachada delegando leituras e cadastros a eles | Não |
 | [R-0063](#r-0063) | 2026-12-10 | F2-T06 | Teste diferencial do checkout: 3ª diferença explicada (resto de float que vira natureza `COMBINADO`), com o contraexemplo como caso fixo | Não |
+| [R-0064](#r-0064) | 2026-12-10 | F3-T10 | Eventos de domínio (registro, assinantes e catálogo v1 de vendas e estoque) e contribuidores do lote de venda, montados na raiz de composição | Não |
 
 ## Modelo de entrada
 
@@ -2048,3 +2049,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0064
+
+**2026-12-10 · F3-T10 · Eventos de domínio e contribuidores do lote**
+
+- **Decisões e IDs:** F3-T10; D-63 (pontos de extensão por registro), D-69 (eventos no outbox, no formato de auditoria de hoje até a F6), D-73 (só quem está acima do dono, ou o `app/`, registra), D-79 (limite do bundle); E-01, E-02, E-05 e E-20 preparadas; lista "baixa" (§5.3: valores com vírgula).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0064)` na mensagem.
+- **Ambiente:** local. Nenhum acesso ao emulador, à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/dominio/eventos.ts` (novo): `EventoDeDominio` (tipo, versão, `agregadoId`, dados e `auditoriaV1`), `IdentidadeDoEvento`, `DefinicaoDeEvento` e `definirEvento` (definição e eventos congelados).
+  2. `src/plataforma/eventos/registros.ts` (novo): `criarRegistroDeEventos` (registro `plataforma.eventos`, chave `Tipo@versao`, contrato: PascalCase, versão inteira a partir de 1 e dono), `criarRegistroDeAssinantes` (`plataforma.eventos.assinantes`), `assinantesSemEvento` e `publicarEventos` (entrega por tipo; a falha de um assinante vai para `aoFalhar` e não impede os outros).
+  3. Catálogo v1: `src/modulos/vendas/dominio/eventos.ts` (`VENDA_REGISTRADA`, `VENDA_EDITADA`, `VENDA_CANCELADA`, `EventoDaVendaV1`) e `src/modulos/estoque/dominio/eventos.ts` (`ESTOQUE_AJUSTADO`, motivos `DEFINICAO`, `AJUSTE`, `REPOSICAO` e `ESTORNO_VENDA`), com as ações, os textos e as alterações do `createSale`, `updateSale`, `deleteSale`, `updateProductStock`, `adjustProductStock` e `replenishStockBatch` de hoje; os valores em reais saem com vírgula. Exportados pelo `publico/dominio`.
+  4. `ModuloDadosDef.eventos` (opcional) em `src/plataforma/registros/modulo.ts`; vendas e estoque declaram os seus no `modulo.dados.ts`, e `src/app/modulos.ts` os junta em `EVENTOS_DECLARADOS`.
+  5. `src/modulos/vendas/aplicacao/contribuidores.ts` (novo) e `publico/aplicacao/index.ts`: `ContribuidorDoLoteDeVenda`, o registro `vendas.contribuidoresDoLote` e `aplicarContribuidores`, que entrega a cada contribuidor só `criar` e `incrementar`.
+  6. `src/app/composicao.ts`: `ComposicaoDoApp.eventos` e `extensoes` (assinantes e contribuidores), com `registrarExtensoes` opcional (o app ainda não registra nada; a 1ª entrada real é o resumo diário, F6-T10), conferência de assinantes sem evento e registros congelados.
+- **Mudança visível:** nenhuma. Os casos de uso da F3-T04 passam a gravar os eventos.
+- **Execuções:** testes novos: `plataforma/dominio/eventos.test.ts` (1), `plataforma/eventos/registros.test.ts` (4), eventos de vendas (3) e de estoque (3), contribuidores (3) e raiz de composição (+2), passando na primeira rodada. `npm run verify`: 560 testes, 100% de statements e branches no domínio (884 e 740), lint 91, `check:dependencias` 191 módulos e 0 violações, `check:caminhos` 10 / ok / 13, `check:tamanho` 12427. **D-79:** o `check:bundle` mediu 326,49 kB (limite 326 kB): os eventos entram no bundle pelo `app/modulos.ts`. O limite foi de 326 para **327 kB** (folga de 0,51 kB).
+- **Arquivos:** novos `src/plataforma/dominio/eventos{,.test}.ts`, `src/plataforma/eventos/registros{,.test}.ts`, `src/modulos/vendas/dominio/eventos{,.test}.ts`, `src/modulos/estoque/dominio/eventos{,.test}.ts`, `src/modulos/vendas/aplicacao/contribuidores{,.test}.ts`, `src/modulos/vendas/publico/aplicacao/index.ts`; alterados `src/plataforma/registros/modulo.ts`, os `modulo.dados.ts` e `publico/dominio/index.ts` de vendas e estoque, `src/app/{modulos,composicao,composicao.test}.ts`, `.size-limit.json`, `02-plano.md` (F3-T10 concluída), `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/dominio/eventos.test.ts src/plataforma/eventos src/modulos/vendas src/modulos/estoque/dominio/eventos.test.ts src/app`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma (os casos de uso da F3-T04 usam os eventos e os contribuidores).

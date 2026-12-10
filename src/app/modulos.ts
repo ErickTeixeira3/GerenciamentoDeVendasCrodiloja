@@ -8,6 +8,7 @@ import { DADOS_DA_PRECIFICACAO } from '@modulos/precificacao/modulo.dados';
 import { DADOS_DAS_PROMOCOES } from '@modulos/promocoes/modulo.dados';
 import { DADOS_DE_VENDAS } from '@modulos/vendas/modulo.dados';
 import type { DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
+import type { IdentidadeDoEvento } from '@plataforma/dominio/eventos';
 import type { ModuloDadosDef } from '@plataforma/registros/modulo';
 
 export const MODULOS_DE_DADOS: readonly ModuloDadosDef[] = [
@@ -22,3 +23,6 @@ export const MODULOS_DE_DADOS: readonly ModuloDadosDef[] = [
 
 /** Todas as coleções declaradas pelos módulos ativos (a plataforma declara as dela na F6-T01). */
 export const COLECOES_DECLARADAS: readonly DeclaracaoDeColecao[] = MODULOS_DE_DADOS.flatMap((m) => m.colecoes);
+
+/** Todos os eventos de domínio declarados pelos módulos ativos (F3-T10). */
+export const EVENTOS_DECLARADOS: readonly IdentidadeDoEvento[] = MODULOS_DE_DADOS.flatMap((m) => m.eventos ?? []);
