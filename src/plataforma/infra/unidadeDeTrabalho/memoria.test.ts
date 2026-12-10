@@ -5,6 +5,7 @@ import {
   horaDoServidor,
   incremento,
   LIMITE_DO_LOTE,
+  referenciaA,
   unirAoArray,
   type EnvioDoLote,
 } from '../../aplicacao/unidadeDeTrabalho';
@@ -79,10 +80,13 @@ describe('Unidade de Trabalho em memória: lote', () => {
 
     const lote = uow.lote();
     lote.mesclar({ colecao: 'loja/Configuracoes/formasPagamento' }, { pix: { taxa: 1 }, n: incremento(2) });
-    lote.mesclar(PRODUTO, { estoquePorDeposito: { d3: 7 } });
+    lote.mesclar(PRODUTO, { estoquePorDeposito: { d3: 7 }, venda: referenciaA(VENDA) });
     expect(lote.enviar().ok).toBe(true);
     expect(banco.ler('Configuracoes/formasPagamento')).toEqual({ pix: { taxa: 1 }, n: 2 });
-    expect(banco.ler('Produtos/p1')?.['estoquePorDeposito']).toEqual({ d1: 2, d3: 7 });
+    expect(banco.ler('Produtos/p1')).toMatchObject({
+      estoquePorDeposito: { d1: 2, d3: 7 },
+      venda: { id: 'v1', caminho: 'Vendas/v1' },
+    });
   });
 
   it('recusa lote acima do limite sem gravar; lote vazio é sucesso', () => {
@@ -172,6 +176,19 @@ describe('comparação e cópia', () => {
     expect(iguais([1], [1, 2])).toBe(false);
     expect(iguais(new Date(1), new Date(1))).toBe(true);
     expect(iguais(new Date(1), new Date(2))).toBe(false);
+  });
+
+  it('avisa os observadores a cada gravação, até o cancelamento', () => {
+    const { banco, uow } = preparar();
+    let avisos = 0;
+    const parar = banco.observar(() => avisos++);
+    banco.semear('Vendas/v2', {});
+    const lote = uow.lote();
+    lote.atualizarParcial(PRODUTO, { estoque: 1 });
+    lote.enviar();
+    parar();
+    banco.semear('Vendas/v3', {});
+    expect(avisos).toBe(2);
   });
 
   it('a leitura devolve cópia: mudar o resultado não muda o banco', () => {

@@ -80,12 +80,12 @@ export function entradaDeLogV1(
  * Lista entregue às telas antigas: só os ativos, com a lista completa (excluídos inclusive) na propriedade não
  * enumerável `allWithDeleted`, para a lixeira (`attachDeletedMetadata` de hoje).
  */
-export function listaComExcluidosV1<T extends { readonly excluido?: unknown }>(completa: readonly T[]): T[] {
-  const ativos = completa.filter((item) => !item.excluido);
+export function listaComExcluidosV1<T extends DocumentoV1>(completa: readonly T[]): T[] {
+  const ativos = completa.filter((item) => !item['excluido']);
   Object.defineProperty(ativos, 'allWithDeleted', { value: completa, enumerable: false });
   return ativos;
 }
 
 /** Ordem por nome das telas de hoje: `localeCompare` pt-BR, sem diferenciar maiúsculas e acentos. */
-export const compararNomeV1 = (a: { readonly nome?: unknown }, b: { readonly nome?: unknown }): number =>
-  String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { sensitivity: 'base' });
+export const compararNomeV1 = (a: DocumentoV1, b: DocumentoV1): number =>
+  String(a['nome'] || '').localeCompare(String(b['nome'] || ''), 'pt-BR', { sensitivity: 'base' });

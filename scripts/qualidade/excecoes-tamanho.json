@@ -10,5 +10,5 @@
   "src/components/RegrasPreco/RegrasPrecoView.jsx": 1162,
   "src/components/Vendas/EditSaleModal.jsx": 874,
   "src/components/Vendas/VendasList.jsx": 754,
-  "src/services/firestoreService.js": 1163
+  "src/services/firestoreService.js": 491
 }

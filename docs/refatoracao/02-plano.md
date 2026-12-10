@@ -1560,6 +1560,10 @@ Status das tarefas da F2 sem linha de status: planejada.
   - Listeners com os estados carregando, pronto e erro.
   - Fim do vazamento de listener no fallback de vendas.
   - Logs de auditoria com o valor formatado certo, o nome antigo e a classificação certa (itens da lista "baixa"). O horário do servidor chega com a coleção `Auditoria` (F6), porque o `serverTimestamp` não funciona dentro de listas.
+  - Status: concluída (R-0062).
+    - Base `plataforma/infra/repositorioBaseV1.ts` (`criarRepositorioBaseV1`: criar, atualizar, excluir lógico, restaurar e `historicoLogs` no formato de hoje, gravando pela Unidade de Trabalho e esperando a confirmação do servidor, como hoje) e leitura `plataforma/infra/leitura.ts` (porta `Leitor`, com Firestore e memória, e `ouvirComEstado`, com os estados carregando, pronto e erro).
+    - Um `infra/repositorios.ts` por módulo (catálogo, estoque, origens, precificação, promoções, pagamentos e vendas), exportado pelo `publico/infra`; as chaves das coleções saem de `src/modulos/<m>/colecoes.ts`, que também guarda as declarações (o `modulo.dados.ts` as importa). `app/composicao.ts` monta os repositórios por sessão (`criarRepositorios`), o que fecha a pendência da F3-T08.
+    - A fachada `firestoreService.js` delega aos repositórios os 9 `subscribe*` e os cadastros (categorias, coleções, origens, depósitos, produtos, regras, promoções e formas de pagamento) e a restauração. Estoque e vendas continuam como estão até a F3-T04.
 - **F3-T04 · Casos de uso,** no `aplicacao/` de cada módulo, sobre a `UnidadeDeTrabalho`.
   - `registrarVenda`: offline, id gerado antes, um único lote.
   - `cancelarVenda` e `editarVenda`: em transação.
@@ -1580,7 +1584,7 @@ Status das tarefas da F2 sem linha de status: planejada.
     - `plataforma/tenancy/caminhos.ts`: `criarCaminhos(layout, contexto, colecoes)` com `colecao`, `documento` e `grupoDeColecoes` (só `empresa/Membros`). O layout `raiz` dá os nomes de hoje e recusa outro contexto que não o da Crodiloja; o layout `empresas` dá `Empresas/{e}/…` e `Empresas/{e}/Lojas/{l}/…`. Os ids passam por `ehIdDeDocumento`.
     - `check:caminhos` completo: SDK fora de `plataforma/infra` (linha de base de 48), `collectionGroup` fora de `grupoDeColecoes` (sem tolerância) e nome de coleção fora das declarações (linha de base nova, 46, toda no `firestoreService.js`).
     - O grafo de módulos saiu do `.dependency-cruiser.cjs` para `scripts/qualidade/grafo.cjs`, e um teste confere que o `dependeDe` dos módulos é igual a ele.
-    - Ficam para depois: `criarRepositorios({ empresaId, lojaId })` na F3-T03, que é quando há repositórios; o aceite de integração no layout `raiz` na F3-T06.
+    - Ficam para depois: `criarRepositorios({ empresaId, lojaId })` na F3-T03, que é quando há repositórios (feito em R-0062: `abrirSessao` da raiz de composição); o aceite de integração no layout `raiz` na F3-T06.
 - **F3-T09 · Portas e raiz de composição** (D-62).
   - Cria a porta `UnidadeDeTrabalho` em `plataforma/aplicacao`, com os adaptadores Firestore e memória (D-72).
   - Os casos de uso recebem repositórios e provedores por portas. `app/composicao.ts` liga o Firestore no app e implementações em memória nos testes.

@@ -44,8 +44,8 @@ export function depositoParaTelaV1(id: string, dados: DocumentoV1): Record<strin
 }
 
 /** Ordem dos depósitos das telas de hoje: o padrão primeiro, depois por nome. */
-export function compararDepositosV1(a: { readonly padrao?: unknown; readonly nome?: unknown }, b: typeof a): number {
-  if (a.padrao && !b.padrao) return -1;
-  if (!a.padrao && b.padrao) return 1;
-  return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR', { sensitivity: 'base' });
+export function compararDepositosV1(a: DocumentoV1, b: DocumentoV1): number {
+  if (a['padrao'] && !b['padrao']) return -1;
+  if (!a['padrao'] && b['padrao']) return 1;
+  return String(a['nome'] || '').localeCompare(String(b['nome'] || ''), 'pt-BR', { sensitivity: 'base' });
 }

@@ -1,20 +1,34 @@
 import { 
   collection, 
-  onSnapshot, 
-  addDoc, 
   updateDoc, 
   doc, 
   serverTimestamp, 
-  query, 
-  orderBy,
   writeBatch,
   increment,
   getDoc,
-  setDoc,
   arrayUnion,
   runTransaction
 } from "firebase/firestore";
 import { db, auth } from "../plataforma/infra/firebase/cliente";
+import { sessaoDaContaAtual } from "../app/composicao.firebase";
+
+// Fachada das telas antigas (F3, R-0011): mesmas assinaturas de antes. Desde a F3-T03 (R-0062), as leituras e os
+// cadastros passam pelos repositórios dos módulos (src/modulos/*/infra/repositorios.ts); as gravações de venda e
+// de estoque passam para os casos de uso na F3-T04. Sai na F5-T08.
+const repositorios = () => sessaoDaContaAtual().repositorios;
+
+// Os repositórios devolvem Result; as telas antigas esperam uma exceção, mostrada com mensagemParaTela.
+async function exigir(promessa) {
+  const r = await promessa;
+  if (!r.ok) throw r.erro;
+  return r.valor;
+}
+
+// Erro de leitura: o aviso no console e o onError do assinante com o erro original (M8), como antes.
+const aoFalhar = (rotulo, onError) => (erro) => {
+  console.error(`Erro ao escutar ${rotulo}:`, erro.causa ?? erro);
+  onError?.(erro.causa ?? erro);
+};
 
 // --- AUDITORIA E LOGS IN-DOCUMENT (CUSTO ZERO EXTRA NO FIRESTORE) ---
 function getAuditActor() {
@@ -41,511 +55,52 @@ function buildLogEntry(acao, detalhes = "", alteracoes = null) {
   return entry;
 }
 
-function attachDeletedMetadata(fullList) {
-  const activeList = fullList.filter((item) => !item.excluido);
-  Object.defineProperty(activeList, "allWithDeleted", {
-    value: fullList,
-    enumerable: false
-  });
-  return activeList;
-}
-
 export async function restoreDeletedDocument(collectionName, id, label = "Registro") {
-  const actor = getAuditActor();
-  const docRef = doc(db, collectionName, id);
-  return await updateDoc(docRef, {
-    excluido: false,
-    restauradoEm: serverTimestamp(),
-    restauradoPor: actor.email,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("RESTAURACAO", `${label} restaurado da lixeira`)
-    )
-  });
+  const { dados } = sessaoDaContaAtual();
+  const base = Object.values(repositorios())
+    .map((r) => r.base)
+    .find((b) => b && dados.caminhos.colecao(b.colecao) === collectionName);
+  if (!base) throw new Error(`Coleção desconhecida: ${collectionName}`);
+  return exigir(base.restaurar(id, { acao: "RESTAURACAO", detalhes: `${label} restaurado da lixeira` }));
 }
 
 // --- CATEGORIAS ---
-export function subscribeCategories(callback, onError) {
-  const colRef = collection(db, "Categorias");
-  return onSnapshot(colRef, (snapshot) => {
-    const list = snapshot.docs.map((docSnap) => ({
-      id: docSnap.id,
-      ...docSnap.data(),
-      // Normaliza para 'nome' mesmo se no banco tiver 'Nome'
-      nome: docSnap.data().nome || docSnap.data().Nome || "Sem Nome"
-    }));
-    // Ordem alfabética por padrão
-    list.sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR", { sensitivity: "base" }));
-    callback(attachDeletedMetadata(list));
-  }, (error) => {
-    console.error("Erro ao escutar Categorias:", error);
-    onError?.(error);
-  });
-}
-
-export async function addCategory(nome) {
-  const actor = getAuditActor();
-  return await addDoc(collection(db, "Categorias"), {
-    Nome: nome,
-    nome: nome,
-    excluido: false,
-    criadoEm: serverTimestamp(),
-    atualizadoEm: serverTimestamp(),
-    criadoPor: actor.email,
-    criadoPorUid: actor.uid,
-    atualizadoPor: actor.email,
-    historicoLogs: [
-      buildLogEntry("CRIACAO", `Categoria "${nome}" criada`)
-    ]
-  });
-}
-
-export async function updateCategory(id, nome, oldNome = null) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Categorias", id);
-  const diff = oldNome && oldNome !== nome ? { nome: { de: oldNome, para: nome } } : { nome: { para: nome } };
-  return await updateDoc(docRef, {
-    Nome: nome,
-    nome: nome,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EDICAO", `Categoria renomeada para "${nome}"`, diff)
-    )
-  });
-}
-
-export async function deleteCategory(id) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Categorias", id);
-  return await updateDoc(docRef, {
-    excluido: true,
-    excluidoEm: serverTimestamp(),
-    excluidoPor: actor.email,
-    excluidoPorUid: actor.uid,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EXCLUSAO", "Categoria excluída em tela (soft delete)")
-    )
-  });
-}
+export const subscribeCategories = (callback, onError) =>
+  repositorios().categorias.ouvirParaTelaV1(callback, aoFalhar("Categorias", onError));
+export const addCategory = (nome) => exigir(repositorios().categorias.criar(nome));
+export const updateCategory = (id, nome, oldNome = null) => exigir(repositorios().categorias.renomear(id, nome, oldNome));
+export const deleteCategory = (id) => exigir(repositorios().categorias.excluir(id));
 
 // --- COLEÇÕES ---
-export function subscribeCollections(callback, onError) {
-  const colRef = collection(db, "Colecoes");
-  return onSnapshot(colRef, (snapshot) => {
-    const list = snapshot.docs.map((docSnap) => ({
-      id: docSnap.id,
-      ...docSnap.data(),
-      // Normaliza para 'nome' mesmo se no banco tiver 'Nome'
-      nome: docSnap.data().nome || docSnap.data().Nome || "Sem Nome"
-    }));
-    // Ordem alfabética por padrão
-    list.sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR", { sensitivity: "base" }));
-    callback(attachDeletedMetadata(list));
-  }, (error) => {
-    console.error("Erro ao escutar Coleções:", error);
-    onError?.(error);
-  });
-}
+export const subscribeCollections = (callback, onError) =>
+  repositorios().colecoes.ouvirParaTelaV1(callback, aoFalhar("Coleções", onError));
+export const addCollectionDoc = (nome) => exigir(repositorios().colecoes.criar(nome));
+export const updateCollectionDoc = (id, nome, oldNome = null) => exigir(repositorios().colecoes.renomear(id, nome, oldNome));
+export const deleteCollectionDoc = (id) => exigir(repositorios().colecoes.excluir(id));
 
-export async function addCollectionDoc(nome) {
-  const actor = getAuditActor();
-  return await addDoc(collection(db, "Colecoes"), {
-    Nome: nome,
-    nome: nome,
-    excluido: false,
-    criadoEm: serverTimestamp(),
-    atualizadoEm: serverTimestamp(),
-    criadoPor: actor.email,
-    criadoPorUid: actor.uid,
-    atualizadoPor: actor.email,
-    historicoLogs: [
-      buildLogEntry("CRIACAO", `Coleção "${nome}" criada`)
-    ]
-  });
-}
+// --- ORIGENS (coleção de eventos) ---
+export const subscribeEvents = (callback, onError) =>
+  repositorios().origens.ouvirParaTelaV1(callback, aoFalhar("Origens", onError));
+export const addEvent = (nome, depositoId = null) => exigir(repositorios().origens.criar(nome, depositoId));
+export const updateEvent = (id, nome, depositoId) => exigir(repositorios().origens.atualizar(id, nome, depositoId));
+export const setEventDeposit = (eventId, depositoId) => exigir(repositorios().origens.definirDeposito(eventId, depositoId));
+export const deleteEvent = (id) => exigir(repositorios().origens.excluir(id));
 
-export async function updateCollectionDoc(id, nome, oldNome = null) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Colecoes", id);
-  const diff = oldNome && oldNome !== nome ? { nome: { de: oldNome, para: nome } } : { nome: { para: nome } };
-  return await updateDoc(docRef, {
-    Nome: nome,
-    nome: nome,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EDICAO", `Coleção renomeada para "${nome}"`, diff)
-    )
-  });
-}
-
-export async function deleteCollectionDoc(id) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Colecoes", id);
-  return await updateDoc(docRef, {
-    excluido: true,
-    excluidoEm: serverTimestamp(),
-    excluidoPor: actor.email,
-    excluidoPorUid: actor.uid,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EXCLUSAO", "Coleção excluída em tela (soft delete)")
-    )
-  });
-}
-
-// --- ORIGENS (COLEÇÃO FIRESTORE LEGADA: EVENTOS) ---
-export function subscribeEvents(callback, onError) {
-  const colRef = collection(db, "Eventos");
-  return onSnapshot(colRef, (snapshot) => {
-    const list = snapshot.docs.map((docSnap) => ({
-      id: docSnap.id,
-      ...docSnap.data(),
-      nome: docSnap.data().nome || docSnap.data().Nome || "Origem sem nome",
-      depositoId: docSnap.data().depositoId || null
-    }));
-    // Ordem alfabética por padrão
-    list.sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR", { sensitivity: "base" }));
-    callback(attachDeletedMetadata(list));
-  }, (error) => {
-    console.error("Erro ao escutar Origens:", error);
-    onError?.(error);
-  });
-}
-
-export async function addEvent(nome, depositoId = null) {
-  const actor = getAuditActor();
-  return await addDoc(collection(db, "Eventos"), {
-    nome: nome,
-    depositoId: depositoId || null,
-    excluido: false,
-    criadoEm: serverTimestamp(),
-    atualizadoEm: serverTimestamp(),
-    criadoPor: actor.email,
-    criadoPorUid: actor.uid,
-    atualizadoPor: actor.email,
-    historicoLogs: [
-      buildLogEntry("CRIACAO", `Origem "${nome}" criada`, { nome, depositoId: depositoId || null })
-    ]
-  });
-}
-
-export async function updateEvent(id, nome, depositoId) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Eventos", id);
-  const payload = {
-    nome: nome,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email
-  };
-  const diff = { nome };
-  if (depositoId !== undefined) {
-    payload.depositoId = depositoId || null;
-    diff.depositoId = depositoId || null;
-  }
-  payload.historicoLogs = arrayUnion(
-    buildLogEntry("EDICAO", `Origem atualizada para "${nome}"`, diff)
-  );
-  return await updateDoc(docRef, payload);
-}
-
-export async function setEventDeposit(eventId, depositoId) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Eventos", eventId);
-  return await updateDoc(docRef, {
-    depositoId: depositoId || null,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EDICAO_DEPOSITO", `Depósito vinculado alterado`, { depositoId: depositoId || null })
-    )
-  });
-}
-
-export async function deleteEvent(id) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Eventos", id);
-  return await updateDoc(docRef, {
-    excluido: true,
-    excluidoEm: serverTimestamp(),
-    excluidoPor: actor.email,
-    excluidoPorUid: actor.uid,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EXCLUSAO", "Origem excluída em tela (soft delete)")
-    )
-  });
-}
-
-// --- DEPÓSITOS / MULTI-CDS ---
-export function subscribeDeposits(callback, onError) {
-  const colRef = collection(db, "Depositos");
-  return onSnapshot(colRef, (snapshot) => {
-    const list = snapshot.docs.map((docSnap) => {
-      const data = docSnap.data();
-      return {
-        id: docSnap.id,
-        ...data,
-        nome: data.nome || data.Nome || "Depósito sem nome",
-        descricao: data.descricao || "",
-        padrao: Boolean(data.padrao)
-      };
-    });
-    // Ordem: depósito padrão primeiro, depois alfabético
-    list.sort((a, b) => {
-      if (a.padrao && !b.padrao) return -1;
-      if (!a.padrao && b.padrao) return 1;
-      return (a.nome || "").localeCompare(b.nome || "", "pt-BR", { sensitivity: "base" });
-    });
-    callback(attachDeletedMetadata(list));
-  }, (error) => {
-    console.error("Erro ao escutar Depósitos:", error);
-    onError?.(error);
-  });
-}
-
-export async function addDeposit(data) {
-  const actor = getAuditActor();
-  const nome = typeof data === 'string' ? data : (data.nome || "");
-  const descricao = typeof data === 'object' ? (data.descricao || "") : "";
-  const padrao = typeof data === 'object' ? Boolean(data.padrao) : false;
-
-  return await addDoc(collection(db, "Depositos"), {
-    nome: nome.trim(),
-    descricao: descricao.trim(),
-    padrao: padrao,
-    excluido: false,
-    criadoEm: serverTimestamp(),
-    atualizadoEm: serverTimestamp(),
-    criadoPor: actor.email,
-    criadoPorUid: actor.uid,
-    atualizadoPor: actor.email,
-    historicoLogs: [
-      buildLogEntry("CRIACAO", `Depósito "${nome.trim()}" criado`, { nome: nome.trim(), padrao })
-    ]
-  });
-}
-
-export async function updateDeposit(id, data) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Depositos", id);
-  const payload = {
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email
-  };
-  const diff = {};
-  if (data.nome !== undefined) {
-    payload.nome = data.nome.trim();
-    diff.nome = payload.nome;
-  }
-  if (data.descricao !== undefined) {
-    payload.descricao = data.descricao.trim();
-    diff.descricao = payload.descricao;
-  }
-  if (data.padrao !== undefined) {
-    payload.padrao = Boolean(data.padrao);
-    diff.padrao = payload.padrao;
-  }
-  payload.historicoLogs = arrayUnion(
-    buildLogEntry("EDICAO", `Depósito atualizado`, diff)
-  );
-
-  return await updateDoc(docRef, payload);
-}
-
-export async function deleteDeposit(id) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Depositos", id);
-  return await updateDoc(docRef, {
-    excluido: true,
-    excluidoEm: serverTimestamp(),
-    excluidoPor: actor.email,
-    excluidoPorUid: actor.uid,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EXCLUSAO", "Depósito excluído em tela (soft delete)")
-    )
-  });
-}
+// --- DEPÓSITOS ---
+export const subscribeDeposits = (callback, onError) =>
+  repositorios().depositos.ouvirParaTelaV1(callback, aoFalhar("Depósitos", onError));
+export const addDeposit = (data) => exigir(repositorios().depositos.criar(data));
+export const updateDeposit = (id, data) => exigir(repositorios().depositos.atualizar(id, data));
+export const deleteDeposit = (id) => exigir(repositorios().depositos.excluir(id));
 
 // --- PRODUTOS ---
-export function subscribeProducts(callback, onError) {
-  const colRef = collection(db, "Produtos");
-  return onSnapshot(colRef, (snapshot) => {
-    const list = snapshot.docs.map((docSnap) => {
-      const data = docSnap.data();
-      const colecaoRef = data.colecao || data.Colecao || data.colecaoRef;
-      const colecaoId = typeof colecaoRef === "object" && colecaoRef?.id 
-        ? colecaoRef.id 
-        : (typeof colecaoRef === "string" ? colecaoRef : "");
-
-      return {
-        id: docSnap.id,
-        ...data,
-        nome: data.nome || data.Nome || "Produto sem nome",
-        preco: Number(data.preco || 0),
-        precoCusto: Number(data.precoCusto || 0),
-        categoriaId: typeof data.categoria === "object" && data.categoria?.id 
-          ? data.categoria.id 
-          : (typeof data.categoria === "string" ? data.categoria : ""),
-        colecaoId: colecaoId,
-        ativo: data.ativo !== false, // Padrão é true (ativo)
-        fotoUrl: data.fotoUrl || data.foto || data.imagemUrl || data.imagem || "",
-        estoque: typeof data.estoque === "number" ? data.estoque : (Number(data.estoque) || 0),
-        estoquePorDeposito: data.estoquePorDeposito || {}
-      };
-    });
-    // Ordem alfabética por padrão
-    list.sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR", { sensitivity: "base" }));
-    callback(attachDeletedMetadata(list));
-  }, (error) => {
-    console.error("Erro ao escutar Produtos:", error);
-    onError?.(error);
-  });
-}
-
-export async function addProduct(product) {
-  const actor = getAuditActor();
-  const precoFinal = Math.round(Number(product.preco) * 100) / 100;
-  const precoCustoFinal = Math.round(Number(product.precoCusto || 0) * 100) / 100;
-  const estoqueInicial = Number(product.estoque || 0);
-
-  const payload = {
-    nome: product.nome,
-    preco: precoFinal,
-    precoCusto: precoCustoFinal,
-    categoria: product.categoriaId || "",
-    fotoUrl: product.fotoUrl || "",
-    ativo: (product.ativo === null || product.ativo === undefined || product.ativo === '') ? null : (product.ativo !== false),
-    estoque: estoqueInicial,
-    estoquePorDeposito: product.estoquePorDeposito || {},
-    excluido: false,
-    criadoEm: serverTimestamp(),
-    atualizadoEm: serverTimestamp(),
-    criadoPor: actor.email,
-    criadoPorUid: actor.uid,
-    atualizadoPor: actor.email,
-    historicoLogs: [
-      buildLogEntry("CRIACAO", `Produto "${product.nome}" criado (R$ ${precoFinal.toFixed(2)} | Est: ${estoqueInicial})`, {
-        nome: product.nome,
-        preco: precoFinal,
-        precoCusto: precoCustoFinal,
-        estoque: estoqueInicial,
-        categoriaId: product.categoriaId || "",
-        colecaoId: product.colecaoId || ""
-      })
-    ]
-  };
-
-  // Se houver colecaoId, salva como DocumentReference (tipo Reference no Firebase)
-  if (product.colecaoId) {
-    payload.colecao = doc(db, "Colecoes", product.colecaoId);
-  } else {
-    payload.colecao = null;
-  }
-
-  return await addDoc(collection(db, "Produtos"), payload);
-}
-
-export async function updateProduct(id, product, previousProduct = null) {
-  const actor = getAuditActor();
-  const precoFinal = Math.round(Number(product.preco) * 100) / 100;
-  const precoCustoFinal = Math.round(Number(product.precoCusto || 0) * 100) / 100;
-
-  const docRef = doc(db, "Produtos", id);
-  const payload = {
-    nome: product.nome,
-    preco: precoFinal,
-    precoCusto: precoCustoFinal,
-    categoria: product.categoriaId || "",
-    fotoUrl: product.fotoUrl || "",
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email
-  };
-
-  if (product.ativo !== undefined) {
-    payload.ativo = product.ativo !== false;
-  }
-  if (product.estoque !== undefined) {
-    payload.estoque = Number(product.estoque);
-  }
-  if (product.estoquePorDeposito !== undefined) {
-    payload.estoquePorDeposito = product.estoquePorDeposito;
-  }
-
-  // Se houver colecaoId, salva como DocumentReference (tipo Reference no Firebase)
-  if (product.colecaoId) {
-    payload.colecao = doc(db, "Colecoes", product.colecaoId);
-  } else {
-    payload.colecao = null;
-  }
-
-  const diff = {};
-  const changesSummary = [];
-
-  if (previousProduct) {
-    if (previousProduct.nome !== product.nome) {
-      diff.nome = { de: previousProduct.nome, para: product.nome };
-      changesSummary.push(`nome: "${previousProduct.nome}" -> "${product.nome}"`);
-    }
-    if (Number(previousProduct.preco) !== precoFinal) {
-      diff.preco = { de: Number(previousProduct.preco), para: precoFinal };
-      changesSummary.push(`preço: R$ ${Number(previousProduct.preco).toFixed(2)} -> R$ ${precoFinal.toFixed(2)}`);
-    }
-    if (Number(previousProduct.precoCusto || 0) !== precoCustoFinal) {
-      diff.precoCusto = { de: Number(previousProduct.precoCusto || 0), para: precoCustoFinal };
-      changesSummary.push(`custo: R$ ${Number(previousProduct.precoCusto || 0).toFixed(2)} -> R$ ${precoCustoFinal.toFixed(2)}`);
-    }
-    if ((previousProduct.categoriaId || "") !== (product.categoriaId || "")) {
-      diff.categoriaId = { de: previousProduct.categoriaId || "", para: product.categoriaId || "" };
-      changesSummary.push(`categoria alterada`);
-    }
-    if ((previousProduct.colecaoId || "") !== (product.colecaoId || "")) {
-      diff.colecaoId = { de: previousProduct.colecaoId || "", para: product.colecaoId || "" };
-      changesSummary.push(`coleção alterada`);
-    }
-    if (product.estoque !== undefined && Number(previousProduct.estoque) !== Number(product.estoque)) {
-      diff.estoque = { de: Number(previousProduct.estoque), para: Number(product.estoque) };
-      changesSummary.push(`estoque: ${previousProduct.estoque} -> ${product.estoque}`);
-    }
-  } else {
-    diff.preco = precoFinal;
-    diff.precoCusto = precoCustoFinal;
-    if (product.estoque !== undefined) diff.estoque = Number(product.estoque);
-  }
-
-  const logAction = diff.preco ? "MUDANCA_PRECO_PRODUTO" : "EDICAO";
-  const logDesc = changesSummary.length > 0
-    ? `Edição (${changesSummary.join(", ")})`
-    : `Produto "${product.nome}" editado (R$ ${precoFinal.toFixed(2)})`;
-
-  payload.historicoLogs = arrayUnion(buildLogEntry(logAction, logDesc, diff));
-
-  return await updateDoc(docRef, payload);
-}
-
-export async function toggleProductActive(id, currentStatus) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Produtos", id);
-  const newStatus = !currentStatus;
-  return await updateDoc(docRef, {
-    ativo: newStatus,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("STATUS", newStatus ? "Produto ativado no PDV" : "Produto ocultado no PDV", {
-        ativo: { de: Boolean(currentStatus), para: newStatus }
-      })
-    )
-  });
-}
+export const subscribeProducts = (callback, onError) =>
+  repositorios().produtos.ouvirParaTelaV1(callback, aoFalhar("Produtos", onError));
+export const addProduct = (product) => exigir(repositorios().produtos.criar(product));
+export const updateProduct = (id, product, previousProduct = null) =>
+  exigir(repositorios().produtos.atualizar(id, product, previousProduct));
+export const toggleProductActive = (id, currentStatus) => exigir(repositorios().produtos.alternarAtivo(id, currentStatus));
+export const deleteProduct = (id) => exigir(repositorios().produtos.excluir(id));
 
 export async function updateProductStock(id, newStock, depositoId = null, currentDepositStock = null) {
   const actor = getAuditActor();
@@ -664,41 +219,10 @@ export async function replenishStockBatch(replenishments, depositoId = null) {
   return await batch.commit();
 }
 
-export async function deleteProduct(id) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Produtos", id);
-  return await updateDoc(docRef, {
-    excluido: true,
-    excluidoEm: serverTimestamp(),
-    excluidoPor: actor.email,
-    excluidoPorUid: actor.uid,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EXCLUSAO", "Produto excluído em tela (soft delete)")
-    )
-  });
-}
 
 // --- VENDAS ---
-export function subscribeSales(callback, onError) {
-  const colRef = collection(db, "Vendas");
-  const q = query(colRef, orderBy("criadoEm", "desc"));
-  const entregar = (snapshot) => callback(attachDeletedMetadata(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))));
-  // M8: a escuta de reserva (sem ordenação) é cancelada junto com a principal e também avisa o erro.
-  let cancelarReserva = null;
-  const cancelar = onSnapshot(q, entregar, (error) => {
-    console.warn("Fallback ao escutar Vendas:", error);
-    cancelarReserva = onSnapshot(colRef, entregar, (erroReserva) => {
-      console.error("Erro ao escutar Vendas:", erroReserva);
-      onError?.(erroReserva);
-    });
-  });
-  return () => {
-    cancelar();
-    cancelarReserva?.();
-  };
-}
+export const subscribeSales = (callback, onError) =>
+  repositorios().vendas.ouvirParaTelaV1(callback, aoFalhar("Vendas", onError));
 
 export async function createSale(saleData) {
   const actor = getAuditActor();
@@ -941,223 +465,27 @@ export async function deleteSale(saleOrId) {
   });
 }
 
+
 // --- REGRAS DE PREÇO POR ORIGEM ---
-export function subscribePriceRules(callback, onError) {
-  const colRef = collection(db, "RegrasPreco");
-  return onSnapshot(colRef, (snapshot) => {
-    const list = snapshot.docs.map((docSnap) => ({
-      id: docSnap.id,
-      ...docSnap.data()
-    }));
-    callback(attachDeletedMetadata(list));
-  }, (error) => {
-    console.error("Erro ao escutar Regras de Preço:", error);
-    onError?.(error);
-  });
-}
-
-export async function addPriceRule(ruleData) {
-  const actor = getAuditActor();
-  return await addDoc(collection(db, "RegrasPreco"), {
-    ...ruleData,
-    excluido: false,
-    ativo: ruleData.ativo !== undefined ? ruleData.ativo : true,
-    criadoPor: actor.email,
-    criadoPorUid: actor.uid,
-    atualizadoPor: actor.email,
-    criadoEm: serverTimestamp(),
-    atualizadoEm: serverTimestamp(),
-    historicoLogs: [
-      buildLogEntry("CRIACAO", `Regra de preço criada para origem "${ruleData.origemNome || ruleData.origemId || ''}"`)
-    ]
-  });
-}
-
-export async function updatePriceRule(id, ruleData) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "RegrasPreco", id);
-  return await updateDoc(docRef, {
-    ...ruleData,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry(
-        "EDICAO",
-        `Regra de preço "${ruleData.origemNome || id}" atualizada`,
-        {
-          comissaoPadrao: ruleData.comissaoPadrao,
-          descontoPadrao: ruleData.descontoPadrao,
-          qtdCategoriasCustom: Object.keys(ruleData.precosPorCategoria || {}).length,
-          qtdColecoesCustom: Object.keys(ruleData.precosPorColecao || {}).length,
-          qtdProdutosCustom: Object.keys(ruleData.precosPorProduto || {}).length
-        }
-      )
-    )
-  });
-}
-
-export async function togglePriceRuleActive(id, currentActive) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "RegrasPreco", id);
-  const newStatus = !currentActive;
-  return await updateDoc(docRef, {
-    ativo: newStatus,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("STATUS", newStatus ? "Regra de preço ativada" : "Regra de preço pausada", {
-        ativo: { de: Boolean(currentActive), para: newStatus }
-      })
-    )
-  });
-}
-
-export async function deletePriceRule(id) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "RegrasPreco", id);
-  return await updateDoc(docRef, {
-    excluido: true,
-    ativo: false,
-    excluidoEm: serverTimestamp(),
-    excluidoPor: actor.email,
-    excluidoPorUid: actor.uid,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EXCLUSAO", "Regra de preço excluída em tela (soft delete)")
-    )
-  });
-}
+export const subscribePriceRules = (callback, onError) =>
+  repositorios().regras.ouvirParaTelaV1(callback, aoFalhar("Regras de Preço", onError));
+export const addPriceRule = (ruleData) => exigir(repositorios().regras.criar(ruleData));
+export const updatePriceRule = (id, ruleData) => exigir(repositorios().regras.atualizar(id, ruleData));
+export const togglePriceRuleActive = (id, currentActive) => exigir(repositorios().regras.alternarAtivo(id, currentActive));
+export const deletePriceRule = (id) => exigir(repositorios().regras.excluir(id));
 
 // --- PROMOÇÕES E DESCONTOS POR QUANTIDADE ---
-export function subscribePromotions(callback, onError) {
-  const colRef = collection(db, "Promocoes");
-  return onSnapshot(colRef, (snapshot) => {
-    const list = snapshot.docs.map((docSnap) => ({
-      id: docSnap.id,
-      ...docSnap.data()
-    }));
-    list.sort((a, b) => {
-      const activeA = a.ativo !== false ? 1 : 0;
-      const activeB = b.ativo !== false ? 1 : 0;
-      if (activeA !== activeB) return activeB - activeA;
-      return (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' });
-    });
-    callback(attachDeletedMetadata(list));
-  }, (error) => {
-    console.error("Erro ao escutar Promoções:", error);
-    onError?.(error);
-  });
-}
-
-export async function addPromotion(promoData) {
-  const actor = getAuditActor();
-  return await addDoc(collection(db, "Promocoes"), {
-    ...promoData,
-    excluido: false,
-    ativo: promoData.ativo !== undefined ? promoData.ativo : true,
-    criadoPor: actor.email,
-    criadoPorUid: actor.uid,
-    atualizadoPor: actor.email,
-    criadoEm: serverTimestamp(),
-    atualizadoEm: serverTimestamp(),
-    historicoLogs: [
-      buildLogEntry("CRIACAO", `Promoção "${promoData.nome || ''}" criada`, {
-        nome: promoData.nome,
-        tipoAlvo: promoData.tipoAlvo,
-        quantidadeMinima: promoData.quantidadeMinima,
-        valorDesconto: promoData.valorDesconto,
-        tipoDesconto: promoData.tipoDesconto
-      })
-    ]
-  });
-}
-
-export async function updatePromotion(id, promoData) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Promocoes", id);
-  return await updateDoc(docRef, {
-    ...promoData,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EDICAO", `Promoção "${promoData.nome || id}" atualizada`, {
-        nome: promoData.nome,
-        tipoAlvo: promoData.tipoAlvo,
-        quantidadeMinima: promoData.quantidadeMinima,
-        valorDesconto: promoData.valorDesconto,
-        tipoDesconto: promoData.tipoDesconto
-      })
-    )
-  });
-}
-
-export async function togglePromotionActive(id, currentActive) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Promocoes", id);
-  const newStatus = !currentActive;
-  return await updateDoc(docRef, {
-    ativo: newStatus,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("STATUS", newStatus ? "Promoção ativada" : "Promoção pausada", {
-        ativo: { de: Boolean(currentActive), para: newStatus }
-      })
-    )
-  });
-}
-
-export async function deletePromotion(id) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Promocoes", id);
-  return await updateDoc(docRef, {
-    excluido: true,
-    ativo: false,
-    excluidoEm: serverTimestamp(),
-    excluidoPor: actor.email,
-    excluidoPorUid: actor.uid,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EXCLUSAO", "Promoção excluída em tela (soft delete)")
-    )
-  });
-}
+export const subscribePromotions = (callback, onError) =>
+  repositorios().promocoes.ouvirParaTelaV1(callback, aoFalhar("Promoções", onError));
+export const addPromotion = (promoData) => exigir(repositorios().promocoes.criar(promoData));
+export const updatePromotion = (id, promoData) => exigir(repositorios().promocoes.atualizar(id, promoData));
+export const togglePromotionActive = (id, currentActive) => exigir(repositorios().promocoes.alternarAtivo(id, currentActive));
+export const deletePromotion = (id) => exigir(repositorios().promocoes.excluir(id));
 
 // --- DESCONTOS E TAXAS POR FORMA DE PAGAMENTO ---
-export function subscribePaymentDiscounts(callback, onError) {
-  const docRef = doc(db, "Configuracoes", "formasPagamento");
-  return onSnapshot(docRef, (docSnap) => {
-    if (docSnap.exists()) {
-      callback(docSnap.data() || {});
-    } else {
-      callback({
-        pix: { ativo: false, tipo: 'pct', valor: 0 },
-        dinheiro: { ativo: false, tipo: 'pct', valor: 0 },
-        debito: { ativo: false, tipo: 'pct', valor: 0 },
-        credito: { ativo: false, tipo: 'pct', valor: 0 }
-      });
-    }
-  }, (error) => {
-    console.error("Erro ao escutar descontos de formas de pagamento:", error);
-    onError?.(error);
-  });
-}
-
-export async function savePaymentDiscounts(discountsData) {
-  const actor = getAuditActor();
-  const docRef = doc(db, "Configuracoes", "formasPagamento");
-  const { historicoLogs: _ignore, ...cleanData } = discountsData || {};
-  return await setDoc(docRef, {
-    ...cleanData,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: actor.email,
-    historicoLogs: arrayUnion(
-      buildLogEntry("EDICAO", "Configurações de taxas e descontos por forma de pagamento atualizadas", cleanData)
-    )
-  }, { merge: true });
-}
+export const subscribePaymentDiscounts = (callback, onError) =>
+  repositorios().formas.ouvirParaTelaV1(callback, aoFalhar("descontos de formas de pagamento", onError));
+export const savePaymentDiscounts = (discountsData) => exigir(repositorios().formas.salvar(discountsData));
 // --- IMAGENS E ERROS (F3-T01: a mensagem do Firebase traduzida para as telas antigas) ---
 export { convertImageToWebP } from "./storageService";
 export { mensagemParaTela } from "./erros";

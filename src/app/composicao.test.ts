@@ -16,6 +16,7 @@ function composicaoEmMemoria() {
     geradorDeId: criarGeradorSequencial(),
     armazenamento,
     contadorDeUso: SEM_CONTAGEM_DE_USO,
+    contaAtual: () => ({ uid: 'u1', email: 'u1@teste.local' }),
   });
   return { app, banco, armazenamento };
 }

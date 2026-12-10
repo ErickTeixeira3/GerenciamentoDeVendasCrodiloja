@@ -1,6 +1,6 @@
 // Regras do check:caminhos (F3-T08). O script lê os nomes das declarações por regex; aqui se confere que a leitura
 // bate com o registro de verdade (`app/modulos.ts`).
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COLECOES_DECLARADAS, MODULOS_DE_DADOS } from '../../src/app/modulos';
 import {
@@ -15,8 +15,13 @@ import {
 } from './caminhosRegras.mjs';
 
 describe('nomesDeclarados', () => {
-  it('lê das declarações dos módulos os mesmos nomes do registro (nome e nomeNaRaiz), mais Empresas e Lojas', () => {
-    const textos = MODULOS_DE_DADOS.map((m) => readFileSync(`src/modulos/${m.id}/modulo.dados.ts`, 'utf8'));
+  it('lê das declarações dos módulos (modulo.dados.ts e colecoes.ts) os mesmos nomes do registro (nome e nomeNaRaiz), mais Empresas e Lojas', () => {
+    const textos = MODULOS_DE_DADOS.flatMap((m) =>
+      ['modulo.dados.ts', 'colecoes.ts'].map((arquivo) => {
+        const caminho = `src/modulos/${m.id}/${arquivo}`;
+        return existsSync(caminho) ? readFileSync(caminho, 'utf8') : '';
+      }),
+    );
     const esperado = new Set([
       ...NOMES_DE_ESTRUTURA,
       ...COLECOES_DECLARADAS.flatMap((c) => (c.nomeNaRaiz ? [c.nome, c.nomeNaRaiz] : [c.nome])),
@@ -67,6 +72,8 @@ describe('regras', () => {
     expect(ehCamadaDeDados('src/App.jsx', "import { a } from 'firebase/auth';")).toBe(false);
     expect(podeCitarColecoes('src/plataforma/tenancy/caminhos.ts')).toBe(true);
     expect(podeCitarColecoes('src/modulos/vendas/modulo.dados.ts')).toBe(true);
+    expect(podeCitarColecoes('src/modulos/vendas/colecoes.ts')).toBe(true);
+    expect(podeCitarColecoes('src/modulos/vendas/infra/colecoes.ts')).toBe(false);
     expect(podeCitarColecoes('src/modulos/vendas/infra/x.test.ts')).toBe(true);
     expect(podeCitarColecoes('src/modulos/vendas/infra/x.ts')).toBe(false);
   });

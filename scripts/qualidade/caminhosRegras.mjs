@@ -4,11 +4,15 @@
 /** Segmentos fixos dos caminhos v2 (plano §5.1), que também só `caminhos.ts` escreve. */
 export const NOMES_DE_ESTRUTURA = ['Empresas', 'Lojas'];
 
-/** Onde nomes de coleção podem aparecer: o construtor de caminhos, as declarações dos módulos e os testes. */
+/**
+ * Onde nomes de coleção podem aparecer: o construtor de caminhos, as declarações dos módulos (`modulo.dados.ts` e
+ * `colecoes.ts`, que também dá as chaves aos repositórios) e os testes.
+ */
 export function podeCitarColecoes(/** @type {string} */ arquivo) {
   return (
     arquivo === 'src/plataforma/tenancy/caminhos.ts' ||
     /(^|\/)modulo\.dados\.ts$/.test(arquivo) ||
+    /^src\/modulos\/[^/]+\/colecoes\.ts$/.test(arquivo) ||
     /\.test\.[jt]sx?$/.test(arquivo)
   );
 }

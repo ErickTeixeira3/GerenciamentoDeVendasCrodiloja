@@ -38,7 +38,10 @@ export interface BancoEmMemoria {
     readonly relogio: Relogio;
     online: boolean;
     readonly pendentes: (() => void)[];
+    readonly ouvintes: Set<() => void>;
   };
+  /** Avisa a cada gravação (base do leitor em memória). Devolve o cancelamento. */
+  observar(aviso: () => void): () => void;
 }
 
 export function clonar<T>(valor: T): T {
@@ -59,12 +62,23 @@ export function iguais(a: unknown, b: unknown): boolean {
 }
 
 export function criarBancoEmMemoria(relogio: Relogio = { agora: () => new Date() }): BancoEmMemoria {
-  const interno = { documentos: new Map<string, Documento>(), relogio, online: true, pendentes: [] as (() => void)[] };
+  const interno = {
+    documentos: new Map<string, Documento>(),
+    relogio,
+    online: true,
+    pendentes: [] as (() => void)[],
+    ouvintes: new Set<() => void>(),
+  };
   return {
     interno,
     ler: (caminho) => (interno.documentos.has(caminho) ? clonar(interno.documentos.get(caminho) as Documento) : null),
     semear: (caminho, dados) => {
       interno.documentos.set(caminho, clonar({ ...dados }));
+      for (const avisar of interno.ouvintes) avisar();
+    },
+    observar(aviso) {
+      interno.ouvintes.add(aviso);
+      return () => interno.ouvintes.delete(aviso);
     },
     caminhos: () => [...interno.documentos.keys()].sort(),
     definirConexao(online) {
@@ -77,30 +91,37 @@ export function criarBancoEmMemoria(relogio: Relogio = { agora: () => new Date()
   };
 }
 
-function resolver(novo: unknown, atual: unknown, agora: Date): unknown {
+/** Hora da gravação e caminho das referências. */
+interface Contexto {
+  readonly agora: Date;
+  readonly caminhoDe: (alvo: Alvo) => string;
+}
+
+function resolver(novo: unknown, atual: unknown, ctx: Contexto): unknown {
   if (novo instanceof ValorEspecial) {
-    if (novo.tipo === 'horaDoServidor') return new Date(agora);
+    if (novo.tipo === 'horaDoServidor') return new Date(ctx.agora);
+    if (novo.tipo === 'referencia') return { id: novo.alvo?.id ?? '', caminho: ctx.caminhoDe(novo.alvo as Alvo) };
     if (novo.tipo === 'incremento') return (typeof atual === 'number' ? atual : 0) + novo.numero;
     const lista = Array.isArray(atual) ? [...atual] : [];
     for (const item of novo.itens) if (!lista.some((x) => iguais(x, item))) lista.push(clonar(item));
     return lista;
   }
-  if (Array.isArray(novo)) return novo.map((x) => resolver(x, undefined, agora));
+  if (Array.isArray(novo)) return novo.map((x) => resolver(x, undefined, ctx));
   if (ehObjetoSimples(novo)) {
-    return Object.fromEntries(Object.entries(novo).map(([k, v]) => [k, resolver(v, undefined, agora)]));
+    return Object.fromEntries(Object.entries(novo).map(([k, v]) => [k, resolver(v, undefined, ctx)]));
   }
   return novo;
 }
 
-function mesclar(destino: Documento, dados: Dados, agora: Date): void {
+function mesclar(destino: Documento, dados: Dados, ctx: Contexto): void {
   for (const [campo, valor] of Object.entries(dados)) {
     const atual = destino[campo];
-    if (ehObjetoSimples(valor) && ehObjetoSimples(atual)) mesclar(atual, valor, agora);
-    else destino[campo] = resolver(valor, atual, agora);
+    if (ehObjetoSimples(valor) && ehObjetoSimples(atual)) mesclar(atual, valor, ctx);
+    else destino[campo] = resolver(valor, atual, ctx);
   }
 }
 
-function definirCampo(destino: Documento, caminho: string, valor: unknown, agora: Date): void {
+function definirCampo(destino: Documento, caminho: string, valor: unknown, ctx: Contexto): void {
   const partes = caminho.split('.');
   const ultima = partes.pop() as string;
   let mapa = destino;
@@ -108,7 +129,7 @@ function definirCampo(destino: Documento, caminho: string, valor: unknown, agora
     if (!ehObjetoSimples(mapa[parte])) mapa[parte] = {};
     mapa = mapa[parte] as Documento;
   }
-  mapa[ultima] = resolver(valor, mapa[ultima], agora);
+  mapa[ultima] = resolver(valor, mapa[ultima], ctx);
 }
 
 /** Aplica as operações numa cópia dos documentos tocados; só grava tudo se nenhuma falhar. */
@@ -118,7 +139,7 @@ function aplicar(
   operacoes: readonly Operacao[],
 ): Result<void> {
   const { documentos, relogio } = banco.interno;
-  const agora = relogio.agora();
+  const ctx: Contexto = { agora: relogio.agora(), caminhoDe };
   const copia = new Map<string, Documento | null>();
   const atual = (caminho: string) => {
     if (!copia.has(caminho)) copia.set(caminho, banco.ler(caminho));
@@ -129,17 +150,18 @@ function aplicar(
     const existente = atual(caminho);
     if (op.tipo === 'criar') {
       if (existente) return falha(erroApp('documento.existente', { detalhes: { caminho } }));
-      copia.set(caminho, resolver(op.dados, undefined, agora) as Documento);
+      copia.set(caminho, resolver(op.dados, undefined, ctx) as Documento);
     } else if (op.tipo === 'mesclar') {
       const doc = existente ?? {};
-      mesclar(doc, op.dados, agora);
+      mesclar(doc, op.dados, ctx);
       copia.set(caminho, doc);
     } else {
       if (!existente) return falha(erroApp('documento.inexistente', { detalhes: { caminho } }));
-      for (const [campo, valor] of Object.entries(op.dados)) definirCampo(existente, campo, valor, agora);
+      for (const [campo, valor] of Object.entries(op.dados)) definirCampo(existente, campo, valor, ctx);
     }
   }
   for (const [caminho, doc] of copia) if (doc) documentos.set(caminho, doc);
+  for (const avisar of banco.interno.ouvintes) avisar();
   return sucesso(undefined);
 }
 

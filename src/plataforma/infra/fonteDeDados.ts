@@ -7,6 +7,7 @@ import type { DeclaracaoDeColecao } from '../registros/colecoes';
 import type { Registro } from '../registros/registro';
 import type { UnidadeDeTrabalho } from '../aplicacao/unidadeDeTrabalho';
 import { criarCaminhos, type Caminhos, type ContextoDeTenancy, type LayoutDeCaminhos } from '../tenancy/caminhos';
+import { criarLeitorEmMemoria, criarLeitorFirestore, type Leitor } from './leitura';
 import { criarUnidadeDeTrabalhoFirestore } from './unidadeDeTrabalho/firestore';
 import { criarUnidadeDeTrabalhoEmMemoria, type BancoEmMemoria } from './unidadeDeTrabalho/memoria';
 
@@ -18,6 +19,7 @@ export const LAYOUT_DE_HOJE: LayoutDeCaminhos = Object.freeze({ tipo: 'raiz', co
 export interface DadosDaSessao {
   readonly caminhos: Caminhos;
   readonly unidadeDeTrabalho: UnidadeDeTrabalho;
+  readonly leitor: Leitor;
 }
 
 export interface FonteDeDados {
@@ -32,7 +34,11 @@ export function criarFonteFirestore(
   return {
     abrirSessao(contexto) {
       const caminhos = criarCaminhos(layout, contexto, colecoes);
-      return { caminhos, unidadeDeTrabalho: criarUnidadeDeTrabalhoFirestore(db, caminhos) };
+      return {
+        caminhos,
+        unidadeDeTrabalho: criarUnidadeDeTrabalhoFirestore(db, caminhos),
+        leitor: criarLeitorFirestore(db, caminhos),
+      };
     },
   };
 }
@@ -45,7 +51,11 @@ export function criarFonteEmMemoria(
   return {
     abrirSessao(contexto) {
       const caminhos = criarCaminhos(layout, contexto, colecoes);
-      return { caminhos, unidadeDeTrabalho: criarUnidadeDeTrabalhoEmMemoria(banco, caminhos) };
+      return {
+        caminhos,
+        unidadeDeTrabalho: criarUnidadeDeTrabalhoEmMemoria(banco, caminhos),
+        leitor: criarLeitorEmMemoria(banco, caminhos),
+      };
     },
   };
 }

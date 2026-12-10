@@ -30,7 +30,7 @@ vi.mock('firebase/firestore', () => ({
 }));
 
 import { erroApp, falha, sucesso } from '../../dominio/erros';
-import { horaDoServidor, unirAoArray } from '../../aplicacao/unidadeDeTrabalho';
+import { horaDoServidor, referenciaA, unirAoArray } from '../../aplicacao/unidadeDeTrabalho';
 import { criarRegistroDeColecoes, declararColecao } from '../../registros/colecoes';
 import { criarCaminhos } from '../../tenancy/caminhos';
 import { criarUnidadeDeTrabalhoFirestore, paraFirestore } from './firestore';
@@ -55,8 +55,17 @@ describe('adaptador Firestore', () => {
   it('converte valores especiais em qualquer profundidade e mantém o resto', () => {
     const data = new Date(1);
     expect(
-      paraFirestore({ a: horaDoServidor(), b: [{ c: unirAoArray({ d: horaDoServidor() }) }], e: data, f: null }),
-    ).toEqual({ a: 'HORA', b: [{ c: { uniao: [{ d: 'HORA' }] } }], e: data, f: null });
+      paraFirestore(
+        {
+          a: horaDoServidor(),
+          b: [{ c: unirAoArray({ d: horaDoServidor() }) }],
+          e: data,
+          f: null,
+          r: referenciaA({ colecao: 'x', id: 'k' }),
+        },
+        (alvo) => ({ ref: alvo.id }) as never,
+      ),
+    ).toEqual({ a: 'HORA', b: [{ c: { uniao: [{ d: 'HORA' }] } }], e: data, f: null, r: { ref: 'k' } });
   });
 
   it('monta o lote com set, set com merge e update, e devolve a confirmação do servidor', async () => {
