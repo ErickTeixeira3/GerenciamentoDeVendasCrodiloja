@@ -102,6 +102,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0076](#r-0076) | 2026-12-10 | F4-T01.b | Origem atual e depósito do estoque como seleções validadas da sessão (corrige M15), com as chaves antigas do aparelho passadas uma vez | Não |
 | [R-0077](#r-0077) | 2026-12-10 | F4-T01.d | Carrinho do PDV como rascunho da sessão: sobrevive à troca de aba e ao recarregamento (D-24); fim da F4-T01 | Não |
 | [R-0078](#r-0078) | 2026-12-10 | F4-T02.a | Rotas: a loja e a seção na URL, recarregar mantém a aba e o voltar do navegador troca de tela (D-24) | Não |
+| [R-0079](#r-0079) | 2026-12-10 | F4-T02.b | Seções mantidas com o `<Activity>`: trocar de aba não perde filtros e formulários (corrige M7) | Não |
 
 ## Modelo de entrada
 
@@ -2539,3 +2540,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit (os endereços `/e/...` deixam de existir; o Hosting continua reescrevendo para o `index.html`).
 - **De onde continuar:** **F4-T02.b** (ficha no plano): `<Activity>` para as 4 seções, sub-rotas das abas de Produtos e Preços e o shell em `app/`. Depois, T03, T05, T06, T07 e T08 em paralelo, e a T04 por último.
+
+## R-0079
+
+**2026-12-10 · F4-T02.b · Seções mantidas com o `<Activity>` (M7)**
+
+- **Decisões e IDs:** F4-T02.b; D-24; **M7** (corrigido); SHELL-10. A F4-T02 ganhou uma 3ª subtarefa (T02.c: sub-rotas de Produtos e Preços e o shell em `app/`), anotada no plano.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0079)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/App.jsx`: a lista `visitadas` (estado derivado durante o render, o padrão do React para guardar algo de renders anteriores) recebe cada aba aberta. Cada uma das 4 seções (PDV, Vendas, Produtos e Regras de Preço) monta na 1ª visita e fica num `<Activity mode>` (React 19.2): `visible` na aba ativa, `hidden` nas outras. Uma seção escondida guarda o estado e o DOM, mas os efeitos dela são desligados e voltam ao reexibi-la.
+- **Mudança visível (corrige o M7; SHELL-10):** trocar de aba não perde filtros, buscas e formulários abertos. Recarregar a página ainda os perde (só a aba, pela URL, e o carrinho voltam). Diagnóstico (M7 ✔, SHELL-10), matriz (M7, SHELL-10) e MAPA (`App.jsx` 180-281) atualizados.
+- **Execuções:**
+  - E2E novo em `shell.spec.ts`: "[M7 corrigido] trocar de seção não perde o filtro digitado em Produtos" (busca "Botton" em Produtos, vai a Vendas, volta: o campo mantém o texto).
+  - O mesmo teste com o `App.jsx` do commit anterior (`git stash push -- src/App.jsx`): falha como o M7 descreve (`toHaveValue`: `Expected: "Botton"`, `Received: ""`).
+  - `npm run test:e2e` completo: 46 passando (2,7 min). Nenhum seletor dos testes antigos foi confundido pelas telas escondidas.
+  - `lint:base` 86 e `typecheck` ok. `npm run verify` no pre-commit.
+- **Arquivos:** `src/App.jsx` e `tests/e2e/shell.spec.ts`; documentação: `01-diagnostico.md` (M7, SHELL-10), `02-plano.md` (T02.b concluída, T02.c e andamento), `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npm run test:e2e -- -g M7`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit (as seções voltam a desmontar ao trocar de aba).
+- **De onde continuar:** **F4-T02.c** (ficha no plano): sub-rotas das abas internas de Produtos (`ProdutosManager.jsx` 801-940) e de Preços (`RegrasPrecoView.jsx` 306-486) e o shell em `app/main.tsx`, `app/App.tsx` e `app/layout/AppShell.tsx`. Depois, T03, T05, T06, T07 e T08 em paralelo, e a T04 por último.

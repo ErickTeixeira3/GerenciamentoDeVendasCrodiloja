@@ -22,6 +22,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | A8 (Enter salva a venda na edição) | `vendas.spec.ts` › [A8 corrigido] … | F1-T04: invertido (R-0035) |
 | M1 (cancelamento estorna em dobro) | `vendas.spec.ts` › [M1 corrigido] … (2 casos: dois aparelhos e botão travado) | F1-T06: invertido (R-0036) |
 | M5 (rótulo "PIX (R$ undefined)") | `pdv.spec.ts` › pix com desconto … [M5 corrigido] | F1-T07: invertido (R-0032) |
+| M7 (trocar de aba perde carrinho, filtros e formulários) | `pdv.spec.ts` › o carrinho sobrevive à troca de aba e ao recarregamento; `shell.spec.ts` › [M7 corrigido] trocar de seção não perde o filtro digitado em Produtos | F4-T01.d e F4-T02.b: testes novos (R-0077, R-0079) |
 | M15 (origem e depósito salvos sem validação) | `shell.spec.ts` › [M15 corrigido] origem salva … e `produtos.spec.ts` › [M15 corrigido] depósito salvo …; unidade: `src/plataforma/ui/dados/selecao.test.ts` e `src/app/composicao.test.ts` | F4-T01.b: teste novo (R-0076) |
 | M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [M9 corrigido] … | F1-T05: invertido (R-0037) |
 | M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
@@ -63,7 +64,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-07 | Aplicado em <html data-theme> por um script anti-flash no index.html e também pelo App. | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-08 | Toggle Sol/Lua no Navbar e no Login, com tooltip "Mudar para Modo Claro/Escuro". | E2E: `shell.spec.ts` › tema claro por padrão, alternância salva no aparelho |
 | SHELL-09 | Logo invertido no tema escuro (.crodiloja-logo). | UAT-01 (passo a aprovar) |
-| SHELL-10 | Abas pdv (padrão, não persistida), vendas, produtos e regras. Trocar de aba zera o… | E2E: `shell.spec.ts` › abas e versão na barra; `pdv.spec.ts` › o carrinho sobrevive à troca de aba e ao recarregamento (F4-T01.d); `shell.spec.ts` › [F4-T02] a seção fica na URL… e [F4-T02] sem login, qualquer caminho leva ao login… (F4-T02.a) |
+| SHELL-10 | Abas pdv (padrão, não persistida), vendas, produtos e regras. Trocar de aba zera o… | E2E: `shell.spec.ts` › abas e versão na barra; `pdv.spec.ts` › o carrinho sobrevive à troca de aba e ao recarregamento (F4-T01.d); `shell.spec.ts` › [F4-T02] a seção fica na URL… e [F4-T02] sem login, qualquer caminho leva ao login… (F4-T02.a); [M7 corrigido] trocar de seção não perde o filtro… (F4-T02.b) |
 | SHELL-11 | Layout com 100dvh, em coluna e overflow: hidden. | UAT-01 (passo a aprovar) |
 | SHELL-12 | O header só se esconde automaticamente com celular deitado (innerW>innerH &&… | UAT-01 (passo a aprovar) |
 | SHELL-13 | O EventosModal fica sempre montado. Toast e Confirm só existem no ramo autenticado. | UAT-12 (passo a aprovar) |

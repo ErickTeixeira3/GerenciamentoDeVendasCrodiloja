@@ -173,3 +173,16 @@ test('[F4-T02] sem login, qualquer caminho leva ao login; logado, caminho descon
   await page.goto(`${LOJA}/produtos`);
   await expect(page.getByText('Catálogo & Categorias')).toBeVisible();
 });
+
+test('[M7 corrigido] trocar de seção não perde o filtro digitado em Produtos @SHELL-10', async ({ page }) => {
+  // F4-T02.b (R-0079): as seções ficam montadas depois da 1ª visita, escondidas com o `<Activity>`.
+  await entrar(page);
+  await irPara(page, 'Produtos');
+  const busca = page.getByPlaceholder('Pesquisar por nome do produto...');
+  await busca.fill('Botton');
+  await irPara(page, 'Vendas');
+  await expect(page.getByText('Histórico de Vendas')).toBeVisible();
+  await expect(busca).toBeHidden();
+  await irPara(page, 'Produtos');
+  await expect(busca).toHaveValue('Botton');
+});

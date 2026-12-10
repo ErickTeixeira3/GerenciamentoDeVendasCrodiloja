@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { Activity, useState, useEffect } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import Navbar from './components/Navbar';
 import PDVView from './components/PDV/PDVView';
@@ -32,6 +32,10 @@ export default function App() {
   const rota = lerRota(useLocation().pathname);
   const navegar = useNavigate();
   const activeTab = abaDaSecao(rota.tipo === 'loja' && rota.secao ? rota.secao : SECAO_INICIAL);
+  // Seções mantidas (F4-T02.b, M7): cada tela monta na 1ª visita e depois só se esconde (`<Activity>`), sem perder filtros e formulários.
+  const [visitadas, setVisitadas] = useState(() => [activeTab]);
+  if (!visitadas.includes(activeTab)) setVisitadas([...visitadas, activeTab]);
+  const modo = (aba) => (aba === activeTab ? 'visible' : 'hidden');
   
   // Dados do Firestore: as stores da sessão, um listener por coleção (F4-T01.c)
   const {
@@ -184,7 +188,8 @@ export default function App() {
 
       {/* Conteúdo Principal de acordo com a Aba */}
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
-        {activeTab === 'pdv' && (
+        {visitadas.includes('pdv') && (
+          <Activity mode={modo('pdv')}>
           <PDVView
             products={products}
             categories={categories}
@@ -203,9 +208,11 @@ export default function App() {
             setIsHeaderHidden={setIsHeaderHidden}
             carrinho={sessao.carrinho}
           />
+          </Activity>
         )}
 
-        {activeTab === 'vendas' && (
+        {visitadas.includes('vendas') && (
+          <Activity mode={modo('vendas')}>
           <VendasList
             sales={sales}
             events={events}
@@ -215,9 +222,11 @@ export default function App() {
             collections={collections}
             priceRules={priceRules}
           />
+          </Activity>
         )}
 
-        {activeTab === 'produtos' && (
+        {visitadas.includes('produtos') && (
+          <Activity mode={modo('produtos')}>
           <ProdutosManager
             products={products}
             categories={categories}
@@ -227,9 +236,11 @@ export default function App() {
             selectedDepositId={depositoSelecionado}
             setSelectedDepositId={setDepositoSelecionado}
           />
+          </Activity>
         )}
 
-        {activeTab === 'regras' && (
+        {visitadas.includes('regras') && (
+          <Activity mode={modo('regras')}>
           <RegrasPrecoView
             priceRules={priceRules}
             promotions={promotions}
@@ -243,6 +254,7 @@ export default function App() {
             onGoToPDV={() => handleTabChange('pdv')}
             onOpenNewEventModal={() => setIsEventModalOpen(true)}
           />
+          </Activity>
         )}
       </main>
 
