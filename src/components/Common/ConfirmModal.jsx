@@ -1,36 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
 import { AlertTriangle, HelpCircle, X } from 'lucide-react';
 
-let openDialogHandler = null;
+import { criarFilaDeConfirmacao } from '@plataforma/ui/confirmacao/fila';
+
+// F4-T03.a (M20): os pedidos entram numa fila; cada um espera a sua vez e recebe a própria resposta.
+const fila = criarFilaDeConfirmacao();
 
 export const confirmDialog = (options) => {
-  return new Promise((resolve) => {
-    if (openDialogHandler) {
-      openDialogHandler({
-        isOpen: true,
-        title: options.title || 'Confirmação',
-        message: options.message || 'Tem certeza que deseja prosseguir?',
-        confirmText: options.confirmText || 'Confirmar',
-        cancelText: options.cancelText || 'Cancelar',
-        danger: options.danger !== false,
-        resolve
-      });
-    } else {
-      console.warn('ConfirmModal não está montado.');
-      resolve(false);
-    }
+  if (!fila.temDialogo()) console.warn('ConfirmModal não está montado.');
+  return fila.pedir({
+    isOpen: true,
+    title: options.title || 'Confirmação',
+    message: options.message || 'Tem certeza que deseja prosseguir?',
+    confirmText: options.confirmText || 'Confirmar',
+    cancelText: options.cancelText || 'Cancelar',
+    danger: options.danger !== false,
   });
 };
 
 export default function ConfirmModal() {
-  const [dialog, setDialog] = useState(null);
-
-  useEffect(() => {
-    openDialogHandler = setDialog;
-    return () => {
-      openDialogHandler = null;
-    };
-  }, []);
+  const dialog = useSyncExternalStore(fila.assinar, fila.atual)?.dados ?? null;
 
   // Fecha com ESC
   useEffect(() => {
@@ -38,8 +27,7 @@ export default function ConfirmModal() {
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        dialog.resolve(false);
-        setDialog(null);
+        fila.responder(false);
       }
     };
 
@@ -50,13 +38,11 @@ export default function ConfirmModal() {
   if (!dialog || !dialog.isOpen) return null;
 
   const handleConfirm = () => {
-    dialog.resolve(true);
-    setDialog(null);
+    fila.responder(true);
   };
 
   const handleCancel = () => {
-    dialog.resolve(false);
-    setDialog(null);
+    fila.responder(false);
   };
 
   return (

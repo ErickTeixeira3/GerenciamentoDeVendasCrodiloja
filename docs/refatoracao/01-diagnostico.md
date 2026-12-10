@@ -266,7 +266,7 @@ Os itens abaixo já foram deduplicados entre as auditorias. **✔** indica que f
 | M17 | Promoções acumulam **sem teto nem prioridade**: duas de 60% sobre o mesmo item somam 120%, limitado só pelo total ≥ 0 | fs:1293-1373 |
 | M18 | Foto em base64 mais logs no mesmo documento caminham para 1 MiB. Ao estourar, cancelar uma venda daquele produto falha, porque o estorno grava log | fs:936 |
 | M19 | O item adicionado na edição de venda usa o preço de tabela, mostra o estoque legado e aceita produto inativo | EditSaleModal:172-204 |
-| M20 | Duas chamadas simultâneas de `confirmDialog` deixam a primeira Promise **pendente para sempre** | ConfirmModal:4-23 |
+| M20 ✔ | Duas chamadas simultâneas de `confirmDialog` deixam a primeira Promise **pendente para sempre** | ConfirmModal:4-23 |
 | M21 | Seed de produtos de teste em produção, sem trava. Aparece quando a lista está vazia, inclusive por erro de listener | PDV:653-687 |
 
 ### 5.3 Severidade BAIXA
@@ -580,7 +580,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 ### 9.2 Componentes comuns
 
 **Confirm**
-- [ ] **COMUM-01** `await confirmDialog({title, message, confirmText, cancelText, danger})` devolve um booleano.
+- [ ] **COMUM-01** `await confirmDialog({title, message, confirmText, cancelText, danger})` devolve um booleano. **Mudou na F4-T03.a (R-0082; corrige o M20):** pedidos feitos antes de responder o anterior entram numa fila e aparecem um de cada vez, cada um com a própria resposta; se o diálogo sai da tela (logout), os pendentes recebem `false`.
 - [ ] **COMUM-02** Valores padrão: "Confirmação", "Tem certeza que deseja prosseguir?", "Confirmar", "Cancelar", com `danger=true`.
 - [ ] **COMUM-03** ESC, clique no fundo e X cancelam. Confirmar tem `autoFocus`, então Enter confirma.
 - [ ] **COMUM-04** Usa `white-space: pre-line`. Ícone AlertTriangle ou HelpCircle. Se não estiver montado, faz `console.warn` e resolve `false`.

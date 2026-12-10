@@ -105,6 +105,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0079](#r-0079) | 2026-12-10 | F4-T02.b | Seções mantidas com o `<Activity>`: trocar de aba não perde filtros e formulários (corrige M7) | Não |
 | [R-0080](#r-0080) | 2026-12-10 | F4-T02.c | Sub-rotas das abas internas de Produtos e Preços: recarregar mantém a aba interna e o voltar troca de aba | Não |
 | [R-0081](#r-0081) | 2026-12-10 | F4-T02.d | Shell em `src/app/` (TypeScript): `main.tsx`, `App.tsx` e `layout/AppShell.tsx`, sem mudar o comportamento; fim da F4-T02 | Não |
+| [R-0082](#r-0082) | 2026-12-10 | F4-T03.a | Confirm em fila: dois pedidos seguidos aparecem um de cada vez, cada um com a própria resposta (corrige M20) | Não |
 
 ## Modelo de entrada
 
@@ -2615,3 +2616,26 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** a F4-T02 está concluída. Próximas: **T03, T05, T06, T07 e T08**, que podem andar em paralelo (AGENTS.md §9), e a **T04** por último; as fichas estão no plano. A T03 (providers) mexe no tema e nos toasts que agora estão em `src/app/App.tsx` e `src/app/layout/AppShell.tsx`.
+
+## R-0082
+
+**2026-12-10 · F4-T03.a · Confirm em fila (M20)**
+
+- **Decisões e IDs:** F4-T03.a; **M20** (corrigido); COMUM-01 a COMUM-04. A F4-T03 foi dividida em 5 subtarefas (T03.a a T03.e), anotadas na ficha do plano.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0082)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/ui/confirmacao/fila.ts`: `criarFilaDeConfirmacao<T>()`, sem React. `pedir(dados)` entra na fila e resolve com a resposta (sem diálogo montado, `false` na hora, como antes); `atual()` é o 1º da fila; `responder(resposta)` resolve o atual e passa ao próximo; `assinar(avisar)` é o que o diálogo usa (quando o último sai, os pendentes recebem `false`); `temDialogo()`.
+  2. `src/components/Common/ConfirmModal.jsx`: o `openDialogHandler` (um diálogo só, substituído pelo 2º pedido) saiu. O `confirmDialog` chama `fila.pedir`, com os mesmos valores padrão e o mesmo `console.warn` quando o diálogo não está montado (COMUM-04); o `ConfirmModal` lê o pedido atual com `useSyncExternalStore` e responde pela fila (Confirmar, Cancelar, X, fundo e ESC). O desenho do diálogo não mudou.
+- **Mudança visível (corrige o M20; COMUM-01):** um 2º pedido de confirmação feito antes de responder o 1º espera a vez e aparece depois; cada pedido recebe a própria resposta. Antes, o 2º substituía o 1º, e a ação do 1º ficava esperando para sempre. Se o diálogo sai da tela (logout), os pedidos pendentes recebem "não".
+- **Execuções:**
+  - `npx vitest run src/plataforma/ui/confirmacao src/components/Common`: 4 passando (3 da fila, inclusive o [M20 corrigido], e 1 do `ConfirmModal` renderizado, `src/components/Common/ConfirmModal.test.tsx`, com dois `confirmDialog` seguidos).
+  - O teste do `ConfirmModal` com o `ConfirmModal.jsx` do commit anterior (`git stash push -- src/components/Common/ConfirmModal.jsx`): falha como o M20 descreve (o diálogo "Primeiro" não aparece, porque o 2º pedido o substituiu).
+  - A 1ª versão do teste da fila passou da linha de base do lint (`vitest(require-mock-type-parameters)`, 2): corrigida com `vi.fn<() => void>()`.
+  - `npm run test:e2e` completo: 47 passando (2,9 min). Rodou antes de o `console.warn` voltar ao `confirmDialog` (uma linha, coberta pelo teste de unidade de `temDialogo`).
+  - `typecheck` ok; `lint:base` 86; `check:dependencias` 0 violações. `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/ui/confirmacao/{fila,fila.test}.ts` e `src/components/Common/ConfirmModal.test.tsx`; alterado `src/components/Common/ConfirmModal.jsx`; documentação: `01-diagnostico.md` (M20 ✔, COMUM-01), `02-plano.md` (subtarefas da T03 e andamento), `04-matriz-verificacao.md` (M20, COMUM-01), `MAPA.md` (`ConfirmModal.jsx` 4-24) e este registro.
+- **Como verificar:** `npx vitest run src/components/Common src/plataforma/ui/confirmacao`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T03.b** (tema e toasts; ficha no plano). Depois T03.c a T03.e, T05 a T08 (em paralelo) e a T04 por último.

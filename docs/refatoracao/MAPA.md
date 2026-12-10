@@ -161,7 +161,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| `Common/ConfirmModal.jsx` 4-24 | Singleton `confirmDialog` (segunda chamada deixa a primeira pendente, **M20**) | `app/providers/ConfirmProvider.tsx` (fila) + hook `useConfirm` | F4-T03 | planejado |
+| `Common/ConfirmModal.jsx` 4-24 | Singleton `confirmDialog` (segunda chamada deixa a primeira pendente, **M20**) | `app/providers/ConfirmProvider.tsx` (fila) + hook `useConfirm` | F4-T03 | em andamento (R-0082: a fila está em `src/plataforma/ui/confirmacao/fila.ts`, e o `confirmDialog` e o `ConfirmModal` a usam, M20; o provider e o hook ficam para a F5-T02, com o diálogo novo) |
 | `Common/ConfirmModal.jsx` 25-180 | UI do diálogo | `shared/ui/ConfirmDialog.tsx` sobre `shared/ui/Modal.tsx` | F5-T02 | planejado |
 | `Common/ToastContainer.jsx` 5-24 | Singleton com Set de listeners | `app/providers/ToastProvider.tsx` + hook `useToast` | F4-T03 | planejado |
 | `Common/ToastContainer.jsx` 25-140 | UI do toast | `shared/ui/Toast.tsx` | F5-T02 | planejado |
