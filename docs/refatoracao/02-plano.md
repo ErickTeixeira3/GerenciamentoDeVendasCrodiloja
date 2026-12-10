@@ -256,6 +256,7 @@ A coluna "Origem" indica quem decidiu:
 | D-77 | **Trabalho com vários agentes** (revisão final): um coordenador integra, numera os registros e é o único que acessa a homologação e a produção; os executores trabalham em worktrees fora do OneDrive, com emulador próprio e arquivos exclusivos. Arquivos grandes são explorados por faixas do MAPA e cortados por um agente só, antes do trabalho em paralelo (AGENTS.md §9) | Usuário (pedido) e IA (protocolo) | §7.0, §12, AGENTS.md §9 |
 | D-78 | **Operação com custo mínimo no Spark** (revisão final):<br>• backup incremental a partir da F6, e auditorias (`audit:*`) sobre o backup local, sem ler a produção;<br>• a auditoria da criação não copia o documento, e a da edição guarda só o que mudou;<br>• `ErrosApp` com id determinístico: um documento por erro, conta e dia;<br>• resumos diários com os recortes que os KPIs usam;<br>• lucro em período longo medido antes; se passar do orçamento, um resumo diário de custo entra numa tarefa própria;<br>• semente, dados do emulador e golden master fora do OneDrive | IA (técnica) | §3.4, §5.1, §5.2, §10, F0-T06, F6-T04, F7-T06 |
 | D-79 | **Limite de tamanho do JavaScript na F3 e na F4** (pedido de 2026-12-09, na liberação da F3: "aumente o limite da forma que precisa, mas de forma otimizada ainda"):<br>• o cache offline do Firestore (D-20, A6), o Zod e as camadas novas aumentam o bundle antes da divisão em partes (F4-T04);<br>• a cada tarefa, o limite do `check:bundle` sobe só o que foi medido, com folga de até 1,5 kB, e só depois das otimizações possíveis (por exemplo, Auth só com e-mail e senha e `zod/mini`), anotadas no REGISTRO;<br>• na F4-T04, o `check:bundle` passa a medir o JavaScript da abertura, com a meta de 250 kB da DoD-16. Exceção à regra de que as linhas de base só descem (AGENTS.md §2, regra 8) | Usuário | F3, F4-T04, DoD-16 |
+| D-80 | **Releases só quando necessárias** (pedido de 2026-12-10, na liberação da F4: "só publique se for necessário publicar. se não, vamos aguardar até estar tudo finalizado pra publicar"):<br>• a R2 (F3) não é publicada agora; o pedido de confirmação do R2 (código do `deploy:prod`) perde a validade;<br>• as próximas releases saem juntas, quando forem necessárias (por exemplo, antes da virada da F6, que exige o app novo na produção, ou para um hotfix) ou quando você pedir; cada uma segue o roteiro do §9 e o §6;<br>• uma fase cuja entrada cita uma release (F4: R2; F5: R3) começa quando a fase anterior termina; as fases que mexem em dados da produção (F6) continuam exigindo a release antes | Usuário | §7.0, §9, F3, F4, F5 |
 
 ### 2.2 Correção dos bugs do diagnóstico
 
@@ -1296,8 +1297,8 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
 | F1 | F0-T04, T05, T06, T09 e T12 | R1 publicada; testes dos bugs invertidos | (T02 + T07 + T08) ∥ T03 ∥ (T04 + T06) ∥ T05 ∥ T09; T11 por último |
 | F2 | F0 (a F2-T10 só depois da R1) | Domínio com pelo menos 95% de branches; golden master e teste diferencial sem diferença não explicada | T01 → T02; depois T03 a T08 e T11 a T14 ∥; T06 → T09 → T10, uma subtarefa por arquivo |
 | F3 | F2 | R2 publicada, com roteiro curto de teste nos tablets | T01 → T08 → T09 → T02 → T03 → T10 → T04 (uma subtarefa por correção) → T05 ∥ T07 → T06 |
-| F4 | R2 | R3 publicada, com `Sistema/app` criado (com confirmação) e o VersionGate ativo | T01 → T02 → (T03 ∥ T05 ∥ T06 ∥ T07 ∥ T08) → T04 |
-| F5 | R3 e as capturas "antes" | R4 e UAT; checklist verde; legado removido | T01 (infraestrutura) → T02 → corte mecânico dos arquivos grandes → T03 ∥ T04 ∥ T05.a–e ∥ T06 ∥ T07 → T08 |
+| F4 | F3 (D-80: sem esperar a R2) | Tarefas concluídas, com o VersionGate pronto; a release (R2 + R3, com `Sistema/app` criado com confirmação) sai quando for necessária ou pedida (D-80) | T01 → T02 → (T03 ∥ T05 ∥ T06 ∥ T07 ∥ T08) → T04 |
+| F5 | F4 (D-80) e as capturas "antes" | R4 e UAT; checklist verde; legado removido | T01 (infraestrutura) → T02 → corte mecânico dos arquivos grandes → T03 ∥ T04 ∥ T05.a–e ∥ T06 ∥ T07 → T08 |
 | F6 | R4 e o protótipo do lote de venda nas regras (RSK-15) | Virada concluída (§6.4) e estável | T01 → (T02 ∥ T04 ∥ T06 ∥ T08 ∥ T09 ∥ T10) → T05 → T03 → T07 |
 | F7 | R5 estável | R6 e UAT | T01 → (T02 ∥ T04 ∥ T05 ∥ T06) → T07 a T10 |
 | F8 | Ver as dependências acima | R7 publicada; App Check obrigatório; cabeçalhos ativos | T04 a T08 ∥; T11 depois da T04 e da T08 |
@@ -1611,43 +1612,68 @@ Status das tarefas da F2 sem linha de status: planejada.
     - `plataforma/dominio/eventos.ts`: `EventoDeDominio` (tipo, versão, id do agregado, dados e `auditoriaV1`, a entrada do histórico de hoje) e `definirEvento`. `plataforma/eventos/registros.ts`: o registro `plataforma.eventos` (chave `Tipo@versao`, com contrato), o de assinantes (`plataforma.eventos.assinantes`), `assinantesSemEvento` e `publicarEventos` (a falha de um assinante não desfaz a operação).
     - Catálogo v1: `VendaRegistrada`, `VendaEditada` e `VendaCancelada` (`vendas/dominio/eventos.ts`) e `EstoqueAjustado` (definição, ajuste, reposição e estorno; `estoque/dominio/eventos.ts`), com os textos de hoje e valores com vírgula. Os módulos os declaram no `modulo.dados.ts` (`ModuloDadosDef.eventos`, opcional) e o `app/modulos.ts` os junta em `EVENTOS_DECLARADOS`.
     - Contribuidores do lote de venda: `vendas/aplicacao/contribuidores.ts` (`vendas.contribuidoresDoLote`, só `criar` e `incrementar`), exportado por `vendas/publico/aplicacao`. A raiz de composição monta os três registros, aceita entradas do app antes de congelar (`registrarExtensoes`) e recusa assinante de evento que não existe. Os casos de uso da F3-T04 gravam os eventos e chamam os contribuidores.
-- **Release R2,** com um roteiro curto de teste nos tablets, porque muda a gravação e o uso sem rede.
+- **Release R2,** com um roteiro curto de teste nos tablets, porque muda a gravação e o uso sem rede. **Adiada pela D-80** (2026-12-10): sai junto com a próxima release.
 
 ### F4. Shell do app
+
+**Liberada pelo usuário em 2026-12-10** (R-0073), sem a R2 (D-80). Trabalho de um agente só até a T02; depois, T03, T05, T06, T07 e T08 podem andar em paralelo (AGENTS.md §9). O estado de cada tarefa fica na linha "Status" dela.
+
+**Divisão entre agentes (2026-12-10).** A cota de um agente não cobre a fase inteira. Quem estiver com a fase atualiza esta lista a cada entrega, e a última entrada do REGISTRO diz de onde continuar. Nenhuma tarefa fica pela metade: se a cota não der para uma tarefa inteira, o agente para antes de começá-la.
+- **1º agente** (R-0073 em diante): fichas (R-0073), T01.a → T01.b → T01.c → T01.d → T02; a T03, se sobrar cota.
+- **Próximo agente:** o que sobrar da lista acima; depois T03 ∥ T05 ∥ T06 ∥ T07 ∥ T08 (com executores, pelo §9, se quiser) e a T04 por último. A release (R2 + R3) só sai quando necessária ou pedida (D-80), e então inclui a criação do `Sistema/app` na produção (§6).
+- **Andamento:** fichas concluídas (R-0073). Próxima: F4-T01.a.
+
+**Decisões de implementação da F4** (técnicas, desta revisão):
+- **Stores:** Zustand, com stores *vanilla* (`zustand/vanilla`) criadas pela raiz de composição da sessão e descartadas com ela (D-72); os componentes leem por seletores (`useStore(store, seletor)`). A store de um módulo fica no `ui/` dele e sai pelo `publico/ui`; quem a liga aos repositórios é o `app/` (a `ui` não importa `infra`, §4.3). Até a F5, as stores das coleções guardam o formato que as telas antigas recebem hoje (`ouvirParaTelaV1`), e os contêineres repassam as mesmas props; as telas novas da F5 passam a usar o `ouvir` com os tipos do domínio.
+- **Rotas:** React Router (modo *data*, `createBrowserRouter`, rotas `lazy`). O Hosting já reescreve tudo para o `index.html`. As seções da loja (PDV, Vendas, Produtos e Preços) ficam montadas depois da primeira visita, escondidas com o `<Activity>` do React 19.2: trocar de seção não perde o estado (M7) sem que cada tela antiga precise guardar o próprio estado numa store. As abas internas de Produtos e Preços viram sub-rotas, e a tela antiga recebe a aba e a troca pelas props.
+- **Mudanças visíveis previstas** (com o checklist e a matriz atualizados em cada tarefa): a seção aberta fica na URL e volta depois de recarregar (SHELL-10; M7, D-24); trocar de seção preserva carrinho, filtros e formulários (M7); a origem e o depósito salvos são validados (M15); Toast e Confirm em fila (M20). As chaves antigas do aparelho (`crodiloja_event_id`, `crodiloja_selected_deposit`) passam uma vez para as chaves com conta, empresa e loja; o tema continua por aparelho (`crodiloja_theme`), porque o login e o script anti-flash o leem antes de haver conta (SHELL-06, SHELL-07).
+- **VersionGate:** sem o documento `Sistema/app`, ou sem rede, não bloqueia (a venda sem rede continua, A6). Criar o documento na produção é escrita (§6) e vai junto com a release.
 
 - **F4-T01 · Stores.**
   - Sessão, montada pela raiz de composição da sessão (D-72): conta, empresa e loja atuais e permissões efetivas. Até a F6, as participações vêm de um adaptador v1 fixo: as 3 contas, com os papéis da D-70.
   - A origem atual validada fica na store do módulo de origens. Corrige A5 e M15.
   - Coleções com seletores: um listener por coleção para o app todo.
   - Carrinho persistido por conta, empresa e loja (D-24).
+  - **Ficha.** Depende da F3. MAPA: `App.jsx` 25-54, 92-123 e 132-137; `ProdutosManager.jsx` 192-277 (depósito salvo); `PDVView.jsx` 415-508 (carrinho); `state/sessao`. IDs: A5, M15, D-24, D-47, D-70, D-72; SHELL-03 a SHELL-05, PDVCAR-*, DADOS-09. Fora: rotas (T02), providers (T03), escolha de loja e troca de conta (T06). Subtarefas, cada uma com commit e registro:
+    - **T01.a · Sessão.** `zustand` (versão exata). Porta `Participacoes` (`plataforma/aplicacao/participacoes.ts`: participações da conta e se é admin da plataforma) com o adaptador v1 fixo (`plataforma/infra/participacoesV1.ts`: os 3 UIDs que já estão no `firestore.rules`, sem e-mail; `mar…` titular, `cro…` gerente da empresa, `eri…` admin, D-70) e o de memória. Store da sessão (`plataforma/ui/sessao/`: conta, empresa, loja, `Ator` e `pode(acao)`), aberta pela raiz de composição da sessão. Aceite: testes de unidade da porta, do adaptador e da store; as 3 contas podem todas as ações da tela de hoje (nada muda para elas).
+    - **T01.b · Origem e depósito atuais.** Store da origem atual em `modulos/origens/ui` (chave `origens:{uid}:{e}:{l}:atual`), validada contra a lista: sem valor ou com uma origem que não existe mais, cai na 1ª em A-Z (SHELL-04, SHELL-05; corrige M15). O mesmo para o depósito selecionado de Produtos, em `modulos/estoque/ui`. Migração única das chaves antigas. Aceite: teste que falhava antes (origem salva excluída) e E2E de SHELL-04 e SHELL-05 ajustados para a chave nova.
+    - **T01.c · Coleções.** Uma store por coleção (`EstadoDaLeitura`: carregando, pronto e erro), no `ui/` do módulo dono, ligada aos repositórios pela raiz de composição da sessão; o aviso fixo do M8 (um por código de erro) passa para o shell. O `App.jsx` deixa de ter os 9 `useState` e os 9 `subscribe*`, e as telas antigas recebem as mesmas props por contêineres. Aceite: E2E inteiro verde; um listener por coleção (teste de unidade com o leitor em memória).
+    - **T01.d · Carrinho.** O carrinho do PDV numa store da sessão, persistida em `pdv:{uid}:{e}:{l}:carrinho` e validada na leitura (D-24, SHELL-10): sobrevive à troca de seção e ao recarregamento. Aceite: teste de unidade da store e E2E (recarregar mantém o carrinho; trocar de conta não mostra o carrinho da outra).
 - **F4-T02 · Router com rotas lazy.**
   - Rotas da loja, sob `/e/{empresaId}/l/{lojaId}/`: `pdv`, `vendas`, `produtos/{lista,estoque,categorias,colecoes}` e `precos/{origens,promocoes,pagamentos}`. Cada módulo declara as próprias rotas (F4-T08).
   - Fora da loja: `/login` e `/escolher` (empresa e loja).
   - O botão voltar do Android funciona.
   - O estado das telas é preservado (M7).
+  - **Ficha.** Depende da T01. Cria `app/router.tsx`, `app/main.tsx`, `app/App.tsx` e `app/layout/AppShell.tsx`; o `App.jsx` e o `main.jsx` antigos saem (MAPA `main.jsx` 1-10, `App.jsx` 124-281, `ProdutosManager.jsx` 801-940, `RegrasPrecoView.jsx` 306-486). `react-router` (versão exata). `/` e `/escolher` levam à loja da sessão (a escolha de verdade é da T06); rota desconhecida volta para o PDV. IDs: M7, D-24; SHELL-10, SHELL-11, SHELL-18, PROD-01, REGRAS-*. Aceite: E2E de navegação (seção na URL, recarregar, voltar do navegador e estado preservado ao trocar de seção) e o E2E antigo verde.
 - **F4-T03 · Providers.**
   - Toast e Confirm com fila (M20).
   - Tema.
   - ErrorBoundary por rota.
   - VersionGate, lendo `Sistema/app` (D-44). Criar esse documento em produção antes da R3 exige confirmação.
   - Estado de conexão.
+  - **Ficha.** Depende da T02. Cria `app/providers/{Tema,Toast,Confirm,Conexao}Provider.tsx` e `app/gates/{VersionGate,ErrorBoundary}.tsx`; a fachada `toast`/`confirmDialog` das telas antigas passa a chamar os providers (MAPA `ConfirmModal.jsx` 4-24, `ToastContainer.jsx` 5-24, `App.jsx` 55-82). A plataforma declara `global/Sistema` e o repositório de leitura de `Sistema/app` fica em `plataforma/infra`. IDs: M20, D-44; SHELL-06 a SHELL-09, SHELL-13, COMUM-*. Aceite: teste do M20 que falhava antes; VersionGate testado com versão menor, igual, documento ausente e sem rede.
 - **F4-T04 · Code splitting.**
   - Chunks separados para Firebase e React, e um por rota.
   - Depois do login, o app carrega antes os arquivos de todas as rotas, para elas abrirem sem rede. Se a carga de uma rota falhar depois de um deploy, a página recarrega uma vez.
   - Orçamento de tamanho verificado no CI.
+  - **Ficha.** Depende de todas as outras tarefas da F4. Altera `vite.config.js` (`manualChunks`) e `.size-limit.json`: o `check:bundle` passa a medir o JavaScript da abertura, com a meta de 250 kB (D-79, DoD-16), e um limite por rota. Aceite: E2E sem rede depois do login abre todas as seções; teste da recarga única.
 - **F4-T05 · Componentes extraídos.** Navbar, seletor de origem e Login.
+  - **Ficha.** Depende da T02 (e usa os providers da T03, se já existirem). Cria `app/layout/{Navbar,SeletorOrigem}.tsx` e a tela de login no módulo novo `modulos/equipe/ui` (só `ui/` e `publico/ui` por ora); saem `Navbar.jsx` e `Auth/LoginScreen.jsx` (MAPA: linhas da Navbar e do Login). Sem mudança visível. IDs: SHELL-15 a SHELL-27. Aceite: E2E do shell verde.
 - **F4-T06 · `EmpresaLojaGate` e escolha de empresa e loja** (§4.6, §4.7).
   - Até a F6 existe só a empresa `crodiloja`, com a loja `principal`, no layout raiz.
   - Quando outra conta entra no aparelho, o cache local é apagado antes de carregar dados, e só sem envios pendentes (§4.6). Teste E2E: uma venda sem rede seguida de troca de conta não se perde.
+  - **Ficha.** Depende da T02. Cria `app/gates/EmpresaLojaGate.tsx` e a tela `/escolher`; a sessão (T01.a) passa a ser aberta e descartada pelo gate, e `composicao.firebase.ts` perde o `sessaoDaContaAtual` (a fachada recebe a sessão do gate). Apagar o cache exige `waitForPendingWrites`, `terminate` e `clearIndexedDbPersistence` e recriar o cliente do Firebase, hoje criado uma vez em `plataforma/infra/firebase/cliente.ts`: o cliente passa a ser criado pela raiz de composição e pode ser descartado. Sem rede com envio pendente, a troca é bloqueada com aviso. Também apaga as chaves locais da conta anterior (`apagarDadosDaConta`).
 - **F4-T07 · Textos e formatação** (D-67, E-23).
   - `t()`, o catálogo pt-BR e os textos do shell. Cada tela da F5 move os próprios textos.
   - `plataforma/config/marca.ts`, com o nome do sistema (D-66).
   - Moeda, número e data formatados pela localidade da loja.
+  - **Ficha.** Independente das outras (só os textos do shell dependem da T05). `plataforma/i18n/{t,catalogo.pt-BR,formatacao}.ts`; os textos de `plataforma/i18n/erros.ts` entram no catálogo. Localidade fixa `pt-BR`, `BRL`, `America/Sao_Paulo` até o perfil da loja existir (F6). MAPA `public/logoCrodiloja.svg`. Sem mudança visível.
 - **F4-T08 · Registro de módulos e teste de extensibilidade** (D-62, D-63, DoD-27).
   - `app/modulos.ts` com o `ModuloDef` de cada módulo: rotas, menus, ações, recursos e coleções.
   - `PermissaoGate` e `RecursoGate`.
   - O módulo de exemplo de `tests/extensao/` nasce aqui e ganha um caso a cada registro novo.
-- **Release R3.**
+  - **Ficha.** Depende da T02. `ModuloUiDef` em `plataforma/registros/modulo.ts`; um `modulo.ui.ts` por módulo com tela (rotas e itens de menu); as ações saem de `plataforma/acesso` para o `modulo.dados.ts` de cada módulo (a plataforma fica só com o mecanismo e os grupos); o router e a Navbar leem os registros. `app/gates/{PermissaoGate,RecursoGate}.tsx`. Aceite: `tests/extensao/` registra rota, menu, ação, recurso, coleção, contribuidor do lote, slot e assinante, sem editar `modulos/`.
+- **Release R3,** adiada pela D-80: sai com a R2 quando for necessária ou pedida.
 
 ### F5. Kit de UI e quebra dos god components (sem mudar comportamento)
 

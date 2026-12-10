@@ -96,6 +96,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0070](#r-0070) | 2026-12-10 | F3-T05 | Auth atrás da porta `Autenticacao` (`plataforma/infra/auth`); App, Navbar e Login sem `firebase/auth`; regras de dependência do Firebase | Não |
 | [R-0071](#r-0071) | 2026-12-10 | F3-T07 | `appVersao` gravado na venda e em cada entrada do histórico | Não |
 | [R-0072](#r-0072) | 2026-12-10 | F3-T06 | Testes de integração no emulador (`test:integracao`): repositórios no layout raiz, casos de uso, concorrência e falta de rede; corrige o "na hora" do R-0067 | Não |
+| [R-0073](#r-0073) | 2026-12-10 | F4 | Plano: R2 adiada (D-80), fim da F3 no AGENTS.md, fichas da F4 e divisão entre agentes | Não |
 
 ## Modelo de entrada
 
@@ -2330,3 +2331,23 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **Sugestão (fora do escopo):** conferir `navigator.onLine` antes da transação, para o "Falha de conexão" aparecer na hora em vez de depois de cerca de 9 s. Muda o comportamento: precisa de tarefa e de decisão.
+
+## R-0073
+
+**2026-12-10 · F4 · R2 adiada, fichas da F4 e divisão entre agentes**
+
+- **Decisões e IDs:** D-80 (nova); F4-T01 a F4-T08; D-24, D-44, D-47, D-70, D-72, D-79; A5, M7, M15, M20; SHELL-04 a SHELL-10.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0073)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **Pedido do usuário (2026-12-10),** ao liberar a F4: "só publique se for necessário publicar. se não, vamos aguardar até estar tudo finalizado pra publicar"; e que a divisão fique anotada e atualizada a cada entrega, para outro agente assumir quando a cota acabar, sem deixar tarefa pela metade.
+- **O que foi feito:**
+  1. **D-80** no plano (§2.1): a R2 não é publicada agora. O pedido de confirmação da R2, com o código do `deploy:prod` para o `81cb25b`, feito na sessão da F3 e nunca confirmado, perde a validade; nada foi publicado. As releases seguintes saem juntas, quando necessárias ou pedidas. As entradas da F4 e da F5 no §7.0 deixam de esperar uma release.
+  2. **F4 no plano:** liberação, divisão entre agentes com o andamento, decisões de implementação (stores Zustand *vanilla* por sessão, React Router com rotas `lazy`, seções mantidas com o `<Activity>` do React 19.2 para o M7, chaves antigas do aparelho migradas uma vez, tema por aparelho, VersionGate que não bloqueia sem documento ou sem rede) e a ficha de cada tarefa. A F4-T01 foi dividida em T01.a (sessão), T01.b (origem e depósito atuais), T01.c (coleções) e T01.d (carrinho).
+  3. **AGENTS.md §8:** a F3 aparece como concluída (antes, isso ia junto com o registro da R2), com a R2 adiada, e a F4 em andamento. Os próximos passos trocam a liberação da F3 pela regra da D-80.
+- **Mudança visível:** nenhuma; só documentação.
+- **Execuções:** `npm run verify` no pre-commit.
+- **Arquivos:** `docs/refatoracao/02-plano.md`, `AGENTS.md` e este registro. MAPA sem linha afetada: nenhum trecho do código antigo mudou.
+- **Como verificar:** plano §2.1 (D-80), §7.0 (linhas da F4 e da F5) e a seção da F4.
+- **Impacto em dados de produção:** nenhum. A produção continua com a R1 (`daf8a3c`).
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** F4-T01.a (sessão).
