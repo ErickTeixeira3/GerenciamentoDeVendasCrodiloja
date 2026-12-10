@@ -298,7 +298,7 @@ Agrupados por tema.
 - O log de produto é sempre classificado como "mudança de preço".
 
 **Outros**
-- Lote com mais de 500 produtos estoura o `writeBatch`.
+- Lote com mais de 500 produtos estoura o `writeBatch`. **Corrigido na F3-T04 (R-0068).**
 - Possível PNG gigante no Safari (canvas sem WebP).
 - Rótulos de forma de pagamento sem acento: "DEBITO", "CREDITO".
 
@@ -875,7 +875,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **EST-10** "Depósito de Destino:" (se houver depósitos). Busca, filtros e "Organizar". Lista com máximo de 48vh.
 - [ ] **EST-11** Linha: "Atual: N un" e "➔ Novo: N un (+q)". Botões +1, +5 e +10. Input com mínimo 0; valor ≤ 0 remove a linha.
 - [ ] **EST-12** Rodapé: "N produto(s) no lote", "Total a repor: +N unidades", "Limpar" e "Confirmar Reposição (+N un)" / "Gravando no Firebase...".
-- [ ] **EST-13** Confirmação não-danger, depois `replenishStockBatch` (writeBatch) e toast. O X descarta sem confirmar.
+- [ ] **EST-13** Confirmação não-danger, depois `replenishStockBatch` (writeBatch) e toast. O X descarta sem confirmar. **Mudou na F3-T04 (R-0068):** acima de 400 itens, a reposição vai em vários lotes, e o toast só aparece depois de todos confirmados (antes, um lote único, que falhava inteiro acima de 500 itens).
 
 ### 9.10 Produtos: categorias, coleções e depósitos
 

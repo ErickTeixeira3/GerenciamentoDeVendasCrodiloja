@@ -7,6 +7,15 @@
 // Os adaptadores do navegador ficam em `composicao.firebase.ts`, para os testes não carregarem o Firebase.
 import { COLECOES_DECLARADAS, EVENTOS_DECLARADOS } from './modulos';
 import { criarRepositoriosDoCatalogo } from '@modulos/catalogo/publico/infra';
+import {
+  ajustarEstoqueV1,
+  definirEstoqueV1,
+  reporEstoqueV1,
+  type AjusteDeEstoque,
+  type DefinicaoDeEstoque,
+  type DependenciasDoEstoque,
+  type ItemDaReposicao,
+} from '@modulos/estoque/publico/aplicacao';
 import { criarRepositoriosDoEstoque } from '@modulos/estoque/publico/infra';
 import { criarRepositoriosDeOrigens } from '@modulos/origens/publico/infra';
 import { criarRepositoriosDePagamentos } from '@modulos/pagamentos/publico/infra';
@@ -82,7 +91,18 @@ function criarCasosDeUso(
     aoFalharAssinante: (erro, assinante, evento) =>
       console.error(`Assinante "${assinante}" falhou em ${evento.tipo}:`, erro),
   };
+  const estoque: DependenciasDoEstoque = {
+    unidadeDeTrabalho,
+    produtos: repositorios.produtos.base,
+    depositos: repositorios.depositos.base,
+  };
   return {
+    estoque: {
+      definir: (definicao: DefinicaoDeEstoque) => definirEstoqueV1(estoque, definicao),
+      ajustar: (ajuste: AjusteDeEstoque) => ajustarEstoqueV1(estoque, ajuste),
+      repor: (itens: readonly ItemDaReposicao[], depositoId: string | null) =>
+        reporEstoqueV1(estoque, itens, depositoId),
+    },
     vendas: {
       registrar: (venda: DocumentoDaVendaV1) => registrarVendaV1(vendas, venda),
       cancelar: (vendaId: string) => cancelarVendaV1(vendas, vendaId),

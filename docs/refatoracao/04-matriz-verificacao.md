@@ -208,7 +208,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | EST-10 | "Depósito de Destino:" (se houver depósitos). Busca, filtros e "Organizar". Lista com… | UAT-09 (passo a aprovar) |
 | EST-11 | Linha: "Atual: N un" e "➔ Novo: N un (+q)". Botões +1, +5 e +10. Input com mínimo 0;… | UAT-09 (passo a aprovar) |
 | EST-12 | Rodapé: "N produto(s) no lote", "Total a repor: +N unidades", "Limpar" e "Confirmar… | UAT-09 (passo a aprovar) |
-| EST-13 | Confirmação não-danger, depois replenishStockBatch (writeBatch) e toast. O X descarta… | UAT-09 (passo a aprovar) |
+| EST-13 | Confirmação não-danger, depois replenishStockBatch (writeBatch) e toast. O X descarta… | UAT-09 (passo a aprovar)<br>unidade: `src/modulos/estoque/aplicacao/ajustesDeEstoque.test.ts` (lotes de até 400) |
 | TAXDEP-01 | Criar: obrigatório, toast "X" criada!. Aceita duplicados. | E2E: `produtos.spec.ts` › categorias: criar aceita nome duplicado |
 | TAXDEP-02 | Busca (só se houver itens). Lista A-Z com "(N produtos)", contando inativos. | UAT-10 (passo a aprovar) |
 | TAXDEP-03 | Renomear inline com ✓ e ✕. Toast "Categoria atualizada!". | UAT-10 (passo a aprovar) |

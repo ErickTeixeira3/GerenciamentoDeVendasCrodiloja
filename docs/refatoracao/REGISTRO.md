@@ -91,6 +91,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0065](#r-0065) | 2026-12-10 | F3-T04 | Caso de uso `registrarVenda`: venda gravada no aparelho num lote só, com evento e contribuidores; corrige o A6 (venda sem rede) | Não |
 | [R-0066](#r-0066) | 2026-12-10 | F3-T04 | Caso de uso `cancelarVenda`: a transação do M1 com os eventos `VendaCancelada` e `EstoqueAjustado` e os contribuidores do lote | Não |
 | [R-0067](#r-0067) | 2026-12-10 | F3-T04 | Caso de uso `editarVenda` em transação, relendo a venda gravada; corrige o M2 (edição de venda cancelada) | Não |
+| [R-0068](#r-0068) | 2026-12-10 | F3-T04 | Casos de uso do estoque (definir, ajustar e repor); reposição em lotes de até 400 itens; a fachada sai do SDK do Firestore | Não |
 
 ## Modelo de entrada
 
@@ -2139,3 +2140,34 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum agora; na R2, a edição grava os mesmos campos de hoje.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0068
+
+**2026-12-10 · F3-T04d · Casos de uso do estoque e reposição em lotes de até 400**
+
+- **Decisões e IDs:** F3-T04 (subtarefa d); estouro do lote acima de 500 (diagnóstico, "Outros"); D-18, D-69 (evento no mesmo lote), D-72; EST-08 e EST-13; M3 e A1 mantidos até a F7-T07 e a M008.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0068)` na mensagem.
+- **Ambiente:** local e emulador (E2E, instância própria). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/modulos/estoque/aplicacao/ajustesDeEstoque.ts` (novo, exportado por `estoque/publico/aplicacao`):
+     - `definirEstoqueV1`: no depósito, grava o número e soma ao total a diferença para o que a tela mostrava (sem esse número, o total não muda); sem depósito, grava o total;
+     - `ajustarEstoqueV1`: incremento no depósito com entrada; sem entrada, a base que a tela mostra + delta (M3). Sem a informação da entrada, lê o produto no cache do aparelho (antes, `getDoc` no servidor);
+     - `reporEstoqueV1`: ignora item sem produto e quantidade inválida ou zero e grava em lotes de até 400 itens (`ITENS_POR_LOTE_DA_REPOSICAO`), esperando a confirmação de todos;
+     - cada movimento leva o evento `EstoqueAjustado` (DEFINICAO, AJUSTE ou REPOSICAO), cuja `auditoriaV1` é a entrada de histórico de hoje, e os metadados de edição pela porta `DocumentosV1`. Como antes, cada gravação espera a confirmação do servidor.
+  2. Os casos de uso recebem o número que a tela mostra, como a fachada de hoje, e montam o `MovimentoV1` direto. Os planejadores do domínio (`planejarDefinicaoV1`, `planejarAjusteV1` e `planejarReposicaoV1`), que calculam a base a partir do produto e do depósito padrão, ficam para as telas novas.
+  3. `ComposicaoDaSessao.casosDeUso.estoque` (`definir`, `ajustar` e `repor`).
+  4. Fachada: `updateProductStock`, `adjustProductStock` e `replenishStockBatch` só chamam os casos de uso. Saíram `getAuditActor`, `buildLogEntry` e os imports do SDK do Firestore e do cliente do Firebase: a fachada não chama mais o Firestore.
+- **Mudança visível (EST-13):** a reposição acima de 400 itens vai em vários lotes, e o toast só aparece depois de todos confirmados. Antes, era um lote único, que falhava inteiro acima de 500 itens. Entre 401 e 500 itens, a gravação deixa de ser atômica: se um lote for recusado, os anteriores ficam gravados e a tela mostra o erro. Checklist (EST-13 e a lista "Outros") e matriz (EST-13) atualizados.
+- **Execuções:**
+  - `ajustesDeEstoque.test.ts`: 17 casos, com 100% de cobertura do arquivo. A 1ª rodada falhou num texto esperado errado no próprio teste ("(depósito d1)"; o de hoje é "(depósito: d1)").
+  - `npm run test:e2e -- tests/e2e/produtos.spec.ts`: 6 passando.
+  - Linhas de base: `check:caminhos` 3 → 0 (chamadas ao SDK) e 7 → 4 (nomes de coleção; sobram os rótulos dos avisos de console). `lint:base` 90.
+  - `check:dependencias`: 204 módulos e 0 violações. `check:bundle`: 326,7 kB de 328 kB. `npm run verify` no pre-commit.
+- **Arquivos:**
+  - novos: `src/modulos/estoque/aplicacao/{ajustesDeEstoque,ajustesDeEstoque.test}.ts`;
+  - alterados: `src/modulos/estoque/publico/aplicacao/index.ts`, `src/app/composicao.ts`, `src/services/firestoreService.js` e `scripts/qualidade/{excecoes-caminhos,excecoes-colecoes}.json`;
+  - documentação: `01-diagnostico.md` (EST-13 e "Outros"), `02-plano.md`, `04-matriz-verificacao.md`, `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/modulos/estoque/aplicacao`; `npm run test:e2e -- tests/e2e/produtos.spec.ts`.
+- **Impacto em dados de produção:** nenhum agora. Na R2, o estoque grava os mesmos campos de hoje.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F3-T04e (`definirDepositoPadrao`).
