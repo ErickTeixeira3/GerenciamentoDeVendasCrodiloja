@@ -1,11 +1,15 @@
 // Rotas do app (F4-T02; plano §4.6 e §4.7): a empresa e a loja ficam na URL, sob `/e/{empresaId}/l/{lojaId}/`, com uma
 // seção por tela (`pdv`, `vendas`, `produtos` e `precos`); fora da loja, `/login` e `/escolher`. Aqui só o texto dos
-// caminhos, sem React: o router (`router.tsx`) e o shell usam estas funções. Na F4-T08, cada módulo declara as suas.
+// caminhos: o router (`router.tsx`) e o shell usam estas funções. Desde a F4-T08.b as seções, as abas e as sub-rotas
+// vêm das partes de interface dos módulos (`modulos.ui.ts`), não de listas fixas daqui.
 import type { EmpresaELoja } from './composicao';
+import { SECOES_DECLARADAS } from './modulos.ui';
 
-export const SECOES = ['pdv', 'vendas', 'produtos', 'precos'] as const;
-export type Secao = (typeof SECOES)[number];
-export const SECAO_INICIAL: Secao = 'pdv';
+export const SECOES: readonly string[] = SECOES_DECLARADAS.map((s) => s.id);
+/** O id de uma seção declarada por um módulo. */
+export type Secao = string;
+/** A 1ª seção do menu (a de menor `ordem`). */
+export const SECAO_INICIAL: Secao = SECOES[0] ?? 'pdv';
 
 export const CAMINHO_DO_LOGIN = '/login';
 export const CAMINHO_DA_ESCOLHA = '/escolher';
@@ -23,15 +27,14 @@ export type RotaLida =
     }
   | { readonly tipo: 'outra' };
 
-const ehSecao = (texto: string): texto is Secao => (SECOES as readonly string[]).includes(texto);
+const ehSecao = (texto: string): boolean => SECOES.includes(texto);
 
 /**
  * As abas internas que viram sub-rotas (F4-T02.c): o trecho da URL e o valor que a tela antiga usa. A 1ª é a padrão.
  */
-const SUBSECOES: Readonly<Partial<Record<Secao, Readonly<Record<string, string>>>>> = {
-  produtos: { lista: 'produtos', estoque: 'estoque', categorias: 'categorias', colecoes: 'colecoes' },
-  precos: { origens: 'origens', promocoes: 'promocoes', pagamentos: 'pagamentos' },
-};
+const SUBSECOES: Readonly<Partial<Record<Secao, Readonly<Record<string, string>>>>> = Object.fromEntries(
+  SECOES_DECLARADAS.flatMap((s) => (s.subsecoes ? [[s.id, s.subsecoes]] : [])),
+);
 
 const ehSub = (secao: Secao, sub: string): boolean => Object.hasOwn(SUBSECOES[secao] ?? {}, sub);
 
@@ -75,16 +78,11 @@ export function lerRota(caminho: string): RotaLida {
 }
 
 /** As abas das telas antigas e as seções da URL (a aba `regras` é a seção `precos`). */
-const ABA_DA_SECAO: Readonly<Record<Secao, string>> = {
-  pdv: 'pdv',
-  vendas: 'vendas',
-  produtos: 'produtos',
-  precos: 'regras',
-};
+const ABA_DA_SECAO: ReadonlyMap<Secao, string> = new Map(SECOES_DECLARADAS.map((s) => [s.id, s.aba]));
 
-export const abaDaSecao = (secao: Secao): string => ABA_DA_SECAO[secao];
+export const abaDaSecao = (secao: Secao): string => ABA_DA_SECAO.get(secao) ?? secao;
 
-export const secaoDaAba = (aba: string): Secao => SECOES.find((s) => ABA_DA_SECAO[s] === aba) ?? SECAO_INICIAL;
+export const secaoDaAba = (aba: string): Secao => SECOES.find((s) => ABA_DA_SECAO.get(s) === aba) ?? SECAO_INICIAL;
 
 /**
  * Para onde ir a partir da rota atual: `null` = fica. Sem conta, só o login; com a sessão aberta, a seção pedida na

@@ -118,6 +118,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0092](#r-0092) | 2026-12-10 | F4-T07.c | Marca do sistema em `plataforma/config/marca.ts` e textos do shell e do login pelo `t()`, sem mudar texto | Não |
 | [R-0093](#r-0093) | 2026-12-10 | F4-T08.a | `PermissaoGate` e `RecursoGate`; recursos do plano na store da sessão (`useRecurso`); T08 dividida em a–d | Não |
 | [R-0094](#r-0094) | 2026-12-11 | F4-T08.c | As ações saem de `plataforma/acesso` para o `modulo.dados.ts` de cada módulo; `app/modulos.ts` monta o registro que a sessão usa | Não |
+| [R-0095](#r-0095) | 2026-12-11 | F4-T08.b | `ModuloUiDef` e um `modulo.ui.ts` por módulo com tela; o router, a Navbar e o AppShell leem as seções do registro | Não |
 
 ## Modelo de entrada
 
@@ -2929,3 +2930,28 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T08.b** (`ModuloUiDef`, `modulo.ui.ts`, e o router e a Navbar lendo o registro), depois a **T08.d**, a **F4-T06** e a **F4-T04**.
+
+
+## R-0095
+
+**2026-12-11 · F4-T08.b · `ModuloUiDef` e as seções declaradas pelos módulos**
+
+- **Decisões e IDs:** F4-T08 (2ª parte); D-62, D-72; plano §4.8.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0095)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/registros/modulo.ts`: `SecaoDef<Componente>` (`id` da URL, `aba` das telas antigas, `rotulo` como chave do catálogo, `ordem`, `icone`, `subsecoes` e `Tela` opcional), `ModuloUiDef<Componente>` e `montarSecoes` (junta, ordena pela `ordem` e recusa `id` ou `aba` repetidos). O componente é genérico porque os registros não conhecem o React; o `app/` o fixa (`ComponenteDaSecao`).
+  2. `modulo.ui.ts` em `vendas` (`pdv` e `vendas`), `catalogo` (`produtos`, com as sub-rotas `lista`, `estoque`, `categorias` e `colecoes`) e `precificacao` (`precos`, aba `regras`, com `origens`, `promocoes` e `pagamentos`).
+  3. `src/app/modulos.ui.ts`: `MODULOS_DE_UI` e `SECOES_DECLARADAS`. Fica separado de `src/app/modulos.ts` porque os scripts carregam a parte de dados no Node, sem React (D-72).
+  4. `src/app/rotas.ts`: `SECOES`, `SECAO_INICIAL` (a 1ª do menu), as sub-rotas e a correspondência entre aba e seção saem do registro; `Secao` passou a `string`. `src/app/layout/Navbar.tsx`: as abas vêm do registro. `src/app/layout/AppShell.tsx`: as seções são montadas numa só iteração sobre o registro (com `<Activity>` e `ErrorBoundary`, cujo nome vem do rótulo); uma seção com `Tela` a monta, e as 4 de hoje passam pelo adaptador `telaAntiga`, com as mesmas props de antes, até a F5.
+- **Mudança visível:** nenhuma.
+- **Execuções:**
+  - `typecheck` ok; `lint:base` 84; `check:dependencias` 0 violações (286 módulos).
+  - `npx vitest run tests/unidade/modulos.test.ts src/plataforma/registros src/app`: 56 passando (novos: `src/plataforma/registros/secoes.test.ts`, com a ordem do menu e `id` ou `aba` repetidos; em `tests/unidade/modulos.test.ts`, cada parte de interface tem a parte de dados do mesmo módulo, e as seções saem na ordem e com as abas e os rótulos de antes). Os testes das rotas (`src/app/rotas.test.ts`) passaram sem mudança.
+  - `npm run test:e2e` completo: 47 passando (abas, sub-rotas, `<Activity>` e textos iguais).
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/{vendas,catalogo,precificacao}/modulo.ui.ts`, `src/app/modulos.ui.ts` e `src/plataforma/registros/secoes.test.ts`; alterados `src/plataforma/registros/modulo.ts`, `src/app/rotas.ts`, `src/app/layout/{Navbar,AppShell}.tsx` e `tests/unidade/modulos.test.ts`; documentação: `02-plano.md`, `MAPA.md` (abas da Navbar e sub-rotas de Produtos e Preços) e este registro.
+- **Como verificar:** `npm run test:e2e` e `npx vitest run src/app/rotas.test.ts tests/unidade/modulos.test.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T08.d** (`tests/extensao/`: o módulo de exemplo registra rota, menu, ação, recurso, coleção, contribuidor do lote, slot e assinante, sem editar `modulos/`), depois a **F4-T06** e a **F4-T04**.

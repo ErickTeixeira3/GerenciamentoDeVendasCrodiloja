@@ -1,9 +1,11 @@
 // A barra do app (F4-T05.a; antes `src/components/Navbar.jsx`, sem mudança visível): logo, nome e versão (SHELL-27),
-// o seletor de origem, as 4 abas, o tema e o logout com confirmação (SHELL-15 a SHELL-19).
-import { LogOut, Moon, Package, Receipt, ShoppingCart, Sliders, Sun, type LucideIcon } from 'lucide-react';
+// o seletor de origem, as abas, o tema e o logout com confirmação (SHELL-15 a SHELL-19). Desde a F4-T08.b as abas vêm
+// das seções que os módulos declaram (`modulos.ui.ts`).
+import { LogOut, Moon, Sun } from 'lucide-react';
 
 import { confirmDialog } from '../../components/Common/ConfirmModal';
 import { autenticacao } from '../composicao.firebase';
+import { SECOES_DECLARADAS } from '../modulos.ui';
 import { useTema } from '../providers/tema';
 import { SeletorOrigem } from './SeletorOrigem';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
@@ -12,12 +14,7 @@ import { VERSAO_DO_APP } from '@plataforma/config/versao';
 import { t } from '@plataforma/i18n/t';
 import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 
-const ABAS: readonly { readonly aba: string; readonly rotulo: string; readonly Icone: LucideIcon }[] = [
-  { aba: 'pdv', rotulo: t('shell.aba.pdv'), Icone: ShoppingCart },
-  { aba: 'vendas', rotulo: t('shell.aba.vendas'), Icone: Receipt },
-  { aba: 'produtos', rotulo: t('shell.aba.produtos'), Icone: Package },
-  { aba: 'regras', rotulo: t('shell.aba.regras'), Icone: Sliders },
-];
+const ABAS = SECOES_DECLARADAS.map((s) => ({ aba: s.aba, rotulo: t(s.rotulo), Icone: s.icone }));
 
 interface Props {
   readonly activeTab: string;

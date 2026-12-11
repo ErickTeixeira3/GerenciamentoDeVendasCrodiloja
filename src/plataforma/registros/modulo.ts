@@ -73,3 +73,43 @@ export function ordenarModulos<M extends ModuloDef>(modulos: readonly M[]): M[] 
   for (const m of modulos) visitar(m);
   return ordem;
 }
+
+/**
+ * Uma seção do app (F4-T08.b; D-62, D-72): a rota `/e/{empresa}/l/{loja}/{id}` e o item do menu. O componente
+ * (`Componente`) fica genérico porque os registros não conhecem o React; o `app/` o fixa.
+ */
+export interface SecaoDef<Componente = unknown> {
+  /** O trecho da URL; único entre os módulos. */
+  readonly id: string;
+  /** O id da aba nas telas antigas (`pdv`, `vendas`, `produtos`, `regras`); some quando a F5 as reescrever. */
+  readonly aba: string;
+  /** A chave do rótulo no catálogo de textos. */
+  readonly rotulo: string;
+  /** Posição no menu (menor primeiro); a 1ª seção é a inicial. */
+  readonly ordem: number;
+  readonly icone: Componente;
+  /** As abas internas que viram sub-rotas: trecho da URL → valor da aba na tela. A 1ª é a padrão. */
+  readonly subsecoes?: Readonly<Record<string, string>>;
+  /** A tela, que lê a sessão sozinha; ausente = uma tela antiga, montada pelo `app/` até a F5. */
+  readonly Tela?: Componente;
+}
+
+/** Parte de interface do módulo (`modulo.ui.ts`, D-72): as seções; slots e textos entram nas tarefas que os usam. */
+export interface ModuloUiDef<Componente = unknown> {
+  /** O mesmo id da parte de dados. */
+  readonly id: string;
+  readonly secoes: readonly SecaoDef<Componente>[];
+}
+
+/** As seções dos módulos, na ordem do menu; ids e abas repetidos são erro na montagem. */
+export function montarSecoes<C>(modulos: readonly ModuloUiDef<C>[]): SecaoDef<C>[] {
+  const secoes = modulos.flatMap((m) => m.secoes);
+  for (const campo of ['id', 'aba'] as const) {
+    const vistos = new Set<string>();
+    for (const s of secoes) {
+      if (vistos.has(s[campo])) throw new Error(`Seção com ${campo} repetido: "${s[campo]}"`);
+      vistos.add(s[campo]);
+    }
+  }
+  return [...secoes].sort((a, b) => a.ordem - b.ordem);
+}
