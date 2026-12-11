@@ -1,13 +1,16 @@
 // A barra do app (F4-T05.a; antes `src/components/Navbar.jsx`, sem mudança visível): logo, nome e versão (SHELL-27),
 // o seletor de origem, as abas, o tema e o logout com confirmação (SHELL-15 a SHELL-19; desde a F4-T06.b, só sem envios pendentes). Desde a F4-T08.b as abas vêm
-// das seções que os módulos declaram (`modulos.ui.ts`).
+// das seções que os módulos declaram (`modulos.ui.ts`). Desde a F5-T02.d, com CSS Modules; a aba atual tem
+// `aria-current="page"`.
 import { LogOut, Moon, Sun } from 'lucide-react';
 
+import { classes } from '@plataforma/ui/componentes/classes';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { SECOES_DECLARADAS } from '../modulos.ui';
 import { useTema } from '../providers/tema';
 import { sairComAviso } from '../sair';
 import { SeletorOrigem } from './SeletorOrigem';
+import css from './Navbar.module.css';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { MARCA } from '@plataforma/config/marca';
 import { VERSAO_DO_APP } from '@plataforma/config/versao';
@@ -53,54 +56,14 @@ export function Navbar({
   };
 
   return (
-    <header
-      className={`app-navbar ${isHeaderHidden ? 'navbar-hidden' : ''}`}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: isHeaderHidden ? '0 18px' : '10px 18px',
-        background: 'var(--bg-surface)',
-        borderBottom: isHeaderHidden ? 'none' : '1px solid var(--border-subtle)',
-        position: 'sticky',
-        top: 0,
-        zIndex: 40,
-        gap: '10px',
-        flexWrap: 'wrap',
-        maxHeight: isHeaderHidden ? '0px' : '140px',
-        opacity: isHeaderHidden ? 0 : 1,
-        overflow: 'hidden',
-        pointerEvents: isHeaderHidden ? 'none' : 'auto',
-        transform: isHeaderHidden ? 'translateY(-100%)' : 'translateY(0)',
-        transition: 'all 0.28s cubic-bezier(0.4, 0, 0.2, 1)',
-      }}
-    >
+    <header className={classes(css.barra, isHeaderHidden && css.escondida)}>
       {/* Logo e Nome da Loja */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <div
-          style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--bg-surface-elevated)',
-            border: '1px solid var(--border-strong)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '5px',
-            boxShadow: 'var(--shadow-sm)',
-            flexShrink: 0,
-          }}
-        >
-          <img
-            src={MARCA.logo}
-            alt={MARCA.nome}
-            className="crodiloja-logo"
-            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-          />
+      <div className={css.marca}>
+        <div className={css.logo}>
+          <img src={MARCA.logo} alt={MARCA.nome} className={`crodiloja-logo ${css.imagem}`} />
         </div>
         <div>
-          <div style={{ fontWeight: 700, fontSize: '18px', color: 'var(--text-primary)' }}>
+          <div className={css.nome}>
             {MARCA.nome}
             <span className="versao-do-app versao-do-app--barra">{VERSAO_DO_APP}</span>
           </div>
@@ -116,32 +79,15 @@ export function Navbar({
       />
 
       {/* Navegação entre Abas e Ações */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <nav
-          style={{
-            display: 'flex',
-            background: 'var(--bg-surface-elevated)',
-            padding: '4px',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-strong)',
-            gap: '4px',
-          }}
-        >
+      <div className={css.acoes}>
+        <nav className={css.abas}>
           {ABAS.map(({ aba, rotulo, Icone }) => (
             <button
               key={aba}
+              type="button"
+              aria-current={activeTab === aba ? 'page' : undefined}
               onClick={() => setActiveTab(aba)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '8px 14px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '13px',
-                fontWeight: 600,
-                background: activeTab === aba ? 'var(--primary)' : 'transparent',
-                color: activeTab === aba ? '#fff' : 'var(--text-secondary)',
-              }}
+              className={css.aba}
             >
               <Icone size={16} />
               <span>{rotulo}</span>
@@ -151,39 +97,20 @@ export function Navbar({
 
         {/* Alternador de Tema Claro / Escuro */}
         <button
+          type="button"
           onClick={toggleTheme}
           title={theme === 'dark' ? t('shell.tema.paraClaro') : t('shell.tema.paraEscuro')}
-          style={{
-            background: 'var(--bg-surface-elevated)',
-            color: theme === 'dark' ? '#f59e0b' : 'var(--primary)',
-            border: '1px solid var(--border-strong)',
-            width: '38px',
-            height: '38px',
-            borderRadius: 'var(--radius-md)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-          }}
+          className={classes(css.icone, css.tema)}
         >
           {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
         </button>
 
         {user && (
           <button
+            type="button"
             onClick={() => void handleLogout()}
             title={t('shell.sair.titulo', { email: String(user.email) })}
-            style={{
-              background: 'var(--bg-surface-elevated)',
-              color: 'var(--text-muted)',
-              border: '1px solid var(--border-strong)',
-              width: '38px',
-              height: '38px',
-              borderRadius: 'var(--radius-md)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            className={css.icone}
           >
             <LogOut size={16} />
           </button>

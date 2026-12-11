@@ -1,0 +1,124 @@
+/* A barra do app (F5-T02.d; antes estilos na linha em Navbar.tsx, sem mudança visível). Escondida (celular deitado,
+   rolando o PDV), some para cima. */
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: var(--camada-cabecalho);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-5);
+  max-height: 140px;
+  padding: var(--espaco-5) 18px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  opacity: 1;
+  transform: translateY(0);
+  transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.barra.escondida {
+  max-height: 0;
+  padding: 0 18px;
+  border-bottom: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-100%);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-5);
+}
+
+.logo {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-sm);
+}
+
+.imagem {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.nome {
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+
+.abas {
+  display: flex;
+  gap: var(--espaco-2);
+  padding: var(--espaco-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+}
+
+.aba {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4) var(--espaco-7);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.aba[aria-current='page'] {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+}
+
+.icone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  color: var(--text-muted);
+}
+
+.tema {
+  color: var(--primary);
+}
+
+[data-theme='dark'] .tema {
+  color: var(--cor-alerta-viva);
+}
+
+/* Celular deitado e altura baixa: a barra mais justa (antes uma regra com !important em base.css, que valia também
+   para a barra escondida). */
+@media (orientation: landscape) and (max-height: 520px) {
+  .barra,
+  .barra.escondida {
+    gap: var(--espaco-4);
+    padding: var(--espaco-3) var(--espaco-7);
+  }
+}

@@ -5,6 +5,8 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 import { t } from '@plataforma/i18n/t';
 
+import css from './Gates.module.css';
+
 interface Props {
   /** Nome da seção, para o aviso e o console. */
   readonly secao: string;
@@ -29,37 +31,10 @@ export class ErrorBoundary extends Component<Props, Estado> {
   override render() {
     if (!this.state.erro) return this.props.children;
     return (
-      <div
-        role="alert"
-        style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '12px',
-          padding: '24px',
-          textAlign: 'center',
-          color: 'var(--text-secondary)',
-        }}
-      >
-        <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-          {t('shell.erroNaSecao.titulo', { secao: this.props.secao })}
-        </div>
-        <div style={{ fontSize: '13px' }}>{t('shell.erroNaSecao.mensagem')}</div>
-        <button
-          type="button"
-          onClick={() => this.setState({ erro: null })}
-          style={{
-            background: 'var(--primary)',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 'var(--radius-md)',
-            padding: '10px 18px',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
+      <div role="alert" className={css.erro}>
+        <div className={css.erroTitulo}>{t('shell.erroNaSecao.titulo', { secao: this.props.secao })}</div>
+        <div className={css.erroMensagem}>{t('shell.erroNaSecao.mensagem')}</div>
+        <button type="button" onClick={() => this.setState({ erro: null })} className={css.primario}>
           {t('shell.erroNaSecao.tentar')}
         </button>
       </div>

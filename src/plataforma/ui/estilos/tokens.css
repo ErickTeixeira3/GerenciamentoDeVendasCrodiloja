@@ -115,6 +115,7 @@
 
   /* Camadas (z-index), da mais baixa para a mais alta */
   --camada-elevada: 10;
+  --camada-cabecalho: 40;
   --camada-fixa: 50;
   --camada-barra: 100;
   --camada-modal: 1000;

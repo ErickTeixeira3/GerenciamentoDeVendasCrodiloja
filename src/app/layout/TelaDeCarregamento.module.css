@@ -1,0 +1,38 @@
+/* A tela de carregamento (F5-T02.d; antes estilos na linha, sem mudança visível). */
+.tela {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  background: var(--bg-main);
+  color: var(--text-secondary);
+}
+
+.centro {
+  text-align: center;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--espaco-7);
+  padding: var(--espaco-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--espaco-8);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-sm);
+}
+
+.imagem {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.texto {
+  color: var(--text-primary);
+  font-weight: 600;
+}

@@ -1,0 +1,17 @@
+/* O layout da loja (F5-T02.d; antes estilos na linha, sem mudança visível): a barra e, abaixo, a seção atual. */
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: var(--bg-main);
+}
+
+.conteudo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}

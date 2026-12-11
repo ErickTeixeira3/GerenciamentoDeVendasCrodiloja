@@ -1,14 +1,4 @@
 {
-  "src/app/gates/ErrorBoundary.tsx :: cor": 1,
-  "src/app/gates/ErrorBoundary.tsx :: style": 4,
-  "src/app/gates/TelasDoGate.tsx :: style": 9,
-  "src/app/gates/VersionGate.tsx :: cor": 1,
-  "src/app/gates/VersionGate.tsx :: style": 4,
-  "src/app/layout/AppShell.tsx :: style": 2,
-  "src/app/layout/Navbar.tsx :: cor": 2,
-  "src/app/layout/Navbar.tsx :: style": 10,
-  "src/app/layout/SeletorOrigem.tsx :: style": 6,
-  "src/app/layout/TelaDeCarregamento.tsx :: style": 5,
   "src/components/Eventos/EventosModal.jsx :: cor": 3,
   "src/components/Eventos/EventosModal.jsx :: style": 31,
   "src/components/PDV/PDVView.jsx :: cor": 42,
@@ -29,8 +19,6 @@
   "src/components/Vendas/EditSaleModal.jsx :: style": 75,
   "src/components/Vendas/VendasList.jsx :: cor": 7,
   "src/components/Vendas/VendasList.jsx :: style": 59,
-  "src/modulos/equipe/ui/TelaDeLogin.tsx :: cor": 5,
-  "src/modulos/equipe/ui/TelaDeLogin.tsx :: style": 21,
   "src/modulos/pagamentos/dominio/formas.ts :: cor": 4,
   "src/plataforma/config/ambienteAtual.js :: cor": 1
 }

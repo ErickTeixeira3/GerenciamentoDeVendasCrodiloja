@@ -214,14 +214,6 @@ textarea:focus {
   margin-top: 2px;
 }
 
-/* Otimizações para Navbar em telas com altura reduzida (Mobile Landscape) */
-@media (orientation: landscape) and (max-height: 520px) {
-  .app-navbar {
-    padding: 6px 14px !important;
-    gap: 8px !important;
-  }
-}
-
 @keyframes toast-enter {
   from {
     opacity: 0;

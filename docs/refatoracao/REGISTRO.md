@@ -129,6 +129,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0103](#r-0103) | 2026-12-11 | F5-T02.a | Modal acessível (portal, `<dialog>`, foco preso, ESC empilhado e foco devolvido), `ConfirmDialog` e `Toasts` no lugar de `ConfirmModal.jsx` e `ToastContainer.jsx`; `axe-core` nos testes de componente | Não |
 | [R-0104](#r-0104) | 2026-12-11 | F5-T02.b | Campos e controles base (`Button`, `Field`, `SearchInput`, `CurrencyInput`, `PercentInput`, `ToggleSwitch`, `SegmentedControl`, `Tabs`, `AdjustmentField`, `Badge`, `KpiCard`, `EmptyState` e `Spinner`), com CSS Modules e axe; nenhuma tela os usa ainda | Não |
 | [R-0105](#r-0105) | 2026-12-11 | F5-T02.c | `MultiSelect` (sai `Common/MultiSelectDropdown.jsx`), `Lightbox` única (PDV e Produtos), `BottomSheet` e os hooks `useMediaQuery`, `useAsyncAction` e `usePersistentState`; SHELL-32 passa a simular o deploy em todos os pedidos do bloco | Não |
+| [R-0106](#r-0106) | 2026-12-11 | F5-T02.d | Shell, gates e login com CSS Modules, sem estilo na linha nem cor literal; o `AppShell` usa o `useCelularDeitado`; F5-T02 concluída | Não |
 
 ## Modelo de entrada
 
@@ -3236,3 +3237,29 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit (as capturas novas continuam válidas: foram gravadas com o código anterior).
 - **De onde continuar:** F5-T02.d (shell e login com CSS Modules).
+
+## R-0106
+
+**2026-12-11 · F5-T02.d · Shell e login com CSS Modules**
+
+- **Decisões e IDs:** F5-T02 (4ª parte, a última); D-66, D-81; DoD-13, DoD-20; SHELL-15 a SHELL-27.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0106)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. Barra: `src/app/layout/Navbar.module.css` e `SeletorOrigem.module.css`. A barra escondida é a classe `escondida`; a regra da barra compacta em paisagem com até 520 px de altura saiu do `base.css` (`.app-navbar` com `!important`) para o módulo, valendo também para a barra escondida, como antes. O `z-index` 40 virou o token novo `--camada-cabecalho`. O sol no tema escuro usa `--cor-alerta-viva` (o mesmo `#f59e0b`), por `[data-theme='dark']`. As classes `app-navbar` e `navbar-hidden` saíram (nada mais as usava). A aba da seção atual ganhou `aria-current="page"`, e os botões, `type="button"`.
+  2. `AppShell.module.css`; o `AppShell` deixou os ouvintes de `resize` e `orientationchange` e usa o `useCelularDeitado` (F5-T02.c): fora do celular deitado, o cabeçalho volta a aparecer ainda no render (a mesma regra de `ehCelularDeitado`, que o PDV usa para esconder).
+  3. `TelaDeCarregamento.module.css`; as telas dos gates (`TelasDoGate.tsx`, `VersionGate.tsx` e `ErrorBoundary.tsx`) num `src/app/gates/Gates.module.css`.
+  4. `src/modulos/equipe/ui/TelaDeLogin.module.css`: o degradê do botão "Entrar" pelos canais `--rgb-ceu` e `--rgb-ceu-escuro` e a sombra `--sombra-primaria` (as mesmas cores); a animação de entrada local (a `animate-fade-in` global continua para as telas antigas). O botão de mostrar a senha ganhou nome ("Mostrar senha" e "Ocultar senha", chaves novas `login.mostrarSenha` e `login.ocultarSenha`) e estado (`aria-pressed`), e a mensagem de erro, `role="alert"`.
+  5. As classes globais `crodiloja-logo` (o filtro do logo no tema escuro) e `versao-do-app` (os testes E2E e o `test:visual` as usam como seletor) continuam no `base.css`, ao lado das classes dos módulos.
+- **Mudança visível:** nenhuma no visual. Para o leitor de tela (DoD-20): a seção atual é anunciada na barra; o botão do olho tem nome e estado; o erro do login é anunciado.
+- **Testes:** `TelaDeLogin.test.tsx` novo (2: mostrar e ocultar a senha, com o axe; campos vazios, "Entrando..." travado, o `e-mail` sem espaços e o erro anunciado). Matriz: SHELL-23 e SHELL-25 ganharam a cobertura de unidade.
+- **Execuções:**
+  - `npm run test:visual`: 28 testes (14 por tema). Na 1ª rodada, duas diferenças sem relação com esta tarefa: `produtos-foto-ampliada` pegou o aviso "Foto anexada" (a espera do R-0105 podia passar antes de o aviso aparecer; o teste agora espera ele aparecer e depois sumir) e `precos-promocao` teve 875 pixels na borda do modal, que esta tarefa não toca (na 2ª rodada, sem diferença: ruído). Depois da correção do teste, as duas sem diferença.
+  - `npm run test:e2e`: 50 passando.
+  - `check:estilos` 1.243 → 1.173 (as 11 entradas do shell, dos gates e do login zeradas; linha de base atualizada); `lint:base` ok (64); `check:dependencias` ok (369 módulos); `typecheck` ok; `check:tamanho` ok.
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/app/layout/{Navbar,SeletorOrigem,AppShell,TelaDeCarregamento}.module.css`, `src/app/gates/Gates.module.css`, `src/modulos/equipe/ui/TelaDeLogin.module.css` e `TelaDeLogin.test.tsx`; alterados `src/app/layout/{Navbar,SeletorOrigem,AppShell,TelaDeCarregamento}.tsx`, `src/app/gates/{TelasDoGate,VersionGate,ErrorBoundary}.tsx`, `src/modulos/equipe/ui/TelaDeLogin.tsx`, `src/plataforma/ui/estilos/{tokens.css,base.css}`, `src/plataforma/i18n/catalogo.pt-BR.ts`, `tests/visual/telas.spec.ts` e `scripts/qualidade/excecoes-estilos.json`; documentação: `02-plano.md`, `MAPA.md` (o celular deitado do `App.jsx`, o render e a versão do `Navbar.jsx` e o render do `LoginScreen.jsx`), `04-matriz-verificacao.md` e este registro.
+- **Como verificar:** `npm run check:estilos` (nenhuma entrada de `src/app` nem do login), `npx vitest run src/modulos/equipe` e `npm run test:visual -- -g login`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** F5-T07 (origens), a próxima na ordem da F5.

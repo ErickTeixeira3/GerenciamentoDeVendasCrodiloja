@@ -1,6 +1,7 @@
 // A tela de login (F4-T05.b; antes `src/components/Auth/LoginScreen.jsx`, sem mudança visível; SHELL-20 a SHELL-26).
 // No módulo `equipe` (só a interface por ora): recebe por props a entrada pela porta do Auth, a versão e o tema, porque
-// a `ui` de um módulo não importa o `app/` nem a configuração (plano §4.3).
+// a `ui` de um módulo não importa o `app/` nem a configuração (plano §4.3). CSS Modules desde a F5-T02.d; o botão de
+// mostrar a senha ganhou nome e estado, e o erro é anunciado (`role="alert"`).
 import { AlertCircle, Eye, EyeOff, Lock, LogIn, Mail, Moon, Sun } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
@@ -8,6 +9,8 @@ import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { Result } from '@plataforma/dominio/erros';
 import { mensagemDoLogin } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
+
+import css from './TelaDeLogin.module.css';
 
 interface Props {
   readonly entrar: (email: string, senha: string) => Promise<Result<ContaLogada>>;
@@ -48,119 +51,43 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100dvh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px',
-        background: 'radial-gradient(circle at 50% 20%, var(--bg-surface-elevated) 0%, var(--bg-main) 80%)',
-        position: 'relative',
-      }}
-    >
+    <div className={css.tela}>
       {/* Botão de Alternar Modo Claro / Escuro na Tela de Login */}
       <button
+        type="button"
         onClick={toggleTheme}
         title={theme === 'dark' ? t('shell.tema.paraClaro') : t('shell.tema.paraEscuro')}
-        style={{
-          position: 'absolute',
-          top: '20px',
-          right: '20px',
-          background: 'var(--bg-surface-elevated)',
-          color: theme === 'dark' ? '#f59e0b' : 'var(--primary)',
-          border: '1px solid var(--border-strong)',
-          width: '40px',
-          height: '40px',
-          borderRadius: 'var(--radius-md)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-          boxShadow: 'var(--shadow-sm)',
-        }}
+        className={css.tema}
       >
         {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
       </button>
 
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '400px',
-          background: 'var(--bg-surface)',
-          borderRadius: '24px',
-          border: '1px solid var(--border-strong)',
-          padding: '36px 28px',
-          boxShadow: 'var(--shadow-lg)',
-        }}
-        className="animate-fade-in"
-      >
+      <div className={css.cartao}>
         {/* Logo e Cabeçalho */}
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div
-            style={{
-              width: '76px',
-              height: '76px',
-              borderRadius: '20px',
-              background: 'var(--bg-surface-elevated)',
-              border: '1px solid var(--border-strong)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '10px',
-              boxShadow: 'var(--shadow-md)',
-              marginBottom: '16px',
-            }}
-          >
-            <img
-              src={marca.logo}
-              alt={marca.nome}
-              className="crodiloja-logo"
-              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-            />
+        <div className={css.cabecalho}>
+          <div className={css.logo}>
+            <img src={marca.logo} alt={marca.nome} className={`crodiloja-logo ${css.imagem}`} />
           </div>
-          <h1 style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>{marca.nome}</h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginTop: '6px' }}>{marca.descricao}</p>
+          <h1 className={css.nome}>{marca.nome}</h1>
+          <p className={css.descricao}>{marca.descricao}</p>
         </div>
 
         {/* Mensagem de Erro */}
         {errorMsg && (
-          <div
-            style={{
-              background: 'var(--danger-light)',
-              border: '1px solid var(--danger)',
-              color: 'var(--danger)',
-              padding: '10px 14px',
-              borderRadius: 'var(--radius-md)',
-              fontSize: '13px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              marginBottom: '20px',
-            }}
-          >
-            <AlertCircle size={16} color="var(--danger)" style={{ flexShrink: 0 }} />
+          <div role="alert" className={css.erro}>
+            <AlertCircle size={16} className={css.erroIcone} />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {/* Formulário de Login */}
-        <form onSubmit={(e) => void handleLogin(e)} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={(e) => void handleLogin(e)} className={css.formulario}>
           <div>
-            <label
-              htmlFor="login-email"
-              style={{
-                fontSize: '13px',
-                fontWeight: 600,
-                color: 'var(--text-secondary)',
-                display: 'block',
-                marginBottom: '6px',
-              }}
-            >
+            <label htmlFor="login-email" className={css.rotulo}>
               {t('login.email')}
             </label>
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <Mail size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '12px' }} />
+            <div className={css.campo}>
+              <Mail size={18} className={css.iconeDoCampo} />
               <input
                 id="login-email"
                 type="email"
@@ -168,31 +95,17 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
                 placeholder={t('login.emailExemplo')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                style={{
-                  width: '100%',
-                  paddingLeft: '38px',
-                  height: '46px',
-                  borderRadius: 'var(--radius-md)',
-                }}
+                className={css.entrada}
               />
             </div>
           </div>
 
           <div>
-            <label
-              htmlFor="login-senha"
-              style={{
-                fontSize: '13px',
-                fontWeight: 600,
-                color: 'var(--text-secondary)',
-                display: 'block',
-                marginBottom: '6px',
-              }}
-            >
+            <label htmlFor="login-senha" className={css.rotulo}>
               {t('login.senha')}
             </label>
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <Lock size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '12px' }} />
+            <div className={css.campo}>
+              <Lock size={18} className={css.iconeDoCampo} />
               <input
                 id="login-senha"
                 type={showPassword ? 'text' : 'password'}
@@ -200,51 +113,21 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                style={{
-                  width: '100%',
-                  paddingLeft: '38px',
-                  paddingRight: '40px',
-                  height: '46px',
-                  borderRadius: 'var(--radius-md)',
-                }}
+                className={`${css.entrada} ${css.entradaComBotao}`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  background: 'transparent',
-                  color: 'var(--text-muted)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '4px',
-                }}
+                aria-label={showPassword ? t('login.ocultarSenha') : t('login.mostrarSenha')}
+                aria-pressed={showPassword}
+                className={css.verSenha}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            style={{
-              background: 'linear-gradient(135deg, #38bdf8 0%, #0284c7 100%)',
-              color: '#fff',
-              padding: '14px',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 800,
-              fontSize: '16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              marginTop: '8px',
-              boxShadow: '0 4px 16px rgba(56, 189, 248, 0.4)',
-              opacity: loading ? 0.7 : 1,
-            }}
-          >
+          <button type="submit" disabled={loading} className={css.entrar}>
             {loading ? (
               <span>{t('login.entrando')}</span>
             ) : (

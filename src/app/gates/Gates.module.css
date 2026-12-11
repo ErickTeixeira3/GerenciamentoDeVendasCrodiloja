@@ -1,0 +1,104 @@
+/* As telas dos gates (F5-T02.d; antes estilos na linha, sem mudança visível): a escolha da loja, "sem acesso", as
+   falhas, a versão antiga (VersionGate) e o erro numa seção (ErrorBoundary). */
+.moldura {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-7);
+  min-height: 100dvh;
+  padding: var(--espaco-12);
+  background: var(--bg-main);
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.titulo {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.mensagem {
+  max-width: 420px;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.lojas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+  min-width: 260px;
+}
+
+.linha {
+  display: flex;
+  gap: var(--espaco-4);
+}
+
+.botao {
+  padding: var(--espaco-6) 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--espaco-5);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* VersionGate */
+.versao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-7);
+  min-height: 100dvh;
+  padding: var(--espaco-12);
+  background: var(--bg-main);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.versaoTitulo {
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.versaoMensagem {
+  max-width: 420px;
+  font-size: 14px;
+}
+
+/* ErrorBoundary */
+.erro {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-6);
+  padding: var(--espaco-12);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.erroTitulo {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.erroMensagem {
+  font-size: 13px;
+}
+
+.primario {
+  padding: var(--espaco-5) 18px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  font-weight: 700;
+  cursor: pointer;
+}

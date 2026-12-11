@@ -1,0 +1,174 @@
+/* A tela de login (F5-T02.d; antes estilos na linha, sem mudança visível). */
+.tela {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: var(--espaco-10);
+  background: radial-gradient(circle at 50% 20%, var(--bg-surface-elevated) 0%, var(--bg-main) 80%);
+}
+
+.tema {
+  position: absolute;
+  top: var(--espaco-10);
+  right: var(--espaco-10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-sm);
+  color: var(--primary);
+  cursor: pointer;
+}
+
+[data-theme='dark'] .tema {
+  color: var(--cor-alerta-viva);
+}
+
+.cartao {
+  width: 100%;
+  max-width: 400px;
+  padding: 36px 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--espaco-12);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+  animation: aparecer 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.cabecalho {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  margin-bottom: var(--espaco-8);
+  padding: var(--espaco-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--espaco-10);
+  background: var(--bg-surface-elevated);
+  box-shadow: var(--shadow-md);
+}
+
+.imagem {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.nome {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.descricao {
+  margin-top: var(--espaco-3);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.erro {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+  margin-bottom: var(--espaco-10);
+  padding: var(--espaco-5) var(--espaco-7);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  background: var(--danger-light);
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.erroIcone {
+  flex-shrink: 0;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-8);
+}
+
+.rotulo {
+  display: block;
+  margin-bottom: var(--espaco-3);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.campo {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.iconeDoCampo {
+  position: absolute;
+  left: var(--espaco-6);
+  color: var(--text-muted);
+}
+
+.entrada {
+  width: 100%;
+  height: 46px;
+  padding-left: 38px;
+  border-radius: var(--radius-md);
+}
+
+.entradaComBotao {
+  padding-right: 40px;
+}
+
+.verSenha {
+  position: absolute;
+  right: var(--espaco-6);
+  display: flex;
+  align-items: center;
+  padding: var(--espaco-2);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.entrar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-4);
+  margin-top: var(--espaco-4);
+  padding: var(--espaco-7);
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgb(var(--rgb-ceu)) 0%, rgb(var(--rgb-ceu-escuro)) 100%);
+  box-shadow: var(--sombra-primaria);
+  color: var(--texto-sobre-primaria);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.entrar:disabled {
+  opacity: 0.7;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

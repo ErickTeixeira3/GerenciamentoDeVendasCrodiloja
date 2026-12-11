@@ -7,6 +7,8 @@ import { useConexao } from '../providers/conexao';
 import { type ConfiguracaoDoSistema, decidirVersao, type RepositorioDoSistema } from '@plataforma/aplicacao/sistema';
 import { t } from '@plataforma/i18n/t';
 
+import css from './Gates.module.css';
+
 interface Props {
   readonly sistema: RepositorioDoSistema;
   /** A versão do build (`1.2.3+commit`). */
@@ -31,38 +33,12 @@ export function VersionGate({ sistema, versaoDoApp, recarregar = () => location.
 
   if (decidirVersao(versaoDoApp, configuracao, online) === 'liberado') return children;
   return (
-    <div
-      role="alert"
-      style={{
-        minHeight: '100dvh',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '14px',
-        padding: '24px',
-        textAlign: 'center',
-        background: 'var(--bg-main)',
-        color: 'var(--text-secondary)',
-      }}
-    >
-      <div style={{ fontWeight: 700, fontSize: '18px', color: 'var(--text-primary)' }}>{t('shell.versao.titulo')}</div>
-      <div style={{ fontSize: '14px', maxWidth: '420px' }}>
+    <div role="alert" className={css.versao}>
+      <div className={css.versaoTitulo}>{t('shell.versao.titulo')}</div>
+      <div className={css.versaoMensagem}>
         {t('shell.versao.mensagem', { atual: versaoDoApp, minima: configuracao?.versaoMinimaApp ?? '' })}
       </div>
-      <button
-        type="button"
-        onClick={recarregar}
-        style={{
-          background: 'var(--primary)',
-          color: '#fff',
-          border: 'none',
-          borderRadius: 'var(--radius-md)',
-          padding: '10px 18px',
-          fontWeight: 700,
-          cursor: 'pointer',
-        }}
-      >
+      <button type="button" onClick={recarregar} className={css.primario}>
         {t('shell.versao.atualizar')}
       </button>
     </div>

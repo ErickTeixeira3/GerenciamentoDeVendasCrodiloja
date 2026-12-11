@@ -1,0 +1,54 @@
+/* O seletor da origem na barra (F5-T02.d; antes estilos na linha, sem mudança visível). */
+.seletor {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+  max-width: 100%;
+  padding: var(--espaco-2) var(--espaco-4) var(--espaco-2) var(--espaco-6);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-elevated);
+}
+
+.rotulo {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+/* O <select> continua com o raio e o anel do foco dos campos (base.css), como antes. */
+.lista {
+  padding: var(--espaco-2) var(--espaco-3);
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.opcao {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.criar {
+  padding: var(--espaco-2) var(--espaco-3);
+  background: transparent;
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adicionar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 700;
+}

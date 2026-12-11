@@ -22,13 +22,14 @@ import { ErrorBoundary } from '../gates/ErrorBoundary';
 import { SECOES_DECLARADAS } from '../modulos.ui';
 import { Navbar } from './Navbar';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
-import { ehCelularDeitado } from '@plataforma/config/breakpoints';
 import { t } from '@plataforma/i18n/t';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
 import { useValores } from '@plataforma/ui/dados/useValores';
+import { useCelularDeitado } from '@plataforma/ui/hooks/useMediaQuery';
 
 import { EventosModal, PDVView, precarregarTelas, ProdutosManager, RegrasPrecoView, VendasList } from './telasAntigas';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
+import css from './AppShell.module.css';
 
 // Antes da sessão abrir, as listas vazias de antes (F4-T01.c).
 const SEM_DADOS = Object.freeze({
@@ -87,18 +88,10 @@ export function AppShell({ sessao, onde, user }: Props) {
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
 
-  // Garante que o header nunca permaneça oculto fora de celular de lado (smartphone em landscape)
-  useEffect(() => {
-    const checkOrientationAndDevice = () => {
-      if (!ehCelularDeitado({ largura: window.innerWidth, altura: window.innerHeight })) setIsHeaderHidden(false);
-    };
-    window.addEventListener('resize', checkOrientationAndDevice);
-    window.addEventListener('orientationchange', checkOrientationAndDevice);
-    return () => {
-      window.removeEventListener('resize', checkOrientationAndDevice);
-      window.removeEventListener('orientationchange', checkOrientationAndDevice);
-    };
-  }, []);
+  // O cabeçalho só fica oculto em celular deitado: fora dele, volta a aparecer (F5-T02.d: pela consulta de mídia, no
+  // lugar dos ouvintes de `resize` e `orientationchange`).
+  const celularDeitado = useCelularDeitado();
+  if (isHeaderHidden && !celularDeitado) setIsHeaderHidden(false);
 
   const handleTabChange = (tab: string) => {
     const secao = secaoDaAba(tab);
@@ -182,16 +175,7 @@ export function AppShell({ sessao, onde, user }: Props) {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100dvh',
-        height: '100dvh',
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'var(--bg-main)',
-        overflow: 'hidden',
-      }}
-    >
+    <div className={css.shell}>
       {/* Topo / Navbar */}
       <Navbar
         activeTab={activeTab}
@@ -205,7 +189,7 @@ export function AppShell({ sessao, onde, user }: Props) {
       />
 
       {/* Conteúdo Principal de acordo com a Aba */}
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
+      <main className={css.conteudo}>
         {SECOES_DECLARADAS.map(
           (s) =>
             visitadas.includes(s.aba) && (

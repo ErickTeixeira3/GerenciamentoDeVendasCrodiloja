@@ -111,6 +111,8 @@ test.describe('Produtos', () => {
       .locator('input[type="file"]')
       .first()
       .setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    // o aviso aparece depois da conversão da foto: espera ele aparecer e sumir
+    await expect(page.getByText('Foto anexada')).toBeVisible();
     await expect(page.getByText('Foto anexada')).toHaveCount(0);
     await page.getByTitle('Ver foto ampliada').click();
     await expect(page.locator('img[src^="data:"]')).toHaveCount(2);
