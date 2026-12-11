@@ -2,7 +2,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import '../index.css';
+import '@plataforma/ui/estilos/tokens.css';
+import '@plataforma/ui/estilos/base.css';
 import { Rotas } from './router';
 import { verificarEmulador } from '@plataforma/config/ambiente.js';
 import { ambiente, falhaFatal } from '@plataforma/config/ambienteAtual.js';

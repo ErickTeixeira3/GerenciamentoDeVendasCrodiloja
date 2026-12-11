@@ -125,6 +125,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0099](#r-0099) | 2026-12-11 | F4-T04 | Carga sob demanda: o login baixa 119,7 kB com gzip (DoD-16: 250 kB); Firestore, gates e shell depois do login; seções em blocos precarregados; recarga única; orçamento por parte (SHELL-32). **F4 concluída** | Não |
 | [R-0100](#r-0100) | 2026-12-11 | F5 | Liberação da F5: D-81 (capturas locais, um agente só, `axe-core`, dinheiro escrito como hoje), D-82 (telas no formato de hoje até a F6-T02), fichas e ordem da F5 | Não |
 | [R-0101](#r-0101) | 2026-12-11 | F5-T01.a | Capturas "antes" (134, fora do repositório) e `npm run test:visual`, que compara cada tela com elas | Não |
+| [R-0102](#r-0102) | 2026-12-11 | F5-T01.b | Tokens (paleta em canais RGB, cores semânticas e escalas), `base.css`, pontos de quebra, cores por loja e `check:estilos` (1.326 na linha de base); capturas "antes" regravadas com a versão fixa. **F5-T01 concluída** | Não |
 
 ## Modelo de entrada
 
@@ -3125,3 +3126,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit; as capturas podem ficar na pasta, sem efeito.
 - **De onde continuar:** F5-T01.b (tokens, base, breakpoints, temas e `check:estilos`).
+
+## R-0102
+
+**2026-12-11 · F5-T01.b · Tokens, base, pontos de quebra, cores por loja e `check:estilos` (F5-T01 concluída)**
+
+- **Decisões e IDs:** F5-T01 (2ª parte; **F5-T01 concluída**); D-53, D-66, D-81; DoD-13.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0102)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/index.css` saiu (`git rm`). A 1ª metade (os temas claro e escuro, 49 tokens) foi para `src/plataforma/ui/estilos/tokens.css` sem mudança de nome nem de valor, com um bloco novo: a paleta fixa em canais RGB (18 cores, as que as telas usam hoje como literais: `--rgb-verde`, `--rgb-roxo`…), para as telas escreverem `rgb(var(--rgb-verde) / 0.15)` com a mesma transparência de hoje; cores semânticas que apontam para ela (`--cor-sucesso`, `--cor-sucesso-viva`, `--cor-alerta-viva`, `--cor-perigo-viva`, `--cor-informacao`, `--cor-colecao`, `--cor-colecao-alternativa`, `--texto-sobre-primaria`, `--fundo-do-modal`); camadas (`--camada-*`, de 10 a 9999), espaço (`--espaco-1` a `--espaco-16`, de 2 a 32 px), raios (`--raio-xs`, `--raio-pilula`, `--raio-circulo`) e duas sombras com cor. A 2ª metade (reset, corpo, rolagem, animações, botões e campos, `.badge`, `.card-kpi`, logo, versão e barra) foi para `src/plataforma/ui/estilos/base.css`, sem mudança. O `src/app/main.tsx` importa os dois, na mesma ordem de antes.
+  2. `src/plataforma/config/breakpoints.ts`: os pontos de hoje (900 de largura de tablet, 550 × 1050 do celular deitado e 520 de altura baixa), `VALORES_DAS_MEDIAS` e `ehCelularDeitado`. O `AppShell` usa `ehCelularDeitado` no lugar da conta escrita à mão (mesma regra). O teste `breakpoints.test.ts` confere a regra e que nenhuma `@media` de `src/` (CSS, JSX e TSX, inclusive o `<style>` do PDV) usa outro número.
+  3. `src/plataforma/ui/estilos/temas.ts` (D-53): as opções de cor por loja (`OPCOES_DE_COR`, só a `padrao` por ora), `opcaoDeCor` (opção desconhecida cai na padrão) e `aplicarCorDaLoja` (`data-cor` na raiz). Ninguém chama ainda: a cor da loja vem do perfil dela, que nasce na F6. Teste em `temas.test.ts`.
+  4. `check:estilos` (novo, no `verify`): `scripts/qualidade/estilos.mjs`, com as regras em `estilosRegras.mjs` e o teste em `estilos.test.ts`. Conta por arquivo de `src/`, fora dos testes e de `plataforma/ui/estilos/`, os `style={…}` com qualquer propriedade que não seja customizada (`'--x'`), inclusive `style={variavel}` e espalhamento, e as cores literais (`#hex`, `rgb(`, `rgba(`, `hsl(` com número). Linha de base criada com `--criar`: 1.326 (1.226 `style` e 100 cores) em 40 chaves; além das telas antigas, entram o shell (`app/gates`, `app/layout`), a `TelaDeLogin`, as 4 cores de `modulos/pagamentos/dominio/formas.ts` e 1 de `plataforma/config/ambienteAtual.js`, cada uma com a tarefa que a zera (T02.d, T03, T06.d e T08).
+  5. **Correção das capturas (T01.a):** a versão do app na barra muda a cada commit, e a largura do texto deslocava o seletor de origem em 1 px (275 pixels nas capturas de tablet), mesmo com a máscara. Agora, antes de cada captura, o texto da versão vira `v0.0.0+0000000`, sem máscara. As capturas "antes" foram gravadas de novo com o código do commit `876d302` (as mudanças desta tarefa guardadas com `git stash` durante a gravação): 22 testes passando.
+- **Mudança visível:** nenhuma. `npm run test:visual` com o código desta tarefa: 22 passando, sem diferença.
+- **Execuções:** `typecheck` ok; `check:dependencias` 0 violações (311 módulos); `lint:base` 84; testes novos: `breakpoints.test.ts` (2), `temas.test.ts` (2) e `estilos.test.ts` (3); `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/ui/estilos/{tokens.css,base.css,temas.ts,temas.test.ts}`, `src/plataforma/config/{breakpoints,breakpoints.test}.ts`, `scripts/qualidade/{estilos.mjs,estilosRegras.mjs,estilos.test.ts,excecoes-estilos.json}`; removido `src/index.css`; alterados `src/app/main.tsx`, `src/app/layout/AppShell.tsx`, `tests/visual/suporte.ts` e `package.json` (`check:estilos` e o `verify`); documentação: `02-plano.md` (status e andamento), `MAPA.md` (linha do `src/index.css`), `AGENTS.md` (§5) e este registro.
+- **Como verificar:** `npm run check:estilos`, `npx vitest run src/plataforma/config src/plataforma/ui/estilos scripts/qualidade/estilos.test.ts` e `npm run test:visual`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit (as capturas "antes" continuam válidas: foram gravadas com o código anterior).
+- **De onde continuar:** F5-T02.a (Modal, foco, `ConfirmDialog` e `Toast`, com o `axe-core`).

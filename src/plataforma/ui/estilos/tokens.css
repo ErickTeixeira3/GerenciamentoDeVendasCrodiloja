@@ -1,0 +1,145 @@
+/* Tokens de design (F5-T01.b; D-53, D-66; DoD-13). Toda cor, espaço, raio, sombra e camada do app vem daqui: os
+   componentes usam só var(--…). O visual é o de hoje, sem redesenho; o layout novo trocará só estes valores.
+
+   1. Temas claro e escuro: os 49 tokens de antes (src/index.css), sem mudança de nome nem de valor.
+   2. Paleta fixa em canais RGB, igual nos dois temas, para as cores que as telas usam com transparência:
+      rgb(var(--rgb-verde) / 0.15). As semânticas (sucesso, alerta, perigo, informação, coleção e texto sobre a
+      primária) apontam para ela.
+   3. Escalas: camadas (z-index), espaço, raios e sombras.
+   As opções de cor por loja (D-53) trocam só os tokens da primária, por [data-cor] (temas.ts). */
+
+:root {
+  /* Modo Claro (Padrão) */
+  --bg-main: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f1f5f9;
+  --bg-surface-hover: #e2e8f0;
+
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+
+  /* Azul Sky moderno para contraste e legibilidade no tema claro */
+  --primary: #0284c7;
+  --primary-hover: #0369a1;
+  --primary-light: rgba(2, 132, 199, 0.12);
+
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-light: rgba(99, 102, 241, 0.12);
+
+  --danger: #ef4444;
+  --danger-light: rgba(239, 68, 68, 0.12);
+
+  --warning: #d97706;
+  --warning-light: rgba(217, 119, 6, 0.12);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-full: 9999px;
+
+  --font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.08), 0 1px 2px -1px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme='dark'] {
+  /* Modo Escuro (Ativado sob escolha do usuário) */
+  --bg-main: #0b0f19;
+  --bg-surface: #111827;
+  --bg-surface-elevated: #1f2937;
+  --bg-surface-hover: #283548;
+
+  --border-subtle: #1f293d;
+  --border-strong: #374151;
+
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --primary: #38bdf8;
+  --primary-hover: #0284c7;
+  --primary-light: rgba(56, 189, 248, 0.15);
+
+  --accent: #818cf8;
+  --accent-hover: #6366f1;
+  --accent-light: rgba(99, 102, 241, 0.15);
+
+  --danger: #ef4444;
+  --danger-light: rgba(239, 68, 68, 0.15);
+
+  --warning: #f59e0b;
+  --warning-light: rgba(245, 158, 11, 0.15);
+
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 12px 28px -4px rgba(0, 0, 0, 0.6);
+}
+
+:root {
+  /* Paleta fixa (canais RGB) */
+  --rgb-branco: 255 255 255;
+  --rgb-preto: 0 0 0;
+  --rgb-ardosia: 148 163 184;
+  --rgb-ceu: 56 189 248;
+  --rgb-ceu-escuro: 2 132 199;
+  --rgb-azul: 59 130 246;
+  --rgb-indigo: 99 102 241;
+  --rgb-indigo-claro: 129 140 248;
+  --rgb-roxo: 168 85 247;
+  --rgb-fucsia: 217 70 239;
+  --rgb-verde: 34 197 94;
+  --rgb-verde-escuro: 22 163 74;
+  --rgb-esmeralda: 16 185 129;
+  --rgb-amarelo: 234 179 8;
+  --rgb-amarelo-escuro: 202 138 4;
+  --rgb-ambar: 245 158 11;
+  --rgb-ambar-escuro: 217 119 6;
+  --rgb-vermelho: 239 68 68;
+
+  /* Cores semânticas fixas (as dos temas, --danger e --warning, continuam acima) */
+  --cor-sucesso: rgb(var(--rgb-verde-escuro));
+  --cor-sucesso-viva: rgb(var(--rgb-verde));
+  --cor-alerta-viva: rgb(var(--rgb-ambar));
+  --cor-perigo-viva: rgb(var(--rgb-vermelho));
+  --cor-informacao: rgb(var(--rgb-ceu));
+  --cor-colecao: rgb(var(--rgb-roxo));
+  --cor-colecao-alternativa: rgb(var(--rgb-fucsia));
+  --texto-sobre-primaria: rgb(var(--rgb-branco));
+  --fundo-do-modal: rgb(var(--rgb-preto) / 0.75);
+
+  /* Camadas (z-index), da mais baixa para a mais alta */
+  --camada-elevada: 10;
+  --camada-fixa: 50;
+  --camada-barra: 100;
+  --camada-modal: 1000;
+  --camada-modal-sobre-modal: 1100;
+  --camada-aviso: 9999;
+
+  /* Espaço */
+  --espaco-1: 2px;
+  --espaco-2: 4px;
+  --espaco-3: 6px;
+  --espaco-4: 8px;
+  --espaco-5: 10px;
+  --espaco-6: 12px;
+  --espaco-7: 14px;
+  --espaco-8: 16px;
+  --espaco-10: 20px;
+  --espaco-12: 24px;
+  --espaco-16: 32px;
+
+  /* Raios (além de --radius-sm, -md, -lg e -full dos temas) */
+  --raio-xs: 4px;
+  --raio-pilula: 999px;
+  --raio-circulo: 50%;
+
+  /* Sombras com cor (as neutras são --shadow-sm, -md e -lg dos temas) */
+  --sombra-modal: 0 25px 50px -12px rgb(var(--rgb-preto) / 0.5);
+  --sombra-primaria: 0 4px 16px rgb(var(--rgb-ceu) / 0.4);
+}

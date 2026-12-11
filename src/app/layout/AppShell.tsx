@@ -22,6 +22,7 @@ import { ErrorBoundary } from '../gates/ErrorBoundary';
 import { SECOES_DECLARADAS } from '../modulos.ui';
 import { Navbar } from './Navbar';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
+import { ehCelularDeitado } from '@plataforma/config/breakpoints';
 import { t } from '@plataforma/i18n/t';
 import { useValores } from '@plataforma/ui/dados/useValores';
 
@@ -96,12 +97,7 @@ export function AppShell({ sessao, onde, user }: Props) {
   // Garante que o header nunca permaneça oculto fora de celular de lado (smartphone em landscape)
   useEffect(() => {
     const checkOrientationAndDevice = () => {
-      const isLandscape = window.innerWidth > window.innerHeight;
-      const isPhoneHeight = window.innerHeight <= 550;
-      const isPhoneWidth = window.innerWidth <= 1050;
-      if (!(isLandscape && isPhoneHeight && isPhoneWidth)) {
-        setIsHeaderHidden(false);
-      }
+      if (!ehCelularDeitado({ largura: window.innerWidth, altura: window.innerHeight })) setIsHeaderHidden(false);
     };
     window.addEventListener('resize', checkOrientationAndDevice);
     window.addEventListener('orientationchange', checkOrientationAndDevice);

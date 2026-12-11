@@ -1,0 +1,31 @@
+// Pontos de quebra do layout (F5-T01.b; DoD-13), num lugar só. São os de hoje, sem mudança: o CSS não lê constantes,
+// então as `@media` dos arquivos de estilo escrevem os mesmos números, e `breakpoints.test.ts` confere que nenhum
+// arquivo usa outro valor.
+//
+// - Largura de tablet: a partir de 900 px (tablet deitado e computador); até 899 px, celular e tablet em pé.
+// - Celular deitado: paisagem com até 550 px de altura e até 1050 px de largura (o cabeçalho pode se esconder).
+// - Altura baixa: até 520 px (a barra fica mais justa).
+export const BREAKPOINTS = {
+  larguraTablet: 900,
+  alturaCelularDeitado: 550,
+  larguraCelularDeitado: 1050,
+  alturaBaixa: 520,
+} as const;
+
+/** Os números que podem aparecer numa `@media`: os pontos acima e o último pixel antes da largura de tablet. */
+export const VALORES_DAS_MEDIAS: readonly number[] = [
+  BREAKPOINTS.larguraTablet,
+  BREAKPOINTS.larguraTablet - 1,
+  BREAKPOINTS.alturaCelularDeitado,
+  BREAKPOINTS.larguraCelularDeitado,
+  BREAKPOINTS.alturaBaixa,
+];
+
+export interface Tela {
+  readonly largura: number;
+  readonly altura: number;
+}
+
+/** Celular deitado: a regra do cabeçalho que se esconde (`AppShell` e PDV). */
+export const ehCelularDeitado = ({ largura, altura }: Tela): boolean =>
+  largura > altura && altura <= BREAKPOINTS.alturaCelularDeitado && largura <= BREAKPOINTS.larguraCelularDeitado;

@@ -40,7 +40,8 @@ export const test = base.extend<{ tema: 'light' | 'dark'; preparado: void }>({
 export { expect };
 
 /**
- * Fotografa a tela em cada layout pedido (padrão: os três). A versão do app, que muda a cada commit, fica mascarada.
+ * Fotografa a tela em cada layout pedido (padrão: os três). A versão do app muda a cada commit e, com ela, a largura
+ * do texto, que desloca o resto da barra: antes da captura, ela vira um texto fixo do mesmo formato.
  * Até 100 pixels diferentes por captura são ruído de renderização, como o do fundo desfocado dos modais
  * (`maxDiffPixels` na configuração); um deslocamento de 1 px num bloco já passa de centenas.
  */
@@ -53,8 +54,11 @@ export async function fotografar(
     await page.setViewportSize(LAYOUTS[layout]);
     // O mouse fica fora da tela, para nenhum hover entrar na captura.
     await page.mouse.move(LAYOUTS[layout].width - 1, LAYOUTS[layout].height - 1);
-    await page.evaluate(() => document.fonts.ready);
-    await expect(page).toHaveScreenshot(`${tela}-${layout}.png`, { mask: [page.locator('.versao-do-app')] });
+    await page.evaluate(async () => {
+      for (const e of document.querySelectorAll('.versao-do-app')) e.textContent = 'v0.0.0+0000000';
+      await document.fonts.ready;
+    });
+    await expect(page).toHaveScreenshot(`${tela}-${layout}.png`);
   }
   await page.setViewportSize(LAYOUTS.tablet);
 }

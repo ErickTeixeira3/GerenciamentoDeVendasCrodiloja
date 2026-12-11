@@ -329,7 +329,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| `src/index.css` (256) | 49 tokens, temas claro e escuro, utilitários | `shared/styles/tokens.css` + `base.css` | F5-T01 | planejado |
+| `src/index.css` (256) | 49 tokens, temas claro e escuro, utilitários | `shared/styles/tokens.css` + `base.css` | F5-T01 | removido (R-0102): os temas, sem mudança, mais a paleta em canais RGB, as cores semânticas e as escalas em `src/plataforma/ui/estilos/tokens.css`; o resto, sem mudança, em `src/plataforma/ui/estilos/base.css` (os utilitários saem na F5-T08); os pontos de quebra em `src/plataforma/config/breakpoints.ts`; as cores por loja em `src/plataforma/ui/estilos/temas.ts` |
 | `src/App.css` (184) | Sobra do template do Vite (não importado) | **Descartar** | F0-T13 | removido (R-0028) |
 | `src/assets/react.svg`, `vite.svg`, `hero.png` | Sem uso | **Descartar** | F0-T13 | removido (R-0028) |
 | `public/icons.svg` | Sem uso | **Descartar** | F0-T13 | removido (R-0028) |
