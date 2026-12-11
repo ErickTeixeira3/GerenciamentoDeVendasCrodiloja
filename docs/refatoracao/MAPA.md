@@ -172,10 +172,10 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 
 | Origem | Conteúdo | Destino | Tarefas | Status |
 |---|---|---|---|---|
-| 7-28 | Props e `sortedEvents` | `features/origens/OrigensModal.tsx` + seletor da store | F5-T07 | planejado |
-| 29-46 | `handleCreate` (seleciona a origem criada) | Caso de uso `criarOrigem` + `OrigensModal` | F5-T07 | planejado |
-| 47-89 | Renomear e excluir | `OrigemLinha.tsx` + `origensRepository` | F5-T07 | planejado |
-| 90-351 | Render (sempre montado; rascunho persiste, ORIG-06) | `OrigensModal.tsx` sob demanda + rascunho na store | F5-T07 | planejado |
+| 7-28 | Props e `sortedEvents` | `src/modulos/origens/ui/OrigensModal.tsx` (props tipadas) e `ui/listas.ts` (`origensDaTelaV1`, `depositosDaTelaV1`, `emOrdemDeNome`) | F5-T07 | concluído (R-0107) |
+| 29-46 | `handleCreate` (seleciona a origem criada) | `OrigensModal` (`criar`, com `useAsyncAction`) pela porta `AcoesDasOrigens` (`aplicacao/acoes.ts`), cumprida por `repositorios.origens` | F5-T07 | concluído (R-0107) |
+| 47-89 | Renomear e excluir | `OrigensModal` (`salvarNome`, `excluir`) pela porta `AcoesDasOrigens`; a linha em `OrigemLinha.tsx` | F5-T07 | concluído (R-0107) |
+| 90-351 | Render (sempre montado; rascunho persiste, ORIG-06) | `OrigensModal.tsx` sobre o `Modal`, montado só aberto, e `OrigemLinha.tsx`, com `OrigensModal.module.css`; o rascunho na store `ui/rascunho.ts`, criada com a sessão (`rascunhos.origens` em `src/app/composicao.ts`). Arquivo removido | F5-T07 | concluído (R-0107) |
 
 ---
 

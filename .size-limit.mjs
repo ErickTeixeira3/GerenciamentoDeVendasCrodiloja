@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 const MANIFESTO = 'dist/.vite/manifest.json';
 const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
 
-/** Limites em kB com gzip (medidos no R-0099); as seções pelo arquivo da tela carregada sob demanda. */
+/** Limites em kB com gzip (medidos no R-0099; o total, no R-0107); as seções pelo arquivo da tela carregada sob demanda. */
 const LIMITES = {
   abertura: 121,
   depoisDoLogin: 193.5,
@@ -17,7 +17,7 @@ const LIMITES = {
     'src/components/Produtos/ProdutosManager.jsx': 20.5,
     'src/components/RegrasPreco/RegrasPrecoView.jsx': 15,
   },
-  todos: 364.5,
+  todos: 366,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

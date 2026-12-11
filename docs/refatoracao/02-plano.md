@@ -1712,7 +1712,7 @@ As capturas "antes" são tiradas no começo da F5, a partir da R3. Cada tarefa t
 
 **Divisão entre agentes (2026-12-11).** Um agente só, em sequência (D-81). A cota de um agente não cobre a fase inteira: quem estiver com a fase atualiza o andamento a cada entrega, e a última entrada do REGISTRO diz de onde continuar. Nenhuma tarefa fica pela metade: se a cota não der para uma subtarefa inteira, o agente para antes de começá-la.
 - **Ordem:** T01.a → T01.b → T02.a → T02.b → T02.c → T02.d → T07 → T03.a → T03.b → T04.a → T04.b → T05.a → T05.b → T05.c → T05.d → T05.e → T06.a → T06.b → T06.c → T06.d → T08. As Origens (T07) vêm antes das seções porque o modal é o menor arquivo e é aberto pelo shell e por Preços.
-- **Andamento:** fichas (R-0100); T01.a concluída (R-0101); T01.b concluída (R-0102): **F5-T01 concluída**. T02.a concluída (R-0103); T02.b concluída (R-0104); T02.c concluída (R-0105); T02.d concluída (R-0106): **F5-T02 concluída**.
+- **Andamento:** fichas (R-0100); T01.a concluída (R-0101); T01.b concluída (R-0102): **F5-T01 concluída**. T02.a concluída (R-0103); T02.b concluída (R-0104); T02.c concluída (R-0105); T02.d concluída (R-0106): **F5-T02 concluída**. T07 concluída (R-0107): **F5-T07 concluída**.
 
 **Decisões de implementação da F5** (técnicas, desta revisão):
 - **Sem redesenho (D-66):** a tela nova reproduz a antiga. O `npm run test:visual` compara cada tela com a captura "antes"; uma diferença aceita (bug corrigido ou acessibilidade) é explicada no REGISTRO, e a captura daquela tela é refeita no mesmo commit.
@@ -1765,7 +1765,7 @@ As capturas "antes" são tiradas no começo da F5, a partir da R3. Cada tarefa t
     - **T06.c · Promoções.** Aba, card e `PromocaoFormModal` (M12), em `modulos/promocoes/ui/`; sai o `PromocaoModal.jsx`.
     - **T06.d · Pagamentos.** Aba com o `AdjustmentField` (M12), em `modulos/pagamentos/ui/`; saem o `FormasPagamentoConfig.jsx` e o `RegrasPrecoView.jsx`.
 - **F5-T07 · Origens.** Modal aberto sob demanda, com o rascunho preservado (ORIG-06).
-  - **Ficha.** Depende da T02. Sai `components/Eventos/EventosModal.jsx` (MAPA "Origens"); `OrigensModal` e `OrigemLinha` em `modulos/origens/ui/`, com o rascunho do formulário na store do módulo. IDs: ORIG-*. Aceite: E2E das origens e o rascunho preservado ao fechar e abrir.
+  - **Ficha.** Depende da T02. Sai `components/Eventos/EventosModal.jsx` (MAPA "Origens"); `OrigensModal` e `OrigemLinha` em `modulos/origens/ui/`, com o rascunho do formulário na store do módulo. IDs: ORIG-*. Aceite: E2E das origens e o rascunho preservado ao fechar e abrir. Status: concluída (R-0107). As gravações passam pela porta `AcoesDasOrigens` (`modulos/origens/aplicacao/acoes.ts`), que o repositório da sessão cumpre; o rascunho é a store `rascunhos.origens` da sessão.
 - **F5-T08 · Conferência do legado.** Nada sobra em `src/components` nem em `src/services`: a fachada da F3 e os contêineres da F4 saem, e a lista de exceções do `verify` fica vazia. Metas da DoD-13.
   - **Ficha.** Saem `services/firestoreService.js`, `services/storageService.js`, `services/erros.ts`, `app/layout/telasAntigas.ts` e o `telaAntiga` do `AppShell`; o campo `aba` do `SecaoDef` some. As listas `excecoes-tamanho.json` e `excecoes-estilos.json` e as linhas de `components/` do lint ficam vazias. Capturas "depois" guardadas ao lado das "antes" (`capturas\depois`). Aceite: DoD-13 medida e registrada; MAPA sem `planejado` nas linhas da F5.
 - **Aceite comum da F5:**

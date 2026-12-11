@@ -4,7 +4,7 @@
 // A seção e a aba interna vêm da URL (F4-T02.a e T02.c); cada seção monta na 1ª visita e depois só se esconde
 // (`<Activity>`, F4-T02.b, M7), sem perder filtros e formulários. Desde a F4-T04, as telas das seções vêm sob demanda
 // (`telasAntigas.ts`), com o carregamento enquanto chegam.
-import { Activity, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Activity, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import type { ComposicaoDaSessao, EmpresaELoja } from '../composicao';
@@ -21,13 +21,14 @@ import {
 import { ErrorBoundary } from '../gates/ErrorBoundary';
 import { SECOES_DECLARADAS } from '../modulos.ui';
 import { Navbar } from './Navbar';
+import { depositosDaTelaV1, OrigensModal, origensDaTelaV1 } from '@modulos/origens/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { t } from '@plataforma/i18n/t';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { useCelularDeitado } from '@plataforma/ui/hooks/useMediaQuery';
 
-import { EventosModal, PDVView, precarregarTelas, ProdutosManager, RegrasPrecoView, VendasList } from './telasAntigas';
+import { PDVView, precarregarTelas, ProdutosManager, RegrasPrecoView, VendasList } from './telasAntigas';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
 import css from './AppShell.module.css';
 
@@ -105,6 +106,8 @@ export function AppShell({ sessao, onde, user }: Props) {
   });
 
   const currentEvent = events.find((e) => e.id === currentEventId) || events[0];
+  const origensDoModal = useMemo(() => origensDaTelaV1(events), [events]);
+  const depositosDoModal = useMemo(() => depositosDaTelaV1(deposits), [deposits]);
 
   // As telas antigas das seções de hoje, com as props que cada uma espera (some na F5).
   const telaAntiga = (secao: string): ReactNode => {
@@ -202,14 +205,16 @@ export function AppShell({ sessao, onde, user }: Props) {
         )}
       </main>
 
-      {/* Modal de Gestão de Origens */}
-      <EventosModal
-        isOpen={isEventModalOpen}
-        onClose={() => setIsEventModalOpen(false)}
-        events={events}
-        deposits={deposits}
-        currentEventId={currentEventId}
-        setCurrentEventId={setCurrentEventId}
+      {/* Gestão das origens (F5-T07): o rascunho fica na sessão, então o modal só monta aberto. */}
+      <OrigensModal
+        aberto={isEventModalOpen}
+        aoFechar={() => setIsEventModalOpen(false)}
+        origens={origensDoModal}
+        depositos={depositosDoModal}
+        origemAtual={currentEventId}
+        escolherOrigem={setCurrentEventId}
+        acoes={sessao.repositorios.origens}
+        rascunho={sessao.rascunhos.origens}
       />
 
       {/* Modais de Confirmação na Tela */}

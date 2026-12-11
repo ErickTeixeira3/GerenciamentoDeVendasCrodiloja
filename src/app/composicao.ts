@@ -28,6 +28,7 @@ import {
 } from '@modulos/estoque/publico/aplicacao';
 import { criarRepositoriosDoEstoque } from '@modulos/estoque/publico/infra';
 import { criarRepositoriosDeOrigens } from '@modulos/origens/publico/infra';
+import { criarRascunhoDasOrigens, type StoreDoRascunhoDasOrigens } from '@modulos/origens/publico/ui';
 import { criarRepositoriosDePagamentos } from '@modulos/pagamentos/publico/infra';
 import { criarRepositoriosDaPrecificacao } from '@modulos/precificacao/publico/infra';
 import { criarRepositoriosDePromocoes } from '@modulos/promocoes/publico/infra';
@@ -169,6 +170,8 @@ export interface ComposicaoDaSessao {
   readonly carrinho: StoreDoCarrinho;
   /** A origem atual e o depósito da tela de estoque, validados contra as listas (F4-T01.b, M15). */
   readonly selecoes: SelecoesDaSessao;
+  /** Rascunhos de formulários que duram a sessão: o do modal de origens (F5-T07, ORIG-06). */
+  readonly rascunhos: { readonly origens: StoreDoRascunhoDasOrigens };
   /** Abre um listener por coleção para as stores; devolve o cancelamento (F4-T01.c, M8). */
   ligarColecoes(avisar: AvisarFalhaDeLeitura): () => void;
 }
@@ -254,6 +257,7 @@ export function criarComposicaoDoApp(
       colecoes,
       carrinho: criarCarrinhoDaSessao(armazenamento),
       selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, colecoes),
+      rascunhos: { origens: criarRascunhoDasOrigens() },
       ligarColecoes: (avisar) => ligarColecoes(colecoes, repositorios, avisar),
     };
   };

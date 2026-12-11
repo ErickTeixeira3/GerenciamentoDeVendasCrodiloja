@@ -36,10 +36,7 @@ export const updateCollectionDoc = (id, nome, oldNome = null) => exigir(reposito
 export const deleteCollectionDoc = (id) => exigir(repositorios().colecoes.excluir(id));
 
 // --- ORIGENS (coleção de eventos) ---
-export const addEvent = (nome, depositoId = null) => exigir(repositorios().origens.criar(nome, depositoId));
-export const updateEvent = (id, nome, depositoId) => exigir(repositorios().origens.atualizar(id, nome, depositoId));
 export const setEventDeposit = (eventId, depositoId) => exigir(repositorios().origens.definirDeposito(eventId, depositoId));
-export const deleteEvent = (id) => exigir(repositorios().origens.excluir(id));
 
 // --- DEPÓSITOS ---
 export const addDeposit = (data) => exigir(repositorios().depositos.criar(data));

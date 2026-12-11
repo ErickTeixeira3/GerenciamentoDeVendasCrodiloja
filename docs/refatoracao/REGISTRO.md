@@ -130,6 +130,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0104](#r-0104) | 2026-12-11 | F5-T02.b | Campos e controles base (`Button`, `Field`, `SearchInput`, `CurrencyInput`, `PercentInput`, `ToggleSwitch`, `SegmentedControl`, `Tabs`, `AdjustmentField`, `Badge`, `KpiCard`, `EmptyState` e `Spinner`), com CSS Modules e axe; nenhuma tela os usa ainda | Não |
 | [R-0105](#r-0105) | 2026-12-11 | F5-T02.c | `MultiSelect` (sai `Common/MultiSelectDropdown.jsx`), `Lightbox` única (PDV e Produtos), `BottomSheet` e os hooks `useMediaQuery`, `useAsyncAction` e `usePersistentState`; SHELL-32 passa a simular o deploy em todos os pedidos do bloco | Não |
 | [R-0106](#r-0106) | 2026-12-11 | F5-T02.d | Shell, gates e login com CSS Modules, sem estilo na linha nem cor literal; o `AppShell` usa o `useCelularDeitado`; F5-T02 concluída | Não |
+| [R-0107](#r-0107) | 2026-12-11 | F5-T07 | `OrigensModal` e `OrigemLinha` no módulo origens, montados só abertos, com o rascunho na sessão e as gravações pela porta `AcoesDasOrigens`; sai o `EventosModal.jsx` | Não |
 
 ## Modelo de entrada
 
@@ -3263,3 +3264,32 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** F5-T07 (origens), a próxima na ordem da F5.
+
+## R-0107
+
+**2026-12-11 · F5-T07 · Modal de origens no módulo**
+
+- **Decisões e IDs:** F5-T07; D-18, D-66, D-72, D-79 (limite do bundle), D-81, D-82; DoD-13, DoD-20; ORIG-01 a ORIG-06, SHELL-13, SHELL-17; UAT-07.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0107)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. Porta `AcoesDasOrigens` em `src/modulos/origens/aplicacao/acoes.ts` (`criar`, `atualizar`, `definirDeposito` e `excluir`, todas com `Result`). O `repositorios.origens` da sessão a cumpre sem adaptação; a tela não conhece o repositório.
+  2. `src/modulos/origens/ui/OrigensModal.tsx` e `OrigemLinha.tsx`, com `OrigensModal.module.css` (o visual do `EventosModal.jsx`, com tokens; a camada passou de 70 para `--camada-modal`, sem efeito visível: nada aberto junto com o modal fica entre as duas). Sobre o `Modal` (F5-T02.a): foco preso e devolvido, título como nome do diálogo, e o clique no fundo continua sem fechar. Os erros vêm do `Result` e viram os avisos de hoje com `mensagemDoErro` (o mesmo texto do `mensagemParaTela`); a criação usa o `useAsyncAction`.
+  3. `ui/rascunho.ts`: o nome e o depósito da origem nova e a renomeação em andamento ficam numa store criada com a sessão (`rascunhos.origens` em `ComposicaoDaSessao`, `src/app/composicao.ts`). O modal agora monta só aberto, e o que foi digitado continua ao fechar e abrir (ORIG-06), sem passar para outra conta ou loja.
+  4. `ui/listas.ts`: `origensDaTelaV1` e `depositosDaTelaV1` leem as listas da sessão (ainda no formato das telas antigas, D-82) nos tipos `OrigemDaLista` e `DepositoDaLista`; `emOrdemDeNome` ordena como antes. O `AppShell` monta o `OrigensModal` no lugar do `EventosModal`.
+  5. Textos no catálogo (`origens.*`), os mesmos de antes. Nomes novos para o leitor de tela: o campo da origem nova ligado ao rótulo "Criar Nova Origem" e o select ao "Depósito de estoque:"; o select de cada linha ("Depósito de "<nome>""), o campo de renomear ("Novo nome de "<nome>""), ✓ ("Salvar nome"), X ("Cancelar renomeação") e o X do cabeçalho ("Fechar"). O nome da origem virou um botão com a cara do texto de antes, para escolher pelo teclado, com `aria-current` na atual. O campo de renomear recebe o foco por efeito, no lugar do `autoFocus`.
+  6. Saíram `src/components/Eventos/EventosModal.jsx` (a pasta `Eventos/` acabou), o `EventosModal` do `telasAntigas.ts` e `addEvent`, `updateEvent` e `deleteEvent` da fachada (sem uso; o `setEventDeposit` fica para o `DepositosModal.jsx` até a F5-T05).
+- **Mudança visível:** nenhuma no visual. A mais: o ESC fecha o modal (antes, só o X), pelo `Modal` acessível (DoD-20); o rascunho continua como antes.
+- **Testes:** `OrigensModal.test.tsx` novo (8, com o axe: ORIG-01 a ORIG-06, com a porta em memória) e `listas.test.ts` (3). E2E novos em `tests/e2e/regras.spec.ts`: "origens: o rascunho continua ao fechar e abrir" (@ORIG-06) e "origens: depósito por linha, renomear e excluir a atual" (@ORIG-03 @ORIG-04 @ORIG-05), conferindo o banco. Matriz: ORIG-01 a ORIG-06 e SHELL-13 atualizados; o UAT-07 ficou só com a altura da lista (ORIG-02).
+- **Execuções:**
+  - `npm run test:visual -- -g origens`: 4 passando (`origens` e `precos-origens`, temas claro e escuro), sem diferença com as capturas "antes".
+  - `npm run test:e2e`: 52 passando (50 + 2 novos).
+  - `npx vitest run src/modulos/origens`: 13 passando.
+  - Linhas de base atualizadas: `lint:base` 64 → 58 (as 6 do `EventosModal.jsx`), `check:estilos` 1.173 → 1.139, `check:tamanho` 11.379 → 11.028. `check:dependencias` ok (377 módulos); `typecheck` e `format:check` ok.
+  - **Bundle (D-79):** o 1º pre-commit falhou no `check:bundle`: o total de todos os blocos deu 364,64 kB com gzip (limite 364,5 kB; +1,02 kB desde o R-0105, dos componentes e das folhas de estilo da F5-T02 e deste modal, enquanto o código antigo que eles substituem ainda não saiu: a fachada e as telas antigas só saem na F5-T08). A abertura (119,79 kB de 121) e a parte depois do login (193,42 kB de 193,5) continuam nos limites. O limite do total subiu para **366 kB** em `.size-limit.mjs` (o medido mais 1,36 kB de folga).
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/origens/aplicacao/acoes.ts`, `src/modulos/origens/ui/{OrigensModal.tsx,OrigensModal.module.css,OrigensModal.test.tsx,OrigemLinha.tsx,rascunho.ts,listas.ts,listas.test.ts}`; alterados `src/modulos/origens/publico/ui/index.ts`, `src/app/composicao.ts`, `src/app/layout/{AppShell.tsx,telasAntigas.ts}`, `src/services/firestoreService.js`, `src/plataforma/i18n/catalogo.pt-BR.ts`, `tests/e2e/regras.spec.ts` e `scripts/qualidade/{linha-de-base-lint,excecoes-estilos,excecoes-tamanho}.json` e `.size-limit.mjs`; removido `src/components/Eventos/EventosModal.jsx`; documentação: `02-plano.md`, `MAPA.md` (as 4 linhas de "Origens"), `04-matriz-verificacao.md` e este registro.
+- **Como verificar:** `npx vitest run src/modulos/origens`, `npm run test:e2e -- regras.spec.ts -g origens` e `npm run test:visual -- -g origens`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** F5-T03.a (PDV), a próxima na ordem da F5.

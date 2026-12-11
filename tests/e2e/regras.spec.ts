@@ -78,3 +78,48 @@ test('origens: criar seleciona a nova @ORIG-01 @SHELL-17', async ({ page, banco 
   expect(nova).toBeDefined();
   await expect(seletorDeOrigem(page)).toHaveValue(nova?.id ?? '');
 });
+
+// F5-T07: o modal só monta aberto, e o rascunho fica na sessão.
+test('origens: o rascunho continua ao fechar e abrir @ORIG-06', async ({ page }) => {
+  await entrar(page);
+  await page.getByTitle('Adicionar nova origem').click();
+  await page.getByPlaceholder('Ex: Shinobi Spirit').fill('Meio Digitado');
+  await page.getByLabel('Depósito de estoque:').selectOption({ label: 'Feira' });
+  await page.getByRole('button', { name: 'Fechar' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByTitle('Adicionar nova origem').click();
+  await expect(page.getByPlaceholder('Ex: Shinobi Spirit')).toHaveValue('Meio Digitado');
+  await expect(page.getByLabel('Depósito de estoque:')).toHaveValue(D.depFeira);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('origens: depósito por linha, renomear e excluir a atual @ORIG-03 @ORIG-04 @ORIG-05', async ({ page, banco }) => {
+  await page.addInitScript((id) => localStorage.setItem('crodiloja_event_id', id), D.origemAlpha.id);
+  await entrar(page);
+  await page.getByTitle('Adicionar nova origem').click();
+  await page.getByLabel(`Depósito de "${D.origemBeta.nome}"`).selectOption({ label: 'Feira' });
+  await expect(page.getByText(`Depósito de "${D.origemBeta.nome}" atualizado!`)).toBeVisible();
+  await expect.poll(async () => (await banco.documento(`Eventos/${D.origemBeta.id}`))['depositoId']).toBe(D.depFeira);
+  await expect(page.getByRole('dialog')).toBeVisible();
+
+  const linhaBeta = page
+    .getByRole('dialog')
+    .locator('[role="presentation"]')
+    .filter({ has: page.getByRole('button', { name: D.origemBeta.nome }) });
+  await linhaBeta.getByTitle('Renomear origem').click();
+  await page.getByLabel(`Novo nome de "${D.origemBeta.nome}"`).fill('Beta Renomeada');
+  await page.getByRole('button', { name: 'Salvar nome' }).click();
+  await expect(page.getByText('Origem atualizada!')).toBeVisible();
+  await expect.poll(async () => (await banco.documento(`Eventos/${D.origemBeta.id}`))['nome']).toBe('Beta Renomeada');
+
+  const linhaAlpha = page
+    .getByRole('dialog')
+    .locator('[role="presentation"]')
+    .filter({ has: page.getByRole('button', { name: D.origemAlpha.nome }) });
+  await linhaAlpha.getByTitle('Excluir origem').click();
+  await page.getByRole('button', { name: 'Sim, excluir' }).click();
+  await expect(page.getByText(`Origem "${D.origemAlpha.nome}" excluída.`)).toBeVisible();
+  await expect.poll(async () => (await banco.documento(`Eventos/${D.origemAlpha.id}`))['excluido']).toBe(true);
+  await expect(seletorDeOrigem(page)).toHaveValue(D.origemBeta.id);
+});

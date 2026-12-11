@@ -5,11 +5,9 @@
 // seções abrirem mesmo sem rede.
 import { lazy, type ComponentType } from 'react';
 
-import EventosModalJs from '../../components/Eventos/EventosModal';
 import { comRecarga } from '../recarga';
 
 type TelaAntiga = ComponentType<Record<string, unknown>>;
-const tela = (componente: unknown) => componente as TelaAntiga;
 
 const CARGAS = {
   pdv: comRecarga(() => import('../../components/PDV/PDVView')),
@@ -26,7 +24,6 @@ export function precarregarTelas(): void {
   for (const carga of Object.values(CARGAS)) void carga().catch(() => undefined);
 }
 
-export const EventosModal = tela(EventosModalJs);
 export const PDVView = sobDemanda(CARGAS.pdv);
 export const ProdutosManager = sobDemanda(CARGAS.produtos);
 export const RegrasPrecoView = sobDemanda(CARGAS.precos);
