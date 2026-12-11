@@ -93,6 +93,24 @@ test.describe('Vendas', () => {
     await expect(page.getByRole('heading', { name: 'Editar Venda' })).toBeVisible();
     await fotografar(page, 'vendas-editar');
   });
+
+  // F5-T04.b: a busca de produto aberta e a prévia do estoque com mudanças (um item a mais e um produto novo).
+  test('edição com busca e prévia do estoque', async ({ page }) => {
+    await entrar(page);
+    await page.goto(secao('vendas'));
+    await page.getByTitle('Editar venda').first().click();
+    await expect(page.getByRole('heading', { name: 'Editar Venda' })).toBeVisible();
+    await page.getByRole('spinbutton').first().fill('3');
+    await page.getByRole('button', { name: 'Adicionar Produto' }).click();
+    await page.getByPlaceholder('Buscar produto do catálogo por nome...').fill('e');
+    await expect(page.getByRole('button', { name: new RegExp(`^${D.adesivo.nome}`) })).toBeVisible();
+    await fotografar(page, 'vendas-editar-busca');
+    await page.getByRole('button', { name: new RegExp(`^${D.adesivo.nome}`) }).click();
+    const previa = page.getByText('Impacto no Estoque com esta edição:');
+    await previa.scrollIntoViewIfNeeded();
+    await expect(page.getByText(/baixará do estoque/).first()).toBeVisible();
+    await fotografar(page, 'vendas-editar-previa');
+  });
 });
 
 test.describe('Produtos', () => {

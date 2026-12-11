@@ -134,6 +134,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0108](#r-0108) | 2026-12-11 | F5-T03.a | Catálogo do PDV no módulo vendas: busca, chips de categoria, grade, card e foto, e o cabeçalho que se esconde ao rolar; o `PDVView` usa o `PainelDoCatalogo` | Não |
 | [R-0109](#r-0109) | 2026-12-11 | F5-T03.b1 | Carrinho e fechamento do PDV no módulo vendas (itens, descontos, formas, resumo e finalizar), com o carrinho travado durante a gravação e só a venda enviada saindo dele (M10) | Não |
 | [R-0110](#r-0110) | 2026-12-11 | F5-T03.b2 | A tela do PDV no módulo vendas (`TelaDoPdv`, a `Tela` da seção carregada sob demanda), com a barra, a folha e a venda registrada; sai o `PDVView.jsx`. **F5-T03 concluída** | Não |
+| [R-0111](#r-0111) | 2026-12-11 | F5-T04.b | Editar venda no módulo vendas (`EditarVendaModal` em partes, iniciado uma vez por venda, M12; sem fechar no ESC nem no fundo); sai o `EditSaleModal.jsx` | Não |
 
 ## Modelo de entrada
 
@@ -3383,3 +3384,62 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** F5-T04.a (histórico de vendas), a próxima na ordem da F5.
+
+## R-0111
+
+**2026-12-11 · F5-T04.b · Editar venda no módulo vendas; sai o `EditSaleModal.jsx`**
+
+- **Decisões e IDs:** F5-T04.b; M12, M19 e A9 (documentados, sem mudança), A8; D-18, D-66, D-72, D-79 (limite do bundle), D-81, D-82; DoD-13, DoD-20; VENEDI-01 a VENEDI-12 e VENEDI-14.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0111)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **Ordem:** a T04.b veio antes da T04.a, como na T03: a tela nova do histórico (T04.a) não pode importar o modal antigo. Registrado no plano.
+- **O que foi feito:**
+  1. `src/modulos/vendas/ui/historico/editar/useEditarVenda.ts`: o estado e as ações do formulário, iniciados uma vez ao montar (M12). Quem abre monta o modal com a chave da venda, e uma venda nova vinda da lista não apaga o que está sendo editado: antes, um `useEffect([sale])` recopiava tudo. Os totais (`totaisDaEdicaoV1`, com a taxa antiga copiada, A9), a prévia (`diferencaDaEdicaoV1`) e o documento salvo são os de antes. O `salvar` roda pelo `useAsyncAction` e chama o caso de uso `vendas.editar`; a recusa (um `Result`) vira o aviso de erro, com a mensagem, e o modal continua aberto.
+  2. `EditarVendaModal.tsx` sobre o `Modal` da plataforma, que não fecha no ESC nem no clique no fundo (VENEDI-14). O `Modal` ganhou a opção `fecharNoEsc` (padrão `true`), com teste. O formulário só impede o envio (A8). As partes: `DadosDaEdicao` (origem, formas num `fieldset` com legenda, observações), `ItensDaEdicao`, `AdicionarProduto` (a busca de antes: até 15 pelo nome, inclui inativos, M19; o foco vai para o campo ao abrir, por efeito, no lugar do `autoFocus`), `TotaisDaEdicao` e `PreviaDoEstoque`. Cada parte tem o seu módulo de CSS (um só passava de 400 linhas), com tokens: `#38bdf8` → `--rgb-ceu`, `#10b981` → `--rgb-esmeralda`, `#fff` → `--rgb-branco`. Os campos mantêm a borda no foco, como antes: a borda era um estilo na linha, e a base só somava a sombra.
+  3. Acessibilidade (DoD-20): os rótulos ligados aos campos (`label` com `htmlFor`), o "X" com o nome "Fechar", os −/+ de cada item com nome ("Diminuir a quantidade de …"), o campo da quantidade com nome, as formas com `aria-pressed` e "Adicionar Produto" com `aria-expanded`.
+  4. Até a T04.a, o `VendasList.jsx` abre o modal do módulo por uma entrada própria, `src/modulos/vendas/publico/ui/historico.ts`. Ela fica fora do `index.ts`, para o CSS do modal não ir na parte que o login baixa. O caso de uso vem da fachada: o `updateSale` virou `editarVenda`, que devolve o `Result`.
+  5. Textos no catálogo (`vendas.editar.*`), os mesmos de antes.
+  6. Saiu o `src/components/Vendas/EditSaleModal.jsx`.
+- **Mudança visível:** uma só, corrigida. No campo da quantidade de cada item, o espaço dos lados da base (14 px) e as setas do campo numérico escondiam o número (o estilo na linha não mudava o espaço). Agora o número aparece. A altura do campo é a de antes, e a diferença ficou abaixo do limite de ruído das capturas.
+- **Testes:** `EditarVendaModal.test.tsx` novo, com 7 testes e o axe:
+  - a carga;
+  - Enter, ESC e o fundo (A8 e VENEDI-14);
+  - quantidade, produto novo e prévia;
+  - o documento salvo;
+  - sem itens e a recusa do servidor;
+  - sem origem;
+  - [M12].
+  
+  O `Modal.test.tsx` ganhou 1 teste, para o `fecharNoEsc`. A captura nova "edição com busca e prévia do estoque" (`vendas-editar-busca` e `vendas-editar-previa`) foi gravada como "antes", com o código antigo (`git stash`), e só depois comparada com o novo. O localizador do produto nela é o nome no começo, porque os −/+ agora também têm o nome do produto.
+- **Execuções:**
+  - `npm run test:visual -- -g Vendas`: 4 passando, sem diferença com as "antes". Na 1ª comparação, a busca e a quantidade tinham sem querer perdido o espaço da base; a busca voltou ao espaço de antes, e a quantidade ficou como descrito acima.
+  - `npm run test:e2e`: 52 passando.
+  - Linhas de base atualizadas: `lint:base` 46 → 39 (as 7 do `EditSaleModal.jsx`), `check:estilos` 991 → 911, `check:tamanho` 9.394 → 8.519 (o `VendasList.jsx`, 754 → 753).
+  - **Bundle (D-79):**
+    - Abertura: 121,47 kB (limite 121). Os textos novos do catálogo vão na parte do login, e o limite subiu para **122**.
+    - Total: 366,62 kB, e o limite subiu para **368**.
+    - Depois do login: 193,94 de 195.
+    - Bloco `VendasList`: 15,59 de 16.
+    - O catálogo pt-BR inteiro vai na abertura e cresce a cada tela da F5. Fica a sugestão, fora do escopo, de levar os textos de cada módulo para a parte que carrega a tela.
+- **Arquivos:**
+  - novos:
+    - `src/modulos/vendas/ui/historico/editar/{useEditarVenda.ts,EditarVendaModal.tsx,DadosDaEdicao.tsx,ItensDaEdicao.tsx,AdicionarProduto.tsx,TotaisDaEdicao.tsx,PreviaDoEstoque.tsx}`, com um `.module.css` para cada componente, e `EditarVendaModal.test.tsx`;
+    - `src/modulos/vendas/publico/ui/historico.ts`;
+  - alterados:
+    - `src/plataforma/ui/componentes/Modal.tsx` e `Modal.test.tsx`;
+    - `src/plataforma/i18n/catalogo.pt-BR.ts`;
+    - `src/components/Vendas/VendasList.jsx`;
+    - `src/services/firestoreService.js`;
+    - `tests/visual/telas.spec.ts`;
+    - `.size-limit.mjs`;
+    - `scripts/qualidade/{linha-de-base-lint,excecoes-estilos,excecoes-tamanho}.json`;
+  - removido: `src/components/Vendas/EditSaleModal.jsx`;
+  - documentação:
+    - `02-plano.md` (T04.b, e a ordem);
+    - `MAPA.md` (EditSaleModal, com a nota de que o arquivo saiu; Service: 790-889);
+    - `04-matriz-verificacao.md` (M12 e VENEDI-*);
+    - este registro.
+- **Como verificar:** `npx vitest run src/modulos/vendas/ui/historico src/plataforma/ui/componentes/Modal.test.tsx`, `npm run test:e2e -- vendas.spec.ts` e `npm run test:visual -- -g Vendas`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** F5-T04.a (histórico de vendas: a `Tela` da seção `vendas`; sai o `VendasList.jsx`, e o `editarVenda` sai da fachada).

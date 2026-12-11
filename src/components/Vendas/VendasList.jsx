@@ -9,10 +9,10 @@ import {
   Layers,
   RotateCcw
 } from 'lucide-react';
-import { deleteSale, mensagemParaTela } from '../../services/firestoreService';
+import { deleteSale, editarVenda, mensagemParaTela } from '../../services/firestoreService';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
-import EditSaleModal from './EditSaleModal';
+import { EditarVendaModal } from '@modulos/vendas/publico/ui/historico';
 import { MultiSelect } from '@plataforma/ui/componentes/MultiSelect';
 import { dataDoInstante, formatarMomentoDaVenda, periodoAteHoje } from '@plataforma/dominio/datas';
 import { filtrarVendasV1 } from '@modulos/vendas/publico/dominio';
@@ -741,12 +741,11 @@ export default function VendasList({
 
       {/* Modal de Edição de Venda */}
       {editingSale && (
-        <EditSaleModal
-          isOpen={!!editingSale}
-          onClose={() => setEditingSale(null)}
-          sale={editingSale}
-          events={events}
-          products={products}
+        <EditarVendaModal
+          key={editingSale.id /* F5-T04.b: nasce da venda uma vez só (M12) */} venda={editingSale}
+          origens={sortedEvents} produtos={products}
+          editar={editarVenda}
+          aoFechar={() => setEditingSale(null)}
         />
       )}
     </div>

@@ -1,0 +1,107 @@
+/* Editar venda (F5-T04.b): o visual do EditSaleModal de antes, com tokens; um módulo de CSS por parte do modal. Os
+   campos mantêm a borda ao receber o foco, como antes (a borda era um estilo na linha, acima do `input:focus` da
+   base, que só soma a sombra). */
+.fundo {
+  z-index: 80;
+  padding: 16px;
+  background: rgb(var(--rgb-preto) / 0.75);
+  backdrop-filter: blur(5px);
+}
+
+.painel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 24px;
+  width: 100%;
+  max-width: 680px;
+  max-height: 92vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tituloComIcone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icone {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--primary-light);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.titulo {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.fechar {
+  background: transparent;
+  color: var(--text-muted);
+  padding: 6px;
+  border-radius: 8px;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.cancelar {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.salvar {
+  background: var(--primary);
+  color: rgb(var(--rgb-branco));
+  padding: 10px 20px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow-sm);
+}
+
+.cancelar:disabled,
+.salvar:disabled {
+  cursor: not-allowed;
+}
+
+.salvar:disabled {
+  opacity: 0.6;
+}

@@ -24,6 +24,8 @@ export interface PropsDoModal {
   readonly classeDoPainel?: string | undefined;
   /** Padrão: `true`, como os modais de hoje. */
   readonly fecharNoFundo?: boolean;
+  /** Padrão: `true`. Um formulário que perderia o que foi digitado pode não fechar no ESC (F5-T04.b, VENEDI-14). */
+  readonly fecharNoEsc?: boolean;
   /** Quem recebe o foco ao abrir; padrão: o 1º elemento focável do painel. */
   readonly focoInicial?: RefObject<HTMLElement | null>;
   readonly children: ReactNode;
@@ -32,8 +34,8 @@ export interface PropsDoModal {
 const focaveis = (painel: HTMLElement) => [...painel.querySelectorAll<HTMLElement>(FOCAVEIS)];
 
 export function Modal(props: PropsDoModal) {
-  const { aberto, aoFechar } = props;
-  useEscapeKey(aberto, aoFechar);
+  const { aberto, aoFechar, fecharNoEsc = true } = props;
+  useEscapeKey(aberto && fecharNoEsc, aoFechar);
   if (!aberto) return null;
   return createPortal(<PainelDoModal {...props} />, document.body);
 }

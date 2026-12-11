@@ -82,6 +82,17 @@ describe('Modal', () => {
     expect(fecharA).not.toHaveBeenCalled();
   });
 
+  it('sem fecharNoEsc, o ESC não fecha (F5-T04.b)', () => {
+    const fechar = vi.fn<() => void>();
+    render(
+      <Modal aberto aoFechar={fechar} rotulo="X" fecharNoEsc={false}>
+        <p>dentro</p>
+      </Modal>,
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(fechar).not.toHaveBeenCalled();
+  });
+
   it('clique no fundo fecha; clique no painel não; sem fecharNoFundo, o fundo não fecha', () => {
     const fechar = vi.fn<() => void>();
     const { rerender } = render(

@@ -1,0 +1,87 @@
+/* Editar venda (F5-T04.b): a busca de um produto para entrar na venda. */
+.busca {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.campoDaBusca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-surface);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 8px;
+}
+
+.lupa {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* O espaço do campo é o da base, como antes (o estilo na linha não o mudava). */
+.textoDaBusca,
+.textoDaBusca:focus {
+  border: none;
+  background: transparent;
+  width: 100%;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.limparBusca {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.resultados {
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nenhumProduto {
+  padding: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.resultado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  text-align: left;
+}
+
+.nomeDoResultado {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dadosDoResultado {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.estoqueDoResultado {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.precoDoResultado {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+}

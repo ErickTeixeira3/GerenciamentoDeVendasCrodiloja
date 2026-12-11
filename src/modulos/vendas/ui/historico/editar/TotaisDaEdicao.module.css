@@ -1,0 +1,105 @@
+/* Editar venda (F5-T04.b): o desconto e os totais. O campo mantém a borda ao receber o foco, como antes. */
+.totais {
+  background: var(--bg-surface-elevated);
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.linhaDoDesconto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rotuloDoDesconto {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.campoDoDesconto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.desconto,
+.desconto:focus {
+  width: 90px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.zerar {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.fechamento {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 10px;
+}
+
+.linhaDoSubtotal,
+.linhaDoValorDoDesconto,
+.linhaDoLucro {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.linhaDoValorDoDesconto {
+  color: var(--danger);
+}
+
+.forte {
+  font-weight: 600;
+}
+
+.maisForte {
+  font-weight: 700;
+}
+
+.valorFinal {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--primary);
+  margin-top: 4px;
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 8px;
+}
+
+.linhaDoLucro {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.lucro {
+  font-weight: 600;
+  color: rgb(var(--rgb-ceu));
+}

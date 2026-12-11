@@ -8,11 +8,11 @@ const MANIFESTO = 'dist/.vite/manifest.json';
 const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
 
 /**
- * Limites em kB com gzip (medidos no R-0099; o total, no R-0107; depois do login, no R-0110); as seções pelo arquivo da
+ * Limites em kB com gzip (medidos no R-0099; depois do login, no R-0110; a abertura e o total, no R-0111); as seções pelo arquivo da
  * tela carregada sob demanda.
  */
 const LIMITES = {
-  abertura: 121,
+  abertura: 122,
   depoisDoLogin: 195,
   secoes: {
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
@@ -20,7 +20,7 @@ const LIMITES = {
     'src/components/Produtos/ProdutosManager.jsx': 20.5,
     'src/components/RegrasPreco/RegrasPrecoView.jsx': 15,
   },
-  todos: 366,
+  todos: 368,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

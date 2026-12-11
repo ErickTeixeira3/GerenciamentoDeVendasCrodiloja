@@ -1712,7 +1712,7 @@ As capturas "antes" são tiradas no começo da F5, a partir da R3. Cada tarefa t
 
 **Divisão entre agentes (2026-12-11).** Um agente só, em sequência (D-81). A cota de um agente não cobre a fase inteira: quem estiver com a fase atualiza o andamento a cada entrega, e a última entrada do REGISTRO diz de onde continuar. Nenhuma tarefa fica pela metade: se a cota não der para uma subtarefa inteira, o agente para antes de começá-la.
 - **Ordem:** T01.a → T01.b → T02.a → T02.b → T02.c → T02.d → T07 → T03.a → T03.b → T04.a → T04.b → T05.a → T05.b → T05.c → T05.d → T05.e → T06.a → T06.b → T06.c → T06.d → T08. As Origens (T07) vêm antes das seções porque o modal é o menor arquivo e é aberto pelo shell e por Preços.
-- **Andamento:** fichas (R-0100); T01.a concluída (R-0101); T01.b concluída (R-0102): **F5-T01 concluída**. T02.a concluída (R-0103); T02.b concluída (R-0104); T02.c concluída (R-0105); T02.d concluída (R-0106): **F5-T02 concluída**. T07 concluída (R-0107): **F5-T07 concluída**. T03.a concluída (R-0108); T03.b1 concluída (R-0109); T03.b2 concluída (R-0110): **F5-T03 concluída**.
+- **Andamento:** fichas (R-0100); T01.a concluída (R-0101); T01.b concluída (R-0102): **F5-T01 concluída**. T02.a concluída (R-0103); T02.b concluída (R-0104); T02.c concluída (R-0105); T02.d concluída (R-0106): **F5-T02 concluída**. T07 concluída (R-0107): **F5-T07 concluída**. T03.a concluída (R-0108); T03.b1 concluída (R-0109); T03.b2 concluída (R-0110): **F5-T03 concluída**. T04.b concluída (R-0111), antes da T04.a.
 
 **Decisões de implementação da F5** (técnicas, desta revisão):
 - **Sem redesenho (D-66):** a tela nova reproduz a antiga. O `npm run test:visual` compara cada tela com a captura "antes"; uma diferença aceita (bug corrigido ou acessibilidade) é explicada no REGISTRO, e a captura daquela tela é refeita no mesmo commit.
@@ -1745,7 +1745,7 @@ As capturas "antes" são tiradas no começo da F5, a partir da R3. Cada tarefa t
 - **F5-T04 · Vendas.** Página, filtros, KPIs e card, e o `EditarVendaModal` dividido em partes. O formulário é iniciado uma vez por venda (M12).
   - **Ficha.** Depende da T02. Saem `components/Vendas/VendasList.jsx` e `EditSaleModal.jsx` (MAPA "Vendas"); tudo em `modulos/vendas/ui/historico/`. IDs: M12; VENHIS-*, VENEDI-*. Fora: o histórico pelo que foi gravado (M11, F7-T06) e a edição v2 (F7-T04). Subtarefas:
     - **T04.a · Histórico.** Página, filtros, KPIs, card e cancelamento (com o botão travado, M1); a seção `vendas` passa a ter `Tela`, e o `VendasList.jsx` sai.
-    - **T04.b · Editar venda.** `EditarVendaModal` em partes, com o formulário iniciado uma vez por venda (M12: um teste que falhava antes); sai o `EditSaleModal.jsx`.
+    - **T04.b · Editar venda.** `EditarVendaModal` em partes, com o formulário iniciado uma vez por venda (M12: um teste que falhava antes); sai o `EditSaleModal.jsx`. Status: concluída (R-0111). **Feita antes da T04.a**, como na T03: a tela nova do histórico não pode importar o modal antigo. Até a T04.a, o `VendasList.jsx` usa o modal do módulo por uma entrada própria (`publico/ui/historico.ts`, fora da parte que o login baixa), com o caso de uso `vendas.editar` dado pela fachada (`editarVenda`). O `Modal` da plataforma ganhou `fecharNoEsc` (VENEDI-14).
 - **F5-T05 · Produtos.**
   - Lista, estoque, taxonomia genérica (categorias e coleções com o mesmo componente), formulário de produto, reposição e depósitos.
   - Um único pipeline de filtros.
