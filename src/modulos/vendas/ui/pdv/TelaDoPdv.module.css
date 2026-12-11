@@ -1,0 +1,27 @@
+/* A página do PDV (F5-T03.b2): o catálogo e o painel do carrinho. As regras do painel saíram do `<style>` injetado do
+   `PDVView.jsx`, sem `!important`; quem decide entre o painel e a barra de baixo é o `usePainelLateral`. */
+.pdv {
+  display: flex;
+  flex: 1;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+.painel {
+  width: 380px;
+  max-width: 40%;
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Celular deitado e telas deitadas estreitas: o painel com quase metade da tela. */
+@media (orientation: landscape) and (max-height: 550px), (orientation: landscape) and (max-width: 899px) {
+  .painel {
+    width: 48%;
+    max-width: 50%;
+    min-width: 300px;
+    border-left: 1px solid var(--border-subtle);
+  }
+}

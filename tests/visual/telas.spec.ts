@@ -47,7 +47,7 @@ test.describe('PDV', () => {
   });
 
   test('descontos promoções e desconto da regra', async ({ page }) => {
-    const carrinho = page.locator('.desktop-cart-panel');
+    const carrinho = page.getByRole('complementary', { name: 'Venda Atual' });
     // 3 bottons: promoção por lote e pix de 10%; o desconto manual faz aparecer "⚡ Auto" (F5-T03.b1).
     for (let i = 0; i < 3; i += 1) await page.getByTitle(D.bottonG.nome, { exact: true }).click();
     await expect(carrinho.getByText(`${D.promoBottons.nome}:`)).toBeVisible();

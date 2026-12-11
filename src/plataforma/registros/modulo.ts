@@ -90,8 +90,13 @@ export interface SecaoDef<Componente = unknown> {
   readonly icone: Componente;
   /** As abas internas que viram sub-rotas: trecho da URL → valor da aba na tela. A 1ª é a padrão. */
   readonly subsecoes?: Readonly<Record<string, string>>;
-  /** A tela, que lê a sessão sozinha; ausente = uma tela antiga, montada pelo `app/` até a F5. */
+  /** A tela, que lê a sessão sozinha; ausente = `carregarTela` ou uma tela antiga, montada pelo `app/` até a F5. */
   readonly Tela?: Componente;
+  /**
+   * A tela carregada sob demanda, num bloco próprio (F5-T03.b2): o `app/` a carrega com a recarga depois de um deploy
+   * e a baixa logo depois do login, para abrir sem rede. Lê a sessão sozinha, como a `Tela`.
+   */
+  readonly carregarTela?: () => Promise<{ readonly default: Componente }>;
 }
 
 /** Parte de interface do módulo (`modulo.ui.ts`, D-72): as seções; slots e textos entram nas tarefas que os usam. */

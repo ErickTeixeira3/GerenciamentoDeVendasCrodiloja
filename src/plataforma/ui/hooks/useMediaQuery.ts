@@ -25,3 +25,6 @@ export const useTablet = (): boolean => useMediaQuery(MEDIAS.tablet);
 
 /** Celular deitado (a mesma regra de `ehCelularDeitado`). */
 export const useCelularDeitado = (): boolean => useMediaQuery(MEDIAS.celularDeitado);
+
+/** O layout com painel lateral (F5-T03.b2): a partir de 900 px de largura, ou deitado com até 550 px de altura ou até 899 px de largura. */
+export const usePainelLateral = (): boolean => useMediaQuery(MEDIAS.painelLateral);

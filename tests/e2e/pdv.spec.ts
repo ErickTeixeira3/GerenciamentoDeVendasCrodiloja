@@ -5,7 +5,8 @@ import { SENHA_DO_EMULADOR } from '../../scripts/seed/lib/carga.mjs';
 import { CONTA, D } from './suporte/dados';
 import { abrirPdv, type Banco, chaveDaSessao, expect, irPara, reais, seletorDeOrigem, test } from './suporte/app';
 
-const carrinho = (page: Page) => page.locator('.desktop-cart-panel');
+// O painel do carrinho (desde a F5-T03.b2, um `<aside>` com nome, no lugar da classe `.desktop-cart-panel`).
+const carrinho = (page: Page) => page.getByRole('complementary', { name: 'Venda Atual' });
 const adicionar = async (page: Page, nome: string, vezes = 1) => {
   for (let i = 0; i < vezes; i += 1) await page.getByTitle(nome, { exact: true }).click();
 };

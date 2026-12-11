@@ -7,12 +7,15 @@ import { existsSync, readFileSync } from 'node:fs';
 const MANIFESTO = 'dist/.vite/manifest.json';
 const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
 
-/** Limites em kB com gzip (medidos no R-0099; o total, no R-0107); as seções pelo arquivo da tela carregada sob demanda. */
+/**
+ * Limites em kB com gzip (medidos no R-0099; o total, no R-0107; depois do login, no R-0110); as seções pelo arquivo da
+ * tela carregada sob demanda.
+ */
 const LIMITES = {
   abertura: 121,
-  depoisDoLogin: 193.5,
+  depoisDoLogin: 195,
   secoes: {
-    'src/components/PDV/PDVView.jsx': 15,
+    'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
     'src/components/Vendas/VendasList.jsx': 16,
     'src/components/Produtos/ProdutosManager.jsx': 20.5,
     'src/components/RegrasPreco/RegrasPrecoView.jsx': 15,

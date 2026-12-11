@@ -1,6 +1,7 @@
 // O layout da loja (F4-T02.d; antes a 2ª metade de `src/App.jsx`): barra, as seções e os modais globais. As seções vêm
-// dos módulos (`modulos.ui.ts`, F4-T08.b): uma seção com `Tela` a monta; as de hoje são telas antigas, montadas aqui
-// com as props que esperam (`telaAntiga`), até a F5 reescrevê-las.
+// dos módulos (`modulos.ui.ts`, F4-T08.b): uma seção com `Tela` ou `carregarTela` a monta, e a tela lê a sessão
+// sozinha (desde a F5-T03.b2, o PDV: as dependências pelo `ProvedorDoPdv` e o layout pelo `ProvedorDoLayout`); as
+// outras são telas antigas, montadas aqui com as props que esperam (`telaAntiga`), até a F5 reescrevê-las.
 // A seção e a aba interna vêm da URL (F4-T02.a e T02.c); cada seção monta na 1ª visita e depois só se esconde
 // (`<Activity>`, F4-T02.b, M7), sem perder filtros e formulários. Desde a F4-T04, as telas das seções vêm sob demanda
 // (`telasAntigas.ts`), com o carregamento enquanto chegam.
@@ -22,13 +23,16 @@ import { ErrorBoundary } from '../gates/ErrorBoundary';
 import { SECOES_DECLARADAS } from '../modulos.ui';
 import { Navbar } from './Navbar';
 import { depositosDaTelaV1, OrigensModal, origensDaTelaV1 } from '@modulos/origens/publico/ui';
+import { ProvedorDoPdv, type DependenciasDoPdv } from '@modulos/vendas/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { t } from '@plataforma/i18n/t';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { useCelularDeitado } from '@plataforma/ui/hooks/useMediaQuery';
+import type { LayoutDoApp } from '@plataforma/ui/layout/layout';
+import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 
-import { PDVView, precarregarTelas, ProdutosManager, RegrasPrecoView, VendasList } from './telasAntigas';
+import { precarregarTelas, ProdutosManager, RegrasPrecoView, telaDoModulo, VendasList } from './telasAntigas';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
 import css from './AppShell.module.css';
 
@@ -100,36 +104,33 @@ export function AppShell({ sessao, onde, user }: Props) {
     setIsHeaderHidden(false);
   };
 
+  // O layout e as dependências que as telas dos módulos leem sozinhas (F5-T03.b2).
+  const layout: LayoutDoApp = {
+    cabecalhoOculto: isHeaderHidden,
+    definirCabecalhoOculto: setIsHeaderHidden,
+    irParaSecao: (secao) => handleTabChange(abaDaSecao(secao)),
+  };
+  const dependenciasDoPdv = useMemo<DependenciasDoPdv>(
+    () => ({
+      listas: sessao.colecoes,
+      origemAtual: sessao.selecoes.origemAtual,
+      carrinho: sessao.carrinho,
+      registrar: sessao.casosDeUso.vendas.registrar,
+    }),
+    [sessao],
+  );
+
   const abaInterna = (secao: Secao) => ({
     abaInterna: abaInternaDaSub(secao, subs[secao]),
     trocarAbaInterna: (aba: string) => navegar(caminhoDaSecao(onde, secao, subDaAbaInterna(secao, aba))),
   });
 
-  const currentEvent = events.find((e) => e.id === currentEventId) || events[0];
   const origensDoModal = useMemo(() => origensDaTelaV1(events), [events]);
   const depositosDoModal = useMemo(() => depositosDaTelaV1(deposits), [deposits]);
 
   // As telas antigas das seções de hoje, com as props que cada uma espera (some na F5).
   const telaAntiga = (secao: string): ReactNode => {
     switch (secao) {
-      case 'pdv':
-        return (
-          <PDVView
-            products={products}
-            categories={categories}
-            deposits={deposits}
-            priceRules={priceRules}
-            promotions={promotions}
-            paymentDiscounts={paymentDiscounts}
-            sales={sales}
-            currentEvent={currentEvent}
-            user={user}
-            onGoToProducts={() => handleTabChange('produtos')}
-            isHeaderHidden={isHeaderHidden}
-            setIsHeaderHidden={setIsHeaderHidden}
-            carrinho={sessao.carrinho}
-          />
-        );
       case 'vendas':
         return (
           <VendasList
@@ -193,16 +194,22 @@ export function AppShell({ sessao, onde, user }: Props) {
 
       {/* Conteúdo Principal de acordo com a Aba */}
       <main className={css.conteudo}>
-        {SECOES_DECLARADAS.map(
-          (s) =>
-            visitadas.includes(s.aba) && (
-              <Activity key={s.id} mode={modo(s.aba)}>
-                <ErrorBoundary secao={t(s.rotulo)}>
-                  <Suspense fallback={<TelaDeCarregamento />}>{s.Tela ? <s.Tela /> : telaAntiga(s.id)}</Suspense>
-                </ErrorBoundary>
-              </Activity>
-            ),
-        )}
+        <ProvedorDoLayout valor={layout}>
+          <ProvedorDoPdv valor={dependenciasDoPdv}>
+            {SECOES_DECLARADAS.map((s) => {
+              const Tela = s.Tela ?? telaDoModulo(s.id);
+              return (
+                visitadas.includes(s.aba) && (
+                  <Activity key={s.id} mode={modo(s.aba)}>
+                    <ErrorBoundary secao={t(s.rotulo)}>
+                      <Suspense fallback={<TelaDeCarregamento />}>{Tela ? <Tela /> : telaAntiga(s.id)}</Suspense>
+                    </ErrorBoundary>
+                  </Activity>
+                )
+              );
+            })}
+          </ProvedorDoPdv>
+        </ProvedorDoLayout>
       </main>
 
       {/* Gestão das origens (F5-T07): o rascunho fica na sessão, então o modal só monta aberto. */}

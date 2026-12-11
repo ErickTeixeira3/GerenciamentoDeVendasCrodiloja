@@ -1,7 +1,4 @@
 {
-  "src/components/PDV/PDVView.jsx :: jsx-a11y(click-events-have-key-events)": 2,
-  "src/components/PDV/PDVView.jsx :: jsx-a11y(no-static-element-interactions)": 2,
-  "src/components/PDV/PDVView.jsx :: react-hooks(exhaustive-deps)": 1,
   "src/components/Produtos/DepositosModal.jsx :: jsx-a11y(label-has-associated-control)": 2,
   "src/components/Produtos/ProdutosManager.jsx :: eslint(no-unused-vars)": 4,
   "src/components/Produtos/ProdutosManager.jsx :: jsx-a11y(click-events-have-key-events)": 2,

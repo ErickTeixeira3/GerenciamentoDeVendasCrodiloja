@@ -36,4 +36,9 @@ export const MEDIAS = {
   celularDeitado:
     `(orientation: landscape) and (max-height: ${String(BREAKPOINTS.alturaCelularDeitado)}px)` +
     ` and (max-width: ${String(BREAKPOINTS.larguraCelularDeitado)}px)`,
+  /** Layout com painel lateral (o carrinho do PDV): tablet deitado e computador, ou qualquer tela deitada estreita. */
+  painelLateral:
+    `(min-width: ${String(BREAKPOINTS.larguraTablet)}px),` +
+    ` (orientation: landscape) and (max-height: ${String(BREAKPOINTS.alturaCelularDeitado)}px),` +
+    ` (orientation: landscape) and (max-width: ${String(BREAKPOINTS.larguraTablet - 1)}px)`,
 } as const;

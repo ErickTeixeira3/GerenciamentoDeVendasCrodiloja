@@ -1,0 +1,65 @@
+/* A barra do carrinho no celular em pé (F5-T03.b2): o visual de antes, com tokens. */
+.barra {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  width: calc(100% - 24px);
+  background: linear-gradient(135deg, rgb(var(--rgb-ceu)) 0%, rgb(var(--rgb-ceu-escuro)) 100%);
+  color: rgb(var(--rgb-branco));
+  border-radius: var(--radius-lg);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 8px 24px rgb(var(--rgb-ceu) / 0.45);
+  cursor: pointer;
+  z-index: 30;
+  font: inherit;
+  text-align: start;
+}
+
+/* Era um bloco, sem o encolher dos botões ao pressionar. */
+.barra:active {
+  transform: none;
+}
+
+.resumo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.unidades {
+  background: rgb(var(--rgb-preto) / 0.2);
+  border-radius: var(--radius-full);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+}
+
+.textos {
+  display: block;
+}
+
+.convite {
+  display: block;
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.total {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.pagar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 14px;
+}

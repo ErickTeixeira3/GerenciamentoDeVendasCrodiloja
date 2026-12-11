@@ -76,7 +76,7 @@ export function ehRascunhoDoCarrinho(v: unknown): v is RascunhoDoCarrinho {
   );
 }
 
-type Atualizacao<V> = V | ((atual: V) => V);
+export type Atualizacao<V> = V | ((atual: V) => V);
 type Editavel = Exclude<keyof RascunhoDoCarrinho, 'versao'>;
 
 export interface StoreDoCarrinho extends StoreApi<RascunhoDoCarrinho> {

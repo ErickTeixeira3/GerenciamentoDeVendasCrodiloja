@@ -1,0 +1,87 @@
+/* "Venda Registrada!" (F5-T03.b2): o visual de antes, com tokens. */
+.fundo {
+  z-index: 60;
+  padding: 16px;
+  background: rgb(var(--rgb-preto) / 0.8);
+  backdrop-filter: blur(5px);
+}
+
+.painel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 24px;
+  padding: 32px 24px;
+  max-width: 380px;
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  animation: aparecer 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.icone {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-full);
+  background: var(--primary-light);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.titulo {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.subtitulo {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+.resumo {
+  background: var(--bg-surface-elevated);
+  padding: 14px 20px;
+  border-radius: var(--radius-md);
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.forma {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.total {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.nova {
+  width: 100%;
+  background: var(--primary);
+  color: rgb(var(--rgb-branco));
+  padding: 14px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

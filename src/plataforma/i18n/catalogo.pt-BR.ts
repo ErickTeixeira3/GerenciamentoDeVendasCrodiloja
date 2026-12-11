@@ -153,4 +153,11 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'pdv.venda.semOrigem': 'Por favor, crie ou selecione uma origem no topo antes de registrar a venda!',
   'pdv.venda.erro': 'Houve um erro ao registrar a venda: {mensagem}',
   'pdv.venda.registrada': 'Venda registrada com sucesso!',
+  // PDV: barra, folha e venda registrada (F5-T03.b2)
+  'pdv.barra.convite': 'Toque para fechar a venda',
+  'pdv.barra.pagar': 'Pagar',
+  'pdv.registrada.titulo': 'Venda Registrada!',
+  'pdv.registrada.subtitulo': 'Salva com sucesso no Firebase',
+  'pdv.registrada.resumo': '{forma} ({unidades} itens)',
+  'pdv.registrada.nova': 'Nova Venda (Próximo Cliente)',
 };
