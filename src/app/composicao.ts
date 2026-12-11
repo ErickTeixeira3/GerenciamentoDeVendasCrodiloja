@@ -14,7 +14,7 @@ import {
   type ColecoesDaSessao,
   type SelecoesDaSessao,
 } from './colecoesDaSessao';
-import { COLECOES_DECLARADAS, EVENTOS_DECLARADOS } from './modulos';
+import { ACOES_DECLARADAS, COLECOES_DECLARADAS, EVENTOS_DECLARADOS } from './modulos';
 import { criarRepositoriosDoCatalogo } from '@modulos/catalogo/publico/infra';
 import {
   ajustarEstoqueV1,
@@ -239,7 +239,7 @@ export function criarComposicaoDoApp(
       relogio: adaptadores.relogio,
       geradorDeId: adaptadores.geradorDeId,
       contadorDeUso: adaptadores.contadorDeUso,
-      sessao: criarStoreDaSessao(conta, contexto, ator),
+      sessao: criarStoreDaSessao(conta, contexto, ator, ACOES_DECLARADAS),
       colecoes,
       carrinho: criarCarrinhoDaSessao(armazenamento),
       selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, colecoes),

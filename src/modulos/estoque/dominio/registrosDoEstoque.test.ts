@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { conferirContrato } from '@plataforma/registros/registro';
-import { ACOES } from '@plataforma/acesso/acesso';
 import { criarInicializadores, documentosIniciais } from '@plataforma/registros/inicializadores';
 import {
   criarTiposDeMovimentoV1,
@@ -9,9 +8,10 @@ import {
   TIPOS_DE_MOVIMENTO,
   type TipoDeMovimento,
 } from './registrosDoEstoque';
+import { DADOS_DO_ESTOQUE } from '../modulo.dados';
 
 const acaoExiste = (_: string, t: TipoDeMovimento) =>
-  t.acao === null || ACOES.tem(t.acao) ? null : `ação desconhecida (${t.acao})`;
+  t.acao === null || Object.hasOwn(DADOS_DO_ESTOQUE.acoes ?? {}, t.acao) ? null : `ação desconhecida (${t.acao})`;
 
 describe('registros do estoque (D-63, D-73)', () => {
   it('tipos de movimento do plano, cada um permitido por uma ação de plataforma/acesso', () => {

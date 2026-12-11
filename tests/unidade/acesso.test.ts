@@ -1,17 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { criarRegistro } from '@plataforma/registros/registro';
+import { criarRegistro, type Registro } from '@plataforma/registros/registro';
 import {
-  ACOES,
+  ACOES_DA_PLATAFORMA,
   conferirAcoes,
-  criarAcoesV1,
-  exigeSegundoFator,
+  exigeSegundoFator as exigeSegundoFatorEm,
   GRUPOS,
-  pode,
+  montarAcoes,
+  pode as podeEm,
   resolverPermissoes,
   SEM_PERMISSOES,
   type AcaoDef,
   type Ator,
-} from './acesso';
+} from '@plataforma/acesso/acesso';
+import { ACOES_DECLARADAS as ACOES } from '@app/modulos';
+
+// Desde a F4-T08.c o registro das ações é montado em `app/modulos.ts` (plataforma + módulos); este teste saiu de
+// `src/plataforma/acesso/` porque a plataforma não importa `app/`.
+const pode = (ator: Ator, acao: string, loja?: string, acoes: Registro<AcaoDef> = ACOES) =>
+  podeEm(ator, acao, loja, acoes);
+const exigeSegundoFator = (acao: string, acoes: Registro<AcaoDef> = ACOES) => exigeSegundoFatorEm(acao, acoes);
+const criarAcoesV1 = () => montarAcoes(ACOES_DA_PLATAFORMA);
 
 // A matriz do plano §5.5 escrita como dado independente (não sai das tabelas de acesso.ts, para o teste não
 // confirmar a si mesmo). Colunas: titular, gerente da empresa, gerente da loja (na própria loja), vendedor.
@@ -111,5 +119,11 @@ describe('permissões por ação (D-47, D-57, D-71)', () => {
     expect(conferirAcoes(ACOES)).toEqual([]);
     expect(conferirAcoes(criarAcoesV1().registrar('x', { grupo: 'y' }))).toEqual(['x: grupo desconhecido (y)']);
     expect(GRUPOS.congelado).toBe(true);
+  });
+
+  it('cada ação tem um dono só: id repetido entre a plataforma e um módulo é erro na montagem (F4-T08.c)', () => {
+    expect(() => montarAcoes(ACOES_DA_PLATAFORMA, { 'loja.criar': { grupo: 'lojas.gerir' } })).toThrow('repetida');
+    expect(ACOES.congelado).toBe(true);
+    expect(Object.keys(ACOES_DA_PLATAFORMA)).toHaveLength(13);
   });
 });

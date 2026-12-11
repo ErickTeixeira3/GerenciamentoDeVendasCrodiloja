@@ -5,16 +5,17 @@ import { describe, expect, it } from 'vitest';
 import { ProvedorDaSessao } from './ProvedorDaSessao';
 import { usePode, useSessao } from './useSessao';
 import { acessaALojaDaSessao, criarStoreDaSessao, podeNaSessao } from './store';
-import { resolverPermissoes } from '../../acesso/acesso';
+import { ACOES_DA_PLATAFORMA, montarAcoes, resolverPermissoes } from '../../acesso/acesso';
 import { ATOR_SEM_ACESSO } from '../../aplicacao/participacoes';
 
 const CONTA = { uid: 'u1', email: 'u1@teste.local' };
 const CONTEXTO = { uid: 'u1', empresaId: 'e1', lojaId: 'l1' };
+const ACOES = montarAcoes(ACOES_DA_PLATAFORMA, { 'venda.registrar': { grupo: 'pdv.vender' } });
 const GERENTE = { admin: false, permissoes: resolverPermissoes('gerente', {}) };
 
 describe('store da sessão', () => {
   it('guarda conta, contexto e ator; troca o ator sem trocar a sessão', () => {
-    const store = criarStoreDaSessao(CONTA, CONTEXTO, ATOR_SEM_ACESSO);
+    const store = criarStoreDaSessao(CONTA, CONTEXTO, ATOR_SEM_ACESSO, ACOES);
     expect(store.getState().contexto).toEqual(CONTEXTO);
     expect(acessaALojaDaSessao(store.getState())).toBe(false);
     expect(podeNaSessao('venda.registrar')(store.getState())).toBe(false);
@@ -25,7 +26,7 @@ describe('store da sessão', () => {
   });
 
   it('recusa abrir a sessão de uma conta para outra', () => {
-    expect(() => criarStoreDaSessao({ uid: 'u2', email: null }, CONTEXTO, ATOR_SEM_ACESSO)).toThrow('u1');
+    expect(() => criarStoreDaSessao({ uid: 'u2', email: null }, CONTEXTO, ATOR_SEM_ACESSO, ACOES)).toThrow('u1');
   });
 });
 
@@ -37,7 +38,7 @@ function Tela() {
 
 describe('ProvedorDaSessao', () => {
   it('os componentes leem a sessão e as permissões, e acompanham a troca do ator', () => {
-    const store = criarStoreDaSessao(CONTA, CONTEXTO, ATOR_SEM_ACESSO);
+    const store = criarStoreDaSessao(CONTA, CONTEXTO, ATOR_SEM_ACESSO, ACOES);
     render(
       <ProvedorDaSessao store={store}>
         <Tela />

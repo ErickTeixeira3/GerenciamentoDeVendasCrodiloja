@@ -7,4 +7,7 @@ export const DADOS_DE_PAGAMENTOS: ModuloDadosDef = {
   dependeDe: [],
   // `Configuracoes` é declarada por documento, cada um pelo seu dono (D-73).
   colecoes: [DOCUMENTO_DAS_FORMAS],
+  acoes: {
+    'pagamento.configurar': { grupo: 'loja.configurar' },
+  },
 };

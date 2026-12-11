@@ -10,4 +10,12 @@ export const DADOS_DO_ESTOQUE: ModuloDadosDef = {
   dependeDe: ['catalogo'],
   colecoes: [COLECAO_DE_DEPOSITOS],
   eventos: EVENTOS_DO_ESTOQUE,
+  acoes: {
+    'deposito.editar': { grupo: 'catalogo.gerir' },
+    'lote.editar': { grupo: 'catalogo.gerir' },
+    'estoque.ajustar': { grupo: 'estoque.movimentar' },
+    'estoque.definir': { grupo: 'estoque.movimentar' },
+    'estoque.repor': { grupo: 'estoque.movimentar' },
+    'estoque.transferir': { grupo: 'estoque.movimentar' },
+  },
 };

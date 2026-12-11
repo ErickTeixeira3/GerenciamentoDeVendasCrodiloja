@@ -7,6 +7,7 @@ import { DADOS_DE_PAGAMENTOS } from '@modulos/pagamentos/modulo.dados';
 import { DADOS_DA_PRECIFICACAO } from '@modulos/precificacao/modulo.dados';
 import { DADOS_DAS_PROMOCOES } from '@modulos/promocoes/modulo.dados';
 import { DADOS_DE_VENDAS } from '@modulos/vendas/modulo.dados';
+import { ACOES_DA_PLATAFORMA, montarAcoes } from '@plataforma/acesso/acesso';
 import { COLECOES_DA_PLATAFORMA } from '@plataforma/modulo.dados';
 import type { DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
 import type { IdentidadeDoEvento } from '@plataforma/dominio/eventos';
@@ -30,3 +31,9 @@ export const COLECOES_DECLARADAS: readonly DeclaracaoDeColecao[] = [
 
 /** Todos os eventos de domínio declarados pelos módulos ativos (F3-T10). */
 export const EVENTOS_DECLARADOS: readonly IdentidadeDoEvento[] = MODULOS_DE_DADOS.flatMap((m) => m.eventos ?? []);
+
+/** As ações da plataforma e as dos módulos ativos (F4-T08.c, D-47): a sessão pergunta "pode?" por este registro. */
+export const ACOES_DECLARADAS = montarAcoes(
+  ACOES_DA_PLATAFORMA,
+  ...MODULOS_DE_DADOS.map((m) => m.acoes ?? {}),
+).congelar();

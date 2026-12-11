@@ -117,6 +117,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0091](#r-0091) | 2026-12-10 | F4-T07.b | Formatação de moeda, número, percentual e data pela localidade (`pt-BR`, `BRL`, `America/Sao_Paulo`) | Não |
 | [R-0092](#r-0092) | 2026-12-10 | F4-T07.c | Marca do sistema em `plataforma/config/marca.ts` e textos do shell e do login pelo `t()`, sem mudar texto | Não |
 | [R-0093](#r-0093) | 2026-12-10 | F4-T08.a | `PermissaoGate` e `RecursoGate`; recursos do plano na store da sessão (`useRecurso`); T08 dividida em a–d | Não |
+| [R-0094](#r-0094) | 2026-12-11 | F4-T08.c | As ações saem de `plataforma/acesso` para o `modulo.dados.ts` de cada módulo; `app/modulos.ts` monta o registro que a sessão usa | Não |
 
 ## Modelo de entrada
 
@@ -2902,3 +2903,29 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T08.b** (`ModuloUiDef` e um `modulo.ui.ts` por módulo; o router e a Navbar leem o registro) ou **F4-T06**; a **F4-T04** por último. Fichas no plano.
+
+
+## R-0094
+
+**2026-12-11 · F4-T08.c · Ações nos módulos**
+
+- **Decisões e IDs:** F4-T08 (3ª parte); D-47, D-62, D-72; plano §5.5.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0094)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/plataforma/acesso/acesso.ts`: saíram `criarAcoesV1` e `ACOES`. Ficaram o mecanismo (`pode`, `exigeSegundoFator`, `conferirAcoes`), os grupos, `DeclaracaoDeAcoes`, `montarAcoes(...declaracoes)` (id repetido entre donos é erro) e `ACOES_DA_PLATAFORMA`, com as 13 ações da plataforma: `assinatura.ver`, `loja.criar`, `loja.encerrar`, `loja.perfil`, `loja.tema`, `equipe.gerirEmpresa`, `equipe.gerirLojas`, `equipe.gerirVendedores`, `custo.ver` e as 4 de auditoria. A equipe e a auditoria passam ao módulo dono quando ele tiver `modulo.dados.ts` (F6, F8). `pode` e `exigeSegundoFator` recebem o registro, sem valor padrão.
+  2. `ModuloDadosDef.acoes` (`src/plataforma/registros/modulo.ts`), estrutural (o registro não importa `acesso`). As outras 18 ações foram para o dono: `catalogo` (`catalogo.editar`), `promocoes` (`promocao.editar`), `estoque` (`deposito.editar`, `lote.editar` e as 4 `estoque.*`), `origens` (`origem.editar`), `precificacao` (`regraPreco.editar`), `pagamentos` (`pagamento.configurar`) e `vendas` (`edicao.editar`, cujo domínio está em `vendas/dominio/edicao`, e as 6 `venda.*`). Cada ação manteve o mesmo grupo: as permissões não mudaram.
+  3. `src/app/modulos.ts`: `ACOES_DECLARADAS = montarAcoes(ACOES_DA_PLATAFORMA, ...ações dos módulos).congelar()`. `src/app/composicao.ts` o passa a `criarStoreDaSessao(conta, contexto, ator, acoes, recursos?)`; `EstadoDaSessao.acoes`, e `podeNaSessao` e `podeNaLoja` usam esse registro.
+  4. Testes: `src/plataforma/acesso/acesso.test.ts` e `src/plataforma/infra/participacoes/participacoes.test.ts` foram para `tests/unidade/` (`git mv`), porque precisam da lista inteira e a plataforma não importa `app/` (regra `plataforma-so-importa-plataforma`, que vale também para os testes). A matriz do §5.5 continua escrita à parte no teste e conferida contra o registro montado. Caso novo: id repetido entre a plataforma e um módulo é erro, e o registro montado fica congelado. `registrosDoEstoque.test.ts` confere os tipos de movimento contra as ações do próprio estoque. Os testes da sessão e dos gates montam um registro pequeno.
+- **Mudança visível:** nenhuma.
+- **Execuções:**
+  - `typecheck` ok; `lint:base` 84; `check:dependencias` 0 violações (281 módulos); `check:caminhos` ok.
+  - `npm run test:cobertura`: 663 passando; cobertura acima do limite (o teste novo de `montarAcoes` foi rodado à parte: 52 passando em `tests/unidade/{acesso,participacoes}` e no estoque).
+  - `npm run test:integracao`: 22 passando. `npm run test:e2e` completo: 47 passando.
+  - 1ª tentativa: o typecheck acusou imports que faltavam (`Registro` e `AcaoDef` em `participacoes.ts`, `./memoria` no teste movido); corrigidos.
+  - `npm run verify` no pre-commit.
+- **Arquivos:** alterados `src/plataforma/acesso/acesso.ts`, `src/plataforma/aplicacao/participacoes.ts`, `src/plataforma/registros/modulo.ts`, `src/plataforma/ui/sessao/{store.ts,sessao.test.tsx}`, `src/app/{modulos,composicao}.ts`, `src/app/gates/gates.test.tsx`, os `modulo.dados.ts` de catalogo, estoque, origens, pagamentos, precificacao, promocoes e vendas, e `src/modulos/estoque/dominio/registrosDoEstoque.test.ts`; movidos `tests/unidade/{acesso,participacoes}.test.ts`; documentação: `02-plano.md` e este registro. MAPA sem mudança: nenhum trecho do código antigo foi movido.
+- **Como verificar:** `npx vitest run tests/unidade/acesso.test.ts tests/unidade/participacoes.test.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T08.b** (`ModuloUiDef`, `modulo.ui.ts`, e o router e a Navbar lendo o registro), depois a **T08.d**, a **F4-T06** e a **F4-T04**.

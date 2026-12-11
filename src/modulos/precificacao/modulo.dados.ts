@@ -6,4 +6,7 @@ export const DADOS_DA_PRECIFICACAO: ModuloDadosDef = {
   id: 'precificacao',
   dependeDe: ['catalogo', 'origens'],
   colecoes: [COLECAO_DE_REGRAS],
+  acoes: {
+    'regraPreco.editar': { grupo: 'loja.configurar' },
+  },
 };

@@ -6,4 +6,7 @@ export const DADOS_DO_CATALOGO: ModuloDadosDef = {
   id: 'catalogo',
   dependeDe: [],
   colecoes: [COLECAO_DE_CATEGORIAS, COLECAO_DE_COLECOES, COLECAO_DE_PRODUTOS],
+  acoes: {
+    'catalogo.editar': { grupo: 'catalogo.gerir' },
+  },
 };

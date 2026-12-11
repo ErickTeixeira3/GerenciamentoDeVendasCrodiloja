@@ -22,6 +22,8 @@ export interface ModuloDadosDef extends ModuloDef {
   readonly colecoes: readonly DeclaracaoDeColecao[];
   /** Eventos de domínio que o módulo grava (F3-T10, D-69); ausente = nenhum. */
   readonly eventos?: readonly IdentidadeDoEvento[];
+  /** Ações do módulo (F4-T08.c, D-47): id → grupo de permissão de `plataforma/acesso`; ausente = nenhuma. */
+  readonly acoes?: Readonly<Record<string, { readonly grupo: string; readonly exigeSegundoFator?: boolean }>>;
 }
 
 /**

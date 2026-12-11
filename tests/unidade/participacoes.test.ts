@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { criarParticipacoesEmMemoria } from './memoria';
-import { PARTICIPACOES_V1, participacoesV1 } from './v1';
-import { ACOES, pode, resolverPermissoes } from '../../acesso/acesso';
-import { acessaLoja, atorNaEmpresa, ATOR_SEM_ACESSO, podeNaLoja } from '../../aplicacao/participacoes';
+import { criarParticipacoesEmMemoria } from '@plataforma/infra/participacoes/memoria';
+import { PARTICIPACOES_V1, participacoesV1 } from '@plataforma/infra/participacoes/v1';
+import { pode as podeEm, resolverPermissoes, type Ator } from '@plataforma/acesso/acesso';
+import {
+  acessaLoja,
+  atorNaEmpresa,
+  ATOR_SEM_ACESSO,
+  podeNaLoja as podeNaLojaEm,
+} from '@plataforma/aplicacao/participacoes';
+import { ACOES_DECLARADAS as ACOES } from '@app/modulos';
+
+// Saiu de `src/plataforma/infra/participacoes/` na F4-T08.c: usa o registro das ações montado em `app/modulos.ts`.
+const pode = (ator: Ator, acao: string, loja?: string) => podeEm(ator, acao, loja, ACOES);
+const podeNaLoja = (ator: Ator, acao: string, loja: string) => podeNaLojaEm(ator, acao, loja, ACOES);
 
 const TITULAR = 'Lul5uQB8UNNxoDjoSF8DfjFKvUE3';
 const GERENTE = 'fnJCZrjfmma5cxMYS1PeC4bRq3b2';

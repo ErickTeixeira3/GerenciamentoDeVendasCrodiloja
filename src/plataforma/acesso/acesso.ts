@@ -3,7 +3,8 @@
 // O código pergunta "pode fazer esta ação?" (`pode`), nunca "qual é o papel?". Cada ação pertence a um grupo de
 // permissão; os papéis são só predefinições de grupos, e o membro guarda os grupos resolvidos (`permissoes`), que as
 // regras do Firestore conferem sem leitura a mais. Um papel personalizado (E-19) é só outro conjunto de grupos.
-// Os módulos declaram as próprias ações registrando-as em `ACOES` (a partir da F4-T08); as de hoje ficam aqui.
+// Desde a F4-T08.c, cada módulo declara as próprias ações no `modulo.dados.ts`, e o `app/modulos.ts` monta o registro
+// (`montarAcoes`), que a sessão recebe; aqui ficam o mecanismo, os grupos e as ações da plataforma.
 import { conferirContrato, criarRegistro, type Registro } from '@plataforma/registros/registro';
 
 /** Onde o grupo vale: na empresa toda ou numa loja. O admin da plataforma vem da claim, fora dos grupos. */
@@ -44,47 +45,36 @@ export function criarGruposV1(): Registro<GrupoDePermissao> {
 
 export const GRUPOS = criarGruposV1().congelar();
 
-/** As ações de hoje (matriz do §5.5). Os módulos registram as novas num registro próprio, pelo mesmo contrato. */
-export function criarAcoesV1(): Registro<AcaoDef> {
-  const acoes: [string, string][] = [
-    ['assinatura.ver', 'assinatura.ver'],
-    ['loja.criar', 'lojas.gerir'],
-    ['loja.encerrar', 'lojas.gerir'],
-    ['equipe.gerirEmpresa', 'equipe.empresa'],
-    ['equipe.gerirLojas', 'equipe.lojas'],
-    ['equipe.gerirVendedores', 'equipe.vendedores'],
-    ['catalogo.editar', 'catalogo.gerir'],
-    ['promocao.editar', 'catalogo.gerir'],
-    ['deposito.editar', 'catalogo.gerir'],
-    ['lote.editar', 'catalogo.gerir'],
-    ['custo.ver', 'custo.ver'],
-    ['origem.editar', 'loja.configurar'],
-    ['edicao.editar', 'loja.configurar'],
-    ['regraPreco.editar', 'loja.configurar'],
-    ['pagamento.configurar', 'loja.configurar'],
-    ['loja.perfil', 'loja.configurar'],
-    ['loja.tema', 'loja.configurar'],
-    ['venda.registrar', 'pdv.vender'],
-    ['venda.descontoManual', 'desconto.manual'],
-    ['venda.desligarDesconto', 'desconto.manual'],
-    ['venda.verHistorico', 'vendas.ver'],
-    ['venda.editar', 'vendas.alterar'],
-    ['venda.cancelar', 'vendas.alterar'],
-    ['estoque.ajustar', 'estoque.movimentar'],
-    ['estoque.definir', 'estoque.movimentar'],
-    ['estoque.repor', 'estoque.movimentar'],
-    ['estoque.transferir', 'estoque.movimentar'],
-    ['auditoria.verEmpresa', 'auditoria.empresa'],
-    ['auditoria.exportarEmpresa', 'auditoria.empresa'],
-    ['auditoria.verLoja', 'auditoria.loja'],
-    ['auditoria.exportarLoja', 'auditoria.loja'],
-  ];
+/** Ações declaradas por um dono (a plataforma ou um módulo, no `modulo.dados.ts`): id da ação → definição. */
+export type DeclaracaoDeAcoes = Readonly<Record<string, AcaoDef>>;
+
+/**
+ * As ações da própria plataforma (matriz do §5.5; F4-T08.c): assinatura, lojas, equipe, auditoria, perfil, tema e
+ * custo. As outras são declaradas pelos módulos donos e montadas em `app/modulos.ts` (D-62, D-72).
+ */
+export const ACOES_DA_PLATAFORMA: DeclaracaoDeAcoes = {
+  'assinatura.ver': { grupo: 'assinatura.ver' },
+  'loja.criar': { grupo: 'lojas.gerir' },
+  'loja.encerrar': { grupo: 'lojas.gerir' },
+  'equipe.gerirEmpresa': { grupo: 'equipe.empresa' },
+  'equipe.gerirLojas': { grupo: 'equipe.lojas' },
+  'equipe.gerirVendedores': { grupo: 'equipe.vendedores' },
+  'custo.ver': { grupo: 'custo.ver' },
+  'loja.perfil': { grupo: 'loja.configurar' },
+  'loja.tema': { grupo: 'loja.configurar' },
+  'auditoria.verEmpresa': { grupo: 'auditoria.empresa' },
+  'auditoria.exportarEmpresa': { grupo: 'auditoria.empresa' },
+  'auditoria.verLoja': { grupo: 'auditoria.loja' },
+  'auditoria.exportarLoja': { grupo: 'auditoria.loja' },
+};
+
+/** Monta o registro das ações a partir das declarações; id repetido entre donos é erro na montagem. */
+export function montarAcoes(...declaracoes: readonly DeclaracaoDeAcoes[]): Registro<AcaoDef> {
   const registro = criarRegistro<AcaoDef>('acesso.acoes');
-  for (const [id, grupo] of acoes) registro.registrar(id, { grupo });
+  for (const declaracao of declaracoes)
+    for (const [id, acao] of Object.entries(declaracao)) registro.registrar(id, acao);
   return registro;
 }
-
-export const ACOES = criarAcoesV1().congelar();
 
 const DA_LOJA = GRUPOS.entradas()
   .filter(([, g]) => g.escopo === 'loja')
@@ -147,7 +137,7 @@ export interface Ator {
  * Pode fazer a ação? Ação de loja exige a loja (o grupo vale se estiver na empresa ou naquela loja); ação de empresa
  * só olha a empresa. Ação desconhecida é negada.
  */
-export function pode(ator: Ator, acaoId: string, lojaId?: string, acoes: Registro<AcaoDef> = ACOES): boolean {
+export function pode(ator: Ator, acaoId: string, lojaId: string | undefined, acoes: Registro<AcaoDef>): boolean {
   if (ator.admin) return true;
   const acao = acoes.obter(acaoId);
   const grupo = acao ? GRUPOS.obter(acao.grupo) : undefined;
@@ -156,7 +146,7 @@ export function pode(ator: Ator, acaoId: string, lojaId?: string, acoes: Registr
   return grupo.escopo === 'loja' && lojaId !== undefined && (ator.permissoes.lojas[lojaId] ?? []).includes(acao.grupo);
 }
 
-export const exigeSegundoFator = (acaoId: string, acoes: Registro<AcaoDef> = ACOES): boolean =>
+export const exigeSegundoFator = (acaoId: string, acoes: Registro<AcaoDef>): boolean =>
   acoes.obter(acaoId)?.exigeSegundoFator === true;
 
 /** Contrato das ações: o grupo existe. Os módulos conferem as próprias ações com isto. */

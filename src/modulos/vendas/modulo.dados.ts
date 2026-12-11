@@ -8,4 +8,13 @@ export const DADOS_DE_VENDAS: ModuloDadosDef = {
   dependeDe: ['catalogo', 'estoque', 'precificacao', 'promocoes', 'pagamentos', 'origens'],
   colecoes: [COLECAO_DE_VENDAS],
   eventos: EVENTOS_DE_VENDAS,
+  acoes: {
+    'edicao.editar': { grupo: 'loja.configurar' },
+    'venda.registrar': { grupo: 'pdv.vender' },
+    'venda.descontoManual': { grupo: 'desconto.manual' },
+    'venda.desligarDesconto': { grupo: 'desconto.manual' },
+    'venda.verHistorico': { grupo: 'vendas.ver' },
+    'venda.editar': { grupo: 'vendas.alterar' },
+    'venda.cancelar': { grupo: 'vendas.alterar' },
+  },
 };

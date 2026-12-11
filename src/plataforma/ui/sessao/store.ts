@@ -8,13 +8,16 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { acessaLoja, podeNaLoja } from '../../aplicacao/participacoes';
 import type { ContaLogada } from '../../aplicacao/autenticacao';
 import type { ContextoDaSessao } from '../../aplicacao/portas';
-import type { Ator } from '../../acesso/acesso';
+import type { AcaoDef, Ator } from '../../acesso/acesso';
+import type { Registro } from '../../registros/registro';
 import { PLANO_INTERNO, temRecurso, type Recursos } from '../../assinatura/assinatura';
 
 export interface EstadoDaSessao {
   readonly conta: ContaLogada;
   readonly contexto: ContextoDaSessao;
   readonly ator: Ator;
+  /** As ações declaradas pela plataforma e pelos módulos ativos (`app/modulos.ts`, F4-T08.c). */
+  readonly acoes: Registro<AcaoDef>;
   /** Recursos ligados no plano da empresa. */
   readonly recursos: Recursos;
   /** Troca o ator (permissões atualizadas), sem trocar a sessão. */
@@ -27,6 +30,7 @@ export function criarStoreDaSessao(
   conta: ContaLogada,
   contexto: ContextoDaSessao,
   ator: Ator,
+  acoes: Registro<AcaoDef>,
   recursos: Recursos = PLANO_INTERNO.recursos,
 ): StoreDaSessao {
   if (conta.uid !== contexto.uid) throw new Error(`Sessão de ${contexto.uid} aberta para a conta ${conta.uid}`);
@@ -34,6 +38,7 @@ export function criarStoreDaSessao(
     conta,
     contexto,
     ator,
+    acoes,
     recursos,
     atualizarAtor: (novo) => set({ ator: novo }),
   }));
@@ -43,7 +48,7 @@ export function criarStoreDaSessao(
 export const podeNaSessao =
   (acaoId: string) =>
   (estado: EstadoDaSessao): boolean =>
-    podeNaLoja(estado.ator, acaoId, estado.contexto.lojaId);
+    podeNaLoja(estado.ator, acaoId, estado.contexto.lojaId, estado.acoes);
 
 export const acessaALojaDaSessao = (estado: EstadoDaSessao): boolean => acessaLoja(estado.ator, estado.contexto.lojaId);
 

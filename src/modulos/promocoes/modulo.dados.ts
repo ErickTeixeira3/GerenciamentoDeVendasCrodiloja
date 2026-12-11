@@ -6,4 +6,7 @@ export const DADOS_DAS_PROMOCOES: ModuloDadosDef = {
   id: 'promocoes',
   dependeDe: ['catalogo', 'origens'],
   colecoes: [COLECAO_DE_PROMOCOES],
+  acoes: {
+    'promocao.editar': { grupo: 'catalogo.gerir' },
+  },
 };

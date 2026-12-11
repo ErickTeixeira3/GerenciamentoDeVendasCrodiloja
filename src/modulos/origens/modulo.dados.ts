@@ -7,4 +7,7 @@ export const DADOS_DAS_ORIGENS: ModuloDadosDef = {
   dependeDe: ['estoque'],
   // Na raiz (v1), a coleção ainda se chama `Eventos`; vira `Origens`, com os mesmos ids, na M004 (D-34).
   colecoes: [COLECAO_DE_ORIGENS],
+  acoes: {
+    'origem.editar': { grupo: 'loja.configurar' },
+  },
 };

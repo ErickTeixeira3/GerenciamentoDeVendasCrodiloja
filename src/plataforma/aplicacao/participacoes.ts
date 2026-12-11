@@ -2,9 +2,11 @@
 // A porta diz se a conta é admin da plataforma e de que empresas ela é membro, com os papéis e as permissões
 // resolvidas. Até a F6 vem de um adaptador v1 fixo (`plataforma/infra/participacoes/v1.ts`); depois, dos documentos
 // `Empresas/{empresaId}/Membros/{uid}` (`collectionGroup('Membros')`, a única exceção da regra 13).
+import type { Registro } from '../registros/registro';
 import {
   pode,
   SEM_PERMISSOES,
+  type AcaoDef,
   type Ator,
   type PapelDaEmpresa,
   type PapelDaLoja,
@@ -50,4 +52,5 @@ export function acessaLoja(ator: Ator, lojaId: string): boolean {
 }
 
 /** "Pode fazer esta ação nesta loja?" (D-47), com o ator da sessão. */
-export const podeNaLoja = (ator: Ator, acaoId: string, lojaId: string): boolean => pode(ator, acaoId, lojaId);
+export const podeNaLoja = (ator: Ator, acaoId: string, lojaId: string, acoes: Registro<AcaoDef>): boolean =>
+  pode(ator, acaoId, lojaId, acoes);
