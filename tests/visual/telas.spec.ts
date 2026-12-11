@@ -1,0 +1,139 @@
+// Capturas de cada tela (F5-T01.a, D-81): as "antes" da F5 e a comparação de cada tela reescrita com elas. Sem
+// redesenho (D-66): uma diferença só é aceita com motivo (bug corrigido ou acessibilidade), registrada no REGISTRO,
+// e a captura daquela tela é gravada de novo no mesmo commit.
+import { entrar } from '../e2e/suporte/app';
+import { D } from '../e2e/suporte/dados';
+import { expect, fotografar, secao, test } from './suporte';
+
+test('login', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByPlaceholder('seu.email@exemplo.com')).toBeVisible();
+  await fotografar(page, 'login');
+});
+
+test.describe('PDV', () => {
+  test.beforeEach(async ({ page }) => {
+    await entrar(page);
+    await expect(page.getByTitle(D.bottonG.nome, { exact: true })).toBeVisible();
+  });
+
+  test('vazio', async ({ page }) => {
+    await fotografar(page, 'pdv-vazio');
+  });
+
+  test('com carrinho, folha e venda registrada', async ({ page }) => {
+    await page.getByTitle(D.bottonG.nome, { exact: true }).click();
+    await page.getByTitle(D.chaveiro.nome, { exact: true }).click();
+    await page.getByTitle(D.chaveiro.nome, { exact: true }).click();
+    await fotografar(page, 'pdv-carrinho');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByText('Toque para fechar a venda').click();
+    await fotografar(page, 'pdv-folha', ['celular-em-pe']);
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await expect(page.getByTitle(D.bottonG.nome, { exact: true })).toBeVisible();
+    await page.getByTitle('Finalizar Venda').click();
+    await expect(page.getByText('Venda Registrada!')).toBeVisible();
+    // O aviso some sozinho; a captura é do modal, sem ele.
+    await expect(page.getByText('Venda registrada com sucesso!')).toHaveCount(0);
+    await fotografar(page, 'pdv-venda-registrada');
+  });
+});
+
+test.describe('Vendas', () => {
+  test('histórico e edição', async ({ page }) => {
+    await entrar(page);
+    await page.goto(secao('vendas'));
+    await expect(page.getByText('Histórico de Vendas')).toBeVisible();
+    await expect(page.getByTitle('Editar venda').first()).toBeVisible();
+    await fotografar(page, 'vendas');
+    await page.getByTitle('Editar venda').first().click();
+    await expect(page.getByRole('heading', { name: 'Editar Venda' })).toBeVisible();
+    await fotografar(page, 'vendas-editar');
+  });
+});
+
+test.describe('Produtos', () => {
+  test.beforeEach(async ({ page }) => {
+    await entrar(page);
+  });
+
+  test('lista e formulário', async ({ page }) => {
+    await page.goto(secao('produtos/lista'));
+    await expect(page.getByTitle('Editar produto').first()).toBeVisible();
+    await fotografar(page, 'produtos-lista');
+    await page.getByTitle('Editar produto').first().click();
+    await expect(page.getByText('Editar Produto')).toBeVisible();
+    await fotografar(page, 'produtos-formulario');
+  });
+
+  test('estoque, reposição e depósitos', async ({ page }) => {
+    await page.goto(secao('produtos/estoque'));
+    await expect(page.getByPlaceholder('Buscar produto no estoque...')).toBeVisible();
+    await expect(page.getByText(D.bottonG.nome).first()).toBeVisible();
+    await fotografar(page, 'produtos-estoque');
+    await page.getByRole('button', { name: /Reposição de Estoque/ }).click();
+    await expect(page.getByText('Reposição de Estoque em Lote')).toBeVisible();
+    await fotografar(page, 'produtos-reposicao');
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await page.getByRole('button', { name: /Gerenciar Depósitos/ }).click();
+    await expect(page.getByText('Estoque da loja').first()).toBeVisible();
+    await fotografar(page, 'produtos-depositos');
+  });
+
+  test('categorias e coleções', async ({ page }) => {
+    await page.goto(secao('produtos/categorias'));
+    await expect(page.getByText(D.catChaveiros.nome).first()).toBeVisible();
+    await fotografar(page, 'produtos-categorias');
+    await page.goto(secao('produtos/colecoes'));
+    await expect(page.getByText(D.colBrisa.nome).first()).toBeVisible();
+    await fotografar(page, 'produtos-colecoes');
+  });
+});
+
+test.describe('Preços', () => {
+  test.beforeEach(async ({ page }) => {
+    await entrar(page);
+  });
+
+  test('origens e regra', async ({ page }) => {
+    await page.goto(secao('precos/origens'));
+    await expect(page.getByRole('heading', { name: 'Regras de Preço' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Editar' }).first()).toBeVisible();
+    await fotografar(page, 'precos-origens');
+    await page.getByRole('button', { name: 'Editar' }).first().click();
+    await expect(page.getByText('1. Origem & Comissões')).toBeVisible();
+    await fotografar(page, 'regra-geral');
+    for (const [aba, nome] of [
+      ['2. Preço por Categoria', 'regra-categorias'],
+      ['3. Preço por Coleção', 'regra-colecoes'],
+      ['4. Produtos Específicos', 'regra-produtos'],
+    ] as const) {
+      await page.getByText(aba).click();
+      await fotografar(page, nome);
+    }
+  });
+
+  test('promoções e promoção', async ({ page }) => {
+    await page.goto(secao('precos/promocoes'));
+    await expect(page.getByText(D.promoBottons.nome).first()).toBeVisible();
+    await fotografar(page, 'precos-promocoes');
+    await page.getByRole('button', { name: 'Editar' }).first().click();
+    await expect(page.getByText('Editar Promoção')).toBeVisible();
+    await fotografar(page, 'precos-promocao');
+  });
+
+  test('pagamentos', async ({ page }) => {
+    await page.goto(secao('precos/pagamentos'));
+    await expect(page.getByRole('button', { name: /Salvar Configurações/ })).toBeVisible();
+    await fotografar(page, 'precos-pagamentos');
+  });
+});
+
+test('origens', async ({ page }) => {
+  await entrar(page);
+  await page.getByTitle('Adicionar nova origem').click();
+  await expect(page.getByTitle('Renomear origem').first()).toBeVisible();
+  await fotografar(page, 'origens');
+});

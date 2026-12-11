@@ -124,6 +124,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0098](#r-0098) | 2026-12-11 | F4-T06.b | Troca de conta no aparelho: cache e chaves da conta anterior apagados antes de ler; a saída espera os envios pendentes e, sem rede, avisa e mantém a conta (SHELL-31) | Não |
 | [R-0099](#r-0099) | 2026-12-11 | F4-T04 | Carga sob demanda: o login baixa 119,7 kB com gzip (DoD-16: 250 kB); Firestore, gates e shell depois do login; seções em blocos precarregados; recarga única; orçamento por parte (SHELL-32). **F4 concluída** | Não |
 | [R-0100](#r-0100) | 2026-12-11 | F5 | Liberação da F5: D-81 (capturas locais, um agente só, `axe-core`, dinheiro escrito como hoje), D-82 (telas no formato de hoje até a F6-T02), fichas e ordem da F5 | Não |
+| [R-0101](#r-0101) | 2026-12-11 | F5-T01.a | Capturas "antes" (134, fora do repositório) e `npm run test:visual`, que compara cada tela com elas | Não |
 
 ## Modelo de entrada
 
@@ -3100,3 +3101,27 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. A produção continua com a R1 (`daf8a3c`).
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** F5-T01.a (capturas "antes" e `test:visual`).
+
+## R-0101
+
+**2026-12-11 · F5-T01.a · Capturas "antes" e `npm run test:visual`**
+
+- **Decisões e IDs:** F5-T01 (1ª parte); D-81, D-66; aceite comum da F5 (capturas antes e depois).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0101)` na mensagem.
+- **Ambiente:** local, num emulador próprio (instância livre mais alta, pelo `scripts/emu/executar.mjs`). Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `playwright.visual.config.ts`: o mesmo build e o mesmo `vite preview` do E2E, com `tests/visual/` e as capturas em `capturas/antes/<projeto>/<tela>-<layout>.png` dentro de `pastaDosDados()` (`CRODILOJA_DADOS` ou `~/crodiloja-dados`; `CRODILOJA_CAPTURAS` troca o `antes`). Dois projetos: `claro` e `escuro` (o tema entra no aparelho antes da carga). Comparação com animações desligadas, cursor de texto escondido, escala CSS e até 100 pixels diferentes por captura.
+  2. `tests/visual/suporte.ts`: antes de cada teste, o emulador é apagado e recebe a conta e os dados sintéticos de `tests/e2e/suporte/dados.ts` gerados na data fixa 2026-12-01 15h (Brasília); o relógio do navegador fica parado nessa data (`page.clock.setFixedTime`), em `pt-BR` e `America/Sao_Paulo`. `fotografar(page, tela, layouts)` passa pelos três layouts (tablet 1334×800, o Galaxy Tab S6 Lite deitado; celular em pé 390×844; celular deitado 844×390), tira o mouse de cima da tela e mascara a versão do app, que muda a cada commit.
+  3. `tests/visual/telas.spec.ts` (11 testes por tema): login; PDV vazio, com carrinho, a folha do carrinho (só no celular em pé) e a venda registrada; Vendas e a edição; Produtos (lista, formulário de edição, estoque, reposição, depósitos, categorias e coleções); Preços (origens, as 4 abas da regra, promoções, edição da promoção e pagamentos); Origens.
+  4. `package.json`: script `test:visual`. AGENTS.md §5: o comando novo.
+- **Mudança visível:** nenhuma; o app não mudou.
+- **Execuções:**
+  - 1ª gravação (`npm run test:visual -- -u`): 22 testes, 134 capturas (67 por tema), 9,4 MB em `C:\Users\erick\crodiloja-dados\capturas\antes\`.
+  - Conferência, que falhou três vezes antes de ficar estável: (a) a espera de 5 s pelo estoque estourou ao abrir Produtos direto pela URL: a espera passou para 15 s; (b) 2 pixels diferentes no texto da origem e 37 no fundo desfocado do formulário de produto (ruído de renderização): a tolerância ficou em 100 pixels por captura, e o mouse sai de cima da tela; (c) o aviso "Venda registrada com sucesso!", que some sozinho, entrou em parte das capturas da venda registrada na 1ª gravação (1.863 e 17.777 pixels): o teste espera o aviso sumir, e essas capturas foram gravadas de novo (`-g registrada -u`; o filtro não pode ter espaço, porque o `executar.mjs` recusa argumentos com espaço).
+  - Depois disso, duas execuções completas seguidas sem diferença: 22 passando (3,5 min e 2,8 min).
+  - `lint:base` 84; `typecheck` e `format:check` ok; `npm run verify` no pre-commit.
+- **Arquivos:** novos `playwright.visual.config.ts`, `tests/visual/suporte.ts` e `tests/visual/telas.spec.ts`; alterados `package.json`, `AGENTS.md` (§5), `docs/refatoracao/02-plano.md` (status da T01.a e andamento), `MAPA.md` (linha "Testes") e este registro. As capturas ficam fora do repositório (só dados sintéticos, mas dependem da renderização desta máquina).
+- **Como verificar:** `npm run test:visual` (22 passando, uns 3 min).
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit; as capturas podem ficar na pasta, sem efeito.
+- **De onde continuar:** F5-T01.b (tokens, base, breakpoints, temas e `check:estilos`).
