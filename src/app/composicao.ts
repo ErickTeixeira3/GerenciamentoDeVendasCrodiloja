@@ -14,7 +14,7 @@ import {
   type ColecoesDaSessao,
   type SelecoesDaSessao,
 } from './colecoesDaSessao';
-import { ACOES_DECLARADAS, COLECOES_DECLARADAS, EVENTOS_DECLARADOS } from './modulos';
+import { acoesDosModulos, colecoesDosModulos, eventosDosModulos, MODULOS_DE_DADOS } from './modulos';
 import { criarRepositoriosDoCatalogo } from '@modulos/catalogo/publico/infra';
 import {
   ajustarEstoqueV1,
@@ -67,6 +67,7 @@ import { criarRepositorioDoSistema } from '@plataforma/infra/sistema/repositorio
 import { autorV1 } from '@plataforma/infra/v1';
 import type { RepositorioDoSistema } from '@plataforma/aplicacao/sistema';
 import { chaveDaColecao } from '@plataforma/registros/colecoes';
+import { conferirModulos, type ModuloDadosDef } from '@plataforma/registros/modulo';
 import { COLECAO_DO_SISTEMA, DOCUMENTO_DO_APP } from '@plataforma/modulo.dados';
 import { criarRegistroDeColecoes, type DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
 import type { Registro } from '@plataforma/registros/registro';
@@ -188,9 +189,6 @@ export interface ComposicaoDoApp {
   entrarNaLoja(conta: ContaLogada, onde: EmpresaELoja): Promise<Result<ComposicaoDaSessao>>;
 }
 
-/** O registro das coleções declaradas pelos módulos ativos, montado uma vez. */
-export const criarColecoesDoApp = (): Registro<DeclaracaoDeColecao> => criarRegistroDeColecoes(COLECOES_DECLARADAS);
-
 /** Monta os registros de extensão; o app não registra nada ainda (a 1ª entrada real é o resumo diário, F6-T10). */
 function criarExtensoes(
   eventos: Registro<IdentidadeDoEvento>,
@@ -211,9 +209,14 @@ function criarExtensoes(
 export function criarComposicaoDoApp(
   adaptadores: AdaptadoresDoApp,
   registrarExtensoes: (registros: RegistrosDeExtensao) => void = () => undefined,
+  /** Os módulos de dados ativos; o teste de extensibilidade acrescenta um (F4-T08.d, DoD-27). */
+  modulos: readonly ModuloDadosDef[] = MODULOS_DE_DADOS,
 ): ComposicaoDoApp {
-  const colecoes = criarColecoesDoApp();
-  const eventos = criarRegistroDeEventos(EVENTOS_DECLARADOS).congelar();
+  const problemas = conferirModulos(modulos);
+  if (problemas.length > 0) throw new Error(`Módulos com problema: ${problemas.join('; ')}`);
+  const colecoes = criarRegistroDeColecoes(colecoesDosModulos(modulos));
+  const eventos = criarRegistroDeEventos(eventosDosModulos(modulos)).congelar();
+  const acoes = acoesDosModulos(modulos);
   const extensoes = criarExtensoes(eventos, registrarExtensoes);
   const fonteDeDados = adaptadores.criarFonteDeDados(colecoes);
   const abrirSessao = (conta: ContaLogada, onde: EmpresaELoja, ator: Ator = ATOR_SEM_ACESSO): ComposicaoDaSessao => {
@@ -239,7 +242,7 @@ export function criarComposicaoDoApp(
       relogio: adaptadores.relogio,
       geradorDeId: adaptadores.geradorDeId,
       contadorDeUso: adaptadores.contadorDeUso,
-      sessao: criarStoreDaSessao(conta, contexto, ator, ACOES_DECLARADAS),
+      sessao: criarStoreDaSessao(conta, contexto, ator, acoes),
       colecoes,
       carrinho: criarCarrinhoDaSessao(armazenamento),
       selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, colecoes),

@@ -7,7 +7,12 @@ export default defineConfig({
   plugins: [react()],
   resolve: { tsconfigPaths: true },
   test: {
-    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'tests/unidade/**/*.test.{ts,tsx}'],
+    include: [
+      'src/**/*.test.{ts,tsx}',
+      'scripts/**/*.test.ts',
+      'tests/unidade/**/*.test.{ts,tsx}',
+      'tests/extensao/**/*.test.{ts,tsx}',
+    ],
     environment: 'node',
     setupFiles: ['tests/suporte/vitest.setup.ts'],
     restoreMocks: true,

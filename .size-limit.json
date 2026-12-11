@@ -3,6 +3,6 @@
     "name": "JavaScript do app, todos os blocos, com gzip (D-79: sobe só o medido na F3 e na F4 até a T04, com folga de até 1,5 kB; na F4-T04 passa a medir a abertura, com a meta de 250 kB da DoD-16)",
     "path": "dist/assets/*.js",
     "gzip": true,
-    "limit": "348 kB"
+    "limit": "349 kB"
   }
 ]

@@ -1,0 +1,159 @@
+// @vitest-environment jsdom
+// Teste de extensibilidade (F4-T08.d; DoD-27): o módulo de exemplo entra no app sem editar `src/modulos/`.
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import {
+  CONTRIBUICAO_DE_SLOT,
+  DADOS_DO_EXEMPLO,
+  FONTE_DE_ALERTA,
+  LEVE_N_PAGUE_MENOS_UM,
+  registrarExtensoesDoExemplo,
+  UI_DO_EXEMPLO,
+} from './moduloDeExemplo';
+import { TelaDoExemplo } from './TelaDoExemplo';
+import { criarComposicaoDoApp } from '@app/composicao';
+import { PermissaoGate } from '@app/gates/PermissaoGate';
+import { RecursoGate } from '@app/gates/RecursoGate';
+import { MODULOS_DE_DADOS } from '@app/modulos';
+import { MODULOS_DE_UI } from '@app/modulos.ui';
+import { calcularPromocoesV1, criarEstrategiasV1 } from '@modulos/promocoes/publico/dominio';
+import { resolverPermissoes } from '@plataforma/acesso/acesso';
+import { avaliarAlertas, criarFontesDeAlerta } from '@plataforma/alertas/alertas';
+import { centavos } from '@plataforma/dominio/dinheiro';
+import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
+import { criarArmazenamentoEmMemoria, criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/adaptadores';
+import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
+import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
+import { criarParticipacoesEmMemoria } from '@plataforma/infra/participacoes/memoria';
+import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
+import { montarSecoes } from '@plataforma/registros/modulo';
+import { criarPontosDeSlot } from '@plataforma/registros/slots';
+import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
+
+const CONTA = { uid: 'u1', email: 'u1@teste.local' };
+const LOJA = { empresaId: 'crodiloja', lojaId: 'principal' };
+const GERENTE = { admin: false, permissoes: resolverPermissoes('gerente', {}) };
+const SEM_ACESSO_A_VENDAS = { admin: false, permissoes: { empresa: [], lojas: { principal: ['pdv.vender'] } } };
+
+function appComExemplo(recebidos: string[]) {
+  const relogio = criarRelogioManual(new Date('2026-12-11T12:00:00Z'));
+  const banco = criarBancoEmMemoria(relogio);
+  const app = criarComposicaoDoApp(
+    {
+      criarFonteDeDados: (colecoes) => criarFonteEmMemoria(banco, colecoes),
+      relogio,
+      geradorDeId: criarGeradorSequencial(),
+      armazenamento: criarArmazenamentoEmMemoria(),
+      contadorDeUso: SEM_CONTAGEM_DE_USO,
+      autenticacao: criarAutenticacaoEmMemoria([], CONTA),
+      appVersao: '0.0.0+teste',
+      participacoes: criarParticipacoesEmMemoria({}),
+    },
+    registrarExtensoesDoExemplo(recebidos),
+    [...MODULOS_DE_DADOS, DADOS_DO_EXEMPLO],
+  );
+  return { app, banco };
+}
+
+describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => {
+  it('rota e menu: a seção do exemplo entra depois das de hoje, com a tela dele', () => {
+    const secoes = montarSecoes([...MODULOS_DE_UI, UI_DO_EXEMPLO]);
+    expect(secoes.map((s) => s.id)).toEqual(['pdv', 'vendas', 'produtos', 'precos', 'exemplo']);
+    expect(secoes.at(-1)?.Tela).toBe(TelaDoExemplo);
+  });
+
+  it('coleção, contribuidor do lote e assinante: a venda grava o resumo no mesmo lote e avisa o exemplo', async () => {
+    const recebidos: string[] = [];
+    const { app, banco } = appComExemplo(recebidos);
+    expect(app.colecoes.tem('loja/ResumosDeExemplo')).toBe(true);
+    banco.semear('ResumosDeExemplo/dia', { vendas: 2 });
+    const sessao = app.abrirSessao(CONTA, LOJA, GERENTE);
+    const r = await sessao.casosDeUso.vendas.registrar({
+      eventoNome: 'Feira',
+      formaPagamento: 'pix',
+      subtotal: 10,
+      desconto: 0,
+      valorTotal: 10,
+      itens: [{ produtoId: '', nome: 'Avulso', quantidade: 1, precoUnitario: 10, subtotal: 10 }],
+    });
+    if (!r.ok) throw new Error(r.erro.codigo);
+    await r.valor.noServidor;
+    expect(banco.ler('ResumosDeExemplo/dia')).toEqual({ vendas: 3, ultima: r.valor.id });
+    expect(recebidos).toEqual([r.valor.id]);
+  });
+
+  it('ação e recurso: a tela aparece só com a permissão do exemplo e o recurso ligado no plano', () => {
+    const { app } = appComExemplo([]);
+    const tela = (ator: typeof GERENTE, recursos: Record<string, boolean>) => {
+      const sessao = app.abrirSessao(CONTA, LOJA, ator);
+      sessao.sessao.setState({ recursos });
+      return (
+        <ProvedorDaSessao store={sessao.sessao}>
+          <PermissaoGate acao="exemplo.ver">
+            <RecursoGate recurso={DADOS_DO_EXEMPLO.requerRecurso ?? ''}>
+              <TelaDoExemplo />
+            </RecursoGate>
+          </PermissaoGate>
+        </ProvedorDaSessao>
+      );
+    };
+    const { rerender } = render(tela(GERENTE, { exemplo: true }));
+    expect(screen.queryByText('Resumo de exemplo')).not.toBeNull();
+    rerender(tela(GERENTE, {}));
+    expect(screen.queryByText('Resumo de exemplo')).toBeNull();
+    rerender(tela(SEM_ACESSO_A_VENDAS, { exemplo: true }));
+    expect(screen.queryByText('Resumo de exemplo')).toBeNull();
+  });
+
+  it('slot: o exemplo contribui no slot de outro módulo, só com o recurso ligado', () => {
+    const slots = criarPontosDeSlot<string>('catalogo', ['catalogo.produto.card'])
+      .contribuir('catalogo.produto.card', CONTRIBUICAO_DE_SLOT)
+      .congelar();
+    expect(slots.doSlot('catalogo.produto.card', (r) => r === 'exemplo').map((c) => c.componente)).toEqual([
+      'ResumoNoCard',
+    ]);
+    expect(slots.doSlot('catalogo.produto.card', () => false)).toEqual([]);
+  });
+
+  it('fonte de alerta: roda ligada na configuração e com o recurso do plano', () => {
+    const fontes = criarFontesDeAlerta<{ vendasDoDia: number }>()
+      .registrar('exemplo.movimento', FONTE_DE_ALERTA)
+      .congelar();
+    const ligada = { 'exemplo.movimento': true };
+    expect(avaliarAlertas(fontes, ligada, { vendasDoDia: 120 }, (r) => r === 'exemplo')).toEqual([
+      { fonte: 'exemplo.movimento', nivel: 'info', mensagem: '120 vendas hoje' },
+    ]);
+    expect(avaliarAlertas(fontes, ligada, { vendasDoDia: 120 }, () => false)).toEqual([]);
+    expect(avaliarAlertas(fontes, {}, { vendasDoDia: 120 })).toEqual([]);
+  });
+
+  it('tipo de promoção: "leve 3, pague 2" entra no registro de estratégias e o cálculo de hoje o usa', () => {
+    const estrategias = criarEstrategiasV1().registrar('exemplo.leveNPagueMenosUm', LEVE_N_PAGUE_MENOS_UM).congelar();
+    const promocao = {
+      id: 'p1',
+      nome: 'Leve 3, pague 2',
+      ativo: true,
+      tipoAlvo: 'geral',
+      alvoIds: [],
+      quantidadeMinima: 3,
+      modoAplicacao: 'exemplo.leveNPagueMenosUm',
+      desconto: { modo: 'valor' as const, centavos: centavos(1) },
+      origemIds: null,
+    };
+    const linhas = [
+      { produtoId: 'a', categoriaId: null, colecaoId: null, quantidade: 3, subtotalCentavos: centavos(3000) },
+    ];
+    expect(calcularPromocoesV1(linhas, [promocao], null, estrategias).totalCentavos).toBe(1000);
+    expect(LEVE_N_PAGUE_MENOS_UM.descreverCondicao(3)).toBe('Leve 3, pague 2');
+  });
+
+  it('um módulo que depende de outro inexistente é recusado na montagem', () => {
+    expect(() =>
+      criarComposicaoDoApp(appComExemplo([]).app.adaptadores, undefined, [
+        ...MODULOS_DE_DADOS,
+        { ...DADOS_DO_EXEMPLO, dependeDe: ['relatorios'] },
+      ]),
+    ).toThrow('exemplo: depende de relatorios, que não existe');
+  });
+});

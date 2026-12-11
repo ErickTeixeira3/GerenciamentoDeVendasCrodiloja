@@ -119,6 +119,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0093](#r-0093) | 2026-12-10 | F4-T08.a | `PermissaoGate` e `RecursoGate`; recursos do plano na store da sessão (`useRecurso`); T08 dividida em a–d | Não |
 | [R-0094](#r-0094) | 2026-12-11 | F4-T08.c | As ações saem de `plataforma/acesso` para o `modulo.dados.ts` de cada módulo; `app/modulos.ts` monta o registro que a sessão usa | Não |
 | [R-0095](#r-0095) | 2026-12-11 | F4-T08.b | `ModuloUiDef` e um `modulo.ui.ts` por módulo com tela; o router, a Navbar e o AppShell leem as seções do registro | Não |
+| [R-0096](#r-0096) | 2026-12-11 | F4-T08.d | Teste de extensibilidade (`tests/extensao/`, DoD-27); a raiz de composição deriva coleções, eventos e ações da lista de módulos | Não |
 
 ## Modelo de entrada
 
@@ -2955,3 +2956,37 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T08.d** (`tests/extensao/`: o módulo de exemplo registra rota, menu, ação, recurso, coleção, contribuidor do lote, slot e assinante, sem editar `modulos/`), depois a **F4-T06** e a **F4-T04**.
+
+
+## R-0096
+
+**2026-12-11 · F4-T08.d · Teste de extensibilidade**
+
+- **Decisões e IDs:** F4-T08 (4ª e última parte; **F4-T08 concluída**); D-62, D-63, D-73; DoD-27; plano §4.8.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0096)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/app/modulos.ts`: `colecoesDosModulos`, `eventosDosModulos` e `acoesDosModulos` derivam de uma lista de módulos o que antes saía só da lista fixa; `COLECOES_DECLARADAS`, `EVENTOS_DECLARADOS` e `ACOES_DECLARADAS` continuam, calculados por elas.
+  2. `src/app/composicao.ts`: `criarComposicaoDoApp(adaptadores, registrarExtensoes?, modulos = MODULOS_DE_DADOS)` confere a lista (`conferirModulos`: ids, dependências e ciclos) e deriva dela as coleções, os eventos e as ações da sessão. Saiu `criarColecoesDoApp`, que só a própria raiz usava.
+  3. `tests/extensao/` (incluído no `vitest.config.ts`): `moduloDeExemplo.ts` e `TelaDoExemplo.tsx` declaram o módulo `exemplo`, que depende de `vendas` e exige o recurso `exemplo`. `extensao.test.tsx` tem 7 casos, todos sem editar `src/modulos/`:
+     - rota e menu: a seção entra depois das de hoje (`montarSecoes`), com a tela dele;
+     - coleção, contribuidor do lote e assinante: a raiz montada com o módulo registra uma venda em memória; o resumo é incrementado no mesmo lote e o assinante recebe o evento;
+     - ação e recurso: a tela aparece pelo `PermissaoGate` (`exemplo.ver`) e pelo `RecursoGate` (`exemplo`), e some sem um ou sem o outro;
+     - slot: contribuição no slot de outro módulo, filtrada pelo recurso;
+     - fonte de alerta: roda ligada na configuração e com o recurso;
+     - tipo de promoção: "leve 3, pague 2" entra no registro de estratégias e o `calcularPromocoesV1` de hoje o aplica;
+     - um módulo que depende de outro inexistente é recusado na montagem.
+  4. Limite conhecido: nenhum módulo declara slots e o app ainda não monta fontes de alerta; esses dois casos usam o mecanismo da plataforma (`criarPontosDeSlot`, `criarFontesDeAlerta`). Quando o app montar esses registros, o caso passa a usá-los.
+- **Mudança visível:** nenhuma.
+- **Execuções:**
+  - `typecheck` ok; `lint:base` 84 (a 1ª versão juntava componentes e constantes num `.tsx`, `react(only-export-components)`, e deixava um import sem uso; corrigidas); `check:dependencias` 0 violações (286 módulos); `check:caminhos` ok.
+  - `npx vitest run tests/extensao`: 7 passando. A 1ª versão do caso da venda falhou com `documento.inexistente`: o contribuidor só incrementa, e o documento do resumo viria de um inicializador; o teste o semeia.
+  - `npm run test:cobertura`: 673 passando.
+  - `npm run test:integracao`: 22 passando. `npm run test:e2e` completo: 47 passando.
+  - **D-79:** o 1º pre-commit falhou no `check:bundle`: 348,05 kB (limite 348 kB; +0,25 kB desde o R-0095, da raiz de composição derivada da lista de módulos e do `conferirModulos` no bundle). Limite a **349 kB** (`.size-limit.json`).
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `tests/extensao/{moduloDeExemplo.ts,TelaDoExemplo.tsx,extensao.test.tsx}`; alterados `src/app/{modulos,composicao}.ts`, `vitest.config.ts` e `.size-limit.json`; documentação: `02-plano.md` e este registro. MAPA sem mudança.
+- **Como verificar:** `npx vitest run tests/extensao`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T06** (`EmpresaLojaGate`, `/escolher` e limpeza do cache ao trocar de conta), depois a **F4-T04** (code splitting).

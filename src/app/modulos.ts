@@ -23,17 +23,24 @@ export const MODULOS_DE_DADOS: readonly ModuloDadosDef[] = [
   DADOS_DE_VENDAS,
 ];
 
-/** As coleções da plataforma (desde a F4-T03.d, `Sistema`; as outras na F6-T01) e as dos módulos ativos. */
-export const COLECOES_DECLARADAS: readonly DeclaracaoDeColecao[] = [
+// A raiz de composição deriva tudo de uma lista de módulos (F4-T08.d): a do app, ou a do teste de extensibilidade
+// (`tests/extensao/`), que acrescenta um módulo sem editar `modulos/`.
+
+/** As coleções da plataforma (desde a F4-T03.d, `Sistema`; as outras na F6-T01) e as dos módulos. */
+export const colecoesDosModulos = (modulos: readonly ModuloDadosDef[]): readonly DeclaracaoDeColecao[] => [
   ...COLECOES_DA_PLATAFORMA,
-  ...MODULOS_DE_DADOS.flatMap((m) => m.colecoes),
+  ...modulos.flatMap((m) => m.colecoes),
 ];
 
-/** Todos os eventos de domínio declarados pelos módulos ativos (F3-T10). */
-export const EVENTOS_DECLARADOS: readonly IdentidadeDoEvento[] = MODULOS_DE_DADOS.flatMap((m) => m.eventos ?? []);
+/** Os eventos de domínio declarados pelos módulos (F3-T10). */
+export const eventosDosModulos = (modulos: readonly ModuloDadosDef[]): readonly IdentidadeDoEvento[] =>
+  modulos.flatMap((m) => m.eventos ?? []);
 
-/** As ações da plataforma e as dos módulos ativos (F4-T08.c, D-47): a sessão pergunta "pode?" por este registro. */
-export const ACOES_DECLARADAS = montarAcoes(
-  ACOES_DA_PLATAFORMA,
-  ...MODULOS_DE_DADOS.map((m) => m.acoes ?? {}),
-).congelar();
+/** As ações da plataforma e as dos módulos (F4-T08.c, D-47), num registro congelado. */
+export const acoesDosModulos = (modulos: readonly ModuloDadosDef[]) =>
+  montarAcoes(ACOES_DA_PLATAFORMA, ...modulos.map((m) => m.acoes ?? {})).congelar();
+
+export const COLECOES_DECLARADAS = colecoesDosModulos(MODULOS_DE_DADOS);
+export const EVENTOS_DECLARADOS = eventosDosModulos(MODULOS_DE_DADOS);
+/** A sessão pergunta "pode?" por este registro. */
+export const ACOES_DECLARADAS = acoesDosModulos(MODULOS_DE_DADOS);
