@@ -4,10 +4,11 @@
 // (`entrarNaLoja`), e a fachada antiga a recebe por `sessaoAtiva.ts`.
 // Desde a F4-T06.b, o Firestore pode ser descartado: quando entra uma conta diferente da última do aparelho, o cache é
 // apagado e a composição é montada de novo, com uma instância nova (`prepararConta`). O Auth e o `localStorage` são os
-// mesmos durante toda a vida da página.
+// mesmos durante toda a vida da página. Desde a F4-T04, o Auth fica em `autenticacao.firebase.ts` e este arquivo
+// só é carregado depois do login (`AppDaConta.tsx`).
+import { autenticacao } from './autenticacao.firebase';
 import { criarComposicaoDoApp, type ComposicaoDoApp } from './composicao';
 import { PRAZO_DOS_ENVIOS_MS, prepararContaNoAparelho } from '@plataforma/aplicacao/aparelho';
-import type { Autenticacao } from '@plataforma/aplicacao/autenticacao';
 import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
 import { VERSAO_GRAVADA } from '@plataforma/config/versao';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
@@ -16,16 +17,14 @@ import {
   criarGeradorAleatorio,
   RELOGIO_DO_SISTEMA,
 } from '@plataforma/infra/adaptadores';
-import { criarAutenticacaoFirebase } from '@plataforma/infra/auth/firebase';
 import { criarCacheDoFirestore } from '@plataforma/infra/firebase/cacheDoAparelho';
-import { auth, criarFirestore } from '@plataforma/infra/firebase/cliente';
+import { criarFirestore } from '@plataforma/infra/firebase/clienteFirestore';
 import { criarFonteFirestore } from '@plataforma/infra/fonteDeDados';
 import { PARTICIPACOES_V1 } from '@plataforma/infra/participacoes/v1';
 
 type Firestore = ReturnType<typeof criarFirestore>;
 
 const armazenamento = criarArmazenamentoDoNavegador();
-let autenticacaoDoApp: Autenticacao | null = null;
 let db: Firestore | null = null;
 let composicao: ComposicaoDoApp | null = null;
 
@@ -52,9 +51,6 @@ export function composicaoDoApp(): ComposicaoDoApp {
   });
   return composicao;
 }
-
-/** O Auth do app (F3-T05): as telas antigas entram, saem e observam a conta por aqui. */
-export const autenticacao = (): Autenticacao => (autenticacaoDoApp ??= criarAutenticacaoFirebase(auth));
 
 /**
  * Antes de carregar dados da conta que entrou (F4-T06.b): se o aparelho tinha outra conta, apaga o cache e as chaves

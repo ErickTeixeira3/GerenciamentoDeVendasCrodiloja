@@ -122,6 +122,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0096](#r-0096) | 2026-12-11 | F4-T08.d | Teste de extensibilidade (`tests/extensao/`, DoD-27); a raiz de composição deriva coleções, eventos e ações da lista de módulos | Não |
 | [R-0097](#r-0097) | 2026-12-11 | F4-T06.a | `EmpresaLojaGate`: lojas da conta, escolha em `/escolher`, "Sem acesso" (SHELL-30); a sessão é aberta pelo gate e o `VersionGate` vem antes da escolha | Não |
 | [R-0098](#r-0098) | 2026-12-11 | F4-T06.b | Troca de conta no aparelho: cache e chaves da conta anterior apagados antes de ler; a saída espera os envios pendentes e, sem rede, avisa e mantém a conta (SHELL-31) | Não |
+| [R-0099](#r-0099) | 2026-12-11 | F4-T04 | Carga sob demanda: o login baixa 119,7 kB com gzip (DoD-16: 250 kB); Firestore, gates e shell depois do login; seções em blocos precarregados; recarga única; orçamento por parte (SHELL-32). **F4 concluída** | Não |
 
 ## Modelo de entrada
 
@@ -3049,3 +3050,30 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Na próxima release, o primeiro login de cada aparelho só grava a conta em `crodiloja_ultima_conta`; a limpeza só acontece quando entrar outra conta.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T04** (code splitting e o orçamento da abertura), a última da F4.
+
+## R-0099
+
+**2026-12-11 · F4-T04 · Code splitting, precarga das seções, recarga única e orçamento da abertura (F4 concluída)**
+
+- **Decisões e IDs:** F4-T04 (**F4 concluída**); DoD-16, D-79; plano §4.5 (rotas com `React.lazy`); item novo SHELL-32.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0099)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. **Abertura só com o login.** O Firestore saiu de `src/plataforma/infra/firebase/cliente.ts` (que ficou com o app, o Auth e o App Check) para `clienteFirestore.ts` (`criarFirestore`). O Auth do app foi para `src/app/autenticacao.firebase.ts`; `composicao.firebase.ts` o importa de lá. Tudo o que vem depois do login (o preparo do aparelho, o `VersionGate`, o `EmpresaLojaGate` e o `AppShell`) saiu do `App.tsx` para `src/app/AppDaConta.tsx`, que o `App.tsx` carrega por `React.lazy`, com `Suspense` (a tela de carregamento de sempre) e um `ErrorBoundary`. O `App.tsx` importa o `ToastContainer` direto (saiu de `telasAntigas.ts`).
+  2. **Seções sob demanda.** `src/app/layout/telasAntigas.ts`: PDV, Vendas, Produtos e Preços por `React.lazy`, cada uma num bloco; `precarregarTelas()` as baixa assim que o `AppShell` monta (depois do login), para abrirem sem rede. O `AppShell` envolve cada seção num `Suspense` com a tela de carregamento. O `ConfirmModal` e o `EventosModal` continuam no bloco do shell.
+  3. **Recarga única** (`src/app/recarga.ts`, `comRecarga`): uma carga sob demanda que falha com rede recarrega a página uma vez por versão do app (`sessionStorage`, chave `crodiloja_recarga_por_carga` com a versão gravada); na mesma versão, ou sem rede (recarregar deixaria o app sem tela), o erro vai para o `ErrorBoundary`. Vale para o `AppDaConta` e para as 4 seções, inclusive na precarga.
+  4. **Blocos fixos** (`vite.config.js`): no Vite 8 (Rolldown) o `manualChunks` da ficha virou `build.rolldownOptions.output.codeSplitting.groups`: `firebase` (o núcleo `@firebase/{app,auth,component,logger,util}` e o `idb`, com prioridade maior, para o Firestore não levar o núcleo junto), `firestore` (o resto do Firebase) e `react` (React, React DOM e React Router). O build grava o manifesto (`build.manifest`), que o Hosting não publica (`ignore: **/.*`). Tentativa descartada: um grupo `comum` para os blocos pequenos compartilhados (ícones e domínio) entrava na abertura (+11,8 kB) e economizava só 2,4 kB no total.
+  5. **Orçamento** (`.size-limit.mjs`, no lugar de `.size-limit.json`): lê o manifesto e mede, com gzip, a abertura (a entrada e o que ela importa), o que vem depois do login (sem o que a abertura já trouxe), cada seção (sem os dois anteriores) e o total. Uma parte nova sob demanda sem limite faz o `check:bundle` falhar. Sem o build, ele avisa para rodar `npm run build`.
+- **Medidas (gzip):** antes, um bloco só de 349,57 kB, todo na abertura. Agora: abertura **119,71 kB** (limite 121; meta da DoD-16: 250); depois do login 192,40 kB (limite 193,5: Firestore 161,4, `AppDaConta` 31,3); PDV 13,65 (limite 15), Vendas 14,75 (16), Produtos 19,18 (20,5), Preços 13,87 (15); total 363,12 kB (limite 364,5). O total cresceu 13,55 kB porque cada bloco é comprimido à parte e há blocos pequenos compartilhados (ícones, domínio, a fachada antiga); é a soma do que se baixa uma vez e fica no cache do navegador (`/assets/` com um ano `immutable`, R-0038). Pela D-79, a partir daqui os limites só sobem com registro.
+- **Mudança visível:** nenhuma no uso. O login abre mais rápido; depois do login, a tela de carregamento de sempre aparece enquanto o resto chega (e, numa seção, se ela ainda não tiver chegado). Item novo SHELL-32 no diagnóstico e na matriz (210 itens).
+- **Execuções:**
+  - `typecheck` ok; `lint:base` 84 (a 1ª versão do teste da recarga tinha um `toThrow()` sem mensagem; corrigido); `format:check` ok; `check:dependencias` 0 violações (304 módulos).
+  - Unidade: `src/app/recarga.test.ts` (4: carga que dá certo; 1ª falha recarrega e não termina; 2ª falha na mesma versão vai para o `ErrorBoundary` e numa versão nova recarrega; sem rede não recarrega). `src/app/colecoesDaSessao.test.ts` simula os dois clientes. Total: 693 testes de unidade.
+  - E2E novos em `tests/e2e/shell.spec.ts`: `[F4-T04] o login não baixa o Firestore nem as seções; depois dele, as seções abrem sem rede @SHELL-32` (na tela de login nenhum bloco do Firestore, do `AppDaConta` ou das seções foi baixado; depois do login os 4 das seções chegam; sem rede, Vendas, Produtos e Preços abrem sem erro) e `[F4-T04] uma seção que falha ao carregar (deploy novo) recarrega a página uma vez @SHELL-32` (o 1º pedido do bloco de Vendas é abortado: a página recarrega uma vez, Vendas abre e a versão fica na aba). Os dois passaram na 1ª execução.
+  - `npm run test:integracao`: 22 passando. `npm run test:e2e` completo: 50 passando. `npm run test:rules`: 8 passando (regras sem mudança; rodado para o resumo da fase no AGENTS.md §8).
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/app/{AppDaConta.tsx,autenticacao.firebase.ts,recarga.ts,recarga.test.ts}`, `src/plataforma/infra/firebase/clienteFirestore.ts` e `.size-limit.mjs`; removido `.size-limit.json` (`git rm`); alterados `src/app/{App.tsx,composicao.firebase.ts,colecoesDaSessao.test.ts}`, `src/app/layout/{AppShell.tsx,telasAntigas.ts}`, `src/plataforma/infra/firebase/cliente.ts`, `vite.config.js` e `tests/e2e/shell.spec.ts`; documentação: `02-plano.md` (status da T04 e da F4), `01-diagnostico.md` (SHELL-32), `04-matriz-verificacao.md` (210 itens), `MAPA.md`, `AGENTS.md` §8 (F4 concluída) e este registro.
+- **Como verificar:** `npm run build && npm run check:bundle` (as 7 partes) e `npm run test:e2e -- -g SHELL-32`.
+- **Impacto em dados de produção:** nenhum. Na próxima release, o `index.html` (sem cache) aponta para os blocos novos; uma aba aberta com a versão anterior que tente carregar uma seção depois do deploy recarrega uma vez.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4 concluída.** A F5 (telas) começa quando o usuário liberar; a release (R2 + R3) só sai quando necessária ou pedida (D-80).

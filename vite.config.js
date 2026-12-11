@@ -27,6 +27,28 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [react()],
+    // F4-T04 (DoD-16, D-79): blocos estáveis para o React e o Firebase (mudam pouco e ficam no cache do navegador
+    // entre releases), o Firestore separado do Auth (o login não o baixa) e o manifesto, que o `check:bundle` lê
+    // para medir a abertura e cada seção (`.size-limit.mjs`). O Hosting não publica o manifesto (`**/.*`).
+    build: {
+      manifest: true,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              // O núcleo do Firebase e o Auth (a abertura); o Firestore usa o mesmo núcleo, que fica aqui.
+              {
+                name: 'firebase',
+                test: /node_modules[\\/](@firebase[\\/](app|auth|component|logger|util)|firebase[\\/](app|auth)|idb)[\\/]/,
+                priority: 30,
+              },
+              { name: 'firestore', test: /node_modules[\\/](@firebase|firebase)[\\/]/, priority: 20 },
+              { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/, priority: 10 },
+            ],
+          },
+        },
+      },
+    },
     // F0-T09: os atalhos @app, @plataforma e @modulos vêm só do tsconfig.json (plano §4.4).
     resolve: { tsconfigPaths: true },
   }

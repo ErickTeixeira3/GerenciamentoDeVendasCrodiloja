@@ -1,0 +1,63 @@
+// Orçamento do JavaScript com gzip (F4-T04; D-79, DoD-16), lido pelo `check:bundle` (size-limit) depois do build.
+// Os blocos de cada parte saem do manifesto do Vite (`dist/.vite/manifest.json`): um bloco conta na primeira parte que
+// o carrega. A abertura (o login) tem a meta de 250 kB da DoD-16; os limites ficam no medido, com folga de até 1,5 kB,
+// e só sobem com registro. Uma seção nova carregada sob demanda precisa de um limite aqui.
+import { existsSync, readFileSync } from 'node:fs';
+
+const MANIFESTO = 'dist/.vite/manifest.json';
+const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
+
+/** Limites em kB com gzip (medidos no R-0099); as seções pelo arquivo da tela carregada sob demanda. */
+const LIMITES = {
+  abertura: 121,
+  depoisDoLogin: 193.5,
+  secoes: {
+    'src/components/PDV/PDVView.jsx': 15,
+    'src/components/Vendas/VendasList.jsx': 16,
+    'src/components/Produtos/ProdutosManager.jsx': 20.5,
+    'src/components/RegrasPreco/RegrasPrecoView.jsx': 15,
+  },
+  todos: 364.5,
+};
+
+if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);
+const manifesto = JSON.parse(readFileSync(MANIFESTO, 'utf8'));
+
+/** O bloco e tudo o que ele importa sem ser sob demanda. */
+function fecho(chave, blocos = new Set()) {
+  if (blocos.has(chave)) return blocos;
+  blocos.add(chave);
+  for (const importado of manifesto[chave]?.imports ?? []) fecho(importado, blocos);
+  return blocos;
+}
+const menos = (blocos, ...jaCarregados) => [...blocos].filter((b) => !jaCarregados.some((ja) => ja.has(b)));
+const arquivos = (blocos) => blocos.map((b) => `dist/${manifesto[b].file}`);
+
+const entrada = Object.keys(manifesto).find((chave) => manifesto[chave].isEntry);
+const abertura = fecho(entrada);
+const conta = fecho(DEPOIS_DO_LOGIN);
+const secoes = Object.keys(manifesto).filter((chave) => manifesto[chave].isDynamicEntry && chave !== DEPOIS_DO_LOGIN);
+for (const secao of secoes) {
+  if (!(secao in LIMITES.secoes))
+    throw new Error(`Parte carregada sob demanda sem limite em .size-limit.mjs: ${secao}`);
+}
+
+const kB = (n) => `${n} kB`;
+export default [
+  {
+    name: 'Abertura (login): entrada, React, Firebase e Auth (DoD-16: até 250 kB)',
+    path: arquivos([...abertura]),
+    limit: kB(LIMITES.abertura),
+  },
+  {
+    name: 'Depois do login: Firestore, gates, shell e a fachada antiga',
+    path: arquivos(menos(conta, abertura)),
+    limit: kB(LIMITES.depoisDoLogin),
+  },
+  ...secoes.map((secao) => ({
+    name: `Seção: ${secao.split('/').pop()}`,
+    path: arquivos(menos(fecho(secao), abertura, conta)),
+    limit: kB(LIMITES.secoes[secao]),
+  })),
+  { name: 'Todos os blocos', path: 'dist/assets/*.js', limit: kB(LIMITES.todos) },
+].map((parte) => ({ ...parte, gzip: true }));

@@ -2,8 +2,9 @@
 // dos módulos (`modulos.ui.ts`, F4-T08.b): uma seção com `Tela` a monta; as de hoje são telas antigas, montadas aqui
 // com as props que esperam (`telaAntiga`), até a F5 reescrevê-las.
 // A seção e a aba interna vêm da URL (F4-T02.a e T02.c); cada seção monta na 1ª visita e depois só se esconde
-// (`<Activity>`, F4-T02.b, M7), sem perder filtros e formulários.
-import { Activity, useEffect, useState, type ReactNode } from 'react';
+// (`<Activity>`, F4-T02.b, M7), sem perder filtros e formulários. Desde a F4-T04, as telas das seções vêm sob demanda
+// (`telasAntigas.ts`), com o carregamento enquanto chegam.
+import { Activity, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import type { ComposicaoDaSessao, EmpresaELoja } from '../composicao';
@@ -24,7 +25,16 @@ import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { t } from '@plataforma/i18n/t';
 import { useValores } from '@plataforma/ui/dados/useValores';
 
-import { ConfirmModal, EventosModal, PDVView, ProdutosManager, RegrasPrecoView, VendasList } from './telasAntigas';
+import {
+  ConfirmModal,
+  EventosModal,
+  PDVView,
+  precarregarTelas,
+  ProdutosManager,
+  RegrasPrecoView,
+  VendasList,
+} from './telasAntigas';
+import { TelaDeCarregamento } from './TelaDeCarregamento';
 
 // Antes da sessão abrir, as listas vazias de antes (F4-T01.c).
 const SEM_DADOS = Object.freeze({
@@ -76,6 +86,9 @@ export function AppShell({ sessao, onde, user }: Props) {
   const { origemAtual: currentEventId, depositoSelecionado } = useValores(sessao.selecoes, SEM_SELECOES);
   const setCurrentEventId = (id: string) => sessao.selecoes.origemAtual.escolher(id);
   const setDepositoSelecionado = (id: string) => sessao.selecoes.depositoSelecionado.escolher(id);
+
+  // Depois do login, as telas das seções são baixadas antes de abertas, para abrirem sem rede (F4-T04).
+  useEffect(() => precarregarTelas(), []);
 
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
@@ -208,7 +221,9 @@ export function AppShell({ sessao, onde, user }: Props) {
           (s) =>
             visitadas.includes(s.aba) && (
               <Activity key={s.id} mode={modo(s.aba)}>
-                <ErrorBoundary secao={t(s.rotulo)}>{s.Tela ? <s.Tela /> : telaAntiga(s.id)}</ErrorBoundary>
+                <ErrorBoundary secao={t(s.rotulo)}>
+                  <Suspense fallback={<TelaDeCarregamento />}>{s.Tela ? <s.Tela /> : telaAntiga(s.id)}</Suspense>
+                </ErrorBoundary>
               </Activity>
             ),
         )}

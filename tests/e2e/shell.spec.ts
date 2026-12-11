@@ -208,3 +208,48 @@ test('[F4-T02] abas internas de Produtos e Preços na URL: recarregar mantém, t
   await page.goBack();
   await expect(page).toHaveURL(`${LOJA}/precos`);
 });
+
+// F4-T04 (DoD-16): o login baixa só a entrada, o React e o Auth; o resto vem sob demanda. Depois do login, as telas
+// das seções são baixadas antes de abertas, para abrirem sem rede.
+const TELAS_SOB_DEMANDA = /\/assets\/(PDVView|VendasList|ProdutosManager|RegrasPrecoView)-[\w-]+\.js$/;
+
+test('[F4-T04] o login não baixa o Firestore nem as seções; depois dele, as seções abrem sem rede @SHELL-32', async ({
+  page,
+  context,
+}) => {
+  const baixados = new Set<string>();
+  page.on('requestfinished', (pedido) => baixados.add(new URL(pedido.url()).pathname));
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: /Entrar no Sistema/ })).toBeVisible();
+  expect([...baixados].filter((p) => /\/assets\/(firestore|AppDaConta)-/.test(p) || TELAS_SOB_DEMANDA.test(p))).toEqual(
+    [],
+  );
+
+  await entrar(page);
+  await expect.poll(() => [...baixados].filter((p) => TELAS_SOB_DEMANDA.test(p)).length).toBe(4);
+  await context.setOffline(true);
+  await irPara(page, 'Vendas');
+  await expect(page.getByText('Histórico de Vendas')).toBeVisible();
+  await irPara(page, 'Produtos');
+  await expect(page.getByText('Catálogo & Categorias')).toBeVisible();
+  await irPara(page, 'Regras de Preço');
+  await expect(page.getByRole('heading', { name: 'Regras de Preço' })).toBeVisible();
+  await expect(page.getByText(/Algo deu errado/)).toHaveCount(0);
+  await context.setOffline(false);
+});
+
+test('[F4-T04] uma seção que falha ao carregar (deploy novo) recarrega a página uma vez @SHELL-32', async ({
+  page,
+}) => {
+  let falhas = 0;
+  await page.route(/\/assets\/VendasList-[\w-]+\.js$/, (rota) => (falhas++ === 0 ? rota.abort() : rota.continue()));
+  let cargas = 0;
+  page.on('load', () => (cargas += 1));
+  await entrar(page);
+  await expect.poll(() => cargas).toBe(2);
+  await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible();
+  await irPara(page, 'Vendas');
+  await expect(page.getByText('Histórico de Vendas')).toBeVisible();
+  expect(falhas).toBe(2);
+  expect(await page.evaluate(() => sessionStorage.getItem('crodiloja_recarga_por_carga'))).toMatch(/^\d+\.\d+\.\d+/);
+});
