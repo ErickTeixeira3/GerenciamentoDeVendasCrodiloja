@@ -1,0 +1,31 @@
+.campo {
+  display: flex;
+  flex-direction: column;
+}
+
+.rotulo {
+  display: block;
+  margin-bottom: var(--espaco-3);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.obrigatorio {
+  color: var(--danger);
+}
+
+.ajuda,
+.erro {
+  margin-top: var(--espaco-2);
+  font-size: 11px;
+}
+
+.ajuda {
+  color: var(--text-muted);
+}
+
+.erro {
+  color: var(--danger);
+  font-weight: 600;
+}

@@ -1,0 +1,11 @@
+.ajuste {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+
+.campo {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}

@@ -1,0 +1,33 @@
+.vazio {
+  padding: 50px var(--espaco-10);
+  text-align: center;
+}
+
+.cartao {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.icone {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--espaco-5);
+  color: var(--text-muted);
+}
+
+.titulo {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.descricao {
+  margin-top: var(--espaco-2);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.acao {
+  margin-top: var(--espaco-6);
+}

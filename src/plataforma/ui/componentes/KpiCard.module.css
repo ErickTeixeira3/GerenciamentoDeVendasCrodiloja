@@ -1,0 +1,77 @@
+.cartao {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-7);
+  padding: var(--espaco-8);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.cartao:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.icone {
+  --rgb-do-tom: var(--rgb-ceu);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--espaco-6);
+  background: rgb(var(--rgb-do-tom) / 0.12);
+  color: rgb(var(--rgb-do-tom));
+}
+
+.primaria {
+  color: var(--primary);
+}
+
+.ceu {
+  --rgb-do-tom: var(--rgb-ceu);
+}
+
+.fucsia {
+  --rgb-do-tom: var(--rgb-fucsia);
+
+  color: var(--primary);
+}
+
+.verde {
+  --rgb-do-tom: var(--rgb-verde);
+}
+
+.roxo {
+  --rgb-do-tom: var(--rgb-roxo);
+}
+
+.azul {
+  --rgb-do-tom: var(--rgb-azul);
+}
+
+.amarelo {
+  --rgb-do-tom: var(--rgb-amarelo);
+}
+
+.rotulo {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.valor {
+  margin-top: var(--espaco-1);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text-primary);
+}

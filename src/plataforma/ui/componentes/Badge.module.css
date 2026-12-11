@@ -1,0 +1,50 @@
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: 3px var(--espaco-4);
+  font-weight: 600;
+  border-radius: var(--radius-full);
+}
+
+.pequeno {
+  padding: 1px var(--espaco-3);
+  font-size: 10px;
+}
+
+.medio {
+  font-size: 11px;
+}
+
+.grande {
+  font-size: 12px;
+}
+
+.destaque {
+  font-weight: 700;
+}
+
+.neutra {
+  background: var(--bg-surface-hover);
+  color: var(--text-secondary);
+}
+
+.primaria {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.sucesso {
+  background: rgb(var(--rgb-verde) / 0.12);
+  color: var(--cor-sucesso);
+}
+
+.alerta {
+  background: var(--warning-light);
+  color: var(--warning);
+}
+
+.perigo {
+  background: var(--danger-light);
+  color: var(--danger);
+}

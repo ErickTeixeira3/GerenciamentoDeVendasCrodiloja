@@ -1,0 +1,94 @@
+/* `<fieldset>` sem a borda, a margem e o recuo do navegador */
+.barra {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.aba {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.contagem {
+  padding: 1px var(--espaco-3);
+  border-radius: var(--raio-pilula);
+}
+
+/* Pílula: Produtos (médio) e Preços (grande) */
+.pilula {
+  gap: var(--espaco-2);
+  padding: var(--espaco-2);
+  flex-wrap: wrap;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-elevated);
+}
+
+.pilula .aba {
+  padding: var(--espaco-3) var(--espaco-7);
+  border-radius: var(--radius-sm);
+}
+
+.pilula .aba[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+}
+
+.pilula .contagem {
+  font-size: 11px;
+  background: var(--bg-surface-hover);
+  color: var(--text-muted);
+}
+
+.pilula .aba[aria-pressed='true'] .contagem {
+  background: rgb(var(--rgb-branco) / 0.25);
+  color: var(--texto-sobre-primaria);
+}
+
+.pilula.grande {
+  gap: var(--espaco-3);
+  width: fit-content;
+  border-color: var(--border-subtle);
+}
+
+.pilula.grande .aba {
+  gap: var(--espaco-4);
+  padding: var(--espaco-4) var(--espaco-8);
+  font-weight: 700;
+}
+
+/* Sublinhado: as abas de dentro de um modal */
+.sublinhado {
+  gap: var(--espaco-2);
+  padding: 0 var(--espaco-8);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.sublinhado .aba {
+  padding: var(--espaco-6) var(--espaco-8);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+
+.sublinhado .aba[aria-pressed='true'] {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+}
+
+.sublinhado .contagem {
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--primary-light);
+  color: var(--primary);
+}

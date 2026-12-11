@@ -65,4 +65,5 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'login.preencha': 'Por favor, preencha o e-mail e a senha.',
   'login.entrando': 'Entrando...',
   'login.entrar': 'Entrar no Sistema',
+  'comum.busca.limpar': 'Limpar busca',
 };

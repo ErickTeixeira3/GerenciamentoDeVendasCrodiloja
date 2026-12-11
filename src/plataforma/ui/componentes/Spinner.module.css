@@ -1,0 +1,20 @@
+.icone {
+  flex-shrink: 0;
+  animation: girar 0.8s linear infinite;
+}
+
+.comRotulo {
+  display: inline-flex;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icone {
+    animation: none;
+  }
+}

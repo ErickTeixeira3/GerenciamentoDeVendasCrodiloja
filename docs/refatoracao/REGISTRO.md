@@ -127,6 +127,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0101](#r-0101) | 2026-12-11 | F5-T01.a | Capturas "antes" (134, fora do repositório) e `npm run test:visual`, que compara cada tela com elas | Não |
 | [R-0102](#r-0102) | 2026-12-11 | F5-T01.b | Tokens (paleta em canais RGB, cores semânticas e escalas), `base.css`, pontos de quebra, cores por loja e `check:estilos` (1.326 na linha de base); capturas "antes" regravadas com a versão fixa. **F5-T01 concluída** | Não |
 | [R-0103](#r-0103) | 2026-12-11 | F5-T02.a | Modal acessível (portal, `<dialog>`, foco preso, ESC empilhado e foco devolvido), `ConfirmDialog` e `Toasts` no lugar de `ConfirmModal.jsx` e `ToastContainer.jsx`; `axe-core` nos testes de componente | Não |
+| [R-0104](#r-0104) | 2026-12-11 | F5-T02.b | Campos e controles base (`Button`, `Field`, `SearchInput`, `CurrencyInput`, `PercentInput`, `ToggleSwitch`, `SegmentedControl`, `Tabs`, `AdjustmentField`, `Badge`, `KpiCard`, `EmptyState` e `Spinner`), com CSS Modules e axe; nenhuma tela os usa ainda | Não |
 
 ## Modelo de entrada
 
@@ -3175,3 +3176,34 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** F5-T02.b (campos e controles).
+
+## R-0104
+
+**2026-12-11 · F5-T02.b · Campos e controles base**
+
+- **Decisões e IDs:** F5-T02 (2ª parte); D-66 (sem redesenho), D-81 (`axe-core`, dinheiro como hoje), D-82 (formato de hoje nas telas); DoD-13, DoD-20.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0104)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:** em `src/plataforma/ui/componentes/`, cada um com o seu `.module.css` (só tokens), reproduzindo os estilos na linha que as telas de hoje repetem:
+  1. `Button`: variantes `primaria`, `secundaria` ("Pausar"), `contorno` ("Limpar filtros"), `perigo` e `fantasma` (só o ícone); tamanhos `pequeno`, `medio` e `grande`; `pilula`, `larguraTotal`, `icone` e `carregando` (travado, `aria-busy` e o `Spinner` no lugar do ícone). O `type` padrão é `button`.
+  2. `Spinner`: o `Loader2` girando, parado com "reduzir movimento"; com `rotulo`, é um `<output>` anunciado; sem ele, decorativo.
+  3. `Field`: rótulo (12 px, como os do formulário de produto), o controle por função (recebe `id`, `aria-describedby`, `aria-invalid` e `aria-required`), ajuda e erro ligados pelos ids.
+  4. `SearchInput`: lupa, X "Limpar busca" (só com texto; chave nova `comum.busca.limpar` no catálogo), nome pelo `placeholder` ou por `rotulo`; tamanhos `medio` (40 px) e `pequeno` (38 px), fundo `elevado` ou `superficie`, e `pilula` (o PDV).
+  5. `CurrencyInput`: a máscara de hoje (`mascararCentavosV1`), com o texto mascarado como valor e o placeholder "R$ 0,00". `PercentInput`: número de 0 a 100 (`maximo`; `null`, sem limite), o texto como valor.
+  6. `ToggleSwitch`: a chave de "Ativar/Inativar produto" (38 × 22 px), como botão com `role="switch"`, `aria-checked` e o rótulo também como dica (o E2E a acha por `getByTitle`).
+  7. `SegmentedControl`: o "% | R$" nas variantes `bloco` (regra de preço) e `separada` (promoção e formas de pagamento), com `corAtiva` por propriedade customizada (`--cor-ativa`: a cor da forma de pagamento). `Tabs`: as abas de Produtos (`pilula` média) e de Preços (`pilula` grande, com a contagem numa etiqueta) e as de dentro de um modal (`sublinhado`, `ocultarZero`). As opções e as abas são botões com `aria-pressed` num `<fieldset>` com nome: os testes de caracterização as acham como botão (`getByRole('button', { name: 'Categorias (3)' })`), e o lint barra `role="group"` num `div`.
+  8. `AdjustmentField`: o `SegmentedControl` com o `PercentInput` ou o `CurrencyInput` (ou o número puro, com `valorSemMascara`, como as formas de pagamento de hoje), no formato de hoje (`tipo` `pct` ou `val` e o texto).
+  9. `Badge` (`neutra`, `primaria`, `sucesso`, `alerta` e `perigo`; 10, 11 e 12 px; `destaque`), `KpiCard` (o `.card-kpi`, com os tons das telas: `primaria`, `ceu`, `fucsia`, `verde`, `roxo`, `azul` e `amarelo`, pelos canais RGB dos tokens) e `EmptyState` (ícone, título `h3`, explicação e ação, em cartão ou solto).
+  10. `classes.ts`: junta as classes de um componente.
+- **Mudança visível:** nenhuma. Nenhuma tela usa os componentes ainda: cada tela os adota na sua tarefa (T02.d a T06), com a comparação das capturas "antes"; um ajuste de medida aparece ali. Uma diferença já sabida: o `Spinner` gira, e o `Loader2` das telas antigas com `className="animate-spin"` fica parado (a classe não existe no CSS do app); a troca aparece no envio da foto do produto (F5-T05.b), que a registra.
+- **Testes:** `Button.test.tsx` (4: `Button` e `Spinner`), `Campos.test.tsx` (8: `Field`, `SearchInput`, `CurrencyInput`, `PercentInput` e `AdjustmentField`), `Controles.test.tsx` (5: `ToggleSwitch`, `SegmentedControl` e `Tabs`) e `Exibicao.test.tsx` (4: `Badge`, `KpiCard` e `EmptyState`): 21 testes, todos com o axe sem violação séria ou crítica. A pasta `componentes/`: 7 arquivos, 29 testes.
+- **Execuções:**
+  - A 1ª versão usava `role="group"` num `div` e `role="status"` num `span`, e o lint barrou (`prefer-tag-over-role`): viraram `<fieldset>` (com borda, margem e recuo zerados) e `<output>`. O `check:estilos` barrou `style={cor}` (só aceita o objeto literal com propriedades customizadas): virou `style={{ '--cor-ativa': corAtiva }}`.
+  - `lint:base` ok (77); `check:estilos` ok (1.296); `check:tamanho` ok; `check:dependencias` ok (352 módulos); `typecheck` ok; `format:check` ok.
+  - `test:e2e` e `test:visual` não rodaram: nenhuma tela mudou (os arquivos novos não são importados pelo app; só o catálogo ganhou uma chave).
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/ui/componentes/{Button,Spinner,Field,SearchInput,CurrencyInput,PercentInput,ToggleSwitch,SegmentedControl,Tabs,AdjustmentField,Badge,KpiCard,EmptyState}.tsx`, os `.module.css` de cada um (menos `CurrencyInput` e `PercentInput`, que herdam o estilo dos campos de `base.css` e a classe de quem usa), `classes.ts` e os 4 testes; alterados `src/plataforma/i18n/catalogo.pt-BR.ts` (`comum.busca.limpar`); documentação: `02-plano.md`, `MAPA.md` (linha nova em "Componentes comuns") e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/ui/componentes`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** F5-T02.c (`MultiSelect`, `Lightbox`, `BottomSheet` e os hooks `useMediaQuery`, `useAsyncAction` e `usePersistentState`).
