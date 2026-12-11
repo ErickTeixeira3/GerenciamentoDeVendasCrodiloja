@@ -1,0 +1,95 @@
+/* Chips de categoria do PDV (F5-T03.a): o visual de antes, com tokens. */
+.filtro {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filtro.expandido {
+  align-items: flex-start;
+}
+
+.chips {
+  flex: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: visible;
+  max-height: none;
+  padding: 0 0 4px;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.expandido .chips {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  overflow-y: auto;
+  max-height: 180px;
+  scrollbar-width: thin;
+}
+
+.chip {
+  padding: 7px 14px;
+  border-radius: var(--radius-full);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.chipDaCategoria {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip.escolhido {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  border: 1px solid var(--primary);
+}
+
+.contagem {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.expandir {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: var(--radius-full);
+  font-weight: 600;
+  font-size: 12px;
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  height: 35px;
+  transition: all 0.15s ease;
+}
+
+.expandir.expandirAtivo {
+  background: rgb(var(--rgb-ceu) / 0.15);
+  color: var(--primary);
+  border: 1px solid var(--primary);
+}
+
+.chip:focus-visible,
+.expandir:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

@@ -131,6 +131,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0105](#r-0105) | 2026-12-11 | F5-T02.c | `MultiSelect` (sai `Common/MultiSelectDropdown.jsx`), `Lightbox` única (PDV e Produtos), `BottomSheet` e os hooks `useMediaQuery`, `useAsyncAction` e `usePersistentState`; SHELL-32 passa a simular o deploy em todos os pedidos do bloco | Não |
 | [R-0106](#r-0106) | 2026-12-11 | F5-T02.d | Shell, gates e login com CSS Modules, sem estilo na linha nem cor literal; o `AppShell` usa o `useCelularDeitado`; F5-T02 concluída | Não |
 | [R-0107](#r-0107) | 2026-12-11 | F5-T07 | `OrigensModal` e `OrigemLinha` no módulo origens, montados só abertos, com o rascunho na sessão e as gravações pela porta `AcoesDasOrigens`; sai o `EventosModal.jsx` | Não |
+| [R-0108](#r-0108) | 2026-12-11 | F5-T03.a | Catálogo do PDV no módulo vendas: busca, chips de categoria, grade, card e foto, e o cabeçalho que se esconde ao rolar; o `PDVView` usa o `PainelDoCatalogo` | Não |
 
 ## Modelo de entrada
 
@@ -3293,3 +3294,31 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** F5-T03.a (PDV), a próxima na ordem da F5.
+
+## R-0108
+
+**2026-12-11 · F5-T03.a · Catálogo do PDV**
+
+- **Decisões e IDs:** F5-T03 (1ª parte); D-18, D-66, D-72, D-81, D-82; DoD-13, DoD-20; PDVCAT-01 a PDVCAT-16, SHELL-20.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0108)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `src/modulos/vendas/ui/pdv/useAutoOcultarCabecalho.ts`: o esconder e mostrar do cabeçalho ao rolar o catálogo, só no celular deitado (`useCelularDeitado`), com as decisões em funções puras (`decidirPelaRolagem`, `decidirPeloDedo`, `decidirPelaRoda`) e os mesmos limites de antes (5, 15 e 20 px). O efeito do `PDVView` que mostrava o cabeçalho fora do celular deitado (ouvintes de `resize` e `orientationchange`) saiu: o `AppShell` faz o mesmo desde o R-0106.
+  2. `catalogoDoPdv.ts`: `produtosDoPdvV1` lê a lista da sessão (formato das telas antigas, D-82) guardando o documento original para o carrinho; `categoriasDoPdv` (ativos, categorias pelas vendas dos últimos 6 meses e as contagens dos chips) e `gruposDoPdv` usam o domínio do catálogo (`catalogoV1`), com o "agora" injetável; `produtoDoCard` resolve o preço pela regra; `fotoDoProdutoV1`, a foto pela ordem de hoje.
+  3. Componentes com módulos de CSS: `CardDoProduto` (o "−" e o "+"; a escala ao pressionar e o realce da foto viraram `:active` e `:hover`, no lugar dos estilos mudados por eventos), `FiltroDeCategorias` (chips com `aria-pressed`, num `fieldset` com o nome "Categorias"; "Ver todas" com `aria-expanded`), `GradeDoCatalogo` (grupos como regiões com o nome da categoria, o convite ao cadastro e o aviso sem resultado; as folgas de baixo da lista saíram do `<style>` injetado, com os mesmos pontos de quebra) e `PainelDoCatalogo` (a busca é o `SearchInput` com os ajustes do PDV: fonte de 15 px e o X a 12 px; a barra que recolhe junto com a barra do app; a foto ampliada pela `Lightbox`). O dinheiro continua "R$ 1234,56" (`formatarReaisV1`, D-81).
+  4. `PDVView.jsx`: o painel esquerdo, o estado da busca, das categorias e da foto, o cabeçalho que se esconde e os cálculos do catálogo saíram; ele monta o `PainelDoCatalogo` com as quantidades do carrinho (`quantidades`) e as funções do carrinho. 1.634 → 974 linhas. O carrinho, o checkout e o resto do `<style>` ficam para a T03.b.
+  5. Textos no catálogo (`pdv.catalogo.*`), os mesmos de antes. Para o leitor de tela e o teclado (DoD-20): o "+" do card virou um botão ("Adicionar 1 unidade de \"<nome>\""), que leva ao mesmo toque no card; a foto é um botão ("Ver foto ampliada"); a busca tem nome.
+- **Mudança visível:** nenhuma no visual. Pelo teclado, agora dá para pôr um produto no carrinho (o "+"), abrir a foto e alternar as categorias; o contorno do foco só aparece pelo teclado (`:focus-visible`).
+- **Testes:** `PainelDoCatalogo.test.tsx` (6, com o axe: PDVCAT-01 a PDVCAT-16) e `useAutoOcultarCabecalho.test.tsx` (5: as decisões e o hook no celular deitado e fora dele). Capturas novas em `tests/visual/telas.spec.ts`: `pdv-categorias-abertas` (os três layouts) e `pdv-cabecalho-oculto` (celular deitado), gravadas como "antes" no código antigo (com as mudanças de `src/` guardadas no `git stash`) e comparadas depois com o código novo. A 1ª versão da captura do cabeçalho oculto dependia de quando a barra terminava de recolher durante a rolagem (no escuro, a lista parou 30 px antes); o teste agora rola a lista até o fim e espera ela parar, e as duas capturas foram gravadas de novo no código antigo. Matriz: PDVCAT-01 a PDVCAT-16 e SHELL-20 com a cobertura nova; o PDVCAT-14 anota o "+" como botão.
+- **Execuções:**
+  - `npm run test:visual -- -g PDV`: 10 passando (`pdv-vazio`, `pdv-categorias-abertas`, `pdv-cabecalho-oculto`, `pdv-carrinho`, `pdv-folha` e `pdv-venda-registrada`, temas claro e escuro), sem diferença com as "antes"; o `pdv-cabecalho-oculto` passou 2 vezes seguidas depois da correção.
+  - `npm run test:e2e`: 52 passando.
+  - `npx vitest run src/modulos/vendas/ui/pdv`: 11 passando.
+  - Linhas de base atualizadas: `lint:base` 58 → 51 (as do clique sem teclado no card e na foto e as de refs, pureza e imutabilidade do cabeçalho), `check:estilos` 1.139 → 1.086, `check:tamanho` 11.028 → 10.368. `check:dependencias` ok (387 módulos); `typecheck` e `format:check` ok.
+  - **Bundle:** o 1º pre-commit falhou no `check:bundle`: a parte depois do login deu 196,98 kB (limite 193,5), porque o `PainelDoCatalogo` saía pelo `publico/ui/index.ts` de vendas, que a raiz de composição importa logo depois do login, e as folhas de estilo o prendiam lá. A tela ganhou uma entrada própria, `src/modulos/vendas/publico/ui/pdv.ts`, que só o PDV importa, e volta ao bloco do PDV, carregado sob demanda. Medido depois: abertura 120,11 kB de 121 (+0,32 dos textos novos do catálogo), depois do login 193,45 de 193,5, PDV 14,98 de 15, total 365,37 de 366. Nenhum limite mudou.
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/vendas/ui/pdv/{useAutoOcultarCabecalho.ts,useAutoOcultarCabecalho.test.tsx,catalogoDoPdv.ts,CardDoProduto.tsx,CardDoProduto.module.css,FiltroDeCategorias.tsx,FiltroDeCategorias.module.css,GradeDoCatalogo.tsx,GradeDoCatalogo.module.css,PainelDoCatalogo.tsx,PainelDoCatalogo.module.css,PainelDoCatalogo.test.tsx}`; novo `src/modulos/vendas/publico/ui/pdv.ts`; alterados `src/components/PDV/PDVView.jsx`, `src/plataforma/i18n/catalogo.pt-BR.ts`, `tests/visual/telas.spec.ts` e `scripts/qualidade/{linha-de-base-lint,excecoes-estilos,excecoes-tamanho}.json`; documentação: `02-plano.md`, `MAPA.md` (PDV: 113-227, 228-244, 310-320, 321-414, 1150-1320, 1321-1673, 1876-1979 e 1980-2107), `04-matriz-verificacao.md` e este registro. Fora do repositório: as 8 capturas "antes" novas em `C:\Users\erick\crodiloja-dados\capturas\antes\{claro,escuro}\`.
+- **Como verificar:** `npx vitest run src/modulos/vendas/ui/pdv`, `npm run test:e2e -- pdv.spec.ts` e `npm run test:visual -- -g PDV`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit (as capturas novas ficam sem uso).
+- **De onde continuar:** F5-T03.b (carrinho e checkout do PDV), a próxima na ordem da F5.

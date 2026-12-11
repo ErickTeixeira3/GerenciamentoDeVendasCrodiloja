@@ -1,0 +1,184 @@
+/* Card do produto no PDV (F5-T03.a): o visual de antes, com tokens. O "toque" do card (escala 0,98) e o realce da
+   foto ao passar o mouse eram estilos na linha mudados por eventos; agora são :active e :hover. */
+.card {
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  cursor: pointer;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease;
+  min-height: 130px;
+}
+
+.card:active {
+  transform: scale(0.98);
+}
+
+.card.noCarrinho {
+  border: 2px solid var(--primary);
+}
+
+.quantidade {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  border-radius: var(--radius-full);
+  min-width: 24px;
+  height: 24px;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  box-shadow: 0 2px 8px rgb(var(--rgb-ceu) / 0.5);
+  z-index: 2;
+}
+
+.topo {
+  margin-bottom: 10px;
+}
+
+.nome {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-primary);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.base {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.foto {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.foto.comFoto {
+  cursor: zoom-in;
+}
+
+.foto.comFoto:hover {
+  transform: scale(1.05);
+  border-color: var(--primary);
+  box-shadow: 0 4px 10px rgb(var(--rgb-preto) / 0.12);
+}
+
+.imagem {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.semFoto {
+  opacity: 0.45;
+}
+
+.direita {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 56px;
+  flex: 1;
+}
+
+.botoes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menos,
+.mais {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.menos {
+  background: rgb(var(--rgb-vermelho) / 0.15);
+  border: 1px solid rgb(var(--rgb-vermelho) / 0.35);
+  color: var(--cor-perigo-viva);
+}
+
+.mais {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.mais:active {
+  transform: none;
+}
+
+.mais.maisAtivo {
+  background: var(--primary);
+  border: none;
+  color: var(--texto-sobre-primaria);
+  box-shadow: 0 2px 6px rgb(var(--rgb-ceu) / 0.35);
+}
+
+.mais:focus-visible,
+.menos:focus-visible,
+.foto.comFoto:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.precos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+}
+
+.precoDeTabela {
+  font-size: 10px;
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.preco {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--primary);
+}

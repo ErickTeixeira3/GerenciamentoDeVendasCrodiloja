@@ -3,7 +3,7 @@
 // e a captura daquela tela é gravada de novo no mesmo commit.
 import { entrar } from '../e2e/suporte/app';
 import { CONTA, D } from '../e2e/suporte/dados';
-import { expect, fotografar, secao, test } from './suporte';
+import { expect, fotografar, LAYOUTS, secao, test } from './suporte';
 
 test('login', async ({ page }) => {
   await page.goto('/');
@@ -19,6 +19,31 @@ test.describe('PDV', () => {
 
   test('vazio', async ({ page }) => {
     await fotografar(page, 'pdv-vazio');
+  });
+
+  // F5-T03.a: a grade de categorias aberta e o cabeçalho escondido ao rolar no celular deitado.
+  test('categorias abertas', async ({ page }) => {
+    await page.getByRole('button', { name: 'Ver todas' }).click();
+    await fotografar(page, 'pdv-categorias-abertas');
+  });
+
+  test('cabeçalho oculto no celular deitado', async ({ page }) => {
+    await page.setViewportSize(LAYOUTS['celular-deitado']);
+    const busca = page.getByPlaceholder('Buscar por nome do produto...');
+    await page.getByTitle(D.bottonG.nome, { exact: true }).hover();
+    await page.mouse.wheel(0, 400);
+    // A barra de busca (dois níveis acima do campo) termina a transição invisível.
+    await expect.poll(() => busca.evaluate((e) => getComputedStyle(e.parentElement!.parentElement!).opacity)).toBe('0');
+    // Com a barra recolhida, a lista vai até o fim: a posição não depende de quando a barra recolheu.
+    await page.mouse.wheel(0, 2000);
+    const noFim = () =>
+      page.getByTitle(D.bottonG.nome, { exact: true }).evaluate((e) => {
+        let lista: Element | null = e;
+        while (lista && getComputedStyle(lista).overflowY !== 'auto') lista = lista.parentElement;
+        return lista ? Math.ceil(lista.scrollTop + lista.clientHeight) >= lista.scrollHeight : false;
+      });
+    await expect.poll(noFim).toBe(true);
+    await fotografar(page, 'pdv-cabecalho-oculto', ['celular-deitado']);
   });
 
   test('com carrinho, folha e venda registrada', async ({ page }) => {

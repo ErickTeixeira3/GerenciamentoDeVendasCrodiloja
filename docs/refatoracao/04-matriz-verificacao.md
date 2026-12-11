@@ -75,7 +75,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-17 | "+ Criar 1ª Origem" quando não há origens. Botão "+" ("Adicionar nova origem") que… | E2E: `regras.spec.ts` › origens: criar seleciona a nova |
 | SHELL-18 | 4 abas (PDV, Vendas, Produtos, Regras de Preço), com estilo de aba ativa. | E2E: `shell.spec.ts` › abas e versão na barra; [F4-T02] a seção fica na URL… (F4-T02.a) |
 | SHELL-19 | Logout com tooltip "Sair (email)" e confirmDialog ("Sair do Sistema", "Deseja… | E2E: `shell.spec.ts` › logout pede confirmação |
-| SHELL-20 | Oculta com isHeaderHidden: maxHeight 0, opacity 0, translateY(-100%), transição de 0,28 s. | UAT-01 (passo a aprovar) |
+| SHELL-20 | Oculta com isHeaderHidden: maxHeight 0, opacity 0, translateY(-100%), transição de 0,28 s. | UAT-01 (passo a aprovar); unidade: `useAutoOcultarCabecalho.test.tsx` (rolagem, dedo e roda; F5-T03.a, R-0108); visual: `pdv-cabecalho-oculto` |
 | SHELL-21 | Sticky com z-index 40. Com altura ≤520 px em paisagem, o padding é compactado (index.css). | UAT-01 (passo a aprovar) |
 | SHELL-22 | signInWithEmailAndPassword(email.trim(), senha). | UAT-12 (passo a aprovar)<br>unidade: `src/plataforma/infra/auth/autenticacao.test.ts` |
 | SHELL-23 | Campos vazios: "Por favor, preencha o e-mail e a senha." | E2E: `shell.spec.ts` › mensagens de erro do login; unidade: `TelaDeLogin.test.tsx` (F5-T02.d, R-0106) |
@@ -100,22 +100,22 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | COMUM-10 | Busca interna só com mais de 5 opções. A busca persiste ao fechar. | unidade: `MultiSelect.test.tsx` (F5-T02.c, R-0105); UAT-02 (passo a aprovar) |
 | COMUM-11 | allLabel limpa a seleção (vazio significa todos). "Marcar todas" ignora a busca. | unidade: `MultiSelect.test.tsx` (F5-T02.c, R-0105); UAT-02 (passo a aprovar) |
 | COMUM-12 | Checkbox visual. count é opcional. | unidade: `MultiSelect.test.tsx` (F5-T02.c, R-0105); UAT-02 (passo a aprovar) |
-| PDVCAT-01 | Só exibe produtos com ativo !== false. | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
-| PDVCAT-02 | Busca por nome com lowercase, trim e includes. Não ignora acentos, não tem debounce.… | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria |
-| PDVCAT-03 | Chips de categoria com multisseleção. "Todos (N ativos)" limpa a seleção. Chip… | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria |
-| PDVCAT-04 | Chips e grupos são ordenados por quantidade vendida nos últimos 6 meses, com desempate… | UAT-03 (passo a aprovar) |
-| PDVCAT-05 | "Ver todas" / "Recolher": recolhido é 1 linha com scroll horizontal; expandido quebra… | UAT-01 (passo a aprovar) |
-| PDVCAT-06 | Grupos por categoria com cabeçalho "Nome:" e "N item/itens". Produtos em ordem A-Z. | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
-| PDVCAT-07 | Grupo "Outros" para produto sem categoria ou com categoria excluída. Só aparece sem… | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
-| PDVCAT-08 | Sem produtos: "Nenhum produto cadastrado ainda" e "Ir para Cadastro de Produtos"; sem seed (F1-T02)… | E2E: `regras.spec.ts` › [M21 corrigido] PDV vazio só leva ao cadastro de produtos |
-| PDVCAT-09 | Sem resultado no filtro: "Nenhum produto encontrado para o filtro selecionado." | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria |
-| PDVCAT-10 | Clique adiciona 1 unidade. Ao pressionar, escala para 0,98. | UAT-03 (passo a aprovar) |
-| PDVCAT-11 | Borda primária quando o produto já está no carrinho, com badge de quantidade. | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |
-| PDVCAT-12 | Nome cortado em 2 linhas, com title. Grade minmax(180px), altura mínima de 130. | UAT-01 (passo a aprovar) |
-| PDVCAT-13 | Foto vem de fotoUrl, foto, imagemUrl ou imagem. Miniatura de 56 px com lazy. | UAT-03 (passo a aprovar) |
-| PDVCAT-14 | Botão "−" aparece quando a quantidade é maior que 0 (com stopPropagation). O "+" é só… | UAT-03 (passo a aprovar) |
-| PDVCAT-15 | Mostra o preço efetivo da regra. O preço de tabela aparece riscado sempre que for… | UAT-03 (passo a aprovar) |
-| PDVCAT-16 | Fecha com clique fora, X ou ESC. Mostra o nome e a imagem com no máximo 65vh. | UAT-03 (passo a aprovar) |
+| PDVCAT-01 | Só exibe produtos com ativo !== false. | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim; unidade: `PainelDoCatalogo.test.tsx` (só ativos; F5-T03.a, R-0108) |
+| PDVCAT-02 | Busca por nome com lowercase, trim e includes. Não ignora acentos, não tem debounce.… | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria; unidade: `PainelDoCatalogo.test.tsx` (busca; F5-T03.a, R-0108) |
+| PDVCAT-03 | Chips de categoria com multisseleção. "Todos (N ativos)" limpa a seleção. Chip… | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria; unidade: `PainelDoCatalogo.test.tsx` (várias categorias e "Todos"; F5-T03.a, R-0108) |
+| PDVCAT-04 | Chips e grupos são ordenados por quantidade vendida nos últimos 6 meses, com desempate… | UAT-03 (passo a aprovar); unidade: `PainelDoCatalogo.test.tsx` (ordem e títulos pelas vendas de 6 meses; F5-T03.a, R-0108) |
+| PDVCAT-05 | "Ver todas" / "Recolher": recolhido é 1 linha com scroll horizontal; expandido quebra… | UAT-01 (passo a aprovar); unidade: `PainelDoCatalogo.test.tsx` ("Ver todas" e "Recolher"; F5-T03.a, R-0108); visual: `pdv-categorias-abertas` |
+| PDVCAT-06 | Grupos por categoria com cabeçalho "Nome:" e "N item/itens". Produtos em ordem A-Z. | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim; unidade: `PainelDoCatalogo.test.tsx` (grupos e "N item/itens"; F5-T03.a, R-0108) |
+| PDVCAT-07 | Grupo "Outros" para produto sem categoria ou com categoria excluída. Só aparece sem… | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim; unidade: `PainelDoCatalogo.test.tsx` ("Outros" só sem filtro; F5-T03.a, R-0108) |
+| PDVCAT-08 | Sem produtos: "Nenhum produto cadastrado ainda" e "Ir para Cadastro de Produtos"; sem seed (F1-T02)… | E2E: `regras.spec.ts` › [M21 corrigido] PDV vazio só leva ao cadastro de produtos; unidade: `PainelDoCatalogo.test.tsx` (o convite ao cadastro; F5-T03.a, R-0108) |
+| PDVCAT-09 | Sem resultado no filtro: "Nenhum produto encontrado para o filtro selecionado." | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria; unidade: `PainelDoCatalogo.test.tsx` (o aviso; F5-T03.a, R-0108) |
+| PDVCAT-10 | Clique adiciona 1 unidade. Ao pressionar, escala para 0,98. | UAT-03 (passo a aprovar); unidade: `PainelDoCatalogo.test.tsx` (tocar no card ou no "+"; F5-T03.a, R-0108) |
+| PDVCAT-11 | Borda primária quando o produto já está no carrinho, com badge de quantidade. | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação; unidade: `PainelDoCatalogo.test.tsx` (a quantidade no card; F5-T03.a, R-0108) |
+| PDVCAT-12 | Nome cortado em 2 linhas, com title. Grade minmax(180px), altura mínima de 130. | UAT-01 (passo a aprovar); visual: `pdv-*`; unidade: `useAutoOcultarCabecalho.test.tsx` (F5-T03.a, R-0108) |
+| PDVCAT-13 | Foto vem de fotoUrl, foto, imagemUrl ou imagem. Miniatura de 56 px com lazy. | UAT-03 (passo a aprovar); unidade: `PainelDoCatalogo.test.tsx` (a foto do `fotoUrl`; F5-T03.a, R-0108) |
+| PDVCAT-14 | Botão "−" aparece quando a quantidade é maior que 0 (com stopPropagation). O "+" é só… (desde o R-0108, o "+" é um botão com nome, para o teclado; o toque nele continua sendo o toque no card) | UAT-03 (passo a aprovar); unidade: `PainelDoCatalogo.test.tsx` (o "−" sem adicionar; F5-T03.a, R-0108) |
+| PDVCAT-15 | Mostra o preço efetivo da regra. O preço de tabela aparece riscado sempre que for… | UAT-03 (passo a aprovar); unidade: `PainelDoCatalogo.test.tsx` (preço da regra e o de tabela riscado; F5-T03.a, R-0108) |
+| PDVCAT-16 | Fecha com clique fora, X ou ESC. Mostra o nome e a imagem com no máximo 65vh. | UAT-03 (passo a aprovar); unidade: `PainelDoCatalogo.test.tsx` (foto ampliada e "Fechar"; F5-T03.a, R-0108) |
 | PDVVEN-01 | addToCart: se o item já existe, soma 1 e recalcula o preço da linha. Se não existe,… | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação; `pdv.spec.ts` › o carrinho sobrevive …; unidade: `src/modulos/vendas/ui/carrinho.test.ts` |
 | PDVVEN-02 | Não verifica estoque nem mostra estoque no PDV. [DECIDIR] | UAT-03 (passo a aprovar) |
 | PDVVEN-03 | updateQuantity ±1. Com quantidade ≤ 0, remove a linha. Não recalcula o preço. | E2E: `pdv.spec.ts` › soma, diminui, remove e limpa sem confirmação |

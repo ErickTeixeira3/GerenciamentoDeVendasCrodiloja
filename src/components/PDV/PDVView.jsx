@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
-  Search, 
   Plus, 
   Minus, 
   Trash2, 
@@ -12,34 +11,22 @@ import {
   ShoppingBag,
   ArrowRight, 
   X, 
-  Tag,
-  ChevronDown,
-  ChevronUp,
-  Check,
   Warehouse,
   Sliders,
-  Image as ImageIcon
 } from 'lucide-react';
 import { createSale, mensagemParaTela } from '../../services/firestoreService';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { reaisDeCentavos } from '@plataforma/dominio/dinheiro';
-import {
-  agruparCatalogoDoPdvV1,
-  contarVendasPorCategoriaV1,
-  ordenarCategoriasPorVendasV1,
-  produtosAtivosV1
-} from '@modulos/catalogo/publico/dominio';
 import { depositoPadraoV1 } from '@modulos/estoque/publico/dominio';
 import { FORMAS_V1, ajusteLigado, configDePagamentosDeLegado, textoDoAjusteV1 } from '@modulos/pagamentos/publico/dominio';
 import {
   itemPrecificavelDeProdutoV1,
   regraDeLegado,
-  resolverPrecoUnitario,
   resolverRegraAtiva
 } from '@modulos/precificacao/publico/dominio';
 import { promocaoDeLegado } from '@modulos/promocoes/publico/dominio';
 import { useParteDoCarrinho } from '@modulos/vendas/publico/ui';
-import { Lightbox } from '@plataforma/ui/componentes/Lightbox';
+import { PainelDoCatalogo } from '@modulos/vendas/publico/ui/pdv';
 import {
   adicionarAoCarrinho,
   alterarQuantidade,
@@ -79,11 +66,6 @@ export default function PDVView({
   setIsHeaderHidden = () => {},
   carrinho // F4-T01.d (D-24): o rascunho do carrinho, da sessão
 }) {
-  // Estados da busca e categoria
-  const [selectedCategoryIds, setSelectedCategoryIds] = useState([]);
-  const [isCategoriesExpanded, setIsCategoriesExpanded] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
-
   // Identificação do depósito vinculado à origem atual
   const currentEventDeposit = useMemo(() => {
     if (!currentEvent?.depositoId) return null;
@@ -111,124 +93,6 @@ export default function PDVView({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successSale, setSuccessSale] = useState(null);
 
-  // Modal de foto expandida
-  const [expandedPhoto, setExpandedPhoto] = useState(null); // { url, nome }
-
-  // Helper para verificar se a tela atual é EXATAMENTE um celular de lado (smartphone em modo landscape)
-  const isPhoneLandscape = () => {
-    if (typeof window === 'undefined') return false;
-    const isLandscape = window.innerWidth > window.innerHeight || 
-      (window.matchMedia && window.matchMedia('(orientation: landscape)').matches);
-    // Smartphones deitados têm altura de viewport reduzida (geralmente <= 550px) e largura mobile (geralmente <= 1050px)
-    const isPhoneHeight = window.innerHeight <= 550;
-    const isPhoneWidth = window.innerWidth <= 1050;
-    return isLandscape && isPhoneHeight && isPhoneWidth;
-  };
-
-  // Garante que o header NUNCA fique oculto fora do modo celular de lado (ao redimensionar ou girar a tela)
-  useEffect(() => {
-    const handleScreenChange = () => {
-      if (!isPhoneLandscape() && isHeaderHiddenRef.current) {
-        setIsHeaderHidden(false);
-      }
-    };
-
-    window.addEventListener('resize', handleScreenChange);
-    window.addEventListener('orientationchange', handleScreenChange);
-    handleScreenChange();
-
-    return () => {
-      window.removeEventListener('resize', handleScreenChange);
-      window.removeEventListener('orientationchange', handleScreenChange);
-    };
-  }, [setIsHeaderHidden]);
-
-  // Manipulação de scroll e touch para esconder/mostrar headers suavemente SOMENTE em celular deitado
-  const productsScrollRef = useRef(null);
-  const lastProductsScrollTopRef = useRef(0);
-  const touchStartYRef = useRef(0);
-  const isHeaderHiddenRef = useRef(isHeaderHidden);
-  isHeaderHiddenRef.current = isHeaderHidden;
-
-  const handleProductsScroll = (e) => {
-    // SOMENTE ativa o comportamento se for celular deitado
-    if (!isPhoneLandscape()) {
-      if (isHeaderHiddenRef.current) {
-        setIsHeaderHidden(false);
-      }
-      return;
-    }
-
-    const currentScrollTop = e.currentTarget.scrollTop;
-    const diff = currentScrollTop - lastProductsScrollTopRef.current;
-
-    if (diff > 5) {
-      // Scrollando para baixo: oculta headers imediatamente
-      if (!isHeaderHiddenRef.current) {
-        setIsHeaderHidden(true);
-      }
-    } else if (diff < -5) {
-      // Scrollando para cima: só volta a exibir headers se estiver no topo da página
-      if (currentScrollTop <= 5 && isHeaderHiddenRef.current) {
-        setIsHeaderHidden(false);
-      }
-    }
-
-    lastProductsScrollTopRef.current = currentScrollTop;
-  };
-
-  const handleTouchStart = (e) => {
-    touchStartYRef.current = e.touches[0].clientY;
-  };
-
-  const handleTouchMove = (e) => {
-    // SOMENTE ativa o comportamento se for celular deitado
-    if (!isPhoneLandscape()) {
-      if (isHeaderHiddenRef.current) {
-        setIsHeaderHidden(false);
-      }
-      return;
-    }
-
-    const currentY = e.touches[0].clientY;
-    const deltaY = currentY - touchStartYRef.current;
-    const scrollTop = e.currentTarget.scrollTop;
-
-    if (deltaY < -15) {
-      // Arrastou o dedo para cima (rolar para baixo): oculta headers imediatamente
-      // Não depende de descer a lista de itens primeiro
-      if (!isHeaderHiddenRef.current) {
-        setIsHeaderHidden(true);
-      }
-    } else if (deltaY > 20) {
-      // Arrastou o dedo para baixo (rolar para cima):
-      // Reexibe o header apenas se estiver no topo da lista
-      if (scrollTop <= 5 && isHeaderHiddenRef.current) {
-        setIsHeaderHidden(false);
-      }
-    }
-  };
-
-  const handleWheel = (e) => {
-    // SOMENTE ativa o comportamento se for celular deitado
-    if (!isPhoneLandscape()) {
-      if (isHeaderHiddenRef.current) {
-        setIsHeaderHidden(false);
-      }
-      return;
-    }
-
-    if (e.deltaY > 5) {
-      if (!isHeaderHiddenRef.current) {
-        setIsHeaderHidden(true);
-      }
-    } else if (e.deltaY < -5) {
-      if (e.currentTarget.scrollTop <= 5 && isHeaderHiddenRef.current) {
-        setIsHeaderHidden(false);
-      }
-    }
-  };
-
   // checkout@1: promoções, desconto da forma, automático, desconto do campo, total, comissão, taxa e natureza
   const contexto = useMemo(() => ({
     origemId: currentEvent?.id ?? null,
@@ -247,36 +111,8 @@ export default function PDVView({
     formaAnteriorRef.current = paymentMethod;
     setCampo((atual) => sincronizarComAutomatico(atual, { carrinhoVazio: itens.length === 0, automatico, formaMudou }));
   }, [automatico, itens.length, paymentMethod, setCampo]);
-
-  // Alterna seleção múltipla de categorias
-  const handleToggleCategory = (catId) => {
-    setSelectedCategoryIds((prev) => {
-      if (prev.includes(catId)) {
-        return prev.filter((id) => id !== catId);
-      } else {
-        return [...prev, catId];
-      }
-    });
-  };
-
-  // Catálogo do PDV: produtos ativos, unidades vendidas por categoria em 6 meses, ordem das categorias e grupos
-  const activeProducts = useMemo(() => produtosAtivosV1(products), [products]);
-  const categorySalesMap = useMemo(
-    () => contarVendasPorCategoriaV1(sales || [], new Map(products.map((p) => [p.id, p.categoriaId || ''])), new Date()),
-    [sales, products]
-  );
-  const sortedCategories = useMemo(
-    () => ordenarCategoriasPorVendasV1(categories, categorySalesMap),
-    [categories, categorySalesMap]
-  );
-  const groupedProducts = useMemo(
-    () => agruparCatalogoDoPdvV1(activeProducts, sortedCategories, searchTerm, selectedCategoryIds),
-    [activeProducts, sortedCategories, searchTerm, selectedCategoryIds]
-  );
-
-  const totalMatchingProducts = useMemo(() => {
-    return groupedProducts.reduce((acc, g) => acc + g.produtos.length, 0);
-  }, [groupedProducts]);
+  // Quantas unidades de cada produto estão no carrinho, para os cards do catálogo
+  const quantidades = useMemo(() => new Map(cart.map((c) => [c.produtoId, c.quantidade])), [cart]);
 
   // Manipulação do Carrinho
   const addToCart = (product) => {
@@ -798,506 +634,19 @@ export default function PDVView({
       overflow: 'hidden',
       position: 'relative'
     }}>
-      {/* PAINEL ESQUERDO: CATÁLOGO DE PRODUTOS */}
-      <div style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        borderRight: '1px solid var(--border-subtle)',
-        minWidth: 0
-      }}>
-        {/* Barra de Busca e Categorias */}
-        <div 
-          className="pdv-search-category-bar"
-          style={{
-            padding: isHeaderHidden ? '0 18px' : '10px 18px',
-            maxHeight: isHeaderHidden ? '0px' : (isCategoriesExpanded ? '340px' : '140px'),
-            opacity: isHeaderHidden ? 0 : 1,
-            overflow: isCategoriesExpanded ? 'visible' : 'hidden',
-            pointerEvents: isHeaderHidden ? 'none' : 'auto',
-            borderBottom: isHeaderHidden ? 'none' : '1px solid var(--border-subtle)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            background: 'var(--bg-surface)',
-            transition: 'all 0.28s cubic-bezier(0.4, 0, 0.2, 1)'
-          }}
-        >
-          {/* Busca Rápida */}
-          <div style={{
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center'
-          }}>
-            <Search size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '12px' }} />
-            <input
-              type="text"
-              placeholder="Buscar por nome do produto..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{
-                width: '100%',
-                paddingLeft: '38px',
-                paddingRight: '12px',
-                height: '40px',
-                borderRadius: 'var(--radius-full)'
-              }}
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm('')}
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  background: 'transparent',
-                  color: 'var(--text-muted)'
-                }}
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-
-          {/* Filtro por Categorias: Linha Única com Scroll ou Expandido em Grade */}
-          <div style={{
-            display: 'flex',
-            alignItems: isCategoriesExpanded ? 'flex-start' : 'center',
-            gap: '8px'
-          }}>
-            <div style={{
-              flex: 1,
-              display: 'flex',
-              flexWrap: isCategoriesExpanded ? 'wrap' : 'nowrap',
-              gap: '8px',
-              overflowX: isCategoriesExpanded ? 'visible' : 'auto',
-              overflowY: isCategoriesExpanded ? 'auto' : 'visible',
-              maxHeight: isCategoriesExpanded ? '180px' : 'none',
-              paddingBottom: '4px',
-              scrollbarWidth: isCategoriesExpanded ? 'thin' : 'none',
-              WebkitOverflowScrolling: 'touch'
-            }}>
-              <button
-                type="button"
-                onClick={() => setSelectedCategoryIds([])}
-                style={{
-                  padding: '7px 14px',
-                  borderRadius: 'var(--radius-full)',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  whiteSpace: 'nowrap',
-                  background: selectedCategoryIds.length === 0 ? 'var(--primary)' : 'var(--bg-surface-elevated)',
-                  color: selectedCategoryIds.length === 0 ? '#fff' : 'var(--text-secondary)',
-                  border: selectedCategoryIds.length === 0 ? '1px solid var(--primary)' : '1px solid var(--border-strong)',
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                Todos ({activeProducts.length})
-              </button>
-
-              {sortedCategories.map((cat) => {
-                const isSelected = selectedCategoryIds.includes(cat.id);
-                const count = activeProducts.filter(p => p.categoriaId === cat.id).length;
-                const salesCount = categorySalesMap[cat.id] || 0;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => handleToggleCategory(cat.id)}
-                    title={salesCount > 0 ? `${cat.nome}: ${salesCount} vendida(s) nos últimos 6 meses` : `${cat.nome}: sem vendas nos últimos 6 meses`}
-                    style={{
-                      padding: '7px 14px',
-                      borderRadius: 'var(--radius-full)',
-                      fontWeight: 600,
-                      fontSize: '13px',
-                      whiteSpace: 'nowrap',
-                      background: isSelected ? 'var(--primary)' : 'var(--bg-surface-elevated)',
-                      color: isSelected ? '#fff' : 'var(--text-secondary)',
-                      border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border-strong)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      flexShrink: 0,
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    {isSelected && <Check size={14} />}
-                    <span>{cat.nome}</span>
-                    <span style={{ fontSize: '11px', opacity: 0.8 }}>({count})</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Botão de Expandir / Recolher Todas as Categorias */}
-            <button
-              type="button"
-              onClick={() => setIsCategoriesExpanded(!isCategoriesExpanded)}
-              title={isCategoriesExpanded ? "Recolher categorias para 1 linha" : "Mostrar todas as categorias"}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '7px 12px',
-                borderRadius: 'var(--radius-full)',
-                fontWeight: 600,
-                fontSize: '12px',
-                background: isCategoriesExpanded ? 'rgba(56, 189, 248, 0.15)' : 'var(--bg-surface-elevated)',
-                color: isCategoriesExpanded ? 'var(--primary)' : 'var(--text-secondary)',
-                border: isCategoriesExpanded ? '1px solid var(--primary)' : '1px solid var(--border-strong)',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                height: '35px',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              {isCategoriesExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-              <span>{isCategoriesExpanded ? 'Recolher' : 'Ver todas'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Grade de Produtos (Otimizada para Tablet S6 Lite e Mobile) */}
-        <div 
-          ref={productsScrollRef}
-          onScroll={handleProductsScroll}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onWheel={handleWheel}
-          className="pdv-products-scroll"
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '14px',
-            paddingBottom: '90px' // ajustado via media query no mobile landscape
-          }}
-        >
-          {products.length === 0 ? (
-            /* Estado Inicial: Nenhum produto no Firestore */
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '40px 20px',
-              textAlign: 'center',
-              gap: '16px'
-            }}>
-              <div style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: 'var(--radius-full)',
-                background: 'var(--primary-light)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--primary)'
-              }}>
-                <Tag size={32} />
-              </div>
-              <div>
-                <h3 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
-                  Nenhum produto cadastrado ainda
-                </h3>
-                <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', fontSize: '14px' }}>
-                  Cadastre os produtos na aba Produtos para começar a vender.
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                <button
-                  onClick={onGoToProducts}
-                  style={{
-                    background: 'var(--bg-surface-elevated)',
-                    color: '#fff',
-                    border: '1px solid var(--border-strong)',
-                    padding: '10px 18px',
-                    borderRadius: 'var(--radius-md)',
-                    fontWeight: 600
-                  }}
-                >
-                  Ir para Cadastro de Produtos
-                </button>
-              </div>
-            </div>
-          ) : totalMatchingProducts === 0 ? (
-            <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-              Nenhum produto encontrado para o filtro selecionado.
-            </div>
-          ) : (
-            <div>
-              {groupedProducts.map((group) => (
-                <div key={group.id} style={{ marginBottom: '24px' }}>
-                  {/* Cabeçalho da Categoria */}
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    marginBottom: '10px',
-                    paddingBottom: '6px',
-                    borderBottom: '1px solid var(--border-subtle)'
-                  }}>
-                    <div style={{
-                      width: '4px',
-                      height: '16px',
-                      borderRadius: '2px',
-                      background: 'var(--primary)'
-                    }} />
-                    <h3 style={{
-                      fontSize: '15px',
-                      fontWeight: 700,
-                      color: 'var(--text-primary)',
-                      margin: 0,
-                      letterSpacing: '0.3px'
-                    }}>
-                      {group.nome}:
-                    </h3>
-                    <span style={{
-                      fontSize: '12px',
-                      color: 'var(--text-muted)',
-                      fontWeight: 600,
-                      background: 'var(--bg-surface-elevated)',
-                      padding: '2px 8px',
-                      borderRadius: 'var(--radius-full)',
-                      border: '1px solid var(--border-strong)'
-                    }}>
-                      {group.produtos.length} {group.produtos.length === 1 ? 'item' : 'itens'}
-                    </span>
-                  </div>
-
-                  {/* Grade de Produtos da Categoria */}
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-                    gap: '12px'
-                  }}>
-                    {group.produtos.map((product) => {
-                      const itemInCart = cart.find(c => c.produtoId === product.id);
-                      const qty = itemInCart ? itemInCart.quantidade : 0;
-                      const foto = product.fotoUrl || product.foto || product.imagemUrl || product.imagem || null;
-
-                      return (
-                        <div
-                          key={product.id}
-                          onClick={() => addToCart(product)}
-                          style={{
-                            background: 'var(--bg-surface)',
-                            borderRadius: 'var(--radius-md)',
-                            border: qty > 0 ? '2px solid var(--primary)' : '1px solid var(--border-subtle)',
-                            padding: '12px 14px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'space-between',
-                            position: 'relative',
-                            cursor: 'pointer',
-                            transition: 'transform 0.1s ease, box-shadow 0.1s ease',
-                            minHeight: '130px'
-                          }}
-                          onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.98)'}
-                          onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
-                        >
-                          {/* Badge de Quantidade no Carrinho */}
-                          {qty > 0 && (
-                            <div style={{
-                              position: 'absolute',
-                              top: '-8px',
-                              right: '-8px',
-                              background: 'var(--primary)',
-                              color: '#fff',
-                              borderRadius: 'var(--radius-full)',
-                              minWidth: '24px',
-                              height: '24px',
-                              fontSize: '12px',
-                              fontWeight: 800,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              padding: '0 6px',
-                              boxShadow: '0 2px 8px rgba(56, 189, 248, 0.5)',
-                              zIndex: 2
-                            }}>
-                              {qty}
-                            </div>
-                          )}
-
-                          {/* 1. TOPO: TÍTULO DO PRODUTO */}
-                          <div style={{ marginBottom: '10px' }}>
-                            <div style={{
-                              fontWeight: 700,
-                              fontSize: '14px',
-                              color: 'var(--text-primary)',
-                              lineHeight: '1.25',
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
-                              wordBreak: 'break-word'
-                            }} title={product.nome}>
-                              {product.nome}
-                            </div>
-                          </div>
-
-                          {/* 2. BASE DO CARD: FOTO À ESQUERDA | - + E PREÇO À DIREITA */}
-                          <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '10px',
-                            marginTop: 'auto'
-                          }}>
-                            {/* Quadrado da Foto (ou Placeholder) */}
-                            <div 
-                              onClick={foto ? (e) => {
-                                e.stopPropagation();
-                                setExpandedPhoto({
-                                  url: foto,
-                                  nome: product.nome
-                                });
-                              } : undefined}
-                              title={foto ? "Ver foto ampliada" : undefined}
-                              style={{
-                                width: '56px',
-                                height: '56px',
-                                minWidth: '56px',
-                                borderRadius: 'var(--radius-sm)',
-                                overflow: 'hidden',
-                                background: 'var(--bg-surface-elevated)',
-                                border: '1px solid var(--border-subtle)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0,
-                                cursor: foto ? 'zoom-in' : 'pointer',
-                                transition: 'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease'
-                              }}
-                              onMouseEnter={(e) => {
-                                if (foto) {
-                                  e.currentTarget.style.transform = 'scale(1.05)';
-                                  e.currentTarget.style.borderColor = 'var(--primary)';
-                                  e.currentTarget.style.boxShadow = '0 4px 10px rgba(0,0,0,0.12)';
-                                }
-                              }}
-                              onMouseLeave={(e) => {
-                                if (foto) {
-                                  e.currentTarget.style.transform = 'scale(1)';
-                                  e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                                  e.currentTarget.style.boxShadow = 'none';
-                                }
-                              }}
-                            >
-                              {foto ? (
-                                <img 
-                                  src={foto} 
-                                  alt={product.nome}
-                                  style={{
-                                    width: '100%',
-                                    height: '100%',
-                                    objectFit: 'cover'
-                                  }}
-                                  loading="lazy"
-                                />
-                              ) : (
-                                <ImageIcon size={22} color="var(--text-muted)" style={{ opacity: 0.45 }} />
-                              )}
-                            </div>
-
-                            {/* Coluna Direita: Controles (- / +) e Preço */}
-                            <div style={{
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'flex-end',
-                              justifyContent: 'space-between',
-                              height: '56px',
-                              flex: 1
-                            }}>
-                              {/* Botões - e + */}
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                {qty > 0 && (
-                                  <button
-                                    type="button"
-                                    title="Remover 1 unidade do carrinho"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      updateQuantity(product.id, -1);
-                                    }}
-                                    onMouseDown={(e) => e.stopPropagation()}
-                                    onTouchStart={(e) => e.stopPropagation()}
-                                    style={{
-                                      width: '26px',
-                                      height: '26px',
-                                      borderRadius: 'var(--radius-full)',
-                                      background: 'rgba(239, 68, 68, 0.15)',
-                                      border: '1px solid rgba(239, 68, 68, 0.35)',
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      color: '#ef4444',
-                                      cursor: 'pointer',
-                                      transition: 'all 0.15s ease'
-                                    }}
-                                  >
-                                    <Minus size={14} />
-                                  </button>
-                                )}
-
-                                <div 
-                                  style={{
-                                    width: '26px',
-                                    height: '26px',
-                                    borderRadius: 'var(--radius-full)',
-                                    background: qty > 0 ? 'var(--primary)' : 'var(--bg-surface-elevated)',
-                                    border: qty > 0 ? 'none' : '1px solid var(--border-strong)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    color: qty > 0 ? '#fff' : 'var(--text-primary)',
-                                    boxShadow: qty > 0 ? '0 2px 6px rgba(56, 189, 248, 0.35)' : 'none',
-                                    transition: 'all 0.15s ease'
-                                  }}
-                                >
-                                  <Plus size={15} />
-                                </div>
-                              </div>
-
-                              {/* Preço de Venda */}
-                              {(() => {
-                                const preco = resolverPrecoUnitario(itemPrecificavelDeProdutoV1(product), regraAtiva);
-                                const effectivePrice = reais(preco.precoUnitarioCentavos);
-                                const hasCustomPrice = preco.precoUnitarioCentavos !== preco.precoTabelaCentavos;
-
-                                return (
-                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: '1.1' }}>
-                                    {hasCustomPrice && (
-                                      <span style={{ fontSize: '10px', textDecoration: 'line-through', color: 'var(--text-muted)' }}>
-                                        R$ {(product.preco || 0).toFixed(2).replace('.', ',')}
-                                      </span>
-                                    )}
-                                    <div style={{
-                                      fontWeight: 800,
-                                      fontSize: '15px',
-                                      color: 'var(--primary)'
-                                    }}>
-                                      R$ {effectivePrice.toFixed(2).replace('.', ',')}
-                                    </div>
-                                  </div>
-                                );
-                              })()}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+      {/* PAINEL ESQUERDO: o catálogo (F5-T03.a), com a busca, as categorias, os cards e a foto ampliada */}
+      <PainelDoCatalogo
+        produtos={products}
+        categorias={categories}
+        vendas={sales || []}
+        regra={regraAtiva}
+        quantidades={quantidades}
+        aoAdicionar={addToCart}
+        aoRemoverUm={(produtoId) => updateQuantity(produtoId, -1)}
+        cabecalhoOculto={isHeaderHidden}
+        definirCabecalhoOculto={setIsHeaderHidden}
+        aoIrParaProdutos={onGoToProducts}
+      />
 
       {/* PAINEL DIREITO: TICKET DA VENDA (VISÍVEL NO TABLET S6 LITE LANDSCAPE E COMPUTADOR) */}
       <aside style={{
@@ -1501,9 +850,6 @@ export default function PDVView({
         </div>
       )}
 
-      {/* Foto ampliada (F5-T02.c) */}
-      <Lightbox foto={expandedPhoto} aoFechar={() => setExpandedPhoto(null)} />
-
       {/* ESTILOS ESPECÍFICOS DE RESPONSIVIDADE (TABLET VS CELULAR DE LADO VS CELULAR EM PÉ) */}
       <style>{`
         /* TABLET DE LADO E COMPUTADOR (min-width: 900px) */
@@ -1513,9 +859,6 @@ export default function PDVView({
           }
           .mobile-cart-bar {
             display: none !important;
-          }
-          .pdv-products-scroll {
-            padding-bottom: 16px !important;
           }
         }
 
@@ -1530,9 +873,6 @@ export default function PDVView({
           }
           .mobile-cart-bar {
             display: none !important;
-          }
-          .pdv-products-scroll {
-            padding-bottom: 14px !important;
           }
         }
 
