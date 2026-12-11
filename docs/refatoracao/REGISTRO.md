@@ -132,6 +132,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0106](#r-0106) | 2026-12-11 | F5-T02.d | Shell, gates e login com CSS Modules, sem estilo na linha nem cor literal; o `AppShell` usa o `useCelularDeitado`; F5-T02 concluída | Não |
 | [R-0107](#r-0107) | 2026-12-11 | F5-T07 | `OrigensModal` e `OrigemLinha` no módulo origens, montados só abertos, com o rascunho na sessão e as gravações pela porta `AcoesDasOrigens`; sai o `EventosModal.jsx` | Não |
 | [R-0108](#r-0108) | 2026-12-11 | F5-T03.a | Catálogo do PDV no módulo vendas: busca, chips de categoria, grade, card e foto, e o cabeçalho que se esconde ao rolar; o `PDVView` usa o `PainelDoCatalogo` | Não |
+| [R-0109](#r-0109) | 2026-12-11 | F5-T03.b1 | Carrinho e fechamento do PDV no módulo vendas (itens, descontos, formas, resumo e finalizar), com o carrinho travado durante a gravação e só a venda enviada saindo dele (M10) | Não |
 
 ## Modelo de entrada
 
@@ -3322,3 +3323,35 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit (as capturas novas ficam sem uso).
 - **De onde continuar:** F5-T03.b (carrinho e checkout do PDV), a próxima na ordem da F5.
+
+## R-0109
+
+**2026-12-11 · F5-T03.b1 · Carrinho e fechamento do PDV**
+
+- **Decisões e IDs:** F5-T03 (2ª parte, dividida em b1 e b2 neste registro); M10; D-18, D-66, D-72, D-81, D-82; DoD-13, DoD-20; PDVVEN-03, PDVVEN-05 a PDVVEN-08, PDVVEN-13 a PDVVEN-19, PDVVEN-22, PDVVEN-27, PDVVEN-28, PDVVEN-33.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0109)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **Divisão da T03.b:** a `Tela` da seção `pdv` precisa de um jeito novo de a tela de um módulo receber os dados da sessão (as coleções, a origem atual, o carrinho e o caso de uso), que ainda não existe. A T03.b ficou em duas no plano: **T03.b1** (este registro: carrinho e fechamento, usados pelo `PDVView` antigo) e **T03.b2** (barra inferior, folha, venda registrada, layout, a `Tela` da seção e a saída do `PDVView.jsx`, com o contexto `DependenciasDoPdv` do módulo vendas e um contexto de layout da `plataforma/ui`, descritos no plano).
+- **O que foi feito:**
+  1. `src/modulos/vendas/ui/pdv/carrinho/CarrinhoDaVenda.tsx`: o cabeçalho ("Venda Atual", as unidades, as etiquetas do depósito e da regra, "Limpar"), as linhas dos itens com − e + e o carrinho vazio. O fechamento entra por `fechamento`.
+  2. `BlocoDeDescontos.tsx`: os descontos num bloco só (o campo R$/%, "⚡ Auto" e "⚡ Aplicar"), sobre a máquina do domínio (`campoDeDesconto.ts`), porque a F7-T02 o refaz. `FechamentoDaVenda.tsx`: as formas do registro `pagamentos.formas` (`aria-pressed` na escolhida; a cor de cada forma chega pela propriedade `--cor-da-forma`, e as cores do `formas.ts` viram tokens na F5-T06.d), o resumo (subtotal, desconto, promoções, desconto da forma e total) e "Finalizar".
+  3. `CarrinhoDaVenda.module.css` e `Fechamento.module.css`: o visual de antes, com tokens; a compactação do celular deitado (`max-height: 520px`) saiu do `<style>` injetado, sem nenhum `!important`.
+  4. **M10 corrigido.** `useFinalizarVenda.ts` grava pelo caso de uso `vendas.registrar` (`useAsyncAction`: um 2º toque em "Finalizar" é ignorado) e, gravada a venda, tira do carrinho só o que foi enviado (`descartarVendaEnviada`, novo em `src/modulos/vendas/dominio/checkout/carrinho.ts`) e a observação. Enquanto grava, o `PDVView` ignora toda mudança no carrinho (pôr e tirar itens, limpar, desconto e forma), e os controles do carrinho ficam desabilitados. Os avisos e o console são os de antes ("Venda registrada com sucesso!", "Houve um erro ao registrar a venda: …", "Erro ao salvar venda:" e "Venda recusada pelo servidor:").
+  5. Fachada: `createSale` saiu; `registrarVenda` devolve o `Result` do caso de uso, e a mensagem de erro é a do `mensagemDoErro` (a mesma do `mensagemParaTela` para um `ErroApp`, que é o que o caso de uso devolve).
+  6. `PDVView.jsx`: o `renderCartContent` monta o `CarrinhoDaVenda` com o `BlocoDeDescontos` e o `FechamentoDaVenda` (ainda no painel e na folha até a T03.b2); saíram o `isSubmitting`, os cálculos em reais do carrinho e as regras compactas do `<style>`. 974 → 451 linhas. A entrada `src/modulos/vendas/publico/ui/pdv.ts` exporta os componentes novos e o hook.
+  7. Textos no catálogo (`pdv.carrinho.*`, `pdv.desconto.*`, `pdv.pagamento.titulo`, `pdv.resumo.*`, `pdv.finalizar.*` e `pdv.venda.*`), os mesmos de antes. Nomes novos para o leitor de tela: o − e o + de cada linha ("Tirar 1 unidade de \"<nome>\"" e "Pôr mais 1 unidade de \"<nome>\"") e o campo do desconto ("Valor do desconto"); "Finalizar" tem `aria-busy` enquanto grava.
+- **Mudança visível:** nenhuma no visual. Durante "Gravando...", o carrinho não muda mais e os controles dele ficam desabilitados (M10; antes, um item posto nesse meio tempo sumia sem ter sido vendido).
+- **Testes:** `CarrinhoDaVenda.test.tsx` novo (6, com o axe), `useFinalizarVenda.test.tsx` novo (3: o M10, o erro com o carrinho mantido e a recusa do servidor no console) e um caso `[M10]` em `checkout.test.ts`. O teste do M10 falharia no código antigo, que limpava o carrinho inteiro depois do `await`. Captura nova em `tests/visual/telas.spec.ts`: "descontos promoções e desconto da regra" (`pdv-descontos`, nos três layouts: promoção, pix e o desconto manual com "⚡ Auto"; `pdv-desconto-da-regra`, no tablet e no celular deitado: "⚡ Aplicar 10%" e as etiquetas da regra), gravada como "antes" no código antigo (com `src/` e `scripts/` no `git stash`). O filtro `-g regra` usado para gravar pegou também "Preços › origens e regra", gravada de novo a partir do mesmo código antigo (a tela não mudou); ela passa na comparação. Matriz: o M10 entrou na tabela dos bugs, e os itens dos IDs acima ganharam a cobertura nova.
+- **Execuções:**
+  - `npm run test:visual -- -g PDV`: 10 passando (as 5 do PDV, temas claro e escuro), sem diferença com as "antes"; `-g Preços`: 6 passando.
+  - `npm run test:e2e`: 52 passando.
+  - `npx vitest run src/modulos/vendas/ui/pdv src/modulos/vendas/dominio/checkout`: passando; o `verify` rodou 777 testes de unidade (130 arquivos), com 100% de cobertura no domínio puro.
+  - Linhas de base atualizadas: `check:estilos` 1.086 → 1.020 (`PDVView.jsx`: cor 30 → 8, style 65 → 21), `check:tamanho` 10.368 → 9.845 (`PDVView.jsx` 974 → 451). `lint:base`, `check:dependencias` (399 módulos), `typecheck` e `format:check` ok.
+  - **Bundle:** abertura 120,56 kB de 121 (+0,45 dos textos novos do catálogo), depois do login 193,46 de 193,5, PDV 14,35 de 15, total 365,18 de 366. Nenhum limite mudou; as margens da abertura e da parte depois do login estão no fim, e a T03.b2 deve medir de novo.
+  - **Sobre o R-0108:** no pre-commit daquele commit, o `verify` falhou duas vezes por tempo esgotado em testes de unidade com a máquina carregada (1ª: `OrigensModal.test.tsx`; 2ª: `scripts/deploy/deploy.test.ts` e `restaurar.test.ts`, "Test timed out in 5000ms", a instabilidade já conhecida dos R-0046 e R-0050) e passou na 3ª, sem mudança no código (767 testes). Fica anotado aqui porque o R-0108 não é editado.
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/modulos/vendas/ui/pdv/carrinho/{CarrinhoDaVenda.tsx,CarrinhoDaVenda.module.css,CarrinhoDaVenda.test.tsx,BlocoDeDescontos.tsx,FechamentoDaVenda.tsx,Fechamento.module.css,formato.ts}` e `src/modulos/vendas/ui/pdv/{useFinalizarVenda.ts,useFinalizarVenda.test.tsx}`; alterados `src/modulos/vendas/dominio/checkout/{carrinho.ts,checkout.test.ts}`, `src/modulos/vendas/publico/ui/pdv.ts`, `src/components/PDV/PDVView.jsx`, `src/services/firestoreService.js`, `src/plataforma/i18n/catalogo.pt-BR.ts`, `tests/visual/telas.spec.ts` e `scripts/qualidade/{excecoes-estilos,excecoes-tamanho}.json`; documentação: `02-plano.md` (T03.b dividida), `MAPA.md` (PDV: 415-508, 525-652, 690-1149 e 1980-2107; Service: 716-789), `04-matriz-verificacao.md` e este registro. Fora do repositório: as capturas "antes" novas (`pdv-descontos` e `pdv-desconto-da-regra`) e as de "Preços › origens e regra" (`precos-origens`, `regra-geral`, `regra-categorias`, `regra-colecoes` e `regra-produtos`) gravadas de novo, em `C:\Users\erick\crodiloja-dados\capturas\antes\{claro,escuro}\`.
+- **Como verificar:** `npx vitest run src/modulos/vendas/ui/pdv`, `npm run test:e2e -- pdv.spec.ts` e `npm run test:visual -- -g PDV`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit (as capturas novas ficam sem uso).
+- **De onde continuar:** F5-T03.b2 (página do PDV: barra inferior, folha, venda registrada, layout e a `Tela` da seção; sai o `PDVView.jsx`), a próxima na ordem da F5.

@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+// Finalizar a venda (F5-T03.b1; PDVVEN-22, PDVVEN-27, PDVVEN-28; M10). Antes, o carrinho inteiro era limpo depois
+// do `await`: um item posto durante "Gravando..." sumia sem ter sido vendido. Agora sai só o que foi enviado.
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { criarArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
+import { centavos } from '@plataforma/dominio/dinheiro';
+import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
+import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
+import { toast } from '@plataforma/ui/avisos/toast';
+import type { VendaRegistradaNoAparelho } from '../../aplicacao/registrarVenda';
+import { adicionarAoCarrinho, type ProdutoDoCarrinho } from '../../dominio/checkout/carrinho';
+import { criarCarrinhoDaSessao, type StoreDoCarrinho } from '../carrinho';
+import { useFinalizarVenda, type RegistrarVenda } from './useFinalizarVenda';
+
+const botton: ProdutoDoCarrinho = {
+  produtoId: 'p1',
+  nome: 'Botton',
+  precoTabelaCentavos: centavos(1000),
+  precoCustoCentavos: centavos(400),
+  categoriaId: null,
+  colecaoId: null,
+};
+const adesivo: ProdutoDoCarrinho = { ...botton, produtoId: 'p2', nome: 'Adesivo' };
+const VENDA = { total: 20 };
+
+let carrinho: StoreDoCarrinho;
+let sucessos: string[];
+let erros: string[];
+const por = (p: ProdutoDoCarrinho) => carrinho.alterar('itens', (itens) => adicionarAoCarrinho(itens, p, null));
+const quantidades = () => carrinho.getState().itens.map((i) => [i.produtoId, i.quantidade]);
+
+beforeEach(() => {
+  carrinho = criarCarrinhoDaSessao(
+    criarArmazenamentoDaSessao(criarArmazenamentoEmMemoria(), { uid: 'u1', empresaId: 'e1', lojaId: 'l1' }),
+  );
+  sucessos = [];
+  erros = [];
+  vi.spyOn(toast, 'success').mockImplementation((m) => void sucessos.push(m));
+  vi.spyOn(toast, 'error').mockImplementation((m) => void erros.push(m));
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+/** Um registro que só termina quando o teste manda. */
+function registroPendente() {
+  let concluir: (r: Result<VendaRegistradaNoAparelho>) => void = () => undefined;
+  const registrar = vi.fn<RegistrarVenda>(
+    () =>
+      new Promise((resolver) => {
+        concluir = resolver;
+      }),
+  );
+  return { registrar, concluir: (r: Result<VendaRegistradaNoAparelho>) => concluir(r) };
+}
+
+describe('useFinalizarVenda', () => {
+  it('[M10] o que entra durante a gravação fica no carrinho; sai só o que foi vendido, e a observação', async () => {
+    por(botton);
+    por(botton);
+    carrinho.alterar('observacao', 'troca');
+    const { registrar, concluir } = registroPendente();
+    const { result } = renderHook(() => useFinalizarVenda(carrinho, registrar));
+
+    let id: Promise<string | null> = Promise.resolve(null);
+    act(() => {
+      id = result.current.finalizar(VENDA);
+    });
+    expect(result.current.gravando).toBe(true);
+    // Um 2º toque em "Finalizar" não grava de novo (M1, M10).
+    await act(async () => expect(await result.current.finalizar(VENDA)).toBeNull());
+    expect(registrar).toHaveBeenCalledTimes(1);
+
+    por(adesivo);
+    por(botton);
+    await act(async () => {
+      concluir(sucesso({ id: 'v1', noServidor: Promise.resolve(sucesso(undefined)) }));
+      expect(await id).toBe('v1');
+    });
+    expect(result.current.gravando).toBe(false);
+    expect(quantidades()).toEqual([
+      ['p1', 1],
+      ['p2', 1],
+    ]);
+    expect(carrinho.getState().observacao).toBe('');
+    expect(sucessos).toEqual(['Venda registrada com sucesso!']);
+  });
+
+  it('erro: aviso com a mensagem e o carrinho mantido (PDVVEN-28)', async () => {
+    por(botton);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const registrar = vi.fn<RegistrarVenda>(async () => falha(erroApp('x.y', { causa: new Error('sem rede') })));
+    const { result } = renderHook(() => useFinalizarVenda(carrinho, registrar));
+    await act(async () => expect(await result.current.finalizar(VENDA)).toBeNull());
+    expect(erros).toEqual(['Houve um erro ao registrar a venda: sem rede']);
+    expect(quantidades()).toEqual([['p1', 1]]);
+    expect(sucessos).toEqual([]);
+  });
+
+  it('a recusa do servidor, depois, só vai para o console (A6)', async () => {
+    por(botton);
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const recusa = erroApp('acesso.negado', { causa: 'regras' });
+    const registrar = vi.fn<RegistrarVenda>(async () =>
+      sucesso({ id: 'v2', noServidor: Promise.resolve(falha(recusa)) }),
+    );
+    const { result } = renderHook(() => useFinalizarVenda(carrinho, registrar));
+    await act(async () => expect(await result.current.finalizar(VENDA)).toBe('v2'));
+    expect(console_).toHaveBeenCalledWith('Venda recusada pelo servidor:', 'regras');
+    expect(carrinho.getState().itens).toEqual([]);
+  });
+});

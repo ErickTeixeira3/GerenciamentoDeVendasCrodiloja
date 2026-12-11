@@ -6,6 +6,7 @@ import type { Promocao } from '@modulos/promocoes/publico/dominio';
 import {
   adicionarAoCarrinho,
   alterarQuantidade,
+  descartarVendaEnviada,
   quantidadeDeItens,
   reprecificarCarrinho,
   subtotalDoCarrinho,
@@ -80,6 +81,21 @@ describe('carrinho (PDVVEN-04, PDVVEN-05, PDVVEN-10)', () => {
     itens = alterarQuantidade(itens, 'p1', 3);
     expect(itens[0]?.preco.precoUnitarioCentavos).toBe(4500);
     expect(alterarQuantidade(itens, 'p2', -1).map((i) => i.produtoId)).toEqual(['p1']);
+  });
+
+  it('[M10] depois da venda, sai só o que foi vendido: o que entrou durante a gravação fica', () => {
+    const enviados = adicionarAoCarrinho(adicionarAoCarrinho([], camiseta, null), bone, null);
+    expect(descartarVendaEnviada(enviados, enviados)).toEqual([]);
+    const depois = adicionarAoCarrinho(
+      adicionarAoCarrinho(enviados, camiseta, null),
+      { ...bone, produtoId: 'p3' },
+      null,
+    );
+    const sobra = descartarVendaEnviada(depois, enviados);
+    expect(sobra.map((i) => [i.produtoId, i.quantidade])).toEqual([
+      ['p1', 1],
+      ['p3', 1],
+    ]);
   });
 
   it('a troca de regra reprecifica pelo produto atual; produto que saiu da lista fica como está', () => {

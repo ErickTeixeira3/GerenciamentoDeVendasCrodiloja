@@ -1,0 +1,285 @@
+/* O fechamento do carrinho do PDV (F5-T03.b1): descontos, forma de pagamento, resumo e "Finalizar", com o visual
+   de antes e tokens. O bloco `@media (max-height: 520px)` é a compactação do celular deitado, que antes vivia no
+   `<style>` do `PDVView.jsx`. */
+
+/* Descontos */
+.linhaDoDesconto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rotuloDoDesconto {
+  font-size: 13px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.controlesDoDesconto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.atalho {
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auto {
+  background: rgb(var(--rgb-verde) / 0.12);
+  border: 1px solid rgb(var(--rgb-verde) / 0.3);
+  color: var(--cor-sucesso);
+}
+
+.daRegra {
+  background: rgb(var(--rgb-amarelo) / 0.15);
+  border: 1px solid rgb(var(--rgb-amarelo) / 0.3);
+  color: rgb(var(--rgb-amarelo-escuro));
+}
+
+.tipo {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--bg-surface-hover);
+  color: var(--accent);
+}
+
+.campo {
+  width: 85px;
+  padding: 6px 8px;
+  text-align: right;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Forma de pagamento: a cor de cada forma chega por `--cor-da-forma` */
+.tituloDoPagamento {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+
+.formas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.forma {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 4px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  gap: 3px;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.formaEscolhida {
+  background: var(--cor-da-forma);
+  color: rgb(var(--rgb-branco));
+  border: 1px solid var(--cor-da-forma);
+}
+
+.descontoDaForma {
+  font-size: 9px;
+  font-weight: 700;
+  background: rgb(var(--rgb-verde) / 0.15);
+  color: var(--cor-sucesso);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.formaEscolhida .descontoDaForma {
+  background: rgb(var(--rgb-branco) / 0.28);
+  color: rgb(var(--rgb-branco));
+}
+
+/* Resumo e finalizar */
+.totalEAcao {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.resumo {
+  background: var(--bg-surface-elevated);
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+}
+
+.subtotal {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.descontoNoResumo {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--danger);
+  margin-top: 3px;
+}
+
+.promocoes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.linhaVerde {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--cor-sucesso);
+}
+
+.linhaDaForma {
+  margin-top: 2px;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.totalComDesconto {
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.rotuloDoTotal {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.valorDoTotal {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.finalizar {
+  background: linear-gradient(135deg, rgb(var(--rgb-ceu)) 0%, rgb(var(--rgb-ceu-escuro)) 100%);
+  color: rgb(var(--rgb-branco));
+  padding: 14px;
+  border-radius: var(--radius-md);
+  font-weight: 800;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: var(--sombra-primaria);
+  border: none;
+  cursor: pointer;
+}
+
+.finalizar:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Celular deitado (altura até 520 px) */
+@media (max-height: 520px) {
+  /* 1. As formas sem ícone, em linha */
+  .forma svg {
+    display: none;
+  }
+  .forma {
+    padding: 6px 2px;
+    font-size: 11px;
+    flex-direction: row;
+    min-height: 32px;
+  }
+  .formas {
+    gap: 4px;
+  }
+
+  /* 2. O título "Forma de pagamento" some */
+  .tituloDoPagamento {
+    display: none;
+  }
+
+  /* 3. O subtotal some */
+  .subtotal {
+    display: none;
+  }
+
+  /* 4. O desconto só aparece se for maior que 0 */
+  .linhaDoDesconto {
+    padding: 2px 0;
+    margin: 0;
+  }
+  .linhaDoDesconto.semDesconto {
+    display: none;
+  }
+
+  /* 5. "Finalizar" na mesma linha do total, à direita: um botão quadrado só com a seta */
+  .totalEAcao {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .resumo {
+    flex: 1;
+    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin: 0;
+  }
+  .total,
+  .totalComDesconto {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+  .valorDoTotal {
+    font-size: 17px;
+  }
+  .finalizar {
+    width: 48px;
+    min-width: 48px;
+    max-width: 48px;
+    height: auto;
+    min-height: 44px;
+    padding: 0;
+    border-radius: var(--radius-md);
+    box-shadow: none;
+    flex-shrink: 0;
+  }
+  .textoDoFinalizar {
+    display: none;
+  }
+  .iconeDoFinalizar {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+}

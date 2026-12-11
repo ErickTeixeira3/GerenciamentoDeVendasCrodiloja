@@ -80,15 +80,9 @@ export const replenishStockBatch = (replenishments, depositoId = null) =>
 
 // --- VENDAS ---
 
-// A6 (F3-T04): a venda é registrada no aparelho e a função volta na hora, mesmo sem rede. A recusa do servidor,
-// se vier depois, fica no console (o estoque e a venda voltam sozinhos no cache).
-export async function createSale(saleData) {
-  const { id, noServidor } = await exigir(casosDeUso().vendas.registrar(saleData));
-  noServidor.then((r) => {
-    if (!r.ok) console.error("Venda recusada pelo servidor:", r.erro.causa ?? r.erro);
-  });
-  return { id };
-}
+// A6 (F3-T04): a venda é registrada no aparelho e a função volta na hora, mesmo sem rede. Desde a F5-T03.b1, o PDV
+// recebe o Result do caso de uso; o `useFinalizarVenda` mostra o erro e põe a recusa do servidor no console.
+export const registrarVenda = (saleData) => casosDeUso().vendas.registrar(saleData);
 
 // M2 (F3-T04): a edição roda numa transação que relê a venda gravada (não a cópia que a tela abriu, o
 // `originalSale`) e recusa a venda cancelada.

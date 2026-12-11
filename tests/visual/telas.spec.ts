@@ -1,7 +1,7 @@
 // Capturas de cada tela (F5-T01.a, D-81): as "antes" da F5 e a comparação de cada tela reescrita com elas. Sem
 // redesenho (D-66): uma diferença só é aceita com motivo (bug corrigido ou acessibilidade), registrada no REGISTRO,
 // e a captura daquela tela é gravada de novo no mesmo commit.
-import { entrar } from '../e2e/suporte/app';
+import { entrar, seletorDeOrigem } from '../e2e/suporte/app';
 import { CONTA, D } from '../e2e/suporte/dados';
 import { expect, fotografar, LAYOUTS, secao, test } from './suporte';
 
@@ -44,6 +44,23 @@ test.describe('PDV', () => {
       });
     await expect.poll(noFim).toBe(true);
     await fotografar(page, 'pdv-cabecalho-oculto', ['celular-deitado']);
+  });
+
+  test('descontos promoções e desconto da regra', async ({ page }) => {
+    const carrinho = page.locator('.desktop-cart-panel');
+    // 3 bottons: promoção por lote e pix de 10%; o desconto manual faz aparecer "⚡ Auto" (F5-T03.b1).
+    for (let i = 0; i < 3; i += 1) await page.getByTitle(D.bottonG.nome, { exact: true }).click();
+    await expect(carrinho.getByText(`${D.promoBottons.nome}:`)).toBeVisible();
+    await carrinho.getByPlaceholder('0,00').fill('5');
+    await expect(carrinho.getByRole('button', { name: /⚡ Auto/ })).toBeVisible();
+    await fotografar(page, 'pdv-descontos');
+    // Na origem com regra e no crédito, sem desconto automático: "⚡ Aplicar 10%" e as etiquetas da regra.
+    await carrinho.getByRole('button', { name: 'Limpar' }).click();
+    await seletorDeOrigem(page).selectOption(D.origemBeta.id);
+    await page.getByTitle(D.chaveiro.nome, { exact: true }).click();
+    await carrinho.getByRole('button', { name: /^Crédito/ }).click();
+    await expect(carrinho.getByRole('button', { name: '⚡ Aplicar 10%' })).toBeVisible();
+    await fotografar(page, 'pdv-desconto-da-regra', ['tablet', 'celular-deitado']);
   });
 
   test('com carrinho, folha e venda registrada', async ({ page }) => {

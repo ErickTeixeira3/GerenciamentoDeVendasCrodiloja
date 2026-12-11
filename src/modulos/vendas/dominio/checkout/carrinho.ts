@@ -74,6 +74,21 @@ export function alterarQuantidade(
 }
 
 /**
+ * Depois da venda gravada (M10): tira do carrinho só o que foi vendido. Um item posto durante a gravação (ou a
+ * quantidade a mais de um item vendido) continua no carrinho; antes, o carrinho inteiro era limpo.
+ */
+export function descartarVendaEnviada(
+  atuais: readonly ItemDoCarrinho[],
+  enviados: readonly ItemDoCarrinho[],
+): ItemDoCarrinho[] {
+  const vendidos = new Map(enviados.map((i) => [i.produtoId, i.quantidade]));
+  return atuais.flatMap((i) => {
+    const quantidade = i.quantidade - (vendidos.get(i.produtoId) ?? 0);
+    return quantidade <= 0 ? [] : [{ ...i, quantidade }];
+  });
+}
+
+/**
  * A regra da origem mudou (PDVVEN-04): cada item ganha o preço da nova regra, a partir do produto atual.
  * Um item cujo produto não está mais na lista fica como está.
  */
