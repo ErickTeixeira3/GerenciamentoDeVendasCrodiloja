@@ -1,12 +1,12 @@
 // A barra do app (F4-T05.a; antes `src/components/Navbar.jsx`, sem mudança visível): logo, nome e versão (SHELL-27),
-// o seletor de origem, as abas, o tema e o logout com confirmação (SHELL-15 a SHELL-19). Desde a F4-T08.b as abas vêm
+// o seletor de origem, as abas, o tema e o logout com confirmação (SHELL-15 a SHELL-19; desde a F4-T06.b, só sem envios pendentes). Desde a F4-T08.b as abas vêm
 // das seções que os módulos declaram (`modulos.ui.ts`).
 import { LogOut, Moon, Sun } from 'lucide-react';
 
 import { confirmDialog } from '../../components/Common/ConfirmModal';
-import { autenticacao } from '../composicao.firebase';
 import { SECOES_DECLARADAS } from '../modulos.ui';
 import { useTema } from '../providers/tema';
+import { sairComAviso } from '../sair';
 import { SeletorOrigem } from './SeletorOrigem';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { MARCA } from '@plataforma/config/marca';
@@ -48,7 +48,7 @@ export function Navbar({
       danger: true,
     });
     if (confirmed) {
-      void autenticacao().sair();
+      await sairComAviso();
     }
   };
 

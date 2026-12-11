@@ -6,7 +6,7 @@ Montada na F0-T12 a partir das marcas `@ID` nos títulos dos testes de `tests/e2
 
 ## Resumo
 
-- Itens: 208 (os 203 do inventário original, o SHELL-27, o DADOS-09, o SHELL-28, o SHELL-29 e o SHELL-30).
+- Itens: 209 (os 203 do inventário original, o SHELL-27, o DADOS-09, o SHELL-28, o SHELL-29, o SHELL-30 e o SHELL-31).
 - Com teste E2E: 91. Só com passo de UAT: 114. Pendentes: 0.
 - Os testes rodam com `npm run test:e2e`: o build de produção (modo `emulator`) servido pelo `vite preview`, num emulador próprio, com os dados sintéticos de `tests/e2e/suporte/dados.ts`, recarregados antes de cada teste.
 - Caracterização (D-18): os testes descrevem o comportamento de hoje, inclusive os bugs. Nenhum caso existente é alterado ou apagado sem uma decisão ou um bug que o justifique (AGENTS.md §2, regra 6, e §9).
@@ -86,6 +86,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-28 | Um erro de render numa seção fica nela: aviso com "Tentar de novo"; barra e outras seções seguem… | unidade: `src/app/gates/ErrorBoundary.test.tsx` (F4-T03.c) |
 | SHELL-29 | Com rede e versão do app menor que Sistema/app.versaoMinimaApp: "Atualização necessária" e "Atualizar agora"… | unidade: `src/app/gates/VersionGate.test.tsx` e `src/plataforma/aplicacao/sistema.test.ts` (F4-T03.d) |
 | SHELL-30 | Conta sem loja: "Sem acesso" e "Sair", sem ler dados; várias lojas: `/escolher`, com a última lembrada; uma só: entra direto… | E2E: `shell.spec.ts` › [F4-T06] conta sem participação<br>Unidade: `src/app/gates/EmpresaLojaGate.test.tsx`, `src/app/gates/entrada.test.ts`, `src/plataforma/aplicacao/participacoes.test.ts` e `tests/unidade/participacoes.test.ts` (F4-T06.a) |
+| SHELL-31 | Sair espera os envios pendentes (sem rede: aviso e a conta fica); outra conta no aparelho: cache e chaves da anterior apagados antes de ler… | E2E: `pdv.spec.ts` › sem rede › [F4-T06] sair espera os envios pendentes<br>Unidade: `src/plataforma/aplicacao/aparelho.test.ts` e `src/plataforma/infra/firebase/cacheDoAparelho.test.ts` (F4-T06.b) |
 | COMUM-01 | await confirmDialog({title, message, confirmText, cancelText, danger}) devolve um… | E2E: `shell.spec.ts` › logout pede confirmação; unidade: `ConfirmModal.test.tsx` (F4-T03.a) |
 | COMUM-02 | Valores padrão: "Confirmação", "Tem certeza que deseja prosseguir?", "Confirmar",… | E2E: `shell.spec.ts` › logout pede confirmação |
 | COMUM-03 | ESC, clique no fundo e X cancelam. Confirmar tem autoFocus, então Enter confirma. | UAT-02 (passo a aprovar) |

@@ -24,15 +24,7 @@ import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { t } from '@plataforma/i18n/t';
 import { useValores } from '@plataforma/ui/dados/useValores';
 
-import {
-  ConfirmModal,
-  EventosModal,
-  PDVView,
-  ProdutosManager,
-  RegrasPrecoView,
-  ToastContainer,
-  VendasList,
-} from './telasAntigas';
+import { ConfirmModal, EventosModal, PDVView, ProdutosManager, RegrasPrecoView, VendasList } from './telasAntigas';
 
 // Antes da sessão abrir, as listas vazias de antes (F4-T01.c).
 const SEM_DADOS = Object.freeze({
@@ -231,9 +223,6 @@ export function AppShell({ sessao, onde, user }: Props) {
         currentEventId={currentEventId}
         setCurrentEventId={setCurrentEventId}
       />
-
-      {/* Notificações em Tela (Toasts) */}
-      <ToastContainer />
 
       {/* Modais de Confirmação na Tela */}
       <ConfirmModal />

@@ -20,6 +20,9 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'erro.login.emailInvalido': 'E-mail inválido.',
   'erro.login.contaDesativada': 'Esta conta está desativada.',
   'erro.login.muitasTentativas': 'Muitas tentativas sem sucesso. Aguarde um momento.',
+  'erro.aparelho.enviosPendentes':
+    'Há vendas ou alterações ainda não enviadas. Conecte-se à internet e espere o envio antes de sair.',
+  'erro.aparelho.cacheEmUso': 'O app está aberto em outra aba deste aparelho. Feche as outras abas e tente de novo.',
   // Shell (F4-T07.c): carregamento, barra, seletor de origem, tema, gates e login
   'shell.carregando': 'Carregando {sistema}...',
   'shell.aba.pdv': 'PDV',
@@ -54,6 +57,8 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'shell.gate.falha.mensagem': 'Verifique a conexão e tente de novo.',
   'shell.gate.tentar': 'Tentar de novo',
   'shell.gate.sair': 'Sair',
+  // Conta no aparelho (F4-T06.b)
+  'shell.aparelho.falha.titulo': 'Não foi possível preparar o aparelho para esta conta',
   'login.email': 'E-mail',
   'login.senha': 'Senha',
   'login.emailExemplo': 'seu.email@exemplo.com',

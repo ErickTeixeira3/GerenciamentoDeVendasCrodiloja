@@ -1,5 +1,5 @@
 // As telas do `EmpresaLojaGate` (F4-T06.a; plano §4.6): a escolha da loja (`/escolher`), "sem acesso" e a falha ao
-// carregar as lojas da conta. Estilos inline e tokens, como o resto do shell até a F5.
+// carregar as lojas da conta (e, desde a F4-T06.b, ao preparar o aparelho para a conta). Estilos inline e tokens, como o resto do shell até a F5.
 import type { ReactNode } from 'react';
 
 import type { LojaAcessivel } from '@plataforma/aplicacao/participacoes';
@@ -68,9 +68,19 @@ export function TelaSemAcesso({ email, sair }: { email: string; sair: () => void
   );
 }
 
-export function TelaDeFalha({ tentar, sair }: { tentar: () => void; sair: () => void }) {
+export function TelaDeFalha({
+  tentar,
+  sair,
+  titulo = t('shell.gate.falha.titulo'),
+  mensagem = t('shell.gate.falha.mensagem'),
+}: {
+  tentar: () => void;
+  sair: () => void;
+  titulo?: string;
+  mensagem?: string;
+}) {
   return (
-    <Moldura titulo={t('shell.gate.falha.titulo')} mensagem={t('shell.gate.falha.mensagem')}>
+    <Moldura titulo={titulo} mensagem={mensagem}>
       <div style={{ display: 'flex', gap: '8px' }}>
         <button type="button" style={BOTAO} onClick={tentar}>
           {t('shell.gate.tentar')}

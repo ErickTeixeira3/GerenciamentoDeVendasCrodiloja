@@ -121,6 +121,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0095](#r-0095) | 2026-12-11 | F4-T08.b | `ModuloUiDef` e um `modulo.ui.ts` por módulo com tela; o router, a Navbar e o AppShell leem as seções do registro | Não |
 | [R-0096](#r-0096) | 2026-12-11 | F4-T08.d | Teste de extensibilidade (`tests/extensao/`, DoD-27); a raiz de composição deriva coleções, eventos e ações da lista de módulos | Não |
 | [R-0097](#r-0097) | 2026-12-11 | F4-T06.a | `EmpresaLojaGate`: lojas da conta, escolha em `/escolher`, "Sem acesso" (SHELL-30); a sessão é aberta pelo gate e o `VersionGate` vem antes da escolha | Não |
+| [R-0098](#r-0098) | 2026-12-11 | F4-T06.b | Troca de conta no aparelho: cache e chaves da conta anterior apagados antes de ler; a saída espera os envios pendentes e, sem rede, avisa e mantém a conta (SHELL-31) | Não |
 
 ## Modelo de entrada
 
@@ -3020,3 +3021,31 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T06.b** (troca de conta no aparelho; ficha no plano), depois a **F4-T04**.
+
+## R-0098
+
+**2026-12-11 · F4-T06.b · Troca de conta no aparelho e saída só sem envios pendentes**
+
+- **Decisões e IDs:** F4-T06 (2ª parte; **F4-T06 concluída**); D-25, D-56, D-20; plano §4.6 (passo 5) e §4.7 ("Dados no aparelho"); RSK-20; item novo SHELL-31; D-79 (limite do bundle).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0098)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. Porta `CacheDoAparelho` (`esperarEnvios(prazoMs)`, `limpar()`) e `prepararContaNoAparelho(armazenamento, cache, uid)` em `src/plataforma/aplicacao/aparelho.ts`: a última conta do aparelho fica em `crodiloja_ultima_conta` (sem separador, para não ser lida como chave de conta); quando entra outra, limpa o cache e só então `apagarDadosDaConta(anterior)`. Se a limpeza falha, nada é apagado e a anterior continua a última, para tentar de novo. `PRAZO_DOS_ENVIOS_MS` = 3000.
+  2. Adaptador `criarCacheDoFirestore({ atual, recriar })` em `src/plataforma/infra/firebase/cacheDoAparelho.ts`: `waitForPendingWrites` contra o prazo (sem rede ele só termina quando a rede volta); `terminate`, `recriar()` e `clearIndexedDbPersistence` na instância encerrada. `failed-precondition` (outra aba usa o cache) vira `aparelho.cacheEmUso`; o resto, `erro.inesperado`.
+  3. `src/plataforma/infra/firebase/cliente.ts`: o Firestore deixou de ser a constante `db` e passou a ser criado por `criarFirestore()` (cache persistente e conexão ao emulador, como antes). O Auth continua único.
+  4. `src/app/composicao.firebase.ts`: o Firestore e a composição podem ser descartados (`recriar`) e são montados de novo no próximo pedido; `prepararConta(uid)` e `sairDaConta()` (com envio pendente depois do prazo: `aparelho.enviosPendentes`, e a conta continua).
+  5. `src/app/App.tsx`: depois do login e antes do `VersionGate` e do gate da loja, o aparelho é preparado para a conta (`ContaNoAparelho`): carregamento até ficar pronto; se falhar, `TelaDeFalha` (que ganhou `titulo` e `mensagem` opcionais) com o motivo, "Tentar de novo" e "Sair". O `ToastContainer` subiu do `AppShell` para o `App`, para os avisos aparecerem também nas telas do gate.
+  6. `src/app/sair.ts` (`sairComAviso`): a barra (`Navbar.tsx`) e as telas do gate saem por ele; com envio pendente, aviso de erro e a conta fica aberta.
+  7. Textos no catálogo: `erro.aparelho.enviosPendentes`, `erro.aparelho.cacheEmUso` e `shell.aparelho.falha.titulo`.
+- **Mudança visível:** sair sem rede, com venda ou alteração ainda não enviada, deixa a conta aberta e mostra "Há vendas ou alterações ainda não enviadas. Conecte-se à internet e espere o envio antes de sair."; com rede, a saída espera o envio (no máximo 3 s). A conta seguinte no aparelho começa sem o cache e sem as chaves da anterior. Base: plano §4.6, passo 5, RSK-20 e a ficha da F4-T06; item novo SHELL-31 no diagnóstico e na matriz (209 itens).
+- **Bundle (D-79):** 349,57 kB com gzip contra o limite de 349 kB (o adaptador do cache traz `terminate`, `clearIndexedDbPersistence` e `waitForPendingWrites` do SDK). O limite subiu para 350 kB em `.size-limit.json`, a última alta antes da F4-T04, que passa a medir a abertura.
+- **Execuções:**
+  - `typecheck` ok; `lint:base` 84 (a 1ª versão tinha dois `vi.fn` sem tipo no teste do cache; corrigidos); `check:dependencias` ok (o `app/` não importa o tipo `Firestore` do SDK: usa `ReturnType<typeof criarFirestore>`).
+  - Unidade: `src/plataforma/aplicacao/aparelho.test.ts` (3: 1º acesso e a mesma conta; outra conta, com a limpeza e só as chaves da anterior apagadas; limpeza com falha) e `src/plataforma/infra/firebase/cacheDoAparelho.test.ts` (3: envios no prazo, fora dele e com erro; limpar com a instância nova; `failed-precondition` e outros erros). A 1ª versão do teste do aparelho esperava as chaves numa ordem errada; corrigida. `npm run verify`: 689 testes de unidade.
+  - `npm run test:integracao`: 22 passando.
+  - E2E novo em `tests/e2e/pdv.spec.ts` › sem rede › `[F4-T06] sair espera os envios pendentes; outra conta começa sem os dados da anterior @SHELL-31 @PDVVEN-22`: venda sem rede, saída recusada com o aviso, a rede volta, a venda chega ao banco, a saída acontece, a titular entra e não há chave da conta anterior no aparelho. A 1ª versão clicava em "Sair" com o modal de "Venda Registrada!" aberto; o teste fecha o modal antes. `npm run test:e2e` completo: 48 passando.
+- **Arquivos:** novos `src/plataforma/aplicacao/{aparelho,aparelho.test}.ts`, `src/plataforma/infra/firebase/{cacheDoAparelho,cacheDoAparelho.test}.ts` e `src/app/sair.ts`; alterados `src/app/{App.tsx,composicao.firebase.ts,colecoesDaSessao.test.ts}`, `src/app/gates/TelasDoGate.tsx`, `src/app/layout/{AppShell,Navbar}.tsx`, `src/plataforma/infra/firebase/cliente.ts`, `src/plataforma/i18n/catalogo.pt-BR.ts`, `tests/e2e/pdv.spec.ts` e `.size-limit.json`; documentação: `02-plano.md`, `01-diagnostico.md` (SHELL-31), `04-matriz-verificacao.md` (209 itens), `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/aplicacao/aparelho.test.ts src/plataforma/infra/firebase/cacheDoAparelho.test.ts` e `npm run test:e2e -- -g SHELL-31`.
+- **Impacto em dados de produção:** nenhum. Na próxima release, o primeiro login de cada aparelho só grava a conta em `crodiloja_ultima_conta`; a limpeza só acontece quando entrar outra conta.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T04** (code splitting e o orçamento da abertura), a última da F4.

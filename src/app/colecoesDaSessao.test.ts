@@ -10,7 +10,7 @@ type Escuta = { alvo: unknown; aoMudar: AoMudar; aoFalhar: AoFalhar | undefined;
 const escutas: Escuta[] = [];
 
 const CONTA = { uid: 'u-teste', email: null };
-vi.mock('../plataforma/infra/firebase/cliente', () => ({ db: {}, auth: { currentUser: CONTA } }));
+vi.mock('../plataforma/infra/firebase/cliente', () => ({ criarFirestore: () => ({}), auth: { currentUser: CONTA } }));
 vi.mock('firebase/firestore', async (original) => ({
   ...(await original<typeof import('firebase/firestore')>()),
   collection: (_db: unknown, nome: string) => ({ colecao: nome }),

@@ -1,8 +1,9 @@
 // Caracterização do PDV (F0-T12): catálogo, carrinho, preço, descontos e o documento gravado no checkout.
 // Os valores esperados saem das fórmulas do diagnóstico §9.4 aplicadas aos dados de `suporte/dados.ts`.
 import type { Page } from '@playwright/test';
-import { D } from './suporte/dados';
-import { abrirPdv, type Banco, expect, irPara, reais, seletorDeOrigem, test } from './suporte/app';
+import { SENHA_DO_EMULADOR } from '../../scripts/seed/lib/carga.mjs';
+import { CONTA, D } from './suporte/dados';
+import { abrirPdv, type Banco, chaveDaSessao, expect, irPara, reais, seletorDeOrigem, test } from './suporte/app';
 
 const carrinho = (page: Page) => page.locator('.desktop-cart-panel');
 const adicionar = async (page: Page, nome: string, vezes = 1) => {
@@ -306,5 +307,49 @@ test.describe('sem rede', () => {
     await expect.poll(async () => (await novas()).length, { timeout: 20_000 }).toBe(1);
     const produto = (await banco.colecao('Produtos')).find((p) => p.id === D.chaveiro.id);
     expect(produto).toMatchObject({ estoque: -2 });
+  });
+
+  // F4-T06.b (plano §4.6, passo 5): sair apagaria a venda pendente junto com o cache do aparelho, quando entrasse outra
+  // conta. Sem rede, a saída é recusada com um aviso; com a rede de volta, a venda sobe e a saída acontece. A conta
+  // seguinte começa sem as chaves da anterior.
+  test('[F4-T06] sair espera os envios pendentes; outra conta começa sem os dados da anterior @SHELL-31 @PDVVEN-22', async ({
+    page,
+    context,
+    banco,
+  }) => {
+    await abrirPdv(page);
+    await adicionar(page, D.chaveiro.nome);
+    await context.setOffline(true);
+    await carrinho(page).getByTitle('Finalizar Venda').click();
+    await expect(page.getByText('Venda Registrada!')).toBeVisible();
+    await page.getByRole('button', { name: /Nova Venda/ }).click();
+    const sair = async () => {
+      await page.getByTitle(`Sair (${CONTA.email})`).click();
+      await page.getByRole('button', { name: 'Sim, sair' }).click();
+    };
+    await sair();
+    await expect(page.getByText(/Há vendas ou alterações ainda não enviadas/)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible();
+    const novas = async () => (await banco.colecao('Vendas')).filter((v) => !v.id.startsWith('v-'));
+    expect(await novas()).toHaveLength(0);
+
+    await context.setOffline(false);
+    await expect.poll(async () => (await novas()).length, { timeout: 20_000 }).toBe(1);
+    await sair();
+    await expect(page.getByPlaceholder('seu.email@exemplo.com')).toBeVisible();
+    expect(
+      await page.evaluate((chave) => localStorage.getItem(chave), chaveDaSessao('origens', 'atual')),
+    ).not.toBeNull();
+
+    const titular = { uid: 'Lul5uQB8UNNxoDjoSF8DfjFKvUE3', email: 'usuario2@teste.local' };
+    await banco.emulador.criarConta(titular, SENHA_DO_EMULADOR);
+    await page.getByPlaceholder('seu.email@exemplo.com').fill(titular.email);
+    await page.locator('input[type="password"]').fill(SENHA_DO_EMULADOR);
+    await page.getByRole('button', { name: /Entrar no Sistema/ }).click();
+    await expect(page.getByTitle('Botton Grande Azul', { exact: true })).toBeVisible();
+    const chaves = await page.evaluate(() => Object.keys(localStorage));
+    expect(chaves.filter((c) => c.split(':')[1] === CONTA.uid)).toEqual([]);
+    expect(chaves.some((c) => c.split(':')[1] === titular.uid)).toBe(true);
+    expect(await novas()).toHaveLength(1);
   });
 });
