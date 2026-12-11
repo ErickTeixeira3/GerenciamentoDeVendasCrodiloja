@@ -1,7 +1,7 @@
 // Caracterização do shell (F0-T12): login, tema, abas, origem atual e logout.
 import { CONTA, D, tipar } from './suporte/dados';
 import { SENHA_DO_EMULADOR } from '../../scripts/seed/lib/carga.mjs';
-import { entrar, expect, irPara, lerDaSessao, seletorDeOrigem, test } from './suporte/app';
+import { entrar, expect, irPara, lerDaSessao, preencherLogin, seletorDeOrigem, test } from './suporte/app';
 
 test('index.html: idioma, título e versão no login @SHELL-14 @SHELL-27 @SHELL-26', async ({ page }) => {
   await page.goto('/');
@@ -241,15 +241,30 @@ test('[F4-T04] o login não baixa o Firestore nem as seções; depois dele, as s
 test('[F4-T04] uma seção que falha ao carregar (deploy novo) recarrega a página uma vez @SHELL-32', async ({
   page,
 }) => {
+  // Um deploy novo tira os arquivos da versão anterior: até a recarga, todo pedido do bloco da seção falha; depois
+  // dela, o bloco carrega. (F5-T02.c: com CSS entre as dependências, o Vite também pré-carrega o próprio bloco, então
+  // falhar só o 1º pedido não basta para simular o deploy.)
+  let documentos = 0;
+  page.on('domcontentloaded', () => (documentos += 1));
   let falhas = 0;
-  await page.route(/\/assets\/VendasList-[\w-]+\.js$/, (rota) => (falhas++ === 0 ? rota.abort() : rota.continue()));
+  let servidos = 0;
+  await page.route(/\/assets\/VendasList-[\w-]+\.js$/, (rota) => {
+    if (documentos < 2) {
+      falhas += 1;
+      return rota.abort();
+    }
+    servidos += 1;
+    return rota.continue();
+  });
   let cargas = 0;
   page.on('load', () => (cargas += 1));
-  await entrar(page);
+  // Só o login: a recarga pode vir logo depois dele, e o `entrar` lê a sessão na página.
+  await preencherLogin(page);
   await expect.poll(() => cargas).toBe(2);
   await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible();
   await irPara(page, 'Vendas');
   await expect(page.getByText('Histórico de Vendas')).toBeVisible();
-  expect(falhas).toBe(2);
+  expect(falhas).toBeGreaterThan(0);
+  expect(servidos).toBeGreaterThan(0);
   expect(await page.evaluate(() => sessionStorage.getItem('crodiloja_recarga_por_carga'))).toMatch(/^\d+\.\d+\.\d+/);
 });

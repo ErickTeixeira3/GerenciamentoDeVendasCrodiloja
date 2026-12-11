@@ -39,6 +39,7 @@ import {
 } from '@modulos/precificacao/publico/dominio';
 import { promocaoDeLegado } from '@modulos/promocoes/publico/dominio';
 import { useParteDoCarrinho } from '@modulos/vendas/publico/ui';
+import { Lightbox } from '@plataforma/ui/componentes/Lightbox';
 import {
   adicionarAoCarrinho,
   alterarQuantidade,
@@ -112,18 +113,6 @@ export default function PDVView({
 
   // Modal de foto expandida
   const [expandedPhoto, setExpandedPhoto] = useState(null); // { url, nome }
-
-  // Fechar foto expandida com a tecla Escape
-  useEffect(() => {
-    if (!expandedPhoto) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setExpandedPhoto(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [expandedPhoto]);
 
   // Helper para verificar se a tela atual é EXATAMENTE um celular de lado (smartphone em modo landscape)
   const isPhoneLandscape = () => {
@@ -1512,109 +1501,8 @@ export default function PDVView({
         </div>
       )}
 
-      {/* MODAL DE FOTO EXPANDIDA (LIGHTBOX) */}
-      {expandedPhoto && (
-        <div 
-          onClick={() => setExpandedPhoto(null)}
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(6px)',
-            WebkitBackdropFilter: 'blur(6px)',
-            zIndex: 100,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px'
-          }}
-          className="animate-fade-in"
-        >
-          <div 
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-strong)',
-              borderRadius: '20px',
-              maxWidth: '480px',
-              width: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08)',
-              position: 'relative'
-            }}
-            className="animate-slide-up"
-          >
-            {/* Header: Nome do Produto e Botão Fechar */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '14px 18px',
-              borderBottom: '1px solid var(--border-subtle)',
-              gap: '12px'
-            }}>
-              <span style={{
-                fontSize: '16px',
-                fontWeight: 700,
-                color: 'var(--text-primary)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap'
-              }} title={expandedPhoto.nome}>
-                {expandedPhoto.nome}
-              </span>
-
-              <button
-                type="button"
-                onClick={() => setExpandedPhoto(null)}
-                style={{
-                  background: 'var(--bg-surface-elevated)',
-                  border: '1px solid var(--border-subtle)',
-                  color: 'var(--text-secondary)',
-                  borderRadius: 'var(--radius-full)',
-                  width: '32px',
-                  height: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  flexShrink: 0
-                }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Imagem do Produto */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '16px',
-              background: 'var(--bg-app)',
-              maxHeight: '70vh',
-              overflow: 'hidden'
-            }}>
-              <img 
-                src={expandedPhoto.url} 
-                alt={expandedPhoto.nome}
-                style={{
-                  maxWidth: '100%',
-                  maxHeight: '65vh',
-                  objectFit: 'contain',
-                  borderRadius: '12px',
-                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)'
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Foto ampliada (F5-T02.c) */}
+      <Lightbox foto={expandedPhoto} aoFechar={() => setExpandedPhoto(null)} />
 
       {/* ESTILOS ESPECÍFICOS DE RESPONSIVIDADE (TABLET VS CELULAR DE LADO VS CELULAR EM PÉ) */}
       <style>{`

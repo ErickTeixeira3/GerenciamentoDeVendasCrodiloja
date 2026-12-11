@@ -1,0 +1,256 @@
+/* Seleção múltipla (F5-T02.c): o visual do MultiSelectDropdown de antes. As cores de quem usa vêm por propriedades
+   customizadas: --cor-destaque, --cor-do-icone (sem ela, cinza ou a de destaque) e --largura-minima. */
+.raiz {
+  position: relative;
+  display: inline-block;
+}
+
+.gatilho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+  min-width: var(--largura-minima);
+  padding: var(--espaco-3) var(--espaco-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 0.15s ease;
+}
+
+.comSelecao {
+  border: 1.5px solid var(--cor-destaque);
+  color: var(--cor-destaque);
+}
+
+.gatilho:focus-visible {
+  box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+.esquerda {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  overflow: hidden;
+}
+
+.icone {
+  flex-shrink: 0;
+  color: var(--cor-do-icone, var(--text-muted));
+}
+
+.comSelecao .icone {
+  color: var(--cor-do-icone, var(--cor-destaque));
+}
+
+.texto {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contagem {
+  flex-shrink: 0;
+  padding: 1px var(--espaco-3);
+  border-radius: var(--radius-full);
+  background: var(--cor-destaque);
+  color: var(--texto-sobre-primaria);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.direita {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+/* O X fica fora do gatilho (um botão não vai dentro de outro), sobre este espaço: a borda (1,5 px), o recuo (10 px),
+   a seta (14 px) e o vão (4 px) à direita dele. */
+.lugarDoX {
+  width: 16px;
+  height: 16px;
+}
+
+.limpar {
+  position: absolute;
+  top: 0;
+  right: calc(1.5px + var(--espaco-5) + 14px + var(--espaco-2));
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  margin: auto 0;
+  padding: var(--espaco-1);
+  border-radius: var(--raio-xs);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.seta {
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.girada {
+  transform: rotate(180deg);
+}
+
+.painel {
+  position: absolute;
+  top: calc(100% + var(--espaco-2));
+  left: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  min-width: 230px;
+  max-width: 320px;
+  padding: var(--espaco-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.busca {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+  margin-bottom: var(--espaco-1);
+  padding: var(--espaco-2) var(--espaco-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+}
+
+.lupa {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+/* Como antes: só sem a borda e o fundo dos campos (o recuo, o raio e o anel do foco de base.css continuam). */
+.campoDeBusca {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.limparBusca {
+  padding: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--espaco-1) var(--espaco-2) var(--espaco-3) var(--espaco-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.acao {
+  padding: var(--espaco-1) var(--espaco-2);
+  background: transparent;
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.acao:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  max-height: 220px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.nenhum {
+  padding: var(--espaco-4);
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.opcao {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+  padding: var(--espaco-3) var(--espaco-4);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.1s ease;
+}
+
+.marcada {
+  background: var(--primary-light);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.opcao:has(.nativo:focus-visible) {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+/* A caixa de verdade fica invisível (mas recebe o foco e o clique); a desenhada fica no lugar dela. */
+.nativo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.caixa {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--raio-xs);
+  background: var(--bg-surface);
+  color: var(--texto-sobre-primaria);
+}
+
+.marcada .caixa {
+  border: 2px solid var(--cor-destaque);
+  background: var(--cor-destaque);
+}
+
+.nome {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qtd {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+}

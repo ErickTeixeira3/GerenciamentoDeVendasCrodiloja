@@ -1,0 +1,49 @@
+/* Folha de baixo (F5-T02.c): o visual da do carrinho no celular. */
+.fundo {
+  z-index: var(--camada-fixa);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  background: var(--fundo-do-modal);
+  backdrop-filter: blur(4px);
+}
+
+.folha {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 85vh;
+  max-height: 750px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-top-left-radius: var(--espaco-12);
+  border-top-right-radius: var(--espaco-12);
+  background: var(--bg-surface);
+  animation: subir 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fechar {
+  position: absolute;
+  top: var(--espaco-7);
+  right: var(--espaco-8);
+  z-index: var(--camada-elevada);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

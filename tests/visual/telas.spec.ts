@@ -82,6 +82,41 @@ test.describe('Produtos', () => {
     await fotografar(page, 'produtos-depositos');
   });
 
+  // F5-T02.c: o filtro aberto (MultiSelect) e a foto ampliada (Lightbox), gravadas como "antes" com o código anterior.
+  test('filtro aberto', async ({ page }) => {
+    await page.goto(secao('produtos/lista'));
+    await page.getByRole('button', { name: 'Todas as categorias' }).click();
+    await page.locator('label').filter({ hasText: D.catChaveiros.nome }).click();
+    await expect(page.getByText('Marcar todas')).toBeVisible();
+    await fotografar(page, 'produtos-filtro-aberto');
+  });
+
+  test('foto ampliada', async ({ page }) => {
+    await page.goto(secao('produtos/lista'));
+    await page.getByTitle('Editar produto').first().click();
+    await expect(page.getByText('Editar Produto')).toBeVisible();
+    const png = await page.evaluate(() => {
+      const tela = document.createElement('canvas');
+      tela.width = 240;
+      tela.height = 160;
+      const g = tela.getContext('2d');
+      if (!g) throw new Error('sem canvas');
+      g.fillStyle = '#0284c7';
+      g.fillRect(0, 0, 240, 160);
+      g.fillStyle = '#f8fafc';
+      g.fillRect(40, 40, 160, 80);
+      return tela.toDataURL('image/png').split(',')[1] ?? '';
+    });
+    await page
+      .locator('input[type="file"]')
+      .first()
+      .setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await expect(page.getByText('Foto anexada')).toHaveCount(0);
+    await page.getByTitle('Ver foto ampliada').click();
+    await expect(page.locator('img[src^="data:"]')).toHaveCount(2);
+    await fotografar(page, 'produtos-foto-ampliada');
+  });
+
   test('categorias e coleções', async ({ page }) => {
     await page.goto(secao('produtos/categorias'));
     await expect(page.getByText(D.catChaveiros.nome).first()).toBeVisible();

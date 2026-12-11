@@ -13,7 +13,7 @@ import { deleteSale, mensagemParaTela } from '../../services/firestoreService';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import EditSaleModal from './EditSaleModal';
-import MultiSelectDropdown from '../Common/MultiSelectDropdown';
+import { MultiSelect } from '@plataforma/ui/componentes/MultiSelect';
 import { dataDoInstante, formatarMomentoDaVenda, periodoAteHoje } from '@plataforma/dominio/datas';
 import { filtrarVendasV1 } from '@modulos/vendas/publico/dominio';
 
@@ -44,7 +44,7 @@ export default function VendasList({
     return [...events].sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' }));
   }, [events]);
 
-  // Categorias e Coleções ordenadas para opções do MultiSelectDropdown
+  // Categorias e Coleções ordenadas para as opções do MultiSelect
   const sortedCategories = useMemo(() => {
     return [...categories].sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' }));
   }, [categories]);
@@ -340,33 +340,33 @@ export default function VendasList({
           </div>
 
           {/* Filtro de Categorias (múltipla seleção) */}
-          <MultiSelectDropdown
-            icon={Tag}
-            iconColor="var(--primary)"
+          <MultiSelect
+            icone={Tag}
+            corDoIcone="var(--primary)"
             placeholder="Todas as categorias"
-            allLabel="Todas as categorias"
-            itemLabelSingular="categoria"
-            itemLabelPlural="categorias"
-            options={categorySelectOptions}
-            selectedValues={selectedCategoryFilters}
-            onChange={setSelectedCategoryFilters}
-            minWidth="175px"
-            accentColor="var(--primary)"
+            rotuloDeTodos="Todas as categorias"
+            singular="categoria"
+            plural="categorias"
+            opcoes={categorySelectOptions}
+            selecionados={selectedCategoryFilters}
+            aoMudar={setSelectedCategoryFilters}
+            larguraMinima="175px"
+            corDeDestaque="var(--primary)"
           />
 
           {/* Filtro de Coleções (múltipla seleção) */}
-          <MultiSelectDropdown
-            icon={Layers}
-            iconColor="#a855f7"
+          <MultiSelect
+            icone={Layers}
+            corDoIcone="var(--cor-colecao)"
             placeholder="Todas as coleções"
-            allLabel="Todas as coleções"
-            itemLabelSingular="coleção"
-            itemLabelPlural="coleções"
-            options={collectionSelectOptions}
-            selectedValues={selectedCollectionFilters}
-            onChange={setSelectedCollectionFilters}
-            minWidth="175px"
-            accentColor="#a855f7"
+            rotuloDeTodos="Todas as coleções"
+            singular="coleção"
+            plural="coleções"
+            opcoes={collectionSelectOptions}
+            selecionados={selectedCollectionFilters}
+            aoMudar={setSelectedCollectionFilters}
+            larguraMinima="175px"
+            corDeDestaque="var(--cor-colecao)"
           />
         </div>
 

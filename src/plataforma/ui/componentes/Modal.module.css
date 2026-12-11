@@ -1,6 +1,7 @@
 /* Modal (F5-T02.a): só a posição do fundo e o painel sem o estilo do navegador para <dialog> (posição, margem, borda,
-   espaço, fundo e cor). O :where não pesa na especificidade, então as classes de cada tela sempre valem. */
-.fundo {
+   espaço, fundo e cor). O :where não pesa na especificidade, então as classes de cada tela sempre valem (também no
+   fundo: a folha de baixo, F5-T02.c, o alinha embaixo). */
+:where(.fundo) {
   position: fixed;
   inset: 0;
   display: flex;

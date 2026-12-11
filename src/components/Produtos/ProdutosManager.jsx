@@ -39,10 +39,11 @@ import {
 } from '../../services/firestoreService';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
-import MultiSelectDropdown from '../Common/MultiSelectDropdown';
+import { MultiSelect } from '@plataforma/ui/componentes/MultiSelect';
 import DepositosModal from './DepositosModal';
 import { centavosDeReais, reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import { formatarReaisV1, lerCampoDeReaisV1, mascararCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
+import { Lightbox } from '@plataforma/ui/componentes/Lightbox';
 import {
   agruparProdutosV1,
   filtrarEstoqueV1,
@@ -110,18 +111,6 @@ export default function ProdutosManager({
   const [isConvertingImage, setIsConvertingImage] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [expandedPhoto, setExpandedPhoto] = useState(null); // { url, nome }
-
-  // Fechar foto expandida com a tecla Escape
-  useEffect(() => {
-    if (!expandedPhoto) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setExpandedPhoto(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [expandedPhoto]);
 
   // Filtros avançados para a lista de produtos (múltipla seleção)
   const [productSearch, setProductSearch] = useState('');
@@ -207,7 +196,7 @@ export default function ProdutosManager({
     return [...collections].sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR', { sensitivity: 'base' }));
   }, [collections]);
 
-  // Opções para os componentes MultiSelectDropdown
+  // Opções para os filtros MultiSelect
   const categorySelectOptions = useMemo(() => opcoesDoFiltroV1(sortedCategories, 'categoria'), [sortedCategories]);
 
   const collectionSelectOptions = useMemo(() => opcoesDoFiltroV1(sortedCollections, 'colecao'), [sortedCollections]);
@@ -1106,31 +1095,31 @@ export default function ProdutosManager({
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1 }}>
                   {/* Filtro por Categoria (múltipla seleção) */}
-                  <MultiSelectDropdown
-                    icon={Tag}
-                    iconColor="var(--primary)"
+                  <MultiSelect
+                    icone={Tag}
+                    corDoIcone="var(--primary)"
                     placeholder="Todas as categorias"
-                    allLabel="Todas as categorias"
-                    itemLabelSingular="categoria"
-                    itemLabelPlural="categorias"
-                    options={categorySelectOptions}
-                    selectedValues={productCategoryFilters}
-                    onChange={setProductCategoryFilters}
-                    accentColor="var(--primary)"
+                    rotuloDeTodos="Todas as categorias"
+                    singular="categoria"
+                    plural="categorias"
+                    opcoes={categorySelectOptions}
+                    selecionados={productCategoryFilters}
+                    aoMudar={setProductCategoryFilters}
+                    corDeDestaque="var(--primary)"
                   />
 
                   {/* Filtro por Coleção (múltipla seleção) */}
-                  <MultiSelectDropdown
-                    icon={Layers}
-                    iconColor="#a855f7"
+                  <MultiSelect
+                    icone={Layers}
+                    corDoIcone="var(--cor-colecao)"
                     placeholder="Todas as coleções"
-                    allLabel="Todas as coleções"
-                    itemLabelSingular="coleção"
-                    itemLabelPlural="coleções"
-                    options={collectionSelectOptions}
-                    selectedValues={productCollectionFilters}
-                    onChange={setProductCollectionFilters}
-                    accentColor="#a855f7"
+                    rotuloDeTodos="Todas as coleções"
+                    singular="coleção"
+                    plural="coleções"
+                    opcoes={collectionSelectOptions}
+                    selecionados={productCollectionFilters}
+                    aoMudar={setProductCollectionFilters}
+                    corDeDestaque="var(--cor-colecao)"
                   />
                 </div>
 
@@ -1991,31 +1980,31 @@ export default function ProdutosManager({
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: 1 }}>
                       {/* Filtro por Categoria (múltipla seleção) */}
-                      <MultiSelectDropdown
-                        icon={Tag}
-                        iconColor="var(--primary)"
+                      <MultiSelect
+                        icone={Tag}
+                        corDoIcone="var(--primary)"
                         placeholder="Todas as categorias"
-                        allLabel="Todas as categorias"
-                        itemLabelSingular="categoria"
-                        itemLabelPlural="categorias"
-                        options={categorySelectOptions}
-                        selectedValues={stockCategoryFilters}
-                        onChange={setStockCategoryFilters}
-                        accentColor="var(--primary)"
+                        rotuloDeTodos="Todas as categorias"
+                        singular="categoria"
+                        plural="categorias"
+                        opcoes={categorySelectOptions}
+                        selecionados={stockCategoryFilters}
+                        aoMudar={setStockCategoryFilters}
+                        corDeDestaque="var(--primary)"
                       />
 
                       {/* Filtro por Coleção (múltipla seleção) */}
-                      <MultiSelectDropdown
-                        icon={Layers}
-                        iconColor="#a855f7"
+                      <MultiSelect
+                        icone={Layers}
+                        corDoIcone="var(--cor-colecao)"
                         placeholder="Todas as coleções"
-                        allLabel="Todas as coleções"
-                        itemLabelSingular="coleção"
-                        itemLabelPlural="coleções"
-                        options={collectionSelectOptions}
-                        selectedValues={stockCollectionFilters}
-                        onChange={setStockCollectionFilters}
-                        accentColor="#a855f7"
+                        rotuloDeTodos="Todas as coleções"
+                        singular="coleção"
+                        plural="coleções"
+                        opcoes={collectionSelectOptions}
+                        selecionados={stockCollectionFilters}
+                        aoMudar={setStockCollectionFilters}
+                        corDeDestaque="var(--cor-colecao)"
                       />
 
                       {/* Contador e Botão Limpar */}
@@ -3201,33 +3190,33 @@ export default function ProdutosManager({
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1 }}>
                   {/* Filtro por Categoria (múltipla seleção) */}
-                  <MultiSelectDropdown
-                    icon={Tag}
-                    iconColor="var(--primary)"
+                  <MultiSelect
+                    icone={Tag}
+                    corDoIcone="var(--primary)"
                     placeholder="Todas as categorias"
-                    allLabel="Todas as categorias"
-                    itemLabelSingular="categoria"
-                    itemLabelPlural="categorias"
-                    options={categorySelectOptions}
-                    selectedValues={replenishCategoryFilters}
-                    onChange={setReplenishCategoryFilters}
-                    minWidth="160px"
-                    accentColor="var(--primary)"
+                    rotuloDeTodos="Todas as categorias"
+                    singular="categoria"
+                    plural="categorias"
+                    opcoes={categorySelectOptions}
+                    selecionados={replenishCategoryFilters}
+                    aoMudar={setReplenishCategoryFilters}
+                    larguraMinima="160px"
+                    corDeDestaque="var(--primary)"
                   />
 
                   {/* Filtro por Coleção (múltipla seleção) */}
-                  <MultiSelectDropdown
-                    icon={Layers}
-                    iconColor="#a855f7"
+                  <MultiSelect
+                    icone={Layers}
+                    corDoIcone="var(--cor-colecao)"
                     placeholder="Todas as coleções"
-                    allLabel="Todas as coleções"
-                    itemLabelSingular="coleção"
-                    itemLabelPlural="coleções"
-                    options={collectionSelectOptions}
-                    selectedValues={replenishCollectionFilters}
-                    onChange={setReplenishCollectionFilters}
-                    minWidth="160px"
-                    accentColor="#a855f7"
+                    rotuloDeTodos="Todas as coleções"
+                    singular="coleção"
+                    plural="coleções"
+                    opcoes={collectionSelectOptions}
+                    selecionados={replenishCollectionFilters}
+                    aoMudar={setReplenishCollectionFilters}
+                    larguraMinima="160px"
+                    corDeDestaque="var(--cor-colecao)"
                   />
                 </div>
 
@@ -3590,109 +3579,8 @@ export default function ProdutosManager({
         products={products}
       />
 
-      {/* MODAL DE FOTO EXPANDIDA (LIGHTBOX) */}
-      {expandedPhoto && (
-        <div 
-          onClick={() => setExpandedPhoto(null)}
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(6px)',
-            WebkitBackdropFilter: 'blur(6px)',
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px'
-          }}
-          className="animate-fade-in"
-        >
-          <div 
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-strong)',
-              borderRadius: '20px',
-              maxWidth: '480px',
-              width: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08)',
-              position: 'relative'
-            }}
-            className="animate-slide-up"
-          >
-            {/* Header: Nome do Produto e Botão Fechar */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '14px 18px',
-              borderBottom: '1px solid var(--border-subtle)',
-              gap: '12px'
-            }}>
-              <span style={{
-                fontSize: '16px',
-                fontWeight: 700,
-                color: 'var(--text-primary)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap'
-              }} title={expandedPhoto.nome}>
-                {expandedPhoto.nome}
-              </span>
-
-              <button
-                type="button"
-                onClick={() => setExpandedPhoto(null)}
-                style={{
-                  background: 'var(--bg-surface-elevated)',
-                  border: '1px solid var(--border-subtle)',
-                  color: 'var(--text-secondary)',
-                  borderRadius: 'var(--radius-full)',
-                  width: '32px',
-                  height: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  flexShrink: 0
-                }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Imagem do Produto */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '16px',
-              background: 'var(--bg-app)',
-              maxHeight: '70vh',
-              overflow: 'hidden'
-            }}>
-              <img 
-                src={expandedPhoto.url} 
-                alt={expandedPhoto.nome}
-                style={{
-                  maxWidth: '100%',
-                  maxHeight: '65vh',
-                  objectFit: 'contain',
-                  borderRadius: '12px',
-                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)'
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Foto ampliada (F5-T02.c) */}
+      <Lightbox foto={expandedPhoto} aoFechar={() => setExpandedPhoto(null)} />
     </div>
   );
 }

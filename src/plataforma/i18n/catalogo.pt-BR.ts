@@ -66,4 +66,13 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'login.entrando': 'Entrando...',
   'login.entrar': 'Entrar no Sistema',
   'comum.busca.limpar': 'Limpar busca',
+  'comum.fechar': 'Fechar',
+  'comum.selecao.placeholder': 'Selecionar...',
+  'comum.selecao.todos': 'Todos',
+  'comum.selecao.item': 'item',
+  'comum.selecao.itens': 'itens',
+  'comum.selecao.limpar': 'Limpar seleção',
+  'comum.selecao.buscar': 'Buscar {item}...',
+  'comum.selecao.marcarTodas': 'Marcar todas',
+  'comum.selecao.nenhum': 'Nenhum resultado',
 };

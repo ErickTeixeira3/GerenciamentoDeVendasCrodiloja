@@ -94,12 +94,12 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | COMUM-04 | Usa white-space: pre-line. Ícone AlertTriangle ou HelpCircle. Se não estiver montado,… | UAT-02 (passo a aprovar) |
 | COMUM-05 | Métodos toast.success, error, warning e info(msg, duration), com durações padrão de… | UAT-02 (passo a aprovar) |
 | COMUM-06 | Pilha no topo central, largura 90% com máximo de 440 px, z-index 9999, sem limite de… | UAT-02 (passo a aprovar) |
-| COMUM-07 | Gatilho mostra o placeholder, o nome do item, "1 {singular}" ou "N {plural}", com… | UAT-02 (passo a aprovar) |
-| COMUM-08 | X dentro do gatilho limpa a seleção. Seta gira ao abrir. | UAT-02 (passo a aprovar) |
-| COMUM-09 | Clique fora fecha. | UAT-02 (passo a aprovar) |
-| COMUM-10 | Busca interna só com mais de 5 opções. A busca persiste ao fechar. | UAT-02 (passo a aprovar) |
-| COMUM-11 | allLabel limpa a seleção (vazio significa todos). "Marcar todas" ignora a busca. | UAT-02 (passo a aprovar) |
-| COMUM-12 | Checkbox visual. count é opcional. | UAT-02 (passo a aprovar) |
+| COMUM-07 | Gatilho mostra o placeholder, o nome do item, "1 {singular}" ou "N {plural}", com… | unidade: `MultiSelect.test.tsx` (F5-T02.c, R-0105); UAT-02 (passo a aprovar) |
+| COMUM-08 | X dentro do gatilho limpa a seleção. Seta gira ao abrir. | unidade: `MultiSelect.test.tsx` (F5-T02.c, R-0105); UAT-02 (passo a aprovar) |
+| COMUM-09 | Clique fora fecha. | unidade: `MultiSelect.test.tsx` (F5-T02.c, R-0105); UAT-02 (passo a aprovar) |
+| COMUM-10 | Busca interna só com mais de 5 opções. A busca persiste ao fechar. | unidade: `MultiSelect.test.tsx` (F5-T02.c, R-0105); UAT-02 (passo a aprovar) |
+| COMUM-11 | allLabel limpa a seleção (vazio significa todos). "Marcar todas" ignora a busca. | unidade: `MultiSelect.test.tsx` (F5-T02.c, R-0105); UAT-02 (passo a aprovar) |
+| COMUM-12 | Checkbox visual. count é opcional. | unidade: `MultiSelect.test.tsx` (F5-T02.c, R-0105); UAT-02 (passo a aprovar) |
 | PDVCAT-01 | Só exibe produtos com ativo !== false. | E2E: `pdv.spec.ts` › mostra só ativos, agrupados por categoria em A-Z, com "Outros" no fim |
 | PDVCAT-02 | Busca por nome com lowercase, trim e includes. Não ignora acentos, não tem debounce.… | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria |
 | PDVCAT-03 | Chips de categoria com multisseleção. "Todos (N ativos)" limpa a seleção. Chip… | E2E: `pdv.spec.ts` › busca por nome e filtro por categoria |

@@ -71,11 +71,16 @@ export const lerDaSessao = (page: Page, area: string, nome: string): Promise<unk
   );
 
 /** Faz o login com a conta de teste e espera o app autenticado. */
-export async function entrar(page: Page) {
+/** Abre o app e envia o login, sem esperar nada depois. */
+export async function preencherLogin(page: Page) {
   await page.goto('/');
   await page.getByPlaceholder('seu.email@exemplo.com').fill(CONTA.email);
   await page.locator('input[type="password"]').fill(SENHA_DO_EMULADOR);
   await page.getByRole('button', { name: /Entrar no Sistema/ }).click();
+}
+
+export async function entrar(page: Page) {
+  await preencherLogin(page);
   await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible();
   // As origens chegam depois do login, e a tela de Vendas lê a origem atual só ao abrir: sem esta espera,
   // abrir Vendas cedo demais começa em "Todas as Origens". A 1ª origem em A-Z vira a atual (SHELL-04).
