@@ -3,7 +3,7 @@
 // caminhos: o router (`router.tsx`) e o shell usam estas funções. Desde a F4-T08.b as seções, as abas e as sub-rotas
 // vêm das partes de interface dos módulos (`modulos.ui.ts`), não de listas fixas daqui.
 import type { EmpresaELoja } from './composicao';
-import { SECOES_DECLARADAS } from './modulos.ui';
+import { ABAS_DECLARADAS, SECOES_DECLARADAS } from './modulos.ui';
 
 export const SECOES: readonly string[] = SECOES_DECLARADAS.map((s) => s.id);
 /** O id de uma seção declarada por um módulo. */
@@ -31,9 +31,14 @@ const ehSecao = (texto: string): boolean => SECOES.includes(texto);
 
 /**
  * As abas internas que viram sub-rotas (F4-T02.c): o trecho da URL e o valor que a tela antiga usa. A 1ª é a padrão.
+ * Desde a F5-T05.a, as abas declaradas pelos módulos (`ABAS_DECLARADAS`) também, com o valor igual ao trecho.
  */
 const SUBSECOES: Readonly<Partial<Record<Secao, Readonly<Record<string, string>>>>> = Object.fromEntries(
-  SECOES_DECLARADAS.flatMap((s) => (s.subsecoes ? [[s.id, s.subsecoes]] : [])),
+  SECOES_DECLARADAS.flatMap((s) => {
+    const abas = Object.fromEntries((ABAS_DECLARADAS.get(s.id) ?? []).map((a) => [a.sub, a.sub]));
+    const todas = { ...s.subsecoes, ...abas };
+    return Object.keys(todas).length > 0 ? [[s.id, todas]] : [];
+  }),
 );
 
 const ehSub = (secao: Secao, sub: string): boolean => Object.hasOwn(SUBSECOES[secao] ?? {}, sub);

@@ -27,7 +27,7 @@ import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
 import { criarParticipacoesEmMemoria } from '@plataforma/infra/participacoes/memoria';
 import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
-import { montarSecoes } from '@plataforma/registros/modulo';
+import { montarAbas, montarSecoes } from '@plataforma/registros/modulo';
 import { criarPontosDeSlot } from '@plataforma/registros/slots';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
 
@@ -61,6 +61,12 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
     const secoes = montarSecoes([...MODULOS_DE_UI, UI_DO_EXEMPLO]);
     expect(secoes.map((s) => s.id)).toEqual(['pdv', 'vendas', 'produtos', 'precos', 'exemplo']);
     expect(secoes.at(-1)?.Tela).toBe(TelaDoExemplo);
+  });
+
+  it('aba: o exemplo põe uma aba na seção Produtos, depois das de hoje (F5-T05.a)', () => {
+    const modulos = [...MODULOS_DE_UI, UI_DO_EXEMPLO];
+    const abas = montarAbas(modulos, montarSecoes(modulos)).get('produtos') ?? [];
+    expect(abas.at(-1)?.sub).toBe('exemplo');
   });
 
   it('coleção, contribuidor do lote e assinante: a venda grava o resumo no mesmo lote e avisa o exemplo', async () => {

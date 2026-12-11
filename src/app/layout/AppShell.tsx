@@ -36,9 +36,11 @@ import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { useCelularDeitado } from '@plataforma/ui/hooks/useMediaQuery';
 import type { LayoutDoApp } from '@plataforma/ui/layout/layout';
+import type { AbasDaSecao } from '@plataforma/ui/layout/abas';
+import { ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 
-import { precarregarTelas, ProdutosManager, RegrasPrecoView, telaDoModulo } from './telasAntigas';
+import { abasDaSecao, precarregarTelas, ProdutosManager, RegrasPrecoView, telaDoModulo } from './telasAntigas';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
 import css from './AppShell.module.css';
 
@@ -76,6 +78,7 @@ export function AppShell({ sessao, onde, user }: Props) {
   if (subDaUrl && subs[secaoAtual] !== subDaUrl) setSubs({ ...subs, [secaoAtual]: subDaUrl });
 
   // Dados do Firestore: as stores da sessão, um listener por coleção (F4-T01.c)
+  const dados = useValores(sessao.colecoes, SEM_DADOS);
   const {
     categorias: categories,
     colecoes: collections,
@@ -85,7 +88,7 @@ export function AppShell({ sessao, onde, user }: Props) {
     regras: priceRules,
     promocoes: promotions,
     formas: paymentDiscounts,
-  } = useValores(sessao.colecoes, SEM_DADOS);
+  } = dados;
 
   // Origem e depósito selecionados: guardados por conta, empresa e loja e validados contra as listas (F4-T01.b, M15)
   const { origemAtual: currentEventId, depositoSelecionado } = useValores(sessao.selecoes, SEM_SELECOES);
@@ -133,6 +136,23 @@ export function AppShell({ sessao, onde, user }: Props) {
       cancelar: sessao.casosDeUso.vendas.cancelar,
     };
   }, [sessao]);
+
+  // As abas de uma seção (F5-T05.a): as declaradas pelos módulos, a ativa pela URL (ou a última, ou a 1ª).
+  const tamanhoDaColecao = (colecao: string) => {
+    const valor: unknown = (dados as Readonly<Record<string, unknown>>)[colecao];
+    return Array.isArray(valor) ? valor.length : undefined;
+  };
+  const abasDe = (secao: Secao): AbasDaSecao | null => {
+    const abas = abasDaSecao(secao, tamanhoDaColecao);
+    const primeira = abas[0];
+    if (!primeira) return null;
+    const pedida = subs[secao];
+    return {
+      abas,
+      ativa: pedida && abas.some((a) => a.sub === pedida) ? pedida : primeira.sub,
+      irPara: (sub) => navegar(caminhoDaSecao(onde, secao, sub)),
+    };
+  };
 
   const abaInterna = (secao: Secao) => ({
     abaInterna: abaInternaDaSub(secao, subs[secao]),
@@ -201,11 +221,15 @@ export function AppShell({ sessao, onde, user }: Props) {
             <ProvedorDoHistorico valor={dependenciasDoHistorico}>
               {SECOES_DECLARADAS.map((s) => {
                 const Tela = s.Tela ?? telaDoModulo(s.id);
+                const abas = abasDe(s.id);
+                const tela = Tela ? <Tela /> : telaAntiga(s.id);
                 return (
                   visitadas.includes(s.aba) && (
                     <Activity key={s.id} mode={modo(s.aba)}>
                       <ErrorBoundary secao={t(s.rotulo)}>
-                        <Suspense fallback={<TelaDeCarregamento />}>{Tela ? <Tela /> : telaAntiga(s.id)}</Suspense>
+                        <Suspense fallback={<TelaDeCarregamento />}>
+                          {abas ? <ProvedorDasAbas valor={abas}>{tela}</ProvedorDasAbas> : tela}
+                        </Suspense>
                       </ErrorBoundary>
                     </Activity>
                   )

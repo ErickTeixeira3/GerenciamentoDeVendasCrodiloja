@@ -8,12 +8,12 @@ const MANIFESTO = 'dist/.vite/manifest.json';
 const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
 
 /**
- * Limites em kB com gzip (medidos no R-0099; depois do login, no R-0110; a abertura e o total, no R-0112); as seções pelo arquivo da
+ * Limites em kB com gzip (medidos no R-0099; depois do login, no R-0113; a abertura e o total, no R-0112); as seções pelo arquivo da
  * tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 123,
-  depoisDoLogin: 195,
+  depoisDoLogin: 196,
   secoes: {
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
     'src/modulos/vendas/ui/historico/TelaDoHistorico.tsx': 16,

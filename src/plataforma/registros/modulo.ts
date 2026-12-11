@@ -99,11 +99,34 @@ export interface SecaoDef<Componente = unknown> {
   readonly carregarTela?: () => Promise<{ readonly default: Componente }>;
 }
 
-/** Parte de interface do módulo (`modulo.ui.ts`, D-72): as seções; slots e textos entram nas tarefas que os usam. */
+/**
+ * Uma aba de uma seção (F5-T05.a; D-62, D-73; plano §4.8): a tela de uma sub-rota, declarada pelo módulo que a desenha.
+ * Uma seção pode ter abas de módulos diferentes (Produtos: catálogo e estoque; Preços: precificação, promoções e
+ * pagamentos); a tela da seção desenha a barra de abas e o conteúdo da ativa, pelo que o `app/` lhe dá.
+ */
+export interface AbaDef<Componente = unknown> {
+  /** O id da seção. */
+  readonly secao: string;
+  /** O trecho da URL, que vira uma sub-rota da seção. */
+  readonly sub: string;
+  /** Posição na barra (menor primeiro). */
+  readonly ordem: number;
+  /** A chave do rótulo no catálogo de textos. */
+  readonly rotulo: string;
+  readonly icone?: Componente;
+  /** A coleção da sessão cujo tamanho aparece no rótulo ("Produtos (12)"); ausente = sem contagem. */
+  readonly contagem?: string;
+  /** A tela da aba, carregada sob demanda; lê a sessão sozinha. */
+  readonly carregarTela: () => Promise<{ readonly default: Componente }>;
+}
+
+/** Parte de interface do módulo (`modulo.ui.ts`, D-72): as seções e as abas; slots e textos entram nas tarefas que os usam. */
 export interface ModuloUiDef<Componente = unknown> {
   /** O mesmo id da parte de dados. */
   readonly id: string;
   readonly secoes: readonly SecaoDef<Componente>[];
+  /** Abas de seções (deste ou de outro módulo abaixo dele). */
+  readonly abas?: readonly AbaDef<Componente>[];
 }
 
 /** As seções dos módulos, na ordem do menu; ids e abas repetidos são erro na montagem. */
@@ -117,4 +140,22 @@ export function montarSecoes<C>(modulos: readonly ModuloUiDef<C>[]): SecaoDef<C>
     }
   }
   return [...secoes].sort((a, b) => a.ordem - b.ordem);
+}
+
+/**
+ * As abas dos módulos, por seção e na ordem da barra (F5-T05.a). Erro na montagem: aba de seção que não existe ou a
+ * mesma sub declarada duas vezes.
+ */
+export function montarAbas<C>(
+  modulos: readonly ModuloUiDef<C>[],
+  secoes: readonly SecaoDef<C>[],
+): ReadonlyMap<string, readonly AbaDef<C>[]> {
+  const porSecao = new Map<string, AbaDef<C>[]>();
+  for (const aba of modulos.flatMap((m) => m.abas ?? [])) {
+    if (!secoes.some((s) => s.id === aba.secao)) throw new Error(`Aba de seção desconhecida: "${aba.secao}"`);
+    const lista = porSecao.get(aba.secao) ?? [];
+    if (lista.some((a) => a.sub === aba.sub)) throw new Error(`Aba repetida: "${aba.secao}/${aba.sub}"`);
+    porSecao.set(aba.secao, [...lista, aba]);
+  }
+  return new Map([...porSecao].map(([secao, abas]) => [secao, [...abas].sort((a, b) => a.ordem - b.ordem)]));
 }

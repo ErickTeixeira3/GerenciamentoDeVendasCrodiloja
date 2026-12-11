@@ -30,6 +30,16 @@ export const UI_DO_EXEMPLO: ModuloUiDef<ComponenteDaSecao> = {
   secoes: [
     { id: 'exemplo', aba: 'exemplo', rotulo: 'exemplo.titulo', ordem: 90, icone: IconeDoExemplo, Tela: TelaDoExemplo },
   ],
+  // F5-T05.a: uma aba nova numa seção de outro módulo, com sub-rota própria.
+  abas: [
+    {
+      secao: 'produtos',
+      sub: 'exemplo',
+      ordem: 99,
+      rotulo: 'exemplo.titulo',
+      carregarTela: async () => ({ default: TelaDoExemplo }),
+    },
+  ],
 };
 
 /** Uma contribuição para um slot de outro módulo, só com o recurso do plano ligado. */

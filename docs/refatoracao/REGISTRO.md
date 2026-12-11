@@ -136,6 +136,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0110](#r-0110) | 2026-12-11 | F5-T03.b2 | A tela do PDV no módulo vendas (`TelaDoPdv`, a `Tela` da seção carregada sob demanda), com a barra, a folha e a venda registrada; sai o `PDVView.jsx`. **F5-T03 concluída** | Não |
 | [R-0111](#r-0111) | 2026-12-11 | F5-T04.b | Editar venda no módulo vendas (`EditarVendaModal` em partes, iniciado uma vez por venda, M12; sem fechar no ESC nem no fundo); sai o `EditSaleModal.jsx` | Não |
 | [R-0112](#r-0112) | 2026-12-11 | F5-T04.a | O histórico de vendas no módulo vendas (`TelaDoHistorico`, a tela da seção carregada sob demanda, com filtros, indicadores, cartão e cancelamento travado, M1); sai o `VendasList.jsx`. **F5-T04 concluída** | Não |
+| [R-0113](#r-0113) | 2026-12-11 | F5-T05.a, F5-T06.a | O registro de abas das seções (`AbaDef`, `montarAbas`) e o contexto das abas na `plataforma/ui`, para as abas de vários módulos de Produtos e Preços; a T06 passa a um executor | Não |
 
 ## Modelo de entrada
 
@@ -3508,3 +3509,33 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** F5-T05.a (Produtos: a seção, as abas pelo registro de abas e os filtros).
+
+## R-0113
+
+**2026-12-11 · F5-T05.a e F5-T06.a · Registro de abas das seções**
+
+- **Decisões e IDs:** F5-T05.a e F5-T06.a (a parte comum); D-62, D-72, D-73, D-77, D-81; plano §4.8.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0113)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **Contexto:** Produtos (catálogo e estoque) e Preços (precificação, promoções e pagamentos) têm abas de módulos diferentes. O ponto de extensão vem antes das duas telas, num commit próprio, porque a T06 passa a um executor em paralelo (AGENTS.md §9), que começa deste commit. O usuário pediu a F5 inteira de uma vez; a divisão foi revista no plano.
+- **O que foi feito:**
+  1. `src/plataforma/registros/modulo.ts`: `AbaDef` (seção, sub, ordem, chave do rótulo, ícone, a coleção da sessão cujo tamanho aparece no rótulo e a tela sob demanda), `ModuloUiDef.abas` e `montarAbas`, que agrupa por seção, ordena e recusa aba de seção desconhecida e sub repetida. O plano chamava o tipo de `SubsecaoDef`; ficou `AbaDef`, para não confundir com o `SecaoDef.subsecoes` das telas antigas.
+  2. `src/plataforma/ui/layout/abas.ts` (tipos, contextos e `useAbasDaSecao`) e `ProvedorDasAbas.tsx` (`ProvedorDasAbas`, `ConteudoDaAba`, `LugarDaAcao` e `AcaoDaAba`, que leva o botão da aba ativa, como "Novo Produto", ao cabeçalho da seção por um portal). O `ConteudoDaAba` mantém as abas já abertas montadas e escondidas (`<Activity>`, como as seções): na tela antiga as abas eram um componente só, e a busca e os filtros de uma aba sobreviviam à troca; o botão de uma aba escondida não aparece.
+  3. `src/app/`: `ABAS_DECLARADAS` em `modulos.ui.ts`; em `telasAntigas.ts`, as telas das abas com a recarga e o pré-carregamento depois do login, e `abasDaSecao` (rótulo traduzido e contagem); em `rotas.ts`, as subs das abas viram sub-rotas da seção; no `AppShell`, a seção com abas fica dentro do `ProvedorDasAbas` (a aba ativa pela URL, ou a 1ª; trocar de aba navega).
+  4. O módulo de exemplo (`tests/extensao/`) declara uma aba na seção Produtos.
+- **Mudança visível:** nenhuma. Nenhuma seção do app declara abas ainda.
+- **Testes:** `src/plataforma/registros/abas.test.ts` (2: montagem e ordem; seção desconhecida e aba repetida), `src/plataforma/ui/layout/ProvedorDasAbas.test.tsx` (3: barra e conteúdo, troca de aba com a busca preservada e o botão só da aba visível; aba inexistente; ação fora de uma seção) e um caso novo em `tests/extensao/extensao.test.tsx` (a aba do exemplo depois das de hoje).
+- **Execuções:**
+  - `npx vitest run src/plataforma/ui/layout src/plataforma/registros tests/extensao src/app`: 75 passando.
+  - Primeira tentativa: o `lint:base` recusou o hook no mesmo arquivo dos componentes (`only-export-components`); o contexto e o hook foram para `abas.ts`, como o `layout.ts` e o `ProvedorDoLayout.tsx`.
+  - `npm run test:e2e`: 51 passando e 1 com o tempo esgotado (`pdv.spec.ts`, "sair espera os envios pendentes"), com a máquina carregada pelos testes de unidade rodando junto (7,2 min, contra 3,4); `npm run test:e2e -- pdv.spec.ts` sozinho: 13 passando. Nenhuma tela usa as abas ainda.
+  - Linhas de base sem mudança.
+  - Bundle: depois do login, 195,10 kB (limite 195: o contexto e o registro das abas, no shell); pela D-79, o limite subiu para **196**. Abertura 122,37 de 123; total 368,46 de 369,5.
+  - Primeira tentativa de commit: o `deploy.test.ts` estourou os 5 s com a máquina carregada (o mesmo do R-0046 e do R-0050); passou na seguinte.
+- **Arquivos:**
+  - novos: `src/plataforma/registros/abas.test.ts`, `src/plataforma/ui/layout/abas.ts`, `src/plataforma/ui/layout/ProvedorDasAbas.tsx` e `ProvedorDasAbas.test.tsx`;
+  - alterados: `src/plataforma/registros/modulo.ts`, `src/app/modulos.ui.ts`, `src/app/rotas.ts`, `src/app/layout/telasAntigas.ts`, `src/app/layout/AppShell.tsx`, `tests/extensao/moduloDeExemplo.ts`, `tests/extensao/extensao.test.tsx` e `.size-limit.mjs`;
+  - documentação: `02-plano.md` (o `AbaDef`, a divisão entre agentes revista e o andamento) e este registro. O MAPA não muda: nenhum trecho do código antigo saiu.
+- **Como verificar:** `npx vitest run src/plataforma/registros src/plataforma/ui/layout tests/extensao`.
+- **Como reverter:** `git revert` deste commit (nenhuma seção usa as abas ainda).
+- **De onde continuar:** F5-T05 (Produtos, com o coordenador) e F5-T06 (Preços, com o executor `agente/f5-t06`), depois a F5-T08.
