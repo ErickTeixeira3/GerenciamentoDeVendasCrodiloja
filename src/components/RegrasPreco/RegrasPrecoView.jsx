@@ -20,8 +20,8 @@ import {
   togglePromotionActive,
   deletePromotion, mensagemParaTela
 } from '../../services/firestoreService';
-import { toast } from '../Common/ToastContainer';
-import { confirmDialog } from '../Common/ConfirmModal';
+import { toast } from '@plataforma/ui/avisos/toast';
+import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import RegraPrecoModal from './RegraPrecoModal';
 import PromocaoModal from './PromocaoModal';
 import FormasPagamentoConfig from './FormasPagamentoConfig';

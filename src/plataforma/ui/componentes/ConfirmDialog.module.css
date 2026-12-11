@@ -1,0 +1,124 @@
+/* Diálogo de confirmação (F5-T02.a): o visual do ConfirmModal de antes, com tokens. */
+.fundo {
+  background: rgb(var(--rgb-preto) / 0.72);
+  backdrop-filter: blur(4px);
+  z-index: var(--camada-confirmacao);
+  padding: 16px;
+}
+
+.painel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 24px;
+  max-width: 430px;
+  width: 100%;
+  box-shadow: 0 20px 40px rgb(var(--rgb-preto) / 0.35);
+  animation: entrar 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.titulo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.titulo h3 {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+  line-height: 1.25;
+}
+
+.icone {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.icone.perigo {
+  background: rgb(var(--rgb-vermelho) / 0.15);
+  color: var(--danger);
+}
+
+.icone.pergunta {
+  background: rgb(var(--rgb-ceu) / 0.15);
+  color: var(--primary);
+}
+
+.fechar {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+}
+
+.mensagem {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 22px 0;
+  white-space: pre-line;
+}
+
+.acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.cancelar {
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.confirmar {
+  color: var(--texto-sobre-primaria);
+  border: none;
+  padding: 10px 20px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.confirmar.perigo {
+  background: var(--danger);
+  box-shadow: 0 4px 14px rgb(var(--rgb-vermelho) / 0.35);
+}
+
+.confirmar.pergunta {
+  background: var(--primary);
+  box-shadow: 0 4px 14px rgb(var(--rgb-ceu) / 0.35);
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

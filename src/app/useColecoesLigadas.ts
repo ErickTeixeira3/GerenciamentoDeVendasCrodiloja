@@ -2,7 +2,7 @@
 // F4-T06.a). M8 (F1-T08): um erro de listener vira um aviso fixo na tela, um por tipo de erro na sessão.
 import { useEffect } from 'react';
 
-import { toast } from '../components/Common/ToastContainer';
+import { toast } from '@plataforma/ui/avisos/toast';
 import type { ComposicaoDaSessao } from './composicao';
 
 export function useColecoesLigadas(sessao: ComposicaoDaSessao | null): void {

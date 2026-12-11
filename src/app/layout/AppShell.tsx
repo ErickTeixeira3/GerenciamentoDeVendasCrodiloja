@@ -24,17 +24,10 @@ import { Navbar } from './Navbar';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { ehCelularDeitado } from '@plataforma/config/breakpoints';
 import { t } from '@plataforma/i18n/t';
+import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
 import { useValores } from '@plataforma/ui/dados/useValores';
 
-import {
-  ConfirmModal,
-  EventosModal,
-  PDVView,
-  precarregarTelas,
-  ProdutosManager,
-  RegrasPrecoView,
-  VendasList,
-} from './telasAntigas';
+import { EventosModal, PDVView, precarregarTelas, ProdutosManager, RegrasPrecoView, VendasList } from './telasAntigas';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
 
 // Antes da sessão abrir, as listas vazias de antes (F4-T01.c).
@@ -236,7 +229,7 @@ export function AppShell({ sessao, onde, user }: Props) {
       />
 
       {/* Modais de Confirmação na Tela */}
-      <ConfirmModal />
+      <ConfirmDialog />
     </div>
   );
 }

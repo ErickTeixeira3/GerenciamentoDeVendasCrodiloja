@@ -29,8 +29,16 @@ module.exports = {
     {
       name: 'src-nao-importa-scripts-nem-testes',
       severity: 'error',
-      from: { path: '^src/' },
+      from: { path: '^src/', pathNot: TESTE },
       to: { path: '^(scripts|tests)/' },
+    },
+    {
+      name: 'teste-de-src-so-importa-o-apoio-dos-testes',
+      comment:
+        'Um teste em src/ usa o apoio comum dos testes (tests/suporte/, como o axe da F5-T02), e nada mais de fora.',
+      severity: 'error',
+      from: { path: ['^src/.*' + TESTE] },
+      to: { path: '^(scripts|tests)/', pathNot: '^tests/suporte/' },
     },
     {
       name: 'plataforma-so-importa-plataforma',

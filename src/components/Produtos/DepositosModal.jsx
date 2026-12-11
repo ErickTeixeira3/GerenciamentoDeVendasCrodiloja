@@ -21,8 +21,8 @@ import {
   ordenarDepositosV1,
   resumoDoDepositoV1
 } from '@modulos/estoque/publico/dominio';
-import { toast } from '../Common/ToastContainer';
-import { confirmDialog } from '../Common/ConfirmModal';
+import { toast } from '@plataforma/ui/avisos/toast';
+import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 
 export default function DepositosModal({ 
   isOpen, 

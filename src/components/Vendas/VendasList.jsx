@@ -10,8 +10,8 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { deleteSale, mensagemParaTela } from '../../services/firestoreService';
-import { toast } from '../Common/ToastContainer';
-import { confirmDialog } from '../Common/ConfirmModal';
+import { toast } from '@plataforma/ui/avisos/toast';
+import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import EditSaleModal from './EditSaleModal';
 import MultiSelectDropdown from '../Common/MultiSelectDropdown';
 import { dataDoInstante, formatarMomentoDaVenda, periodoAteHoje } from '@plataforma/dominio/datas';

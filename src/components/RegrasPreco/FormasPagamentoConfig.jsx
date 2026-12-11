@@ -6,7 +6,7 @@ import {
   Save
 } from 'lucide-react';
 import { savePaymentDiscounts, mensagemParaTela } from '../../services/firestoreService';
-import { toast } from '../Common/ToastContainer';
+import { toast } from '@plataforma/ui/avisos/toast';
 import { FORMAS_V1, normalizarFormasV1 } from '@modulos/pagamentos/publico/dominio';
 
 // As formas vêm do registro `pagamentos.formas`; os ícones ficam na tela

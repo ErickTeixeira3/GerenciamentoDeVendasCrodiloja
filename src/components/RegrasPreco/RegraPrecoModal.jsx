@@ -12,7 +12,7 @@ import {
   Sliders
 } from 'lucide-react';
 import { addPriceRule, updatePriceRule, mensagemParaTela } from '../../services/firestoreService';
-import { toast } from '../Common/ToastContainer';
+import { toast } from '@plataforma/ui/avisos/toast';
 
 import { reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import { formatarReaisV1, lerCampoDeReaisV1, mascararCentavosV1 } from '@plataforma/dominio/dinheiroLegado';

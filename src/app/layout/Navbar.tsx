@@ -3,7 +3,7 @@
 // das seções que os módulos declaram (`modulos.ui.ts`).
 import { LogOut, Moon, Sun } from 'lucide-react';
 
-import { confirmDialog } from '../../components/Common/ConfirmModal';
+import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { SECOES_DECLARADAS } from '../modulos.ui';
 import { useTema } from '../providers/tema';
 import { sairComAviso } from '../sair';

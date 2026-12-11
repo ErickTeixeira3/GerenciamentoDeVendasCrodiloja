@@ -1,0 +1,27 @@
+/* Modal (F5-T02.a): só a posição do fundo e o painel sem o estilo do navegador para <dialog> (posição, margem, borda,
+   espaço, fundo e cor). O :where não pesa na especificidade, então as classes de cada tela sempre valem. */
+.fundo {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:where(.fundo > dialog) {
+  position: static;
+  inset: auto;
+  margin: 0;
+  border: none;
+  padding: 0;
+  background: none;
+  color: inherit;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+}
+
+.fundo > dialog:focus {
+  outline: none;
+}

@@ -21,7 +21,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { createSale, mensagemParaTela } from '../../services/firestoreService';
-import { toast } from '../Common/ToastContainer';
+import { toast } from '@plataforma/ui/avisos/toast';
 import { reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import {
   agruparCatalogoDoPdvV1,

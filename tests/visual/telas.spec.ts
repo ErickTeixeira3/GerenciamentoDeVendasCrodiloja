@@ -2,7 +2,7 @@
 // redesenho (D-66): uma diferença só é aceita com motivo (bug corrigido ou acessibilidade), registrada no REGISTRO,
 // e a captura daquela tela é gravada de novo no mesmo commit.
 import { entrar } from '../e2e/suporte/app';
-import { D } from '../e2e/suporte/dados';
+import { CONTA, D } from '../e2e/suporte/dados';
 import { expect, fotografar, secao, test } from './suporte';
 
 test('login', async ({ page }) => {
@@ -136,4 +136,11 @@ test('origens', async ({ page }) => {
   await page.getByTitle('Adicionar nova origem').click();
   await expect(page.getByTitle('Renomear origem').first()).toBeVisible();
   await fotografar(page, 'origens');
+});
+
+test('confirmação', async ({ page }) => {
+  await entrar(page);
+  await page.getByTitle(`Sair (${CONTA.email})`).click();
+  await expect(page.getByRole('button', { name: 'Sim, sair' })).toBeVisible();
+  await fotografar(page, 'confirmacao');
 });

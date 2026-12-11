@@ -126,6 +126,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0100](#r-0100) | 2026-12-11 | F5 | Liberação da F5: D-81 (capturas locais, um agente só, `axe-core`, dinheiro escrito como hoje), D-82 (telas no formato de hoje até a F6-T02), fichas e ordem da F5 | Não |
 | [R-0101](#r-0101) | 2026-12-11 | F5-T01.a | Capturas "antes" (134, fora do repositório) e `npm run test:visual`, que compara cada tela com elas | Não |
 | [R-0102](#r-0102) | 2026-12-11 | F5-T01.b | Tokens (paleta em canais RGB, cores semânticas e escalas), `base.css`, pontos de quebra, cores por loja e `check:estilos` (1.326 na linha de base); capturas "antes" regravadas com a versão fixa. **F5-T01 concluída** | Não |
+| [R-0103](#r-0103) | 2026-12-11 | F5-T02.a | Modal acessível (portal, `<dialog>`, foco preso, ESC empilhado e foco devolvido), `ConfirmDialog` e `Toasts` no lugar de `ConfirmModal.jsx` e `ToastContainer.jsx`; `axe-core` nos testes de componente | Não |
 
 ## Modelo de entrada
 
@@ -3147,3 +3148,30 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit (as capturas "antes" continuam válidas: foram gravadas com o código anterior).
 - **De onde continuar:** F5-T02.a (Modal, foco, `ConfirmDialog` e `Toast`, com o `axe-core`).
+
+## R-0103
+
+**2026-12-11 · F5-T02.a · Modal, `ConfirmDialog` e `Toasts`**
+
+- **Decisões e IDs:** F5-T02 (1ª parte); D-66, D-81 (`axe-core`); DoD-20; M20; COMUM-01 a COMUM-06.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0103)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. `axe-core` 4.14.1 (exata, `devDependencies`) e `tests/suporte/axe.ts` (`violacoesGraves`: violações sérias e críticas, sem o contraste, que o jsdom não calcula, e sem as regras da página inteira, título e idioma, que o `index.html` cumpre). O dependency-cruiser ganhou a regra `teste-de-src-so-importa-o-apoio-dos-testes`: um teste em `src/` pode importar `tests/suporte/`; o código de `src/` continua sem importar `scripts/` nem `tests/`.
+  2. `src/plataforma/ui/hooks/useEscapeKey.ts`: ESC empilhado. Cada uso ativo entra numa pilha, e um único ouvinte na janela chama só o último.
+  3. `src/plataforma/ui/componentes/Modal.tsx` (+ `.module.css`): portal no `body`, painel `<dialog open>` com `aria-modal`, nome (`rotulo` ou `rotuloPor`) e descrição, foco inicial (o `focoInicial` ou o 1º focável), Tab e Shift+Tab presos no painel, ESC pela pilha, clique no fundo (com `fecharNoFundo`, padrão `true`) e o foco devolvido a quem o tinha. O fundo e o painel recebem as classes de cada tela; o estilo do navegador para `<dialog>` é zerado com `:where`, sem peso de especificidade. A 1ª versão usava `role="dialog"` num `div` com `onKeyDown`, e o lint barrou (`prefer-tag-over-role` e `no-noninteractive-element-interactions`); o foco preso passou para um ouvinte no elemento.
+  4. `ConfirmDialog.tsx` (+ `.module.css`) no lugar de `components/Common/ConfirmModal.jsx`: o mesmo visual, com tokens (`rgb(var(--rgb-…) / α)` e `--camada-confirmacao`, novo, 9998), sobre o `Modal`. A fila e a fachada `confirmDialog` foram para `src/plataforma/ui/confirmacao/confirmar.ts`, com os mesmos padrões de texto. O X ganhou nome ("Fechar").
+  5. `Toasts.tsx` (+ `.module.css`) no lugar de `components/Common/ToastContainer.jsx`: o mesmo visual, com tokens; cada aviso com `role` (`alert` no erro, `status` nos outros). A fachada `toast` foi para `src/plataforma/ui/avisos/toast.ts`, com as mesmas durações. O `App.tsx` monta o `Toasts`, e o `AppShell`, o `ConfirmDialog`; o `telasAntigas.ts` perdeu o `ConfirmModal`.
+  6. Os 13 arquivos que importavam `toast` ou `confirmDialog` dos arquivos antigos (10 telas antigas, `Navbar.tsx`, `sair.ts` e `useColecoesLigadas.ts`) importam de `@plataforma/ui/...`. As fachadas ficaram como funções, sem provider nem hook (o MAPA previa `ConfirmProvider`, `useConfirm`, `ToastProvider` e `useToast`): as filas já são únicas para o app, e as telas antigas chamam as funções fora do React.
+- **Mudança visível:** nenhuma no visual. Para leitor de tela e teclado (DoD-20): o diálogo é anunciado como modal, com título e mensagem; o Tab não sai dele; o foco volta ao botão que o abriu; os avisos são anunciados.
+- **Testes:** `Modal.test.tsx` (4: portal e diálogo com nome sem violação do axe; foco inicial, Tab dando a volta e foco devolvido; ESC só no de cima; fundo e `fecharNoFundo`), `ConfirmDialog.test.tsx` (3: o caso do M20, movido de `components/Common/ConfirmModal.test.tsx`; nome, descrição, foco no confirmar, axe e ESC; fundo e X) e `Toasts.test.tsx` (1: papéis, axe e o X). Matriz: COMUM-01 e o M20 apontam para o teste novo; o COMUM-03 ganhou a cobertura de unidade.
+- **Execuções:**
+  - `lint:base` 84 → 77 (saíram as 7 de `ConfirmModal.jsx` e `ToastContainer.jsx`; a linha de base foi atualizada); `check:estilos` 1.326 → 1.296 (atualizada); `check:dependencias` ok (323 módulos); `typecheck` ok.
+  - `npm run test:e2e`: 50 passando.
+  - `npm run test:visual`: 22 passando, sem diferença. Captura nova `confirmacao` (a confirmação de saída, nos 3 layouts e 2 temas), gravada como "antes" com o código do `a89431f` (as mudanças guardadas com `git stash` durante a gravação) e comparada com o diálogo novo: sem diferença. Total: 23 testes, 140 capturas.
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/plataforma/ui/{hooks/useEscapeKey.ts,avisos/toast.ts,confirmacao/confirmar.ts}`, `src/plataforma/ui/componentes/{Modal,ConfirmDialog,Toasts}.{tsx,module.css,test.tsx}` (o teste do `ConfirmDialog` veio de `components/Common/ConfirmModal.test.tsx`, por `git mv`) e `tests/suporte/axe.ts`; removidos `src/components/Common/{ConfirmModal,ToastContainer}.jsx`; alterados `src/app/{App.tsx,sair.ts,useColecoesLigadas.ts}`, `src/app/layout/{AppShell.tsx,Navbar.tsx,telasAntigas.ts}`, 10 telas antigas (só o import), `src/plataforma/ui/estilos/tokens.css` (`--camada-confirmacao`), `.dependency-cruiser.cjs`, `tests/visual/telas.spec.ts`, `package.json`, `package-lock.json` e as linhas de base `linha-de-base-lint.json` e `excecoes-estilos.json`; documentação: `02-plano.md`, `MAPA.md` (4 linhas de `Common/`), `04-matriz-verificacao.md` e este registro.
+- **Como verificar:** `npx vitest run src/plataforma/ui/componentes` e `npm run test:visual -- -g confirma`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** F5-T02.b (campos e controles).

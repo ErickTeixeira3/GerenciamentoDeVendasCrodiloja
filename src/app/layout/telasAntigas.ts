@@ -5,7 +5,6 @@
 // seções abrirem mesmo sem rede.
 import { lazy, type ComponentType } from 'react';
 
-import ConfirmModalJs from '../../components/Common/ConfirmModal';
 import EventosModalJs from '../../components/Eventos/EventosModal';
 import { comRecarga } from '../recarga';
 
@@ -27,7 +26,6 @@ export function precarregarTelas(): void {
   for (const carga of Object.values(CARGAS)) void carga().catch(() => undefined);
 }
 
-export const ConfirmModal = tela(ConfirmModalJs);
 export const EventosModal = tela(EventosModalJs);
 export const PDVView = sobDemanda(CARGAS.pdv);
 export const ProdutosManager = sobDemanda(CARGAS.produtos);

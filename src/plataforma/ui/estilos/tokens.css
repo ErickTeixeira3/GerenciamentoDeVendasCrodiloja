@@ -119,6 +119,7 @@
   --camada-barra: 100;
   --camada-modal: 1000;
   --camada-modal-sobre-modal: 1100;
+  --camada-confirmacao: 9998;
   --camada-aviso: 9999;
 
   /* Espaço */

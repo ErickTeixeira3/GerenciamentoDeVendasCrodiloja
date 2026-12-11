@@ -13,7 +13,7 @@ import {
   QrCode
 } from 'lucide-react';
 import { updateSale, mensagemParaTela } from '../../services/firestoreService';
-import { toast } from '../Common/ToastContainer';
+import { toast } from '@plataforma/ui/avisos/toast';
 import { centavosDeReais, reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import { diferencaDaEdicaoV1 } from '@modulos/estoque/publico/dominio';
 import { FORMAS_V1 } from '@modulos/pagamentos/publico/dominio';

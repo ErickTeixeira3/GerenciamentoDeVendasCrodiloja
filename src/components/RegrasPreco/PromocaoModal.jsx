@@ -9,7 +9,7 @@ import {
   Search
 } from 'lucide-react';
 import { addPromotion, updatePromotion, mensagemParaTela } from '../../services/firestoreService';
-import { toast } from '../Common/ToastContainer';
+import { toast } from '@plataforma/ui/avisos/toast';
 
 export default function PromocaoModal({
   isOpen,

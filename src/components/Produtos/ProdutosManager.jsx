@@ -37,8 +37,8 @@ import {
   replenishStockBatch,
   convertImageToWebP, mensagemParaTela
 } from '../../services/firestoreService';
-import { toast } from '../Common/ToastContainer';
-import { confirmDialog } from '../Common/ConfirmModal';
+import { toast } from '@plataforma/ui/avisos/toast';
+import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import MultiSelectDropdown from '../Common/MultiSelectDropdown';
 import DepositosModal from './DepositosModal';
 import { centavosDeReais, reaisDeCentavos } from '@plataforma/dominio/dinheiro';

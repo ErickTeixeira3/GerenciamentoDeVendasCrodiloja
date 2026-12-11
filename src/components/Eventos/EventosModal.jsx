@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { Calendar, Plus, X, Check, Edit3, Trash2, CheckCircle2, Warehouse } from 'lucide-react';
 import { addEvent, updateEvent, deleteEvent, setEventDeposit, mensagemParaTela } from '../../services/firestoreService';
-import { toast } from '../Common/ToastContainer';
-import { confirmDialog } from '../Common/ConfirmModal';
+import { toast } from '@plataforma/ui/avisos/toast';
+import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 
 export default function EventosModal({ 
   isOpen, 

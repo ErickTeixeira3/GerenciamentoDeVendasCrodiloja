@@ -27,7 +27,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [M9 corrigido] … | F1-T05: invertido (R-0037) |
 | M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
 | M8 (erro de listener vira lista vazia em silêncio) | `shell.spec.ts` › [M8 corrigido] … e `src/app/colecoesDaSessao.test.ts` (unidade; até o R-0074, `src/services/firestoreService.test.ts`) | F1-T08: teste novo (R-0033) |
-| M20 (dois `confirmDialog` seguidos deixam o 1º pendente) | unidade: `src/components/Common/ConfirmModal.test.tsx` › [M20 corrigido] … e `src/plataforma/ui/confirmacao/fila.test.ts` | F4-T03.a: teste novo (R-0082) |
+| M20 (dois `confirmDialog` seguidos deixam o 1º pendente) | unidade: `src/plataforma/ui/componentes/ConfirmDialog.test.tsx` (até o R-0102, `src/components/Common/ConfirmModal.test.tsx`) › [M20 corrigido] … e `src/plataforma/ui/confirmacao/fila.test.ts` | F4-T03.a: teste novo (R-0082) |
 | M21 ("Carregar Produtos de Teste") | `regras.spec.ts` › [M21 corrigido] … | F1-T02: invertido (R-0031) |
 | M6 (desconto manual sobrescrito) [DECIDIR] | `pdv.spec.ts` › o desconto manual é sobrescrito … | F7-T01 e F7-T02 (D-09) |
 
@@ -88,9 +88,9 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-30 | Conta sem loja: "Sem acesso" e "Sair", sem ler dados; várias lojas: `/escolher`, com a última lembrada; uma só: entra direto… | E2E: `shell.spec.ts` › [F4-T06] conta sem participação<br>Unidade: `src/app/gates/EmpresaLojaGate.test.tsx`, `src/app/gates/entrada.test.ts`, `src/plataforma/aplicacao/participacoes.test.ts` e `tests/unidade/participacoes.test.ts` (F4-T06.a) |
 | SHELL-31 | Sair espera os envios pendentes (sem rede: aviso e a conta fica); outra conta no aparelho: cache e chaves da anterior apagados antes de ler… | E2E: `pdv.spec.ts` › sem rede › [F4-T06] sair espera os envios pendentes<br>Unidade: `src/plataforma/aplicacao/aparelho.test.ts` e `src/plataforma/infra/firebase/cacheDoAparelho.test.ts` (F4-T06.b) |
 | SHELL-32 | O login não baixa o banco nem as seções; depois dele, as seções abrem sem rede; carga que falha recarrega uma vez por versão… | E2E: `shell.spec.ts` › [F4-T04] o login não baixa o Firestore nem as seções e › [F4-T04] uma seção que falha ao carregar recarrega a página uma vez<br>Unidade: `src/app/recarga.test.ts`<br>Build: `npm run check:bundle` (`.size-limit.mjs`: abertura, depois do login e cada seção) (F4-T04) |
-| COMUM-01 | await confirmDialog({title, message, confirmText, cancelText, danger}) devolve um… | E2E: `shell.spec.ts` › logout pede confirmação; unidade: `ConfirmModal.test.tsx` (F4-T03.a) |
+| COMUM-01 | await confirmDialog({title, message, confirmText, cancelText, danger}) devolve um… | E2E: `shell.spec.ts` › logout pede confirmação; unidade: `ConfirmDialog.test.tsx` (F4-T03.a; F5-T02.a, R-0103) |
 | COMUM-02 | Valores padrão: "Confirmação", "Tem certeza que deseja prosseguir?", "Confirmar",… | E2E: `shell.spec.ts` › logout pede confirmação |
-| COMUM-03 | ESC, clique no fundo e X cancelam. Confirmar tem autoFocus, então Enter confirma. | UAT-02 (passo a aprovar) |
+| COMUM-03 | ESC, clique no fundo e X cancelam. Confirmar tem autoFocus, então Enter confirma. | unidade: `ConfirmDialog.test.tsx` (ESC, fundo, X e o foco no confirmar; F5-T02.a, R-0103); UAT-02 (passo a aprovar) |
 | COMUM-04 | Usa white-space: pre-line. Ícone AlertTriangle ou HelpCircle. Se não estiver montado,… | UAT-02 (passo a aprovar) |
 | COMUM-05 | Métodos toast.success, error, warning e info(msg, duration), com durações padrão de… | UAT-02 (passo a aprovar) |
 | COMUM-06 | Pilha no topo central, largura 90% com máximo de 440 px, z-index 9999, sem limite de… | UAT-02 (passo a aprovar) |
