@@ -135,6 +135,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0109](#r-0109) | 2026-12-11 | F5-T03.b1 | Carrinho e fechamento do PDV no módulo vendas (itens, descontos, formas, resumo e finalizar), com o carrinho travado durante a gravação e só a venda enviada saindo dele (M10) | Não |
 | [R-0110](#r-0110) | 2026-12-11 | F5-T03.b2 | A tela do PDV no módulo vendas (`TelaDoPdv`, a `Tela` da seção carregada sob demanda), com a barra, a folha e a venda registrada; sai o `PDVView.jsx`. **F5-T03 concluída** | Não |
 | [R-0111](#r-0111) | 2026-12-11 | F5-T04.b | Editar venda no módulo vendas (`EditarVendaModal` em partes, iniciado uma vez por venda, M12; sem fechar no ESC nem no fundo); sai o `EditSaleModal.jsx` | Não |
+| [R-0112](#r-0112) | 2026-12-11 | F5-T04.a | O histórico de vendas no módulo vendas (`TelaDoHistorico`, a tela da seção carregada sob demanda, com filtros, indicadores, cartão e cancelamento travado, M1); sai o `VendasList.jsx`. **F5-T04 concluída** | Não |
 
 ## Modelo de entrada
 
@@ -3443,3 +3444,67 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** F5-T04.a (histórico de vendas: a `Tela` da seção `vendas`; sai o `VendasList.jsx`, e o `editarVenda` sai da fachada).
+
+## R-0112
+
+**2026-12-11 · F5-T04.a · Histórico de vendas no módulo vendas; sai o `VendasList.jsx`**
+
+- **Decisões e IDs:** F5-T04 (fim); M1, M4 e M11 (como hoje), M12; D-18, D-66, D-72, D-73, D-79, D-81, D-82; DoD-13, DoD-20; VENHIS-01 a VENHIS-12.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0112)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **Contexto:** depois do R-0111, o usuário pediu para terminar a F5 inteira de uma vez ("só finaliza a fase 5 completa"). A partir daqui, cada tarefa vai num commit só, como o AGENTS.md §4 permite.
+- **O que foi feito:**
+  1. `src/modulos/vendas/ui/historico/`, num pedaço que carrega só quando a tela é aberta:
+     - `TelaDoHistorico.tsx`: título, "Limpar filtros", lista ou aviso de lista vazia, cancelamento e edição. O botão "Cancelar" de cada venda fica travado durante o cancelamento (M1).
+     - `FiltrosDoHistorico.tsx`.
+     - `IndicadoresDoHistorico.tsx`.
+     - `CartaoDaVenda.tsx`.
+     - Cada um tem o seu módulo de CSS.
+  2. A lógica da tela:
+     - `useHistorico.ts`: os filtros, as vendas filtradas pelo domínio (`filtrarVendasV1`) e os indicadores com as fórmulas de hoje, em reais.
+     - `diferencaDaRegraV1.ts`: o total "sem a regra da origem", com a regra pela última ativa (M4), como hoje.
+     - O momento de referência para "Hoje" e "Ontem" é lido de novo quando a lista muda. Antes, era lido a cada desenho; a regra de pureza do React não aceita isso.
+  3. Dependências: `dependencias.ts` e `ProvedorDoHistorico.tsx`, como no PDV. Trazem as listas, a origem do topo (o filtro começa nela) e os casos de uso `vendas.editar` e `vendas.cancelar`. O `AppShell` dá o valor, e a seção `vendas` carrega a tela pela `carregarTela`.
+  4. Saíram:
+     - `src/components/Vendas/VendasList.jsx` (a pasta `Vendas/` acabou);
+     - a entrada provisória `publico/ui/historico.ts`;
+     - o `editarVenda` e o `deleteSale` da fachada;
+     - a carga `vendas` de `telasAntigas.ts`.
+     
+     O limite do bloco da seção em `.size-limit.mjs` passou do `VendasList.jsx` para o `TelaDoHistorico.tsx`. O teste da recarga de seção, em `tests/e2e/shell.spec.ts`, agora intercepta o bloco novo.
+  5. Acessibilidade (DoD-20): o select da origem e os dois campos de data ganharam nome, e os botões ganharam `type="button"`.
+  6. Textos no catálogo (`vendas.historico.*` e `vendas.cancelar.*`), os mesmos de antes.
+- **Mudança visível:** nenhuma.
+- **Testes:** `TelaDoHistorico.test.tsx` novo, com 7 testes e o axe:
+  - lista e indicadores;
+  - filtro inicial e "Limpar filtros";
+  - os avisos de lista vazia;
+  - [M1] o cancelamento travado;
+  - a recusa;
+  - "Editar";
+  - a regra pela última ativa (M4).
+- **Execuções:**
+  - `npm run test:visual -- -g Vendas`: 4 passando, sem diferença com as "antes".
+  - `npm run test:e2e`: 52 passando.
+  - Linhas de base: `lint:base` 39 → 34, `check:estilos` 911 → 845, `check:tamanho` 8.519 → 7.766.
+  - Bundle: abertura 122,21 kB (limite 122: os textos novos do catálogo) e total 368,01 (limite 368); pela D-79, os limites subiram para **123** e **369,5**. Depois do login, 194,81 de 195; bloco `TelaDoHistorico`, 13,42 de 16 (o `VendasList` tinha 15,59). Cada tela da F5 põe os seus textos no catálogo, que vai na abertura; levar os textos de cada módulo para o bloco da tela dele fica como sugestão (as chaves do `t()` não são tipadas, então dá para fazer sem tocar nas telas).
+- **Arquivos:**
+  - novos: em `src/modulos/vendas/ui/historico/`, os arquivos `TelaDoHistorico.tsx`, `FiltrosDoHistorico.tsx`, `IndicadoresDoHistorico.tsx` e `CartaoDaVenda.tsx`, com os módulos de CSS, e `useHistorico.ts`, `diferencaDaRegraV1.ts`, `dependencias.ts`, `ProvedorDoHistorico.tsx` e `TelaDoHistorico.test.tsx`;
+  - alterados:
+    - `src/modulos/vendas/modulo.ui.ts` e `src/modulos/vendas/publico/ui/index.ts`;
+    - `src/app/layout/AppShell.tsx` e `src/app/layout/telasAntigas.ts`;
+    - `src/plataforma/i18n/catalogo.pt-BR.ts`;
+    - `src/services/firestoreService.js`;
+    - `tests/e2e/shell.spec.ts`;
+    - `.size-limit.mjs`;
+    - as linhas de base de `scripts/qualidade/`;
+  - removidos: `src/components/Vendas/VendasList.jsx` e `src/modulos/vendas/publico/ui/historico.ts`;
+  - documentação:
+    - `02-plano.md` (T04.a e **F5-T04 concluída**);
+    - `MAPA.md` (VendasList e a nota de que o arquivo saiu; Service: 790-889 e 890-962);
+    - `04-matriz-verificacao.md` (VENHIS-*);
+    - este registro.
+- **Como verificar:** `npx vitest run src/modulos/vendas/ui/historico`, `npm run test:e2e -- vendas.spec.ts shell.spec.ts` e `npm run test:visual -- -g Vendas`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** F5-T05.a (Produtos: a seção, as abas pelo registro de abas e os filtros).

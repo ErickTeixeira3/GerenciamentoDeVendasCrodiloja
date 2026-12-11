@@ -1,0 +1,53 @@
+/* Os indicadores do histórico (F5-T04.a): o visual do VendasList de antes, com tokens. */
+.grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.cartao {
+  background: var(--bg-surface);
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+.rotulo {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.valor {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.faturamento {
+  color: var(--primary);
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.semRegra {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ticket {
+  color: rgb(var(--rgb-esmeralda));
+}
+
+.itens {
+  color: var(--accent);
+}
+
+.lucro {
+  color: rgb(var(--rgb-ceu));
+}

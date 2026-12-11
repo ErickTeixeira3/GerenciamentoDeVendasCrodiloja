@@ -5,3 +5,6 @@ export * from '../../ui/useCarrinho';
 // As dependências da tela do PDV (F5-T03.b2): o `app/` dá o valor; a tela vem sob demanda, pela `carregarTela` da seção.
 export * from '../../ui/pdv/dependencias';
 export * from '../../ui/pdv/ProvedorDoPdv';
+// As do histórico (F5-T04.a), do mesmo jeito.
+export * from '../../ui/historico/dependencias';
+export * from '../../ui/historico/ProvedorDoHistorico';

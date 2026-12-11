@@ -211,7 +211,7 @@ test('[F4-T02] abas internas de Produtos e Preços na URL: recarregar mantém, t
 
 // F4-T04 (DoD-16): o login baixa só a entrada, o React e o Auth; o resto vem sob demanda. Depois do login, as telas
 // das seções são baixadas antes de abertas, para abrirem sem rede.
-const TELAS_SOB_DEMANDA = /\/assets\/(TelaDoPdv|VendasList|ProdutosManager|RegrasPrecoView)-[\w-]+\.js$/;
+const TELAS_SOB_DEMANDA = /\/assets\/(TelaDoPdv|TelaDoHistorico|ProdutosManager|RegrasPrecoView)-[\w-]+\.js$/;
 
 test('[F4-T04] o login não baixa o Firestore nem as seções; depois dele, as seções abrem sem rede @SHELL-32', async ({
   page,
@@ -248,7 +248,7 @@ test('[F4-T04] uma seção que falha ao carregar (deploy novo) recarrega a pági
   page.on('domcontentloaded', () => (documentos += 1));
   let falhas = 0;
   let servidos = 0;
-  await page.route(/\/assets\/VendasList-[\w-]+\.js$/, (rota) => {
+  await page.route(/\/assets\/TelaDoHistorico-[\w-]+\.js$/, (rota) => {
     if (documentos < 2) {
       falhas += 1;
       return rota.abort();

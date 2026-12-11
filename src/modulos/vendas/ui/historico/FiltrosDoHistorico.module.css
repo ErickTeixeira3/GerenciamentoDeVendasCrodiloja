@@ -1,0 +1,75 @@
+/* Os filtros do histórico (F5-T04.a): o visual do VendasList de antes, com tokens. Os campos mantêm a borda no foco,
+   como antes (a borda era um estilo na linha, acima do `select:focus` da base, que só soma a sombra). */
+.barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg-surface);
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.selecoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.origem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.iconeApagado {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.select,
+.select:focus {
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+}
+
+.opcao {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.periodo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-surface-elevated);
+  padding: 3px 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+}
+
+.data,
+.data:focus {
+  border: none;
+  background: transparent;
+  padding: 5px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.traco {
+  font-size: 12px;
+  color: var(--text-muted);
+}

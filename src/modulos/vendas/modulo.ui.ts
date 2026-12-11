@@ -1,5 +1,6 @@
 // Parte de interface do módulo (F4-T08.b; D-72): as seções PDV e Vendas. Só `app/` importa este arquivo.
-// Desde a F5-T03.b2, a seção `pdv` tem tela própria, carregada sob demanda (`TelaDoPdv`).
+// Desde a F5-T03.b2, a seção `pdv` tem tela própria, carregada sob demanda (`TelaDoPdv`); desde a F5-T04.a, a seção
+// `vendas` também (`TelaDoHistorico`).
 import { Receipt, ShoppingCart } from 'lucide-react';
 import type { ComponentType } from 'react';
 
@@ -16,6 +17,13 @@ export const UI_DE_VENDAS: ModuloUiDef<ComponentType<{ size?: number }>> = {
       icone: ShoppingCart,
       carregarTela: () => import('./ui/pdv/TelaDoPdv').then((m) => ({ default: m.TelaDoPdv })),
     },
-    { id: 'vendas', aba: 'vendas', rotulo: 'shell.aba.vendas', ordem: 20, icone: Receipt },
+    {
+      id: 'vendas',
+      aba: 'vendas',
+      rotulo: 'shell.aba.vendas',
+      ordem: 20,
+      icone: Receipt,
+      carregarTela: () => import('./ui/historico/TelaDoHistorico').then((m) => ({ default: m.TelaDoHistorico })),
+    },
   ],
 };

@@ -80,19 +80,8 @@ export const replenishStockBatch = (replenishments, depositoId = null) =>
 
 // --- VENDAS ---
 
-// O registro da venda (A6, F3-T04) saiu da fachada na F5-T03.b2: a tela do PDV chama o caso de uso `vendas.registrar`.
-
-// M2 (F3-T04): a edição roda numa transação que relê a venda gravada (não a cópia que a tela abriu) e recusa a venda
-// cancelada. Desde a F5-T04.b, o `EditarVendaModal` do módulo recebe o caso de uso, que devolve um `Result`; sai na
-// F5-T04.a, com o VendasList.
-export const editarVenda = (vendaId, venda) => casosDeUso().vendas.editar(vendaId, venda);
-
-// M1 (F1-T06; desde a F3-T04, no caso de uso cancelarVenda): uma transação relê a venda e os produtos. Se a venda
-// já foi cancelada (clique duplo ou outro aparelho), nada é gravado e o estoque não é estornado de novo.
-export async function deleteSale(saleOrId) {
-  const saleId = typeof saleOrId === "object" ? saleOrId.id : saleOrId;
-  return exigir(casosDeUso().vendas.cancelar(saleId));
-}
+// O registro, a edição e o cancelamento da venda saíram da fachada (F5-T03.b2 e F5-T04.a): as telas do módulo vendas
+// recebem os casos de uso `vendas.registrar`, `vendas.editar` e `vendas.cancelar` pelos provedores.
 
 
 // --- REGRAS DE PREÇO POR ORIGEM ---

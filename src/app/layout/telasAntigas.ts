@@ -13,7 +13,6 @@ import { comRecarga } from '../recarga';
 type TelaAntiga = ComponentType<Record<string, unknown>>;
 
 const CARGAS = {
-  vendas: comRecarga(() => import('../../components/Vendas/VendasList')),
   produtos: comRecarga(() => import('../../components/Produtos/ProdutosManager')),
   precos: comRecarga(() => import('../../components/RegrasPreco/RegrasPrecoView')),
 };
@@ -40,4 +39,3 @@ export function precarregarTelas(): void {
 
 export const ProdutosManager = sobDemanda(CARGAS.produtos);
 export const RegrasPrecoView = sobDemanda(CARGAS.precos);
-export const VendasList = sobDemanda(CARGAS.vendas);

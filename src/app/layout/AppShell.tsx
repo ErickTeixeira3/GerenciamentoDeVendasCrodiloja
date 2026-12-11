@@ -1,6 +1,7 @@
 // O layout da loja (F4-T02.d; antes a 2ª metade de `src/App.jsx`): barra, as seções e os modais globais. As seções vêm
 // dos módulos (`modulos.ui.ts`, F4-T08.b): uma seção com `Tela` ou `carregarTela` a monta, e a tela lê a sessão
-// sozinha (desde a F5-T03.b2, o PDV: as dependências pelo `ProvedorDoPdv` e o layout pelo `ProvedorDoLayout`); as
+// sozinha (desde a F5-T03.b2, o PDV: as dependências pelo `ProvedorDoPdv` e o layout pelo `ProvedorDoLayout`; desde a
+// F5-T04.a, Vendas, pelo `ProvedorDoHistorico`); as
 // outras são telas antigas, montadas aqui com as props que esperam (`telaAntiga`), até a F5 reescrevê-las.
 // A seção e a aba interna vêm da URL (F4-T02.a e T02.c); cada seção monta na 1ª visita e depois só se esconde
 // (`<Activity>`, F4-T02.b, M7), sem perder filtros e formulários. Desde a F4-T04, as telas das seções vêm sob demanda
@@ -23,7 +24,12 @@ import { ErrorBoundary } from '../gates/ErrorBoundary';
 import { SECOES_DECLARADAS } from '../modulos.ui';
 import { Navbar } from './Navbar';
 import { depositosDaTelaV1, OrigensModal, origensDaTelaV1 } from '@modulos/origens/publico/ui';
-import { ProvedorDoPdv, type DependenciasDoPdv } from '@modulos/vendas/publico/ui';
+import {
+  ProvedorDoHistorico,
+  ProvedorDoPdv,
+  type DependenciasDoHistorico,
+  type DependenciasDoPdv,
+} from '@modulos/vendas/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { t } from '@plataforma/i18n/t';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
@@ -32,7 +38,7 @@ import { useCelularDeitado } from '@plataforma/ui/hooks/useMediaQuery';
 import type { LayoutDoApp } from '@plataforma/ui/layout/layout';
 import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 
-import { precarregarTelas, ProdutosManager, RegrasPrecoView, telaDoModulo, VendasList } from './telasAntigas';
+import { precarregarTelas, ProdutosManager, RegrasPrecoView, telaDoModulo } from './telasAntigas';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
 import css from './AppShell.module.css';
 
@@ -76,7 +82,6 @@ export function AppShell({ sessao, onde, user }: Props) {
     origens: events,
     depositos: deposits,
     produtos: products,
-    vendas: sales,
     regras: priceRules,
     promocoes: promotions,
     formas: paymentDiscounts,
@@ -119,6 +124,15 @@ export function AppShell({ sessao, onde, user }: Props) {
     }),
     [sessao],
   );
+  const dependenciasDoHistorico = useMemo<DependenciasDoHistorico>(() => {
+    const { vendas, origens, produtos, categorias, colecoes, regras } = sessao.colecoes;
+    return {
+      listas: { vendas, origens, produtos, categorias, colecoes, regras },
+      origemAtual: sessao.selecoes.origemAtual,
+      editar: sessao.casosDeUso.vendas.editar,
+      cancelar: sessao.casosDeUso.vendas.cancelar,
+    };
+  }, [sessao]);
 
   const abaInterna = (secao: Secao) => ({
     abaInterna: abaInternaDaSub(secao, subs[secao]),
@@ -131,18 +145,6 @@ export function AppShell({ sessao, onde, user }: Props) {
   // As telas antigas das seções de hoje, com as props que cada uma espera (some na F5).
   const telaAntiga = (secao: string): ReactNode => {
     switch (secao) {
-      case 'vendas':
-        return (
-          <VendasList
-            sales={sales}
-            events={events}
-            currentEventId={currentEventId}
-            products={products}
-            categories={categories}
-            collections={collections}
-            priceRules={priceRules}
-          />
-        );
       case 'produtos':
         return (
           <ProdutosManager
@@ -196,18 +198,20 @@ export function AppShell({ sessao, onde, user }: Props) {
       <main className={css.conteudo}>
         <ProvedorDoLayout valor={layout}>
           <ProvedorDoPdv valor={dependenciasDoPdv}>
-            {SECOES_DECLARADAS.map((s) => {
-              const Tela = s.Tela ?? telaDoModulo(s.id);
-              return (
-                visitadas.includes(s.aba) && (
-                  <Activity key={s.id} mode={modo(s.aba)}>
-                    <ErrorBoundary secao={t(s.rotulo)}>
-                      <Suspense fallback={<TelaDeCarregamento />}>{Tela ? <Tela /> : telaAntiga(s.id)}</Suspense>
-                    </ErrorBoundary>
-                  </Activity>
-                )
-              );
-            })}
+            <ProvedorDoHistorico valor={dependenciasDoHistorico}>
+              {SECOES_DECLARADAS.map((s) => {
+                const Tela = s.Tela ?? telaDoModulo(s.id);
+                return (
+                  visitadas.includes(s.aba) && (
+                    <Activity key={s.id} mode={modo(s.aba)}>
+                      <ErrorBoundary secao={t(s.rotulo)}>
+                        <Suspense fallback={<TelaDeCarregamento />}>{Tela ? <Tela /> : telaAntiga(s.id)}</Suspense>
+                      </ErrorBoundary>
+                    </Activity>
+                  )
+                );
+              })}
+            </ProvedorDoHistorico>
           </ProvedorDoPdv>
         </ProvedorDoLayout>
       </main>

@@ -1,0 +1,170 @@
+/* O cartão de uma venda do histórico (F5-T04.a): o visual do VendasList de antes, com tokens. */
+.cartao {
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dados,
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.momento {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.seloDaTaxa {
+  font-size: 11px;
+  color: rgb(var(--rgb-ambar-escuro));
+  background: rgb(var(--rgb-ambar-escuro) / 0.12);
+}
+
+.origem {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.riscado {
+  text-decoration: line-through;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  margin-right: 2px;
+}
+
+.total {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--primary);
+  margin-right: 4px;
+}
+
+.editar,
+.cancelar {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.editar {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.cancelar {
+  background: var(--danger-light);
+  color: var(--danger);
+}
+
+.cancelar:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.itens {
+  background: var(--bg-surface-elevated);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nomeDoItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.quantidadeENome {
+  color: var(--text-secondary);
+}
+
+.quantidade {
+  color: var(--text-primary);
+}
+
+.categoria,
+.colecao {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.categoria {
+  background: rgb(var(--rgb-ceu) / 0.12);
+  color: var(--primary);
+}
+
+.colecao {
+  background: rgb(var(--rgb-roxo) / 0.12);
+  color: rgb(var(--rgb-roxo));
+}
+
+.valoresDoItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.riscadoDoItem {
+  text-decoration: line-through;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.subtotal {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.desconto,
+.taxa {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  border-top: 1px dashed var(--border-subtle);
+  padding-top: 4px;
+}
+
+.desconto {
+  color: var(--danger);
+}
+
+.taxa {
+  color: var(--warning);
+  font-size: 12px;
+}
