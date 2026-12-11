@@ -29,6 +29,9 @@ export interface Caminhos {
   grupoDeColecoes(chave: string): string;
 }
 
+/** O que um leitor precisa dos caminhos: a coleção e o documento. */
+export type CaminhosDeLeitura = Pick<Caminhos, 'colecao' | 'documento'>;
+
 const GRUPOS_PERMITIDOS = new Set(['empresa/Membros']);
 
 function exigirId(id: string, oQue: string): string {
@@ -81,6 +84,34 @@ export function criarCaminhos(
       if (!GRUPOS_PERMITIDOS.has(chave))
         throw new Error(`Caminhos: collectionGroup só em empresa/Membros, não ${chave}`);
       return colecoes.exigir(chave).nome;
+    },
+  };
+}
+
+/**
+ * Caminhos só das coleções globais (`Sistema`, `Planos`…), sem empresa nem loja (F4-T06.a): o que o app lê antes de
+ * escolher a loja, como a versão mínima (D-44). Uma coleção de empresa ou de loja é recusada.
+ */
+export function criarCaminhosGlobais(colecoes: Registro<DeclaracaoDeColecao>): CaminhosDeLeitura {
+  const global = (chave: string): DeclaracaoDeColecao => {
+    const d = colecoes.exigir(chave);
+    if (d.escopo !== 'global') throw new Error(`Caminhos globais: ${chave} é de ${d.escopo}, não global`);
+    return d;
+  };
+  return {
+    colecao(chave) {
+      const d = global(chave);
+      if (d.documento) throw new Error(`Caminhos: ${chave} é declarada por documento; use documento("${chave}")`);
+      return d.nome;
+    },
+    documento(chave, id) {
+      const d = global(chave);
+      if (d.documento) {
+        if (id !== undefined) throw new Error(`Caminhos: ${chave} já é um documento; não recebe id`);
+        return `${d.nome}/${d.documento}`;
+      }
+      if (id === undefined) throw new Error(`Caminhos: ${chave} exige o id do documento`);
+      return `${d.nome}/${exigirId(id, `id em ${chave}`)}`;
     },
   };
 }

@@ -6,7 +6,7 @@ Montada na F0-T12 a partir das marcas `@ID` nos títulos dos testes de `tests/e2
 
 ## Resumo
 
-- Itens: 207 (os 203 do inventário original, o SHELL-27, o DADOS-09, o SHELL-28 e o SHELL-29).
+- Itens: 208 (os 203 do inventário original, o SHELL-27, o DADOS-09, o SHELL-28, o SHELL-29 e o SHELL-30).
 - Com teste E2E: 91. Só com passo de UAT: 114. Pendentes: 0.
 - Os testes rodam com `npm run test:e2e`: o build de produção (modo `emulator`) servido pelo `vite preview`, num emulador próprio, com os dados sintéticos de `tests/e2e/suporte/dados.ts`, recarregados antes de cada teste.
 - Caracterização (D-18): os testes descrevem o comportamento de hoje, inclusive os bugs. Nenhum caso existente é alterado ou apagado sem uma decisão ou um bug que o justifique (AGENTS.md §2, regra 6, e §9).
@@ -85,6 +85,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-27 | A versão do app (v<versão>+<SHA>, com .mod em build não commitado) aparece no rodapé… | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login<br>`shell.spec.ts` › abas e versão na barra |
 | SHELL-28 | Um erro de render numa seção fica nela: aviso com "Tentar de novo"; barra e outras seções seguem… | unidade: `src/app/gates/ErrorBoundary.test.tsx` (F4-T03.c) |
 | SHELL-29 | Com rede e versão do app menor que Sistema/app.versaoMinimaApp: "Atualização necessária" e "Atualizar agora"… | unidade: `src/app/gates/VersionGate.test.tsx` e `src/plataforma/aplicacao/sistema.test.ts` (F4-T03.d) |
+| SHELL-30 | Conta sem loja: "Sem acesso" e "Sair", sem ler dados; várias lojas: `/escolher`, com a última lembrada; uma só: entra direto… | E2E: `shell.spec.ts` › [F4-T06] conta sem participação<br>Unidade: `src/app/gates/EmpresaLojaGate.test.tsx`, `src/app/gates/entrada.test.ts`, `src/plataforma/aplicacao/participacoes.test.ts` e `tests/unidade/participacoes.test.ts` (F4-T06.a) |
 | COMUM-01 | await confirmDialog({title, message, confirmText, cancelText, danger}) devolve um… | E2E: `shell.spec.ts` › logout pede confirmação; unidade: `ConfirmModal.test.tsx` (F4-T03.a) |
 | COMUM-02 | Valores padrão: "Confirmação", "Tem certeza que deseja prosseguir?", "Confirmar",… | E2E: `shell.spec.ts` › logout pede confirmação |
 | COMUM-03 | ESC, clique no fundo e X cancelam. Confirmar tem autoFocus, então Enter confirma. | UAT-02 (passo a aprovar) |
@@ -262,4 +263,4 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | DADOS-06 | Vendas são lidas com orderBy criadoEm desc. | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista |
 | DADOS-07 | Formas de pagamento: setDoc com merge:true em Configuracoes/formasPagamento. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
 | DADOS-08 | replenishStockBatch, createSale e updateSale gravam em batch; deleteSale, numa transação (F1-T06). | E2E: `vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
-| DADOS-09 | Erro num listener: aviso fixo, um por código de erro na sessão; os dados já carregados ficam (F1-T08)… | E2E: `shell.spec.ts` › [M8 corrigido] conta fora das regras: um aviso fixo de falha de sincronização e nenhum seed<br>Unidade: `src/services/firestoreService.test.ts` › listeners com erro (M8); unidade: `src/app/colecoesDaSessao.test.ts` (desde o R-0075) |
+| DADOS-09 | Erro num listener: aviso fixo, um por código de erro na sessão; os dados já carregados ficam (F1-T08)… | E2E até o R-0096: `shell.spec.ts` › [M8 corrigido] conta fora das regras (desde o R-0097 essa conta para no "Sem acesso", SHELL-30)<br>Unidade: `src/services/firestoreService.test.ts` › listeners com erro (M8); unidade: `src/app/colecoesDaSessao.test.ts` (desde o R-0075) |

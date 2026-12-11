@@ -37,6 +37,11 @@ export function chaveLocal(area: string, escopo: ContextoDaSessao, nome: string)
   ].join(SEPARADOR);
 }
 
+/** Chave de um dado da conta que não é de uma loja (F4-T06.a): a última loja escolhida. Apagada com a conta. */
+export function chaveDaConta(area: string, uid: string, nome: string): string {
+  return [conferirParte(area, 'área'), conferirParte(uid, 'conta'), conferirParte(nome, 'nome')].join(SEPARADOR);
+}
+
 export function criarArmazenamentoDaSessao(base: ArmazenamentoLocal, escopo: ContextoDaSessao): ArmazenamentoDaSessao {
   return {
     lerJson<T>(area: string, nome: string, validar: (valor: unknown) => valor is T): T | null {

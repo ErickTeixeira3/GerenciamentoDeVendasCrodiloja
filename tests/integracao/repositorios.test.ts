@@ -117,9 +117,9 @@ describe('repositórios no layout raiz (emulador)', () => {
   });
 });
 
-describe('Sistema/app pela sessão (F4-T03.d, D-44)', () => {
+describe('Sistema/app pelo leitor global (F4-T03.d, D-44; desde a F4-T06.a, antes da escolha da loja)', () => {
   it('sem o documento, null; depois de gravado, a versão mínima', async () => {
-    const sistema = aparelho.sessao.sistema;
+    const sistema = aparelho.app.sistema;
     await expect(esperarAviso(sistema.ouvir, (c) => c === null)).resolves.toBeNull();
     await aparelho.semear('Sistema/app', { versaoMinimaApp: '1.2.3' });
     await expect(esperarAviso(sistema.ouvir, (c) => c !== null)).resolves.toEqual({ versaoMinimaApp: '1.2.3' });

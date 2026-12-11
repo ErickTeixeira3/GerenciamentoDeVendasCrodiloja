@@ -43,6 +43,17 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'shell.versao.titulo': 'Atualização necessária',
   'shell.versao.mensagem': 'Esta versão do app ({atual}) é anterior à mínima ({minima}). Atualize para continuar.',
   'shell.versao.atualizar': 'Atualizar agora',
+  // EmpresaLojaGate (F4-T06.a)
+  'shell.gate.escolher.titulo': 'Escolha a loja',
+  'shell.gate.escolher.mensagem': 'Esta conta participa de mais de uma loja. Em qual você quer entrar?',
+  'shell.gate.loja': '{empresa} · {loja}',
+  'shell.gate.semAcesso.titulo': 'Sem acesso',
+  'shell.gate.semAcesso.mensagem':
+    'A conta {email} não participa de nenhuma loja. Peça acesso a quem administra a empresa.',
+  'shell.gate.falha.titulo': 'Não foi possível carregar as lojas da conta',
+  'shell.gate.falha.mensagem': 'Verifique a conexão e tente de novo.',
+  'shell.gate.tentar': 'Tentar de novo',
+  'shell.gate.sair': 'Sair',
   'login.email': 'E-mail',
   'login.senha': 'Senha',
   'login.emailExemplo': 'seu.email@exemplo.com',

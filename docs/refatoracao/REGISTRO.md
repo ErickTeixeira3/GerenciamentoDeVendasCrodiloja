@@ -120,6 +120,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0094](#r-0094) | 2026-12-11 | F4-T08.c | As ações saem de `plataforma/acesso` para o `modulo.dados.ts` de cada módulo; `app/modulos.ts` monta o registro que a sessão usa | Não |
 | [R-0095](#r-0095) | 2026-12-11 | F4-T08.b | `ModuloUiDef` e um `modulo.ui.ts` por módulo com tela; o router, a Navbar e o AppShell leem as seções do registro | Não |
 | [R-0096](#r-0096) | 2026-12-11 | F4-T08.d | Teste de extensibilidade (`tests/extensao/`, DoD-27); a raiz de composição deriva coleções, eventos e ações da lista de módulos | Não |
+| [R-0097](#r-0097) | 2026-12-11 | F4-T06.a | `EmpresaLojaGate`: lojas da conta, escolha em `/escolher`, "Sem acesso" (SHELL-30); a sessão é aberta pelo gate e o `VersionGate` vem antes da escolha | Não |
 
 ## Modelo de entrada
 
@@ -2990,3 +2991,32 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4-T06** (`EmpresaLojaGate`, `/escolher` e limpeza do cache ao trocar de conta), depois a **F4-T04** (code splitting).
+
+
+## R-0097
+
+**2026-12-11 · F4-T06.a · `EmpresaLojaGate`, escolha da loja e "Sem acesso"**
+
+- **Decisões e IDs:** F4-T06 (1ª parte); D-25, D-56, D-57, D-44; plano §4.6 (passos 3 e 4) e §4.7; item novo SHELL-30; DADOS-09 revisto.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0097)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. Plano: a F4-T06 foi dividida em T06.a (gate, escolha e "sem acesso") e T06.b (troca de conta no aparelho: limpeza do cache e saída com envios pendentes).
+  2. Participações (`src/plataforma/aplicacao/participacoes.ts`): campo opcional `lojasPorEmpresa` (as lojas de cada empresa que a conta vê) e `lojasAcessiveis(daConta)`: o admin, todas as que vê; o membro, as da empresa toda (com papel na empresa) e as dos papéis de loja, sem repetir. O adaptador v1 (`src/plataforma/infra/participacoes/v1.ts`) devolve `crodiloja: ['principal']` para as 3 contas da equipe; a conta desconhecida não ganha o campo.
+  3. Leitura global: `criarCaminhosGlobais` em `src/plataforma/tenancy/caminhos.ts` (só coleções `global`; as outras são recusadas), o tipo `CaminhosDeLeitura` aceito pelos leitores (`src/plataforma/infra/leitura.ts`) e `FonteDeDados.leitorGlobal()` (Firestore e memória).
+  4. Raiz de composição (`src/app/composicao.ts`): `ComposicaoDoApp.sistema` (o `Sistema/app` pelo leitor global; saiu da sessão) e `ComposicaoDoApp.lojasDaConta(conta)`.
+  5. `src/app/gates/entrada.ts`: `decidirEntrada(lojas, rota, lembrada)`: sem loja, "sem acesso"; a loja da URL, se a conta entra nela; com várias e a URL em `/escolher`, a escolha; senão a lembrada, se ainda vale; com uma só, ela; com várias, a escolha. `lerLojaLembrada` e `lembrarLoja`: a última loja fica no aparelho por conta (`gate:{uid}:ultimaLoja`, pela `chaveDaConta` nova de `armazenamentoLocal.ts`, apagada com os dados da conta) até a F6 (`Usuarios/{uid}.ultimoContexto`).
+  6. `src/app/gates/EmpresaLojaGate.tsx`: lê as lojas da conta, decide, abre a sessão da loja (`entrarNaLoja`) e a descarta ao trocar de loja, de conta ou ao sair; liga as stores (`src/app/useColecoesLigadas.ts`, o efeito que estava no `App.tsx`, com o aviso do M8) e define a sessão da fachada (`src/app/sessaoAtiva.ts`). `src/app/gates/TelasDoGate.tsx`: a escolha (`/escolher`), "Sem acesso" (com o e-mail e "Sair") e a falha ao ler as lojas ("Tentar de novo" e "Sair"). Textos `shell.gate.*` no catálogo.
+  7. `src/app/App.tsx`: sem conta, o login; com a conta, o `VersionGate` (agora antes da escolha da loja, pelo `sistema` do app) e o `EmpresaLojaGate`. A tela de carregamento foi para `src/app/layout/TelaDeCarregamento.tsx`, sem mudança. Saíram `abrirSessaoDaConta` e `sessaoDaContaAtual` de `src/app/composicao.firebase.ts` e o `src/app/useSessaoDaConta.ts` (`git rm`); `src/services/firestoreService.js` usa `sessaoAtiva()`.
+- **Mudança visível:** a conta que não participa de nenhuma loja vê "Sem acesso" em vez de entrar com os dados negados (SHELL-30; plano §4.6, passo 4; já previsto no comentário de `entrarNaLoja` desde a F4-T01.a). Para as contas da equipe, nada muda: cada uma tem só a loja principal e entra direto, como antes.
+- **Testes de caracterização:** o E2E `[M8 corrigido] conta fora das regras` (DADOS-09) usava uma conta sem participação para provocar o `permission-denied` nos listeners; essa conta agora para no gate. O caso virou `[F4-T06] conta sem participação: "Sem acesso", sem ler dados, e o botão sai @SHELL-30`. O aviso do M8 continua coberto pela unidade (`src/app/colecoesDaSessao.test.ts`); na matriz, o DADOS-09 registra a troca.
+- **Execuções:**
+  - `typecheck` ok; `lint:base` 84 (a 1ª versão usava `role="main"` num `div`; virou `<main>`); `check:dependencias` 0 violações (292 módulos); `check:tamanho` ok.
+  - Unidade: `src/app/gates/entrada.test.ts` (3), `src/app/gates/EmpresaLojaGate.test.tsx` (4: duas lojas, com a escolha, a sessão ativa, o descarte ao desmontar e a lembrada na volta; a loja da URL com a seção; "Sem acesso" sem abrir sessão; falha e "Tentar de novo"), `src/plataforma/aplicacao/participacoes.test.ts` (2) e `tests/unidade/participacoes.test.ts` (lojas das 3 contas e da desconhecida; o caso das participações v1 ganhou o campo novo). A 1ª versão do teste do gate não limpava os renders entre os casos (`cleanup`), e o 1º pre-commit barrou um caso sem `expect` (`vitest(expect-expect)`); corrigidos.
+  - `npm run test:integracao`: 22 passando (o caso de `Sistema/app` lê pelo `app.sistema`; `tests/integracao/suporte.ts` expõe o `app`). `npm run test:e2e` completo: 47 passando.
+  - `npm run verify` no pre-commit.
+- **Arquivos:** novos `src/app/gates/{EmpresaLojaGate,TelasDoGate}.tsx`, `src/app/gates/{entrada,entrada.test}.ts`, `src/app/gates/EmpresaLojaGate.test.tsx`, `src/app/{sessaoAtiva,useColecoesLigadas}.ts`, `src/app/layout/TelaDeCarregamento.tsx` e `src/plataforma/aplicacao/participacoes.test.ts`; removido `src/app/useSessaoDaConta.ts`; alterados `src/app/{App.tsx,composicao.ts,composicao.firebase.ts,colecoesDaSessao.test.ts}`, `src/services/firestoreService.js`, `src/plataforma/aplicacao/{participacoes,armazenamentoLocal}.ts`, `src/plataforma/infra/{fonteDeDados,leitura}.ts`, `src/plataforma/infra/participacoes/v1.ts`, `src/plataforma/tenancy/caminhos.ts`, `src/plataforma/i18n/catalogo.pt-BR.ts`, `tests/unidade/participacoes.test.ts`, `tests/integracao/{suporte,repositorios.test}.ts` e `tests/e2e/shell.spec.ts`; documentação: `02-plano.md`, `01-diagnostico.md` (SHELL-30 e DADOS-09), `04-matriz-verificacao.md` (208 itens), `MAPA.md` e este registro.
+- **Como verificar:** `npx vitest run src/app/gates` e `npm run test:e2e -- -g SHELL-30`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** **F4-T06.b** (troca de conta no aparelho; ficha no plano), depois a **F4-T04**.

@@ -5,6 +5,7 @@ import { PARTICIPACOES_V1, participacoesV1 } from '@plataforma/infra/participaco
 import { pode as podeEm, resolverPermissoes, type Ator } from '@plataforma/acesso/acesso';
 import {
   acessaLoja,
+  lojasAcessiveis,
   atorNaEmpresa,
   ATOR_SEM_ACESSO,
   podeNaLoja as podeNaLojaEm,
@@ -47,13 +48,25 @@ describe('participações v1 (D-70)', () => {
       participacoes: [
         { empresaId: 'crodiloja', papelEmpresa: 'titular', lojas: {}, permissoes: resolverPermissoes('titular', {}) },
       ],
+      lojasPorEmpresa: { crodiloja: ['principal'] },
     });
     expect(participacoesV1(GERENTE).participacoes[0]?.papelEmpresa).toBe('gerente');
-    expect(participacoesV1(ADMIN)).toEqual({ admin: true, participacoes: [] });
+    expect(participacoesV1(ADMIN)).toEqual({
+      admin: true,
+      participacoes: [],
+      lojasPorEmpresa: { crodiloja: ['principal'] },
+    });
     expect(await PARTICIPACOES_V1.daConta('desconhecida')).toEqual({
       ok: true,
       valor: { admin: false, participacoes: [] },
     });
+  });
+
+  it('as 3 contas da equipe entram só na loja principal da Crodiloja; a desconhecida, em nenhuma (F4-T06.a)', () => {
+    for (const uid of [TITULAR, GERENTE, ADMIN]) {
+      expect(lojasAcessiveis(participacoesV1(uid))).toEqual([{ empresaId: 'crodiloja', lojaId: 'principal' }]);
+    }
+    expect(lojasAcessiveis(participacoesV1('desconhecida'))).toEqual([]);
   });
 
   it('as 3 contas da equipe podem todas as ações das telas de hoje, na loja principal', () => {

@@ -116,9 +116,10 @@ test('logout pede confirmação @SHELL-19 @COMUM-01 @COMUM-02', async ({ page })
   await expect(page.getByPlaceholder('seu.email@exemplo.com')).toBeVisible();
 });
 
-// F1-T08 (M8): antes, um erro de listener virava lista vazia em silêncio. Uma conta fora das regras de contenção
-// (como a de uma pessoa nova antes de as regras serem publicadas) faz os 9 listeners falharem.
-test('[M8 corrigido] conta fora das regras: um aviso fixo de falha de sincronização e nenhum seed @DADOS-09', async ({
+// F4-T06.a (R-0097; plano §4.6): uma conta que não participa de nenhuma loja vê "Sem acesso" e não lê dados. Antes
+// (F1-T08, M8), ela entrava e os 9 listeners falhavam por permission-denied; esse caminho do aviso fixo (DADOS-09)
+// continua coberto pelos testes de unidade de `src/app/colecoesDaSessao.test.ts`.
+test('[F4-T06] conta sem participação: "Sem acesso", sem ler dados, e o botão sai @SHELL-30', async ({
   page,
   banco,
 }) => {
@@ -128,14 +129,13 @@ test('[M8 corrigido] conta fora das regras: um aviso fixo de falha de sincroniza
   await page.getByPlaceholder('seu.email@exemplo.com').fill(conta.email);
   await page.locator('input[type="password"]').fill(SENHA_DO_EMULADOR);
   await page.getByRole('button', { name: /Entrar no Sistema/ }).click();
-  const aviso = page.getByText(/Falha ao sincronizar os dados/);
-  await expect(aviso).toBeVisible();
-  await expect(aviso).toContainText('permission-denied');
-  await expect(page.getByText('Nenhum produto cadastrado ainda')).toBeVisible();
-  // Um aviso só, mesmo com os 9 listeners falhando, e fixo: os toasts comuns somem em até 4,5 s.
-  await page.waitForTimeout(5000);
-  await expect(aviso).toHaveCount(1);
-  await expect(aviso).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sem acesso' })).toBeVisible();
+  await expect(
+    page.getByText('A conta usuario9@teste.local não participa de nenhuma loja', { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText(/Falha ao sincronizar os dados/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sair' }).click();
+  await expect(page.getByPlaceholder('seu.email@exemplo.com')).toBeVisible();
 });
 
 // F4-T02.a (R-0078, D-24): a loja e a seção ficam na URL; recarregar mantém a seção e o voltar do navegador troca de tela.

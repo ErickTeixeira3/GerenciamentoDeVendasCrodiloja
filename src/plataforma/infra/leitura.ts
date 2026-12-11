@@ -5,7 +5,7 @@ import { collection, doc, getDocFromCache, onSnapshot, orderBy, query, type Fire
 
 import type { ErroApp } from '../dominio/erros';
 import type { Alvo, Dados } from '../aplicacao/unidadeDeTrabalho';
-import type { Caminhos } from '../tenancy/caminhos';
+import type { CaminhosDeLeitura } from '../tenancy/caminhos';
 import { erroDoFirebase } from './firebase/erros';
 import type { BancoEmMemoria } from './unidadeDeTrabalho/memoria';
 
@@ -51,7 +51,7 @@ export function ouvirComEstado<T>(
   );
 }
 
-export function criarLeitorFirestore(db: Firestore, caminhos: Caminhos): Leitor {
+export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura): Leitor {
   const referencia = (alvo: Alvo) => doc(db, caminhos.documento(alvo.colecao, alvo.id));
   return {
     ouvirColecao(chave, ordem, aoMudar, aoFalhar) {
@@ -90,7 +90,7 @@ function comparar(a: unknown, b: unknown): number {
 }
 
 /** Leitor dos testes: entrega de novo a cada gravação no banco em memória; o cache é o próprio banco. */
-export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: Caminhos): Leitor {
+export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDeLeitura): Leitor {
   const ouvir = (entregar: () => void) => {
     queueMicrotask(entregar);
     return banco.observar(entregar);

@@ -48,7 +48,13 @@ import {
   type ArmazenamentoLocal,
 } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { Autenticacao, ContaLogada } from '@plataforma/aplicacao/autenticacao';
-import { ATOR_SEM_ACESSO, atorNaEmpresa, type FonteDeParticipacoes } from '@plataforma/aplicacao/participacoes';
+import {
+  ATOR_SEM_ACESSO,
+  atorNaEmpresa,
+  lojasAcessiveis,
+  type FonteDeParticipacoes,
+  type LojaAcessivel,
+} from '@plataforma/aplicacao/participacoes';
 import type { Ator } from '@plataforma/acesso/acesso';
 import { sucesso, type Result } from '@plataforma/dominio/erros';
 import { criarStoreDaSessao, type StoreDaSessao } from '@plataforma/ui/sessao/store';
@@ -163,8 +169,6 @@ export interface ComposicaoDaSessao {
   readonly carrinho: StoreDoCarrinho;
   /** A origem atual e o depósito da tela de estoque, validados contra as listas (F4-T01.b, M15). */
   readonly selecoes: SelecoesDaSessao;
-  /** A configuração global do app, `Sistema/app` (F4-T03.d, D-44), para o VersionGate. */
-  readonly sistema: RepositorioDoSistema;
   /** Abre um listener por coleção para as stores; devolve o cancelamento (F4-T01.c, M8). */
   ligarColecoes(avisar: AvisarFalhaDeLeitura): () => void;
 }
@@ -180,6 +184,10 @@ export interface ComposicaoDoApp {
   readonly eventos: Registro<IdentidadeDoEvento>;
   readonly extensoes: RegistrosDeExtensao;
   readonly adaptadores: AdaptadoresDoApp;
+  /** A configuração global, `Sistema/app` (D-44): o VersionGate a lê antes da escolha da loja (F4-T06.a). */
+  readonly sistema: RepositorioDoSistema;
+  /** As lojas em que a conta pode entrar (F4-T06.a; plano §4.6). Erros: os da fonte de participações. */
+  lojasDaConta(conta: ContaLogada): Promise<Result<readonly LojaAcessivel[]>>;
   /** Abre a sessão com o ator dado (sem ator: sem acesso, como nos testes de integração). */
   abrirSessao(conta: ContaLogada, onde: EmpresaELoja, ator?: Ator): ComposicaoDaSessao;
   /**
@@ -247,7 +255,6 @@ export function criarComposicaoDoApp(
       carrinho: criarCarrinhoDaSessao(armazenamento),
       selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, colecoes),
       ligarColecoes: (avisar) => ligarColecoes(colecoes, repositorios, avisar),
-      sistema: criarRepositorioDoSistema(dados.leitor, chaveDaColecao(COLECAO_DO_SISTEMA), DOCUMENTO_DO_APP),
     };
   };
   return {
@@ -256,6 +263,15 @@ export function criarComposicaoDoApp(
     extensoes,
     adaptadores,
     abrirSessao,
+    sistema: criarRepositorioDoSistema(
+      fonteDeDados.leitorGlobal(),
+      chaveDaColecao(COLECAO_DO_SISTEMA),
+      DOCUMENTO_DO_APP,
+    ),
+    async lojasDaConta(conta) {
+      const participacoes = await adaptadores.participacoes.daConta(conta.uid);
+      return participacoes.ok ? sucesso(lojasAcessiveis(participacoes.valor)) : participacoes;
+    },
     async entrarNaLoja(conta, onde) {
       const participacoes = await adaptadores.participacoes.daConta(conta.uid);
       if (!participacoes.ok) return participacoes;

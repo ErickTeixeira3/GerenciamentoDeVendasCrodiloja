@@ -6,7 +6,13 @@ import type { Firestore } from 'firebase/firestore';
 import type { DeclaracaoDeColecao } from '../registros/colecoes';
 import type { Registro } from '../registros/registro';
 import type { UnidadeDeTrabalho } from '../aplicacao/unidadeDeTrabalho';
-import { criarCaminhos, type Caminhos, type ContextoDeTenancy, type LayoutDeCaminhos } from '../tenancy/caminhos';
+import {
+  criarCaminhos,
+  criarCaminhosGlobais,
+  type Caminhos,
+  type ContextoDeTenancy,
+  type LayoutDeCaminhos,
+} from '../tenancy/caminhos';
 import { criarLeitorEmMemoria, criarLeitorFirestore, type Leitor } from './leitura';
 import { criarUnidadeDeTrabalhoFirestore } from './unidadeDeTrabalho/firestore';
 import { criarUnidadeDeTrabalhoEmMemoria, type BancoEmMemoria } from './unidadeDeTrabalho/memoria';
@@ -24,6 +30,8 @@ export interface DadosDaSessao {
 
 export interface FonteDeDados {
   abrirSessao(contexto: ContextoDeTenancy): DadosDaSessao;
+  /** Leitor só das coleções globais, sem empresa nem loja (F4-T06.a): o que o app lê antes de escolher a loja. */
+  leitorGlobal(): Leitor;
 }
 
 export function criarFonteFirestore(
@@ -40,6 +48,7 @@ export function criarFonteFirestore(
         leitor: criarLeitorFirestore(db, caminhos),
       };
     },
+    leitorGlobal: () => criarLeitorFirestore(db, criarCaminhosGlobais(colecoes)),
   };
 }
 
@@ -57,5 +66,6 @@ export function criarFonteEmMemoria(
         leitor: criarLeitorEmMemoria(banco, caminhos),
       };
     },
+    leitorGlobal: () => criarLeitorEmMemoria(banco, criarCaminhosGlobais(colecoes)),
   };
 }

@@ -24,8 +24,11 @@ vi.mock('firebase/firestore', async (original) => ({
   },
 }));
 
-const { abrirSessaoDaConta } = await import('./composicao.firebase');
-const sessao = await abrirSessaoDaConta(CONTA);
+const { composicaoDoApp } = await import('./composicao.firebase');
+const { CONTEXTO_DA_RAIZ } = await import('../plataforma/infra/fonteDeDados');
+const aberta = await composicaoDoApp().entrarNaLoja(CONTA, CONTEXTO_DA_RAIZ);
+if (!aberta.ok) throw aberta.erro;
+const sessao = aberta.valor;
 
 /** A ordem em que `ligarColecoes` abre os listeners, com o rótulo do aviso na tela. */
 const COLECOES = [

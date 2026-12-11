@@ -28,6 +28,42 @@ export interface ParticipacoesDaConta {
   /** Admin da plataforma (claim `plataformaAdmin`, D-57): acessa todas as empresas sem ser membro. */
   readonly admin: boolean;
   readonly participacoes: readonly Participacao[];
+  /**
+   * As lojas de cada empresa que a conta vê (F4-T06.a): as das empresas em que tem papel na empresa toda e, para o
+   * admin, as de todas as empresas. Ausente = nenhuma além das dos papéis de loja. Até a F6, fixo no adaptador v1.
+   */
+  readonly lojasPorEmpresa?: Readonly<Record<string, readonly string[]>>;
+}
+
+/** Uma loja em que a conta pode entrar. */
+export interface LojaAcessivel {
+  readonly empresaId: string;
+  readonly lojaId: string;
+}
+
+/**
+ * As lojas em que a conta entra (F4-T06.a; plano §4.6): o admin, todas as que vê; o membro, as da empresa toda (com
+ * papel na empresa) e as dos papéis de loja. Na ordem das empresas e das lojas, sem repetir.
+ */
+export function lojasAcessiveis(daConta: ParticipacoesDaConta): LojaAcessivel[] {
+  const lojasDe = (empresaId: string) => daConta.lojasPorEmpresa?.[empresaId] ?? [];
+  const pares: LojaAcessivel[] = daConta.admin
+    ? Object.keys(daConta.lojasPorEmpresa ?? {}).flatMap((empresaId) =>
+        lojasDe(empresaId).map((lojaId) => ({ empresaId, lojaId })),
+      )
+    : daConta.participacoes.flatMap((p) =>
+        [...(p.papelEmpresa ? lojasDe(p.empresaId) : []), ...Object.keys(p.lojas)].map((lojaId) => ({
+          empresaId: p.empresaId,
+          lojaId,
+        })),
+      );
+  const vistas = new Set<string>();
+  return pares.filter((l) => {
+    const chave = `${l.empresaId}/${l.lojaId}`;
+    if (vistas.has(chave)) return false;
+    vistas.add(chave);
+    return true;
+  });
 }
 
 export interface FonteDeParticipacoes {

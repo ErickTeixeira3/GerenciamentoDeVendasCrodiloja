@@ -23,9 +23,17 @@ const participacaoV1 = (papel: PapelDaEmpresa): Participacao => ({
   permissoes: resolverPermissoes(papel, {}),
 });
 
+/** Até a F6, a única empresa tem uma loja só (os dados na raiz). */
+const LOJAS_V1: Readonly<Record<string, readonly string[]>> = { [EMPRESA_V1]: ['principal'] };
+
 export function participacoesV1(uid: string): ParticipacoesDaConta {
   const papel = MEMBROS_V1[uid];
-  return { admin: ADMINS_V1.includes(uid), participacoes: papel ? [participacaoV1(papel)] : [] };
+  const admin = ADMINS_V1.includes(uid);
+  return {
+    admin,
+    participacoes: papel ? [participacaoV1(papel)] : [],
+    ...(admin || papel ? { lojasPorEmpresa: LOJAS_V1 } : {}),
+  };
 }
 
 export const PARTICIPACOES_V1: FonteDeParticipacoes = {

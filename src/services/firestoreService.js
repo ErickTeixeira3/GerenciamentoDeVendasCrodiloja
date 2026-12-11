@@ -1,10 +1,10 @@
-import { sessaoDaContaAtual } from "../app/composicao.firebase";
+import { sessaoAtiva } from "../app/sessaoAtiva";
 
 // Fachada das telas antigas (F3, R-0011): mesmas assinaturas de antes. Desde a F3-T03 (R-0062), as leituras e os
 // cadastros passam pelos repositórios dos módulos (src/modulos/*/infra/repositorios.ts); desde a F3-T04, as
 // gravações de venda e de estoque passam pelos casos de uso (src/modulos/*/aplicacao/). Sai na F5-T08.
-const repositorios = () => sessaoDaContaAtual().repositorios;
-const casosDeUso = () => sessaoDaContaAtual().casosDeUso;
+const repositorios = () => sessaoAtiva().repositorios;
+const casosDeUso = () => sessaoAtiva().casosDeUso;
 
 // Os repositórios devolvem Result; as telas antigas esperam uma exceção, mostrada com mensagemParaTela.
 async function exigir(promessa) {
@@ -17,7 +17,7 @@ async function exigir(promessa) {
 // da sessão (src/app/colecoesDaSessao.ts), com o mesmo aviso no console e o erro original para o shell (M8).
 
 export async function restoreDeletedDocument(collectionName, id, label = "Registro") {
-  const { dados } = sessaoDaContaAtual();
+  const { dados } = sessaoAtiva();
   const base = Object.values(repositorios())
     .map((r) => r.base)
     .find((b) => b && dados.caminhos.colecao(b.colecao) === collectionName);

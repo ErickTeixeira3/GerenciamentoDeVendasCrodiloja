@@ -15,7 +15,7 @@ import {
   setDoc,
   terminate,
 } from 'firebase/firestore';
-import { criarComposicaoDoApp, type ComposicaoDaSessao } from '@app/composicao';
+import { criarComposicaoDoApp, type ComposicaoDaSessao, type ComposicaoDoApp } from '@app/composicao';
 import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
 import { criarArmazenamentoEmMemoria, criarGeradorAleatorio, RELOGIO_DO_SISTEMA } from '@plataforma/infra/adaptadores';
 import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
@@ -31,6 +31,7 @@ const { projeto, emuladores } = configuracaoDoEmulador(process.env);
 const { host, port } = emuladores.firestore;
 
 export interface Aparelho {
+  readonly app: ComposicaoDoApp;
   readonly sessao: ComposicaoDaSessao;
   /** Lê do servidor, sem passar pelo cache do aparelho. */
   ler(caminho: string): Promise<Record<string, unknown> | null>;
@@ -63,6 +64,7 @@ export function criarAparelho(porta: number = port): Aparelho {
     participacoes: criarParticipacoesEmMemoria(),
   });
   return {
+    app: composicao,
     sessao: composicao.abrirSessao(CONTA, CONTEXTO_DA_RAIZ),
     async ler(caminho) {
       const snap = await getDocFromServer(doc(db, caminho));

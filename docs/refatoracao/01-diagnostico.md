@@ -578,6 +578,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **SHELL-27** A versão do app (`v<versão>+<SHA>`, com `.mod` em build não commitado) aparece no rodapé do login e ao lado do nome "Crodiloja" na barra. Na barra, só com largura de 900 px ou mais.
 - [ ] **SHELL-28** Um erro de render numa seção (PDV, Vendas, Produtos ou Regras de Preço) fica nela: ela mostra "Algo deu errado na tela …" com o botão "Tentar de novo", e a barra e as outras seções continuam funcionando. O erro vai para o console. **Novo na F4-T03.c (R-0084; plano F4-T03):** antes, o app inteiro ficava em branco.
 - [ ] **SHELL-29** Com rede, se `Sistema/app.versaoMinimaApp` for maior que a versão do app, a loja não abre: aparece "Atualização necessária", com as duas versões, e o botão "Atualizar agora" recarrega a página. Sem rede, sem o documento, com erro na leitura ou com versão igual ou maior, o app abre normalmente. **Novo na F4-T03.d (R-0087; D-44):** o documento ainda não existe em nenhum ambiente; é criado na release, com o protocolo do §6.
+- [ ] **SHELL-30** Depois do login, uma conta que não participa de nenhuma loja vê "Sem acesso", com o e-mail e o botão "Sair", e nenhum dado é lido; uma conta com várias lojas escolhe a loja em `/escolher` (e o app lembra a última no aparelho); com uma loja só, entra direto, como antes. **Novo na F4-T06.a (R-0097; plano §4.6):** antes, a conta sem participação entrava e os listeners falhavam por `permission-denied` (DADOS-09).
 
 ### 9.2 Componentes comuns
 
@@ -981,7 +982,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **DADOS-06** Vendas são lidas com `orderBy criadoEm desc`.
 - [ ] **DADOS-07** Formas de pagamento: `setDoc` com `merge:true` em `Configuracoes/formasPagamento`.
 - [ ] **DADOS-08** `replenishStockBatch`, `createSale` e `updateSale` gravam em batch. `deleteSale` grava numa transação desde a F1-T06 (R-0036, M1).
-- [ ] **DADOS-09** Erro num listener (por exemplo, `permission-denied` de uma conta fora das regras): aparece um aviso fixo, "Falha ao sincronizar os dados (<coleção>: <código>)…", que só fecha pelo X; um por código de erro na sessão. Os dados já carregados continuam na tela, sem virar lista vazia. Se a leitura ordenada de Vendas falha, a leitura de reserva (sem ordenação) é cancelada no logout junto com a principal. **Item novo da F1-T08 (R-0033, M8):** antes, o erro virava lista vazia em silêncio e a reserva de Vendas nunca era cancelada.
+- [ ] **DADOS-09** Erro num listener (por exemplo, `permission-denied` de uma conta fora das regras): aparece um aviso fixo, "Falha ao sincronizar os dados (<coleção>: <código>)…", que só fecha pelo X; um por código de erro na sessão. Os dados já carregados continuam na tela, sem virar lista vazia. Se a leitura ordenada de Vendas falha, a leitura de reserva (sem ordenação) é cancelada no logout junto com a principal. **Item novo da F1-T08 (R-0033, M8):** antes, o erro virava lista vazia em silêncio e a reserva de Vendas nunca era cancelada. **Mudou na F4-T06.a (R-0097):** a conta sem participação para no "Sem acesso" (SHELL-30) e não chega aos listeners; o aviso continua para o erro de listener de quem entra.
 
 ---
 
