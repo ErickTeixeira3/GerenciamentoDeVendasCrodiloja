@@ -123,6 +123,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0097](#r-0097) | 2026-12-11 | F4-T06.a | `EmpresaLojaGate`: lojas da conta, escolha em `/escolher`, "Sem acesso" (SHELL-30); a sessão é aberta pelo gate e o `VersionGate` vem antes da escolha | Não |
 | [R-0098](#r-0098) | 2026-12-11 | F4-T06.b | Troca de conta no aparelho: cache e chaves da conta anterior apagados antes de ler; a saída espera os envios pendentes e, sem rede, avisa e mantém a conta (SHELL-31) | Não |
 | [R-0099](#r-0099) | 2026-12-11 | F4-T04 | Carga sob demanda: o login baixa 119,7 kB com gzip (DoD-16: 250 kB); Firestore, gates e shell depois do login; seções em blocos precarregados; recarga única; orçamento por parte (SHELL-32). **F4 concluída** | Não |
+| [R-0100](#r-0100) | 2026-12-11 | F5 | Liberação da F5: D-81 (capturas locais, um agente só, `axe-core`, dinheiro escrito como hoje), D-82 (telas no formato de hoje até a F6-T02), fichas e ordem da F5 | Não |
 
 ## Modelo de entrada
 
@@ -3077,3 +3078,25 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Na próxima release, o `index.html` (sem cache) aponta para os blocos novos; uma aba aberta com a versão anterior que tente carregar uma seção depois do deploy recarrega uma vez.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** **F4 concluída.** A F5 (telas) começa quando o usuário liberar; a release (R2 + R3) só sai quando necessária ou pedida (D-80).
+
+## R-0100
+
+**2026-12-11 · F5 · Liberação, D-81, D-82, fichas da F5 e ordem**
+
+- **Decisões e IDs:** D-81 e D-82 (novas); F5-T01 a F5-T08; D-53, D-66, D-73, D-80; DoD-13, DoD-20; M10, M12, M16; ORIG-06.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0100)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **Pedido do usuário (2026-12-11),** depois das recomendações da sessão: "Pode fazer do jeito que recomendou. Implemente a fase 5". As recomendações eram: fichas antes do código; faixas do corte medidas de novo no código atual (os arquivos já não têm as linhas do `e08771e`: o `ProdutosManager.jsx` tem 3.698 linhas, e o `PDVView.jsx`, 1.746); capturas "antes" locais, comparadas pelo Playwright; `axe-core` instalado na T02; um agente só, em sequência; e o dinheiro escrito como hoje na F5, com a troca pela formatação da localidade decidida à parte.
+- **O que foi feito:**
+  1. **D-81** no plano (§2.1): capturas locais, sem a R3, fora do repositório (`C:\Users\erick\crodiloja-dados\capturas\`), com `npm run test:visual` fora do `verify` e do CI; um agente só, sem o corte mecânico como passo próprio; `axe-core`; dinheiro por `formatarReaisV1`.
+  2. **D-82** no plano (§2.1, técnica): as telas novas da F5 leem as stores no formato de hoje, tipado por módulo; a troca para as entidades do domínio vai para a F6-T02. A frase das decisões de implementação da F4 que dizia o contrário ganhou "(substituída pela D-82)".
+  3. **§7.0:** a linha da F5 ganhou a ordem sequencial da D-81 (T01 → T02 → T07 → T03 → T04 → T05 → T06 → T08).
+  4. **Seção da F5:** liberação, divisão entre agentes com a ordem das 21 subtarefas e o andamento, decisões de implementação (sem redesenho com o `test:visual`; CSS Modules e o `check:estilos` novo; onde fica cada tela; provedores e hooks das stores por módulo; abas de vários módulos pelo `SubsecaoDef`, montado pelo `app/`; textos no catálogo; seletores do E2E mantidos) e as fichas de T01 a T08, com as subtarefas T01.a e b, T02.a a d, T03.a e b, T04.a e b, T05.a a e e T06.a a d. As fichas antigas de T01 e T02 foram absorvidas pelas novas, com o mesmo conteúdo.
+  5. **AGENTS.md §8:** a F5 aparece em andamento.
+- **Mudança visível:** nenhuma; só documentação.
+- **Execuções:** `npm run verify` no pre-commit.
+- **Arquivos:** `docs/refatoracao/02-plano.md`, `AGENTS.md` e este registro. MAPA sem linha afetada: nenhum trecho do código antigo mudou.
+- **Como verificar:** plano §2.1 (D-81 e D-82), §7.0 (linha da F5) e a seção da F5.
+- **Impacto em dados de produção:** nenhum. A produção continua com a R1 (`daf8a3c`).
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** F5-T01.a (capturas "antes" e `test:visual`).
