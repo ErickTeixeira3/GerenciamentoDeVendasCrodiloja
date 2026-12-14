@@ -7,6 +7,7 @@ import { DADOS_DE_PAGAMENTOS } from '@modulos/pagamentos/modulo.dados';
 import { DADOS_DA_PRECIFICACAO } from '@modulos/precificacao/modulo.dados';
 import { DADOS_DAS_PROMOCOES } from '@modulos/promocoes/modulo.dados';
 import { DADOS_DE_VENDAS } from '@modulos/vendas/modulo.dados';
+import { DADOS_DE_RELATORIOS } from '@modulos/relatorios/modulo.dados';
 import { ACOES_DA_PLATAFORMA, montarAcoes } from '@plataforma/acesso/acesso';
 import { COLECOES_DA_PLATAFORMA } from '@plataforma/modulo.dados';
 import type { DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
@@ -21,6 +22,7 @@ export const MODULOS_DE_DADOS: readonly ModuloDadosDef[] = [
   DADOS_DAS_PROMOCOES,
   DADOS_DA_PRECIFICACAO,
   DADOS_DE_VENDAS,
+  DADOS_DE_RELATORIOS,
 ];
 
 // A raiz de composição deriva tudo de uma lista de módulos (F4-T08.d): a do app, ou a do teste de extensibilidade

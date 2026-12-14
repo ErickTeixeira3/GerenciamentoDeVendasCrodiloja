@@ -158,8 +158,8 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
     expect(() =>
       criarComposicaoDoApp(appComExemplo([]).app.adaptadores, undefined, [
         ...MODULOS_DE_DADOS,
-        { ...DADOS_DO_EXEMPLO, dependeDe: ['relatorios'] },
+        { ...DADOS_DO_EXEMPLO, dependeDe: ['moduloInexistente'] },
       ]),
-    ).toThrow('exemplo: depende de relatorios, que não existe');
+    ).toThrow('exemplo: depende de moduloInexistente, que não existe');
   });
 });

@@ -4,3 +4,13 @@ import { chaveDaColecao, declararColecao } from '@plataforma/registros/colecoes'
 
 export const COLECAO_DE_DEPOSITOS = declararColecao('empresa', 'Depositos', { dono: 'estoque' });
 export const DEPOSITOS = chaveDaColecao(COLECAO_DE_DEPOSITOS);
+
+// Modelo v2 (F6-T01.b): só existem no layout `empresas` (F6-T02).
+/** Um contador por depósito (D-43): saldo por variante e por lote. */
+export const COLECAO_DE_ESTOQUES = declararColecao('empresa', 'Estoques', { dono: 'estoque' });
+/** Movimentos fora de venda (registro só de criação). */
+export const COLECAO_DE_MOVIMENTOS = declararColecao('empresa', 'MovimentosEstoque', { dono: 'estoque' });
+/** Reservada até o recurso de lotes ser ligado (D-61). */
+export const COLECAO_DE_LOTES = declararColecao('empresa', 'Lotes', { dono: 'estoque' });
+/** O depósito padrão de cada loja (A3, M14). */
+export const DOCUMENTO_DO_ESTOQUE = declararColecao('loja', 'Configuracoes', { dono: 'estoque', documento: 'estoque' });

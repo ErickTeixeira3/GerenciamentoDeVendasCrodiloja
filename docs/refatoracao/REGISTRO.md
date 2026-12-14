@@ -145,6 +145,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0119](#r-0119) | 2026-12-14 | F6 | Liberação da F6: divisão entre agentes, ordem, decisões de implementação (D-84: as telas continuam no formato de hoje na F6) e fichas das tarefas | Não |
 | [R-0120](#r-0120) | 2026-12-14 | F6-T01.a | Modelo de dados v2: documento 03 e esquemas Zod e declarações das coleções da plataforma e das reservadas; `Empresas.formatoDosDados` | Não |
 | [R-0121](#r-0121) | 2026-12-14 | F6-T06.a | Protótipo do RSK-15: o lote da venda v2 nas regras usa 12 de 20 acessos no pior caso (3 no emulador); a saída do RSK-15 não é necessária | Não |
+| [R-0122](#r-0122) | 2026-12-14 | F6-T01.b | Esquemas v2 dos módulos (catálogo, estoque, origens, precificação, promoções, pagamentos, vendas) e o módulo `relatorios` com `Resumos`; tamanho dos maiores documentos (invariante 10) | Não |
 
 ## Modelo de entrada
 
@@ -3834,3 +3835,80 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos:** o `npm run test:rules` (e o CI) fica ~90 s mais lento por causa da busca de folga; se incomodar, a T06.b pode mover a medição para um script próprio. O emulador pode contar diferente da produção (cache e `getAfter` do próprio lote); por isso a recomendação usa a conta estática.
 - **Integração (coordenador):** squash do `e829f01` sobre o `35d5f64`; plano atualizado: §5.5 e RSK-15 com o medido, a T06.a concluída e a ficha da T06.b com o teste de folga, o teto de variantes e as duas brechas (itens 3a a 3c da proposta; o 3d fica como opção da T06.b).
 - **De onde continuar:** F6-T01.b (coordenador). A T06.b parte destas regras e destes testes.
+
+## R-0122
+
+**2026-12-14 · F6-T01.b · Esquemas v2 dos módulos e o módulo `relatorios`**
+
+- **Decisões e IDs:** F6-T01.b; D-13, D-21, D-29, D-33, D-43, D-51, D-55, D-60, D-61, D-63, D-68, D-72, D-75, D-79; M4, M5, M11, M010, M012; plano §5.2 e §5.3 (invariante 10).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0122)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. **Declarações novas** (só existem no layout `empresas`, F6-T02):
+     - catálogo: `ProdutosCustos` e `FotosProdutos`;
+     - estoque: `Estoques`, `MovimentosEstoque`, `Lotes` e `Configuracoes/estoque` (por documento, da loja);
+     - origens: `Edicoes`;
+     - vendas: `VendasCustos`.
+
+     Todas entram no `colecoes.ts` e no `modulo.dados.ts` de cada módulo.
+  2. **Módulo `relatorios`** (novo, `src/modulos/relatorios/`): nasce só com os dados (`colecoes.ts` com `Resumos`, `modulo.dados.ts` e `infra/esquemas.ts`). As dependências são as do grafo do §4.3 (vendas, catálogo, estoque e origens). Registrado em `src/app/modulos.ts`. Os testes de `vendas/aplicacao` continuam com a declaração local de `Resumos`.
+  3. **Esquemas** em `src/modulos/<modulo>/infra/esquemas.ts` (novos), um por coleção, com os blocos de `plataforma/infra/esquemas/base.ts`:
+     - catálogo: `Categorias`, `Colecoes`, `Produtos` com variantes e as versões dele, `ProdutosCustos` e `FotosProdutos`;
+     - estoque: `Depositos`, `Estoques`, `MovimentosEstoque`, `Lotes` e `Configuracoes/estoque`;
+     - origens: `Origens` e `Edicoes`;
+     - precificação: `RegrasPreco` e as versões dela;
+     - promoções: `Promocoes` e as versões dela;
+     - pagamentos: `Configuracoes/formasPagamento` e as versões dela, com `AJUSTE_ATIVAVEL`;
+     - vendas: `Vendas` v2 e `VendasCustos`;
+     - relatórios: `Resumos`.
+
+     `UNIDADE` (D-33) entra em `base.ts`, porque o catálogo e as vendas usam a mesma, e uma infra não importa a de outro módulo.
+  4. **Manifestos** em `src/modulos/<modulo>/modulo.esquemas.ts` (novos), montados por `criarManifestoDeEsquemas` a partir das declarações, como o da plataforma (R-0120). Só os scripts e os testes os importam (regra `manifesto-de-esquemas-fora-do-app`). O agregador `scripts/modelo/manifestos.ts` (novo) junta todos: `MANIFESTOS_POR_DONO` e `TODOS_OS_ESQUEMAS`, para o `audit:schema` (T04), o gerador de regras (T06.b) e os testes.
+  5. **`docs/refatoracao/03-modelo-dados-v2.md`:** §3 com as coleções dos módulos e §4 com o tamanho dos maiores documentos.
+- **Decisões tomadas ao escrever os esquemas** (no documento 03 e, a do `tipo`, no plano §5.2):
+  - **`Promocoes.tipo`:** a família da promoção no registro de tipos (D-63). O valor de hoje é `quantidade` (N itens do alvo), e `modoAplicacao` (`lote` ou `atingiu`) continua sendo a estratégia dentro dela. O plano pedia o campo (M010) sem dizer o valor.
+  - **Vendas antigas (M012):** `appVersao`, `contextoPreco`, `itens[].produtoVersao` e `ajustes[].config` aceitam `null`. O esquema documenta que isso só acontece nas vendas com `legado: true`, porque nada disso foi gravado antes da v2 (R-0012). A conferência fica com o `audit:invariantes` da T04.
+  - **`pagamentos`:** exatamente 1 item (D-55). Um pagamento dividido virá com `schemaVersao` nova.
+  - **`liquidoCentavos`:** inteiro com sinal, porque a taxa pode passar do total. Os outros totais são ≥ 0.
+  - **`VendasCustos`:** registro só de criação (`uid`, `em`), porque só a migração grava.
+  - **Saldos de `Estoques`:** inteiros com sinal (o estoque pode ficar negativo, como hoje). Os campos de `Resumos` são ≥ 0.
+- **Mudança visível:** nenhuma. O app ainda usa o layout `raiz` (F6-T02).
+- **Testes:**
+  - `src/modulos/<modulo>/infra/esquemas.test.ts` (8 arquivos novos, 15 testes): o contrato de cada esquema (aceita o documento neutro; recusa campo a mais, `schemaVersao` 99 e cada tipo errado). Casos próprios:
+    - produto sem variante e com `casasDecimais` 4;
+    - variante com custo;
+    - venda sem itens, com dois pagamentos, com custo na linha e com `clienteId`;
+    - venda antiga com os nulos permitidos;
+    - movimento com `delta` 0, e tipo futuro aceito (enum aberto);
+    - promoção com o sentinela `todas`;
+    - formas no formato antigo (M5);
+    - resumo com custo numa fatia.
+  - `tests/unidade/esquemas.test.ts` (novo, 6 testes):
+    - todos os manifestos, um por módulo de dados mais o da plataforma, sem chave repetida, conferidos contra todas as declarações do app (`conferirEsquemas` sem problema, no todo e por dono);
+    - **o tamanho dos maiores documentos (invariante 10)**, pela conta de armazenamento do Firestore (`tamanhoNoFirestore`, novo em `tests/suporte/esquemas.ts`, com teste da própria conta). Cada documento também passa no esquema:
+
+      | Documento | Cenário | Tamanho |
+      |---|---|---|
+      | `Estoques` | 20.000 variantes e 5.000 lotes | **810,7 KiB**, o mais perto do limite de 900 KB |
+      | `Resumos` | 1.000 categorias, 1.000 coleções, 200 origens, 200 edições, 100 vendedores e 10 formas | 260,4 KiB |
+      | `Vendas` | 300 linhas com nomes de 200 caracteres | 393,0 KiB |
+      | `Produtos` | 500 variantes e a miniatura no limite | 120,4 KiB |
+
+      Os números saíram da mesma conta, rodada à parte.
+  - `tests/unidade/modulos.test.ts`: a lista das chaves que só existem na v2 passa a dizer o dono de cada uma (27 chaves).
+  - `tests/extensao/extensao.test.tsx`: o caso "um módulo que depende de outro inexistente" usava `relatorios` como módulo inexistente; com o módulo criado, passa a usar `moduloInexistente`. O que o teste confere não muda. Na 1ª tentativa de commit, o pre-commit falhou nesse caso (864 de 865).
+- **Execuções:** `npx tsc --noEmit` limpo; `npm run check:caminhos` ok (35 nomes); `npm run check:dependencias` ok; `npm run lint:base` ok; `npm run verify` verde no pre-commit (151 arquivos, **865 testes**). Bundle: abertura 128,75 kB de 130; depois do login 199,03 de 200, com +0,14 das declarações novas e do módulo `relatorios` (os esquemas não entram); total 388,06 de 389. A folga do bloco de depois do login (0,97 kB) é pouca para a T02, que traz os mappers v2 e os esquemas que eles usam: a T02 sobe o limite só pelo medido (D-79).
+- **Arquivos:**
+  - `src/modulos/{catalogo,estoque,origens,vendas}/colecoes.ts` e `modulo.dados.ts`;
+  - `src/modulos/relatorios/` (novo);
+  - `src/modulos/*/infra/esquemas.ts`, `esquemas.test.ts` e `src/modulos/*/modulo.esquemas.ts` (novos);
+  - `src/plataforma/infra/esquemas/base.ts` (`UNIDADE`);
+  - `src/app/modulos.ts`;
+  - `scripts/modelo/manifestos.ts` (novo);
+  - `tests/suporte/esquemas.ts`, `tests/unidade/esquemas.test.ts` (novo), `tests/unidade/modulos.test.ts` e `tests/extensao/extensao.test.tsx`;
+  - documento 03, plano (§5.2, andamento e status da T01.b) e este registro.
+
+  MAPA sem linha afetada: nenhum código antigo foi movido.
+- **Como verificar:** `npx vitest run src/modulos/*/infra tests/unidade/esquemas.test.ts tests/unidade/modulos.test.ts`.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda.
+- **De onde continuar:** a F6-T01 está concluída. Em paralelo: T02.a (coordenador: `UnidadeDeTrabalho` v2), T04 (executor `agente/f6-t04`, instância 2) e T06.b (executor `agente/f6-t06`, instância 3).

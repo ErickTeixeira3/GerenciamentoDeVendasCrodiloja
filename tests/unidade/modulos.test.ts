@@ -35,31 +35,39 @@ describe('módulos de dados (app/modulos.ts)', () => {
     );
     const chave = (c: (typeof COLECOES_DECLARADAS)[number]) =>
       c.documento ? `${c.escopo}/${c.nome}/${c.documento}` : `${c.escopo}/${c.nome}`;
-    // As coleções da plataforma v2 (F6-T01.a) só existem no layout `empresas`: o app v1 não as grava.
-    const SO_V2 = [
-      'empresa/Auditoria',
-      'empresa/Clientes',
-      'empresa/Configuracoes/alertas',
-      'empresa/Convites',
-      'empresa/Fornecedores',
-      'empresa/Inventarios',
-      'empresa/Lancamentos',
-      'empresa/Lojas',
-      'empresa/Membros',
-      'empresa/Papeis',
-      'empresa/Uso',
-      'empresa/Uso/atual',
-      'global/Empresas',
-      'global/ErrosApp',
-      'global/Migracoes',
-      'global/Planos',
-      'global/Usuarios',
-      'loja/Caixas',
-    ];
-    const soV2 = COLECOES_DECLARADAS.filter((c) => SO_V2.includes(chave(c)));
-    expect(soV2.map(chave).sort()).toEqual(SO_V2);
-    for (const c of soV2) expect(c.dono).toBe('plataforma');
-    const v1 = COLECOES_DECLARADAS.filter((c) => !SO_V2.includes(chave(c)));
+    // As coleções v2 (F6-T01.a e F6-T01.b) só existem no layout `empresas`: o app v1 não as grava. Chave → dono.
+    const SO_V2: Record<string, string> = {
+      'empresa/Auditoria': 'plataforma',
+      'empresa/Clientes': 'plataforma',
+      'empresa/Configuracoes/alertas': 'plataforma',
+      'empresa/Convites': 'plataforma',
+      'empresa/Estoques': 'estoque',
+      'empresa/FotosProdutos': 'catalogo',
+      'empresa/Fornecedores': 'plataforma',
+      'empresa/Inventarios': 'plataforma',
+      'empresa/Lancamentos': 'plataforma',
+      'empresa/Lojas': 'plataforma',
+      'empresa/Lotes': 'estoque',
+      'empresa/Membros': 'plataforma',
+      'empresa/MovimentosEstoque': 'estoque',
+      'empresa/Papeis': 'plataforma',
+      'empresa/ProdutosCustos': 'catalogo',
+      'empresa/Uso': 'plataforma',
+      'empresa/Uso/atual': 'plataforma',
+      'global/Empresas': 'plataforma',
+      'global/ErrosApp': 'plataforma',
+      'global/Migracoes': 'plataforma',
+      'global/Planos': 'plataforma',
+      'global/Usuarios': 'plataforma',
+      'loja/Caixas': 'plataforma',
+      'loja/Configuracoes/estoque': 'estoque',
+      'loja/Edicoes': 'origens',
+      'loja/Resumos': 'relatorios',
+      'loja/VendasCustos': 'vendas',
+    };
+    const soV2 = COLECOES_DECLARADAS.filter((c) => chave(c) in SO_V2);
+    expect(Object.fromEntries(soV2.map((c) => [chave(c), c.dono]))).toEqual(SO_V2);
+    const v1 = COLECOES_DECLARADAS.filter((c) => !(chave(c) in SO_V2));
     const porChave = Object.fromEntries(
       v1.map((c) => [chave(c), c.documento ? caminhos.documento(chave(c)) : caminhos.colecao(chave(c))]),
     );

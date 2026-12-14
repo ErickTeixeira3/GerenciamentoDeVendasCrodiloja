@@ -4,3 +4,6 @@ import { chaveDaColecao, declararColecao } from '@plataforma/registros/colecoes'
 
 export const COLECAO_DE_ORIGENS = declararColecao('loja', 'Origens', { dono: 'origens', nomeNaRaiz: 'Eventos' });
 export const ORIGENS = chaveDaColecao(COLECAO_DE_ORIGENS);
+
+// Modelo v2 (F6-T01.b): só existe no layout `empresas` (F6-T02). Reservada até o recurso ser ligado (D-60).
+export const COLECAO_DE_EDICOES = declararColecao('loja', 'Edicoes', { dono: 'origens' });

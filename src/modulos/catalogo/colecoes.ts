@@ -10,3 +10,9 @@ export const COLECOES = chaveDaColecao(COLECAO_DE_COLECOES);
 
 export const COLECAO_DE_PRODUTOS = declararColecao('empresa', 'Produtos', { dono: 'catalogo' });
 export const PRODUTOS = chaveDaColecao(COLECAO_DE_PRODUTOS);
+
+// Modelo v2 (F6-T01.b): só existem no layout `empresas` (F6-T02).
+/** Custo por variante, com histórico; leitura só de quem vê custo (D-29). */
+export const COLECAO_DE_CUSTOS = declararColecao('empresa', 'ProdutosCustos', { dono: 'catalogo' });
+/** A foto do produto, lida sob demanda (D-21). */
+export const COLECAO_DE_FOTOS = declararColecao('empresa', 'FotosProdutos', { dono: 'catalogo' });

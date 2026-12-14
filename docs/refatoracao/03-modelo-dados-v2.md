@@ -216,4 +216,153 @@ Declaradas, sem esquema. As regras negam tudo até o recurso existir (§2.6 do p
 
 ## 3. Coleções dos módulos
 
-Entram na F6-T01.b: catálogo, estoque, origens, precificação, promoções, pagamentos, vendas e relatórios.
+Cada módulo declara as próprias coleções em `src/modulos/<modulo>/colecoes.ts`, com os esquemas em `infra/esquemas.ts`, o manifesto em `modulo.esquemas.ts` e os testes em `infra/esquemas.test.ts`. O teste `tests/unidade/esquemas.test.ts` confere todos os manifestos contra todas as declarações e mede os maiores documentos (§4).
+
+### 3.1 Catálogo (`catalogo`)
+
+**`Empresas/{e}/Categorias` e `Colecoes`** · entidade editável · gerente da empresa: `nome` (1 a 200), `nomeBusca` (≤ 200).
+
+**`Empresas/{e}/Produtos`** · entidade editável, **versionada** · gerente da empresa. Sem custo (D-29) e sem estoque.
+
+| Campo | Tipo | Observação |
+|---|---|---|
+| `nome`, `nomeBusca` | texto | |
+| `tipo` | enum aberto: `simples` | registro de tipos (E-11) |
+| `controlaEstoque` | booleano | |
+| `precoCentavos` | centavos ≥ 0 | |
+| `categoriaId`, `colecaoId` | id ou `null` | |
+| `disponivelEm` | lista de lojas ou `null` | `null` = todas (Q-29) |
+| `canais` | lista de enum aberto: `pdv` | E-08 |
+| `opcoes` | lista de `{ nome, valores[] }` | eixos de variação; vazio hoje |
+| `variantes` | lista (≥ 1) de variante | D-51: a do produto simples tem o id do produto |
+| `componentes` | lista de `{ produtoId, varianteId, quantidade ≥ 1 }` | kits (E-11); vazio hoje |
+| `ativo`, `temFoto` | booleano | |
+| `miniatura` | texto (≤ 11.000) ou `null` | WebP de até 8 KB em data URL |
+
+Cada variante tem:
+- `id` e `atributos` (`{ eixo: valor }`);
+- `sku` e `codigoBarras`, texto ou `null`;
+- `precoCentavos`: `null` = o preço do produto;
+- `unidade`: enum aberto `UNIDADE` (`un`, `kg`, `g`, `l`, `ml`, `m`, `cm`);
+- `casasDecimais`: de 0 a 3 (D-33);
+- `controlaLote` e `ativo`.
+
+**`Empresas/{e}/ProdutosCustos/{produtoId}`** · entidade editável · gerente da empresa; **leitura só de quem vê custo** (D-29): `porVariante: { varianteId: { custoCentavos, historico: [{ desde (instante), custoCentavos }] } }`. O histórico só acrescenta.
+
+**`Empresas/{e}/FotosProdutos/{produtoId}`** · entidade editável · gerente da empresa (D-21): `dataUrl` (≤ 410.000), `bytes` (≤ 300 KB), `largura` e `altura` (≥ 1).
+
+### 3.2 Estoque (`estoque`)
+
+**`Empresas/{e}/Depositos`** · entidade editável · gerente da empresa: `nome`, `descricao` (≤ 500), `lojaIds[]`.
+
+**`Empresas/{e}/Estoques/{depositoId}`** · contador · só incremento, por quem tem permissão de estoque numa loja do depósito; "Definir" roda em transação (D-43)
+
+| Campo | Tipo | Observação |
+|---|---|---|
+| `porVariante` | `{ varianteId: inteiro }` | na menor unidade (D-33); pode ficar negativo; variante ausente = 0 |
+| `porLote` | `{ varianteId: { loteId: inteiro } }` | só as variantes com lote (D-61) |
+| `lojaIds` | lista de lojas | cópia do depósito, lida pelas regras |
+
+**`Empresas/{e}/MovimentosEstoque`** · registro só de criação
+
+| Campo | Tipo |
+|---|---|
+| `produtoId`, `varianteId`, `depositoId`, `lojaId` | id |
+| `loteId`, `refId` | id ou `null` |
+| `delta` | inteiro ≠ 0 |
+| `tipo` | enum aberto: `AJUSTE`, `DEFINICAO`, `REPOSICAO`, `TRANSFERENCIA_SAIDA`, `TRANSFERENCIA_ENTRADA`, `INVENTARIO`, `MIGRACAO` |
+| `motivo` | texto (≤ 500) |
+| `registradoEm` | instante (relógio do aparelho) |
+
+O efeito das vendas fica na própria venda e na auditoria dela.
+
+**`Empresas/{e}/Lotes`** · entidade editável, reservada até o recurso ser ligado (D-61): `produtoId`, `varianteId`, `codigo`, `validade` e `fabricacao` (`AAAA-MM-DD` ou `null`), `fornecedorId` e `custoUnitarioCentavos` (ou `null`).
+
+**`Empresas/{e}/Lojas/{l}/Configuracoes/estoque`** · entidade editável · gerente da loja: `depositoPadraoId` (id ou `null`). Substitui o `padrao` dos depósitos (A3, M14).
+
+### 3.3 Origens (`origens`)
+
+**`Lojas/{l}/Origens`** (ex-`Eventos`, D-34) · entidade editável · gerente da loja: `nome`, `nomeBusca`, `depositoId` (`null` = o padrão da loja). Mantém os ids de hoje.
+
+**`Lojas/{l}/Edicoes`** · entidade editável, reservada até o recurso ser ligado (D-60): `origemId`, `nome`, `inicio` e `fim` (`AAAA-MM-DD`), `situacao` (enum aberto: `planejada`, `em_andamento`, `encerrada`), `observacoes` (≤ 2.000).
+
+### 3.4 Precificação (`precificacao`)
+
+**`Lojas/{l}/RegrasPreco/{origemId}`** · entidade editável, **versionada** · gerente da loja. O id igual ao da origem garante uma regra por origem (M4).
+- `nome` e `ativo`;
+- `comissao` e `descontoPadrao`: Ajuste ou `null`;
+- `precosPorCategoriaCentavos`, `precosPorColecaoCentavos` e `precosPorProdutoCentavos`: `{ id: centavos ≥ 0 }`.
+
+### 3.5 Promoções (`promocoes`)
+
+**`Empresas/{e}/Promocoes`** · entidade editável, **versionada** · gerente da empresa
+
+| Campo | Tipo | Observação |
+|---|---|---|
+| `nome`, `ativo` | texto, booleano | |
+| `tipo` | enum aberto: `quantidade` | a família da promoção no registro de tipos (D-63): hoje, N itens do alvo. "Leve 3, pague 2" e o desconto progressivo entram como tipos novos |
+| `tipoAlvo` | enum aberto: `geral`, `categoria`, `colecao`, `produto` | |
+| `alvoIds` | lista de ids | |
+| `quantidadeMinima` | inteiro ≥ 1 | |
+| `modoAplicacao` | enum aberto: `lote`, `atingiu` | a estratégia dentro do tipo |
+| `desconto` | Ajuste | |
+| `escopo` | `{ lojaIds, origemIds }`, cada um lista ou `null` | `null` = todas (fim do `['todas']`) |
+| `ordem` | inteiro ≥ 0 | |
+
+**Decisão da F6-T01.b:** o plano pede `tipo` (M010) sem dizer o valor. O valor de hoje é `quantidade`, e `modoAplicacao` continua sendo a estratégia.
+
+### 3.6 Pagamentos (`pagamentos`)
+
+**`Lojas/{l}/Configuracoes/formasPagamento`** · entidade editável, **versionada** · gerente da loja
+- `metodos: { formaId: { habilitado, taxa, desconto } }`, em que `taxa` e `desconto` são `{ ativo, ...Ajuste }`.
+- As formas vêm do registro de pagamentos (`pix`, `dinheiro`, `debito`, `credito`).
+- Acaba o formato antigo misturado (M5, REGRA-32).
+
+### 3.7 Vendas (`vendas`)
+
+**`Lojas/{l}/Vendas/{id}`** · entidade editável · todos os papéis da loja criam, editam e cancelam (D-46). Excluir é sempre cancelar. Sem custo (D-29).
+
+| Grupo | Campos |
+|---|---|
+| Identificação | `codigo` (1 a 12), `status` (enum aberto: `ativa`, `cancelada`), `registradaEm` (aparelho), `vendedorUid`, `vendedorNome`, `appVersao` (`null` só nas antigas), `versaoMotor`, `canal` (enum aberto: `pdv`) |
+| Contexto | `origemId`, `origemNome`, `edicaoId` (`null`, D-60), `depositoId`, `depositoNome`, `caixaId` (`null`, E-05) |
+| Pagamento | `pagamentos`: **exatamente 1** `{ forma, valorCentavos, parcelas ≥ 1, transacao: null }` (D-55, E-04) |
+| Preço | `contextoPreco: { regra: {id, versao} ou null, promocoes: [{id, versao}], pagamentos: {versao} ou null }`, `null` só nas antigas; `descontosDesligados[]` (D-12) |
+| Reservados | `clienteId: null`, `documentoFiscal: null` (D-52) |
+| Itens (≥ 1) | `produtoId`, `varianteId`, `produtoVersao` (`null` só nas antigas), `tipoProduto`, `nome`, `varianteDescricao`, `categoriaId`/`categoriaNome`, `colecaoId`/`colecaoNome` (ou `null`), `unidade`, `quantidade` (≥ 1, na menor unidade), `precoTabelaCentavos`, `precoUnitarioCentavos`, `origemPreco` (enum aberto: `TABELA`, `REGRA_PRODUTO`, `REGRA_COLECAO`, `REGRA_CATEGORIA`, `MANUAL`), `subtotalCentavos`, `descontoAlocadoCentavos`, `totalCentavos` |
+| Ajustes | `chave`, `tipo` (enum aberto: `PROMOCAO`, `DESCONTO_REGRA`, `FORMA_PAGAMENTO`, `MANUAL`), `refId`, `nome`, `config` (Ajuste; `null` só nos descontos antigos sem configuração, R-0012), `baseCentavos`, `valorCentavos`, `automatico` |
+| Comissões | `tipo` (enum aberto: `origem`), `refId`, `beneficiarioUid` (`null`, E-09), `config`, `baseCentavos`, `valorCentavos` |
+| Totais | `subtotalCentavos`, `descontoCentavos`, `totalCentavos`, `taxaCentavos`, `comissaoCentavos` (≥ 0); `liquidoCentavos` (inteiro, pode ser negativo); `itensQtd` |
+| Estoque | `estoqueAplicado: [{ varianteId, depositoId, loteId (ou null), quantidade ≥ 1 }]` (D-43); vazio na venda cancelada |
+| Consulta | `categoriaIds[]`, `colecaoIds[]`, `semCategoria`, `semColecao` |
+| Outros | `observacoes` (≤ 2.000), `cancelamento: { em, porUid, motivo } ou null`, `legado` (`true` nas criadas pela M012) |
+
+**`Lojas/{l}/VendasCustos/{vendaId}`** · registro só de criação, gravado só pela migração; **leitura só de quem vê custo**: `itens: [{ produtoId, varianteId, custoUnitarioCentavos }]`, `custoCentavos` (D-13).
+
+### 3.8 Relatórios (`relatorios`)
+
+O módulo nasce na F6-T01.b só com os dados. As telas vêm na F7.
+
+**`Lojas/{l}/Resumos/{AAAA-MM-DD}`** · contador · incremento nos lotes de venda, edição e cancelamento (D-68); sem custo
+
+| Campo | Tipo |
+|---|---|
+| `vendas`, `canceladas`, `itensQtd` | inteiro ≥ 0 |
+| `subtotalCentavos`, `subtotalTabelaCentavos` (VENHIS-05), `descontoCentavos`, `totalCentavos`, `taxaCentavos`, `comissaoCentavos` | centavos ≥ 0 |
+| `porOrigem`, `porEdicao`, `porPagamento`, `porCategoria`, `porColecao`, `porVendedor` | `{ id: fatia }` |
+| `semCategoria`, `semColecao` | fatia (M11: os itens sem categoria ou sem coleção) |
+
+Fatia: `{ vendas, itensQtd, totalCentavos, subtotalTabelaCentavos }`, todos inteiros ≥ 0.
+
+## 4. Tamanho dos documentos (invariante 10)
+
+Nenhum documento passa de 900 KB; o limite do Firestore é 1 MiB. O teste `tests/unidade/esquemas.test.ts` monta os maiores documentos previstos, valida cada um pelo esquema e mede pela conta de armazenamento do Firestore (`tamanhoNoFirestore`).
+
+| Documento | Cenário medido | Tamanho (KiB, pela conta do Firestore) |
+|---|---|---|
+| `Estoques/{depositoId}` | 20.000 variantes e 5.000 lotes, ids de 20 caracteres | ≈ 811 KB, o mais perto do limite (cerca de 29 bytes por variante e 50 por lote) |
+| `Resumos/{dia}` | 1.000 categorias, 1.000 coleções, 200 origens, 200 edições, 100 vendedores, 10 formas | ≈ 260 KB (cerca de 106 bytes por entrada) |
+| `Vendas/{id}` | 300 linhas, com nomes de 200 caracteres | ≈ 393 KB |
+| `Produtos/{id}` | 500 variantes e a miniatura no limite | ≈ 120 KB |
+
+Um depósito com mais de 20.000 variantes, ou com muitos lotes, precisa dividir o documento antes de chegar lá.

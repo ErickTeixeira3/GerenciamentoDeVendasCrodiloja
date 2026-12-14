@@ -73,6 +73,9 @@ export function enumAberto<const T extends readonly [string, ...string[]]>(valor
 /** Os valores conhecidos de um `enumAberto`; `null` se o esquema não for um. */
 export const valoresConhecidos = (esquema: object): readonly string[] | null => VALORES_DOS_ENUMS.get(esquema) ?? null;
 
+/** Unidade de medida de um item (D-33): a quantidade é inteira na menor unidade (`casasDecimais` da variante). */
+export const UNIDADE = enumAberto(['un', 'kg', 'g', 'l', 'ml', 'm', 'cm']);
+
 /** `schemaVersao` aceita na leitura: as versões conhecidas desta coleção (hoje, só a 2). */
 const versaoDoEsquema = (versoes: readonly [number, ...number[]]) =>
   versoes.length === 1 ? z.literal(versoes[0]) : z.union(versoes.map((v) => z.literal(v)));
