@@ -33,13 +33,35 @@ describe('módulos de dados (app/modulos.ts)', () => {
       raiz,
       criarRegistroDeColecoes(COLECOES_DECLARADAS),
     );
+    const chave = (c: (typeof COLECOES_DECLARADAS)[number]) =>
+      c.documento ? `${c.escopo}/${c.nome}/${c.documento}` : `${c.escopo}/${c.nome}`;
+    // As coleções da plataforma v2 (F6-T01.a) só existem no layout `empresas`: o app v1 não as grava.
+    const SO_V2 = [
+      'empresa/Auditoria',
+      'empresa/Clientes',
+      'empresa/Configuracoes/alertas',
+      'empresa/Convites',
+      'empresa/Fornecedores',
+      'empresa/Inventarios',
+      'empresa/Lancamentos',
+      'empresa/Lojas',
+      'empresa/Membros',
+      'empresa/Papeis',
+      'empresa/Uso',
+      'empresa/Uso/atual',
+      'global/Empresas',
+      'global/ErrosApp',
+      'global/Migracoes',
+      'global/Planos',
+      'global/Usuarios',
+      'loja/Caixas',
+    ];
+    const soV2 = COLECOES_DECLARADAS.filter((c) => SO_V2.includes(chave(c)));
+    expect(soV2.map(chave).sort()).toEqual(SO_V2);
+    for (const c of soV2) expect(c.dono).toBe('plataforma');
+    const v1 = COLECOES_DECLARADAS.filter((c) => !SO_V2.includes(chave(c)));
     const porChave = Object.fromEntries(
-      COLECOES_DECLARADAS.map((c) => [
-        c.documento ? `${c.escopo}/${c.nome}/${c.documento}` : `${c.escopo}/${c.nome}`,
-        c.documento
-          ? caminhos.documento(`${c.escopo}/${c.nome}/${c.documento}`)
-          : caminhos.colecao(`${c.escopo}/${c.nome}`),
-      ]),
+      v1.map((c) => [chave(c), c.documento ? caminhos.documento(chave(c)) : caminhos.colecao(chave(c))]),
     );
     expect(porChave).toEqual({
       'global/Sistema': 'Sistema',

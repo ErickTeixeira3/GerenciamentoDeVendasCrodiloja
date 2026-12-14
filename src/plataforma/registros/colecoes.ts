@@ -6,6 +6,30 @@
 // formato para saber os nomes que não podem aparecer fora das declarações (o teste dele confere que bate com isto).
 import { criarRegistro, type Registro } from './registro';
 
+/**
+ * O esquema do documento gravado (F6-T01; `zod/mini` em `plataforma/infra/esquemas` e no `infra/` dos módulos), visto
+ * daqui só pela validação, para o registro não depender da biblioteca.
+ */
+export interface EsquemaDaColecao {
+  safeParse(dados: unknown): { readonly success: boolean };
+}
+
+/**
+ * Os esquemas de uma coleção, no manifesto de esquemas do dono (F6-T01). Ficam fora da declaração: as declarações
+ * entram na abertura do app (o registro de caminhos), e cada esquema só entra no bloco de quem o usa (D-79).
+ */
+export interface EsquemasDaColecao {
+  readonly esquema: EsquemaDaColecao;
+  /** Entidade versionada (D-75): cada escrita grava também `{id}/Versoes/{versao}`, com este esquema. */
+  readonly esquemaDaVersao?: EsquemaDaColecao;
+}
+
+/**
+ * Manifesto de esquemas: chave da coleção (`chaveDaColecao`) → esquemas. Fica no `modulo.esquemas.ts` do dono, que só
+ * scripts e testes importam (D-79), montado por `criarManifestoDeEsquemas` a partir das próprias declarações.
+ */
+export type ManifestoDeEsquemas = Readonly<Record<string, EsquemasDaColecao>>;
+
 /** Onde a coleção fica (D-56, D-58): fora das empresas, na empresa ou na loja. */
 export type EscopoDeColecao = 'global' | 'empresa' | 'loja';
 
@@ -19,6 +43,8 @@ export interface DeclaracaoDeColecao {
   readonly documento?: string;
   /** Nome da coleção no layout `raiz` (v1), quando é outro: `Eventos` para `Origens` (D-34). */
   readonly nomeNaRaiz?: string;
+  /** Reservada para uma expansão (§2.6): declarada, sem esquema, e as regras negam tudo até o recurso existir. */
+  readonly reservada?: true;
 }
 
 export function declararColecao(
@@ -48,6 +74,37 @@ export function conferirColecoes(declaracoes: readonly DeclaracaoDeColecao[]): s
     if (d.documento === '') problemas.push(`${chave}: documento vazio`);
     if (vistas.has(chave)) problemas.push(`${chave}: declarada mais de uma vez`);
     vistas.add(chave);
+  }
+  return problemas;
+}
+
+/** Monta o manifesto pelas declarações (a chave sai de `chaveDaColecao`); uma declaração repetida é erro. */
+export function criarManifestoDeEsquemas(
+  pares: readonly (readonly [DeclaracaoDeColecao, EsquemasDaColecao])[],
+): ManifestoDeEsquemas {
+  const manifesto: Record<string, EsquemasDaColecao> = {};
+  for (const [d, esquemas] of pares) {
+    const chave = chaveDaColecao(d);
+    if (Object.hasOwn(manifesto, chave)) throw new Error(`${chave}: esquema declarado mais de uma vez`);
+    manifesto[chave] = esquemas;
+  }
+  return Object.freeze(manifesto);
+}
+
+/**
+ * Confere um manifesto de esquemas contra as declarações (vazio = ok): toda coleção não reservada tem esquema, uma
+ * reservada não tem, e todo esquema é de uma coleção declarada.
+ */
+export function conferirEsquemas(declaracoes: readonly DeclaracaoDeColecao[], esquemas: ManifestoDeEsquemas): string[] {
+  const problemas: string[] = [];
+  const declaradas = new Map(declaracoes.map((d) => [chaveDaColecao(d), d]));
+  for (const [chave, d] of declaradas) {
+    const tem = Object.hasOwn(esquemas, chave);
+    if (d.reservada && tem) problemas.push(`${chave}: reservada não tem esquema`);
+    if (!d.reservada && !tem) problemas.push(`${chave}: sem esquema`);
+  }
+  for (const chave of Object.keys(esquemas)) {
+    if (!declaradas.has(chave)) problemas.push(`${chave}: esquema de coleção não declarada`);
   }
   return problemas;
 }

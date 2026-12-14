@@ -73,10 +73,19 @@ module.exports = {
     })),
     {
       name: 'definicao-do-modulo-so-no-app',
-      comment: 'modulo.dados.ts e modulo.ui.ts só são importados por app/ e scripts/ (plano §4.3).',
+      comment:
+        'modulo.dados.ts, modulo.ui.ts e modulo.esquemas.ts só são importados por app/, scripts/ e testes (§4.3).',
       severity: 'error',
       from: { pathNot: ['^src/app/', '^scripts/', '^tests/', TESTE] },
-      to: { path: '^src/modulos/[^/]+/modulo\\.(dados|ui)\\.[jt]sx?$' },
+      to: { path: '^src/modulos/[^/]+/modulo\\.(dados|ui|esquemas)\\.[jt]sx?$' },
+    },
+    {
+      name: 'manifesto-de-esquemas-fora-do-app',
+      comment:
+        'modulo.esquemas.ts (manifesto de esquemas, F6-T01) é só de scripts e testes: o app importa só o esquema que usa (D-79).',
+      severity: 'error',
+      from: { path: '^src/', pathNot: [TESTE] },
+      to: { path: '^src/(plataforma|modulos/[^/]+)/modulo\\.esquemas\\.[jt]sx?$' },
     },
     {
       name: 'dominio-so-usa-dominio-publico',

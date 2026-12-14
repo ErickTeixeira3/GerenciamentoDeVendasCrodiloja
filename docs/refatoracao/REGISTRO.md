@@ -143,6 +143,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0117](#r-0117) | 2026-12-14 | F5-T09 | Conferência da R4 contra a R1 com os dados reais (3 agentes): 0 diferença de gravação e de tela fora do registrado; corrigidos o período do histórico preso no dia da abertura (VENHIS-02), as formas de pagamento depois de salvar, a seleção guardada com a lista vazia, o estoque fracionado (EST-03), a opacidade do inativo (PROD-11) e o "Definir X"; D-83 | Leitura (backup) |
 | [R-0118](#r-0118) | 2026-12-14 | F5 | Release R4 (R2 + R3 + R4) na produção: Hosting `a25d5576c29d0971` (commit `8103bb8`) e regras; rollback `d8ec8e23013762f2`; tag `prod-20261214-1` | **Sim** (hosting, regras) |
 | [R-0119](#r-0119) | 2026-12-14 | F6 | Liberação da F6: divisão entre agentes, ordem, decisões de implementação (D-84: as telas continuam no formato de hoje na F6) e fichas das tarefas | Não |
+| [R-0120](#r-0120) | 2026-12-14 | F6-T01.a | Modelo de dados v2: documento 03 e esquemas Zod e declarações das coleções da plataforma e das reservadas; `Empresas.formatoDosDados` | Não |
 
 ## Modelo de entrada
 
@@ -3744,3 +3745,43 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** plano §2.1 (D-84) e a seção da F6.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** F6-T06.a (executor `agente/f6-rsk15`) e F6-T01.a (coordenador), em paralelo.
+
+## R-0120
+
+**2026-12-14 · F6-T01.a · Modelo de dados v2: documento e esquemas da plataforma**
+
+- **Decisões e IDs:** F6-T01.a; D-56, D-57, D-59, D-61, D-64, D-69, D-72, D-74, D-75, D-78, D-79, D-83; plano §5.1, §5.2 e §4.8.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0120)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. **`docs/refatoracao/03-modelo-dados-v2.md`** (novo): o modelo final, coleção por coleção, como os esquemas o validam. Traz as convenções (caminhos e escopos, tipos, os três tipos de documento, valores neutros), as coleções da plataforma e as reservadas. As dos módulos entram na T01.b.
+  2. **Blocos comuns** em `src/plataforma/infra/esquemas/base.ts` (novo), com `zod/mini` (D-79):
+     - tipos: `ID`/`UID`, centavos, bp, inteiros, `DIA`, `MES`, `INSTANTE` (o `Timestamp`, por forma) e `AJUSTE` (união por `modo`);
+     - `enumAberto` (a leitura aceita qualquer texto não vazio; os valores conhecidos ficam guardados para o gerador de regras, `valoresConhecidos`);
+     - `metadados`, `entidadeEditavel`, `registroDeCriacao`, `contador`, `versaoDaEntidade` (com `vigenteDesde`) e `mapaPorId`.
+
+     Todo objeto é estrito, como o `keys().hasOnly` das regras. O tipo `Ajuste` do domínio continua em `plataforma/dominio/dinheiro.ts`. Os esquemas ficam no `infra`, como dizem as decisões de implementação da F6, porque são o formato gravado, e o domínio não importa o Zod.
+  3. **Esquemas da plataforma** em `src/plataforma/infra/esquemas/plataforma.ts` (novo): `Sistema/app`, `Planos` e as versões dele, `Usuarios`, `ErrosApp`, `Migracoes`, `Empresas`, `Lojas`, `Membros`, `Convites`, `Uso/atual`, `Uso/{AAAA-MM}`, `Auditoria` e `Configuracoes/alertas`.
+  4. **Declarações e manifesto de esquemas:**
+     - `DeclaracaoDeColecao` (`src/plataforma/registros/colecoes.ts`) ganha `reservada` (opcional).
+     - Os esquemas ficam fora da declaração, num manifesto do dono: o tipo `ManifestoDeEsquemas` (chave da coleção → `{ esquema, esquemaDaVersao? }`). A interface `EsquemaDaColecao` só exige `safeParse`, para o registro não depender do Zod.
+     - A função nova `conferirEsquemas(declaracoes, manifesto)` aponta três problemas: coleção não reservada sem esquema, reservada com esquema, e esquema de coleção não declarada.
+     - `src/plataforma/modulo.dados.ts` declara as 13 coleções da plataforma (`Uso` duas vezes: `atual`, por documento, e os meses) e as 6 reservadas (`Clientes`, `Fornecedores`, `Lancamentos`, `Papeis`, `Inventarios` e `Caixas`).
+     - O manifesto delas, `ESQUEMAS_DA_PLATAFORMA`, fica no arquivo novo `src/plataforma/modulo.esquemas.ts`. Ele é montado por `criarManifestoDeEsquemas` a partir dos próprios objetos de declaração: a chave sai de `chaveDaColecao`, e repetir uma declaração é erro. Assim o nome da coleção não aparece escrito fora da declaração, como exige o `check:caminhos`.
+     - Regras novas no `.dependency-cruiser.cjs`: `manifesto-de-esquemas-fora-do-app` (nenhum código do app importa um `modulo.esquemas.ts`); e `modulo.esquemas` entra na regra `definicao-do-modulo-so-no-app`.
+     - **Por que fora da declaração:** na 1ª versão, o esquema ia dentro da declaração. Como o shell importa as declarações (`app/composicao.ts` e `app/modulos.ts`, para o registro de caminhos), todos os esquemas entravam no bloco de depois do login. O `check:bundle` recusou: 202,97 kB de 200, total 391,98 de 389. Na 2ª versão, as chaves do manifesto eram nomes escritos em `plataforma.ts`, e o `check:caminhos` recusou (13 nomes acima da linha de base). Com o manifesto à parte, montado pelas declarações, cada mapper da T02 importa só o esquema que usa, e o esquema entra só no bloco dele (D-79). O `audit:schema`, o gerador de regras e os testes leem os manifestos.
+- **Decisões tomadas ao escrever os esquemas** (registradas no plano §5.1 e no documento 03):
+  - **`Empresas.formatoDosDados`**, em vez de `Empresas.schemaVersao`, para o formato geral da empresa. O nome antigo é também o metadado do formato do próprio documento, e um campo não pode ter dois significados (§4.8).
+  - Os **registros** (`Auditoria`, `ErrosApp`, `MovimentosEstoque`) e os **contadores** (`Estoques`, `Uso`, `Resumos`) também guardam `schemaVersao`. Assim os três tipos evoluem pelo mesmo caminho (D-64), e o `audit:schema` confere todos do mesmo jeito.
+  - `Auditoria.versao` aceita `null` só para os logs migrados (`{Entidade}-{id}-legado-{n}`, M013).
+- **Mudança visível:** nenhuma. As declarações novas só existem no layout `empresas`, que o app ainda não usa (F6-T02). Bundle: o bloco de depois do login passa de 198,75 para 198,89 kB (as declarações novas e o `conferirEsquemas`), e os esquemas não entram.
+- **Testes:**
+  - `src/plataforma/infra/esquemas/plataforma.test.ts` (novo): os blocos comuns; o contrato de cada esquema da plataforma, que aceita o documento neutro e recusa um campo a mais, a `schemaVersao` 99 e cada campo com tipo errado; e as declarações, com `conferirColecoes` e `conferirEsquemas` sem problema, os 13 esquemas do manifesto, a versão de `Planos`, os três problemas que o `conferirEsquemas` aponta e o `criarManifestoDeEsquemas` (chave da declaração, manifesto congelado, declaração repetida recusada).
+  - `tests/suporte/esquemas.ts` (novo): os documentos neutros (metadados, registro e contador) e `conferirContratoDoEsquema`, que a T01.b reusa.
+  - `tests/unidade/modulos.test.ts`: o teste dos nomes no layout `raiz` passa a listar à parte as 18 chaves que só existem na v2, e todas têm de ser da plataforma.
+  - `.oxlintrc.json`: `conferirContratoDoEsquema` entra em `vitest/expect-expect`.
+- **Execuções:** `npm run verify` verde (142 arquivos, **844 testes**; bundle: abertura 128,74 kB de 130, depois do login 198,89 de 200, total 387,87 de 389). Na 1ª rodada, o `deploy.test.ts` estourou os 5 s (instabilidade conhecida, R-0046 e R-0050) e passou sozinho logo depois.
+- **Arquivos:** `docs/refatoracao/03-modelo-dados-v2.md`, `src/plataforma/infra/esquemas/{base,plataforma,plataforma.test}.ts`, `src/plataforma/registros/colecoes.ts`, `src/plataforma/modulo.dados.ts`, `src/plataforma/modulo.esquemas.ts` (novo), `.dependency-cruiser.cjs`, `tests/suporte/esquemas.ts`, `tests/unidade/modulos.test.ts`, `.oxlintrc.json`, plano (§5.1, andamento e status da T01.a) e este registro. MAPA sem linha afetada: nenhum código antigo foi movido.
+- **Como verificar:** `npx vitest run src/plataforma/infra/esquemas tests/unidade/modulos.test.ts`; `npm run check:caminhos`.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda.
+- **De onde continuar:** F6-T01.b (esquemas dos módulos e o módulo `relatorios` com `Resumos`). O executor `agente/f6-rsk15` (T06.a) continua em paralelo.
