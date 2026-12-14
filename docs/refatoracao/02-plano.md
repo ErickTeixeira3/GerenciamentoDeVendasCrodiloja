@@ -1782,7 +1782,7 @@ As capturas "antes" são tiradas no começo da F5, a partir da R3. Cada tarefa t
 - **Aceite comum da F5:**
   - checklist do §9 inteiro verde (E2E e UAT);
   - capturas de tela antes e depois, nos temas claro e escuro e nos três layouts (tablet, celular em pé, celular deitado).
-- **Release R4 e UAT (Você).**
+- **Release R4 e UAT (Você).** A R4 saiu junto com a R2 e a R3 em 2026-12-14 (R-0118: Hosting `a25d5576c29d0971`, commit `8103bb8`, e as regras com a leitura de `Sistema/app`), depois da conferência da F5-T09 (R-0117). Falta a UAT.
 
 ### F6. Modelo de dados v2, multiempresa e migração
 

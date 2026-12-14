@@ -141,6 +141,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0115](#r-0115) | 2026-12-14 | F5-T06 | Preços nos módulos precificação, promoções e pagamentos (feito pelo executor `agente/f5-t06`, integrado com squash); M12 nos três formulários; cores das formas em tokens; sai o `components/RegrasPreco/` | Não |
 | [R-0116](#r-0116) | 2026-12-14 | F5-T08 | Conferência do legado: saem a fachada `firestoreService.js`, o `services/erros.ts`, a `sessaoAtiva` e os campos `aba` e `subsecoes` das seções; a última cor vira token; as 5 listas de exceções ficam vazias (DoD-13); capturas "depois"; **F5 concluída** | Não |
 | [R-0117](#r-0117) | 2026-12-14 | F5-T09 | Conferência da R4 contra a R1 com os dados reais (3 agentes): 0 diferença de gravação e de tela fora do registrado; corrigidos o período do histórico preso no dia da abertura (VENHIS-02), as formas de pagamento depois de salvar, a seleção guardada com a lista vazia, o estoque fracionado (EST-03), a opacidade do inativo (PROD-11) e o "Definir X"; D-83 | Leitura (backup) |
+| [R-0118](#r-0118) | 2026-12-14 | F5 | Release R4 (R2 + R3 + R4) na produção: Hosting `a25d5576c29d0971` (commit `8103bb8`) e regras; rollback `d8ec8e23013762f2`; tag `prod-20261214-1` | **Sim** (hosting, regras) |
 
 ## Modelo de entrada
 
@@ -3701,3 +3702,26 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/modulos/vendas/ui/historico src/modulos/pagamentos/ui src/plataforma/ui/dados src/modulos/estoque src/modulos/catalogo`; `npm run verify`; `npm run test:e2e`.
 - **Como reverter:** `git revert` deste commit (nenhum dado muda).
 - **De onde continuar:** release R4 (R2 + R3 + R4): `deploy:hml`, smoke e o pedido de confirmação da produção (AGENTS.md §6).
+
+## R-0118
+
+**2026-12-14 · F5 · Release R4 (R2 + R3 + R4) publicada na produção: Hosting e regras**
+
+- **Decisões e IDs:** D-76, D-80; plano §9 (roteiro da release); AGENTS.md §6 e §8; F2 a F5 e as correções do R-0117 (F5-T09).
+- **Branch e commit:** `refactor/arquitetura`; o commit publicado é o `8103bb8` (R-0117). Este registro vai num commit próprio, com `(R-0118)` na mensagem.
+- **Ambiente:** homologação e **PRODUÇÃO** (Hosting e regras do Firestore).
+- **Confirmação do usuário:** pedido no formato do §6 com `npm run deploy:prod -- --so hosting,firestore:rules --confirmar 8FD232C6`; resposta: "se tiver tudo certo faça o deploy e já imende na concretização da fase 6". Executado só o comando confirmado, com a cópia de trabalho limpa no `8103bb8`.
+- **Roteiro (plano §9):**
+  1. Emulador: as suítes do R-0117 (`verify` com 828 testes, `test:rules` 8, `test:integracao` 22, `test:e2e` 52, `test:visual` 36; golden master com a semente de hoje, 0 diferenças) e as comparações com a R1 sobre os dados reais.
+  2. Homologação: `npm run deploy:hml` do `8103bb8` (regras, índices e Hosting). Fumaça sem login (Playwright, Galaxy Tab S4 simulado em retrato e paisagem; `/` e `/e/crodiloja/l/principal/vendas`): login com a versão `0.0.0+8103bb8`, sem erro de página, de console ou alerta; `/` com `no-cache`, a entrada `/assets/index-CFR8ndN0.js` com `public, max-age=31536000, immutable`; rota interna com 200.
+  3. Backup (só leitura): `C:\Users\erick\crodiloja-backups\2026-12-14-pre-r4-6c8dba0` (R-0117).
+  4. Código: `npm run deploy:prod -- --so hosting,firestore:rules` sem `--confirmar` → `8FD232C6` (nada publicado).
+  5. Deploy (pela IA, com a confirmação): o `publicar.mjs` leu a versão de rollback (`d8ec8e23013762f2`) e fez o backup `C:\Users\erick\crodiloja-backups\2026-12-14-pre-deploy-8103bb8` (20 arquivos, 1.381.961 bytes, SHA-256 do manifesto `931a469e75a442242c7356e1c13dd90979c14efc0000c98508723d1e2aea4cc7`, 436 documentos); regras liberadas em `cloud.firestore` e Hosting publicado (82 arquivos no `dist`).
+- **Verificação depois do deploy (só leitura):**
+  - backup `C:\Users\erick\crodiloja-backups\2026-12-14-pos-r4-8103bb8` (SHA-256 do manifesto `de3ed6348c349abaa0729cd974c8b46c47f937439cecc1c62ecf6acc6ead4a41`) e `npm run ops:comparar` contra o de antes do deploy: as mesmas contagens nas 9 coleções (Categorias 15, Colecoes 25, Configuracoes 1, Depositos 3, Eventos 8, Produtos 182, Promocoes 3, RegrasPreco 2, Vendas 197), 0 índices, proteção contra exclusão ligada, cadastro público desligado, 4 contas (1 desabilitada), nenhum login novo; **Hosting `d8ec8e23013762f2` → `a25d5576c29d0971`**; regras diferentes, e as publicadas são iguais, byte a byte, ao `firestore.rules` do `8103bb8` (release `cloud.firestore` em 2026-12-14T18:06:59Z);
+  - https://crodiloja-599eb.web.app: bundle com `0.0.0+8103bb8`, `/` com `no-cache`; a mesma fumaça da homologação, sem erro.
+  - A trava de leitura dos scripts recusou duas leituras fora da lista fechada (releases do Hosting com `pageSize=2` e a API de regras); não foram contornadas, e a verificação foi feita pelo backup.
+- **Git (passo 8):** `git push . 8103bb8:refs/heads/main` (avanço rápido da `main` local, `daf8a3c..8103bb8`) e tag anotada `prod-20261214-1` no `8103bb8`. Sem push da `main`, da tag ou da branch (D-40).
+- **Impacto em dados de produção:** nenhum documento mudou. As regras só acrescentam a leitura de `Sistema/app` (que não existe) por qualquer conta logada; as 3 contas da equipe continuam com o mesmo acesso. Os tablets passam para a R4 ao recarregar; continuam logados, com origem, tema e depósito migrados (R-0076).
+- **Como reverter:** Hosting: `firebase hosting:clone crodiloja-599eb@d8ec8e23013762f2 crodiloja-599eb:live` (ou console: Hosting → histórico → Reverter); regras: publicar o `firestore.rules` da tag `prod-20261209-1` (as de contenção do R-0006); cada uma leva ~1 min e exige nova confirmação (§6). Antes, conferir os tablets online e sem envios pendentes (a R1 não sobe o que ficou na fila do IndexedDB e volta à 1ª origem e ao depósito "Todos", R-0117). Git: `git branch -f main daf8a3c` e `git tag -d prod-20261214-1` (locais).
+- **Pendências geradas:** recarregar o app nos tablets (usuário); UAT dos passos da matriz na produção ou na homologação (DoD-01, aceite da F5); push da branch, da `main` e das tags quando o usuário pedir.
