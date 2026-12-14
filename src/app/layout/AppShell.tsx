@@ -1,25 +1,16 @@
 // O layout da loja (F4-T02.d; antes a 2ª metade de `src/App.jsx`): barra, as seções e os modais globais. As seções vêm
 // dos módulos (`modulos.ui.ts`, F4-T08.b): uma seção com `Tela` ou `carregarTela` a monta, e a tela lê a sessão
 // sozinha (desde a F5-T03.b2, o PDV: as dependências pelo `ProvedorDoPdv` e o layout pelo `ProvedorDoLayout`; desde a
-// F5-T04.a, Vendas, pelo `ProvedorDoHistorico`); as
+// F5-T04.a, Vendas, pelo `ProvedorDoHistorico`; desde a F5-T06, Regras de Preço, pelos `ProvedoresDePrecos`); as
 // outras são telas antigas, montadas aqui com as props que esperam (`telaAntiga`), até a F5 reescrevê-las.
 // A seção e a aba interna vêm da URL (F4-T02.a e T02.c); cada seção monta na 1ª visita e depois só se esconde
 // (`<Activity>`, F4-T02.b, M7), sem perder filtros e formulários. Desde a F4-T04, as telas das seções vêm sob demanda
 // (`telasAntigas.ts`), com o carregamento enquanto chegam.
-import { Activity, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Activity, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import type { ComposicaoDaSessao, EmpresaELoja } from '../composicao';
-import {
-  abaDaSecao,
-  abaInternaDaSub,
-  caminhoDaSecao,
-  lerRota,
-  SECAO_INICIAL,
-  type Secao,
-  secaoDaAba,
-  subDaAbaInterna,
-} from '../rotas';
+import { abaDaSecao, caminhoDaSecao, lerRota, SECAO_INICIAL, type Secao, secaoDaAba } from '../rotas';
 import { ErrorBoundary } from '../gates/ErrorBoundary';
 import { SECOES_DECLARADAS } from '../modulos.ui';
 import { Navbar } from './Navbar';
@@ -42,7 +33,9 @@ import type { AbasDaSecao } from '@plataforma/ui/layout/abas';
 import { ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 
-import { abasDaSecao, precarregarTelas, RegrasPrecoView, telaDoModulo } from './telasAntigas';
+import { dependenciasDePrecos } from './dependenciasDePrecos';
+import { ProvedoresDePrecos } from './ProvedoresDePrecos';
+import { abasDaSecao, precarregarTelas, telaDoModulo } from './telasAntigas';
 import { useDependenciasDeProdutos } from './dependenciasDeProdutos';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
 import css from './AppShell.module.css';
@@ -82,16 +75,7 @@ export function AppShell({ sessao, onde, user }: Props) {
 
   // Dados do Firestore: as stores da sessão, um listener por coleção (F4-T01.c)
   const dados = useValores(sessao.colecoes, SEM_DADOS);
-  const {
-    categorias: categories,
-    colecoes: collections,
-    origens: events,
-    depositos: deposits,
-    produtos: products,
-    regras: priceRules,
-    promocoes: promotions,
-    formas: paymentDiscounts,
-  } = dados;
+  const { origens: events, depositos: deposits } = dados;
 
   // Origem e depósito selecionados: guardados por conta, empresa e loja e validados contra as listas (F4-T01.b, M15)
   const { origemAtual: currentEventId } = useValores(sessao.selecoes, SEM_SELECOES);
@@ -138,6 +122,7 @@ export function AppShell({ sessao, onde, user }: Props) {
       cancelar: sessao.casosDeUso.vendas.cancelar,
     };
   }, [sessao]);
+  const dependenciasDosPrecos = useMemo(() => dependenciasDePrecos(sessao, () => setIsEventModalOpen(true)), [sessao]);
 
   const dependenciasDeProdutos = useDependenciasDeProdutos(sessao);
 
@@ -158,38 +143,8 @@ export function AppShell({ sessao, onde, user }: Props) {
     };
   };
 
-  const abaInterna = (secao: Secao) => ({
-    abaInterna: abaInternaDaSub(secao, subs[secao]),
-    trocarAbaInterna: (aba: string) => navegar(caminhoDaSecao(onde, secao, subDaAbaInterna(secao, aba))),
-  });
-
   const origensDoModal = useMemo(() => origensDaTelaV1(events), [events]);
   const depositosDoModal = useMemo(() => depositosDaTelaV1(deposits), [deposits]);
-
-  // As telas antigas das seções de hoje, com as props que cada uma espera (some na F5).
-  const telaAntiga = (secao: string): ReactNode => {
-    switch (secao) {
-      case 'precos':
-        return (
-          <RegrasPrecoView
-            priceRules={priceRules}
-            promotions={promotions}
-            paymentDiscounts={paymentDiscounts}
-            events={events}
-            categories={categories}
-            collections={collections}
-            products={products}
-            currentEventId={currentEventId}
-            setCurrentEventId={setCurrentEventId}
-            onGoToPDV={() => handleTabChange('pdv')}
-            onOpenNewEventModal={() => setIsEventModalOpen(true)}
-            {...abaInterna('precos')}
-          />
-        );
-      default:
-        return null;
-    }
-  };
 
   return (
     <div className={css.shell}>
@@ -210,26 +165,28 @@ export function AppShell({ sessao, onde, user }: Props) {
         <ProvedorDoLayout valor={layout}>
           <ProvedorDoPdv valor={dependenciasDoPdv}>
             <ProvedorDoHistorico valor={dependenciasDoHistorico}>
-              <ProvedorDoCatalogo valor={dependenciasDeProdutos.catalogo}>
-                <ProvedorDoEstoque valor={dependenciasDeProdutos.estoque}>
-                  {SECOES_DECLARADAS.map((s) => {
-                    const Tela = s.Tela ?? telaDoModulo(s.id);
-                    const abas = abasDe(s.id);
-                    const tela = Tela ? <Tela /> : telaAntiga(s.id);
-                    return (
-                      visitadas.includes(s.aba) && (
-                        <Activity key={s.id} mode={modo(s.aba)}>
-                          <ErrorBoundary secao={t(s.rotulo)}>
-                            <Suspense fallback={<TelaDeCarregamento />}>
-                              {abas ? <ProvedorDasAbas valor={abas}>{tela}</ProvedorDasAbas> : tela}
-                            </Suspense>
-                          </ErrorBoundary>
-                        </Activity>
-                      )
-                    );
-                  })}
-                </ProvedorDoEstoque>
-              </ProvedorDoCatalogo>
+              <ProvedoresDePrecos valor={dependenciasDosPrecos}>
+                <ProvedorDoCatalogo valor={dependenciasDeProdutos.catalogo}>
+                  <ProvedorDoEstoque valor={dependenciasDeProdutos.estoque}>
+                    {SECOES_DECLARADAS.map((s) => {
+                      const Tela = s.Tela ?? telaDoModulo(s.id);
+                      const abas = abasDe(s.id);
+                      const tela = Tela ? <Tela /> : null;
+                      return (
+                        visitadas.includes(s.aba) && (
+                          <Activity key={s.id} mode={modo(s.aba)}>
+                            <ErrorBoundary secao={t(s.rotulo)}>
+                              <Suspense fallback={<TelaDeCarregamento />}>
+                                {abas ? <ProvedorDasAbas valor={abas}>{tela}</ProvedorDasAbas> : tela}
+                              </Suspense>
+                            </ErrorBoundary>
+                          </Activity>
+                        )
+                      );
+                    })}
+                  </ProvedorDoEstoque>
+                </ProvedorDoCatalogo>
+              </ProvedoresDePrecos>
             </ProvedorDoHistorico>
           </ProvedorDoPdv>
         </ProvedorDoLayout>

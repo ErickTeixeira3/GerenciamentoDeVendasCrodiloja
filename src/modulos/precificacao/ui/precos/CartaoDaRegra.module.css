@@ -1,0 +1,209 @@
+/* O cartão de uma regra de preço (F5-T06.a): o visual do RegrasPrecoView de antes, com tokens. */
+.cartao {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.2s ease;
+}
+
+.atual {
+  border: 2px solid var(--primary);
+}
+
+.pausada {
+  opacity: 0.72;
+}
+
+.cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 14px;
+}
+
+.identificacao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.origem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-surface-elevated);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.iconePrimario {
+  color: var(--primary);
+}
+
+.iconeColecao {
+  color: rgb(var(--rgb-roxo));
+}
+
+.iconeProduto {
+  color: rgb(var(--rgb-amarelo));
+}
+
+.badge {
+  font-size: 11px;
+}
+
+.estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--raio-pilula);
+  font-size: 11px;
+  font-weight: 700;
+  background: rgb(var(--rgb-ardosia) / 0.15);
+  color: var(--text-muted);
+}
+
+.ponto {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.estadoAtivo {
+  background: rgb(var(--rgb-verde) / 0.15);
+  color: var(--cor-sucesso);
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.alternar,
+.pdv {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.pdv {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--primary);
+}
+
+.editar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  border: none;
+}
+
+.excluir {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--danger);
+}
+
+.padroes {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.padrao {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.comissao {
+  background: rgb(var(--rgb-verde) / 0.1);
+  color: var(--cor-sucesso);
+}
+
+.desconto {
+  background: rgb(var(--rgb-amarelo) / 0.12);
+  color: rgb(var(--rgb-amarelo-escuro));
+}
+
+.sobrescritas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tituloDoGrupo {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.precoPrimario {
+  color: var(--primary);
+}
+
+.precoColecao {
+  color: rgb(var(--rgb-roxo));
+}
+
+.outros {
+  font-size: 11px;
+  color: var(--text-muted);
+  align-self: center;
+}

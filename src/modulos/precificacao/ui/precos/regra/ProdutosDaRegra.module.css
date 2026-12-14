@@ -1,0 +1,189 @@
+/* A aba de produtos do formulário da regra (F5-T06.b): o visual do RegraPrecoModal de antes, com tokens. */
+.produtos {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.filtros {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.busca {
+  position: relative;
+  flex: 1;
+  min-width: 200px;
+}
+
+.lupa {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+}
+
+.campoDeBusca,
+.campoDeBusca:focus {
+  width: 100%;
+  padding: 6px 10px 6px 30px;
+  font-size: 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+}
+
+.filtro,
+.filtro:focus {
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+}
+
+.personalizados {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.caixa {
+  accent-color: var(--primary);
+}
+
+.lista {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.vazio {
+  text-align: center;
+  padding: 30px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.produto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.comPreco {
+  background: var(--primary-light);
+  border-color: var(--primary);
+}
+
+.identificacao {
+  min-width: 180px;
+  flex: 1;
+}
+
+.nome {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.grupos {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.colecao {
+  color: rgb(var(--rgb-roxo));
+}
+
+.original {
+  text-align: right;
+  min-width: 90px;
+}
+
+.rotuloOriginal {
+  font-size: 10px;
+  color: var(--text-muted);
+  display: block;
+}
+
+.valorOriginal {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.novo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.caixaDoPreco {
+  width: 120px;
+}
+
+.preco,
+.preco:focus {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.preco.precoPersonalizado {
+  color: var(--primary);
+}
+
+.diferenca {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: var(--raio-xs);
+  min-width: 55px;
+  text-align: center;
+  background: rgb(var(--rgb-ardosia) / 0.15);
+  color: var(--text-muted);
+}
+
+.mais {
+  background: rgb(var(--rgb-verde) / 0.15);
+  color: var(--cor-sucesso);
+}
+
+.menos {
+  background: rgb(var(--rgb-vermelho) / 0.15);
+  color: rgb(var(--rgb-vermelho));
+}
+
+.limpar {
+  background: transparent;
+  color: var(--danger);
+  padding: 4px;
+}

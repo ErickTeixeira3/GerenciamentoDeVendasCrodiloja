@@ -1,12 +1,3 @@
 {
-  "src/components/RegrasPreco/FormasPagamentoConfig.jsx :: cor": 8,
-  "src/components/RegrasPreco/FormasPagamentoConfig.jsx :: style": 31,
-  "src/components/RegrasPreco/PromocaoModal.jsx :: cor": 7,
-  "src/components/RegrasPreco/PromocaoModal.jsx :: style": 49,
-  "src/components/RegrasPreco/RegraPrecoModal.jsx :: cor": 16,
-  "src/components/RegrasPreco/RegraPrecoModal.jsx :: style": 94,
-  "src/components/RegrasPreco/RegrasPrecoView.jsx :: cor": 45,
-  "src/components/RegrasPreco/RegrasPrecoView.jsx :: style": 94,
-  "src/modulos/pagamentos/dominio/formas.ts :: cor": 4,
   "src/plataforma/config/ambienteAtual.js :: cor": 1
 }

@@ -1,0 +1,338 @@
+/* O formulário da promoção (F5-T06.c): o visual do PromocaoModal de antes, com tokens. */
+.fundo {
+  padding: 16px;
+  background: rgb(var(--rgb-preto) / 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 100;
+}
+
+.painel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+}
+
+.identificacao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icone {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgb(var(--rgb-fucsia) / 0.12);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.titulo {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.fechar {
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: var(--radius-full);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.corpo {
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rotulo {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.largo {
+  width: 100%;
+}
+
+.tipos {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.tipo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.tipo[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  border-color: var(--primary);
+}
+
+.alvos {
+  background: var(--bg-surface-elevated);
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.topoDosAlvos {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.selecionados {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.marcar {
+  display: flex;
+  gap: 6px;
+}
+
+.marcarTodos,
+.limpar {
+  background: transparent;
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+
+.limpar {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.busca {
+  position: relative;
+}
+
+.lupa {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  color: var(--text-muted);
+}
+
+.campoDeBusca {
+  width: 100%;
+  padding-left: 32px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 12px;
+}
+
+.opcoes {
+  max-height: 160px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.semOpcoes {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 10px;
+}
+
+.opcao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.opcaoMarcada {
+  background: rgb(var(--rgb-ceu-escuro) / 0.08);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.caixaDaOpcao {
+  cursor: pointer;
+}
+
+.duasColunas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.numero {
+  width: 100%;
+  font-weight: 700;
+}
+
+.modo {
+  width: 100%;
+  font-weight: 600;
+}
+
+.desconto {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 10px;
+}
+
+.tipoDoDesconto.tipoDoDesconto {
+  gap: 4px;
+}
+
+.tipoDoDesconto.tipoDoDesconto button {
+  padding: 8px;
+  font-size: 12px;
+  background: var(--bg-surface-elevated);
+}
+
+.tipoDoDesconto.tipoDoDesconto button[aria-pressed='true'] {
+  background: var(--primary);
+}
+
+.topoDasOrigens {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.rotuloDasOrigens {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.todas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--text-primary);
+}
+
+.listaDeOrigens {
+  max-height: 120px;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--bg-surface-elevated);
+}
+
+.origem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.linhaAtiva {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ativa {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rodape {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cancelar {
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  padding: 10px 18px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.salvar {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  padding: 10px 22px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: var(--shadow-sm);
+}

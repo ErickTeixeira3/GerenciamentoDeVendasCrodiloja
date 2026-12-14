@@ -1,0 +1,31 @@
+/* A aba das formas de pagamento (F5-T06.d): o visual do FormasPagamentoConfig de antes, com tokens. */
+.aba {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.rodape {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.salvar {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  padding: 12px 24px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--shadow-md);
+}

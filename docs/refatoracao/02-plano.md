@@ -1399,7 +1399,7 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
   - O CI roda o `verify`, o `check:registro` (DoD-21) e o `test:rules` com dados sintéticos. O E2E, que usa a semente, roda localmente.
   - O CI não faz deploy e não tem segredos.
   - Liberado pela D-40: a branch de refatoração já pode ir para o GitHub.
-  - Status: concluída (R-0022). `.github/workflows/verify.yml`, com dois jobs: `verify` + `check:registro`, e `test:rules`. O `check:registro` (`npm run check:registro`) confere a sequência e o índice do REGISTRO e que todo commit desde o `e08771e` cita uma entrada existente; `(R-????)` só vale em `agente/*`.
+  - Status: concluída (R-0022). `.github/workflows/verify.yml`, com dois jobs: `verify` + `check:registro`, e `test:rules`. O `check:registro` (`npm run check:registro`) confere a sequência e o índice do REGISTRO e que todo commit desde o `e08771e` cita uma entrada existente; `(R-0115)` só vale em `agente/*`.
 - **F0-T11 · Deploy com trava.** Resp.: IA.
   - Fazer:
     - `predeploy: npm run build` (hoje o deploy não roda o build);
@@ -1761,11 +1761,11 @@ As capturas "antes" são tiradas no começo da F5, a partir da R3. Cada tarefa t
   - Abas de origens, promoções e pagamentos.
   - `PriceOverrideGrid` genérico e `AdjustmentField`.
   - Formulários iniciados uma vez (M12).
-  - **Ficha.** Depende da T02 e da T07. Saem `components/RegrasPreco/*` (MAPA "Regras de preço"). IDs: M12; REGRA-*. Fora: `Versoes` e as validações novas (F7-T03). Subtarefas:
-    - **T06.a · Página e aba de origens.** A seção `precos` com as abas (sub-rotas, `AbaDef`), a aba de origens com KPIs e cards, em `modulos/precificacao/ui/`.
-    - **T06.b · Regra de preço.** `RegraFormModal` em partes (geral, `PriceOverrideGrid` para categoria e coleção, produtos), formulário iniciado uma vez (M12); sai o `RegraPrecoModal.jsx`.
-    - **T06.c · Promoções.** Aba, card e `PromocaoFormModal` (M12), em `modulos/promocoes/ui/`; sai o `PromocaoModal.jsx`.
-    - **T06.d · Pagamentos.** Aba com o `AdjustmentField` (M12), em `modulos/pagamentos/ui/`; saem o `FormasPagamentoConfig.jsx` e o `RegrasPrecoView.jsx`.
+  - **Ficha.** Depende da T02 e da T07. Saem `components/RegrasPreco/*` (MAPA "Regras de preço"). IDs: M12; REGRA-*. Fora: `Versoes` e as validações novas (F7-T03). Status: concluída (R-0115). Subtarefas:
+    - **T06.a · Página e aba de origens.** A seção `precos` com as abas (sub-rotas, `AbaDef`), a aba de origens com KPIs e cards, em `modulos/precificacao/ui/`. Status: concluída (R-0115).
+    - **T06.b · Regra de preço.** `RegraFormModal` em partes (geral, `PriceOverrideGrid` para categoria e coleção, produtos), formulário iniciado uma vez (M12); sai o `RegraPrecoModal.jsx`. Status: concluída (R-0115).
+    - **T06.c · Promoções.** Aba, card e `PromocaoFormModal` (M12), em `modulos/promocoes/ui/`; sai o `PromocaoModal.jsx`. Status: concluída (R-0115).
+    - **T06.d · Pagamentos.** Aba com o `AdjustmentField` (M12), em `modulos/pagamentos/ui/`; saem o `FormasPagamentoConfig.jsx` e o `RegrasPrecoView.jsx`. Status: concluída (R-0115).
 - **F5-T07 · Origens.** Modal aberto sob demanda, com o rascunho preservado (ORIG-06).
   - **Ficha.** Depende da T02. Sai `components/Eventos/EventosModal.jsx` (MAPA "Origens"); `OrigensModal` e `OrigemLinha` em `modulos/origens/ui/`, com o rascunho do formulário na store do módulo. IDs: ORIG-*. Aceite: E2E das origens e o rascunho preservado ao fechar e abrir. Status: concluída (R-0107). As gravações passam pela porta `AcoesDasOrigens` (`modulos/origens/aplicacao/acoes.ts`), que o repositório da sessão cumpre; o rascunho é a store `rascunhos.origens` da sessão.
 - **F5-T08 · Conferência do legado.** Nada sobra em `src/components` nem em `src/services`: a fachada da F3 e os contêineres da F4 saem, e a lista de exceções do `verify` fica vazia. Metas da DoD-13.

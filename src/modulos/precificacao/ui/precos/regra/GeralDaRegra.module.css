@@ -1,0 +1,125 @@
+/* A aba geral do formulário da regra (F5-T06.b): o visual do RegraPrecoModal de antes, com tokens. Os campos repetem
+   a borda no foco, como o estilo em linha de antes (o foco só ganhava a sombra). */
+.geral {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.origem {
+  background: var(--bg-surface-elevated);
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rotuloDaOrigem {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.iconePrimario {
+  color: var(--primary);
+}
+
+.aviso {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: rgb(var(--rgb-amarelo) / 0.1);
+  border: 1px solid rgb(var(--rgb-amarelo) / 0.3);
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.selecao,
+.selecao:focus {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ajuda {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.bloco {
+  background: var(--bg-surface-elevated);
+  padding: 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.topoDoBloco {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tituloDoBloco {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ligar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.caixa {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+
+.ajuste.ajuste {
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.valor.valor,
+.valor.valor:focus {
+  min-width: 160px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+}
+
+/* A opção escolhida do "% | R$" na cor primária: na variante `bloco` do `SegmentedControl`, o fundo transparente das
+   opções vence o da escolhida (mesma especificidade, declarado depois); aqui a escolhida volta à cor de antes. */
+.ajuste.ajuste button[aria-pressed='true'] {
+  background: var(--primary);
+}

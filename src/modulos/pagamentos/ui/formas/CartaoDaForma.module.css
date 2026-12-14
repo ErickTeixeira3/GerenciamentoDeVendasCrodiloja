@@ -1,0 +1,116 @@
+/* O cartão de uma forma de pagamento (F5-T06.d): o visual do FormasPagamentoConfig de antes, com tokens. A cor da
+   forma chega por `--cor-da-forma`. */
+.cartao {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.2s ease;
+}
+
+.ligado {
+  border: 1.5px solid var(--cor-da-forma);
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icone {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cor-da-forma) 9.4%, transparent);
+  color: var(--cor-da-forma);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nome {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.secao {
+  background: var(--bg-surface-elevated);
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.secaoLigada {
+  border-color: var(--border-strong);
+}
+
+.topoDaSecao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.titulo {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.desconto .titulo {
+  color: var(--text-secondary);
+}
+
+.ligar {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 6px;
+}
+
+.caixa {
+  cursor: pointer;
+  width: 15px;
+  height: 15px;
+}
+
+.estado {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.taxa.secaoLigada .estado {
+  color: var(--cor-da-forma);
+}
+
+.desconto.secaoLigada .estado {
+  color: var(--cor-sucesso);
+}
+
+.ajuste.ajuste {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 8px;
+}
+
+.inativo {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.valor.valor {
+  width: 100%;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 6px 10px;
+}

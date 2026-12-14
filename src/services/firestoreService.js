@@ -33,19 +33,9 @@ export async function restoreDeletedDocument(collectionName, id, label = "Regist
 // recebem os casos de uso `vendas.registrar`, `vendas.editar` e `vendas.cancelar` pelos provedores.
 
 
-// --- REGRAS DE PREÇO POR ORIGEM ---
-export const addPriceRule = (ruleData) => exigir(repositorios().regras.criar(ruleData));
-export const updatePriceRule = (id, ruleData) => exigir(repositorios().regras.atualizar(id, ruleData));
-export const togglePriceRuleActive = (id, currentActive) => exigir(repositorios().regras.alternarAtivo(id, currentActive));
-export const deletePriceRule = (id) => exigir(repositorios().regras.excluir(id));
+// --- REGRAS DE PREÇO, PROMOÇÕES E FORMAS DE PAGAMENTO ---
+// Saíram da fachada na F5-T06: as abas da seção Regras de Preço recebem os repositórios `regras`, `promocoes` e
+// `formas` pelos provedores dos módulos (`app/layout/dependenciasDePrecos.ts`).
 
-// --- PROMOÇÕES E DESCONTOS POR QUANTIDADE ---
-export const addPromotion = (promoData) => exigir(repositorios().promocoes.criar(promoData));
-export const updatePromotion = (id, promoData) => exigir(repositorios().promocoes.atualizar(id, promoData));
-export const togglePromotionActive = (id, currentActive) => exigir(repositorios().promocoes.alternarAtivo(id, currentActive));
-export const deletePromotion = (id) => exigir(repositorios().promocoes.excluir(id));
-
-// --- DESCONTOS E TAXAS POR FORMA DE PAGAMENTO ---
-export const savePaymentDiscounts = (discountsData) => exigir(repositorios().formas.salvar(discountsData));
 // --- ERROS (F3-T01: a mensagem do Firebase traduzida para as telas antigas) ---
 export { mensagemParaTela } from "./erros";

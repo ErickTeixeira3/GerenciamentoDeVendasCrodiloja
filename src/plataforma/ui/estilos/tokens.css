@@ -88,11 +88,13 @@
   --rgb-ardosia: 148 163 184;
   --rgb-ceu: 56 189 248;
   --rgb-ceu-escuro: 2 132 199;
+  --rgb-ceu-medio: 14 165 233;
   --rgb-azul: 59 130 246;
   --rgb-indigo: 99 102 241;
   --rgb-indigo-claro: 129 140 248;
   --rgb-roxo: 168 85 247;
   --rgb-fucsia: 217 70 239;
+  --rgb-violeta: 139 92 246;
   --rgb-verde: 34 197 94;
   --rgb-verde-escuro: 22 163 74;
   --rgb-esmeralda: 16 185 129;
@@ -112,6 +114,12 @@
   --cor-colecao-alternativa: rgb(var(--rgb-fucsia));
   --texto-sobre-primaria: rgb(var(--rgb-branco));
   --fundo-do-modal: rgb(var(--rgb-preto) / 0.75);
+
+  /* As cores das formas de pagamento (F5-T06.d; D-53): `FORMAS_V1` aponta para elas */
+  --cor-forma-pix: rgb(var(--rgb-ceu-medio));
+  --cor-forma-dinheiro: rgb(var(--rgb-ambar));
+  --cor-forma-debito: rgb(var(--rgb-azul));
+  --cor-forma-credito: rgb(var(--rgb-violeta));
 
   /* Camadas (z-index), da mais baixa para a mais alta */
   --camada-elevada: 10;

@@ -20,7 +20,7 @@ describe('formas de pagamento (PDVVEN-18)', () => {
     expect(FORMAS_V1.exigir('debito')).toMatchObject({
       rotulo: 'Débito',
       rotuloCompleto: 'Cartão de Débito',
-      cor: '#3b82f6',
+      cor: 'var(--cor-forma-debito)',
     });
     expect(FORMAS_V1.congelado).toBe(true);
   });
@@ -28,7 +28,7 @@ describe('formas de pagamento (PDVVEN-18)', () => {
   it('contrato: rótulos e cor preenchidos', () => {
     const regras = [
       (_: string, f: FormaDePagamento) => (f.rotulo && f.rotuloCompleto ? null : 'sem rótulo'),
-      (_: string, f: FormaDePagamento) => (/^#[0-9a-f]{6}$/i.test(f.cor) ? null : 'cor inválida'),
+      (_: string, f: FormaDePagamento) => (/^var\(--cor-forma-[a-z]+\)$/.test(f.cor) ? null : 'cor inválida'),
     ];
     expect(conferirContrato(FORMAS_V1, regras)).toEqual([]);
     const fiado = criarFormasV1().registrar('fiado', { ...FORMAS_V1.exigir('pix'), rotulo: '', cor: 'x' });

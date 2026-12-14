@@ -1,26 +1,14 @@
 // As telas das seções carregadas sob demanda (F4-T04): cada uma num bloco (`React.lazy`), com uma recarga se a carga
 // falhar depois de um deploy (`recarga.ts`); `precarregarTelas` as baixa logo depois do login, para as seções abrirem
-// mesmo sem rede. São de dois tipos:
-// - as telas antigas (JS, sem tipos), vistas pelo shell em TypeScript (F4-T02.d): o TS deduz das props com valor
-//   padrão tipos que não servem (`= []` vira `never[]`), então elas passam como estão, sem conferência, até a F5
-//   reescrevê-las;
-// - as telas dos módulos, pela `carregarTela` da seção (F5-T03.b2), que leem a sessão sozinhas.
-import { lazy, type ComponentType } from 'react';
+// mesmo sem rede. Desde a F5-T06, todas são telas dos módulos, pela `carregarTela` da seção (F5-T03.b2) ou da aba
+// (F5-T05.a), que leem a sessão sozinhas; as telas antigas saíram.
+import { lazy } from 'react';
 
 import type { AbaDaSecao } from '@plataforma/ui/layout/abas';
 import { t } from '@plataforma/i18n/t';
 
 import { ABAS_DECLARADAS, SECOES_DECLARADAS, type ComponenteDaSecao } from '../modulos.ui';
 import { comRecarga } from '../recarga';
-
-type TelaAntiga = ComponentType<Record<string, unknown>>;
-
-const CARGAS = {
-  precos: comRecarga(() => import('../../components/RegrasPreco/RegrasPrecoView')),
-};
-
-const sobDemanda = (carga: () => Promise<{ default: unknown }>) =>
-  lazy(carga as () => Promise<{ default: TelaAntiga }>);
 
 const TELAS_DOS_MODULOS = new Map(
   SECOES_DECLARADAS.flatMap((s) => {
@@ -49,16 +37,11 @@ export function abasDaSecao(secao: string, tamanhoDaColecao: (colecao: string) =
   }));
 }
 
-/** A tela de módulo da seção, carregada sob demanda; `undefined` = a seção não tem (`Tela` ou tela antiga). */
+/** A tela de módulo da seção, carregada sob demanda; `undefined` = a seção não tem (ou tem `Tela`). */
 export const telaDoModulo = (secao: string): ComponenteDaSecao | undefined => TELAS_DOS_MODULOS.get(secao)?.Tela;
 
 /** Baixa as telas das seções antes de serem abertas (depois do login), para abrirem sem rede. */
 export function precarregarTelas(): void {
-  const cargas = [
-    ...Object.values(CARGAS),
-    ...[...TELAS_DOS_MODULOS.values(), ...TELAS_DAS_ABAS.values()].map((m) => m.carga),
-  ];
-  for (const carga of cargas) void carga().catch(() => undefined);
+  for (const { carga } of [...TELAS_DOS_MODULOS.values(), ...TELAS_DAS_ABAS.values()])
+    void carga().catch(() => undefined);
 }
-
-export const RegrasPrecoView = sobDemanda(CARGAS.precos);

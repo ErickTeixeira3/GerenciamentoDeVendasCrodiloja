@@ -1,0 +1,155 @@
+/* O cartão de uma promoção (F5-T06.c): o visual do RegrasPrecoView de antes, com tokens. */
+.cartao {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.2s ease;
+}
+
+.pausada {
+  opacity: 0.72;
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.identificacao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nome {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.iconePrimario {
+  color: var(--primary);
+}
+
+.estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--raio-pilula);
+  font-size: 11px;
+  font-weight: 700;
+  background: rgb(var(--rgb-ardosia) / 0.15);
+  color: var(--text-muted);
+}
+
+.ponto {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.estadoAtivo {
+  background: rgb(var(--rgb-verde) / 0.15);
+  color: var(--cor-sucesso);
+}
+
+.badge {
+  font-size: 11px;
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.alternar {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.editar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  border: none;
+}
+
+.excluir {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--danger);
+}
+
+.regra {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--bg-surface-elevated);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+
+.apagado {
+  color: var(--text-muted);
+}
+
+.valorDoDesconto {
+  color: var(--cor-sucesso);
+}
+
+.divisor {
+  width: 1px;
+  height: 14px;
+  background: var(--border-subtle);
+}
+
+.itens {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.item {
+  background: var(--bg-surface);
+  padding: 2px 6px;
+  border-radius: var(--raio-xs);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+}
+
+.outros {
+  font-size: 11px;
+  color: var(--text-muted);
+}

@@ -9,7 +9,7 @@ export interface FormaDePagamento extends ExigeRecurso {
   readonly rotulo: string;
   /** Rótulo da tela de configuração ("Cartão de Débito"). */
   readonly rotuloCompleto: string;
-  /** Cor de destaque de hoje. Vira token de tema na F5 (D-53). */
+  /** Cor de destaque: o token do tema (`var(--cor-forma-…)`, F5-T06.d; D-53), com a cor de hoje. */
   readonly cor: string;
   /** A forma pode ter taxa da operadora. */
   readonly temTaxa: boolean;
@@ -28,10 +28,10 @@ const forma = (rotulo: string, rotuloCompleto: string, cor: string): FormaDePaga
 /** As 4 formas de hoje, na ordem das telas. */
 export function criarFormasV1(): Registro<FormaDePagamento> {
   return criarRegistro<FormaDePagamento>('pagamentos.formas')
-    .registrar('pix', forma('Pix', 'Pix', '#0ea5e9'))
-    .registrar('dinheiro', forma('Dinheiro', 'Dinheiro', '#f59e0b'))
-    .registrar('debito', forma('Débito', 'Cartão de Débito', '#3b82f6'))
-    .registrar('credito', forma('Crédito', 'Cartão de Crédito', '#8b5cf6'));
+    .registrar('pix', forma('Pix', 'Pix', 'var(--cor-forma-pix)'))
+    .registrar('dinheiro', forma('Dinheiro', 'Dinheiro', 'var(--cor-forma-dinheiro)'))
+    .registrar('debito', forma('Débito', 'Cartão de Débito', 'var(--cor-forma-debito)'))
+    .registrar('credito', forma('Crédito', 'Cartão de Crédito', 'var(--cor-forma-credito)'));
 }
 
 export const FORMAS_V1 = criarFormasV1().congelar();

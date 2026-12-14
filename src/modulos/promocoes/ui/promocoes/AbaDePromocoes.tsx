@@ -1,0 +1,124 @@
+// A aba "Promoções e Combos" da seção Regras de Preço (F5-T06.c; antes `RegrasPrecoView.jsx` 806-1125; REGRA-18 a
+// REGRA-22): o botão "Nova Promoção" no topo da seção, os indicadores, a lista (ou o aviso de lista vazia) e o modal
+// da promoção, montado por promoção (M12: o formulário nasce dela uma vez só).
+import { Layers, Package, Plus, Sparkles, Tag } from 'lucide-react';
+import { useMemo, useState } from 'react';
+
+import { mensagemDoErro } from '@plataforma/i18n/erros';
+import { t } from '@plataforma/i18n/t';
+import { toast } from '@plataforma/ui/avisos/toast';
+import { KpiCard } from '@plataforma/ui/componentes/KpiCard';
+import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
+import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { useValores } from '@plataforma/ui/dados/useValores';
+import { AcaoDaAba } from '@plataforma/ui/layout/ProvedorDasAbas';
+import { CartaoDaPromocao } from './CartaoDaPromocao';
+import { useDependenciasDasPromocoes } from './dependencias';
+import { PromocaoFormModal } from './formulario/PromocaoFormModal';
+import { nomeDaPromocao, promocaoAtiva, resumoDasPromocoes } from './promocoesDaTela';
+import css from './AbaDePromocoes.module.css';
+
+const SEM_DADOS = Object.freeze({ promocoes: [], origens: [], produtos: [], categorias: [], colecoes: [] });
+
+type Edicao = { readonly promocao: ObjetoDeTelaV1 | null } | null;
+
+export function AbaDePromocoes() {
+  const { listas, acoes } = useDependenciasDasPromocoes();
+  const { promocoes, origens, produtos, categorias, colecoes } = useValores(listas, SEM_DADOS);
+  const [edicao, setEdicao] = useState<Edicao>(null);
+  const resumo = useMemo(() => resumoDasPromocoes(promocoes), [promocoes]);
+  const alvos = useMemo(() => ({ categorias, colecoes, produtos }), [categorias, colecoes, produtos]);
+
+  const alternar = async (promocao: ObjetoDeTelaV1) => {
+    const ligada = promocaoAtiva(promocao);
+    const r = await acoes.alternarAtivo(promocao.id, ligada);
+    if (r.ok) {
+      const nome = nomeDaPromocao(promocao);
+      toast.info(t(ligada ? 'promocoes.desativada' : 'promocoes.ativada', { nome }));
+    } else toast.error(t('precos.erro.status', { mensagem: mensagemDoErro(r.erro) }));
+  };
+
+  const excluir = async (promocao: ObjetoDeTelaV1) => {
+    const confirmado = await confirmDialog({
+      title: t('promocoes.excluir.titulo'),
+      message: t('promocoes.excluir.mensagem', { nome: nomeDaPromocao(promocao) }),
+      confirmText: t('precos.excluir.confirmar'),
+      cancelText: t('precos.excluir.cancelar'),
+      danger: true,
+    });
+    if (!confirmado) return;
+    const r = await acoes.excluir(promocao.id);
+    if (r.ok) toast.success(t('promocoes.excluir.feito'));
+    else toast.error(t('promocoes.excluir.erro', { mensagem: mensagemDoErro(r.erro) }));
+  };
+
+  const nova = () => setEdicao({ promocao: null });
+
+  return (
+    <div className={css.aba}>
+      <AcaoDaAba>
+        <button type="button" className={css.nova} onClick={nova}>
+          <Plus size={16} /> {t('promocoes.nova')}
+        </button>
+      </AcaoDaAba>
+
+      <div className={css.indicadores}>
+        <KpiCard
+          tom="primaria"
+          icone={<Sparkles size={20} />}
+          rotulo={t('promocoes.kpi.cadastradas')}
+          valor={promocoes.length}
+          detalhe={<div className={css.detalhe}>{t('precos.ativas', { n: resumo.ativas })}</div>}
+        />
+        <KpiCard tom="verde" icone={<Tag size={20} />} rotulo={t('promocoes.kpi.categoria')} valor={resumo.categoria} />
+        <KpiCard tom="roxo" icone={<Layers size={20} />} rotulo={t('promocoes.kpi.colecao')} valor={resumo.colecao} />
+        <KpiCard
+          tom="amarelo"
+          icone={<Package size={20} />}
+          rotulo={t('promocoes.kpi.produto')}
+          valor={resumo.produto}
+        />
+      </div>
+
+      {promocoes.length === 0 ? (
+        <div className={css.vazio}>
+          <div className={css.iconeDoVazio}>
+            <Sparkles size={32} />
+          </div>
+          <div className={css.textoDoVazio}>
+            <h3 className={css.tituloDoVazio}>{t('promocoes.vazio')}</h3>
+          </div>
+          <div className={css.botoesDoVazio}>
+            <button type="button" className={css.criar} onClick={nova}>
+              <Plus size={16} /> {t('promocoes.criar')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className={css.lista}>
+          {promocoes.map((promocao) => (
+            <CartaoDaPromocao
+              key={promocao.id}
+              promocao={promocao}
+              listas={alvos}
+              aoAlternar={() => void alternar(promocao)}
+              aoEditar={() => setEdicao({ promocao })}
+              aoExcluir={() => void excluir(promocao)}
+            />
+          ))}
+        </div>
+      )}
+
+      {edicao && (
+        <PromocaoFormModal
+          key={edicao.promocao?.id ?? 'nova'}
+          promocao={edicao.promocao}
+          origens={origens}
+          alvos={alvos}
+          acoes={acoes}
+          aoFechar={() => setEdicao(null)}
+        />
+      )}
+    </div>
+  );
+}

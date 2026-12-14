@@ -30,7 +30,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | M20 (dois `confirmDialog` seguidos deixam o 1º pendente) | unidade: `src/plataforma/ui/componentes/ConfirmDialog.test.tsx` (até o R-0102, `src/components/Common/ConfirmModal.test.tsx`) › [M20 corrigido] … e `src/plataforma/ui/confirmacao/fila.test.ts` | F4-T03.a: teste novo (R-0082) |
 | M21 ("Carregar Produtos de Teste") | `regras.spec.ts` › [M21 corrigido] … | F1-T02: invertido (R-0031) |
 | M10 (itens postos durante "Gravando..." apagados depois do `await`) | unidade: `src/modulos/vendas/ui/pdv/useFinalizarVenda.test.tsx` › [M10] o que entra durante a gravação fica no carrinho …, `src/modulos/vendas/dominio/checkout/checkout.test.ts` › [M10] (`descartarVendaEnviada`) e `src/modulos/vendas/ui/pdv/carrinho/CarrinhoDaVenda.test.tsx` › gravando … trava o carrinho todo | F5-T03.b1: teste novo (R-0109) |
-| M12 (formulário reiniciado pelos snapshots) | unidade: `src/modulos/vendas/ui/historico/editar/EditarVendaModal.test.tsx` › [M12] uma venda nova da lista (mesma chave) não apaga o que está sendo editado | F5-T04.b: corrigido na edição de venda (R-0111); falta a F5-T06 (RegraPrecoModal e FormasPagamentoConfig) |
+| M12 (formulário reiniciado pelos snapshots) | unidade: `src/modulos/vendas/ui/historico/editar/EditarVendaModal.test.tsx` › [M12] uma venda nova da lista (mesma chave) não apaga o que está sendo editado; `src/modulos/precificacao/ui/precos/regra/RegraFormModal.test.tsx`, `src/modulos/promocoes/ui/promocoes/AbaDePromocoes.test.tsx` e `src/modulos/pagamentos/ui/formas/AbaDeFormas.test.tsx` › M12 | F5-T04.b: corrigido na edição de venda (R-0111); F5-T06: corrigido na regra de preço, na promoção e nas formas de pagamento (R-0115; `RegraFormModal.test.tsx` › M12, `AbaDePromocoes.test.tsx` › M12, `AbaDeFormas.test.tsx` › M12) |
 | M6 (desconto manual sobrescrito) [DECIDIR] | `pdv.spec.ts` › o desconto manual é sobrescrito … | F7-T01 e F7-T02 (D-09) |
 
 O M8 ganhou na F1-T08 (R-0033) um teste E2E com uma conta fora das regras de contenção, que faz os 9 listeners falharem sem mexer nas regras do emulador, e um teste de unidade dos 9 `subscribe*` com o Firestore simulado. O estado de carregamento continua faltando (F3-T03): os testes esperam os dados antes de agir, porque a tela vazia aparece também durante o carregamento.
@@ -226,39 +226,39 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | TAXDEP-05 | Criar: nome obrigatório ("Informe o nome do depósito!") e descrição. | UAT-10 (passo a aprovar) |
 | TAXDEP-06 | Vínculo de origens: | UAT-10 (passo a aprovar) |
 | TAXDEP-07 | Lista com o padrão primeiro. | UAT-10 (passo a aprovar)<br>E2E: `produtos.spec.ts` › depósitos: "Tornar Padrão" troca o padrão de todos de uma vez<br>unidade: `src/modulos/estoque/aplicacao/depositoPadrao.test.ts`<br>integração: `tests/integracao/casosDeUso.test.ts` |
-| REGRA-01 | Título "Regras de Preço". | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem |
-| REGRA-02 | Abas "Preços por Origem (N)", "Promoções e Combos (N)" e "Formas de Pagamento". Abre… | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem; `shell.spec.ts` › [F4-T02] abas internas de Produtos e Preços na URL… (F4-T02.c) |
-| REGRA-03 | O botão do cabeçalho muda conforme a aba. "Nova Regra por Origem" fica desabilitado… | UAT-11 (passo a aprovar) |
-| REGRA-04 | KPIs: regras configuradas (N ativas), origens vinculadas (configuradas/total),… | UAT-11 (passo a aprovar) |
-| REGRA-05 | Ordem: ativas primeiro, depois por nome da origem. Estado vazio com o botão "Criar… | UAT-11 (passo a aprovar) |
-| REGRA-06 | Criar sem origens: warning e abre o EventosModal. Com todas as origens configuradas: info. | UAT-11 (passo a aprovar) |
-| REGRA-07 | Card: | UAT-11 (passo a aprovar) |
-| REGRA-08 | Resumo no card: | UAT-11 (passo a aprovar) |
-| REGRA-09 | Título "Editar…" ou "Nova Regra de Preço por Origem". | UAT-11 (passo a aprovar) |
-| REGRA-10 | 4 abas: "1. Origem & Comissões", "2. Preço por Categoria", "3. Preço por Coleção" e… | UAT-11 (passo a aprovar) |
-| REGRA-11 | Origem: | UAT-11 (passo a aprovar) |
-| REGRA-12 | Comissão padrão e desconto padrão: checkbox, alternância %/R$ (limpa o valor) e valor. | UAT-11 (passo a aprovar) |
-| REGRA-13 | Preço por categoria e por coleção: | UAT-11 (passo a aprovar) |
-| REGRA-14 | Produtos específicos: | UAT-11 (passo a aprovar) |
-| REGRA-15 | Rodapé com badges de resumo ou "Nenhuma alteração definida ainda". | UAT-11 (passo a aprovar) |
-| REGRA-16 | Validações: origem obrigatória; comissão e desconto ativos exigem valor maior que 0… | UAT-11 (passo a aprovar) |
-| REGRA-17 | Salva só valores maiores que 0. nomeRegra é automático ("Regra - X"). Na edição,… | UAT-11 (passo a aprovar) |
-| REGRA-18 | KPIs: cadastradas (N ativas), por categoria, por coleção e por produto. | UAT-11 (passo a aprovar) |
+| REGRA-01 | Título "Regras de Preço". | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem; unidade: `TelaDePrecos.test.tsx` (F5-T06, R-0115) |
+| REGRA-02 | Abas "Preços por Origem (N)", "Promoções e Combos (N)" e "Formas de Pagamento". Abre… | E2E: `regras.spec.ts` › abas com contagens; abre em Preços por Origem; `shell.spec.ts` › [F4-T02] abas internas de Produtos e Preços na URL… (F4-T02.c); unidade: `TelaDePrecos.test.tsx` (F5-T06, R-0115) |
+| REGRA-03 | O botão do cabeçalho muda conforme a aba. "Nova Regra por Origem" fica desabilitado… | UAT-11 (passo a aprovar); unidade: `TelaDePrecos.test.tsx` (botão no cabeçalho, desligado com todas as origens com regra) (F5-T06, R-0115) |
+| REGRA-04 | KPIs: regras configuradas (N ativas), origens vinculadas (configuradas/total),… | UAT-11 (passo a aprovar); unidade: `TelaDePrecos.test.tsx` (indicadores) (F5-T06, R-0115) |
+| REGRA-05 | Ordem: ativas primeiro, depois por nome da origem. Estado vazio com o botão "Criar… | UAT-11 (passo a aprovar); unidade: `TelaDePrecos.test.tsx` (F5-T06, R-0115) |
+| REGRA-06 | Criar sem origens: warning e abre o EventosModal. Com todas as origens configuradas: info. | UAT-11 (passo a aprovar); unidade: `TelaDePrecos.test.tsx` (sem origens: aviso e abre as origens) (F5-T06, R-0115) |
+| REGRA-07 | Card: | UAT-11 (passo a aprovar); unidade: `TelaDePrecos.test.tsx` (cartão, pausar, PDV e excluir) (F5-T06, R-0115) |
+| REGRA-08 | Resumo no card: | UAT-11 (passo a aprovar); unidade: `TelaDePrecos.test.tsx` (comissão, desconto e preços do cartão) (F5-T06, R-0115) |
+| REGRA-09 | Título "Editar…" ou "Nova Regra de Preço por Origem". | UAT-11 (passo a aprovar); unidade: `RegraFormModal.test.tsx` (F5-T06, R-0115) |
+| REGRA-10 | 4 abas: "1. Origem & Comissões", "2. Preço por Categoria", "3. Preço por Coleção" e… | UAT-11 (passo a aprovar); unidade: `RegraFormModal.test.tsx` (abas com contagem) (F5-T06, R-0115) |
+| REGRA-11 | Origem: | UAT-11 (passo a aprovar); unidade: `RegraFormModal.test.tsx` (origem fixa na edição; 1ª origem livre; sem origem livre) (F5-T06, R-0115) |
+| REGRA-12 | Comissão padrão e desconto padrão: checkbox, alternância %/R$ (limpa o valor) e valor. | UAT-11 (passo a aprovar); unidade: `RegraFormModal.test.tsx` (F5-T06, R-0115) |
+| REGRA-13 | Preço por categoria e por coleção: | UAT-11 (passo a aprovar); unidade: `RegraFormModal.test.tsx` (remover o preço da categoria) (F5-T06, R-0115) |
+| REGRA-14 | Produtos específicos: | UAT-11 (passo a aprovar); unidade: `RegraFormModal.test.tsx` (só ativos; diferença) (F5-T06, R-0115) |
+| REGRA-15 | Rodapé com badges de resumo ou "Nenhuma alteração definida ainda". | UAT-11 (passo a aprovar); unidade: `RegraFormModal.test.tsx` (resumo) (F5-T06, R-0115) |
+| REGRA-16 | Validações: origem obrigatória; comissão e desconto ativos exigem valor maior que 0… | UAT-11 (passo a aprovar); unidade: `RegraFormModal.test.tsx` (comissão sem valor volta à aba geral) (F5-T06, R-0115) |
+| REGRA-17 | Salva só valores maiores que 0. nomeRegra é automático ("Regra - X"). Na edição,… | UAT-11 (passo a aprovar); unidade: `RegraFormModal.test.tsx` (documento gravado) (F5-T06, R-0115) |
+| REGRA-18 | KPIs: cadastradas (N ativas), por categoria, por coleção e por produto. | UAT-11 (passo a aprovar); unidade: `AbaDePromocoes.test.tsx` (indicadores) (F5-T06, R-0115) |
 | REGRA-19 | Ordem: ativas primeiro, depois por nome. | UAT-11 (passo a aprovar) |
 | REGRA-20 | Estado vazio com o botão "Criar Promoção"; sem "Carregar Promoções Padrões" (F1-T02). | E2E: `regras.spec.ts` › [A7 corrigido] sem promoções, Regras de Preço não cria nenhuma e não oferece seed |
-| REGRA-21 | Card: | UAT-11 (passo a aprovar); texto do card: `src/modulos/promocoes/dominio/promocoes.test.ts` (`descreverPromocao`, unidade; a tela usa desde a F2-T10d, R-0055) |
+| REGRA-21 | Card: | UAT-11 (passo a aprovar); texto do card: `src/modulos/promocoes/dominio/promocoes.test.ts` (`descreverPromocao`, unidade; a tela usa desde a F2-T10d, R-0055); unidade: `AbaDePromocoes.test.tsx` (cartão) (F5-T06, R-0115) |
 | REGRA-22 | Sem seed de promoções: abrir a tela sem promoções não grava nada (F1-T02)… | E2E: `regras.spec.ts` › [A7 corrigido] sem promoções, Regras de Preço não cria nenhuma e não oferece seed |
-| REGRA-23 | Valores iniciais: categoria, quantidade 3, lote, R$5, todas as origens, ativa. | UAT-11 (passo a aprovar) |
-| REGRA-24 | 4 tipos de alvo. Trocar o tipo limpa os alvos. | UAT-11 (passo a aprovar) |
-| REGRA-25 | Seletor de alvos: "Selecionados: N", "Marcar todos" (só os filtrados, substitui a… | UAT-11 (passo a aprovar) |
-| REGRA-26 | Quantidade (mínimo 1). Regra "A cada N" ou "A partir de N". Desconto em R$ ou %. | UAT-11 (passo a aprovar) |
-| REGRA-27 | Origens: "Todas as origens" ou uma lista de checkboxes. Checkbox "Promoção ativa". | UAT-11 (passo a aprovar) |
-| REGRA-28 | Validações: nome; quantidade ≥ 1; valor > 0; % ≤ 100; pelo menos 1 alvo (exceto tipo… | UAT-11 (passo a aprovar) |
-| REGRA-29 | Payload: alvoIds:[] quando o tipo é geral; origemIds:['todas'] quando vale para todas.… | UAT-11 (passo a aprovar) |
-| REGRA-30 | 4 cards: Pix, Dinheiro, Cartão de Débito e Cartão de Crédito. A borda fica colorida… | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
-| REGRA-31 | Seções "TAXA (CUSTO)" e "DESCONTO (PROMOÇÃO)": ativa/inativa, %/R$ e valor (≥ 0;… | UAT-11 (passo a aprovar) |
-| REGRA-32 | Na leitura, converte o formato antigo para o novo. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
-| REGRA-33 | "Salvar Configurações" grava o documento inteiro, com toasts. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge |
+| REGRA-23 | Valores iniciais: categoria, quantidade 3, lote, R$5, todas as origens, ativa. | UAT-11 (passo a aprovar); unidade: `AbaDePromocoes.test.tsx` (valores iniciais) (F5-T06, R-0115) |
+| REGRA-24 | 4 tipos de alvo. Trocar o tipo limpa os alvos. | UAT-11 (passo a aprovar); unidade: `AbaDePromocoes.test.tsx` (trocar o tipo limpa os alvos) (F5-T06, R-0115) |
+| REGRA-25 | Seletor de alvos: "Selecionados: N", "Marcar todos" (só os filtrados, substitui a… | UAT-11 (passo a aprovar); unidade: `AbaDePromocoes.test.tsx` (selecionados) (F5-T06, R-0115) |
+| REGRA-26 | Quantidade (mínimo 1). Regra "A cada N" ou "A partir de N". Desconto em R$ ou %. | UAT-11 (passo a aprovar); unidade: `AbaDePromocoes.test.tsx` (F5-T06, R-0115) |
+| REGRA-27 | Origens: "Todas as origens" ou uma lista de checkboxes. Checkbox "Promoção ativa". | UAT-11 (passo a aprovar); unidade: `AbaDePromocoes.test.tsx` (origens) (F5-T06, R-0115) |
+| REGRA-28 | Validações: nome; quantidade ≥ 1; valor > 0; % ≤ 100; pelo menos 1 alvo (exceto tipo… | UAT-11 (passo a aprovar); unidade: `AbaDePromocoes.test.tsx` (validações) (F5-T06, R-0115) |
+| REGRA-29 | Payload: alvoIds:[] quando o tipo é geral; origemIds:['todas'] quando vale para todas.… | UAT-11 (passo a aprovar); unidade: `AbaDePromocoes.test.tsx` (documento gravado) (F5-T06, R-0115) |
+| REGRA-30 | 4 cards: Pix, Dinheiro, Cartão de Débito e Cartão de Crédito. A borda fica colorida… | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge; unidade: `AbaDeFormas.test.tsx` (F5-T06, R-0115) |
+| REGRA-31 | Seções "TAXA (CUSTO)" e "DESCONTO (PROMOÇÃO)": ativa/inativa, %/R$ e valor (≥ 0;… | UAT-11 (passo a aprovar); unidade: `AbaDeFormas.test.tsx` (F5-T06, R-0115) |
+| REGRA-32 | Na leitura, converte o formato antigo para o novo. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge; unidade: `AbaDeFormas.test.tsx` (formato antigo, M5) (F5-T06, R-0115) |
+| REGRA-33 | "Salvar Configurações" grava o documento inteiro, com toasts. | E2E: `regras.spec.ts` › formas de pagamento: lê o formato antigo e salva o novo com merge; unidade: `AbaDeFormas.test.tsx` (gravação) (F5-T06, R-0115) |
 | DADOS-01 | Soft delete em todas as entidades. Leituras filtram excluido. A função… | E2E: `vendas.spec.ts` › filtros de origem e período, KPIs e vendas canceladas fora da lista<br>`vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
 | DADOS-02 | historicoLogs em toda escrita. Ações: CRIACAO, EDICAO, CANCELAMENTO, ESTORNO_VENDA,… | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13]<br>`vendas.spec.ts` › cancelar estorna o estoque no depósito da venda e mantém o registro |
 | DADOS-03 | criadoPor e atualizadoPor são preenchidos com o e-mail do usuário autenticado,… | E2E: `pdv.spec.ts` › pix com desconto da forma de pagamento (formato novo) e baixa no depósito da origem [M5 corrigido] |

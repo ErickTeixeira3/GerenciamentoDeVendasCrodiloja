@@ -1,0 +1,99 @@
+// O cartão de uma promoção (F5-T06.c; antes `RegrasPrecoView.jsx` 920-1120; REGRA-21): o nome, o estado,
+// o alvo, as origens, as ações e a condição, o desconto e os itens (os 4 primeiros), descritos pelo domínio.
+import { Edit3, Sparkles, Trash2 } from 'lucide-react';
+
+import { t } from '@plataforma/i18n/t';
+import { classes } from '@plataforma/ui/componentes/classes';
+import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { descreverPromocao } from '../../dominio/descricao';
+import { promocaoDeLegado } from '../../dominio/legado';
+import {
+  emTodasAsOrigens,
+  nomeDaPromocao,
+  nomesDosAlvos,
+  promocaoAtiva,
+  quantasOrigens,
+  type ListasDosAlvos,
+} from './promocoesDaTela';
+import css from './CartaoDaPromocao.module.css';
+
+const ITENS_VISIVEIS = 4;
+
+interface Props {
+  readonly promocao: ObjetoDeTelaV1;
+  readonly listas: ListasDosAlvos;
+  readonly aoAlternar: () => void;
+  readonly aoEditar: () => void;
+  readonly aoExcluir: () => void;
+}
+
+export function CartaoDaPromocao({ promocao, listas, aoAlternar, aoEditar, aoExcluir }: Props) {
+  const ligada = promocaoAtiva(promocao);
+  const descricao = descreverPromocao(promocaoDeLegado(promocao));
+  const alvos = nomesDosAlvos(promocao, listas);
+
+  return (
+    <div className={classes(css.cartao, !ligada && css.pausada)}>
+      <div className={css.topo}>
+        <div className={css.identificacao}>
+          <div className={css.nome}>
+            <Sparkles size={16} className={css.iconePrimario} />
+            <span>{nomeDaPromocao(promocao)}</span>
+          </div>
+          <span className={classes(css.estado, ligada && css.estadoAtivo)}>
+            <span className={css.ponto} />
+            {t(ligada ? 'precos.ativa' : 'precos.pausada')}
+          </span>
+          <span className={classes('badge', css.badge)}>{descricao.alvo}</span>
+          {emTodasAsOrigens(promocao) ? (
+            <span className={classes('badge', css.badge)}>{t('promocoes.todasAsOrigens')}</span>
+          ) : (
+            <span className={classes('badge badge-primary', css.badge)}>
+              {t('promocoes.origens', { n: quantasOrigens(promocao) })}
+            </span>
+          )}
+        </div>
+        <div className={css.acoes}>
+          <button type="button" className={css.alternar} onClick={aoAlternar}>
+            {t(ligada ? 'precos.pausar' : 'precos.ativar')}
+          </button>
+          <button type="button" className={css.editar} onClick={aoEditar}>
+            <Edit3 size={13} /> {t('precos.editar')}
+          </button>
+          <button type="button" className={css.excluir} onClick={aoExcluir} aria-label={t('precos.excluir')}>
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </div>
+
+      <div className={css.regra}>
+        <div>
+          <span className={css.apagado}>{t('promocoes.condicao')} </span>
+          <strong>{descricao.condicao}</strong>
+        </div>
+        <div className={css.divisor} />
+        <div>
+          <span className={css.apagado}>{t('promocoes.desconto')} </span>
+          <strong className={css.valorDoDesconto}>{descricao.desconto}</strong>
+        </div>
+        {alvos.length > 0 && (
+          <>
+            <div className={css.divisor} />
+            <div className={css.itens}>
+              <span className={css.apagado}>{t('promocoes.itens')} </span>
+              {alvos.slice(0, ITENS_VISIVEIS).map((nome, i) => (
+                // eslint-disable-next-line react/no-array-index-key -- os nomes podem repetir, como hoje
+                <span key={i} className={css.item}>
+                  {nome}
+                </span>
+              ))}
+              {alvos.length > ITENS_VISIVEIS && (
+                <span className={css.outros}>{t('promocoes.outros', { n: alvos.length - ITENS_VISIVEIS })}</span>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

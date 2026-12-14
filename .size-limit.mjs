@@ -8,12 +8,12 @@ const MANIFESTO = 'dist/.vite/manifest.json';
 const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
 
 /**
- * Limites em kB com gzip (medidos no R-0099; a abertura, depois do login, o total e as abas de Produtos, no R-0114); as seções pelo arquivo da
- * tela carregada sob demanda.
+ * Limites em kB com gzip (medidos no R-0099; a abertura, depois do login, o total e as abas de Produtos e de Regras de
+ * Preço, no R-0114 e no R-0115); as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
-  abertura: 127,
-  depoisDoLogin: 198,
+  abertura: 130,
+  depoisDoLogin: 200,
   secoes: {
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
     'src/modulos/vendas/ui/historico/TelaDoHistorico.tsx': 16,
@@ -22,9 +22,12 @@ const LIMITES = {
     'src/modulos/catalogo/ui/taxonomia/AbaDeCategorias.tsx': 4.5,
     'src/modulos/catalogo/ui/taxonomia/AbaDeColecoes.tsx': 4.5,
     'src/modulos/estoque/ui/estoque/AbaDeEstoque.tsx': 16,
-    'src/components/RegrasPreco/RegrasPrecoView.jsx': 15,
+    'src/modulos/precificacao/ui/precos/TelaDePrecos.tsx': 1.5,
+    'src/modulos/precificacao/ui/precos/AbaDeOrigens.tsx': 10.5,
+    'src/modulos/promocoes/ui/promocoes/AbaDePromocoes.tsx': 8,
+    'src/modulos/pagamentos/ui/formas/AbaDeFormas.tsx': 4.5,
   },
-  todos: 380.5,
+  todos: 389,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

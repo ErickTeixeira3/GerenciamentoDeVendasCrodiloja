@@ -1,0 +1,181 @@
+// @vitest-environment jsdom
+// A aba de promoções (F5-T06.c; REGRA-18 a REGRA-29; M12): indicadores, cartões descritos pelo domínio, pausar e
+// excluir, o formulário que nasce da promoção uma vez só, valida e grava o documento de hoje; sem violações graves.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { sucesso, type Result } from '@plataforma/dominio/erros';
+import { toast } from '@plataforma/ui/avisos/toast';
+import { filaDeConfirmacao } from '@plataforma/ui/confirmacao/confirmar';
+import { criarStoreDeListaV1, type ListaDeTelaV1, type ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { violacoesGraves } from '../../../../../tests/suporte/axe';
+import { AbaDePromocoes } from './AbaDePromocoes';
+import type { DependenciasDasPromocoes } from './dependencias';
+import { PromocaoFormModal } from './formulario/PromocaoFormModal';
+import { ProvedorDasPromocoes } from './ProvedorDasPromocoes';
+
+type Acao = (...argumentos: unknown[]) => Promise<Result<unknown>>;
+const lista = (valor: ListaDeTelaV1) => {
+  const store = criarStoreDeListaV1();
+  store.receber(valor);
+  return store;
+};
+const PROMO: ObjetoDeTelaV1 = {
+  id: 'pr1',
+  nome: 'Combo Bottons',
+  tipoAlvo: 'categoria',
+  alvoIds: ['c1'],
+  quantidadeMinima: 3,
+  modoAplicacao: 'lote',
+  tipoDesconto: 'val',
+  valorDesconto: 5,
+  origemIds: ['o1'],
+  ativo: true,
+};
+const ORIGENS = [
+  { id: 'o1', nome: 'Feira A' },
+  { id: 'o2', nome: 'Loja B' },
+];
+const ALVOS = { categorias: [{ id: 'c1', nome: 'Bottons' }], colecoes: [], produtos: [] };
+
+let dependencias: DependenciasDasPromocoes;
+let avisos: string[];
+
+const montar = (promocoes: ListaDeTelaV1 = [PROMO]) => {
+  dependencias = {
+    listas: {
+      promocoes: lista(promocoes),
+      origens: lista(ORIGENS),
+      produtos: lista([]),
+      categorias: lista(ALVOS.categorias),
+      colecoes: lista([]),
+    },
+    acoes: {
+      criar: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
+      atualizar: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
+      alternarAtivo: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
+      excluir: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
+    },
+  };
+  return render(
+    <ProvedorDasPromocoes valor={dependencias}>
+      <AbaDePromocoes />
+    </ProvedorDasPromocoes>,
+  );
+};
+
+beforeEach(() => {
+  avisos = [];
+  for (const tipo of ['success', 'info', 'warning', 'error'] as const)
+    vi.spyOn(toast, tipo).mockImplementation((m) => void avisos.push(m));
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('AbaDePromocoes', () => {
+  it('indicadores e o cartão: alvo, origens, condição, desconto e itens; sem violações graves', async () => {
+    montar();
+    expect(screen.getByText('PROMOÇÕES CADASTRADAS')).toBeTruthy();
+    expect(screen.getByText('1 ativa(s)')).toBeTruthy();
+    expect(screen.getByText('Combo Bottons')).toBeTruthy();
+    expect(screen.getByText('1 origem(ns)')).toBeTruthy();
+    expect(screen.getByText('Bottons')).toBeTruthy();
+    expect(await violacoesGraves()).toEqual([]);
+  });
+
+  it('vazia: o aviso e "Criar Promoção" abre o formulário novo com o padrão de hoje', () => {
+    montar([]);
+    expect(screen.getByRole('heading', { name: 'Nenhuma Promoção Criada' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Criar Promoção/ }));
+    const dialogo = screen.getByRole('dialog', { name: 'Nova Promoção' });
+    expect((within(dialogo).getByLabelText('Quantidade') as HTMLInputElement).value).toBe('3');
+    expect((within(dialogo).getByLabelText('Valor do Desconto') as HTMLInputElement).value).toBe('5');
+  });
+
+  it('pausar e excluir (com confirmação)', async () => {
+    montar();
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Pausar' })));
+    expect(dependencias.acoes.alternarAtivo).toHaveBeenCalledWith('pr1', true);
+    expect(avisos).toEqual(['Promoção "Combo Bottons" desativada.']);
+    vi.spyOn(filaDeConfirmacao, 'pedir').mockImplementation(() => Promise.resolve(true));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Excluir' })));
+    expect(dependencias.acoes.excluir).toHaveBeenCalledWith('pr1');
+    expect(avisos).toContain('Promoção excluída.');
+  });
+});
+
+describe('PromocaoFormModal', () => {
+  const acoes = () => ({
+    criar: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
+    atualizar: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
+    alternarAtivo: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
+    excluir: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
+  });
+  const elemento = (promocao: ObjetoDeTelaV1 | null, a = acoes(), aoFechar = vi.fn<() => void>()) => (
+    <PromocaoFormModal promocao={promocao} origens={ORIGENS} alvos={ALVOS} acoes={a} aoFechar={aoFechar} />
+  );
+
+  it('edição: grava o documento de hoje; sem violações graves', async () => {
+    const a = acoes();
+    const aoFechar = vi.fn<() => void>();
+    render(elemento(PROMO, a, aoFechar));
+    expect(screen.getByRole('dialog', { name: 'Editar Promoção' })).toBeTruthy();
+    expect(await violacoesGraves()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: '%' }));
+    fireEvent.change(screen.getByLabelText('Valor do Desconto'), { target: { value: '10' } });
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Salvar Promoção/ })));
+    expect(a.atualizar).toHaveBeenCalledWith('pr1', {
+      nome: 'Combo Bottons',
+      tipoAlvo: 'categoria',
+      alvoIds: ['c1'],
+      quantidadeMinima: 3,
+      modoAplicacao: 'lote',
+      tipoDesconto: 'pct',
+      valorDesconto: 10,
+      origemIds: ['o1'],
+      ativo: true,
+    });
+    expect(avisos).toEqual(['Promoção atualizada!']);
+    expect(aoFechar).toHaveBeenCalled();
+  });
+
+  it('M12: uma promoção com identidade nova (snapshot) não apaga o que foi digitado', () => {
+    const { rerender } = render(elemento(PROMO));
+    fireEvent.change(screen.getByLabelText('Nome da Promoção'), { target: { value: 'Outro nome' } });
+    rerender(elemento({ ...PROMO }));
+    expect((screen.getByLabelText('Nome da Promoção') as HTMLInputElement).value).toBe('Outro nome');
+  });
+
+  it('validações de hoje: sem alvo; trocar o alvo limpa a seleção; "Todo o Carrinho" grava sem alvos', async () => {
+    const a = acoes();
+    render(elemento(null, a));
+    fireEvent.change(screen.getByLabelText('Nome da Promoção'), { target: { value: 'Geral' } });
+    const enviar = async () =>
+      act(async () => void fireEvent.click(screen.getByRole('button', { name: /Criar Promoção/ })));
+    await enviar();
+    expect(avisos).toEqual(['Selecione pelo menos um item/categoria/coleção alvo!']);
+    fireEvent.click(screen.getByLabelText('Bottons'));
+    expect(screen.getByText('Selecionados: 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Coleções' }));
+    expect(screen.getByText('Selecionados: 0')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Todo o Carrinho' }));
+    fireEvent.click(screen.getByLabelText('Todas as origens'));
+    await enviar();
+    expect(avisos.at(-1)).toBe("Selecione pelo menos uma origem ou marque 'Todas as origens'!");
+    fireEvent.click(screen.getByLabelText('Loja B'));
+    await enviar();
+    expect(a.criar).toHaveBeenCalledWith(
+      expect.objectContaining({ nome: 'Geral', tipoAlvo: 'geral', alvoIds: [], origemIds: ['o2'], valorDesconto: 5 }),
+    );
+    expect(avisos.at(-1)).toBe('Promoção criada com sucesso!');
+  });
+
+  it('não fecha no ESC', () => {
+    const aoFechar = vi.fn<() => void>();
+    render(elemento(PROMO, acoes(), aoFechar));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(aoFechar).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,70 @@
+/* A grade de preços por grupo (F5-T06.b): o visual do RegraPrecoModal de antes, com tokens. */
+.vazio {
+  text-align: center;
+  padding: 30px;
+  color: var(--text-muted);
+}
+
+.grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.cartao {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: all 0.2s ease;
+}
+
+.comPreco {
+  background: var(--primary-light);
+  border-color: var(--primary);
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nome {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.quantos {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.preco,
+.preco:focus {
+  flex: 1;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.remover {
+  background: transparent;
+  color: var(--danger);
+  padding: 6px;
+  border-radius: var(--radius-sm);
+}
