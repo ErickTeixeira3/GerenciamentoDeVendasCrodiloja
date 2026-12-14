@@ -1,0 +1,209 @@
+rules_version = '2';
+
+// PROTÓTIPO DO RSK-15 (F6-T06.a). NÃO é o firestore.rules: só mede quantos acessos (get, exists, getAfter e
+// existsAfter) o lote da venda v2 usa, com as conferências do plano §5.5. As regras v2 de verdade são geradas
+// na F6-T06.b (scripts/rules), dos esquemas e das ações declaradas.
+//
+// O lote da venda (plano §4.6) grava 5 documentos, sem nenhuma leitura no aparelho:
+//   1. Empresas/{e}/Lojas/{l}/Vendas/{vendaId}     criação
+//   2. Empresas/{e}/Estoques/{depositoId}          incremento (porVariante)
+//   3. Empresas/{e}/Lojas/{l}/Resumos/{AAAA-MM-DD} incremento
+//   4. Empresas/{e}/Uso/{AAAA-MM}                  incremento de `vendas`
+//   5. Empresas/{e}/Auditoria/Venda-{vendaId}-1    criação
+//
+// Cada chamada que acessa um documento está marcada com [acesso]. O teste (acessos.test.ts) troca as funções
+// marcadas com FOLGA por N `exists` artificiais, cada um num documento diferente, para achar a folga até o limite.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Caminhos ----------
+    function docEmpresa(e) { return /databases/$(database)/documents/Empresas/$(e); }
+    function docMembro(e) { return /databases/$(database)/documents/Empresas/$(e)/Membros/$(request.auth.uid); }
+    function docAuditoria(e, id) { return /databases/$(database)/documents/Empresas/$(e)/Auditoria/$(id); }
+    function docUso(e, mes) { return /databases/$(database)/documents/Empresas/$(e)/Uso/$(mes); }
+    function docVenda(e, l, id) { return /databases/$(database)/documents/Empresas/$(e)/Lojas/$(l)/Vendas/$(id); }
+
+    // ---------- Comuns ----------
+    // pode(acao, lojaId) (D-47, D-71): o grupo da ação nas permissões resolvidas do membro, já lido.
+    function temGrupo(m, grupo, l) {
+      return grupo in m.permissoes.empresa || grupo in m.permissoes.lojas.get(l, []);
+    }
+
+    // Mês do uso no fuso da loja (America/Sao_Paulo, UTC-3, sem horário de verão desde 2019).
+    function mesDaLoja(t) {
+      let local = t - duration.value(3, 'h');
+      return string(local.year()) + '-' + (local.month() < 10 ? '0' : '') + string(local.month());
+    }
+
+    // Contador (D-74): a operação citada em `ultimaOperacao` ainda não existia antes do lote.
+    function operacaoNova(e) {
+      return request.resource.data.ultimaOperacao is string
+        && !exists(docAuditoria(e, request.resource.data.ultimaOperacao)); // [acesso] exists
+    }
+
+    // Contador (D-74): a auditoria da operação, depois do lote (falha se não existir no lote).
+    function auditoriaDaOperacao(e) {
+      return getAfter(docAuditoria(e, request.resource.data.ultimaOperacao)).data; // [acesso] getAfter
+    }
+
+    // ---------- 1. Venda (operação principal) ----------
+    function podeRegistrarVenda(e, l) {
+      let m = get(docMembro(e)).data; // [acesso] get membro
+      let emp = get(docEmpresa(e)).data; // [acesso] get empresa
+      return m.ativo == true
+        && emp.situacao in ['ativa', 'em_teste']
+        && emp.situacaoLojas.get(l, '') == 'ativa'
+        && temGrupo(m, 'pdv.vender', l);
+    }
+
+    function vendaValida(e, l, vendaId) {
+      let v = request.resource.data;
+      let op = 'Venda-' + vendaId + '-1';
+      return request.auth != null
+        && v.keys().hasAll(['status', 'versao', 'schemaVersao', 'registradaEm', 'criadoEm', 'vendedorUid',
+                            'depositoId', 'itens', 'estoqueAplicado', 'totalCentavos'])
+        && v.vendedorUid == request.auth.uid
+        && v.criadoEm == request.time
+        && v.registradaEm is timestamp
+        && v.registradaEm <= request.time + duration.value(5, 'm')
+        && v.versao == 1
+        && v.status == 'ativa'
+        && v.schemaVersao == 2
+        && v.depositoId is string
+        && podeRegistrarVenda(e, l)
+        && existsAfter(docAuditoria(e, op)) // [acesso] existsAfter auditoria
+        && getAfter(docUso(e, mesDaLoja(v.registradaEm))).data.ultimaOperacao == op // [acesso] getAfter uso
+        && folgaVenda();
+    }
+
+    match /Empresas/{e}/Lojas/{l}/Vendas/{vendaId} {
+      allow create: if vendaValida(e, l, vendaId);
+      // O reenvio vira atualização, negada: o lote inteiro cai, com os incrementos (plano §4.6, item 5).
+      allow update, delete: if false;
+    }
+
+    // ---------- 5. Auditoria (registro só de criação) ----------
+    function auditoriaDaVendaValida(e, auditoriaId) {
+      let a = request.resource.data;
+      let venda = getAfter(docVenda(e, a.lojaId, a.entidadeId)).data; // [acesso] getAfter venda
+      return request.auth != null
+        && a.uid == request.auth.uid
+        && a.em == request.time
+        && a.entidade == 'Venda'
+        && a.evento == 'VendaRegistrada'
+        && auditoriaId == 'Venda-' + a.entidadeId + '-' + string(a.versao)
+        && venda.versao == a.versao
+        && venda.vendedorUid == request.auth.uid
+        && a.estoqueDelta.keys().hasOnly([venda.depositoId])
+        && folgaAuditoria();
+    }
+
+    match /Empresas/{e}/Auditoria/{auditoriaId} {
+      allow create: if auditoriaDaVendaValida(e, auditoriaId);
+      allow update, delete: if false;
+    }
+
+    // ---------- 2. Estoque do depósito (contador) ----------
+    // Sem laço nas regras: o delta de cada variante é conferido por índice, até 10 variantes por depósito.
+    function varianteOk(novo, antes, delta, ks, i) {
+      return i >= ks.size() || novo.get(ks[i], 0) == antes.get(ks[i], 0) + delta[ks[i]];
+    }
+
+    function deltaAplicado(novo, antes, delta) {
+      let ks = delta.keys();
+      return ks.size() <= 10
+        && novo.diff(antes).affectedKeys() == ks.toSet()
+        && varianteOk(novo, antes, delta, ks, 0) && varianteOk(novo, antes, delta, ks, 1)
+        && varianteOk(novo, antes, delta, ks, 2) && varianteOk(novo, antes, delta, ks, 3)
+        && varianteOk(novo, antes, delta, ks, 4) && varianteOk(novo, antes, delta, ks, 5)
+        && varianteOk(novo, antes, delta, ks, 6) && varianteOk(novo, antes, delta, ks, 7)
+        && varianteOk(novo, antes, delta, ks, 8) && varianteOk(novo, antes, delta, ks, 9);
+    }
+
+    function estoqueDaVendaValido(e, depositoId) {
+      let novo = request.resource.data;
+      let a = auditoriaDaOperacao(e);
+      let m = get(docMembro(e)).data; // [acesso] get membro (permissão de estoque, plano §5.5)
+      return novo.diff(resource.data).affectedKeys().hasOnly(['porVariante', 'ultimaOperacao', 'atualizadoEm'])
+        && novo.atualizadoEm == request.time
+        && operacaoNova(e)
+        && a.evento == 'VendaRegistrada'
+        && a.lojaId in resource.data.lojaIds
+        && m.ativo == true
+        && temGrupo(m, 'estoque.movimentar', a.lojaId)
+        && deltaAplicado(novo.porVariante, resource.data.porVariante, a.estoqueDelta[depositoId])
+        && folgaEstoque();
+    }
+
+    match /Empresas/{e}/Estoques/{depositoId} {
+      // O documento nasce com o depósito (fora do protótipo).
+      allow update: if estoqueDaVendaValido(e, depositoId);
+      allow create, delete: if false;
+    }
+
+    // ---------- 3. Resumo do dia da loja (contador, D-68) ----------
+    function resumoValido(e, l, dia, antes) {
+      let novo = request.resource.data;
+      let a = auditoriaDaOperacao(e);
+      return dia.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && novo.keys().hasOnly(['vendas', 'itensQtd', 'subtotalCentavos', 'descontoCentavos', 'totalCentavos',
+                                'porOrigem', 'porPagamento', 'ultimaOperacao', 'atualizadoEm'])
+        && novo.vendas == antes.get('vendas', 0) + 1
+        && novo.itensQtd > antes.get('itensQtd', 0)
+        && novo.totalCentavos >= antes.get('totalCentavos', 0)
+        && novo.atualizadoEm == request.time
+        && operacaoNova(e)
+        && a.evento == 'VendaRegistrada'
+        && a.lojaId == l
+        && folgaResumo();
+    }
+
+    match /Empresas/{e}/Lojas/{l}/Resumos/{dia} {
+      allow create: if resumoValido(e, l, dia, {});
+      allow update: if resumoValido(e, l, dia, resource.data);
+      allow delete: if false;
+    }
+
+    // ---------- 4. Uso do mês (contador do plano, D-59) ----------
+    function usoValido(e, mes, antes) {
+      let novo = request.resource.data;
+      return mes.matches('^[0-9]{4}-[0-9]{2}$')
+        && novo.keys().hasOnly(['vendas', 'ultimaOperacao', 'atualizadoEm'])
+        && novo.vendas == antes + 1
+        && novo.atualizadoEm == request.time
+        && operacaoNova(e)
+        && auditoriaDaOperacao(e).evento == 'VendaRegistrada'
+        && folgaUso();
+    }
+
+    match /Empresas/{e}/Uso/{mes} {
+      allow create: if usoValido(e, mes, 0);
+      allow update: if usoValido(e, mes, resource.data.get('vendas', 0));
+      allow delete: if false;
+    }
+
+    // ---------- Contribuidores futuros (simulados: caixa E-05 e outros, plano §4.8) ----------
+    // Cada um é um documento a mais no lote, com incremento amarrado à auditoria, como o resumo.
+    function contribuidorValido(e, l, antes) {
+      let novo = request.resource.data;
+      return novo.keys().hasOnly(['vendas', 'ultimaOperacao', 'atualizadoEm'])
+        && novo.vendas == antes + 1
+        && novo.atualizadoEm == request.time
+        && operacaoNova(e)
+        && auditoriaDaOperacao(e).lojaId == l;
+    }
+
+    match /Empresas/{e}/Lojas/{l}/ContribuidoresFuturos/{id} {
+      allow create: if contribuidorValido(e, l, 0);
+      allow update: if contribuidorValido(e, l, resource.data.get('vendas', 0));
+      allow delete: if false;
+    }
+
+    // ---------- Pontos de medição (trocados pelo teste) ----------
+    function folgaVenda() { return true; } // FOLGA:venda
+    function folgaEstoque() { return true; } // FOLGA:estoque
+    function folgaResumo() { return true; } // FOLGA:resumo
+    function folgaUso() { return true; } // FOLGA:uso
+    function folgaAuditoria() { return true; } // FOLGA:auditoria
+  }
+}
