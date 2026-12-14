@@ -1,0 +1,191 @@
+/* Grupos de produtos (F5-T05.a): o visual de hoje da lista, do estoque e da reposição (compacto), com tokens. */
+.grupo {
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.iconeDoGrupo {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iconeCategoria {
+  background: rgb(var(--rgb-ceu) / 0.15);
+  color: var(--primary);
+}
+
+.iconeColecao {
+  background: rgb(var(--rgb-roxo) / 0.15);
+  color: var(--cor-colecao);
+}
+
+.nome {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.cabecalho .total {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.subgrupos {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.subgrupo_grade,
+.subgrupo_linhas,
+.subgrupo_reposicao {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.subgrupo_linhas {
+  gap: 10px;
+}
+
+.subgrupo_reposicao {
+  gap: 8px;
+}
+
+.subcabecalho {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--bg-surface-elevated);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  width: fit-content;
+}
+
+.corCategoria {
+  color: var(--primary);
+}
+
+.corColecao {
+  color: var(--cor-colecao);
+}
+
+.nomeDoSubgrupo {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.contagem {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+}
+
+.itens_grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.itens_linhas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Reposição (compacto) */
+.grupoCompacto {
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cabecalhoCompacto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 8px;
+}
+
+.tituloCompacto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nomeCompacto {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.cabecalhoCompacto .totalCompacto {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.subgruposCompactos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.subcabecalhoCompacto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  background: var(--bg-surface-elevated);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  width: fit-content;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.contagemCompacta {
+  opacity: 0.8;
+}
+
+.itens_reposicao {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

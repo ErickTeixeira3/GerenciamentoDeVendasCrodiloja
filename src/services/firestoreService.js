@@ -4,7 +4,6 @@ import { sessaoAtiva } from "../app/sessaoAtiva";
 // cadastros passam pelos repositórios dos módulos (src/modulos/*/infra/repositorios.ts); desde a F3-T04, as
 // gravações de venda e de estoque passam pelos casos de uso (src/modulos/*/aplicacao/). Sai na F5-T08.
 const repositorios = () => sessaoAtiva().repositorios;
-const casosDeUso = () => sessaoAtiva().casosDeUso;
 
 // Os repositórios devolvem Result; as telas antigas esperam uma exceção, mostrada com mensagemParaTela.
 async function exigir(promessa) {
@@ -25,58 +24,8 @@ export async function restoreDeletedDocument(collectionName, id, label = "Regist
   return exigir(base.restaurar(id, { acao: "RESTAURACAO", detalhes: `${label} restaurado da lixeira` }));
 }
 
-// --- CATEGORIAS ---
-export const addCategory = (nome) => exigir(repositorios().categorias.criar(nome));
-export const updateCategory = (id, nome, oldNome = null) => exigir(repositorios().categorias.renomear(id, nome, oldNome));
-export const deleteCategory = (id) => exigir(repositorios().categorias.excluir(id));
-
-// --- COLEÇÕES ---
-export const addCollectionDoc = (nome) => exigir(repositorios().colecoes.criar(nome));
-export const updateCollectionDoc = (id, nome, oldNome = null) => exigir(repositorios().colecoes.renomear(id, nome, oldNome));
-export const deleteCollectionDoc = (id) => exigir(repositorios().colecoes.excluir(id));
-
-// --- ORIGENS (coleção de eventos) ---
-export const setEventDeposit = (eventId, depositoId) => exigir(repositorios().origens.definirDeposito(eventId, depositoId));
-
-// --- DEPÓSITOS ---
-export const addDeposit = (data) => exigir(repositorios().depositos.criar(data));
-export const updateDeposit = (id, data) => exigir(repositorios().depositos.atualizar(id, data));
-export const deleteDeposit = (id) => exigir(repositorios().depositos.excluir(id));
-// "Tornar Padrão": todos os depósitos da lista num lote só (F3-T04).
-export const setDefaultDeposit = (depositoId, ids) => exigir(casosDeUso().estoque.definirDepositoPadrao(depositoId, ids));
-
-// --- PRODUTOS ---
-export const addProduct = (product) => exigir(repositorios().produtos.criar(product));
-export const updateProduct = (id, product, previousProduct = null) =>
-  exigir(repositorios().produtos.atualizar(id, product, previousProduct));
-export const toggleProductActive = (id, currentStatus) => exigir(repositorios().produtos.alternarAtivo(id, currentStatus));
-export const deleteProduct = (id) => exigir(repositorios().produtos.excluir(id));
-
-// Estoque (F3-T04): casos de uso do módulo de estoque, com as escritas de hoje e a reposição em lotes de até 400.
-export const updateProductStock = (id, newStock, depositoId = null, currentDepositStock = null) =>
-  exigir(
-    casosDeUso().estoque.definir({
-      produtoId: id,
-      novo: Number(newStock),
-      depositoId,
-      estoqueNaTela: typeof currentDepositStock === "number" ? currentDepositStock : null,
-    }),
-  );
-
-export const adjustProductStock = (id, delta, depositoId = null, currentDepositStock = null, hasExplicitDepositStock = null) =>
-  exigir(
-    casosDeUso().estoque.ajustar({
-      produtoId: id,
-      delta: Number(delta),
-      depositoId,
-      estoqueNaTela: typeof currentDepositStock === "number" ? currentDepositStock : null,
-      temEntrada: typeof hasExplicitDepositStock === "boolean" ? hasExplicitDepositStock : null,
-    }),
-  );
-
-export const replenishStockBatch = (replenishments, depositoId = null) =>
-  exigir(casosDeUso().estoque.repor(replenishments, depositoId));
-
+// Categorias, coleções, depósitos, produtos e estoque saíram da fachada na F5-T05: as telas do catálogo e do estoque
+// recebem os repositórios e os casos de uso pelos provedores (`app/layout/dependenciasDeProdutos.ts`).
 
 // --- VENDAS ---
 
@@ -98,6 +47,5 @@ export const deletePromotion = (id) => exigir(repositorios().promocoes.excluir(i
 
 // --- DESCONTOS E TAXAS POR FORMA DE PAGAMENTO ---
 export const savePaymentDiscounts = (discountsData) => exigir(repositorios().formas.salvar(discountsData));
-// --- IMAGENS E ERROS (F3-T01: a mensagem do Firebase traduzida para as telas antigas) ---
-export { convertImageToWebP } from "./storageService";
+// --- ERROS (F3-T01: a mensagem do Firebase traduzida para as telas antigas) ---
 export { mensagemParaTela } from "./erros";

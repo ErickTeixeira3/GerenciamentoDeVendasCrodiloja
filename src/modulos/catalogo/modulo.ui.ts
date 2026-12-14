@@ -1,10 +1,11 @@
-// Parte de interface do módulo (F4-T08.b; D-72): a seção Produtos e as abas internas dela. Só `app/` importa este
-// arquivo. A tela antiga também mostra o estoque (aba `estoque`), até a F5 separá-la.
+// Parte de interface do módulo (F4-T08.b; D-72): a seção Produtos e as abas do catálogo nela (F5-T05: lista,
+// categorias e coleções; a aba de estoque é do módulo de estoque). Só `app/` importa este arquivo.
 import { Package } from 'lucide-react';
+import type { ComponentType } from 'react';
 
 import type { ModuloUiDef } from '@plataforma/registros/modulo';
 
-export const UI_DO_CATALOGO: ModuloUiDef<typeof Package> = {
+export const UI_DO_CATALOGO: ModuloUiDef<ComponentType<{ size?: number }>> = {
   id: 'catalogo',
   secoes: [
     {
@@ -13,7 +14,33 @@ export const UI_DO_CATALOGO: ModuloUiDef<typeof Package> = {
       rotulo: 'shell.aba.produtos',
       ordem: 30,
       icone: Package,
-      subsecoes: { lista: 'produtos', estoque: 'estoque', categorias: 'categorias', colecoes: 'colecoes' },
+      carregarTela: () => import('./ui/TelaDeProdutos').then((m) => ({ default: m.TelaDeProdutos })),
+    },
+  ],
+  abas: [
+    {
+      secao: 'produtos',
+      sub: 'lista',
+      ordem: 10,
+      rotulo: 'catalogo.aba.produtos',
+      contagem: 'produtos',
+      carregarTela: () => import('./ui/produtos/AbaDeProdutos'),
+    },
+    {
+      secao: 'produtos',
+      sub: 'categorias',
+      ordem: 30,
+      rotulo: 'catalogo.aba.categorias',
+      contagem: 'categorias',
+      carregarTela: () => import('./ui/taxonomia/AbaDeCategorias'),
+    },
+    {
+      secao: 'produtos',
+      sub: 'colecoes',
+      ordem: 40,
+      rotulo: 'catalogo.aba.colecoes',
+      contagem: 'colecoes',
+      carregarTela: () => import('./ui/taxonomia/AbaDeColecoes'),
     },
   ],
 };

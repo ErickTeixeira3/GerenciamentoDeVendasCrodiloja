@@ -1,0 +1,79 @@
+/* A aba Produtos (F5-T05.b): o visual de hoje, com tokens. */
+.aba {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.novo {
+  margin-left: auto;
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.vazio,
+.semResultado {
+  text-align: center;
+  padding: 60px 20px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+}
+
+.semResultado {
+  padding: 50px 20px;
+}
+
+.iconeVazio {
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.iconeSemResultado {
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.tituloVazio {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tituloSemResultado {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.textoVazio {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.limparDoVazio {
+  margin-top: 12px;
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.grupos {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}

@@ -4,6 +4,7 @@
 import type { ComponentType } from 'react';
 
 import { UI_DO_CATALOGO } from '@modulos/catalogo/modulo.ui';
+import { UI_DO_ESTOQUE } from '@modulos/estoque/modulo.ui';
 import { UI_DA_PRECIFICACAO } from '@modulos/precificacao/modulo.ui';
 import { UI_DE_VENDAS } from '@modulos/vendas/modulo.ui';
 import { montarAbas, montarSecoes, type AbaDef, type ModuloUiDef, type SecaoDef } from '@plataforma/registros/modulo';
@@ -15,6 +16,7 @@ export type SecaoDoApp = SecaoDef<ComponenteDaSecao>;
 export const MODULOS_DE_UI: readonly ModuloUiDef<ComponenteDaSecao>[] = [
   UI_DE_VENDAS,
   UI_DO_CATALOGO,
+  UI_DO_ESTOQUE,
   UI_DA_PRECIFICACAO,
 ];
 

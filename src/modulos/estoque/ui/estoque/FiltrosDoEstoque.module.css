@@ -1,0 +1,121 @@
+/* Filtros da aba Estoque (F5-T05.c): o visual de hoje, com tokens. */
+.caixa {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg-surface);
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rapidos {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.rapido {
+  --cor-do-filtro: var(--border-strong);
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rapido.marcado {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  border: 1px solid var(--primary);
+}
+
+.verde {
+  --cor-do-filtro: var(--cor-sucesso-viva);
+}
+
+.vermelho {
+  --cor-do-filtro: var(--danger);
+}
+
+.azul {
+  --cor-do-filtro: var(--primary);
+}
+
+.ambar {
+  --cor-do-filtro: var(--cor-alerta-viva);
+}
+
+.badge {
+  background: var(--cor-do-filtro);
+  color: var(--texto-sobre-primaria);
+  border-radius: var(--radius-full);
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.marcado .badge {
+  background: rgb(var(--rgb-branco));
+  color: var(--cor-do-filtro);
+}
+
+.linhaDeBaixo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.classificacoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.contador {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.mostrando {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.limparFiltros {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

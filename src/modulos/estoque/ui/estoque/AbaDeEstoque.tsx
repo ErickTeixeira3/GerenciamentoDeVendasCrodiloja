@@ -1,0 +1,121 @@
+// A aba Estoque da seção Produtos (F5-T05.c; antes `ProdutosManager.jsx` 730-750 e 1334-2249; EST-*): o botão da
+// reposição em lote no cabeçalho da seção, o depósito, os indicadores, os filtros e os produtos agrupados, com o
+// ajuste rápido. Os depósitos abrem num modal. A aba é do módulo de estoque, na seção do catálogo (D-73).
+import { Box, Search, TrendingUp } from 'lucide-react';
+import { useMemo, useState } from 'react';
+
+import { t } from '@plataforma/i18n/t';
+import { useValores } from '@plataforma/ui/dados/useValores';
+import { useEstadoDaAba } from '@plataforma/ui/layout/abas';
+import { AcaoDaAba } from '@plataforma/ui/layout/ProvedorDasAbas';
+import { GruposDeProdutos } from '@modulos/catalogo/publico/ui/telas';
+import type { Eixo } from '@modulos/catalogo/publico/dominio';
+import { DepositosModal } from '../depositos/DepositosModal';
+import { useDependenciasDoEstoque } from '../dependencias';
+import { ReposicaoLoteModal } from '../reposicao/ReposicaoLoteModal';
+import { LinhaDoEstoque } from './LinhaDoEstoque';
+import { IndicadoresDoEstoque, SeletorDeDeposito } from './PainelDoDeposito';
+import { FiltrosDoEstoque } from './FiltrosDoEstoque';
+import { useEstoque } from './useEstoque';
+import css from './AbaDeEstoque.module.css';
+
+const SEM_DADOS = Object.freeze({ produtos: [], categorias: [], colecoes: [], depositos: [], origens: [] });
+
+export default function AbaDeEstoque() {
+  const { listas, depositoSelecionado, acoes } = useDependenciasDoEstoque();
+  const dados = useValores(listas, SEM_DADOS);
+  const { depositoId } = useValores({ depositoId: depositoSelecionado }, { depositoId: 'all' });
+  const e = useEstoque({ ...dados, depositoId, acoes });
+  const [repondo, setRepondo] = useState(false);
+  const [gerenciando, setGerenciando] = useState(false);
+  // O agrupamento da reposição continua entre uma abertura e outra, como hoje.
+  const agrupamentoDaReposicao = useEstadoDaAba<Eixo>('agrupamentoDaReposicao', 'categoria');
+
+  const nomes = useMemo(
+    () => ({
+      categorias: new Map(e.categorias.map((c) => [c.id, c.nome])),
+      colecoes: new Map(e.colecoes.map((c) => [c.id, c.nome])),
+    }),
+    [e.categorias, e.colecoes],
+  );
+
+  return (
+    <div className={css.aba}>
+      <AcaoDaAba>
+        <button type="button" onClick={() => setRepondo(true)} className={css.repor}>
+          <TrendingUp size={16} aria-hidden="true" /> {t('estoque.reposicao.abrir')}
+        </button>
+      </AcaoDaAba>
+
+      <SeletorDeDeposito
+        depositos={e.depositos}
+        depositoId={depositoId}
+        aoEscolher={(id) => depositoSelecionado.escolher(id)}
+        aoGerenciar={() => setGerenciando(true)}
+      />
+      <IndicadoresDoEstoque indicadores={e.indicadores} />
+      <FiltrosDoEstoque estoque={e} />
+
+      {e.produtos.length === 0 ? (
+        <div className={css.vazio}>
+          <Box size={48} strokeWidth={1.2} className={css.iconeVazio} aria-hidden="true" />
+          <h3 className={css.tituloVazio}>{t('catalogo.lista.vazia')}</h3>
+          <p className={css.textoVazio}>{t('estoque.lista.vaziaDica')}</p>
+        </div>
+      ) : e.filtros.filtrados.length === 0 ? (
+        <div className={css.semResultado}>
+          <Search size={40} strokeWidth={1.5} className={css.iconeSemResultado} aria-hidden="true" />
+          <h3 className={css.tituloSemResultado}>{t('catalogo.filtros.nenhum')}</h3>
+          <p className={css.textoVazio}>{t('estoque.lista.nenhumDica')}</p>
+          <button type="button" onClick={e.filtros.limpar} className={css.limparDoVazio}>
+            {t('catalogo.filtros.limpar')}
+          </button>
+        </div>
+      ) : (
+        <div className={css.grupos}>
+          <GruposDeProdutos
+            grupos={e.filtros.grupos}
+            agrupamento={e.filtros.agrupamento}
+            variante="linhas"
+            item={(p) => (
+              <LinhaDoEstoque
+                key={p.id}
+                produto={p}
+                estoque={e.estoqueDe(p)}
+                categoria={nomes.categorias.get(p.categoriaId) ?? t('catalogo.produto.semCategoria')}
+                colecao={nomes.colecoes.get(p.colecaoId)}
+                deposito={e.deposito}
+                temDepositos={e.depositos.length > 0}
+                edicao={e.editando?.id === p.id ? e.editando.valor : null}
+                aoMudarEdicao={e.mudarEdicao}
+                aoEditar={() => e.editar(p)}
+                aoCancelar={e.cancelarEdicao}
+                aoSalvar={() => void e.salvarDireto(p, e.editando?.valor ?? '')}
+                aoPasso={(delta) => void e.passo(p, delta)}
+              />
+            )}
+          />
+        </div>
+      )}
+
+      {repondo && (
+        <ReposicaoLoteModal
+          estoque={e}
+          depositoId={depositoId}
+          agrupamento={agrupamentoDaReposicao}
+          repor={acoes.repor}
+          aoFechar={() => setRepondo(false)}
+        />
+      )}
+      {gerenciando && (
+        <DepositosModal
+          depositos={e.depositos}
+          origens={dados.origens}
+          produtos={e.produtos}
+          acoes={acoes}
+          aoFechar={() => setGerenciando(false)}
+        />
+      )}
+    </div>
+  );
+}

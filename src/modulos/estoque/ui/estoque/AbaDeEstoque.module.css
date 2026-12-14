@@ -1,0 +1,249 @@
+/* A aba Estoque (F5-T05.c): o depósito, os indicadores e os avisos de lista vazia, com o visual de hoje e tokens. */
+.aba {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.repor {
+  margin-left: auto;
+  background: linear-gradient(135deg, var(--primary), rgb(var(--rgb-indigo)));
+  color: var(--texto-sobre-primaria);
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 10px rgb(var(--rgb-ceu) / 0.25);
+  cursor: pointer;
+}
+
+.barraDoDeposito {
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.deposito {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.iconeDoDeposito {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgb(var(--rgb-ceu) / 0.15), rgb(var(--rgb-indigo) / 0.15));
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rotuloDoDeposito {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.linhaDoSeletor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 3px;
+  flex-wrap: wrap;
+}
+
+.seletor,
+.seletor:focus {
+  font-weight: 700;
+  font-size: 14px;
+  padding: 6px 32px 6px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.gerenciar {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.corPrimaria {
+  color: var(--primary);
+}
+
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.indicador {
+  background: var(--bg-surface);
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.indicador.indicadorNegativo {
+  background: rgb(var(--rgb-vermelho) / 0.08);
+  border: 1px solid rgb(var(--rgb-vermelho) / 0.4);
+}
+
+.iconeDoIndicador {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iconeTotal {
+  background: rgb(var(--rgb-ceu) / 0.15);
+  color: var(--primary);
+}
+
+.iconeValor {
+  background: rgb(var(--rgb-verde) / 0.15);
+  color: var(--cor-sucesso-viva);
+}
+
+.iconeNegativo {
+  background: rgb(var(--rgb-vermelho) / 0.2);
+  color: var(--danger);
+}
+
+.iconeNeutro {
+  background: var(--bg-surface-elevated);
+  color: var(--text-muted);
+}
+
+.iconeZerado {
+  background: rgb(var(--rgb-ambar) / 0.15);
+  color: var(--cor-alerta-viva);
+}
+
+.rotuloDoIndicador {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.valorDoIndicador {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.rotuloDoIndicador.perigo,
+.valorDoIndicador.perigo {
+  color: var(--danger);
+}
+
+.unidade {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.valorEmEstoque {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--cor-sucesso-viva);
+}
+
+.notaDoIndicador {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.vazio,
+.semResultado {
+  text-align: center;
+  padding: 60px 20px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+}
+
+.semResultado {
+  padding: 50px 20px;
+}
+
+.iconeVazio {
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.iconeSemResultado {
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.tituloVazio {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tituloSemResultado {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.textoVazio {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.limparDoVazio {
+  margin-top: 12px;
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.grupos {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}

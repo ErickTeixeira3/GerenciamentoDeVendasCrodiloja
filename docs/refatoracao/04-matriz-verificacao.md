@@ -186,10 +186,10 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | ORIG-04 | Renomear: inline com ✓ e X. Nome vazio é ignorado. | E2E: `regras.spec.ts` › origens: depósito por linha, renomear e excluir a atual; unidade: `OrigensModal.test.tsx` (✓, nome vazio ignorado, X; F5-T07, R-0107) |
 | ORIG-05 | Excluir: confirmação "Excluir Origem" e soft delete. Se era a origem atual, seleciona… | E2E: `regras.spec.ts` › origens: depósito por linha, renomear e excluir a atual; unidade: `OrigensModal.test.tsx` (confirmação, a atual dá lugar à 1ª que sobra, erro; F5-T07, R-0107) |
 | ORIG-06 | Os campos digitados persistem entre fechar e abrir o modal (ele está sempre montado). Desde o R-0107, o modal monta só aberto, e o rascunho fica na sessão. | E2E: `regras.spec.ts` › origens: o rascunho continua ao fechar e abrir; unidade: `OrigensModal.test.tsx` (X e ESC; F5-T07, R-0107) |
-| PROD-01 | Título "Catálogo & Categorias". Largura máxima de 1050. | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos |
-| PROD-02 | 4 abas: "Produtos (N)", "Estoque", "Categorias (N)" e "Coleções (N)". As contagens… | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos; `shell.spec.ts` › [F4-T02] abas internas de Produtos e Preços na URL… (F4-T02.c) |
-| PROD-03 | Botão "Novo Produto" só na aba Produtos. | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos |
-| PROD-04 | Ordem A-Z pt-BR. Busca por nome com X. | UAT-08 (passo a aprovar) |
+| PROD-01 | Título "Catálogo & Categorias". Largura máxima de 1050. | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos; unidade: `src/modulos/catalogo/ui/TelaDeProdutos.test.tsx` (R-0114) |
+| PROD-02 | 4 abas: "Produtos (N)", "Estoque", "Categorias (N)" e "Coleções (N)". As contagens… | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos; `shell.spec.ts` › [F4-T02] abas internas de Produtos e Preços na URL… (F4-T02.c); unidade: `src/modulos/catalogo/ui/TelaDeProdutos.test.tsx` (R-0114) |
+| PROD-03 | Botão "Novo Produto" só na aba Produtos. | E2E: `produtos.spec.ts` › abas com contagens que incluem inativos; unidade: `src/modulos/catalogo/ui/TelaDeProdutos.test.tsx` (R-0114) |
+| PROD-04 | Ordem A-Z pt-BR. Busca por nome com X. | UAT-08 (passo a aprovar); unidade: `src/modulos/catalogo/ui/TelaDeProdutos.test.tsx` › busca (R-0114) |
 | PROD-05 | Filtros múltiplos de categoria e coleção, com "Sem categoria" e "Sem coleção" (casam… | UAT-08 (passo a aprovar) |
 | PROD-06 | "Mostrando X de Y". "Limpar filtros" não limpa o agrupamento. | UAT-08 (passo a aprovar) |
 | PROD-07 | "Organizar: Por Categoria / Por Coleção" em 2 níveis. | UAT-08 (passo a aprovar) |
@@ -198,9 +198,9 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | PROD-10 | Miniatura de 44 px com lightbox. | UAT-08 (passo a aprovar) |
 | PROD-11 | "Estoque: N un" vem do legado (vermelho se < 0, âmbar se = 0). Borda vermelha se… | UAT-08 (passo a aprovar) |
 | PROD-12 | Mostra preço de venda e custo. | UAT-08 (passo a aprovar) |
-| PROD-13 | Switch ativo/inativo sem confirmação, com toast "(não aparecerá no PDV)". | E2E: `produtos.spec.ts` › inativar sem confirmação, com aviso |
+| PROD-13 | Switch ativo/inativo sem confirmação, com toast "(não aparecerá no PDV)". | E2E: `produtos.spec.ts` › inativar sem confirmação, com aviso; unidade: `src/modulos/catalogo/ui/TelaDeProdutos.test.tsx` (R-0114) |
 | PROD-14 | Editar. Excluir com confirmação "Excluir Produto" e soft delete. Não há interface de… | UAT-08 (passo a aprovar) |
-| PROD-15 | Novo: pré-seleciona a 1ª categoria e a 1ª coleção, ativo, estoque 0. [BUG M13] | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] |
+| PROD-15 | Novo: pré-seleciona a 1ª categoria e a 1ª coleção, ativo, estoque 0. [BUG M13] | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13]; unidade: `src/modulos/catalogo/ui/TelaDeProdutos.test.tsx` › validação (R-0114) |
 | PROD-16 | Editar: preço e custo formatados. Categoria e coleção do produto, ou a primeira se não… | UAT-08 (passo a aprovar) |
 | PROD-17 | Foto: | UAT-08 (passo a aprovar) |
 | PROD-18 | Campos: | E2E: `produtos.spec.ts` › cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] |
@@ -212,14 +212,14 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | EST-04 | Busca. Filtros rápidos: | UAT-09 (passo a aprovar) |
 | EST-05 | Filtros de categoria e coleção, "Mostrando X de Y", "Limpar filtros" e "Organizar". | UAT-09 (passo a aprovar) |
 | EST-06 | Estados vazios; "Limpar filtros" do segundo limpa busca e filtros (F1-T05). | E2E: `produtos.spec.ts` › [M9 corrigido] "Limpar filtros" do estado vazio do estoque limpa a busca e mostra os produtos |
-| EST-07 | Badges; preço • custo (custo só se maior que 0); "ESTOQUE ATUAL" com cores; "no… | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito |
-| EST-08 | Os ajustes só aparecem com um depósito específico selecionado: | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito |
+| EST-07 | Badges; preço • custo (custo só se maior que 0); "ESTOQUE ATUAL" com cores; "no… | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito; unidade: `src/modulos/estoque/ui/estoque/AbaDeEstoque.test.tsx` (R-0114) |
+| EST-08 | Os ajustes só aparecem com um depósito específico selecionado: | E2E: `produtos.spec.ts` › estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito; unidade: `src/modulos/estoque/ui/estoque/AbaDeEstoque.test.tsx` › ajuste +1 e M16: a edição inline fica no depósito em que começou (R-0114) |
 | EST-09 | Abertura: zera o mapa e os filtros. O destino é o depósito selecionado, senão o… | UAT-09 (passo a aprovar) |
 | EST-10 | "Depósito de Destino:" (se houver depósitos). Busca, filtros e "Organizar". Lista com… | UAT-09 (passo a aprovar) |
 | EST-11 | Linha: "Atual: N un" e "➔ Novo: N un (+q)". Botões +1, +5 e +10. Input com mínimo 0;… | UAT-09 (passo a aprovar) |
 | EST-12 | Rodapé: "N produto(s) no lote", "Total a repor: +N unidades", "Limpar" e "Confirmar… | UAT-09 (passo a aprovar) |
 | EST-13 | Confirmação não-danger, depois replenishStockBatch (writeBatch) e toast. O X descarta… | UAT-09 (passo a aprovar)<br>unidade: `src/modulos/estoque/aplicacao/ajustesDeEstoque.test.ts` (lotes de até 400)<br>integração: `tests/integracao/casosDeUso.test.ts` |
-| TAXDEP-01 | Criar: obrigatório, toast "X" criada!. Aceita duplicados. | E2E: `produtos.spec.ts` › categorias: criar aceita nome duplicado |
+| TAXDEP-01 | Criar: obrigatório, toast "X" criada!. Aceita duplicados. | E2E: `produtos.spec.ts` › categorias: criar aceita nome duplicado; unidade: `src/modulos/catalogo/ui/TelaDeProdutos.test.tsx` › criar categoria (R-0114) |
 | TAXDEP-02 | Busca (só se houver itens). Lista A-Z com "(N produtos)", contando inativos. | UAT-10 (passo a aprovar) |
 | TAXDEP-03 | Renomear inline com ✓ e ✕. Toast "Categoria atualizada!". | UAT-10 (passo a aprovar) |
 | TAXDEP-04 | Excluir: confirmação; se houver produtos vinculados, mostra "ATENÇÃO: Existem N… | UAT-10 (passo a aprovar) |

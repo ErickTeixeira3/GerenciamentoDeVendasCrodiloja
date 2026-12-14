@@ -2,10 +2,9 @@
 // As abas de uma seção (F5-T05.a): a tela da seção desenha a barra e o conteúdo da ativa; o botão de ação da aba vai
 // para o lugar que a seção reservou no cabeçalho.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useAbasDaSecao, type AbaDaSecao } from './abas';
+import { useAbasDaSecao, useEstadoDaAba, type AbaDaSecao } from './abas';
 import { AcaoDaAba, ConteudoDaAba, LugarDaAcao, ProvedorDasAbas } from './ProvedorDasAbas';
 
 afterEach(cleanup);
@@ -19,7 +18,7 @@ const Lista = () => (
   </>
 );
 function Estoque() {
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useEstadoDaAba('busca', '');
   return <input aria-label="busca do estoque" value={busca} onChange={(e) => setBusca(e.target.value)} />;
 }
 const ABAS: AbaDaSecao[] = [
@@ -66,13 +65,14 @@ describe('abas da seção', () => {
     fireEvent.change(screen.getByLabelText('busca do estoque'), { target: { value: 'tigre' } });
     expect(screen.queryByRole('button', { name: 'Novo Produto' })).toBeNull();
 
-    // A volta à aba anterior e de novo ao estoque: a aba aberta continua montada, com a busca (como na tela antiga)
+    // A volta à aba anterior e de novo ao estoque: só a ativa fica montada, e a busca volta guardada (como na tela antiga)
     rerender(
       <ProvedorDasAbas valor={{ abas: ABAS, ativa: 'lista', irPara }}>
         <Secao />
       </ProvedorDasAbas>,
     );
     expect(screen.getByRole('button', { name: 'Novo Produto' })).toBeTruthy();
+    expect(screen.queryByLabelText('busca do estoque')).toBeNull();
     rerender(
       <ProvedorDasAbas valor={{ abas: ABAS, ativa: 'estoque', irPara }}>
         <Secao />

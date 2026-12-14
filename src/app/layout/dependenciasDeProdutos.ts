@@ -1,0 +1,54 @@
+// As dependências das telas da seção Produtos (F5-T05; D-72, D-73): o catálogo (produtos, categorias e coleções) e
+// o estoque (casos de uso, depósitos e o vínculo das origens, que é do módulo de origens, acima do estoque). Fora do
+// AppShell, para ele não crescer; o `app/` é quem liga os módulos.
+import { useMemo } from 'react';
+
+import type { DependenciasDoCatalogo } from '@modulos/catalogo/publico/ui';
+import type { DependenciasDoEstoque } from '@modulos/estoque/publico/ui';
+
+import type { ComposicaoDaSessao } from '../composicao';
+
+export function useDependenciasDeProdutos(sessao: ComposicaoDaSessao) {
+  return useMemo(() => {
+    const { produtos, categorias, colecoes, depositos, origens } = sessao.colecoes;
+    const repos = sessao.repositorios;
+    const casos = sessao.casosDeUso.estoque;
+    const catalogo: DependenciasDoCatalogo = {
+      listas: { produtos, categorias, colecoes },
+      acoes: {
+        produtos: {
+          criar: (p) => repos.produtos.criar(p),
+          atualizar: (id, p, anterior) =>
+            repos.produtos.atualizar(id, p, anterior as unknown as Parameters<typeof repos.produtos.atualizar>[2]),
+          alternarAtivo: (id, ativoAtual) => repos.produtos.alternarAtivo(id, ativoAtual),
+          excluir: (id) => repos.produtos.excluir(id),
+        },
+        categorias: {
+          criar: (nome) => repos.categorias.criar(nome),
+          renomear: (id, nome) => repos.categorias.renomear(id, nome),
+          excluir: (id) => repos.categorias.excluir(id),
+        },
+        colecoes: {
+          criar: (nome) => repos.colecoes.criar(nome),
+          renomear: (id, nome) => repos.colecoes.renomear(id, nome),
+          excluir: (id) => repos.colecoes.excluir(id),
+        },
+      },
+    };
+    const estoque: DependenciasDoEstoque = {
+      listas: { produtos, categorias, colecoes, depositos, origens },
+      depositoSelecionado: sessao.selecoes.depositoSelecionado,
+      acoes: {
+        definir: casos.definir,
+        ajustar: casos.ajustar,
+        repor: casos.repor,
+        definirDepositoPadrao: casos.definirDepositoPadrao,
+        criarDeposito: (dados) => repos.depositos.criar(dados),
+        atualizarDeposito: (id, dados) => repos.depositos.atualizar(id, dados),
+        excluirDeposito: (id) => repos.depositos.excluir(id),
+        vincularOrigem: (origemId, depositoId) => repos.origens.definirDeposito(origemId, depositoId),
+      },
+    };
+    return { catalogo, estoque };
+  }, [sessao]);
+}

@@ -1,0 +1,367 @@
+/* Depósitos (F5-T05.e): o visual de hoje, com tokens. */
+.fundo {
+  z-index: 65;
+  padding: 16px;
+  background: var(--fundo-do-modal);
+  backdrop-filter: blur(5px);
+}
+
+.painel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 24px;
+  max-width: 720px;
+  width: 100%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tituloComIcone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.icone {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgb(var(--rgb-ceu) / 0.2), rgb(var(--rgb-indigo) / 0.2));
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.titulo {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.subtitulo {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin: 0;
+}
+
+.fechar {
+  background: transparent;
+  color: var(--text-muted);
+  padding: 6px;
+  border-radius: var(--radius-sm);
+}
+
+.conteudo {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-right: 4px;
+}
+
+.corPrimaria {
+  color: var(--primary);
+}
+
+.corDestaque {
+  color: var(--accent);
+}
+
+.tituloDaSecao,
+.tituloDaSecaoSemMargem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tituloDaSecaoSemMargem {
+  margin-bottom: 0;
+}
+
+.tituloDaLista {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.subtituloDaSecao {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* Novo depósito */
+.novo {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.rotulo {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: block;
+  margin-bottom: 4px;
+}
+
+.largo {
+  width: 100%;
+}
+
+.rodapeDoFormulario {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.padrao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.caixa {
+  cursor: pointer;
+  accent-color: var(--primary);
+}
+
+.cadastrar {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  padding: 8px 18px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Vínculo das origens */
+.vinculo {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+.cabecalhoDoVinculo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.explicacao {
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin: 0;
+}
+
+.semOrigens,
+.semDepositos {
+  padding: 16px;
+  text-align: center;
+  background: var(--bg-surface-elevated);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.semDepositos {
+  background: rgb(var(--rgb-ambar) / 0.1);
+  border: 1px solid rgb(var(--rgb-ambar) / 0.3);
+  color: var(--cor-alerta-viva);
+}
+
+.origens {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.origem {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.origem.origemLigada {
+  border: 1px solid rgb(var(--rgb-indigo) / 0.3);
+}
+
+.dadosDaOrigem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iconeDaOrigem {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.iconeDaOrigem.iconeLigado {
+  background: rgb(var(--rgb-indigo) / 0.15);
+  color: var(--accent);
+}
+
+.nomeDaOrigem {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.situacaoDaOrigem {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.consome {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.escolhaDaOrigem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rotuloDoSeletor {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.seletor,
+.seletor:focus {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+/* Lista */
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vazio {
+  text-align: center;
+  padding: 30px 20px;
+  background: var(--bg-surface-elevated);
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+}
+
+.iconeVazio {
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.tituloVazio {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.dicaVazia {
+  color: var(--text-secondary);
+  font-size: 12px;
+  max-width: 380px;
+  margin: 0 auto 14px;
+}
+
+.criarPrincipal {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  padding: 8px 16px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 12px;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rodape {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.fecharRodape {
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  padding: 8px 20px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 13px;
+}

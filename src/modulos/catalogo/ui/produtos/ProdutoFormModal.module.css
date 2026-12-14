@@ -1,0 +1,316 @@
+/* Formulário do produto (F5-T05.b): o visual de hoje, com tokens. */
+.fundo {
+  z-index: 60;
+  padding: 16px;
+  background: var(--fundo-do-modal);
+  backdrop-filter: blur(4px);
+}
+
+.painel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 24px;
+  max-width: 440px;
+  width: 100%;
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.titulo {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.fechar {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rotulo,
+.rotuloDoCampo {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: block;
+  margin-bottom: 4px;
+}
+
+.rotulo {
+  margin-bottom: 6px;
+}
+
+.largo {
+  width: 100%;
+}
+
+.forte {
+  font-weight: 700;
+}
+
+.opcao {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.duasColunas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* Foto */
+.comFoto {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.miniatura {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: rgb(var(--rgb-preto));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 0;
+  cursor: zoom-in;
+  transition: transform 0.15s ease;
+}
+
+.miniatura:hover {
+  transform: scale(1.05);
+}
+
+.miniatura img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dadosDaFoto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tamanho {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.acoesDaFoto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.trocarFoto {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.arquivo {
+  display: none;
+}
+
+.separador {
+  color: var(--border-strong);
+}
+
+.removerFoto {
+  background: transparent;
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+  border: none;
+}
+
+.semFoto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 2px dashed var(--border-strong);
+  background: var(--bg-surface-elevated);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.semFoto.convertendo {
+  cursor: wait;
+}
+
+.carregando {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary);
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.nuvem {
+  color: var(--primary);
+  margin-bottom: 6px;
+}
+
+.adicionarFoto {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* Estoque e situação */
+.campoDoEstoque {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.estoque {
+  width: 100%;
+  padding-right: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.estoque.comUnidade {
+  padding-right: 38px;
+}
+
+.unidade {
+  position: absolute;
+  right: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  pointer-events: none;
+  user-select: none;
+}
+
+.estoque.negativo,
+.unidade.negativo {
+  color: var(--danger);
+}
+
+.colunaDaSituacao {
+  display: flex;
+  flex-direction: column;
+}
+
+.situacao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  background: var(--bg-surface-elevated);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  width: 100%;
+  cursor: pointer;
+}
+
+.ativo,
+.inativo {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cor-sucesso-viva);
+}
+
+.inativo {
+  color: var(--danger);
+}
+
+.trilho {
+  display: block;
+  width: 38px;
+  height: 22px;
+  border-radius: 12px;
+  background: var(--border-strong);
+  position: relative;
+  transition: background 0.2s ease;
+}
+
+.trilhoLigado {
+  background: var(--cor-sucesso-viva);
+  box-shadow: 0 2px 6px rgb(var(--rgb-verde) / 0.35);
+}
+
+.botaoDaChave {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgb(var(--rgb-branco));
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  transition: left 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgb(var(--rgb-preto) / 0.3);
+}
+
+.botaoLigado {
+  left: 19px;
+}
+
+.salvar {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  padding: 14px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 15px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.salvar.salvando {
+  background: var(--text-muted);
+}
+
+.salvar:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}

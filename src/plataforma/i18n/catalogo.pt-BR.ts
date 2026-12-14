@@ -1,6 +1,8 @@
 // O catálogo de textos em pt-BR (F4-T07.a; D-67, E-23). As chaves têm um prefixo por área: `erro.` para os códigos
 // de erro (antes em `erros.ts`, com os mesmos textos). Cada tela da F5 traz os próprios textos para cá. Um texto pode
 // ter parâmetros entre chaves (`{nome}`), que o `t()` preenche.
+import { TEXTOS_DE_PRODUTOS } from './textos/produtos.pt-BR';
+
 export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'erro.acesso.negado': 'Sem permissão para esta operação. Se continuar, fale com o administrador.',
   'erro.sessao.expirada': 'Sua sessão expirou. Saia e entre de novo.',
@@ -77,6 +79,7 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'comum.selecao.buscar': 'Buscar {item}...',
   'comum.selecao.marcarTodas': 'Marcar todas',
   'comum.selecao.nenhum': 'Nenhum resultado',
+  ...TEXTOS_DE_PRODUTOS,
   // Origens (F5-T07)
   'origens.modal.titulo': 'Gerenciar Origens / Feiras',
   'origens.modal.criar.rotulo': 'Criar Nova Origem',

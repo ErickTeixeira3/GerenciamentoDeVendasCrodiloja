@@ -1,0 +1,228 @@
+/* Filtros de produtos (F5-T05.a): o visual de hoje da lista, do estoque e da reposição, com tokens. Os campos da lista
+   e do estoque mantêm a borda no foco, como antes (a borda era um estilo na linha, acima do `input:focus` da base). */
+.caixa {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg-surface);
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.linhaDeBaixo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.classificacoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.contador {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.contadorAoFim {
+  margin-left: auto;
+}
+
+.mostrando {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.limparFiltros {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Busca */
+.busca {
+  position: relative;
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+}
+
+.busca.buscaDoEstoque {
+  flex: 1 1 240px;
+}
+
+.lupa {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+  color: var(--text-muted);
+}
+
+.busca .campo,
+.busca .campo:focus {
+  width: 100%;
+  padding-left: 38px;
+  padding-right: 14px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.busca .campo.comTexto {
+  padding-right: 36px;
+}
+
+.busca.buscaDaTaxonomia {
+  flex: 0 1 auto;
+}
+
+.buscaDaTaxonomia .campo,
+.buscaDaTaxonomia .campo:focus {
+  padding-left: 36px;
+  padding-right: 12px;
+  height: 38px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.buscaDaTaxonomia .limparBusca {
+  justify-content: normal;
+}
+
+.limparBusca {
+  position: absolute;
+  right: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.buscaDaReposicao {
+  position: relative;
+}
+
+.buscaDaReposicao .lupa {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.buscaDaReposicao .campo {
+  width: 100%;
+  padding-left: 36px;
+  padding-right: 12px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+}
+
+.buscaDaReposicao .campo.comTexto {
+  padding-right: 34px;
+}
+
+.buscaDaReposicao .limparBusca,
+.buscaDaReposicao .limparBusca:active {
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 2px;
+  display: inline-block;
+}
+
+/* Organizar */
+.organizar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rotuloOrganizar {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.agrupar {
+  display: flex;
+  background: var(--bg-surface-elevated);
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+}
+
+.opcao {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  border: none;
+}
+
+.agruparCompacto {
+  display: flex;
+  background: var(--bg-surface);
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+}
+
+.opcaoCompacta {
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  cursor: pointer;
+}
+
+.opcao.porCategoria,
+.opcaoCompacta.porCategoria {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+}
+
+.opcao.porColecao,
+.opcaoCompacta.porColecao {
+  background: var(--cor-colecao);
+  color: var(--texto-sobre-primaria);
+}

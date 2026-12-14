@@ -1,0 +1,161 @@
+/* Categorias e coleções (F5-T05.d): o visual de hoje, com tokens; a coleção usa a cor de destaque. */
+.aba {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 600px;
+}
+
+.novo {
+  background: var(--bg-surface);
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  gap: 8px;
+}
+
+.campoNovo {
+  flex: 1;
+}
+
+.adicionar {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  padding: 0 18px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vazio {
+  text-align: center;
+  padding: 40px 20px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.iconeVazio {
+  margin-bottom: 8px;
+  opacity: 0.6;
+}
+
+.tituloVazio {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.dicaVazia {
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.semResultado {
+  text-align: center;
+  padding: 30px 20px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.linha {
+  background: var(--bg-surface);
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.edicao {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+}
+
+.campoDaEdicao {
+  flex: 1;
+  padding: 6px 10px;
+}
+
+.salvar {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+}
+
+.adicionar.daColecao,
+.salvar.daColecao {
+  background: var(--accent);
+}
+
+.cancelar {
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+}
+
+.nome {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.contagem {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-left: 8px;
+}
+
+.comIcone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iconeDaColecao {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-light);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.editar {
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+}
+
+.excluir {
+  background: var(--danger-light);
+  color: var(--danger);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+}

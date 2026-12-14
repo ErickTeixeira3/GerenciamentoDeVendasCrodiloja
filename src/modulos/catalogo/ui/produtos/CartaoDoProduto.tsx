@@ -1,0 +1,118 @@
+// O cartão do produto na lista (F5-T05.b; antes `ProdutosManager.jsx` 755-983; PROD-*): categoria, coleção, situação,
+// lucro, foto (ampliada ao toque), nome, estoque, preços, a chave de ativar e os botões de editar e excluir.
+import { AlertTriangle, Edit3, Image as ImageIcon, Layers, Trash2 } from 'lucide-react';
+
+import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
+import { t } from '@plataforma/i18n/t';
+import type { ProdutoDaTela } from './produtoDaTela';
+import css from './CartaoDoProduto.module.css';
+
+export interface PropsDoCartao {
+  readonly produto: ProdutoDaTela;
+  readonly categoria: string;
+  readonly colecao: string | undefined;
+  readonly aoAlternar: (produto: ProdutoDaTela) => void;
+  readonly aoEditar: (produto: ProdutoDaTela) => void;
+  readonly aoExcluir: (produto: ProdutoDaTela) => void;
+  readonly aoAmpliarFoto: (foto: { url: string; nome: string }) => void;
+}
+
+/** O lucro em % sobre o preço de venda, arredondado, como hoje (só com preço e custo). */
+const lucroDe = (p: ProdutoDaTela) =>
+  p.preco > 0 && p.precoCusto > 0 ? (((p.preco - p.precoCusto) / p.preco) * 100).toFixed(0) : null;
+
+export function CartaoDoProduto({
+  produto: p,
+  categoria,
+  colecao,
+  aoAlternar,
+  aoEditar,
+  aoExcluir,
+  aoAmpliarFoto,
+}: PropsDoCartao) {
+  const inativo = !p.ativo;
+  const negativo = p.estoque < 0;
+  const lucro = lucroDe(p);
+  const classeDoEstoque = negativo ? css.estoqueNegativo : p.estoque === 0 ? css.estoqueZerado : '';
+  return (
+    <div className={`${css.cartao} ${negativo ? css.negativo : inativo ? css.inativo : ''}`}>
+      <div>
+        <div className={css.topo}>
+          <div className={css.etiquetas}>
+            <span className="badge badge-primary">{categoria}</span>
+            {colecao && (
+              <span className={`badge ${css.colecao}`}>
+                <Layers size={11} aria-hidden="true" /> {colecao}
+              </span>
+            )}
+            <span className={inativo ? css.situacaoInativo : css.situacaoAtivo}>
+              {t(inativo ? 'catalogo.produto.inativo' : 'catalogo.produto.ativo')}
+            </span>
+          </div>
+          {lucro && <span className={css.lucro}>{t('catalogo.produto.lucro', { lucro })}</span>}
+        </div>
+
+        <div className={css.identificacao}>
+          {p.fotoUrl ? (
+            <button
+              type="button"
+              className={`${css.foto} ${css.fotoClicavel}`}
+              title={t('catalogo.produto.verFoto')}
+              onClick={() => aoAmpliarFoto({ url: p.fotoUrl, nome: p.nome })}
+            >
+              <img src={p.fotoUrl} alt={p.nome} loading="lazy" />
+            </button>
+          ) : (
+            <div className={css.foto}>
+              <ImageIcon size={18} className={css.semFoto} aria-hidden="true" />
+            </div>
+          )}
+          <div className={css.nome}>{p.nome}</div>
+        </div>
+
+        <div className={css.estoque}>
+          <span className={css.rotuloDoEstoque}>{t('catalogo.produto.estoque')}</span>
+          <span className={`${css.valorDoEstoque} ${classeDoEstoque}`}>
+            {negativo && <AlertTriangle size={13} aria-hidden="true" />}
+            {t('catalogo.produto.unidades', { n: p.estoque })}
+          </span>
+        </div>
+      </div>
+
+      <div className={css.rodape}>
+        <div>
+          <div className={css.rotuloDoPreco}>{t('catalogo.produto.precoVenda')}</div>
+          <div className={css.preco}>{formatarReaisV1(p.preco)}</div>
+        </div>
+        <div>
+          <div className={css.rotuloDoPreco}>{t('catalogo.produto.custo')}</div>
+          <div className={css.custo}>{formatarReaisV1(p.precoCusto)}</div>
+        </div>
+        <div className={css.acoes}>
+          <button
+            type="button"
+            onClick={() => aoAlternar(p)}
+            title={t(inativo ? 'catalogo.produto.ativar' : 'catalogo.produto.inativar')}
+            aria-label={t(inativo ? 'catalogo.produto.ativar' : 'catalogo.produto.inativar')}
+            className={css.chave}
+          >
+            <span className={`${css.trilho} ${inativo ? '' : css.trilhoLigado}`}>
+              <span className={`${css.botaoDaChave} ${inativo ? '' : css.botaoLigado}`} />
+            </span>
+          </button>
+          <button type="button" onClick={() => aoEditar(p)} title={t('catalogo.produto.editar')} className={css.editar}>
+            <Edit3 size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => aoExcluir(p)}
+            title={t('catalogo.produto.excluir')}
+            className={css.excluir}
+          >
+            <Trash2 size={15} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

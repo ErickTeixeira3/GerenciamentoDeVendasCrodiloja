@@ -1,0 +1,131 @@
+// Um produto na aba Estoque (F5-T05.c; antes `ProdutosManager.jsx` 1626-1856; EST-07 a EST-10): categoria, coleção,
+// situação, nome e preços; o estoque no depósito (ou a soma); com um depósito escolhido, −1, +1 e "Definir X", que
+// abre o campo (Enter salva, Esc cancela).
+import { AlertTriangle, Check, Edit3, Layers, Minus, Plus, X } from 'lucide-react';
+
+import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
+import { t } from '@plataforma/i18n/t';
+import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
+import type { DepositoDaTela } from './useEstoque';
+import css from './LinhaDoEstoque.module.css';
+
+export interface PropsDaLinha {
+  readonly produto: ProdutoDaTela;
+  readonly estoque: number;
+  readonly categoria: string;
+  readonly colecao: string | undefined;
+  /** O depósito escolhido; `null` = todos. */
+  readonly deposito: DepositoDaTela | null;
+  readonly temDepositos: boolean;
+  /** O valor digitado em "Definir X"; `null` = sem edição. */
+  readonly edicao: string | null;
+  readonly aoMudarEdicao: (valor: string) => void;
+  readonly aoEditar: () => void;
+  readonly aoCancelar: () => void;
+  readonly aoSalvar: () => void;
+  readonly aoPasso: (delta: number) => void;
+}
+
+export function LinhaDoEstoque(props: PropsDaLinha) {
+  const { produto: p, estoque, categoria, colecao, deposito, edicao } = props;
+  const negativo = estoque < 0;
+  return (
+    <div className={`${css.linha} ${negativo ? css.negativo : ''}`}>
+      <div className={css.produto}>
+        <div className={css.etiquetas}>
+          <span className="badge badge-primary">{categoria}</span>
+          {colecao && (
+            <span className={`badge ${css.colecao}`}>
+              <Layers size={11} aria-hidden="true" /> {colecao}
+            </span>
+          )}
+          <span className={p.ativo ? css.ativo : css.inativo}>
+            {t(p.ativo ? 'catalogo.produto.ativo' : 'estoque.linha.inativo')}
+          </span>
+        </div>
+        <div className={css.nome}>{p.nome}</div>
+        <div className={css.precos}>
+          {t('estoque.linha.preco', { preco: formatarReaisV1(p.preco) })}
+          {p.precoCusto > 0 && t('estoque.linha.custo', { custo: formatarReaisV1(p.precoCusto) })}
+        </div>
+      </div>
+
+      <div className={css.lado}>
+        <div className={css.atual}>
+          <span className={css.rotulo}>{t('estoque.linha.atual')}</span>
+          <div className={`${css.valor} ${negativo ? css.valorNegativo : estoque === 0 ? css.valorZerado : ''}`}>
+            {negativo && <AlertTriangle size={18} aria-hidden="true" />}
+            <span>{estoque}</span>
+            <span className={css.un}>{t('catalogo.form.un')}</span>
+          </div>
+          {deposito ? (
+            <div className={css.noDeposito}>{t('estoque.linha.noDeposito', { nome: deposito.nome })}</div>
+          ) : props.temDepositos ? (
+            <div className={css.somado}>{t('estoque.linha.somado')}</div>
+          ) : null}
+        </div>
+
+        {deposito && (
+          <div className={css.ajuste}>
+            {edicao !== null ? (
+              <div className={css.edicao}>
+                <input
+                  type="number"
+                  step="1"
+                  aria-label={t('estoque.linha.quantidadeDe', { nome: p.nome })}
+                  // oxlint-disable-next-line jsx-a11y/no-autofocus -- o campo abre com o foco, como hoje
+                  autoFocus
+                  value={edicao}
+                  onChange={(e) => props.aoMudarEdicao(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') props.aoSalvar();
+                    if (e.key === 'Escape') props.aoCancelar();
+                  }}
+                  className={css.campo}
+                />
+                <button type="button" onClick={props.aoSalvar} title={t('estoque.linha.salvar')} className={css.salvar}>
+                  <Check size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={props.aoCancelar}
+                  title={t('estoque.linha.cancelar')}
+                  className={css.cancelar}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => props.aoPasso(-1)}
+                  title={t('estoque.linha.menos')}
+                  className={css.passo}
+                >
+                  <Minus size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => props.aoPasso(1)}
+                  title={t('estoque.linha.mais')}
+                  className={css.passo}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={props.aoEditar}
+                  title={t('estoque.linha.definirTitulo')}
+                  className={css.definir}
+                >
+                  <Edit3 size={12} aria-hidden="true" /> {t('estoque.linha.definir')}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
