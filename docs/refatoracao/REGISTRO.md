@@ -142,6 +142,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0116](#r-0116) | 2026-12-14 | F5-T08 | Conferência do legado: saem a fachada `firestoreService.js`, o `services/erros.ts`, a `sessaoAtiva` e os campos `aba` e `subsecoes` das seções; a última cor vira token; as 5 listas de exceções ficam vazias (DoD-13); capturas "depois"; **F5 concluída** | Não |
 | [R-0117](#r-0117) | 2026-12-14 | F5-T09 | Conferência da R4 contra a R1 com os dados reais (3 agentes): 0 diferença de gravação e de tela fora do registrado; corrigidos o período do histórico preso no dia da abertura (VENHIS-02), as formas de pagamento depois de salvar, a seleção guardada com a lista vazia, o estoque fracionado (EST-03), a opacidade do inativo (PROD-11) e o "Definir X"; D-83 | Leitura (backup) |
 | [R-0118](#r-0118) | 2026-12-14 | F5 | Release R4 (R2 + R3 + R4) na produção: Hosting `a25d5576c29d0971` (commit `8103bb8`) e regras; rollback `d8ec8e23013762f2`; tag `prod-20261214-1` | **Sim** (hosting, regras) |
+| [R-0119](#r-0119) | 2026-12-14 | F6 | Liberação da F6: divisão entre agentes, ordem, decisões de implementação (D-84: as telas continuam no formato de hoje na F6) e fichas das tarefas | Não |
 
 ## Modelo de entrada
 
@@ -3725,3 +3726,21 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum documento mudou. As regras só acrescentam a leitura de `Sistema/app` (que não existe) por qualquer conta logada; as 3 contas da equipe continuam com o mesmo acesso. Os tablets passam para a R4 ao recarregar; continuam logados, com origem, tema e depósito migrados (R-0076).
 - **Como reverter:** Hosting: `firebase hosting:clone crodiloja-599eb@d8ec8e23013762f2 crodiloja-599eb:live` (ou console: Hosting → histórico → Reverter); regras: publicar o `firestore.rules` da tag `prod-20261209-1` (as de contenção do R-0006); cada uma leva ~1 min e exige nova confirmação (§6). Antes, conferir os tablets online e sem envios pendentes (a R1 não sobe o que ficou na fila do IndexedDB e volta à 1ª origem e ao depósito "Todos", R-0117). Git: `git branch -f main daf8a3c` e `git tag -d prod-20261214-1` (locais).
 - **Pendências geradas:** recarregar o app nos tablets (usuário); UAT dos passos da matriz na produção ou na homologação (DoD-01, aceite da F5); push da branch, da `main` e das tags quando o usuário pedir.
+
+## R-0119
+
+**2026-12-14 · F6 · Liberação da F6, divisão entre agentes, D-84 e fichas**
+
+- **Decisões e IDs:** D-84 (nova, técnica); D-75, D-77, D-82 (revista), D-83; F6-T01 a F6-T10; RSK-15; DoD-04.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0119)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **Pedido do usuário (2026-12-14),** junto com a confirmação da R4: "se tiver tudo certo faça o deploy e já imende na concretização da fase 6".
+- **O que foi feito (só o plano):**
+  1. **Seção da F6:** liberação (a entrada do §7.0 fica cumprida com a R4, R-0118, e o protótipo do RSK-15 como 1ª entrega), divisão entre agentes (coordenador: T01, T02, T09, T10, T05, T03 e T07; executores `agente/f6-rsk15`, `agente/f6-t04` para a T04 e a T08, e `agente/f6-t06` para as regras), ordem (T06.a ∥ T01.a → T01.b → (T02 ∥ T04 ∥ T06.b ∥ T09 ∥ T10) → T08 → T05 → T03 → T07), decisões de implementação e uma ficha por tarefa, com as subtarefas da T01 (a, b), da T02 (a a f), da T05 (a a c), da T06 (a: protótipo; b: regras e índices) e da T10 (a, b).
+  2. **D-84** (§2.1): na F6, as telas continuam recebendo o formato de hoje, por um adaptador v2 → tela no `infra/` de cada módulo; cada tela troca para as entidades do domínio na tarefa da F7 que a refaz. Revisa a D-82.
+- **Mudança visível:** nenhuma; só documentação.
+- **Execuções:** `npm run verify` no pre-commit.
+- **Arquivos:** `docs/refatoracao/02-plano.md` e este registro. MAPA sem linha afetada.
+- **Como verificar:** plano §2.1 (D-84) e a seção da F6.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** F6-T06.a (executor `agente/f6-rsk15`) e F6-T01.a (coordenador), em paralelo.
