@@ -61,11 +61,11 @@ describe('partes de interface dos módulos (app/modulos.ui.ts, F4-T08.b)', () =>
     const { MODULOS_DE_UI, SECOES_DECLARADAS } = await import('@app/modulos.ui');
     const dados = new Set(MODULOS_DE_DADOS.map((m) => m.id));
     for (const m of MODULOS_DE_UI) expect(dados.has(m.id)).toBe(true);
-    expect(SECOES_DECLARADAS.map((s) => [s.id, s.aba, s.rotulo])).toEqual([
-      ['pdv', 'pdv', 'shell.aba.pdv'],
-      ['vendas', 'vendas', 'shell.aba.vendas'],
-      ['produtos', 'produtos', 'shell.aba.produtos'],
-      ['precos', 'regras', 'shell.aba.regras'],
+    expect(SECOES_DECLARADAS.map((s) => [s.id, s.rotulo])).toEqual([
+      ['pdv', 'shell.aba.pdv'],
+      ['vendas', 'shell.aba.vendas'],
+      ['produtos', 'shell.aba.produtos'],
+      ['precos', 'shell.aba.regras'],
     ]);
   });
 });

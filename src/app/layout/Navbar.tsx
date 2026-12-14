@@ -17,11 +17,12 @@ import { VERSAO_DO_APP } from '@plataforma/config/versao';
 import { t } from '@plataforma/i18n/t';
 import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 
-const ABAS = SECOES_DECLARADAS.map((s) => ({ aba: s.aba, rotulo: t(s.rotulo), Icone: s.icone }));
+const ABAS = SECOES_DECLARADAS.map((s) => ({ secao: s.id, rotulo: t(s.rotulo), Icone: s.icone }));
 
 interface Props {
-  readonly activeTab: string;
-  readonly setActiveTab: (aba: string) => void;
+  /** O id da seção aberta (o trecho da URL). */
+  readonly secaoAtual: string;
+  readonly irParaSecao: (secao: string) => void;
   readonly events: ListaDeTelaV1;
   readonly currentEventId: string;
   readonly setCurrentEventId: (id: string) => void;
@@ -31,8 +32,8 @@ interface Props {
 }
 
 export function Navbar({
-  activeTab,
-  setActiveTab,
+  secaoAtual,
+  irParaSecao,
   events,
   currentEventId,
   setCurrentEventId,
@@ -81,12 +82,12 @@ export function Navbar({
       {/* Navegação entre Abas e Ações */}
       <div className={css.acoes}>
         <nav className={css.abas}>
-          {ABAS.map(({ aba, rotulo, Icone }) => (
+          {ABAS.map(({ secao, rotulo, Icone }) => (
             <button
-              key={aba}
+              key={secao}
               type="button"
-              aria-current={activeTab === aba ? 'page' : undefined}
-              onClick={() => setActiveTab(aba)}
+              aria-current={secaoAtual === secao ? 'page' : undefined}
+              onClick={() => irParaSecao(secao)}
               className={css.aba}
             >
               <Icone size={16} />

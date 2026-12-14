@@ -60,7 +60,7 @@ export default [
     limit: kB(LIMITES.abertura),
   },
   {
-    name: 'Depois do login: Firestore, gates, shell e a fachada antiga',
+    name: 'Depois do login: Firestore, gates, shell e os provedores dos módulos',
     path: arquivos(menos(conta, abertura)),
     limit: kB(LIMITES.depoisDoLogin),
   },

@@ -4,7 +4,6 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { criarComposicaoDoApp, type ComposicaoDoApp } from '../composicao';
-import { sessaoAtiva } from '../sessaoAtiva';
 import { EmpresaLojaGate } from './EmpresaLojaGate';
 import { resolverPermissoes } from '@plataforma/acesso/acesso';
 import type { ParticipacoesDaConta } from '@plataforma/aplicacao/participacoes';
@@ -74,9 +73,7 @@ describe('EmpresaLojaGate (F4-T06.a)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'e1 · l2' }));
     await screen.findByText('sessão em e1/l2 de u1');
     expect(screen.getByTestId('caminho').textContent).toBe('/e/e1/l/l2/pdv');
-    expect(sessaoAtiva().contexto).toEqual({ uid: 'u1', empresaId: 'e1', lojaId: 'l2' });
     unmount();
-    expect(() => sessaoAtiva()).toThrow('Nenhuma sessão aberta');
 
     renderizar(app, armazenamento, '/');
     await screen.findByText('sessão em e1/l2 de u1');

@@ -139,6 +139,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0113](#r-0113) | 2026-12-11 | F5-T05.a, F5-T06.a | O registro de abas das seções (`AbaDef`, `montarAbas`) e o contexto das abas na `plataforma/ui`, para as abas de vários módulos de Produtos e Preços; a T06 passa a um executor | Não |
 | [R-0114](#r-0114) | 2026-12-14 | F5-T05 | Produtos no catálogo e no estoque (seção, abas, lista, formulário, estoque, reposição, categorias, coleções e depósitos); M16 corrigido; saem o `ProdutosManager.jsx`, o `DepositosModal.jsx` e o `storageService.js`; só a aba ativa fica montada | Não |
 | [R-0115](#r-0115) | 2026-12-14 | F5-T06 | Preços nos módulos precificação, promoções e pagamentos (feito pelo executor `agente/f5-t06`, integrado com squash); M12 nos três formulários; cores das formas em tokens; sai o `components/RegrasPreco/` | Não |
+| [R-0116](#r-0116) | 2026-12-14 | F5-T08 | Conferência do legado: saem a fachada `firestoreService.js`, o `services/erros.ts`, a `sessaoAtiva` e os campos `aba` e `subsecoes` das seções; a última cor vira token; as 5 listas de exceções ficam vazias (DoD-13); capturas "depois"; **F5 concluída** | Não |
 
 ## Modelo de entrada
 
@@ -3629,3 +3630,40 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/modulos/precificacao/ui src/modulos/promocoes/ui src/modulos/pagamentos`; `npm run test:e2e -- regras.spec.ts shell.spec.ts`; `npm run test:visual -- -g Preços`.
 - **Como reverter:** `git revert` deste commit (volta a tela antiga, a fachada e as cores fixas; nenhum dado muda).
 - **De onde continuar:** F5-T08.
+
+## R-0116
+
+**2026-12-14 · F5-T08 · Conferência do legado: saem a fachada, o `erros.ts`, a `sessaoAtiva` e o campo `aba` das seções; F5 concluída**
+
+- **Decisões e IDs:** F5-T08; D-18, D-66, D-72, D-73, D-79, D-81, D-82; DoD-13, DoD-14, DoD-22 (a parte da F5); plano §4.8.
+- **Branch e commit:** `refactor/arquitetura`, um commit, depois do R-0115; a mensagem traz `(R-0116)`.
+- **Ambiente:** local, com o emulador (E2E e visual na instância automática). Nenhum acesso à homologação ou à produção.
+- **Contexto:** com a T03 a T07 concluídas, nenhuma tela antiga sobra. Sobravam a fachada (`restoreDeletedDocument`, sem uso, e o reexport do `mensagemParaTela`), o `services/erros.ts`, a `sessaoAtiva` que só a fachada lia, o nome da "aba" antiga ao lado do id de cada seção e uma cor fora dos tokens.
+- **O que foi feito:**
+  1. **Saídas.** `src/services/` inteiro (`firestoreService.js`, `erros.ts` e `erros.test.ts`) e `src/app/sessaoAtiva.ts`. O `EmpresaLojaGate` deixa de chamar o `definirSessaoAtiva` (as telas recebem a sessão pelos provedores dos módulos). Não sobra nada em `src/components` nem em `src/services`.
+  2. **Seções só pelo id.** `SecaoDef` perde os campos `aba` (o nome da aba das telas antigas) e `subsecoes` (as sub-rotas vêm das abas, `AbaDef`, desde o R-0113); `montarSecoes` só recusa o id repetido. `app/rotas.ts`: o `ehSub` lê as abas declaradas; saem `SUBSECOES`, `abaInternaDaSub`, `subDaAbaInterna`, `ABA_DA_SECAO`, `abaDaSecao` e `secaoDaAba`. O `AppShell` guarda as seções visitadas pelo id e navega por `irParaSecao(secao)` (antes, `handleTabChange` com o nome da aba); a `Navbar` recebe `secaoAtual` e `irParaSecao`. Os `modulo.ui.ts` de vendas, catálogo e precificação e o módulo de exemplo de `tests/extensao/` perdem o `aba:`.
+  3. **Telas das seções.** `app/layout/telasAntigas.ts` vira `telasDasSecoes.ts` (`git mv`, sem mudança no conteúdo): as telas das seções e das abas, sob demanda, e a precarga.
+  4. **Última cor fora dos tokens (DoD-13).** A tela de erro fatal do `src/plataforma/config/ambienteAtual.js` usava `#b91c1c`; agora usa `var(--cor-falha-fatal)`, token novo em `tokens.css` (com o canal `--rgb-vermelho-escuro: 185 28 28`, a mesma cor).
+  5. **Ferramentas.** `scripts/qualidade/caminhosRegras.mjs`: sai a exceção do `src/services/` (e o caso dela em `caminhos.test.ts`). `.prettierignore`: saem `src/components/`, `src/services/` e `src/index.css` (já não existiam). `.size-limit.mjs`: o nome do bloco "Depois do login" deixa de citar a fachada. Comentários que citavam a fachada como atual (`composicao.firebase.ts`, `catalogo/infra/mapperV1.ts`) foram corrigidos.
+- **Mudança visível:** nenhuma (D-18). A cor da tela de erro fatal é a mesma, por token.
+- **DoD-13, medida:**
+  - as 5 listas de `scripts/qualidade/` estão vazias (`{}`): `excecoes-tamanho.json`, `excecoes-estilos.json`, `excecoes-caminhos.json`, `excecoes-colecoes.json` e `linha-de-base-lint.json`;
+  - maior componente: `PromocaoFormModal.tsx`, 216 linhas (limite 300); maior arquivo de outro tipo: `DepositosModal.module.css`, 367 linhas (limite 400);
+  - nenhum `style={{}}` com valor fixo e nenhuma cor fora de `plataforma/ui/estilos/` (`check:estilos` sem exceção);
+  - lint: 0 erros e 0 avisos fora da linha de base, que está vazia (DoD-14; o knip continua só relatório até a F10-T03).
+- **Capturas "depois"** (aceite da F5): `CRODILOJA_CAPTURAS=depois npm run test:visual -- -u` gravou as capturas em `C:\Users\erick\crodiloja-dados\capturas\depois\`, ao lado das "antes" (fora do repositório, D-81). São 182 imagens, o mesmo número das "antes" (36 testes; claro e escuro; tablet, celular em pé e celular deitado). Na 1ª gravação, o login (tema claro) falhou ao fechar o trace do Playwright (`ENOENT` em `test-results`, que o E2E rodando ao mesmo tempo limpou); `-g login -u` gravou de novo: 2 passando.
+- **Execuções:**
+  - `npx tsc --noEmit` sem erros; `npm run -s format:check`: a 1ª rodada recusou o `ambienteAtual.js` (a linha do `cssText` ficou longa com o token), formatado pelo Prettier.
+  - `npx vitest run`: 141 arquivos, 825 testes; na 1ª rodada, com a comparação visual rodando ao mesmo tempo, o `deploy.test.ts` estourou os 5 s (a instabilidade conhecida do R-0046 e do R-0050); sozinho, 10 passando.
+  - `npm run test:visual` (antes de gravar as "depois"): **36 passando**, sem nenhuma diferença contra as capturas "antes" (7,6 min).
+  - `npm run test:e2e` completo: **52 passando** (5,0 min).
+  - `npm run -s check:estilos`, `check:tamanho`, `lint:base`, `check:caminhos` e `check:dependencias` sem exceção; o `verify` roda no pre-commit deste commit.
+  - Bundle (D-79), sem mudar os limites: abertura 128,75 kB (limite 130), depois do login 198,68 (200), total 387,50 (389).
+- **Arquivos:**
+  - removidos: `src/services/firestoreService.js`, `src/services/erros.ts`, `src/services/erros.test.ts` e `src/app/sessaoAtiva.ts`;
+  - renomeado: `src/app/layout/telasAntigas.ts` → `telasDasSecoes.ts`;
+  - alterados: `src/plataforma/registros/modulo.ts`, `abas.test.ts` e `secoes.test.ts`; `src/app/rotas.ts` e `rotas.test.ts`; `src/app/layout/AppShell.tsx` e `Navbar.tsx`; `src/app/gates/EmpresaLojaGate.tsx` e o teste; `src/app/composicao.firebase.ts`; os `modulo.ui.ts` de vendas, catálogo e precificação; `src/modulos/catalogo/infra/mapperV1.ts`; `src/plataforma/config/ambienteAtual.js`; `src/plataforma/ui/estilos/tokens.css`; `tests/extensao/moduloDeExemplo.ts`; `tests/unidade/modulos.test.ts`; `scripts/qualidade/caminhosRegras.mjs`, `caminhos.test.ts` e `excecoes-estilos.json`; `.prettierignore`; `.size-limit.mjs`;
+  - documentação: MAPA (a fachada removida; as linhas de caminhos, erros, sessão, `handleTabChange` e render do `App.jsx`; nenhuma linha da F5 com `planejado`), plano (T08 concluída e F5 concluída) e AGENTS.md §8. A matriz não muda: nenhum item do checklist mudou de teste.
+- **Como verificar:** `npm run verify`; `ls src` (só `app`, `modulos` e `plataforma`); `cat scripts/qualidade/*.json` (todos `{}`); `npm run test:e2e`; `npm run test:visual`.
+- **Como reverter:** `git revert` deste commit (volta a fachada sem uso, a `sessaoAtiva` e o campo `aba`; nenhum dado muda).
+- **De onde continuar:** a F5 está concluída. Falta a release R4 com a UAT (aceite comum da F5), que sai com a próxima release, quando for pedida (D-80). Próxima fase: F6, com a liberação do usuário.

@@ -10,7 +10,6 @@ export const UI_DO_CATALOGO: ModuloUiDef<ComponentType<{ size?: number }>> = {
   secoes: [
     {
       id: 'produtos',
-      aba: 'produtos',
       rotulo: 'shell.aba.produtos',
       ordem: 30,
       icone: Package,

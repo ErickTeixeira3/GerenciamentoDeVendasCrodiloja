@@ -67,7 +67,6 @@ describe('regras', () => {
 
   it('camada de dados e arquivos que podem citar coleções', () => {
     expect(ehCamadaDeDados('src/modulos/vendas/infra/repo.ts', '')).toBe(true);
-    expect(ehCamadaDeDados('src/services/x.js', '')).toBe(true);
     expect(ehCamadaDeDados('src/App.jsx', "import { a } from 'firebase/firestore';")).toBe(true);
     expect(ehCamadaDeDados('src/App.jsx', "import { a } from 'firebase/auth';")).toBe(false);
     expect(podeCitarColecoes('src/plataforma/tenancy/caminhos.ts')).toBe(true);

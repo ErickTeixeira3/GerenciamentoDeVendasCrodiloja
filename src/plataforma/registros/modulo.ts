@@ -81,16 +81,12 @@ export function ordenarModulos<M extends ModuloDef>(modulos: readonly M[]): M[] 
 export interface SecaoDef<Componente = unknown> {
   /** O trecho da URL; único entre os módulos. */
   readonly id: string;
-  /** O id da aba nas telas antigas (`pdv`, `vendas`, `produtos`, `regras`); some quando a F5 as reescrever. */
-  readonly aba: string;
   /** A chave do rótulo no catálogo de textos. */
   readonly rotulo: string;
   /** Posição no menu (menor primeiro); a 1ª seção é a inicial. */
   readonly ordem: number;
   readonly icone: Componente;
-  /** As abas internas que viram sub-rotas: trecho da URL → valor da aba na tela. A 1ª é a padrão. */
-  readonly subsecoes?: Readonly<Record<string, string>>;
-  /** A tela, que lê a sessão sozinha; ausente = `carregarTela` ou uma tela antiga, montada pelo `app/` até a F5. */
+  /** A tela, que lê a sessão sozinha; ausente = `carregarTela`. As sub-rotas da seção são as abas (`AbaDef`). */
   readonly Tela?: Componente;
   /**
    * A tela carregada sob demanda, num bloco próprio (F5-T03.b2): o `app/` a carrega com a recarga depois de um deploy
@@ -129,15 +125,13 @@ export interface ModuloUiDef<Componente = unknown> {
   readonly abas?: readonly AbaDef<Componente>[];
 }
 
-/** As seções dos módulos, na ordem do menu; ids e abas repetidos são erro na montagem. */
+/** As seções dos módulos, na ordem do menu; id repetido é erro na montagem. */
 export function montarSecoes<C>(modulos: readonly ModuloUiDef<C>[]): SecaoDef<C>[] {
   const secoes = modulos.flatMap((m) => m.secoes);
-  for (const campo of ['id', 'aba'] as const) {
-    const vistos = new Set<string>();
-    for (const s of secoes) {
-      if (vistos.has(s[campo])) throw new Error(`Seção com ${campo} repetido: "${s[campo]}"`);
-      vistos.add(s[campo]);
-    }
+  const vistos = new Set<string>();
+  for (const s of secoes) {
+    if (vistos.has(s.id)) throw new Error(`Seção com id repetido: "${s.id}"`);
+    vistos.add(s.id);
   }
   return [...secoes].sort((a, b) => a.ordem - b.ordem);
 }

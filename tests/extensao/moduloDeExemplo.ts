@@ -27,9 +27,7 @@ export const DADOS_DO_EXEMPLO: ModuloDadosDef = {
 
 export const UI_DO_EXEMPLO: ModuloUiDef<ComponenteDaSecao> = {
   id: 'exemplo',
-  secoes: [
-    { id: 'exemplo', aba: 'exemplo', rotulo: 'exemplo.titulo', ordem: 90, icone: IconeDoExemplo, Tela: TelaDoExemplo },
-  ],
+  secoes: [{ id: 'exemplo', rotulo: 'exemplo.titulo', ordem: 90, icone: IconeDoExemplo, Tela: TelaDoExemplo }],
   // F5-T05.a: uma aba nova numa seção de outro módulo, com sub-rota própria.
   abas: [
     {

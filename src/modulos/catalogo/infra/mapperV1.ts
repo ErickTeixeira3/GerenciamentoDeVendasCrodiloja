@@ -1,6 +1,7 @@
 // Mapper v1 do catálogo (F3-T02; D-64). Lê `Categorias`, `Colecoes` e `Produtos` no formato de hoje:
 // - para o código novo, as entidades do domínio (`Categoria`, `Colecao`, `Produto`);
-// - para as telas antigas, o mesmo objeto que os `subscribe*` do `firestoreService.js` entregam hoje (até a F5-T08).
+// - para as telas (no formato de hoje até a F6-T02, D-82), o mesmo objeto que os `subscribe*` da antiga fachada
+//   entregavam.
 import * as z from 'zod/mini';
 
 import { centavosDeReais } from '@plataforma/dominio/dinheiro';

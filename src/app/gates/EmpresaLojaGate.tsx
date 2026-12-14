@@ -1,14 +1,13 @@
 // O EmpresaLojaGate (F4-T06.a; D-25, D-56, D-57; plano §4.6 e §4.7): depois do login, descobre as lojas em que a conta
 // entra, decide em qual entrar (`entrada.ts`) e abre a sessão dela; ao trocar de loja ou de conta, descarta a anterior.
-// Sem loja: "sem acesso". Com várias e sem uma lembrada: a escolha em `/escolher`. A sessão aberta vai para os filhos e
-// para a fachada das telas antigas (`sessaoAtiva.ts`). Até a F6, toda conta da equipe tem só a loja principal.
+// Sem loja: "sem acesso". Com várias e sem uma lembrada: a escolha em `/escolher`. A sessão aberta vai para os filhos
+// (desde a F5-T08, só para eles: a fachada das telas antigas saiu). Até a F6, toda conta da equipe tem só a loja principal.
 import { type ReactNode, useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import type { ComposicaoDaSessao, ComposicaoDoApp, EmpresaELoja } from '../composicao';
 import { TelaDeCarregamento } from '../layout/TelaDeCarregamento';
 import { CAMINHO_DA_ESCOLHA, caminhoDaSecao, destinoDaRota, lerRota, SECAO_INICIAL } from '../rotas';
-import { definirSessaoAtiva } from '../sessaoAtiva';
 import { useColecoesLigadas } from '../useColecoesLigadas';
 import { decidirEntrada, lembrarLoja, lerLojaLembrada } from './entrada';
 import { TelaDeEscolha, TelaDeFalha, TelaSemAcesso } from './TelasDoGate';
@@ -74,7 +73,6 @@ export function EmpresaLojaGate({ conta, app, armazenamento, sair, children }: P
           setFalhaAoAbrir(chave);
           return;
         }
-        definirSessaoAtiva(r.valor);
         lembrarLoja(armazenamento, conta.uid, alvo);
         setAberta({ chave, sessao: r.valor });
       },
@@ -82,7 +80,6 @@ export function EmpresaLojaGate({ conta, app, armazenamento, sair, children }: P
     );
     return () => {
       valendo = false;
-      definirSessaoAtiva(null);
     };
     // `alvo` muda de identidade a cada render; a `chave` diz quando a loja mudou de fato.
     // eslint-disable-next-line react-hooks/exhaustive-deps

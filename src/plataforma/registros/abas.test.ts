@@ -3,15 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { montarAbas, type AbaDef, type SecaoDef } from './modulo';
 
 const SECOES: SecaoDef<string>[] = [
-  {
-    id: 'produtos',
-    aba: 'produtos',
-    rotulo: 'r',
-    ordem: 30,
-    icone: 'i',
-    subsecoes: { lista: 'produtos', estoque: 'estoque' },
-  },
-  { id: 'pdv', aba: 'pdv', rotulo: 'r', ordem: 10, icone: 'i' },
+  { id: 'produtos', rotulo: 'r', ordem: 30, icone: 'i' },
+  { id: 'pdv', rotulo: 'r', ordem: 10, icone: 'i' },
 ];
 const aba = (secao: string, sub: string, ordem: number): AbaDef<string> => ({
   secao,

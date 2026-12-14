@@ -17,11 +17,9 @@ export function podeCitarColecoes(/** @type {string} */ arquivo) {
   );
 }
 
-/** Camada de dados: infra (da plataforma ou de um módulo), o código antigo de serviços e quem importa o Firestore. */
+/** Camada de dados: infra (da plataforma ou de um módulo) e quem importa o Firestore. */
 export function ehCamadaDeDados(/** @type {string} */ arquivo, /** @type {string} */ texto) {
-  return (
-    /(^|\/)infra\//.test(arquivo) || arquivo.startsWith('src/services/') || /['"]firebase\/firestore['"]/.test(texto)
-  );
+  return /(^|\/)infra\//.test(arquivo) || /['"]firebase\/firestore['"]/.test(texto);
 }
 
 /** Tira os comentários `//` (no começo da linha ou depois de espaço) e os blocos `/* … *\/`, mantendo as linhas. */

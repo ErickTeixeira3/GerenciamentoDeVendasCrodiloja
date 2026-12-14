@@ -13,7 +13,8 @@ export function falhaFatal(mensagem) {
   if (raiz) {
     const aviso = document.createElement('pre');
     aviso.setAttribute('role', 'alert');
-    aviso.style.cssText = 'white-space:pre-wrap;margin:24px;font:15px/1.5 system-ui,sans-serif;color:#b91c1c';
+    aviso.style.cssText =
+      'white-space:pre-wrap;margin:24px;font:15px/1.5 system-ui,sans-serif;color:var(--cor-falha-fatal)';
     aviso.textContent = mensagem;
     raiz.replaceChildren(aviso);
   }

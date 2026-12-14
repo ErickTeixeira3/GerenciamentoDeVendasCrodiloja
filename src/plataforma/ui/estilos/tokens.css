@@ -103,6 +103,7 @@
   --rgb-ambar: 245 158 11;
   --rgb-ambar-escuro: 217 119 6;
   --rgb-vermelho: 239 68 68;
+  --rgb-vermelho-escuro: 185 28 28;
 
   /* Cores semânticas fixas (as dos temas, --danger e --warning, continuam acima) */
   --cor-sucesso: rgb(var(--rgb-verde-escuro));
@@ -114,6 +115,8 @@
   --cor-colecao-alternativa: rgb(var(--rgb-fucsia));
   --texto-sobre-primaria: rgb(var(--rgb-branco));
   --fundo-do-modal: rgb(var(--rgb-preto) / 0.75);
+  /* A falha que impede o app de abrir (F5-T08; antes fixa em `ambienteAtual.js`) */
+  --cor-falha-fatal: rgb(var(--rgb-vermelho-escuro));
 
   /* As cores das formas de pagamento (F5-T06.d; D-53): `FORMAS_V1` aponta para elas */
   --cor-forma-pix: rgb(var(--rgb-ceu-medio));

@@ -1,16 +1,16 @@
 // O layout da loja (F4-T02.d; antes a 2ª metade de `src/App.jsx`): barra, as seções e os modais globais. As seções vêm
 // dos módulos (`modulos.ui.ts`, F4-T08.b): uma seção com `Tela` ou `carregarTela` a monta, e a tela lê a sessão
-// sozinha (desde a F5-T03.b2, o PDV: as dependências pelo `ProvedorDoPdv` e o layout pelo `ProvedorDoLayout`; desde a
-// F5-T04.a, Vendas, pelo `ProvedorDoHistorico`; desde a F5-T06, Regras de Preço, pelos `ProvedoresDePrecos`); as
-// outras são telas antigas, montadas aqui com as props que esperam (`telaAntiga`), até a F5 reescrevê-las.
+// sozinha: o PDV pelo `ProvedorDoPdv` e o layout pelo `ProvedorDoLayout` (F5-T03.b2), Vendas pelo
+// `ProvedorDoHistorico` (F5-T04.a), Produtos pelos provedores do catálogo e do estoque (F5-T05) e Regras de Preço pelos
+// `ProvedoresDePrecos` (F5-T06). As telas antigas saíram na F5-T08.
 // A seção e a aba interna vêm da URL (F4-T02.a e T02.c); cada seção monta na 1ª visita e depois só se esconde
 // (`<Activity>`, F4-T02.b, M7), sem perder filtros e formulários. Desde a F4-T04, as telas das seções vêm sob demanda
-// (`telasAntigas.ts`), com o carregamento enquanto chegam.
+// (`telasDasSecoes.ts`), com o carregamento enquanto chegam.
 import { Activity, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import type { ComposicaoDaSessao, EmpresaELoja } from '../composicao';
-import { abaDaSecao, caminhoDaSecao, lerRota, SECAO_INICIAL, type Secao, secaoDaAba } from '../rotas';
+import { caminhoDaSecao, lerRota, SECAO_INICIAL, type Secao } from '../rotas';
 import { ErrorBoundary } from '../gates/ErrorBoundary';
 import { SECOES_DECLARADAS } from '../modulos.ui';
 import { Navbar } from './Navbar';
@@ -35,7 +35,7 @@ import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 
 import { dependenciasDePrecos } from './dependenciasDePrecos';
 import { ProvedoresDePrecos } from './ProvedoresDePrecos';
-import { abasDaSecao, precarregarTelas, telaDoModulo } from './telasAntigas';
+import { abasDaSecao, precarregarTelas, telaDoModulo } from './telasDasSecoes';
 import { useDependenciasDeProdutos } from './dependenciasDeProdutos';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
 import css from './AppShell.module.css';
@@ -64,10 +64,9 @@ export function AppShell({ sessao, onde, user }: Props) {
   const rota = lerRota(useLocation().pathname);
   const navegar = useNavigate();
   const secaoAtual: Secao = rota.tipo === 'loja' && rota.secao ? rota.secao : SECAO_INICIAL;
-  const activeTab = abaDaSecao(secaoAtual);
-  const [visitadas, setVisitadas] = useState<readonly string[]>(() => [activeTab]);
-  if (!visitadas.includes(activeTab)) setVisitadas([...visitadas, activeTab]);
-  const modo = (aba: string) => (aba === activeTab ? 'visible' : 'hidden');
+  const [visitadas, setVisitadas] = useState<readonly Secao[]>(() => [secaoAtual]);
+  if (!visitadas.includes(secaoAtual)) setVisitadas([...visitadas, secaoAtual]);
+  const modo = (secao: Secao) => (secao === secaoAtual ? 'visible' : 'hidden');
   // A última aba interna de cada seção, para voltar a ela ao trocar de seção (F4-T02.c).
   const [subs, setSubs] = useState<Partial<Record<Secao, string>>>({});
   const subDaUrl = rota.tipo === 'loja' ? rota.sub : null;
@@ -92,9 +91,8 @@ export function AppShell({ sessao, onde, user }: Props) {
   const celularDeitado = useCelularDeitado();
   if (isHeaderHidden && !celularDeitado) setIsHeaderHidden(false);
 
-  const handleTabChange = (tab: string) => {
-    const secao = secaoDaAba(tab);
-    if (tab !== activeTab) navegar(caminhoDaSecao(onde, secao, subs[secao]));
+  const irParaSecao = (secao: Secao) => {
+    if (secao !== secaoAtual) navegar(caminhoDaSecao(onde, secao, subs[secao]));
     setIsHeaderHidden(false);
   };
 
@@ -102,7 +100,7 @@ export function AppShell({ sessao, onde, user }: Props) {
   const layout: LayoutDoApp = {
     cabecalhoOculto: isHeaderHidden,
     definirCabecalhoOculto: setIsHeaderHidden,
-    irParaSecao: (secao) => handleTabChange(abaDaSecao(secao)),
+    irParaSecao,
   };
   const dependenciasDoPdv = useMemo<DependenciasDoPdv>(
     () => ({
@@ -150,8 +148,8 @@ export function AppShell({ sessao, onde, user }: Props) {
     <div className={css.shell}>
       {/* Topo / Navbar */}
       <Navbar
-        activeTab={activeTab}
-        setActiveTab={handleTabChange}
+        secaoAtual={secaoAtual}
+        irParaSecao={irParaSecao}
         events={events}
         currentEventId={currentEventId}
         setCurrentEventId={setCurrentEventId}
@@ -173,8 +171,8 @@ export function AppShell({ sessao, onde, user }: Props) {
                       const abas = abasDe(s.id);
                       const tela = Tela ? <Tela /> : null;
                       return (
-                        visitadas.includes(s.aba) && (
-                          <Activity key={s.id} mode={modo(s.aba)}>
+                        visitadas.includes(s.id) && (
+                          <Activity key={s.id} mode={modo(s.id)}>
                             <ErrorBoundary secao={t(s.rotulo)}>
                               <Suspense fallback={<TelaDeCarregamento />}>
                                 {abas ? <ProvedorDasAbas valor={abas}>{tela}</ProvedorDasAbas> : tela}

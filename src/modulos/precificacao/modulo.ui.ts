@@ -11,7 +11,6 @@ export const UI_DA_PRECIFICACAO: ModuloUiDef<ComponentType<{ size?: number }>> =
   secoes: [
     {
       id: 'precos',
-      aba: 'regras',
       rotulo: 'shell.aba.regras',
       ordem: 40,
       icone: Sliders,

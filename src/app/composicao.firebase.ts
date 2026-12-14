@@ -1,7 +1,7 @@
 // Adaptadores do navegador para a raiz de composição do app (F3-T09; D-72): Firestore com cache persistente,
 // relógio do aparelho, ids gerados no aparelho, `localStorage`, o Auth (F3-T05) e as participações v1 (F4-T01.a).
 // Montada na primeira vez que é pedida. Desde a F4-T06.a, o `EmpresaLojaGate` abre e descarta a sessão
-// (`entrarNaLoja`), e a fachada antiga a recebe por `sessaoAtiva.ts`.
+// (`entrarNaLoja`).
 // Desde a F4-T06.b, o Firestore pode ser descartado: quando entra uma conta diferente da última do aparelho, o cache é
 // apagado e a composição é montada de novo, com uma instância nova (`prepararConta`). O Auth e o `localStorage` são os
 // mesmos durante toda a vida da página. Desde a F4-T04, o Auth fica em `autenticacao.firebase.ts` e este arquivo

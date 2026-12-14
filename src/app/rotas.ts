@@ -29,34 +29,12 @@ export type RotaLida =
 
 const ehSecao = (texto: string): boolean => SECOES.includes(texto);
 
-/**
- * As abas internas que viram sub-rotas (F4-T02.c): o trecho da URL e o valor que a tela antiga usa. A 1ª é a padrão.
- * Desde a F5-T05.a, as abas declaradas pelos módulos (`ABAS_DECLARADAS`) também, com o valor igual ao trecho.
- */
-const SUBSECOES: Readonly<Partial<Record<Secao, Readonly<Record<string, string>>>>> = Object.fromEntries(
-  SECOES_DECLARADAS.flatMap((s) => {
-    const abas = Object.fromEntries((ABAS_DECLARADAS.get(s.id) ?? []).map((a) => [a.sub, a.sub]));
-    const todas = { ...s.subsecoes, ...abas };
-    return Object.keys(todas).length > 0 ? [[s.id, todas]] : [];
-  }),
-);
-
-const ehSub = (secao: Secao, sub: string): boolean => Object.hasOwn(SUBSECOES[secao] ?? {}, sub);
+/** As sub-rotas de cada seção (F4-T02.c): desde a F5-T05.a, as abas declaradas pelos módulos (`ABAS_DECLARADAS`). */
+const ehSub = (secao: Secao, sub: string): boolean => (ABAS_DECLARADAS.get(secao) ?? []).some((a) => a.sub === sub);
 
 export const caminhoDaSecao = (onde: EmpresaELoja, secao: Secao, sub?: string): string =>
   `/e/${encodeURIComponent(onde.empresaId)}/l/${encodeURIComponent(onde.lojaId)}/${secao}` +
   (sub !== undefined && ehSub(secao, sub) ? `/${sub}` : '');
-
-/** O valor da aba interna da tela antiga para a sub-rota (sem sub-rota válida: a 1ª aba da seção). */
-export const abaInternaDaSub = (secao: Secao, sub: string | null | undefined): string | undefined => {
-  const subs = SUBSECOES[secao];
-  if (!subs) return undefined;
-  return sub && ehSub(secao, sub) ? subs[sub] : Object.values(subs)[0];
-};
-
-/** A sub-rota da aba interna da tela antiga. */
-export const subDaAbaInterna = (secao: Secao, aba: string): string | undefined =>
-  Object.entries(SUBSECOES[secao] ?? {}).find(([, valor]) => valor === aba)?.[0];
 
 /** Lê o caminho; numa loja, uma seção desconhecida (ou nenhuma) vem como `null`. */
 export function lerRota(caminho: string): RotaLida {
@@ -81,13 +59,6 @@ export function lerRota(caminho: string): RotaLida {
   }
   return { tipo: 'outra' };
 }
-
-/** As abas das telas antigas e as seções da URL (a aba `regras` é a seção `precos`). */
-const ABA_DA_SECAO: ReadonlyMap<Secao, string> = new Map(SECOES_DECLARADAS.map((s) => [s.id, s.aba]));
-
-export const abaDaSecao = (secao: Secao): string => ABA_DA_SECAO.get(secao) ?? secao;
-
-export const secaoDaAba = (aba: string): Secao => SECOES.find((s) => ABA_DA_SECAO.get(s) === aba) ?? SECAO_INICIAL;
 
 /**
  * Para onde ir a partir da rota atual: `null` = fica. Sem conta, só o login; com a sessão aberta, a seção pedida na

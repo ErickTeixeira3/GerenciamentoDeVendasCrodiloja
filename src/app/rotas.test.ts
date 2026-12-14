@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  abaDaSecao,
-  abaInternaDaSub,
-  caminhoDaSecao,
-  destinoDaRota,
-  lerRota,
-  secaoDaAba,
-  subDaAbaInterna,
-} from './rotas';
+import { caminhoDaSecao, destinoDaRota, lerRota } from './rotas';
 
 const LOJA = { empresaId: 'crodiloja', lojaId: 'principal' };
 
@@ -31,13 +23,6 @@ describe('rotas (F4-T02)', () => {
     expect(lerRota('/')).toEqual({ tipo: 'outra' });
     expect(lerRota('/e/crodiloja')).toEqual({ tipo: 'outra' });
     expect(lerRota('/e/%E0/l/x/pdv')).toEqual({ tipo: 'outra' });
-  });
-
-  it('as abas antigas e as seções: regras é precos', () => {
-    expect(abaDaSecao('precos')).toBe('regras');
-    expect(secaoDaAba('regras')).toBe('precos');
-    expect(secaoDaAba('vendas')).toBe('vendas');
-    expect(secaoDaAba('desconhecida')).toBe('pdv');
   });
 
   it('sem conta, tudo leva ao login; com a sessão, ao PDV da loja da sessão quando a rota não serve', () => {
@@ -65,13 +50,6 @@ describe('rotas (F4-T02)', () => {
     expect(lerRota('/e/crodiloja/l/principal/precos/estoque')).toMatchObject({ secao: 'precos', sub: null });
     expect(lerRota('/e/crodiloja/l/principal/x/estoque')).toMatchObject({ secao: null, sub: null });
     expect(lerRota('/e/crodiloja/l/principal/produtos/toString')).toMatchObject({ sub: null });
-    expect(abaInternaDaSub('produtos', 'lista')).toBe('lista');
-    expect(abaInternaDaSub('produtos', null)).toBe('lista');
-    expect(abaInternaDaSub('precos', 'nada')).toBe('origens');
-    expect(abaInternaDaSub('vendas', 'lista')).toBeUndefined();
-    expect(subDaAbaInterna('produtos', 'lista')).toBe('lista');
-    expect(subDaAbaInterna('precos', 'pagamentos')).toBe('pagamentos');
-    expect(subDaAbaInterna('vendas', 'x')).toBeUndefined();
     expect(destinoDaRota(lerRota('/e/crodiloja/l/principal/produtos/estoque'), true, LOJA)).toBeNull();
   });
 });

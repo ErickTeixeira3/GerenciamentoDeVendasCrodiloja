@@ -11,7 +11,6 @@ export const UI_DE_VENDAS: ModuloUiDef<ComponentType<{ size?: number }>> = {
   secoes: [
     {
       id: 'pdv',
-      aba: 'pdv',
       rotulo: 'shell.aba.pdv',
       ordem: 10,
       icone: ShoppingCart,
@@ -19,7 +18,6 @@ export const UI_DE_VENDAS: ModuloUiDef<ComponentType<{ size?: number }>> = {
     },
     {
       id: 'vendas',
-      aba: 'vendas',
       rotulo: 'shell.aba.vendas',
       ordem: 20,
       icone: Receipt,
