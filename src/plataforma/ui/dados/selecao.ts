@@ -2,7 +2,9 @@
 // atual, o depósito da tela de estoque…), guardado no aparelho na chave da sessão (conta, empresa e loja) e conferido
 // contra a lista a cada mudança dela, mas só depois que ela carregou: enquanto carrega, vale o que estava guardado.
 // Se o id não estiver mais na lista (excluído ou de outra loja), a seleção cai no substituto e o guarda, para uma
-// mudança posterior na lista (renomear, criar outro item) não trocar a escolha (A5).
+// mudança posterior na lista (renomear, criar outro item) não trocar a escolha (A5). Com a lista vazia, nada fica em
+// uso, mas o aparelho guarda a escolha, que volta quando a lista chega com itens: na 1ª abertura sem rede, o cache vazio
+// chega como lista carregada e vazia, e a escolha se perderia (conferência da R4, R-0117).
 import type { ArmazenamentoDaSessao } from '../../aplicacao/armazenamentoLocal';
 import { criarStoreDeColecao, type EstadoDaColecao, type ListaDeTelaV1, type StoreDeColecao } from './storeDeColecao';
 
@@ -42,15 +44,23 @@ export function criarSelecaoValidada(
   definicao: DefinicaoDaSelecao,
 ): StoreDeSelecao {
   const store = criarStoreDeColecao<string>('');
-  store.receber(armazenamento.lerJson(definicao.area, definicao.nome, ehTexto) ?? definicao.inicial ?? '');
+  const guardado = () => armazenamento.lerJson(definicao.area, definicao.nome, ehTexto) ?? '';
+  store.receber(guardado() || (definicao.inicial ?? ''));
   const escolher = (id: string) => {
     store.receber(id);
     if (id) armazenamento.gravarJson(definicao.area, definicao.nome, id);
     else armazenamento.remover(definicao.area, definicao.nome);
   };
   const conferir = (estado: EstadoDaColecao<ListaDeTelaV1>) => {
-    const novo = selecaoConferida(store.getState().valor, estado, definicao);
-    if (novo !== null) escolher(novo);
+    const emUso = store.getState().valor;
+    const vazia = estado.carregada && estado.valor.length === 0;
+    // Depois de uma lista vazia, a escolha guardada volta a valer quando a lista chega com itens.
+    const atual = emUso || (estado.valor.length > 0 ? guardado() : '');
+    const novo = selecaoConferida(atual, estado, definicao);
+    if (vazia) {
+      if (novo !== null) store.receber(novo); // só em uso: o aparelho mantém a escolha
+    } else if (novo !== null) escolher(novo);
+    else if (atual !== emUso) store.receber(atual);
   };
   lista.subscribe(conferir);
   conferir(lista.getState());

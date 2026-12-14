@@ -20,15 +20,17 @@ export function AbaDeFormas() {
   const { formas, salvar } = useDependenciasDePagamentos();
   const stores = useMemo(() => ({ formas }), [formas]);
   const { formas: gravada } = useValores(stores, SEM_DADOS);
-  const { config, mudar } = useConfigDasFormas(gravada);
+  const { config, mudar, voltarAoServidor } = useConfigDasFormas(gravada);
   const [salvando, setSalvando] = useState(false);
 
   const gravar = async () => {
     setSalvando(true);
     const r = await salvar(config);
     setSalvando(false);
-    if (r.ok) toast.success(t('pagamentos.salvos'));
-    else toast.error(t('pagamentos.erro', { mensagem: mensagemDoErro(r.erro) }));
+    if (r.ok) {
+      voltarAoServidor();
+      toast.success(t('pagamentos.salvos'));
+    } else toast.error(t('pagamentos.erro', { mensagem: mensagemDoErro(r.erro) }));
   };
 
   return (

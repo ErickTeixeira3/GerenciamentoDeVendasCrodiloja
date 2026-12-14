@@ -710,7 +710,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **PDVVEN-27** Sucesso:
   - Modal "Venda Registrada!" com a forma de pagamento, "(N itens)", o total e o botão "Nova Venda (Próximo Cliente)".
   - Toast de sucesso, `clearCart` e o bottom sheet fecha.
-- [ ] **PDVVEN-28** Erro: toast "Houve um erro ao registrar a venda: {msg}". O carrinho é mantido.
+- [ ] **PDVVEN-28** Erro: toast "Houve um erro ao registrar a venda: {msg}". O carrinho é mantido. **Mudou no R-0065 (A6; texto acrescentado no R-0117):** sem rede, a venda é aceita na hora no aparelho e sobe quando a rede volta; o toast de erro aparece quando a gravação no aparelho falha. A recusa do servidor só vai para o console.
 - [ ] **PDVVEN-29** Não são resetados após a venda: forma de pagamento, busca, filtros e expansão dos chips.
 
 **Responsivo**
@@ -729,7 +729,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
 **Filtros**
 - [ ] **VENHIS-01** Origem: select com "Todas as Origens" (`ALL`) e as origens em A-Z. O valor inicial vem de `currentEventId`. A venda casa se `origemId` ou `eventoId` for igual ao selecionado.
-- [ ] **VENHIS-02** Período: padrão dos últimos 90 dias até hoje.
+- [ ] **VENHIS-02** Período: padrão dos últimos 90 dias até hoje. **Mudou no R-0117 (F5-T09):** com a seção mantida montada (M7), o padrão acompanha o dia (ao voltar à seção, ao voltar para o app e a cada minuto) enquanto as datas não forem mudadas na tela; uma data escolhida fica.
   - O início vale a partir de 00:00 e o fim até 23:59:59.999, no horário local.
   - Data vazia desativa aquele limite.
   - Venda sem data sempre passa. Início maior que fim não é validado.

@@ -1,9 +1,9 @@
 // O estado e as contas do histórico de vendas (F5-T04.a; antes `VendasList.jsx` 19-232; VENHIS-*): os filtros (origem,
 // período dos últimos 90 dias, categorias e coleções), as vendas filtradas pelo domínio (M11, como hoje) e os
 // indicadores. As contas são as de hoje, em reais (D-18, D-81); os indicadores pelo que foi gravado são da F7-T06.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import { periodoAteHoje } from '@plataforma/dominio/datas';
+import { dataIsoLocal, periodoAteHoje } from '@plataforma/dominio/datas';
 import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { SEM_CATEGORIA, SEM_COLECAO } from '@modulos/catalogo/publico/dominio';
 import {
@@ -23,6 +23,29 @@ const itensDe = (venda: ObjetoDeTelaV1): readonly Readonly<Record<string, unknow
   Array.isArray(venda['itens']) ? (venda['itens'] as Readonly<Record<string, unknown>>[]) : [];
 const numero = (v: unknown) => Number(v) || 0;
 
+const DIAS_DO_PERIODO = 90;
+const UM_MINUTO = 60_000;
+
+/**
+ * O dia de hoje (`AAAA-MM-DD` local), conferido ao voltar à seção (o `<Activity>` refaz os efeitos), ao voltar para o
+ * app e a cada minuto. Antes do `<Activity>` (M7), a tela era montada de novo a cada troca de aba e recalculava o
+ * período; mantida montada, o período ficava preso no dia em que abriu (conferência da R4, R-0117).
+ */
+function useDiaDeHoje(): string {
+  const [dia, setDia] = useState(() => dataIsoLocal(new Date()));
+  useEffect(() => {
+    const conferir = () => setDia(dataIsoLocal(new Date()));
+    conferir();
+    const relogio = setInterval(conferir, UM_MINUTO);
+    document.addEventListener('visibilitychange', conferir);
+    return () => {
+      clearInterval(relogio);
+      document.removeEventListener('visibilitychange', conferir);
+    };
+  }, []);
+  return dia;
+}
+
 interface Entrada {
   readonly vendas: ListaDeTelaV1;
   readonly origens: ListaDeTelaV1;
@@ -36,9 +59,14 @@ interface Entrada {
 
 export function useHistorico({ vendas, origens, produtos, categorias, colecoes, regras, origemInicial }: Entrada) {
   const [origemId, setOrigemId] = useState(() => origemInicial || TODAS);
-  const [periodo] = useState(() => periodoAteHoje(new Date(), 90));
-  const [inicio, setInicio] = useState(periodo.inicio);
-  const [fim, setFim] = useState(periodo.fim);
+  // VENHIS-02: os últimos 90 dias até hoje, acompanhando o dia enquanto as datas não forem mudadas na tela.
+  const hoje = useDiaDeHoje();
+  const padrao = useMemo(() => periodoAteHoje(new Date(`${hoje}T12:00:00`), DIAS_DO_PERIODO), [hoje]);
+  const [escolhido, setEscolhido] = useState<{ readonly inicio: string; readonly fim: string } | null>(null);
+  const inicio = escolhido?.inicio ?? padrao.inicio;
+  const fim = escolhido?.fim ?? padrao.fim;
+  const setInicio = (valor: string) => setEscolhido({ inicio: valor, fim });
+  const setFim = (valor: string) => setEscolhido({ inicio, fim: valor });
   const [categoriasEscolhidas, setCategorias] = useState<readonly string[]>([]);
   const [colecoesEscolhidas, setColecoes] = useState<readonly string[]>([]);
 

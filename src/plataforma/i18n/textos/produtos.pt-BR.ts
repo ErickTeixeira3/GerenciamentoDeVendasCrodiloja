@@ -153,7 +153,7 @@ export const TEXTOS_DE_PRODUTOS: Readonly<Record<string, string>> = {
   'estoque.linha.menos': 'Diminuir 1 unidade',
   'estoque.linha.mais': 'Aumentar 1 unidade',
   'estoque.linha.definirTitulo': 'Definir quantidade exata (X)',
-  'estoque.linha.definir': 'X',
+  'estoque.linha.definir': 'Definir X',
   'estoque.ajuste.invalido': 'Informe um número inteiro válido para o estoque.',
   'estoque.ajuste.feito': 'Estoque atualizado com sucesso!',
   'estoque.ajuste.erro': 'Erro ao atualizar estoque: {mensagem}',

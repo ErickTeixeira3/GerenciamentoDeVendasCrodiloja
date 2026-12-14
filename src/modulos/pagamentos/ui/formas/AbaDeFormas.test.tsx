@@ -69,6 +69,14 @@ describe('AbaDeFormas', () => {
     expect(avisos).toEqual(['Taxas e descontos salvos com sucesso!']);
   });
 
+  it('depois de salvar, volta a acompanhar o servidor: a mudança de outro aparelho chega (R-0117)', async () => {
+    const formas = montar({ debito: { taxa: { ativo: true, tipo: 'pct', valor: 2 } } });
+    fireEvent.change(campo('TAXA (CUSTO) – Cartão de Débito'), { target: { value: '3.5' } });
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Salvar Configurações/ })));
+    act(() => formas.receber({ debito: { taxa: { ativo: true, tipo: 'pct', valor: 4 } } }));
+    expect(campo('TAXA (CUSTO) – Cartão de Débito').value).toBe('4');
+  });
+
   it('antes da 1ª edição, acompanha o que chega do servidor', () => {
     const formas = montar({});
     act(() => formas.receber({ dinheiro: { desconto: { ativo: true, tipo: 'val', valor: 2 } } }));

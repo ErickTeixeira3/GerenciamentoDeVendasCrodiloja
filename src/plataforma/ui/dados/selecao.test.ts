@@ -50,13 +50,23 @@ describe('seleção validada (M15, A5)', () => {
     expect(selecao.getState().valor).toBe('b');
   });
 
-  it('um id guardado que não existe mais cai na 1ª (M15); sem nenhuma, apaga', () => {
+  it('um id guardado que não existe mais cai na 1ª (M15); sem nenhuma, nada fica em uso e o aparelho guarda (R-0117)', () => {
     const { base, lista, selecao } = montar('excluida');
     lista.receber([{ id: 'a' }]);
     expect(selecao.getState().valor).toBe('a');
     lista.receber([]);
     expect(selecao.getState().valor).toBe('');
-    expect(base.ler(CHAVE)).toBeNull();
+    expect(base.ler(CHAVE)).not.toBeNull();
+    lista.receber([{ id: 'b' }, { id: 'a' }]);
+    expect(selecao.getState().valor).toBe('a');
+  });
+
+  it('1ª abertura sem rede: a lista vazia do cache não apaga a escolha guardada (R-0117)', () => {
+    const { lista, selecao } = montar('b');
+    lista.receber([]);
+    expect(selecao.getState().valor).toBe('');
+    lista.receber([{ id: 'a' }, { id: 'b' }]);
+    expect(selecao.getState().valor).toBe('b');
   });
 
   it('escolher guarda no aparelho; a lista já carregada é conferida na criação', () => {

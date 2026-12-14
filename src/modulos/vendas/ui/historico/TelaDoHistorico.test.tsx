@@ -148,6 +148,27 @@ describe('TelaDoHistorico', () => {
     expect(screen.getByText('Nenhuma venda encontrada com os filtros selecionados')).toBeTruthy();
   });
 
+  it('o período padrão acompanha o dia com a tela aberta; uma data escolhida fica (VENHIS-02, R-0117)', () => {
+    const amanha: ListaDeTelaV1 = [
+      ...VENDAS,
+      { ...VENDAS[1]!, id: 'v3', origemNome: 'Bazar', criadoEm: instante(new Date(2026, 11, 12, 10, 0)) },
+    ];
+    abrir(amanha);
+    expect(screen.queryByText('• Bazar')).toBeNull();
+    expect((screen.getByLabelText('Fim do período') as HTMLInputElement).value).toBe('2026-12-11');
+    vi.setSystemTime(new Date(2026, 11, 12, 11, 0));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect((screen.getByLabelText('Fim do período') as HTMLInputElement).value).toBe('2026-12-12');
+    expect((screen.getByLabelText('Início do período') as HTMLInputElement).value).toBe('2026-09-13');
+    expect(screen.getByText('• Bazar')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Fim do período'), { target: { value: '2026-12-11' } });
+    vi.setSystemTime(new Date(2026, 11, 13, 9, 0));
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect((screen.getByLabelText('Fim do período') as HTMLInputElement).value).toBe('2026-12-11');
+    expect((screen.getByLabelText('Início do período') as HTMLInputElement).value).toBe('2026-09-13');
+    expect(screen.queryByText('• Bazar')).toBeNull();
+  });
+
   it('[M1] cancelar pede confirmação e trava o botão da venda até o fim', async () => {
     let concluir: (r: Result<void>) => void = () => undefined;
     cancelar.mockImplementation(() => new Promise((resolver) => (concluir = resolver)));

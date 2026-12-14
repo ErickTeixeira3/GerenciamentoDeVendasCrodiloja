@@ -72,6 +72,11 @@ describe('consulta de estoque v1 (A2)', () => {
       { ativo: false, precoCentavos: centavos(9999), estoque: semEntradas },
     ];
     expect(valorEmEstoqueV1(produtos, 'loja', 'loja')).toBe(7000);
+    // Estoque fracionado do app antigo: arredondado ao centavo, sem lançar erro (R-0117).
+    const fracionado = estoqueDoProdutoDeLegado({ estoque: 2.5 });
+    expect(valorEmEstoqueV1([{ ativo: true, precoCentavos: centavos(333), estoque: fracionado }], null, null)).toBe(
+      833,
+    );
     expect(resumoDoDepositoV1([comFeira, negativo, semEntradas], 'loja', 'loja')).toEqual({
       produtosComEstoque: 2,
       unidades: 14,

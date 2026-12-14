@@ -1,6 +1,7 @@
 // A configuração das formas de pagamento em edição (F5-T06.d; M12): segue o que chega do servidor até a 1ª mudança na
 // tela; dali em diante, fica com o que foi digitado (antes, cada snapshot novo apagava a edição). Os valores ficam no
-// formato de hoje (D-82): `{ taxa, desconto }` por forma, com `{ ativo, tipo, valor }`.
+// formato de hoje (D-82): `{ taxa, desconto }` por forma, com `{ ativo, tipo, valor }`. Depois de salvar, volta a seguir
+// o servidor, para a mudança de outro aparelho chegar à tela (conferência da R4, R-0117).
 import { useMemo, useState } from 'react';
 
 import { normalizarFormasV1, type AjusteV1, type ConfigDaFormaV1 } from '../../dominio/configuracao';
@@ -23,5 +24,8 @@ export function useConfigDasFormas(gravada: ConfigDeTelaV1) {
     setEditada({ ...config, [id]: { ...forma, [qual]: { ...forma[qual], ...mudanca } } });
   };
 
-  return { config, mudar };
+  /** Depois de salvar: volta a mostrar o que chega do servidor. */
+  const voltarAoServidor = () => setEditada(null);
+
+  return { config, mudar, voltarAoServidor };
 }

@@ -19,6 +19,10 @@
 
 .inativo {
   border: 1px dashed var(--border-strong);
+}
+
+/* PROD-11: inativo fica com opacidade 0,8 mesmo com a borda vermelha do estoque negativo, como no app antigo (R-0117). */
+.apagado {
   opacity: 0.8;
 }
 

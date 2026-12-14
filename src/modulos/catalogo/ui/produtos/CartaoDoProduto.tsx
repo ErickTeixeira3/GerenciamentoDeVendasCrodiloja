@@ -35,7 +35,9 @@ export function CartaoDoProduto({
   const lucro = lucroDe(p);
   const classeDoEstoque = negativo ? css.estoqueNegativo : p.estoque === 0 ? css.estoqueZerado : '';
   return (
-    <div className={`${css.cartao} ${negativo ? css.negativo : inativo ? css.inativo : ''}`}>
+    <div
+      className={`${css.cartao} ${negativo ? css.negativo : inativo ? css.inativo : ''} ${inativo ? css.apagado : ''}`}
+    >
       <div>
         <div className={css.topo}>
           <div className={css.etiquetas}>

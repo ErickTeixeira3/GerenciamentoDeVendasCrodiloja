@@ -4,7 +4,7 @@
 // O depósito padrão sem entrada própria mostra o legado menos os outros depósitos ("estoque implícito"); mas a soma
 // de "todos os depósitos" ignora esse implícito quando já existe alguma entrada (A2).
 import { compararTexto } from '@plataforma/dominio/ordenacao';
-import { multiplicar, somar, type Centavos } from '@plataforma/dominio/dinheiro';
+import { arredondarMeioParaCima, centavos, somar, type Centavos } from '@plataforma/dominio/dinheiro';
 
 export interface EstoqueDoProdutoV1 {
   /** Total legado (`estoque`). */
@@ -75,7 +75,10 @@ export interface ProdutoComEstoqueV1 {
   readonly estoque: EstoqueDoProdutoV1;
 }
 
-/** Valor em estoque da aba Produtos (EST-03): produtos ativos, só o estoque positivo, a preço de venda. */
+/**
+ * Valor em estoque da aba Produtos (EST-03): produtos ativos, só o estoque positivo, a preço de venda. Um estoque
+ * fracionado (gravado pelo app antigo) entra arredondado ao centavo, sem derrubar a aba (conferência da R4, R-0117).
+ */
 export function valorEmEstoqueV1(
   produtos: readonly ProdutoComEstoqueV1[],
   depositoId: string | null,
@@ -86,7 +89,7 @@ export function valorEmEstoqueV1(
       .filter((p) => p.ativo)
       .map((p) => {
         const qtd = consultarEstoqueV1(p.estoque, depositoId, padraoId);
-        return multiplicar(p.precoCentavos, qtd > 0 ? qtd : 0);
+        return centavos(arredondarMeioParaCima(p.precoCentavos * (qtd > 0 ? qtd : 0)));
       }),
   );
 }
