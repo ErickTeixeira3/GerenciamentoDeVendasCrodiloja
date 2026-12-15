@@ -29,9 +29,9 @@ import {
 import { LIMITE_DO_LOTE } from './lib/escrita.mjs';
 import { PROJETO_PRODUCAO } from './lib/leitura.mjs';
 import { RAIZ_DO_REPOSITORIO } from './lib/pastas.mjs';
+import { conferirBackupAntes } from './lib/travaDaProducao.mjs';
 import { codigoDeConfirmacao, emLotes, escritasDoPlano, planejar, resumirPorColecao } from './lib/restauracao.mjs';
 
-const VALIDADE_DO_BACKUP_ANTES_MIN = 60;
 const ERROS_DE_PRE_CONDICAO = new Set(['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'NOT_FOUND']);
 
 class Recusa extends Error {}
@@ -99,18 +99,7 @@ async function principal() {
   if (op.destino === 'producao') {
     if (origem.resumo.projeto !== PROJETO_PRODUCAO)
       recusar(`O backup de origem é do projeto ${origem.resumo.projeto}, não da produção.`);
-    if (!op['backup-antes'])
-      recusar('Na produção, informe --backup-antes <pasta>, com um backup completo feito agora (npm run backup:prod).');
-    const antes = abrirBackup(op['backup-antes']);
-    if (antes.resumo.projeto !== PROJETO_PRODUCAO || antes.resumo.falhas?.length)
-      recusar('O --backup-antes precisa ser um backup completo da produção, sem falhas.');
-    const idade = (Date.now() - Date.parse(antes.resumo.fim)) / 60000;
-    if (!(idade >= 0 && idade <= VALIDADE_DO_BACKUP_ANTES_MIN)) {
-      recusar(
-        `O --backup-antes tem ${Math.round(idade)} minutos. Faça outro: o limite é ${VALIDADE_DO_BACKUP_ANTES_MIN}.`,
-      );
-    }
-    backupAntes = `${antes.pasta} (manifesto ${antes.sha256.slice(0, 12)})`;
+    backupAntes = conferirBackupAntes(op['backup-antes'], recusar);
   }
 
   // 2. Documentos escolhidos do backup.

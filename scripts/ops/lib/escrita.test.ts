@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   abrirSessaoDeEscrita,
   exigirEscritaDeRestauracao,
+  exigirEscritaDoDesfazer,
   LIMITE_DO_LOTE,
   PROJETOS_COM_ESCRITA,
   raizDaApi,
@@ -106,6 +107,44 @@ describe('exigirEscritaDeRestauracao', () => {
     ],
   ])('recusa %s', (_, writes, motivo) => {
     exigirRecusa(() => exigirEscritaDeRestauracao(chamada(writes)), motivo);
+  });
+});
+
+describe('exigirEscritaDoDesfazer (F6-T04)', () => {
+  const apagar = { delete: nome('Produtos/a'), currentDocument: { updateTime: '2026-12-14T00:00:00Z' } };
+
+  it('aceita apagar e restaurar documentos do plano, com pré-condição', () => {
+    expect(() => exigirEscritaDoDesfazer(chamada([apagar, sobrescrever]))).not.toThrow();
+    expect(() => exigirEscritaDoDesfazer(chamada(Array(LIMITE_DO_LOTE).fill(apagar)))).not.toThrow();
+  });
+
+  it.each([
+    ['apagar sem pré-condição', [{ delete: nome('Produtos/a') }], 'cada exclusão precisa ser só "delete"'],
+    [
+      'apagar com exists: false',
+      [{ ...apagar, currentDocument: { exists: false } }],
+      'a pré-condição de uma exclusão precisa ser um "updateTime"',
+    ],
+    ['apagar fora do plano', [{ ...apagar, delete: nome('Produtos/z') }], 'documento fora do plano simulado'],
+    [
+      'apagar em outro projeto',
+      [{ ...apagar, delete: 'projects/x/databases/(default)/documents/A/a' }],
+      'fora do projeto',
+    ],
+    ['apagar e transformar', [{ ...apagar, transform: {} }], 'cada exclusão precisa ser só "delete"'],
+    ['uma restauração sem pré-condição', [apagar, { update: criar.update }], 'cada escrita precisa ser só "update"'],
+    ['lote vazio', [], `o lote precisa ter de 1 a ${LIMITE_DO_LOTE} escritas`],
+    ['lote grande', Array(LIMITE_DO_LOTE + 1).fill(apagar), `o lote precisa ter de 1 a ${LIMITE_DO_LOTE} escritas`],
+  ])('recusa %s', (_, writes, motivo) => {
+    exigirRecusa(() => exigirEscritaDoDesfazer(chamada(writes)), motivo);
+  });
+
+  it('recusa outro endpoint e outro corpo', () => {
+    exigirRecusa(() => exigirEscritaDoDesfazer({ ...chamada([apagar]), metodo: 'DELETE' }), 'não é o commit');
+    exigirRecusa(
+      () => exigirEscritaDoDesfazer({ ...chamada([apagar]), corpo: { writes: [apagar], transaction: 'x' } }),
+      'o corpo só pode ter "writes"',
+    );
   });
 });
 

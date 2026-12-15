@@ -55,22 +55,5 @@ export function conferirContratoDoEsquema(
   }
 }
 
-const bytes = (texto: string) => new TextEncoder().encode(texto).length;
-
-/**
- * Tamanho de um documento no Firestore, pelas regras de armazenamento: texto = bytes UTF-8 + 1; número e instante = 8;
- * booleano e nulo = 1; mapa = soma de (nome + 1 + valor); lista = soma dos valores; documento = nome + campos + 32.
- * Base da invariante 10 (nenhum documento passa de 900 KB; o limite é 1 MiB).
- */
-export function tamanhoNoFirestore(caminho: string, documento: Documento): number {
-  const valor = (v: unknown): number => {
-    if (v === null || typeof v === 'boolean') return 1;
-    if (typeof v === 'number') return 8;
-    if (typeof v === 'string') return bytes(v) + 1;
-    if (Array.isArray(v)) return v.reduce<number>((t, x) => t + valor(x), 0);
-    if (typeof v === 'object' && 'seconds' in v && 'nanoseconds' in v) return 8;
-    return Object.entries(v as Documento).reduce((t, [k, x]) => t + bytes(k) + 1 + valor(x), 0);
-  };
-  const nome = caminho.split('/').reduce((t, parte) => t + bytes(parte) + 1, 16);
-  return nome + valor(documento) + 32;
-}
+/** A conta do tamanho (invariante 10) mora em `scripts/audit/lib/tamanho.ts` (F6-T04), com o `audit:invariantes`. */
+export { tamanhoNoFirestore } from '../../scripts/audit/lib/tamanho';

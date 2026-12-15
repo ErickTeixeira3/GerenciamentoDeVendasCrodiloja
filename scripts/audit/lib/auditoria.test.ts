@@ -1,0 +1,138 @@
+// audit:schema, audit:invariantes e recálculo (F6-T04; plano §5.3) sobre o resultado das migrações na raiz sintética,
+// com defeitos introduzidos de propósito: cada um tem de aparecer. Sem rede e sem dado real.
+import { describe, expect, it } from 'vitest';
+import { raizSintetica } from '../../../tests/suporte/raizSintetica';
+import { criarContexto } from '../../migrations/lib/contexto';
+import { configDaEmpresa } from '../../migrations/lib/empresas';
+import { juntarGerados } from '../../migrations/lib/plano';
+import type { Documento } from '../../migrations/lib/valores';
+import { MIGRACOES } from '../../migrations/migracoes/index';
+import { auditarEsquemas } from './esquemas';
+import { auditarInvariantes } from './invariantes';
+import { aplicarRecalculo, diferencasDoRecalculo } from './recalculo';
+import { LIMITE_DO_DOCUMENTO, tamanhoNoFirestore } from './tamanho';
+
+const E = 'Empresas/crodiloja';
+const L = `${E}/Lojas/principal`;
+
+function migrado(): Map<string, Documento> {
+  const ctx = criarContexto(raizSintetica(), configDaEmpresa('crodiloja'));
+  const gerados = juntarGerados(MIGRACOES.map((m) => ({ id: m.id, resultado: m.gerar(ctx) })));
+  // Cópia rasa: os defeitos trocam campos inteiros, e os `Instante` continuam instâncias.
+  return new Map([...gerados].map(([c, g]) => [c, { ...g.dados }]));
+}
+const mudar = (estado: Map<string, Documento>, caminho: string, campos: Documento) =>
+  estado.set(caminho, { ...estado.get(caminho)!, ...campos });
+
+describe('audit:schema', () => {
+  it('aceita o resultado das migrações e conta a raiz v1 à parte', () => {
+    const estado = migrado();
+    estado.set('Produtos/p1', { nome: 'v1' });
+    const r = auditarEsquemas(estado, 'crodiloja');
+    expect(r.erros).toEqual([]);
+    expect(r.conferidos).toBeGreaterThan(50);
+    expect(r.foraDoModelo.get('Produtos')).toBe(1);
+  });
+
+  it('recusa campo a mais e tipo errado', () => {
+    const estado = migrado();
+    mudar(estado, `${E}/Produtos/p1`, { precoCentavos: 1.5 });
+    mudar(estado, `${E}/Categorias/cat1`, { extra: true });
+    const r = auditarEsquemas(estado, 'crodiloja');
+    expect(r.erros.map((e) => e.split(':')[0])).toEqual([`${E}/Categorias/cat1`, `${E}/Produtos/p1`]);
+  });
+});
+
+describe('audit:invariantes', () => {
+  it('aponta cada defeito', () => {
+    const estado = migrado();
+    mudar(estado, `${L}/Vendas/v1`, { totalCentavos: 4999 });
+    mudar(estado, `${E}/Estoques/dep1`, { porVariante: { p1: 1 } });
+    mudar(estado, `${E}/Depositos/dep2`, { lojaIds: ['principal', 'outra'] });
+    mudar(estado, `${L}/Configuracoes/estoque`, { depositoPadraoId: 'dep3' });
+    mudar(estado, `${E}/Uso/atual`, { produtos: 99 });
+    mudar(estado, E, { situacaoLojas: {} });
+    estado.delete(`${E}/Produtos/p1/Versoes/1`);
+    estado.delete(`Usuarios/${configDaEmpresa('crodiloja').gerentesUids[0]}`);
+    mudar(estado, `${L}/Vendas/v2`, { origemId: 'sumiu' });
+    const r = auditarInvariantes(estado, 'crodiloja');
+    const texto = r.erros.join('\n');
+    for (const trecho of [
+      'v1: total 4999',
+      'Σ pagamentos',
+      'Estoques/dep1: porVariante',
+      'Estoques/dep2: lojaIds',
+      'cita loja(s) fora da empresa: outra',
+      'depositoPadraoId',
+      'Uso/atual',
+      'situacaoLojas',
+      'falta Versoes/1',
+      'não tem conta',
+    ])
+      expect(texto).toContain(trecho);
+    expect(r.avisos.join('\n')).toContain('origem sumiu órfã');
+  });
+
+  it('origem de outra loja é erro de isolamento', () => {
+    const estado = migrado();
+    const loja2 = `${E}/Lojas/segunda`;
+    estado.set(loja2, { ...estado.get(`${E}/Lojas/principal`)! });
+    estado.set(`${loja2}/Origens/evX`, { ...estado.get(`${L}/Origens/ev1`)! });
+    mudar(estado, E, { situacaoLojas: { principal: 'ativa', segunda: 'ativa' } });
+    mudar(estado, `${L}/Vendas/v1`, { origemId: 'evX' });
+    expect(auditarInvariantes(estado, 'crodiloja').erros.join('\n')).toContain('é da loja segunda');
+  });
+
+  it('empresa ausente', () => {
+    expect(auditarInvariantes(new Map(), 'crodiloja').erros).toEqual([`${E}: a empresa não existe.`]);
+  });
+});
+
+describe('resumo gravado pelo contribuidor do lote (F6-T10.b)', () => {
+  it('mapa ausente vale vazio e fatia zerada vale ausente; uma diferença de verdade continua erro', () => {
+    const estado = migrado();
+    const caminho = `${L}/Resumos/2026-11-05`;
+    const { porEdicao: _e, porColecao: _c, ...semMapas } = estado.get(caminho)!;
+    const porOrigem = {
+      ...(semMapas['porOrigem'] as Documento),
+      velha: { vendas: 0, itensQtd: 0, totalCentavos: 0, subtotalTabelaCentavos: 0 },
+    };
+    estado.set(caminho, { ...semMapas, porOrigem });
+    expect(auditarInvariantes(estado, 'crodiloja').erros).toEqual([]);
+    expect(diferencasDoRecalculo(estado, 'crodiloja').map((d) => d.caminho)).toEqual([]);
+    mudar(estado, caminho, {
+      porOrigem: { ...porOrigem, velha: { vendas: 1, itensQtd: 0, totalCentavos: 0, subtotalTabelaCentavos: 0 } },
+    });
+    expect(auditarInvariantes(estado, 'crodiloja').erros).toEqual([`${caminho}: ≠ soma das vendas do dia.`]);
+  });
+});
+
+describe('recálculo', () => {
+  it('sem diferença no resultado das migrações; com diferença, grava só o que mudou', async () => {
+    const estado = migrado();
+    expect(diferencasDoRecalculo(estado, 'crodiloja')).toEqual([]);
+    mudar(estado, `${E}/Uso/2026-11`, { vendas: 7 });
+    estado.set(`${L}/Resumos/2026-10-01`, { ...estado.get(`${L}/Resumos/2026-11-05`)! });
+    const difs = diferencasDoRecalculo(estado, 'crodiloja');
+    expect(difs.map((d) => d.caminho)).toEqual([`${L}/Resumos/2026-10-01`, `${E}/Uso/2026-11`]);
+    const lotes: unknown[][] = [];
+    const n = await aplicarRecalculo(
+      { projeto: 'demo-x', gravar: async (w) => (lotes.push(w), { status: 200, json: {} }) },
+      new Map([[`${E}/Uso/2026-11`, 't1']]),
+      difs,
+      new Date('2026-12-15T10:00:00Z'),
+    );
+    expect(n).toBe(2);
+    expect(lotes[0]).toMatchObject([{ currentDocument: { exists: false } }, { currentDocument: { updateTime: 't1' } }]);
+  });
+});
+
+describe('tamanho (invariante 10)', () => {
+  it('conta texto, número, instante, lista, mapa e referência', () => {
+    expect(tamanhoNoFirestore('A/b', { x: 'ab' })).toBe(20 + 5 + 32);
+    const grande = { x: 'a'.repeat(LIMITE_DO_DOCUMENTO) };
+    const estado = migrado();
+    estado.set(`${E}/Categorias/grande`, { ...estado.get(`${E}/Categorias/cat1`)!, ...grande });
+    expect(auditarInvariantes(estado, 'crodiloja').erros.join('\n')).toContain('acima de');
+  });
+});

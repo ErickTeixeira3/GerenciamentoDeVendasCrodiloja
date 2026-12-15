@@ -1,6 +1,7 @@
 // Destinos da restauração (F0-T03 e F0-T08): o emulador local, a homologação ou a produção.
 //
-// Os dois oferecem `ler(metodo, url, corpo)` e `gravar(escritas, permitidos)`. No emulador, toda
+// Os dois oferecem `ler(metodo, url, corpo)` e `gravar(escritas, permitidos, exigir?)`; `exigir` é a trava da escrita
+// (padrão: a da restauração; o desfazer da migração usa `exigirEscritaDoDesfazer`). No emulador, toda
 // chamada fica presa ao host local e ao projeto `demo-…` da instância. Na produção, a leitura passa
 // pela lista fechada de `leitura.mjs` e a escrita pela de `escrita.mjs`.
 import { configuracaoDoEmulador } from '../../emu/portas.mjs';
@@ -51,10 +52,10 @@ export async function abrirDestinoNoEmulador(env = process.env) {
     raiz,
     descricao: `emulador ${projeto} em ${host}:${port}`,
     ler: chamar,
-    async gravar(writes, permitidos) {
+    async gravar(writes, permitidos, exigir = exigirEscritaDeRestauracao) {
       const url = `${raiz}/documents:commit`;
       const corpo = { writes };
-      exigirEscritaDeRestauracao({ metodo: 'POST', url, corpo, projeto, raiz, permitidos });
+      exigir({ metodo: 'POST', url, corpo, projeto, raiz, permitidos });
       return chamar('POST', url, corpo);
     },
   };
@@ -70,9 +71,9 @@ async function abrirDestinoNaNuvem(raizDoRepositorio, projeto, tipo, rotulo) {
     raiz: raizDaApi(projeto),
     descricao: `${rotulo} ${projeto} (conta ${leitura.conta})`,
     ler: leitura.ler,
-    async gravar(writes, permitidos) {
+    async gravar(writes, permitidos, exigir) {
       escrita ??= await abrirSessaoDeEscrita(raizDoRepositorio, projeto);
-      return escrita.gravar(writes, permitidos);
+      return escrita.gravar(writes, permitidos, exigir);
     },
   };
 }
