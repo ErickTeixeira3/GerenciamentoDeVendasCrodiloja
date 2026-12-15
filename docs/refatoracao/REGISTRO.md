@@ -152,6 +152,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0126](#r-0126) | 2026-12-15 | F6-T02.d1 | Base de tela v2 (`criarRepositorioDeTelaV2`) e o repositório v2 das origens, o modelo dos outros módulos | Não |
 | [R-0127](#r-0127) | 2026-12-15 | F6-T02.d | Precificação, promoções e pagamentos v2 (repositórios de tela), sem ligar no app | Não |
 | [R-0128](#r-0128) | 2026-12-15 | F6-T10.b | Resumo do dia: contribuidor v2 do lote de venda no módulo relatorios, sem ligar no app | Não |
+| [R-0129](#r-0129) | 2026-12-15 | F6-T09.a | Portas das expansões sem implementação e testes de encaixe (DoD-26) | Não |
 
 ## Modelo de entrada
 
@@ -4246,3 +4247,48 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/modulos/relatorios`.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** integrar os executores quando terminarem (T04 e T08, T06.b, T02.c), passando as duas pendências do item 4; depois a T02.e (vendas v2), a T09 e a T02.f.
+
+## R-0129
+
+**2026-12-15 · F6-T09.a · Portas das expansões e testes de encaixe**
+
+- **Decisões e IDs:** F6-T09; D-63, D-65, D-73; DoD-26; E-01 a E-05, E-09, E-10, E-14 a E-16, E-19 a E-21, E-25, E-29 e E-30; AGENTS.md, regra 14.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0129)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. **A T09 foi dividida.**
+     - **T09.a:** as portas e os testes que não dependem dos casos de uso v2.
+     - **T09.b:** depois da T02.e, o `kit` que baixa dois componentes no registro, a venda com dois pagamentos e a saída de lote pela política registrada.
+     - O plano guarda a lista de onde está o teste de cada expansão.
+  2. **`src/plataforma/aplicacao/portasDasExpansoes.ts`** (novo): só os contratos, sem implementação no app.
+     - `EmissorFiscal` (E-02);
+     - `ProvedorPagamento`, com a `TransacaoDePagamento` que irá para `pagamentos[].transacao` (E-04);
+     - `ProvedorCobranca` (E-16);
+     - `Notificador`, cujo destino é um id e nunca o e-mail ou o telefone (E-20);
+     - `Periferico`, com impressora, leitor e balança em gramas (E-21).
+  3. **`tests/extensao/expansoes.test.ts`** (novo, 9 testes): cada teste registra uma entrada de mentira e mostra que ela funciona sem editar o código de hoje.
+     - Coleções reservadas declaradas e sem esquema. A venda guarda só `clienteId`, `caixaId` e `documentoFiscal`, sem dado pessoal (E-01, E-05, E-15, E-19, E-29 e E-30).
+     - Emissor fiscal como assinante da `VendaRegistrada` (E-02).
+     - Formas integrada e parcelada pelo registro, e o provedor de pagamento de teste (E-03 e E-04).
+     - Contribuidor do caixa no lote da venda, ao lado do resumo (E-05).
+     - `porEdicao` e `porVendedor` no resumo (E-09, E-14 e E-25).
+     - `ENTRADA_COMPRA` pelo registro de movimentos (E-10).
+     - Situação da cobrança pelas regras de acesso (E-16).
+     - Notificador como assinante, com a falha isolada (E-20).
+     - Periféricos (E-21).
+  4. **`src/modulos/relatorios/publico/{dominio,aplicacao}/index.ts`** (novos): a regra do resumo e o contribuidor, para o `app/` (T02.f) e os testes.
+- **Mudança visível:** nenhuma. Nada está ligado no app.
+- **Execuções:**
+  - vitest em `tests/extensao/expansoes.test.ts`: 9 testes;
+  - `npx tsc --noEmit` ok;
+  - `lint:base`: a 1ª rodada acusou um `expect` condicional, corrigido;
+  - `check:dependencias` (596 módulos) e `check:caminhos` ok;
+  - `npm run verify` verde no pre-commit.
+- **Arquivos:**
+  - `src/plataforma/aplicacao/portasDasExpansoes.ts`, `tests/extensao/expansoes.test.ts` e `src/modulos/relatorios/publico/` (novos);
+  - plano (ficha e andamento da T09) e este registro.
+
+  MAPA sem linha afetada.
+- **Como verificar:** `npx vitest run tests/extensao`.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** integrar os executores (T02.c, T04 e T08, T06.b); depois a T02.e, a T09.b e a T02.f.
