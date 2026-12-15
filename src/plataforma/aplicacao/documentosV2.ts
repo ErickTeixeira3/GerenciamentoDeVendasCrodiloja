@@ -64,7 +64,7 @@ export interface ContadoresV2 {
    * servidor. `extras` vão como estão (por exemplo, `lojaIds` do estoque). Na declaração por documento, sem `id`.
    */
   incrementar(
-    escritas: Escritas,
+    escritas: Pick<Escritas, 'mesclar'>,
     id: string | undefined,
     deltas: DeltasDoContador,
     ultimaOperacao: string,

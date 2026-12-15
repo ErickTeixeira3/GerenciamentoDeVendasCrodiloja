@@ -151,6 +151,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0125](#r-0125) | 2026-12-15 | F6-T02.b1 | Situação da empresa e da loja (`acessoPelaSituacao`, aviso da D-83) e as participações v2 (`Membros` pelo grupo), sem ligar no app | Não |
 | [R-0126](#r-0126) | 2026-12-15 | F6-T02.d1 | Base de tela v2 (`criarRepositorioDeTelaV2`) e o repositório v2 das origens, o modelo dos outros módulos | Não |
 | [R-0127](#r-0127) | 2026-12-15 | F6-T02.d | Precificação, promoções e pagamentos v2 (repositórios de tela), sem ligar no app | Não |
+| [R-0128](#r-0128) | 2026-12-15 | F6-T10.b | Resumo do dia: contribuidor v2 do lote de venda no módulo relatorios, sem ligar no app | Não |
 
 ## Modelo de entrada
 
@@ -4196,3 +4197,52 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/modulos/precificacao/infra src/modulos/promocoes/infra src/modulos/pagamentos/infra`.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** retomar os três executores pelos worktrees (revisar o que fizeram antes de integrar); depois a T02.e (vendas v2), a T10.b, a T09 e a T02.f.
+
+## R-0128
+
+**2026-12-15 · F6-T10.b · Resumo do dia: contribuidor v2 do lote de venda (relatorios), sem ligar no app**
+
+- **Decisões e IDs:** F6-T10.b; D-63, D-68, D-73, D-74, M11; DoD-28; invariante 7 (plano §5.3); VENHIS-05.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0128)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. **Ponto de extensão v2 do lote de venda** (`modulos/vendas/aplicacao/contribuidoresV2.ts`, novo; exportado no `publico/aplicacao`):
+     - registro `vendas.contribuidoresDoLoteV2`;
+     - o contribuidor recebe a `MudancaDaVendaV2` (`vendaId`, a venda `anterior`, nula no registro, a `nova` e a `operacao`, o id da auditoria) e só `criar` e `mesclar`;
+     - o do v1 (eventos em reais) continua como está até a troca.
+
+     A venda v2 ganhou um tipo de domínio, `modulos/vendas/dominio/vendaV2.ts` (novo, exportado no `publico/dominio`), com os campos que os totais e os resumos usam. A T02.e o completa.
+  2. **Regra do resumo** (`modulos/relatorios/dominio/resumoDoDia.ts`, novo, puro):
+     - `somarVendaNoResumo` (com sinal) e `diferencaDoResumo(anterior, nova, fuso)`: os incrementos de cada dia afetado;
+     - a regra é a mesma que o executor da T04 propôs para a M016 e o `audit:invariantes` (`scripts/audit/lib/contadores.ts`, ainda no worktree): a venda ativa soma em tudo; a cancelada, só em `canceladas`; nas fatias de categoria e coleção entram só os itens delas (M11); o dia é o do `registradaEm`, no fuso da loja.
+  3. **Contribuidor** (`modulos/relatorios/aplicacao/contribuidorDoResumo.ts`, novo): incrementa `Lojas/{l}/Resumos/{AAAA-MM-DD}` pelos `ContadoresV2`, com `ultimaOperacao`, sem ler nada.
+     - O `app/` liga os contadores (`criarContadoresV2(RESUMOS)`) e o registra na troca (T02.f).
+     - Os casos de uso v2 (T02.e) aplicam os contribuidores no lote do registro e na transação da edição e do cancelamento.
+  4. **Decisão técnica: documento do dia sem leitura.**
+     - O contribuidor não sabe se o resumo do dia existe. Por isso, todo incremento leva zero nos campos fixos (os totais e as fatias `semCategoria` e `semColecao`), e o primeiro do dia cria o documento completo.
+     - Os mapas `por*` só recebem as chaves que mudam. Um mapa vazio por `merge` substituiria o mapa gravado, por isso nunca é enviado.
+     - Consequência: o esquema do resumo (`relatorios/infra/esquemas.ts`) passou a aceitar os seis mapas `por*` ausentes, que valem vazio. A M016, que grava os mapas vazios, continua válida.
+     - Duas pendências para a integração:
+       - o `audit:invariantes` da T04 precisa tratar o mapa ausente como vazio e usar a regra do domínio de relatorios em vez da cópia;
+       - as regras v2 da T06.b precisam aceitar os mapas `por*` ausentes.
+  5. **Plataforma:** `ContadoresV2.incrementar` passou a pedir só `mesclar` (`Pick<Escritas, 'mesclar'>`), para o contribuidor não receber escritas que sobrescrevem.
+- **Mudança visível:** nenhuma. Nada está ligado no app.
+- **Testes:**
+  - `relatorios/dominio/resumoDoDia.test.ts` (novo), 6 testes: soma, fatias M11, cancelada, edição na fatia, fuso (23h30 de 31/12 em São Paulo), registro com os campos fixos, edição e cancelamento iguais ao recálculo (invariante 7), operação sem efeito e mudança de dia;
+  - `relatorios/aplicacao/contribuidorDoResumo.test.ts` (novo), 2 testes:
+    - registro de duas vendas, edição e cancelamento pela unidade de trabalho em memória, no layout `empresas`: o documento passa no esquema do manifesto e bate com o recálculo, com `ultimaOperacao`;
+    - o contribuidor só recebe `criar` e `mesclar`.
+- **Execuções:**
+  - vitest em `src/modulos/relatorios`: 9 testes. A 1ª rodada falhou no esquema, com o resumo do dia incompleto, e levou à decisão do item 4;
+  - `npm run verify` verde no pre-commit.
+- **Arquivos:**
+  - `src/modulos/relatorios/{dominio/resumoDoDia,aplicacao/contribuidorDoResumo}.ts` e os testes (novos);
+  - `src/modulos/relatorios/infra/esquemas.ts`;
+  - `src/modulos/vendas/{dominio/vendaV2,aplicacao/contribuidoresV2}.ts` (novos) e `src/modulos/vendas/publico/{aplicacao,dominio}/index.ts`;
+  - `src/plataforma/aplicacao/documentosV2.ts`;
+  - plano (andamento e status da T10) e este registro.
+
+  MAPA sem linha afetada: nada do código antigo mudou.
+- **Como verificar:** `npx vitest run src/modulos/relatorios`.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** integrar os executores quando terminarem (T04 e T08, T06.b, T02.c), passando as duas pendências do item 4; depois a T02.e (vendas v2), a T09 e a T02.f.

@@ -15,7 +15,9 @@ export const FATIA_DO_RESUMO = z.strictObject({
 /**
  * `Lojas/{l}/Resumos/{AAAA-MM-DD}` (D-68), contador: as vendas do dia no fuso da loja, por incremento nos lotes de
  * venda, edição e cancelamento. Sem custo, porque o vendedor grava. Nos mapas de categoria e de coleção entram só os
- * itens daquela categoria ou coleção (M11); os sem uma ou outra ficam em `semCategoria` e `semColecao`.
+ * itens daquela categoria ou coleção (M11); os sem uma ou outra ficam em `semCategoria` e `semColecao`. Os mapas
+ * `por*` podem faltar (vazios): o contribuidor do lote (F6-T10.b) só incrementa as chaves que mudam, sem ler, e nunca
+ * envia um mapa vazio (por `merge`, ele apagaria as chaves existentes).
  */
 export const ESQUEMA_DO_RESUMO = contador({
   vendas: NAO_NEGATIVO,
@@ -28,12 +30,12 @@ export const ESQUEMA_DO_RESUMO = contador({
   totalCentavos: NAO_NEGATIVO,
   taxaCentavos: NAO_NEGATIVO,
   comissaoCentavos: NAO_NEGATIVO,
-  porOrigem: mapaPorId(FATIA_DO_RESUMO),
-  porEdicao: mapaPorId(FATIA_DO_RESUMO),
-  porPagamento: mapaPorId(FATIA_DO_RESUMO),
-  porCategoria: mapaPorId(FATIA_DO_RESUMO),
-  porColecao: mapaPorId(FATIA_DO_RESUMO),
-  porVendedor: mapaPorId(FATIA_DO_RESUMO),
+  porOrigem: z.optional(mapaPorId(FATIA_DO_RESUMO)),
+  porEdicao: z.optional(mapaPorId(FATIA_DO_RESUMO)),
+  porPagamento: z.optional(mapaPorId(FATIA_DO_RESUMO)),
+  porCategoria: z.optional(mapaPorId(FATIA_DO_RESUMO)),
+  porColecao: z.optional(mapaPorId(FATIA_DO_RESUMO)),
+  porVendedor: z.optional(mapaPorId(FATIA_DO_RESUMO)),
   semCategoria: FATIA_DO_RESUMO,
   semColecao: FATIA_DO_RESUMO,
 });

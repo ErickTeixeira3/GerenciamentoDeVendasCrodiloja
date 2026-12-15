@@ -5,6 +5,13 @@ export {
   type ContribuidorDoLoteDeVenda,
   type EscritasDoContribuidor,
 } from '../../aplicacao/contribuidores';
+export {
+  aplicarContribuidoresV2,
+  criarRegistroDeContribuidoresDoLoteV2,
+  type ContribuidorDoLoteDeVendaV2,
+  type EscritasDoContribuidorV2,
+  type MudancaDaVendaV2,
+} from '../../aplicacao/contribuidoresV2';
 export { cancelarVendaV1 } from '../../aplicacao/cancelarVenda';
 export type { DependenciasDeVendas } from '../../aplicacao/dependencias';
 export { editarVendaV1 } from '../../aplicacao/editarVenda';
