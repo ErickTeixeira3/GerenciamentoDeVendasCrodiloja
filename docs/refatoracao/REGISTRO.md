@@ -150,6 +150,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0124](#r-0124) | 2026-12-15 | F6-T10.a | A porta de limites do plano (`LimitesDoPlano`, `criarLimitesV2`) e a venda contada em `vendasMes` no mesmo lote | Não |
 | [R-0125](#r-0125) | 2026-12-15 | F6-T02.b1 | Situação da empresa e da loja (`acessoPelaSituacao`, aviso da D-83) e as participações v2 (`Membros` pelo grupo), sem ligar no app | Não |
 | [R-0126](#r-0126) | 2026-12-15 | F6-T02.d1 | Base de tela v2 (`criarRepositorioDeTelaV2`) e o repositório v2 das origens, o modelo dos outros módulos | Não |
+| [R-0127](#r-0127) | 2026-12-15 | F6-T02.d | Precificação, promoções e pagamentos v2 (repositórios de tela), sem ligar no app | Não |
 
 ## Modelo de entrada
 
@@ -4139,3 +4140,59 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/modulos/origens/infra`.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** T02.d (precificação, promoções e pagamentos v2), a T02.c no executor, a T02.e (vendas v2) e a T10.b. Depois, a T02.f.
+
+## R-0127
+
+**2026-12-15 · F6-T02.d · Precificação, promoções e pagamentos v2 (repositórios de tela, sem ligar no app)**
+
+- **Decisões e IDs:** F6-T02.d; M4, M5, M010, D-37, D-72, D-75, D-84; REGRA-32.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0127)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. **`modulos/precificacao/infra/repositoriosV2.ts`** (novo): `Lojas/{l}/RegrasPreco/{origemId}`, versionada, com auditoria `RegraPreco-{id}-{n}`.
+     - O id é o da origem: uma segunda regra da mesma origem é recusada (M4).
+     - A tela continua enviando e recebendo o formato de hoje: `eventoId`/`origemId`, `nomeRegra`, ajustes `{ tipo, valor }` e preços em reais. A gravação é em centavos e bp.
+     - A regra v2 não guarda o nome da origem. O adaptador o junta ouvindo as `Origens`, cuja chave vem do `app/` como parâmetro (a regra `infra-nao-usa-outros-modulos`; D-72).
+     - A exclusão também desliga a regra (`ativo: false`), como hoje.
+  2. **`modulos/promocoes/infra/repositoriosV2.ts`** (novo): `Empresas/{e}/Promocoes`, versionada (`Promocao-{id}-{n}`).
+     - O desconto é gravado como Ajuste, e `['todas']` vira `escopo.origemIds = null`.
+     - A tela recebe `tipoDesconto`/`valorDesconto` e `['todas']`, como hoje.
+     - **Decisão técnica sobre `ordem`:** uma promoção nova recebe a hora em milissegundos, que fica depois das migradas (0, 1, 2…, M010). A ordem de aplicação continua a da lista da tela (ativas, depois o nome), como hoje; o `ordem` não é usado pelo motor.
+  3. **`modulos/pagamentos/infra/repositoriosV2.ts`** (novo): `Lojas/{l}/Configuracoes/formasPagamento`, documento único e versionado (`FormasPagamento-formasPagamento-{n}`).
+     - A tela continua com `{ forma: { taxa, desconto } }` em `{ ativo, tipo, valor }`.
+     - A v2 grava `metodos` com `habilitado`, que é preservado de antes e vale `true` numa forma nova.
+     - Sem o documento, a tela recebe o padrão de hoje. O primeiro salvamento cria a versão 1, e os seguintes editam.
+  4. **Plataforma:**
+     - `repositorioBaseV2`: a opção `porDocumento`, para uma coleção declarada por documento (o alvo não leva id; o id só nomeia a auditoria). A base de tela a repassa;
+     - `repositorioDeTelaV2.excluir` aceita campos que mudam junto;
+     - `plataforma/dominio/ajusteDaTelaV1.ts` (novo): Ajuste → `{ tipo: 'pct' | 'val', valor }`.
+- **Correção do R-0126:** nos itens do "O que foi feito", o 5 (`vitest.config.ts`) ficou antes do 4 (`tests/suporte/contextoV2.ts`). Os fatos estão certos; só a ordem ficou trocada.
+- **Mudança visível:** nenhuma. Nada está ligado no app.
+- **Testes:**
+  - `repositoriosV2.test.ts` (novos):
+    - precificação, 2 testes: id = origem, centavos e bp, `Versoes/1`, a tela igual ao que enviou, M4, pausar, editar e excluir;
+    - promoções, 2 testes: Ajuste, escopo, `ordem`, a tela igual, origens escolhidas, desconto em reais, pausar e excluir;
+    - pagamentos, 1 teste: o padrão sem documento, criar, editar, `Versoes/2` e a auditoria da loja.
+
+    Todos conferem os documentos contra o manifesto.
+  - `src/plataforma/dominio/ajusteDaTelaV1.test.ts` (novo, 1 teste).
+- **Execuções:**
+  - vitest em `src/modulos/{precificacao,promocoes,pagamentos,origens}/infra`, `src/plataforma/infra` e `ajusteDaTelaV1`: 131 testes;
+  - a 1ª rodada falhou em pagamentos: a base de tela não repassava `porDocumento`. Corrigido;
+  - a 1ª versão da precificação importava a chave das origens: duas violações do `check:dependencias`, corrigidas passando a chave por parâmetro;
+  - `npx tsc --noEmit`, `lint:base`, `check:dependencias` (587 módulos) e `check:caminhos` ok;
+  - `npm run verify` verde no pre-commit.
+- **Situação dos executores** (todos pararam no limite de 5 horas da cota às 12h40 do dia 15, sem relatório final; o trabalho está salvo nos worktrees, sem revisão):
+  - `agente/f6-t04`: aceite da T04 em andamento (atualizava a entrada pendente); a T08 não começou;
+  - `agente/f6-t06`: a T06.b, no meio do gerador de regras;
+  - `agente/f6-t02c`: a T02.c, ainda na leitura.
+- **Arquivos:**
+  - `src/modulos/{precificacao,promocoes,pagamentos}/infra/repositoriosV2.ts` e os testes (novos);
+  - `src/plataforma/infra/{repositorioBaseV2,repositorioDeTelaV2}.ts`;
+  - `src/plataforma/dominio/ajusteDaTelaV1.ts` e o teste (novos);
+  - plano (andamento e status da T02) e este registro.
+
+  MAPA sem linha afetada.
+- **Como verificar:** `npx vitest run src/modulos/precificacao/infra src/modulos/promocoes/infra src/modulos/pagamentos/infra`.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** retomar os três executores pelos worktrees (revisar o que fizeram antes de integrar); depois a T02.e (vendas v2), a T10.b, a T09 e a T02.f.

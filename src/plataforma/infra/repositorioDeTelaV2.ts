@@ -8,7 +8,13 @@ import { erroApp, falha, sucesso, type Result } from '../dominio/erros';
 import type { AutoriaV2, EntidadesV2, GravacaoV2 } from '../aplicacao/documentosV2';
 import type { ContadorDeUso, Relogio } from '../aplicacao/portas';
 import type { LimitesDoPlano } from '../aplicacao/limites';
-import type { Dados, Escritas, Lote, UnidadeDeTrabalho } from '../aplicacao/unidadeDeTrabalho';
+import {
+  horaDoServidor,
+  type Dados,
+  type Escritas,
+  type Lote,
+  type UnidadeDeTrabalho,
+} from '../aplicacao/unidadeDeTrabalho';
 import type { AoFalhar, DocumentoLido, OrdemDaLeitura } from './leitura';
 import { gravarEConfirmar } from './repositorioBaseV1';
 import { criarEntidadesV2, type ContextoDaGravacaoV2, type OpcoesDaEntidadeV2 } from './repositorioBaseV2';
@@ -42,6 +48,7 @@ export function criarRepositorioDeTelaV2(
     entidade: opcoes.entidade,
     versionada: opcoes.versionada,
     lojaId: opcoes.daLoja ? ctx.lojaId : null,
+    ...(opcoes.porDocumento ? { porDocumento: true } : {}),
   });
 
   /** Lê o anterior do cache e grava a edição montada sobre ele, com confirmação do servidor. */
@@ -103,14 +110,16 @@ export function criarRepositorioDeTelaV2(
       });
     },
 
-    /** Exclusão lógica (AGENTS.md §2.10). */
+    /** Exclusão lógica (AGENTS.md §2.10); `campos` muda junto (a regra e a promoção também saem de `ativo`). */
     excluir(
       id: string,
       autoria: AutoriaV2,
       extras?: (lote: Escritas, gravacao: GravacaoV2, anterior: Dados) => void,
+      campos: Dados = {},
     ): Promise<Result<void>> {
       return editarComAnterior(id, (lote, anterior) => {
-        const gravacao = entidades.excluir(lote, id, anterior, autoria);
+        const exclusao = { ...campos, excluido: true, excluidoEm: horaDoServidor(), excluidoPorUid: ctx.uid() };
+        const gravacao = entidades.editar(lote, id, anterior, exclusao, autoria);
         extras?.(lote, gravacao, anterior);
       });
     },

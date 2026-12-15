@@ -1,0 +1,67 @@
+// Formas de pagamento v2 (F6-T02.d): um documento só, versionado, e a tela com o formato de hoje (M5).
+import { describe, expect, it } from 'vitest';
+
+import { criarContextoV2EmMemoria, DA_EMPRESA, DA_LOJA, erroDoEsquema } from '../../../../tests/suporte/contextoV2';
+import { DOCUMENTO_DAS_FORMAS, FORMAS_DE_PAGAMENTO } from '../colecoes';
+import { ESQUEMAS_DE_PAGAMENTOS } from '../modulo.esquemas';
+import { formasPadraoParaTelaV1 } from './mapperV1';
+import { criarRepositoriosDePagamentosV2 } from './repositoriosV2';
+
+const CAMINHO = `${DA_LOJA}/Configuracoes/formasPagamento`;
+const desligado = { ativo: false, tipo: 'pct', valor: 0 };
+
+function preparar() {
+  const tudo = criarContextoV2EmMemoria([DOCUMENTO_DAS_FORMAS]);
+  return { ...tudo, repos: criarRepositoriosDePagamentosV2(tudo.ctx) };
+}
+
+const configDaTela = () =>
+  new Promise<Record<string, unknown>>((resolver) => {
+    const { repos } = preparado;
+    const parar = repos.formas.ouvirParaTelaV1(
+      (c) => {
+        resolver(c as Record<string, unknown>);
+        queueMicrotask(() => parar());
+      },
+      () => undefined,
+    );
+  });
+let preparado = preparar();
+
+describe('formas de pagamento v2', () => {
+  it('sem documento, a tela recebe o padrão de hoje; salvar cria a versão 1 e depois edita', async () => {
+    preparado = preparar();
+    const { banco, repos } = preparado;
+    expect(await configDaTela()).toEqual(formasPadraoParaTelaV1());
+
+    const config = {
+      pix: { taxa: desligado, desconto: { ativo: true, tipo: 'pct', valor: 5 } },
+      debito: { taxa: { ativo: true, tipo: 'pct', valor: 2.5 }, desconto: desligado },
+    };
+    expect(await repos.formas.salvar(config)).toEqual({ ok: true, valor: undefined });
+    expect(banco.ler(CAMINHO)).toMatchObject({
+      versao: 1,
+      metodos: {
+        pix: { habilitado: true, desconto: { ativo: true, modo: 'percentual', bp: 500 } },
+        debito: { taxa: { ativo: true, modo: 'percentual', bp: 250 } },
+        dinheiro: { taxa: { ativo: false } },
+      },
+    });
+    expect(erroDoEsquema(ESQUEMAS_DE_PAGAMENTOS, FORMAS_DE_PAGAMENTO, banco.ler(CAMINHO))).toBeNull();
+    expect(await configDaTela()).toMatchObject({
+      pix: { desconto: { ativo: true, tipo: 'pct', valor: 5 } },
+      debito: { taxa: { ativo: true, tipo: 'pct', valor: 2.5 } },
+    });
+
+    await repos.formas.salvar({
+      ...config,
+      dinheiro: { taxa: desligado, desconto: { ativo: true, tipo: 'val', valor: 3 } },
+    });
+    expect(banco.ler(CAMINHO)).toMatchObject({
+      versao: 2,
+      metodos: { dinheiro: { desconto: { ativo: true, modo: 'valor', centavos: 300 } } },
+    });
+    expect(banco.ler(`${CAMINHO}/Versoes/2`)).toMatchObject({ versao: 2 });
+    expect(banco.ler(`${DA_EMPRESA}/Auditoria/FormasPagamento-formasPagamento-2`)).toMatchObject({ lojaId: 'loja1' });
+  });
+});

@@ -35,6 +35,8 @@ export interface OpcoesDaEntidadeV2 {
   readonly versionada: boolean;
   /** A loja da auditoria: a da sessão nos dados de loja, `null` nos da empresa. */
   readonly lojaId: string | null;
+  /** Coleção declarada por documento (`loja/Configuracoes/formasPagamento`): o alvo não leva id; o `id` só nomeia a auditoria. */
+  readonly porDocumento?: boolean;
 }
 
 const METADADOS = [
@@ -50,7 +52,7 @@ const METADADOS = [
 ];
 
 export function criarEntidadesV2(colecao: string, ctx: ContextoDaGravacaoV2, opcoes: OpcoesDaEntidadeV2): EntidadesV2 {
-  const alvo = (id: string): Alvo => ({ colecao, id });
+  const alvo = (id: string): Alvo => (opcoes.porDocumento ? { colecao } : { colecao, id });
 
   const auditar = (escritas: Escritas, id: string, versao: number, autoria: AutoriaV2, alteracoes: Dados | null) => {
     const auditoriaId = idDaAuditoria(opcoes.entidade, id, versao);
