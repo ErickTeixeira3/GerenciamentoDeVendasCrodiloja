@@ -162,6 +162,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0136](#r-0136) | 2026-12-15 | F6-T02.e | Vendas v2 (casos de uso, conversões únicas com as migrações, mapper v2 e repositório de tela), sem ligar no app; executor integrado e concluído | Não |
 | [R-0137](#r-0137) | 2026-12-15 | F6-T02.f | App ligado ao modelo v2 (`empresas`), sessão v2 (`T02.b2`), fotos, remoção dos 35 arquivos v1, regras v2 em `firestore.rules` e testes (E2E/visual/integração/rules) | Não |
 | [R-0138](#r-0138) | 2026-12-15 | F6-T09.b | Testes de encaixe pelos casos de uso v2 (kit, múltiplos pagamentos com invariantes e saída de lote FEFO); F6-T09 concluída | Não |
+| [R-0139](#r-0139) | 2026-12-15 | F6-T05 | Ensaio da virada no emulador (`T05.a`: migração, auditorias, isolamento, edição v2 e `ops:restaurar`) e na homologação (`T05.b`: `crodiloja-hml`), mais script `migrate:reverter` | Não |
 
 ## Modelo de entrada
 
@@ -4644,3 +4645,28 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run verify` e `npx vitest run tests/extensao/expansoes.test.ts`.
 - **Como reverter:** `git revert` deste commit.
 - **De onde continuar:** `F6-T05.a` (ensaio no emulador) e `F6-T05.b` (ensaio na homologação).
+
+## R-0139
+
+**2026-12-15 · F6-T05.a e F6-T05.b · Ensaio completo da virada no emulador e na homologação (`crodiloja-hml`)**
+
+- **Decisões e IDs:** F6-T05.a, F6-T05.b, F6-T08; DoD-02, DoD-03, DoD-05, DoD-25; plano §6.1 a §6.4. Produção (`crodiloja-599eb`) não foi tocada.
+- **Ambiente:** emulador local (`demo-crodiloja`, instância 0) e homologação (`crodiloja-hml`).
+- **O que foi feito:**
+  1. **Script `migrate:reverter` em `package.json`:** aponta para `node scripts/modelo/executar.mjs scripts/migrations/reverter-corte.ts`.
+  2. **Ensaio no emulador (`F6-T05.a`, instância 0, semente `r4-20261214`):**
+     - Semente carregada (436 documentos, 4 contas) e `npm run migrate -- --env emulator --empresa crodiloja --apply --verify`: **1.907 documento(s)** gravados, **197 vendas** conferidas uma a uma (`checkout@1`, 0 diferenças), esquema v2 0 erros e invariantes 0 erros / 0 avisos.
+     - Auditorias: `audit:schema` (**1.922 documento(s) v2**, 0 erros), `audit:invariantes` (0 erros, 0 avisos; 197 vendas, 188 entidades versionadas, 6 resumos, 2 membros) e `audit:recalcular` (0 contadores diferentes).
+     - Idempotência: segunda execução de `migrate --apply --verify` gravou **0 documento(s)** (1.907 iguais, código `BC3E95C4`).
+     - Isolamento multiempresa/multiloja (`DoD-25`): empresa fictícia `empresa-b` com `loja-1` e `loja-2`, conta `vend-b1` só em `loja-1`, sob `firestore.rules` reais: leitura em `loja-1` HTTP 200, `loja-2` HTTP 403, `Empresas/crodiloja/Produtos` HTTP 403.
+     - Edição v2 de entidade migrada: atualização autenticada de `Empresas/crodiloja/Lojas/principal/Origens/5v14QvgxucZ6TgYvteFr` via SDK gravou `versao: 2` e `Auditoria/Origem-5v14QvgxucZ6TgYvteFr-2` sem colidir com `Origem-5v14QvgxucZ6TgYvteFr-1`.
+     - Reversão e restauração (`DoD-05`): `migrate:reverter` em simulação (`0 documento(s)`, código `366AD322`); após apagar `Categorias/1E15C6P2cy1vivLvlk1E` na raiz do emulador, `npm run ops:restaurar -- --semente …\r4-20261214 --colecao Categorias --destino emulador --confirmar 0D0FFF43` restaurou 1 documento e verificou 15/15 iguais ao backup. Emulador encerrado via `npm run emu:parar` (PID 24968).
+  3. **Ensaio na homologação (`F6-T05.b`, `crodiloja-hml`):**
+     - `npm run deploy:hml`: publicou `firestore.rules` v2, `firestore.indexes.json` e o Hosting v2 em `https://crodiloja-hml.web.app`.
+     - `npm run migrate -- --env hml --empresa crodiloja`: simulação planejou **1.552 documento(s)** (8% da cota diária do Spark, 118 vendas, 182 produtos, 380 unidades em estoque; código `C0FE18F9`). Aplicada com `--apply --confirmar C0FE18F9 --verify` em 4 lotes (400 × 3 + 352), arquivo de desfazer em `C:\Users\erick\crodiloja-backups\migracoes\crodiloja-20261215T205641Z\desfazer.json`, esquema v2 0 erros, 118 vendas conferidas uma a uma (0 diferenças) e invariantes 0 erros / 0 avisos.
+     - Idempotência (`migrate --env hml --verify`): 0 documentos a gravar (1.552 iguais, código `5FD6F09E`).
+     - Reversão (`migrate:reverter --env hml --empresa crodiloja`): simulação confirmada (0 documentos a gravar sem alterações pós-virada, código `141C41E6`), mantendo `crodiloja-hml` em v2 para testes nos tablets.
+- **Documentação:** `docs/refatoracao/02-plano.md` (`T05.a` e `T05.b` concluídas), `AGENTS.md` §8 e este registro.
+- **Como verificar:** `npm run test:migracoes`, `npm run test:rules`, `npm run verify` e `npm run check:registro`.
+- **Como reverter:** `git revert` deste commit (no repositório) e, para desfazer a virada na homologação se desejado, `npm run migrate -- --env hml --desfazer C:\Users\erick\crodiloja-backups\migracoes\crodiloja-20261215T205641Z --confirmar <codigo>`.
+- **De onde continuar:** receber do usuário a data da contagem física (`F6-T03`), rodar o ensaio final pós-contagem (`F6-T05.c`), resolver as 4 decisões de negócio pendentes do `R-0134` e obter a confirmação explícita para a janela em produção (`F6-T07`, `AGENTS.md` §6).
