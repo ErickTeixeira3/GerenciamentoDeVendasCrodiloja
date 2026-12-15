@@ -161,6 +161,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0135](#r-0135) | 2026-12-15 | F6-T06.b | Regras v2 geradas (`firestore.v2.rules`), testes das regras (100% das 4.611 expressões) e índices v2; executor integrado | Não |
 | [R-0136](#r-0136) | 2026-12-15 | F6-T02.e | Vendas v2 (casos de uso, conversões únicas com as migrações, mapper v2 e repositório de tela), sem ligar no app; executor integrado e concluído | Não |
 | [R-0137](#r-0137) | 2026-12-15 | F6-T02.f | App ligado ao modelo v2 (`empresas`), sessão v2 (`T02.b2`), fotos, remoção dos 35 arquivos v1, regras v2 em `firestore.rules` e testes (E2E/visual/integração/rules) | Não |
+| [R-0138](#r-0138) | 2026-12-15 | F6-T09.b | Testes de encaixe pelos casos de uso v2 (kit, múltiplos pagamentos com invariantes e saída de lote FEFO); F6-T09 concluída | Não |
 
 ## Modelo de entrada
 
@@ -4625,3 +4626,21 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run verify`, `npm run check:registro`, `npm run test:rules`, `npm run test:integracao` e `npm run test:e2e`.
 - **Como reverter:** `git revert` deste commit. Nenhuma escrita foi feita em homologação ou produção.
 - **De onde continuar:** `F6-T09.b` (testes de encaixe de kit, múltiplos pagamentos e lote pelos casos de uso v2) e depois `F6-T05.a`/`F6-T05.b` (ensaio no emulador e na homologação).
+
+## R-0138
+
+**2026-12-15 · F6-T09.b · Testes de encaixe pelos casos de uso v2 (kit, múltiplos pagamentos e lotes)**
+
+- **Decisões e IDs:** F6-T09.b; D-43, D-61, D-65, D-72, D-73; DoD-26, DoD-27; E-02, E-03, E-11, E-13, E-14.
+- **Ambiente:** local (`refactor/arquitetura`), banco em memória. Nenhuma escrita em homologação ou produção.
+- **O que foi feito:**
+  1. **Ponto de encaixe opcional de lotes na venda v2:** `estoqueAplicadoDaVendaV2` (`src/modulos/vendas/dominio/estoqueDaVendaV2.ts`) passou a aceitar `lotes?: ContextoDeLoteDaVendaV2` (`Omit<ContextoDaBaixa, 'depositoId' | 'tipos'>`, mantendo `controlaLote: () => false` por padrão), repassado por `DependenciasDeVendasV2.lotes` (`src/modulos/vendas/aplicacao/vendasV2.ts`). Sem mudança no comportamento atual. Cobertura de domínio mantida em 100% (`estoqueDaVendaV2.test.ts`).
+  2. **Testes em memória sobre `registrarVendaV2` (`tests/extensao/expansoes.test.ts` + `tests/suporte/ambienteVendaV2.ts`):**
+     - **Kit (`E-11`):** tipo `'kit'` registrado em `deps.tipos` baixou dois componentes (`comp-a` −6 e `comp-b` −3) em `Estoques`, `Vendas.estoqueAplicado` e `Auditoria.estoqueDelta` sem alterar `vendas`.
+     - **Múltiplos pagamentos (`E-02`/`E-03`) e edição (`E-14`):** venda com 2 pagamentos (`pix` + `dinheiro`) e `edicaoId: 'ed-2026'` gravada pelo caso de uso, validada sem erros por `conferirVenda` (`invariantesDeVenda.ts`) e contabilizada em `Resumos/{dia}.porEdicao`.
+     - **Política de lote FEFO (`E-13`):** política `'fefo'` registrada em `criarPoliticasDeLoteV1()` e passada em `deps.lotes` repartiu a baixa nos lotes por validade (`L1` 2 un., `L2` 2 un.) em `Vendas.estoqueAplicado` e `Estoques.porLote`.
+- **Execuções:** `npx vitest run tests/extensao/expansoes.test.ts src/modulos/vendas/dominio/estoqueDaVendaV2.test.ts` → 15/15 testes passando; `npm run format`, `npm run check:registro` e `npm run verify` verdes no commit.
+- **Documentação:** `docs/refatoracao/02-plano.md` (`F6-T09` concluída) e este registro. MAPA sem linha afetada.
+- **Como verificar:** `npm run verify` e `npx vitest run tests/extensao/expansoes.test.ts`.
+- **Como reverter:** `git revert` deste commit.
+- **De onde continuar:** `F6-T05.a` (ensaio no emulador) e `F6-T05.b` (ensaio na homologação).

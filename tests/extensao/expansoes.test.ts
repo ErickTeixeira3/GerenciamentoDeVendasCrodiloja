@@ -4,12 +4,14 @@
 // As expansões cobertas em outros testes estão na tabela da T09 no plano (F6-T09, R-0129).
 import { describe, expect, it } from 'vitest';
 
+import { criarTiposDeProdutoV1, type ProdutoParaBaixa } from '@modulos/catalogo/publico/dominio';
 import { criarFormasV1 } from '@modulos/pagamentos/publico/dominio';
 import { criarTiposDeMovimentoV1, quantidadeValidaParaMovimento } from '@modulos/estoque/publico/dominio';
 import { diferencaDoResumo, type VendaParaResumo } from '@modulos/relatorios/publico/dominio';
 import {
   aplicarContribuidoresV2,
   criarRegistroDeContribuidoresDoLoteV2,
+  registrarVendaV2,
   type ContribuidorDoLoteDeVendaV2,
 } from '@modulos/vendas/publico/aplicacao';
 import { VENDA_REGISTRADA, type VendaV2 } from '@modulos/vendas/publico/dominio';
@@ -25,9 +27,12 @@ import type { Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { acessoPelaSituacao } from '@plataforma/assinatura/situacao';
 import { sucesso } from '@plataforma/dominio/erros';
 import type { EventoDeDominio } from '@plataforma/dominio/eventos';
+import { quantidade } from '@plataforma/dominio/quantidade';
 import { criarRegistroDeAssinantes, publicarEventos } from '@plataforma/eventos/registros';
 import { COLECOES_RESERVADAS } from '@plataforma/modulo.dados';
+import { criarAmbienteVendaV2, politicasFefoTeste } from '../suporte/ambienteVendaV2';
 import { RESTO_DA_VENDA_V2 } from '../suporte/vendaV2';
+import { conferirVenda } from '../../scripts/audit/lib/invariantesDeVenda';
 
 const VENDA: VendaV2 = {
   ...RESTO_DA_VENDA_V2,
@@ -297,5 +302,94 @@ describe('E-21 · periféricos', () => {
     aoLer?.('7891234567895');
     expect(impressas).toEqual(['Crodiloja', 'Total R$ 50,00']);
     expect(lidos).toEqual(['7891234567895']);
+  });
+});
+
+describe('F6-T09.b · encaixes pelos casos de uso v2', () => {
+  it('E-11: kit registrado nos tipos baixa os dois componentes em Estoques e Auditoria na venda', () => {
+    const tipos = criarTiposDeProdutoV1().registrar('kit', {
+      baixa: (p, _v, qtd) =>
+        p.componentes.map((c) => ({ varianteId: c.varianteId, quantidade: quantidade(qtd * c.quantidade) })),
+    });
+    const { banco, deps } = criarAmbienteVendaV2({ tipos });
+    const kit: ProdutoParaBaixa = {
+      tipo: 'kit',
+      controlaEstoque: true,
+      componentes: [
+        { varianteId: 'comp-a', quantidade: quantidade(2) },
+        { varianteId: 'comp-b', quantidade: quantidade(1) },
+      ],
+    };
+    const res = registrarVendaV2(
+      deps,
+      {
+        ...VENDA,
+        itens: [{ ...VENDA.itens[0]!, produtoId: 'kit-1', varianteId: 'kit-1', tipoProduto: 'kit', quantidade: 3 }],
+      },
+      new Map([['kit-1', kit]]),
+    );
+    expect(res.ok).toBe(true);
+    const id = res.ok ? res.valor.id : '';
+    expect(banco.ler('Empresas/emp1/Estoques/d1')?.['porVariante']).toEqual({ 'comp-a': -6, 'comp-b': -3 });
+    expect(banco.ler(`Empresas/emp1/Lojas/loja1/Vendas/${id}`)?.['estoqueAplicado']).toEqual([
+      { varianteId: 'comp-a', depositoId: 'd1', loteId: null, quantidade: 6 },
+      { varianteId: 'comp-b', depositoId: 'd1', loteId: null, quantidade: 3 },
+    ]);
+    expect(banco.ler(`Empresas/emp1/Auditoria/Venda-${id}-1`)?.['estoqueDelta']).toEqual([
+      { varianteId: 'comp-a', depositoId: 'd1', loteId: null, delta: -6 },
+      { varianteId: 'comp-b', depositoId: 'd1', loteId: null, delta: -3 },
+    ]);
+  });
+
+  it('E-02, E-03 e E-14: venda com dois pagamentos e edicaoId passa pelo domínio, resumo e invariantes', () => {
+    const { banco, deps } = criarAmbienteVendaV2();
+    const res = registrarVendaV2(deps, {
+      ...VENDA,
+      liquidoCentavos: 5000,
+      edicaoId: 'ed-2026',
+      pagamentos: [
+        { forma: 'pix', valorCentavos: 3000, parcelas: 1, transacao: null },
+        { forma: 'dinheiro', valorCentavos: 2000, parcelas: 1, transacao: null },
+      ],
+    });
+    expect(res.ok).toBe(true);
+    const id = res.ok ? res.valor.id : '';
+    const gravada = banco.ler(`Empresas/emp1/Lojas/loja1/Vendas/${id}`) as Record<string, unknown>;
+    expect(gravada['pagamentos']).toHaveLength(2);
+    const achados = { erros: [] as string[], avisos: [] as string[] };
+    conferirVenda(`Vendas/${id}`, gravada as unknown as Parameters<typeof conferirVenda>[1], achados);
+    expect(achados.erros).toEqual([]);
+    const resumo = banco.ler('Empresas/emp1/Lojas/loja1/Resumos/2026-12-15') as Record<string, unknown>;
+    expect(resumo['porEdicao']).toEqual({
+      'ed-2026': { vendas: 1, itensQtd: 1, totalCentavos: 5000, subtotalTabelaCentavos: 5000 },
+    });
+  });
+
+  it('E-13: política FEFO repartindo entre lotes grava estoqueAplicado e porLote na venda', () => {
+    const { banco, deps } = criarAmbienteVendaV2({
+      lotes: {
+        controlaLote: (v) => v === 'p1',
+        lotesDisponiveis: () => [
+          { loteId: 'L2', validade: new Date('2027-03-01'), disponivel: quantidade(5) },
+          { loteId: 'L1', validade: new Date('2027-01-01'), disponivel: quantidade(2) },
+        ],
+        politica: 'fefo',
+        politicas: politicasFefoTeste(),
+      },
+    });
+    const res = registrarVendaV2(deps, {
+      ...VENDA,
+      itens: [{ ...VENDA.itens[0]!, quantidade: 4, subtotalCentavos: 20000, totalCentavos: 20000 }],
+      subtotalCentavos: 20000,
+      totalCentavos: 20000,
+      pagamentos: [{ forma: 'pix', valorCentavos: 20000, parcelas: 1, transacao: null }],
+    });
+    expect(res.ok).toBe(true);
+    const id = res.ok ? res.valor.id : '';
+    expect(banco.ler(`Empresas/emp1/Lojas/loja1/Vendas/${id}`)?.['estoqueAplicado']).toEqual([
+      { varianteId: 'p1', depositoId: 'd1', loteId: 'L1', quantidade: 2 },
+      { varianteId: 'p1', depositoId: 'd1', loteId: 'L2', quantidade: 2 },
+    ]);
+    expect(banco.ler('Empresas/emp1/Estoques/d1')?.['porLote']).toEqual({ p1: { L1: -2, L2: -2 } });
   });
 });

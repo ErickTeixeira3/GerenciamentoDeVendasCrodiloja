@@ -2,7 +2,7 @@
 // uma versão da venda sai das linhas pelo tipo de cada produto (`planejarEstoqueAplicado`, do estoque: um kit baixaria
 // os componentes); o registro, a edição e o cancelamento gravam só a diferença entre o aplicado antes e o de agora,
 // por (variante, depósito, lote). A mesma conta serve à prévia da tela (corrige VENEDI-09 quando a F7-T04 a usar).
-import { planejarEstoqueAplicado } from '@modulos/estoque/publico/dominio';
+import { planejarEstoqueAplicado, type ContextoDaBaixa } from '@modulos/estoque/publico/dominio';
 import type { ProdutoParaBaixa, TipoDeProduto } from '@modulos/catalogo/publico/dominio';
 import { quantidade } from '@plataforma/dominio/quantidade';
 import type { Registro } from '@plataforma/registros/registro';
@@ -23,15 +23,19 @@ export const produtoDaLinhaV2 = (item: Pick<ItemDaVendaV2, 'tipoProduto'>): Prod
   componentes: [],
 });
 
+/** Opções de controle e política de saída de lote (E-13), opcionais até o módulo de lotes existir. */
+export type ContextoDeLoteDaVendaV2 = Omit<ContextoDaBaixa, 'depositoId' | 'tipos'>;
+
 /**
  * O `estoqueAplicado` das linhas no depósito da venda: cada linha passa pelo tipo do produto (`produtos`, do cache;
- * sem ele, `produtoDaLinhaV2`). Hoje nenhuma variante controla lote (`loteId: null`, D-61).
+ * sem ele, `produtoDaLinhaV2`) e, opcionalmente, pelo contexto de lotes (`lotes`, D-61/E-13).
  */
 export function estoqueAplicadoDaVendaV2(
   itens: readonly ItemDaVendaV2[],
   depositoId: string,
   produtos: ReadonlyMap<string, ProdutoParaBaixa> = new Map(),
   tipos?: Registro<TipoDeProduto>,
+  lotes?: ContextoDeLoteDaVendaV2,
 ): EstoqueAplicadoV2[] {
   return planejarEstoqueAplicado(
     itens.map((item) => ({
@@ -39,7 +43,7 @@ export function estoqueAplicadoDaVendaV2(
       varianteId: item.varianteId,
       quantidade: quantidade(item.quantidade),
     })),
-    { depositoId, controlaLote: () => false, ...(tipos ? { tipos } : {}) },
+    { depositoId, controlaLote: () => false, ...lotes, ...(tipos ? { tipos } : {}) },
   );
 }
 

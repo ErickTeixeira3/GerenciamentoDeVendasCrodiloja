@@ -17,7 +17,12 @@ import { publicarEventos, type AssinanteDeEvento } from '@plataforma/eventos/reg
 import type { Registro } from '@plataforma/registros/registro';
 import type { ProdutoParaBaixa, TipoDeProduto } from '@modulos/catalogo/publico/dominio';
 import { aplicarDeltasDeEstoqueV2, SEM_DEPOSITO } from '@modulos/estoque/publico/aplicacao';
-import { diferencaDeEstoqueV2, estoqueAplicadoDaVendaV2, type DeltaDeEstoqueV2 } from '../dominio/estoqueDaVendaV2';
+import {
+  diferencaDeEstoqueV2,
+  estoqueAplicadoDaVendaV2,
+  type ContextoDeLoteDaVendaV2,
+  type DeltaDeEstoqueV2,
+} from '../dominio/estoqueDaVendaV2';
 import { VENDA_CANCELADA, VENDA_EDITADA, VENDA_REGISTRADA } from '../dominio/eventos';
 import { vendaEditadaDeV2, vendaRegistradaDeV2 } from '../dominio/eventosV2';
 import type { VendaV2 } from '../dominio/vendaV2';
@@ -67,6 +72,8 @@ export interface DependenciasDeVendasV2 {
   readonly aoFalharAssinante: (erro: unknown, assinante: string, evento: EventoDeDominio) => void;
   /** Os tipos de produto (E-11): um tipo novo registrado aqui muda o que a venda baixa, sem mudar o caso de uso. */
   readonly tipos?: Registro<TipoDeProduto>;
+  /** Política e lotes disponíveis (E-13): uma variante com controle de lote reparte a baixa sem mudar o caso de uso. */
+  readonly lotes?: ContextoDeLoteDaVendaV2;
 }
 
 /** Os produtos das linhas, como estão no cache (o tipo decide a baixa); o que faltar vale como produto simples. */
@@ -75,7 +82,9 @@ export type ProdutosDaVendaV2 = ReadonlyMap<string, ProdutoParaBaixa>;
 const comEstoque = (deps: DependenciasDeVendasV2, venda: VendaV2, produtos: ProdutosDaVendaV2): VendaV2 => ({
   ...venda,
   estoqueAplicado:
-    venda.status === 'cancelada' ? [] : estoqueAplicadoDaVendaV2(venda.itens, venda.depositoId, produtos, deps.tipos),
+    venda.status === 'cancelada'
+      ? []
+      : estoqueAplicadoDaVendaV2(venda.itens, venda.depositoId, produtos, deps.tipos, deps.lotes),
 });
 
 /** A auditoria guarda o efeito no estoque com o sinal do incremento (D-43; invariante 2) e o dia no fuso da loja. */

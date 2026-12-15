@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ProdutoParaBaixa, TipoDeProduto } from '@modulos/catalogo/publico/dominio';
+import { criarPoliticasDeLoteV1 } from '@modulos/estoque/publico/dominio';
 import { quantidade } from '@plataforma/dominio/quantidade';
 import { criarRegistro } from '@plataforma/registros/registro';
 import { diferencaDeEstoqueV2, estoqueAplicadoDaVendaV2, produtoDaLinhaV2 } from './estoqueDaVendaV2';
@@ -68,6 +69,16 @@ describe('estoqueDaVendaV2', () => {
     expect(estoqueAplicadoDaVendaV2([item('p1', 2)], 'd2')).toEqual([
       { varianteId: 'p1', depositoId: 'd2', loteId: null, quantidade: 2 },
     ]);
+    const politicas = criarPoliticasDeLoteV1().registrar('pega-lote', {
+      escolher: (q) => [{ loteId: 'L-1', quantidade: q }],
+    });
+    expect(
+      estoqueAplicadoDaVendaV2([item('p1', 2)], 'd1', produtos, undefined, {
+        controlaLote: () => true,
+        politica: 'pega-lote',
+        politicas,
+      }),
+    ).toEqual([{ varianteId: 'p1', depositoId: 'd1', loteId: 'L-1', quantidade: 2 }]);
   });
 
   it('diferencaDeEstoqueV2 calcula deltas para registro, edição (descartando zeros) e cancelamento', () => {
