@@ -47,7 +47,13 @@ export function paraFirestore(valor: unknown, referencia: (alvo: Alvo) => Docume
 const traduzir = (causa: unknown): ErroApp => (ehErroApp(causa) ? causa : erroDoFirebase(causa));
 
 export function criarUnidadeDeTrabalhoFirestore(db: Firestore, caminhos: Caminhos): UnidadeDeTrabalho {
-  const referencia = (alvo: Alvo): DocumentReference => doc(db, caminhos.documento(alvo.colecao, alvo.id));
+  const referencia = (alvo: Alvo): DocumentReference =>
+    doc(
+      db,
+      alvo.versao === undefined
+        ? caminhos.documento(alvo.colecao, alvo.id)
+        : caminhos.versao(alvo.colecao, alvo.id, alvo.versao),
+    );
 
   // `WriteBatch` e `Transaction` têm os mesmos métodos, mas o TypeScript não junta as sobrecargas da união.
   const aplicar = (destino: WriteBatch | Transaction, op: Operacao) => {

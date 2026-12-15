@@ -20,14 +20,18 @@ export interface GeradorDeId {
 
 /** Uso do plano (D-59): soma o uso no mesmo lote da operação, só por incremento. */
 export interface UsoContado {
+  /** Um dos limites do plano (`LIMITES`): `produtos`, `depositos`… ou `vendasMes`. */
   readonly recurso: string;
+  /** Quanto somar (negativo ao excluir). */
   readonly quantidade: number;
   readonly em: Date;
+  /** A auditoria da operação (`ultimaOperacao` do contador, D-74). */
+  readonly operacao: string;
 }
 
 export interface ContadorDeUso {
   contar(escritas: Escritas, uso: UsoContado): void;
 }
 
-/** Até a F6 não há a coleção `Uso`: a contagem não grava nada. */
+/** Até a virada (F6-T02) o app não grava em `Uso`: a contagem não grava nada. A v2 está em `infra/contadorDeUso.ts`. */
 export const SEM_CONTAGEM_DE_USO: ContadorDeUso = { contar: () => undefined };

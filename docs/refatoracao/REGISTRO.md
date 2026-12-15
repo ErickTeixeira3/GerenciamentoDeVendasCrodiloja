@@ -146,6 +146,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0120](#r-0120) | 2026-12-14 | F6-T01.a | Modelo de dados v2: documento 03 e esquemas Zod e declarações das coleções da plataforma e das reservadas; `Empresas.formatoDosDados` | Não |
 | [R-0121](#r-0121) | 2026-12-14 | F6-T06.a | Protótipo do RSK-15: o lote da venda v2 nas regras usa 12 de 20 acessos no pior caso (3 no emulador); a saída do RSK-15 não é necessária | Não |
 | [R-0122](#r-0122) | 2026-12-14 | F6-T01.b | Esquemas v2 dos módulos (catálogo, estoque, origens, precificação, promoções, pagamentos, vendas) e o módulo `relatorios` com `Resumos`; tamanho dos maiores documentos (invariante 10) | Não |
+| [R-0123](#r-0123) | 2026-12-15 | F6-T02.a | Gravação v2 na plataforma: metadados, versão, auditoria, `Versoes`, contadores e a porta `ContadorDeUso` | Não |
 
 ## Modelo de entrada
 
@@ -3912,3 +3913,63 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/modulos/*/infra tests/unidade/esquemas.test.ts tests/unidade/modulos.test.ts`.
 - **Como reverter:** `git revert` do commit. Nenhum dado muda.
 - **De onde continuar:** a F6-T01 está concluída. Em paralelo: T02.a (coordenador: `UnidadeDeTrabalho` v2), T04 (executor `agente/f6-t04`, instância 2) e T06.b (executor `agente/f6-t06`, instância 3).
+
+## R-0123
+
+**2026-12-15 · F6-T02.a · Gravação v2 na plataforma: metadados, versão, auditoria, `Versoes`, contadores e a porta `ContadorDeUso`**
+
+- **Decisões e IDs:** F6-T02.a; D-59, D-68, D-74, D-75; plano §5.1 a §5.3 e a ficha da T02.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0123)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. **Caminho das versões:** o `Alvo` da `UnidadeDeTrabalho` ganha `versao?` (o documento `{id}/Versoes/{versao}`). `caminhos.versao(chave, id, versao)` é novo em `plataforma/tenancy/caminhos.ts` e recusa uma versão que não seja inteira ≥ 1. Os adaptadores Firestore e memória usam esse caminho quando o alvo traz a versão.
+  2. **`plataforma/dominio/auditoria.ts`** (novo, domínio puro):
+     - `idDaAuditoria(entidade, id, versao)` → `{Entidade}-{id}-{versao}`, o que torna a auditoria idempotente;
+     - `alteracoesEntre(anterior, campos)` → `{campo: {antes, depois}}` só do que mudou (comparação por JSON; um campo ausente conta como `null`);
+     - `alteracoesQueCabem`: devolve `null` acima de 20 KiB, para a auditoria não estourar o documento.
+  3. **`plataforma/aplicacao/documentosV2.ts`** (novo): as portas dos três tipos de documento (D-74):
+     - `EntidadesV2` (criar, editar e excluir com `AutoriaV2`);
+     - `RegistrosV2` (só criação);
+     - `ContadoresV2` (só incremento, com `ultimaOperacao`).
+
+     O `app/` as liga com a chave da coleção, como as `DocumentosV1`.
+  4. **`plataforma/infra/repositorioBaseV2.ts`** (novo):
+     - `criarEntidadesV2`:
+       - **criar:** metadados completos (`versao: 1`, `schemaVersao: 2`, criado e atualizado, `excluido: false`), mais `Versoes/1` com `vigenteDesde` quando a entidade é versionada;
+       - **editar:** grava só os campos, sobe a versão e grava `Versoes/{n}` com o estado completo. Recusa editar sem versão anterior e recusa um metadado vindo do caso de uso (só `excluido*` passam);
+       - **excluir:** exclusão lógica (`excluido`, `excluidoEm`, `excluidoPorUid`), como uma edição.
+
+       Toda escrita grava a auditoria na mesma unidade, com `uid`, `em`, entidade, `lojaId`, ação, evento, versão, `appVersao`, `origem: 'app'`, resumo, `alteracoes` e `estoqueDelta`.
+     - `criarRegistrosV2`: `uid`, `em` e `schemaVersao`.
+     - `criarContadoresV2`: incrementos aninhados por `mesclar`, com `atualizadoEm`, `ultimaOperacao` e `schemaVersao`.
+  5. **`plataforma/infra/contadorDeUso.ts`** (novo), a porta `ContadorDeUso` na v2:
+     - `vendasMes` soma em `Uso/{AAAA-MM}`, com o mês contado no fuso da loja;
+     - os outros recursos de `LIMITES` somam em `Uso/atual`;
+     - um recurso fora de `LIMITES` é recusado.
+
+     `UsoContado` (em `plataforma/aplicacao/portas.ts`) ganha `operacao`, que vira o `ultimaOperacao` do contador.
+- **Mudança visível:** nenhuma. Ninguém usa a base v2 ainda: os repositórios dos módulos passam para ela da T02.c à T02.e, e o layout `empresas` só vira o do app na T02.f.
+- **Testes:**
+  - `src/plataforma/infra/repositorioBaseV2.test.ts` (novo, 7 testes), no layout `empresas` com o banco em memória. Cada documento gravado passa no esquema do manifesto da plataforma (`ESQUEMAS_DA_PLATAFORMA`):
+    - criar, editar e excluir um plano (versionado) e uma loja (não versionada);
+    - `Versoes/1` e `Versoes/2`;
+    - auditoria com as alterações e a loja;
+    - recusas da edição;
+    - registro em `ErrosApp`;
+    - contador de uso às 23h30 do último dia do mês em São Paulo (já 1º de janeiro em UTC), que ainda cai em `Uso/2026-12`;
+    - contador aninhado.
+  - `src/plataforma/dominio/auditoria.test.ts` (novo, 3 testes).
+  - `src/plataforma/tenancy/caminhos.test.ts`: um caso de `caminhos.versao`.
+  - `src/plataforma/infra/adaptadores.test.ts`: a chamada do `ContadorDeUso` passa a trazer `operacao`.
+- **Execuções:** `npx tsc --noEmit` limpo. `npx vitest run` nos testes novos, em `auditoria` e em `tenancy`: 34 testes. `npm run verify` verde no pre-commit; os números estão no fim desta entrada.
+- **Arquivos:**
+  - `src/plataforma/aplicacao/{unidadeDeTrabalho,portas}.ts` e `documentosV2.ts` (novo);
+  - `src/plataforma/tenancy/caminhos.ts` e o teste;
+  - `src/plataforma/infra/unidadeDeTrabalho/{firestore,memoria}.ts`, `repositorioBaseV2.ts` e `contadorDeUso.ts` (novos), `repositorioBaseV2.test.ts` (novo) e `adaptadores.test.ts`;
+  - `src/plataforma/dominio/auditoria.ts` e o teste (novos);
+  - plano (andamento e status da T02) e este registro.
+
+  MAPA sem linha afetada: nenhum código antigo foi movido.
+- **Como verificar:** `npx vitest run src/plataforma/infra/repositorioBaseV2.test.ts src/plataforma/dominio/auditoria.test.ts src/plataforma/tenancy`.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda.
+- **De onde continuar:** T10.a (`Planos/interno`, contadores de `Uso` e a porta de limites nos casos de uso; o catálogo ainda não tem a camada `aplicacao` dos cadastros), depois T02.b. Em paralelo: T04 (executor `agente/f6-t04`, instância 2) e T06.b (executor `agente/f6-t06`, instância 3, ainda não iniciado por falta de memória na máquina).

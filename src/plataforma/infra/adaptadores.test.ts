@@ -117,7 +117,12 @@ describe('regras comuns da porta', () => {
     expect(conferirTamanhoDoLote(LIMITE_DO_LOTE + 1).ok).toBe(false);
     expect(() => incremento(Number.NaN)).toThrow('Incremento inválido');
     expect(
-      SEM_CONTAGEM_DE_USO.contar({} as never, { recurso: 'vendas', quantidade: 1, em: new Date() }),
+      SEM_CONTAGEM_DE_USO.contar({} as never, {
+        recurso: 'vendasMes',
+        quantidade: 1,
+        em: new Date(),
+        operacao: 'Venda-v1-1',
+      }),
     ).toBeUndefined();
   });
 });

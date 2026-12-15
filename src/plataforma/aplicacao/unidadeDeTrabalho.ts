@@ -12,6 +12,8 @@ import { erroApp, falha, sucesso, type Result } from '../dominio/erros';
 export interface Alvo {
   readonly colecao: string;
   readonly id?: string;
+  /** Documento `{id}/Versoes/{versao}` da entidade versionada (D-75), em vez da própria entidade. */
+  readonly versao?: number;
 }
 
 export type Dados = Readonly<Record<string, unknown>>;

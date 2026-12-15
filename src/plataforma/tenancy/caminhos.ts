@@ -25,6 +25,8 @@ export interface Caminhos {
   colecao(chave: string): string;
   /** Caminho de um documento. Na declaração por documento (`escopo/Configuracoes/<id>`), sem `id`. */
   documento(chave: string, id?: string): string;
+  /** Documento `Versoes/{versao}` de uma entidade versionada (D-75): `{documento}/Versoes/{versao}`. */
+  versao(chave: string, id: string | undefined, versao: number): string;
   /** Nome para `collectionGroup`. Só `empresa/Membros` (plano §4.3): a única consulta entre empresas. */
   grupoDeColecoes(chave: string): string;
 }
@@ -63,6 +65,16 @@ export function criarCaminhos(
     return d.escopo === 'empresa' ? `${daEmpresa}/${d.nome}` : `${daEmpresa}/Lojas/${lojaId}/${d.nome}`;
   };
 
+  const documento = (chave: string, id?: string): string => {
+    const d = colecoes.exigir(chave);
+    if (d.documento) {
+      if (id !== undefined) throw new Error(`Caminhos: ${chave} já é um documento; não recebe id`);
+      return `${baseDoEscopo(d)}/${d.documento}`;
+    }
+    if (id === undefined) throw new Error(`Caminhos: ${chave} exige o id do documento`);
+    return `${baseDoEscopo(d)}/${exigirId(id, `id em ${chave}`)}`;
+  };
+
   return {
     layout: layout.tipo,
     contexto: { empresaId, lojaId },
@@ -71,14 +83,10 @@ export function criarCaminhos(
       if (d.documento) throw new Error(`Caminhos: ${chave} é declarada por documento; use documento("${chave}")`);
       return baseDoEscopo(d);
     },
-    documento(chave, id) {
-      const d = colecoes.exigir(chave);
-      if (d.documento) {
-        if (id !== undefined) throw new Error(`Caminhos: ${chave} já é um documento; não recebe id`);
-        return `${baseDoEscopo(d)}/${d.documento}`;
-      }
-      if (id === undefined) throw new Error(`Caminhos: ${chave} exige o id do documento`);
-      return `${baseDoEscopo(d)}/${exigirId(id, `id em ${chave}`)}`;
+    documento,
+    versao(chave, id, versao) {
+      if (!Number.isInteger(versao) || versao < 1) throw new Error(`Caminhos: versão inválida em ${chave}: ${versao}`);
+      return `${documento(chave, id)}/Versoes/${versao}`;
     },
     grupoDeColecoes(chave) {
       if (!GRUPOS_PERMITIDOS.has(chave))

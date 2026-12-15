@@ -72,6 +72,13 @@ describe('layout empresas (v2, a partir da F6-T02)', () => {
     );
   });
 
+  it('Versoes/{versao} de uma entidade versionada (F6-T02.a)', () => {
+    expect(empresas.versao('empresa/Produtos', 'p1', 3)).toBe('Empresas/emp1/Produtos/p1/Versoes/3');
+    expect(raiz.versao('loja/RegrasPreco', 'r1', 1)).toBe('RegrasPreco/r1/Versoes/1');
+    expect(() => empresas.versao('empresa/Produtos', 'p1', 0)).toThrow('versão inválida');
+    expect(() => empresas.versao('empresa/Produtos', 'p1', 1.5)).toThrow('versão inválida');
+  });
+
   it('collectionGroup só em empresa/Membros', () => {
     expect(empresas.grupoDeColecoes('empresa/Membros')).toBe('Membros');
     expect(() => empresas.grupoDeColecoes('loja/Vendas')).toThrow('collectionGroup só em empresa/Membros');

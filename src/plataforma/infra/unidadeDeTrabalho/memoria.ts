@@ -166,7 +166,10 @@ function aplicar(
 }
 
 export function criarUnidadeDeTrabalhoEmMemoria(banco: BancoEmMemoria, caminhos: Caminhos): UnidadeDeTrabalho {
-  const caminhoDe = (alvo: Alvo) => caminhos.documento(alvo.colecao, alvo.id);
+  const caminhoDe = (alvo: Alvo) =>
+    alvo.versao === undefined
+      ? caminhos.documento(alvo.colecao, alvo.id)
+      : caminhos.versao(alvo.colecao, alvo.id, alvo.versao);
   return {
     lote() {
       const { escritas, operacoes, fechar } = acumularEscritas();
