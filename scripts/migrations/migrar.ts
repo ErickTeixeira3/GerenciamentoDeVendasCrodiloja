@@ -47,7 +47,7 @@ function lerContagem(arquivo: string): ContagemFisica {
   return { contadaEm: instante(bruto.contadaEm), itens: bruto.itens };
 }
 
-async function abrirDestino(ambiente: Ambiente): Promise<Destino> {
+export async function abrirDestino(ambiente: Ambiente): Promise<Destino> {
   if (ambiente === 'emulator') return (await abrirDestinoNoEmulador()) as Destino;
   if (ambiente === 'hml') return (await abrirDestinoNaHomologacao(RAIZ_DO_REPOSITORIO)) as Destino;
   return (await abrirDestinoNaProducao(RAIZ_DO_REPOSITORIO)) as Destino;
