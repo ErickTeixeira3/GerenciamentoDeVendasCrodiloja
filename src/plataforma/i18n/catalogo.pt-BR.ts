@@ -18,6 +18,8 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
     'Esta venda já foi cancelada (em outro aparelho ou por outra pessoa). O estoque não foi estornado de novo.',
   'erro.vendas.canceladaNaoEdita':
     'Esta venda foi cancelada (em outro aparelho ou por outra pessoa) e não pode mais ser editada.',
+  'erro.limite.excedido':
+    'O limite do plano para este cadastro foi atingido. Exclua um item que não usa mais ou fale com o administrador.',
   'erro.lote.grandeDemais': 'Operação grande demais para gravar de uma vez. Divida em partes menores.',
   'erro.login.credenciaisInvalidas': 'E-mail ou senha incorretos.',
   'erro.login.emailInvalido': 'E-mail inválido.',

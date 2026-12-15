@@ -35,6 +35,9 @@ function preparar(
     assinantes: extras.assinantes ?? criarRegistroDeAssinantes(),
     aoFalharAssinante,
     appVersao: APP_VERSAO_DOS_TESTES,
+    // grava o que recebeu, no mesmo lote: se o lote falhar, nada aparece
+    contadorDeUso: { contar: (escritas, uso) => escritas.mesclar({ colecao: 'loja/Resumos', id: 'uso' }, { ...uso }) },
+    relogio: tudo.relogio,
   };
   tudo.banco.semear('Produtos/p1', { nome: 'Brinco', estoque: 10, estoquePorDeposito: { d1: 4 } });
   tudo.banco.semear('Produtos/p2', { nome: 'Anel', estoque: 7 });
@@ -93,6 +96,18 @@ describe('registrarVendaV1 (A6)', () => {
     expect(banco.ler('Produtos/p2')).toMatchObject({ estoque: 6, estoquePorDeposito: { d1: 6 } });
     expect(banco.ler('Produtos/p2')).toMatchObject({ atualizadoPor: 'u1@teste.local', atualizadoEm: AGORA_DOS_TESTES });
     expect(banco.ler('Produtos/p2')?.['historicoLogs']).toBeUndefined();
+  });
+
+  it('conta a venda em vendasMes no mesmo lote, com a auditoria da venda como operação (D-59, F6-T10.a)', async () => {
+    const { banco, deps } = preparar();
+    const r = await registrarVendaV1(deps, VENDA);
+    if (!r.ok) throw new Error(r.erro.codigo);
+    expect(banco.ler('Resumos/uso')).toMatchObject({
+      recurso: 'vendasMes',
+      quantidade: 1,
+      em: AGORA_DOS_TESTES,
+      operacao: 'Venda-id-1-1',
+    });
   });
 
   it('sem rede, a venda fica registrada no aparelho e a confirmação chega com a volta da conexão', async () => {

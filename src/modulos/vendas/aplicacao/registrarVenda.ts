@@ -2,6 +2,7 @@
 // contribuidores e o evento `VendaRegistrada` vão num único lote, aplicado no cache local na hora: a venda fica
 // registrada mesmo sem rede, e a confirmação do servidor chega à parte (`noServidor`). A base do depósito sem
 // entrada vem do produto no cache, sem leitura de rede, como hoje (A1 continua até a M008).
+import { idDaAuditoria } from '@plataforma/dominio/auditoria';
 import { sucesso, type Result } from '@plataforma/dominio/erros';
 import { publicarEventos } from '@plataforma/eventos/registros';
 import {
@@ -52,6 +53,13 @@ export async function registrarVendaV1(
     escreverMovimentoV1(lote, deps.produtos.alvo(movimento.produtoId), movimento, metadados);
   }
   aplicarContribuidores(deps.contribuidores, evento, lote);
+  // O cancelamento não devolve a contagem do mês (D-59, Q-30); a operação é a auditoria da venda (D-74).
+  deps.contadorDeUso.contar(lote, {
+    recurso: 'vendasMes',
+    quantidade: 1,
+    em: deps.relogio.agora(),
+    operacao: idDaAuditoria('Venda', id, 1),
+  });
 
   const envio = lote.enviar();
   if (!envio.ok) return envio;

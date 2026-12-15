@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
 import { criarRegistroDeAssinantes } from '@plataforma/eventos/registros';
 import { APP_VERSAO_DOS_TESTES, criarContextoEmMemoria } from '@plataforma/infra/contextoEmMemoria';
 import { criarRepositorioBaseV1 } from '@plataforma/infra/repositorioBaseV1';
@@ -41,6 +42,8 @@ function preparar() {
     }),
     aoFalharAssinante: vi.fn<DependenciasDeVendas['aoFalharAssinante']>(),
     appVersao: APP_VERSAO_DOS_TESTES,
+    contadorDeUso: SEM_CONTAGEM_DE_USO,
+    relogio: tudo.relogio,
   };
   tudo.banco.semear('Produtos/p1', { estoque: 8, estoquePorDeposito: { d1: 2 } });
   tudo.banco.semear('Produtos/p2', { estoque: 6 });

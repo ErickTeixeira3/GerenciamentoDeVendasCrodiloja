@@ -116,10 +116,12 @@ function criarCasosDeUso(
   repositorios: Repositorios,
   unidadeDeTrabalho: UnidadeDeTrabalho,
   extensoes: RegistrosDeExtensao,
-  appVersao: string,
+  adaptadores: Pick<AdaptadoresDoApp, 'appVersao' | 'contadorDeUso' | 'relogio'>,
 ) {
   const vendas: DependenciasDeVendas = {
-    appVersao,
+    appVersao: adaptadores.appVersao,
+    contadorDeUso: adaptadores.contadorDeUso,
+    relogio: adaptadores.relogio,
     unidadeDeTrabalho,
     vendas: repositorios.vendas.base,
     produtos: repositorios.produtos.base,
@@ -245,7 +247,7 @@ export function criarComposicaoDoApp(
     const armazenamento = criarArmazenamentoDaSessao(adaptadores.armazenamento, contexto);
     return {
       repositorios,
-      casosDeUso: criarCasosDeUso(repositorios, dados.unidadeDeTrabalho, extensoes, adaptadores.appVersao),
+      casosDeUso: criarCasosDeUso(repositorios, dados.unidadeDeTrabalho, extensoes, adaptadores),
       contexto,
       dados,
       unidadeDeTrabalho: dados.unidadeDeTrabalho,

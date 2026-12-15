@@ -147,6 +147,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0121](#r-0121) | 2026-12-14 | F6-T06.a | Protótipo do RSK-15: o lote da venda v2 nas regras usa 12 de 20 acessos no pior caso (3 no emulador); a saída do RSK-15 não é necessária | Não |
 | [R-0122](#r-0122) | 2026-12-14 | F6-T01.b | Esquemas v2 dos módulos (catálogo, estoque, origens, precificação, promoções, pagamentos, vendas) e o módulo `relatorios` com `Resumos`; tamanho dos maiores documentos (invariante 10) | Não |
 | [R-0123](#r-0123) | 2026-12-15 | F6-T02.a | Gravação v2 na plataforma: metadados, versão, auditoria, `Versoes`, contadores e a porta `ContadorDeUso` | Não |
+| [R-0124](#r-0124) | 2026-12-15 | F6-T10.a | A porta de limites do plano (`LimitesDoPlano`, `criarLimitesV2`) e a venda contada em `vendasMes` no mesmo lote | Não |
 
 ## Modelo de entrada
 
@@ -3973,3 +3974,60 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/plataforma/infra/repositorioBaseV2.test.ts src/plataforma/dominio/auditoria.test.ts src/plataforma/tenancy`.
 - **Como reverter:** `git revert` do commit. Nenhum dado muda.
 - **De onde continuar:** T10.a (`Planos/interno`, contadores de `Uso` e a porta de limites nos casos de uso; o catálogo ainda não tem a camada `aplicacao` dos cadastros), depois T02.b. Em paralelo: T04 (executor `agente/f6-t04`, instância 2) e T06.b (executor `agente/f6-t06`, instância 3, ainda não iniciado por falta de memória na máquina).
+
+## R-0124
+
+**2026-12-15 · F6-T10.a · A porta de limites do plano e a venda contada em `vendasMes`**
+
+- **Decisões e IDs:** F6-T10.a; D-47, D-59, D-74; DoD-28; plano §5.5 (limites à prova de adulteração).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0124)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **O que foi feito:**
+  1. **`plataforma/aplicacao/limites.ts`** (novo):
+     - `conferirNoPlano(assinatura, uso, recurso, acrescimo)`, sobre o `verificarLimite` da F2-T12. Falha com `limite.excedido` (`detalhes`: recurso, limite e uso de antes) só quando o limite bloqueia; a venda (`vendasMes`) nunca bloqueia;
+     - a porta `LimitesDoPlano` (`conferir(recurso, acrescimo?)`), que os casos de uso de cadastro recebem a partir da T02.c e da T02.d;
+     - `SEM_LIMITES`, que vale até a virada.
+
+     A conferência no aparelho só serve para dar a mensagem certa sem ir ao servidor: quem garante o limite são as regras (`getAfter(Uso/atual)`, T06.b).
+  2. **`plataforma/infra/limites.ts`** (novo): `criarLimitesV2`. Lê `Uso/atual` do cache do aparelho e a assinatura da empresa na hora de conferir (ela muda com o plano). Sem o documento no cache, o uso conta como 0, e a regra recusa no servidor o que passar.
+  3. **A venda contada:**
+     - `registrarVendaV1` chama o `ContadorDeUso` no mesmo lote, com `vendasMes`, 1, a hora do relógio e a operação `Venda-{id}-1` (a auditoria da venda, D-74);
+     - o cancelamento não devolve a contagem (D-59, Q-30);
+     - `DependenciasDeVendas` ganha `contadorDeUso` e `relogio`, ligados em `app/composicao.ts`, que passa os adaptadores ao `criarCasosDeUso`.
+
+     O app continua com `SEM_CONTAGEM_DE_USO` até a T02.f, então nada é gravado em `Uso` ainda.
+  4. **Texto do erro** `erro.limite.excedido` no catálogo pt-BR.
+- **Fica para outras tarefas:**
+  - **`Planos/interno` e a assinatura da Crodiloja:** a migração M001 (T04, executor). O plano e o domínio dele (`PLANO_INTERNO`) já existem desde a F2-T12.
+  - **Ligar `criarLimitesV2` e `criarContadorDeUsoV2` na sessão:** a T02.b, que lê a assinatura da empresa, e a T02.f.
+  - **A conferência e a contagem nos cadastros de produto, depósito, foto, loja e membro:** os casos de uso v2 deles, na T02.c, T02.d e T08.
+  - **As regras dos limites e os testes da DoD-28 nas regras:** a T06.b.
+- **Mudança visível:** nenhuma.
+- **Testes:**
+  - `src/plataforma/aplicacao/limites.test.ts` (novo, 5 testes): cabe; limite atingido nega; a venda acima do limite passa; sem limite; campo que não é número conta 0; plano menor nega só o próximo cadastro; `SEM_LIMITES`.
+  - `src/plataforma/infra/limites.test.ts` (novo, 2 testes): lê `empresa/Uso/atual` do cache; a assinatura nova vale sem recriar a porta; sem cache, o uso é 0.
+  - `src/modulos/vendas/aplicacao/registrarVenda.test.ts`: a venda conta `vendasMes` no mesmo lote, com a operação `Venda-id-1-1`. `cancelarVenda.test.ts` e `editarVenda.test.ts` recebem as dependências novas.
+- **Execuções:**
+  - `npx tsc --noEmit` limpo;
+  - vitest nos arquivos tocados, em `src/app` e em `src/plataforma/i18n`: 19 arquivos, 75 testes;
+  - `npm run lint:base` ok;
+  - `npm run check:dependencias` ok (570 módulos);
+  - `npm run test:integracao`: 22 testes, instância 9, emulador encerrado no fim;
+  - `npm run verify` verde no pre-commit.
+- **Números do R-0123, que faltaram nele** (a entrada diz que estariam no fim e não estão):
+  - `verify`: 153 arquivos, 876 testes;
+  - bundle: abertura 128,75 kB de 130; depois do login 199,1 de 200; total 388,13 de 389;
+  - duas tentativas de commit falharam antes:
+    1. `lint:base`: um `expect` com dois argumentos e um teste conferido só por um ajudante, corrigidos no próprio teste;
+    2. 11 testes de tela, depois 1, estourando os 5 s, com a máquina sem memória (0,4 GB livres de 7,7) e o executor da T04 rodando junto. Rodados sozinhos, passaram (66 testes); o commit passou na 4ª tentativa, sem pular o hook.
+- **Arquivos:**
+  - `src/plataforma/aplicacao/limites.ts`, `src/plataforma/infra/limites.ts` e os testes (novos);
+  - `src/plataforma/i18n/catalogo.pt-BR.ts`;
+  - `src/modulos/vendas/aplicacao/{dependencias,registrarVenda}.ts` e os 3 testes dos casos de uso;
+  - `src/app/composicao.ts`;
+  - plano (andamento e status da T10) e este registro.
+
+  MAPA sem linha afetada.
+- **Como verificar:** `npx vitest run src/plataforma/aplicacao/limites.test.ts src/plataforma/infra/limites.test.ts src/modulos/vendas/aplicacao`.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda.
+- **De onde continuar:** T02.b (participações e sessão v2), com a ligação dos limites e do contador na sessão. Em paralelo: T04 (executor `agente/f6-t04`) e T06.b (executor ainda não iniciado, por falta de memória).
