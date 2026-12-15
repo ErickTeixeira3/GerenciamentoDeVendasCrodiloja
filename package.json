@@ -20,6 +20,7 @@
     "test": "vitest run",
     "test:cobertura": "vitest run --coverage",
     "test:rules": "node scripts/emu/executar.mjs --so firestore -- vitest run --config vitest.rules.config.ts",
+    "rules:gerar": "node scripts/rules/gerar.mjs",
     "test:integracao": "node scripts/emu/executar.mjs --so firestore -- vitest run --config vitest.integracao.config.ts",
     "test:e2e": "node scripts/emu/executar.mjs -- playwright test",
     "test:visual": "node scripts/emu/executar.mjs -- playwright test --config playwright.visual.config.ts",

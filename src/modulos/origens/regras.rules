@@ -1,0 +1,20 @@
+    // ======================= Origens (src/modulos/origens/regras.rules) =======================
+    // Origens e edições da loja: quem tem papel na loja lê; quem configura a loja grava. As edições ficam fechadas até o
+    // recurso `edicoes` ser ligado no plano (D-60).
+    function configuradorDasOrigens(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'origem.editar', l); }
+    function configuradorDasEdicoes(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'edicao.editar', l); }
+    function edicoesGravaveis(e, l) {
+      let emp = empresaDe(e);
+      return recursoLigado(emp, 'edicoes') && (ehAdmin() || configuradorDasEdicoes(membroDe(e), emp, l));
+    }
+
+    match /Empresas/{e}/Lojas/{l}/Origens/{id} {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaLojaOrigens(request.resource.data) && escritaNaLoja(e, l, id, 'Origem')
+        && (ehAdmin() || configuradorDasOrigens(membroDe(e), empresaDe(e), l));
+    }
+    match /Empresas/{e}/Lojas/{l}/Edicoes/{id} {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaLojaEdicoes(request.resource.data) && escritaNaLoja(e, l, id, 'Edicao')
+        && edicoesGravaveis(e, l);
+    }

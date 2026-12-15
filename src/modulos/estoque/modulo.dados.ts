@@ -23,5 +23,7 @@ export const DADOS_DO_ESTOQUE: ModuloDadosDef = {
     'estoque.definir': { grupo: 'estoque.movimentar' },
     'estoque.repor': { grupo: 'estoque.movimentar' },
     'estoque.transferir': { grupo: 'estoque.movimentar' },
+    // O depósito padrão da loja (Configuracoes/estoque, F6-T06.b): quem configura a loja.
+    'estoque.configurar': { grupo: 'loja.configurar' },
   },
 };

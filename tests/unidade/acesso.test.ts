@@ -53,6 +53,7 @@ const MATRIZ: [string, boolean, boolean, boolean, boolean][] = [
   ['estoque.definir', S, S, S, S],
   ['estoque.repor', S, S, S, S],
   ['estoque.transferir', S, S, S, S],
+  ['estoque.configurar', S, S, S, N],
   ['auditoria.verEmpresa', S, S, N, N],
   ['auditoria.exportarEmpresa', S, S, N, N],
   ['auditoria.verLoja', S, S, S, N],

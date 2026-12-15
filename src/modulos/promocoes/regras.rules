@@ -1,0 +1,14 @@
+    // ======================= Promoções (src/modulos/promocoes/regras.rules) =======================
+    // Da empresa e versionadas (D-75): todo membro lê (o PDV aplica); quem gere o catálogo grava (plano §5.5).
+    function gestorDasPromocoes(m, emp) { return gravaNaEmpresa(m, emp) && pode(m, 'promocao.editar', null); }
+
+    match /Empresas/{e}/Promocoes/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaPromocoes(request.resource.data) && escritaNaEmpresa(e, id, 'Promocao')
+        && (ehAdmin() || gestorDasPromocoes(membroDe(e), empresaDe(e)));
+    }
+    match /Empresas/{e}/Promocoes/{id}/Versoes/{v} {
+      allow read: if leitorDaEmpresa(e);
+      allow create: if esquemaVersaoEmpresaPromocoes(request.resource.data)
+        && versaoGravada(request.resource.data, v, getAfter(docNaEmpresa(e, 'Promocoes', id)).data); // [acesso]
+    }

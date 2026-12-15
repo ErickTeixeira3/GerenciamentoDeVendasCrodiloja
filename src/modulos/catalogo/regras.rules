@@ -1,0 +1,42 @@
+    // ======================= Catálogo (src/modulos/catalogo/regras.rules) =======================
+    // O catálogo é da empresa, compartilhado pelas lojas (Q-29): todo membro lê; quem gere o catálogo grava (o gerente
+    // da loja não, Q-29). Produtos e fotos contam no plano (D-59). O custo só é lido por quem vê custo (D-29).
+    function gestorDoCatalogo(m, emp) { return gravaNaEmpresa(m, emp) && pode(m, 'catalogo.editar', null); }
+    function catalogoGravavel(e) { return ehAdmin() || gestorDoCatalogo(membroDe(e), empresaDe(e)); }
+    // Cadastro contado: o gestor grava e o contador do plano confere (por exclusão lógica).
+    function cadastroDoCatalogo(e, campo) {
+      let emp = empresaDe(e);
+      return (ehAdmin() || gestorDoCatalogo(membroDe(e), emp)) && usoConfere(e, campo, deltaDaExclusao(), emp.assinatura);
+    }
+
+    match /Empresas/{e}/Categorias/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaCategorias(request.resource.data)
+        && escritaNaEmpresa(e, id, 'Categoria') && catalogoGravavel(e);
+    }
+    match /Empresas/{e}/Colecoes/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaColecoes(request.resource.data)
+        && escritaNaEmpresa(e, id, 'Colecao') && catalogoGravavel(e);
+    }
+    match /Empresas/{e}/Produtos/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaProdutos(request.resource.data)
+        && escritaNaEmpresa(e, id, 'Produto') && cadastroDoCatalogo(e, 'produtos');
+    }
+    match /Empresas/{e}/Produtos/{id}/Versoes/{v} {
+      allow read: if leitorDaEmpresa(e);
+      allow create: if esquemaVersaoEmpresaProdutos(request.resource.data)
+        && versaoGravada(request.resource.data, v, getAfter(docNaEmpresa(e, 'Produtos', id)).data); // [acesso]
+    }
+    match /Empresas/{e}/ProdutosCustos/{id} {
+      allow read: if ehAdmin() || leitorDoCusto(membroDe(e), empresaDe(e));
+      allow create, update: if esquemaEmpresaProdutosCustos(request.resource.data)
+        && escritaNaEmpresa(e, id, 'ProdutoCusto') && catalogoGravavel(e);
+    }
+    function leitorDoCusto(m, emp) { return leNaEmpresa(m, emp) && podeEmAlgumaLoja(m, 'custo.ver'); }
+    match /Empresas/{e}/FotosProdutos/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaFotosProdutos(request.resource.data)
+        && escritaNaEmpresa(e, id, 'FotoProduto') && cadastroDoCatalogo(e, 'fotos');
+    }

@@ -193,7 +193,8 @@ O plano da Crodiloja é `Planos/interno`, sem limites (F6-T10.a, M001).
 | `origem` | enum aberto: `app`, `script`, `migracao` | |
 | `resumo` | texto (≤ 2.000) | na criação, em vez de copiar o documento |
 | `alteracoes` | mapa ou `null` | na edição, só os campos alterados, com antes e depois (≤ 20 KB) |
-| `estoqueDelta` | lista de `{ varianteId, depositoId, loteId (ou null), delta (inteiro) }` ou `null` | nas operações que mexem no estoque |
+| `estoqueDelta` | lista de `{ varianteId, depositoId, loteId (ou null), delta (inteiro) }` ou `null` | nas operações que mexem no estoque; até 10 entradas (`TETO_DO_ESTOQUE_DELTA`: as regras conferem cada uma sem laço, F6-T06.b), uma por variante e depósito |
+| `dia` | `AAAA-MM-DD`, `null` ou ausente | opcional (F6-T06.b): o dia da venda (`registradaEm`, no fuso da loja) nas auditorias de registro, edição e cancelamento; o resumo do dia e o uso do mês conferem a própria chave contra ele |
 
 Nomes de `{Entidade}` (R-0133), os mesmos no app e nas migrações:
 

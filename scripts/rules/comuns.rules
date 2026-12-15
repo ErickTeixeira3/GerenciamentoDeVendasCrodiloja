@@ -1,0 +1,117 @@
+    // ======================= Funções comuns (scripts/rules/comuns.rules) =======================
+    // Usadas pelos trechos da plataforma e dos módulos. Cada chamada que lê um documento está marcada com [acesso]; o
+    // gerador conta essas chamadas por regra (relatório no início deste arquivo).
+
+    // ——— Conta (D-57) ———
+    function logado() { return request.auth != null; }
+    // Admin da plataforma: a claim `plataformaAdmin`, dada por script. Acessa todas as empresas.
+    function ehAdmin() { return request.auth != null && request.auth.token.get('plataformaAdmin', false) == true; }
+
+    // ——— Caminhos ———
+    function docEmpresa(e) { return /databases/$(database)/documents/Empresas/$(e); }
+    function docNaEmpresa(e, colecao, id) { return /databases/$(database)/documents/Empresas/$(e)/$(colecao)/$(id); }
+    function docNaLoja(e, l, colecao, id) {
+      return /databases/$(database)/documents/Empresas/$(e)/Lojas/$(l)/$(colecao)/$(id);
+    }
+    function docAuditoria(e, id) { return docNaEmpresa(e, 'Auditoria', id); }
+    function docUsoAtual(e) { return docNaEmpresa(e, 'Uso', 'atual'); }
+    // `{Entidade}-{id}-{versao}` (plano §5.1).
+    function idDaAuditoria(entidade, id, versao) { return entidade + '-' + id + '-' + string(versao); }
+
+    // ——— Membro, empresa e loja (D-25, D-56, D-59) ———
+    function membroDe(e) { return get(docNaEmpresa(e, 'Membros', request.auth.uid)).data; } // [acesso]
+    function empresaDe(e) { return get(docEmpresa(e)).data; } // [acesso]
+    function membroAtivo(m) { return m.ativo == true && m.excluido == false; }
+    // Encerrada: só o admin. Suspensa ou situação desconhecida: só leitura. Em teste, mesmo depois do `testeAte`:
+    // uso normal, só com o aviso na tela (D-83).
+    function empresaLegivel(emp) { return emp.situacao != 'encerrada'; }
+    function empresaGravavel(emp) { return emp.situacao in ['ativa', 'em_teste']; }
+    // A situação da loja vem da cópia na empresa, sem leitura a mais (D-74). Encerrada ou desconhecida: só leitura.
+    function lojaGravavel(emp, l) { return emp.situacaoLojas.get(l, '') == 'ativa'; }
+    // Papel na loja ou na empresa: algum grupo naquela loja, ou um grupo de loja na empresa toda (D-57, D-71).
+    function temAcessoALoja(m, l) {
+      return m.permissoes.lojas.get(l, []).size() > 0 || m.permissoes.empresa.hasAny(gruposDeLoja());
+    }
+    function temGrupoEmpresa(m, g) { return g in m.permissoes.empresa; }
+    function temGrupoLoja(m, g, l) { return g in m.permissoes.empresa || g in m.permissoes.lojas.get(l, []); }
+    function recursoLigado(emp, recurso) { return emp.assinatura.recursos.get(recurso, false) == true; }
+
+    function leNaEmpresa(m, emp) { return membroAtivo(m) && empresaLegivel(emp); }
+    function gravaNaEmpresa(m, emp) { return membroAtivo(m) && empresaGravavel(emp); }
+    function leNaLoja(m, emp, l) { return leNaEmpresa(m, emp) && temAcessoALoja(m, l); }
+    function gravaNaLoja(m, emp, l) { return gravaNaEmpresa(m, emp) && lojaGravavel(emp, l) && temAcessoALoja(m, l); }
+
+    // Leitura com o admin primeiro: sem a claim, a conta precisa ser membro ativo (sem membro, a leitura falha).
+    function leitorDaEmpresa(e) { return ehAdmin() || leNaEmpresa(membroDe(e), empresaDe(e)); }
+    function leitorDaLoja(e, l) { return ehAdmin() || leNaLoja(membroDe(e), empresaDe(e), l); }
+
+    // ——— Entidade editável (D-74, tipo 1; plano §5.1 e §5.5) ———
+    function criacao(d) {
+      return d.criadoEm == request.time && d.atualizadoEm == request.time
+        && d.criadoPorUid == request.auth.uid && d.atualizadoPorUid == request.auth.uid
+        && d.versao == 1 && d.excluido == false && d.excluidoEm == null && d.excluidoPorUid == null;
+    }
+    // Versão anterior + 1, autor e horário; `criado*` imutáveis; exclusão só lógica e sem volta.
+    function edicao(d, a) {
+      return a.excluido == false && d.versao == a.versao + 1
+        && d.atualizadoEm == request.time && d.atualizadoPorUid == request.auth.uid
+        && d.criadoEm == a.criadoEm && d.criadoPorUid == a.criadoPorUid
+        && (d.excluido == false
+          ? d.excluidoEm == null && d.excluidoPorUid == null
+          : d.excluidoEm == request.time && d.excluidoPorUid == request.auth.uid);
+    }
+    function criacaoOuEdicao(d) { return resource == null ? criacao(d) : edicao(d, resource.data); }
+    function naoMudou(d, a, campos) { return !d.diff(a).affectedKeys().hasAny(campos); }
+    function soMudou(d, a, campos) {
+      return d.diff(a).affectedKeys().hasOnly(campos.concat(['atualizadoEm', 'atualizadoPorUid', 'versao']));
+    }
+    // A auditoria da escrita, no mesmo lote (`getAfter`: sem ela, a escrita é negada).
+    function auditoriaDaEscrita(e, entidade, id, versao) {
+      return getAfter(docAuditoria(e, idDaAuditoria(entidade, id, versao))).data; // [acesso]
+    }
+    // Entidade da empresa (auditoria com `lojaId: null`) e da loja (auditoria com a loja).
+    function escritaNaEmpresa(e, id, entidade) {
+      let d = request.resource.data;
+      return criacaoOuEdicao(d) && auditoriaDaEscrita(e, entidade, id, d.versao).lojaId == null;
+    }
+    function escritaNaLoja(e, l, id, entidade) {
+      let d = request.resource.data;
+      return criacaoOuEdicao(d) && auditoriaDaEscrita(e, entidade, id, d.versao).lojaId == l;
+    }
+    // `Versoes/{v}` de uma entidade versionada (D-75): igual à entidade gravada neste mesmo lote, mais `vigenteDesde`.
+    function versaoGravada(d, v, entidade) {
+      return d.versao == int(v) && entidade.versao == d.versao && entidade.atualizadoEm == request.time
+        && d.vigenteDesde == request.time && d.diff(entidade).affectedKeys().hasOnly(['vigenteDesde']);
+    }
+
+    // ——— Limites do plano (D-59; plano §5.5, "Limites à prova de adulteração") ———
+    // O cadastro contado confere o próprio contador: depois == antes + delta, e cabe no limite quando sobe (`null` =
+    // sem limite). Vale em toda escrita da entidade, com delta 0 quando a contagem não muda.
+    function usoConfere(e, campo, delta, assinatura) {
+      let antes = get(docUsoAtual(e)).data[campo]; // [acesso]
+      let depois = getAfter(docUsoAtual(e)).data[campo]; // [acesso]
+      let limite = assinatura.limites.get(campo, null);
+      return depois == antes + delta && (delta <= 0 || limite == null || depois <= limite);
+    }
+    function deltaDoUso(contavaAntes, contaDepois) { return (contaDepois ? 1 : 0) - (contavaAntes ? 1 : 0); }
+    // Os cadastros contados por exclusão lógica (produtos, depósitos e fotos).
+    function deltaDaExclusao() {
+      return deltaDoUso(resource != null && resource.data.excluido == false, request.resource.data.excluido == false);
+    }
+
+    // ——— Contadores (D-74, tipo 3) ———
+    // A operação citada em `ultimaOperacao` é nova: não existia antes do lote.
+    function operacaoNova(e, d) {
+      return d.atualizadoEm == request.time && !exists(docAuditoria(e, d.ultimaOperacao)); // [acesso]
+    }
+    // A auditoria da operação, depois do lote (falha se não estiver no lote).
+    function operacao(e, d) { return getAfter(docAuditoria(e, d.ultimaOperacao)).data; } // [acesso]
+
+    // ——— Tempo ———
+    // Relógio do aparelho (`registradaEm`, `registradoEm`): até 5 minutos no futuro (plano §5.5).
+    function noPassado(t) { return t is timestamp && t <= request.time + duration.value(5, 'm'); }
+    // `dia` (AAAA-MM-DD no fuso da loja) contém o instante `t`, para qualquer fuso de UTC−12 a UTC+14.
+    function diaDoInstante(dia, t) {
+      let inicio = timestamp.date(int(dia[0:4]), int(dia[5:7]), int(dia[8:10]));
+      return t >= inicio - duration.value(14, 'h') && t < inicio + duration.value(36, 'h');
+    }

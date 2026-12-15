@@ -1,0 +1,15 @@
+    // ======================= Pagamentos (src/modulos/pagamentos/regras.rules) =======================
+    // As formas de pagamento da loja, versionadas (D-75): quem tem papel na loja lê; quem configura a loja grava. O
+    // documento tem id fixo em cada loja; a auditoria, que é da empresa, usa o id da loja (`FormasPagamento-{lojaId}-{versao}`, R-0133).
+    function configuradorDosPagamentos(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'pagamento.configurar', l); }
+
+    match /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaLojaConfiguracoesFormasPagamento(request.resource.data)
+        && escritaNaLoja(e, l, l, 'FormasPagamento') && (ehAdmin() || configuradorDosPagamentos(membroDe(e), empresaDe(e), l));
+    }
+    match /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento/Versoes/{v} {
+      allow read: if leitorDaLoja(e, l);
+      allow create: if esquemaVersaoLojaConfiguracoesFormasPagamento(request.resource.data)
+        && versaoGravada(request.resource.data, v, getAfter(docNaLoja(e, l, 'Configuracoes', 'formasPagamento')).data); // [acesso]
+    }

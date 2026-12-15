@@ -1,0 +1,23 @@
+    // ======================= Relatórios (src/modulos/relatorios/regras.rules) =======================
+    // O resumo do dia da loja (D-68) é um contador (D-74): só muda junto com uma venda, uma edição ou um cancelamento
+    // novos do mesmo lote, e só o resumo do dia guardado na auditoria da venda. Quem vê o histórico lê. O contribuidor
+    // (F6-T10.b, R-0128) grava por `merge` e incremento, sem ler: os mapas `por*` podem faltar, os campos fixos não. O
+    // membro é conferido pela venda do lote (a auditoria `Venda` só nasce com ela, e a venda só com quem vende ou edita
+    // naquela loja), sem acesso a mais. Ninguém apaga.
+    function leitorDosResumos(m, emp, l) { return leNaLoja(m, emp, l) && pode(m, 'venda.verHistorico', l); }
+
+    match /Empresas/{e}/Lojas/{l}/Resumos/{dia} {
+      allow read: if ehAdmin() || leitorDosResumos(membroDe(e), empresaDe(e), l);
+      allow create: if resumoDaOperacao(e, l, dia, 0);
+      allow update: if resumoDaOperacao(e, l, dia, resource.data.vendas);
+    }
+    // Na venda registrada, `vendas` soma exatamente 1; na edição não muda; no cancelamento, fica igual ou desce 1 (a
+    // contribuição do resumo, F6-T10.b, escolhe). Os outros valores o `audit:invariantes` confere com as vendas.
+    function resumoDaOperacao(e, l, dia, vendasAntes) {
+      let d = request.resource.data;
+      let a = operacao(e, d);
+      return esquemaLojaResumos(d) && operacaoNova(e, d)
+        && a.entidade == 'Venda' && a.lojaId == l && a.dia == dia
+        && (a.evento == 'VendaRegistrada' ? d.vendas == vendasAntes + 1
+          : d.vendas == vendasAntes || (a.evento == 'VendaCancelada' && d.vendas == vendasAntes - 1));
+    }

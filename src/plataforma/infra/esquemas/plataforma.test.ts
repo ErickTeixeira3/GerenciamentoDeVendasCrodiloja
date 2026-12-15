@@ -225,13 +225,16 @@ describe('esquemas v2 da plataforma (contrato)', () => {
       resumo: 'Venda de 2 itens',
       alteracoes: null,
       estoqueDelta: [{ varianteId: 'p1', depositoId: 'd1', loteId: null, delta: -2 }],
+      dia: '2026-12-14',
     };
     conferirContratoDoEsquema(ESQUEMA_DA_AUDITORIA, venda, {
       versao: 0,
       estoqueDelta: [{ varianteId: 'p1', depositoId: 'd1', loteId: null, delta: 0.5 }],
+      dia: '2026-12-32',
     });
     expect(
-      ESQUEMA_DA_AUDITORIA.safeParse({ ...venda, versao: null, origem: 'migracao', estoqueDelta: null }).success,
+      ESQUEMA_DA_AUDITORIA.safeParse({ ...venda, versao: null, origem: 'migracao', estoqueDelta: null, dia: null })
+        .success,
     ).toBe(true);
   });
 

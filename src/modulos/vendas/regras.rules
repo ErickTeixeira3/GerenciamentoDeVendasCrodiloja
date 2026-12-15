@@ -1,0 +1,48 @@
+    // ======================= Vendas (src/modulos/vendas/regras.rules) =======================
+    // O lote da venda (plano §4.6, D-43, D-59, D-68) grava 5 documentos sem nenhuma leitura no aparelho: a venda, o saldo
+    // do depósito, o resumo do dia, o uso do mês e a auditoria `Venda-{id}-1`, que guarda o `estoqueDelta` e o dia da
+    // venda no fuso da loja. Todos os papéis da loja vendem, editam e cancelam (D-46); excluir é sempre cancelar.
+    function vendedorDaLoja(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'venda.registrar', l); }
+    function alteradorDaVenda(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'venda.editar', l); }
+    function leitorDasVendas(m, emp, l) { return leNaLoja(m, emp, l) && pode(m, 'venda.verHistorico', l); }
+
+    match /Empresas/{e}/Lojas/{l}/Vendas/{id} {
+      allow read: if ehAdmin() || leitorDasVendas(membroDe(e), empresaDe(e), l);
+      allow create: if esquemaLojaVendas(request.resource.data) && vendaNova(e, l, id, request.resource.data);
+      allow update: if esquemaLojaVendas(request.resource.data)
+        && vendaAlterada(e, l, id, request.resource.data, resource.data);
+    }
+    // Registrar: venda ativa, do próprio vendedor, com a auditoria (o dia confere com `registradaEm`) e o uso do mês
+    // somado no mesmo lote (o limite de vendas só avisa, Q-30). O reenvio vira atualização e é negado com o lote todo.
+    function vendaNova(e, l, id, v) {
+      let a = auditoriaDaEscrita(e, 'Venda', id, 1);
+      return criacao(v) && v.status == 'ativa' && v.legado == false && v.cancelamento == null
+        && v.vendedorUid == request.auth.uid && noPassado(v.registradaEm)
+        && a.evento == 'VendaRegistrada' && a.lojaId == l && diaDoInstante(a.dia, v.registradaEm)
+        && getAfter(docNaEmpresa(e, 'Uso', a.dia[0:7])).data.ultimaOperacao == idDaAuditoria('Venda', id, 1) // [acesso]
+        && (ehAdmin() || vendedorDaLoja(membroDe(e), empresaDe(e), l));
+    }
+    // Editar ou cancelar (D-12, D-14): só a venda ativa; o que identifica a venda não muda; o cancelamento tem autor e
+    // horário e devolve todo o estoque (`estoqueAplicado` vazio).
+    function vendaAlterada(e, l, id, v, antes) {
+      let a = auditoriaDaEscrita(e, 'Venda', id, v.versao);
+      return edicao(v, antes) && v.excluido == false && antes.status == 'ativa'
+        && naoMudou(v, antes, ['codigo', 'registradaEm', 'vendedorUid', 'vendedorNome', 'canal', 'legado'])
+        && a.evento != 'VendaRegistrada' && a.lojaId == l && diaDoInstante(a.dia, v.registradaEm)
+        && (v.status == 'ativa' ? v.cancelamento == null
+          : v.status == 'cancelada' && v.cancelamento.em == request.time
+            && v.cancelamento.porUid == request.auth.uid && v.estoqueAplicado.size() == 0)
+        && (ehAdmin() || alteradorDaVenda(membroDe(e), empresaDe(e), l));
+    }
+    // Conferência da auditoria da venda (registrada pelo módulo, chamada pela regra da Auditoria): a venda foi gravada
+    // neste mesmo lote, na versão da auditoria. A regra da venda confere o resto (membro, empresa, loja e permissão).
+    function auditoriaDeVenda(e, a) {
+      let venda = getAfter(docNaLoja(e, a.lojaId, 'Vendas', a.entidadeId)).data; // [acesso]
+      return venda.versao == a.versao && venda.atualizadoEm == request.time;
+    }
+
+    // O custo das vendas antigas (D-13): só a migração grava; só quem vê custo na loja lê (D-29).
+    match /Empresas/{e}/Lojas/{l}/VendasCustos/{id} {
+      allow read: if ehAdmin() || leitorDoCustoDaLoja(membroDe(e), empresaDe(e), l);
+    }
+    function leitorDoCustoDaLoja(m, emp, l) { return leNaLoja(m, emp, l) && pode(m, 'custo.ver', l); }

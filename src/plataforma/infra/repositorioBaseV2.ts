@@ -73,6 +73,7 @@ export function criarEntidadesV2(colecao: string, ctx: ContextoDaGravacaoV2, opc
         resumo: autoria.resumo ?? (alteracoes === null && versao > 1 ? 'alterações grandes demais' : ''),
         alteracoes,
         estoqueDelta: autoria.estoqueDelta ?? null,
+        dia: autoria.dia ?? null,
       },
     );
     return auditoriaId;

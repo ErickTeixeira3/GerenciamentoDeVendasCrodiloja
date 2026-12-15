@@ -12,7 +12,14 @@
     "vitest/expect-expect": [
       "warn",
       {
-        "assertFunctionNames": ["expect", "assertFails", "assertSucceeds", "exigirRecusa", "conferirContratoDoEsquema"]
+        "assertFunctionNames": [
+          "expect",
+          "assertFails",
+          "assertSucceeds",
+          "exigirRecusa",
+          "conferirContratoDoEsquema",
+          "conferir"
+        ]
       }
     ]
   },

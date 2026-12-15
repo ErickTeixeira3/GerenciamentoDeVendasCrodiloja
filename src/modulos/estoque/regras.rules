@@ -1,0 +1,94 @@
+    // ======================= Estoque (src/modulos/estoque/regras.rules) =======================
+    // Depósitos, saldos e movimentos são da empresa (D-43, D-58): todo membro lê. Quem gere o catálogo cria e muda os
+    // depósitos (que contam no plano, D-59); quem movimenta o estoque numa loja do depósito muda o saldo, só pelo
+    // `estoqueDelta` da auditoria da operação (D-74). Os lotes ficam fechados até o recurso `lotes` ser ligado (D-61).
+    function gestorDosDepositos(m, emp) { return gravaNaEmpresa(m, emp) && pode(m, 'deposito.editar', null); }
+
+    match /Empresas/{e}/Depositos/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaDepositos(request.resource.data) && escritaNaEmpresa(e, id, 'Deposito')
+        && depositoGravado(e);
+    }
+    function depositoGravado(e) {
+      let emp = empresaDe(e);
+      return (ehAdmin() || gestorDosDepositos(membroDe(e), emp))
+        && usoConfere(e, 'depositos', deltaDaExclusao(), emp.assinatura);
+    }
+
+    // ——— Saldos (contador, D-43 e D-74) ———
+    // Nasce com o depósito, vazio; acompanha as lojas do depósito; e muda o saldo de cada variante exatamente pelo
+    // `estoqueDelta` da auditoria nova do lote (venda, edição, cancelamento ou movimento). Sem laço nas regras: a
+    // conferência por variante é desenrolada até o teto (`deltaDoEstoqueConfere`, gerada).
+    match /Empresas/{e}/Estoques/{dep} {
+      allow read: if leitorDaEmpresa(e);
+      allow create: if esquemaEmpresaEstoques(request.resource.data) && estoqueNovo(e, dep, request.resource.data);
+      allow update: if esquemaEmpresaEstoques(request.resource.data)
+        && (estoqueMovido(e, dep, request.resource.data) || estoqueDasLojas(e, dep, request.resource.data));
+    }
+    function estoqueNovo(e, dep, d) {
+      let deposito = getAfter(docNaEmpresa(e, 'Depositos', dep)).data; // [acesso]
+      return deposito.criadoEm == request.time && d.atualizadoEm == request.time
+        && d.ultimaOperacao == idDaAuditoria('Deposito', dep, 1)
+        && d.porVariante.size() == 0 && d.porLote.size() == 0 && d.lojaIds == deposito.lojaIds;
+    }
+    function estoqueDasLojas(e, dep, d) {
+      let deposito = getAfter(docNaEmpresa(e, 'Depositos', dep)).data; // [acesso]
+      return deposito.atualizadoEm == request.time && d.atualizadoEm == request.time
+        && d.ultimaOperacao == idDaAuditoria('Deposito', dep, deposito.versao)
+        && d.diff(resource.data).affectedKeys().hasOnly(['lojaIds', 'atualizadoEm', 'ultimaOperacao'])
+        && d.lojaIds == deposito.lojaIds;
+    }
+    function estoqueMovido(e, dep, d) {
+      let a = operacao(e, d);
+      return operacaoNova(e, d)
+        && d.diff(resource.data).affectedKeys().hasOnly(['porVariante', 'atualizadoEm', 'ultimaOperacao'])
+        && a.estoqueDelta != null
+        && deltaDoEstoqueConfere(d.porVariante, resource.data.porVariante, a.estoqueDelta, dep)
+        && (ehAdmin() || movimentadorDoDeposito(membroDe(e), a.lojaId, resource.data.lojaIds));
+    }
+    // A permissão de estoque vale na loja da operação, se ela usa o depósito; ou na empresa toda (D-57). A situação da
+    // empresa e da loja é conferida pela auditoria nova, que vem no mesmo lote.
+    function movimentadorDoDeposito(m, l, lojaIds) {
+      return membroAtivo(m)
+        && ((l != null && l in lojaIds && pode(m, 'estoque.ajustar', l)) || podeNaEmpresa(m, 'estoque.ajustar'));
+    }
+
+    // ——— Movimentos fora de venda (registro só de criação) ———
+    // Todo membro lê o histórico da empresa. Cria quem movimenta o estoque na loja do movimento, com a auditoria da
+    // operação no mesmo lote (R-0130, R-0133): `Movimento-{id}-1` no movimento avulso e `Reposicao-{refId}-1` nos da
+    // reposição. Migração e inventário ficam com os scripts.
+    match /Empresas/{e}/MovimentosEstoque/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create: if esquemaEmpresaMovimentosEstoque(request.resource.data)
+        && movimentoNovo(e, id, request.resource.data);
+    }
+    function movimentoNovo(e, id, d) {
+      let a = d.refId == null ? auditoriaDaEscrita(e, 'Movimento', id, 1) : auditoriaDaEscrita(e, 'Reposicao', d.refId, 1);
+      return d.uid == request.auth.uid && d.em == request.time && noPassado(d.registradoEm)
+        && d.tipo in ['AJUSTE', 'DEFINICAO', 'REPOSICAO', 'TRANSFERENCIA_SAIDA', 'TRANSFERENCIA_ENTRADA']
+        && a.lojaId == d.lojaId && a.estoqueDelta != null
+        && (ehAdmin() || movimentadorDaLoja(membroDe(e), empresaDe(e), d.lojaId));
+    }
+    function movimentadorDaLoja(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'estoque.ajustar', l); }
+
+    // ——— Lotes (D-61): só com o recurso `lotes` ligado ———
+    match /Empresas/{e}/Lotes/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaLotes(request.resource.data) && escritaNaEmpresa(e, id, 'Lote')
+        && lotesGravaveis(e);
+    }
+    function gestorDosLotes(m, emp) { return gravaNaEmpresa(m, emp) && pode(m, 'lote.editar', null); }
+    function lotesGravaveis(e) {
+      let emp = empresaDe(e);
+      return recursoLigado(emp, 'lotes') && (ehAdmin() || gestorDosLotes(membroDe(e), emp));
+    }
+
+    // ——— Configuracoes/estoque da loja (A3, M14): o depósito padrão ———
+    // Id fixo em cada loja; a auditoria, que é da empresa, usa o id da loja (`ConfiguracaoEstoque-{lojaId}-{versao}`, R-0133).
+    match /Empresas/{e}/Lojas/{l}/Configuracoes/estoque {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaLojaConfiguracoesEstoque(request.resource.data)
+        && escritaNaLoja(e, l, l, 'ConfiguracaoEstoque')
+        && (ehAdmin() || configuradorDoEstoque(membroDe(e), empresaDe(e), l));
+    }
+    function configuradorDoEstoque(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'estoque.configurar', l); }

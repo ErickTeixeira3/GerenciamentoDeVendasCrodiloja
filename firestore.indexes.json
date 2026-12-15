@@ -1,4 +1,339 @@
 {
-  "indexes": [],
-  "fieldOverrides": []
+  "indexes": [
+    {
+      "collectionGroup": "Vendas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "registradaEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Vendas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "origemId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "registradaEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Vendas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "edicaoId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "registradaEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Vendas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "vendedorUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "registradaEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Vendas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "categoriaIds",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "registradaEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Vendas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "colecaoIds",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "registradaEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "MovimentosEstoque",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "produtoId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "em",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Lotes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "produtoId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "validade",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Edicoes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "origemId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "inicio",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Auditoria",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "entidade",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "entidadeId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "em",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Auditoria",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "lojaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "em",
+          "order": "DESCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "Membros",
+      "fieldPath": "uid",
+      "ttl": false,
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "arrayConfig": "CONTAINS",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Vendas",
+      "fieldPath": "itens",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Vendas",
+      "fieldPath": "ajustes",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Vendas",
+      "fieldPath": "comissoes",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Vendas",
+      "fieldPath": "estoqueAplicado",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Estoques",
+      "fieldPath": "porVariante",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Estoques",
+      "fieldPath": "porLote",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Produtos",
+      "fieldPath": "variantes",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Produtos",
+      "fieldPath": "componentes",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "ProdutosCustos",
+      "fieldPath": "porVariante",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Resumos",
+      "fieldPath": "porOrigem",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Resumos",
+      "fieldPath": "porEdicao",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Resumos",
+      "fieldPath": "porPagamento",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Resumos",
+      "fieldPath": "porCategoria",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Resumos",
+      "fieldPath": "porColecao",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Resumos",
+      "fieldPath": "porVendedor",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Resumos",
+      "fieldPath": "semCategoria",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Resumos",
+      "fieldPath": "semColecao",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Auditoria",
+      "fieldPath": "alteracoes",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Auditoria",
+      "fieldPath": "estoqueDelta",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "FotosProdutos",
+      "fieldPath": "dataUrl",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "Produtos",
+      "fieldPath": "miniatura",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "ErrosApp",
+      "fieldPath": "pilha",
+      "ttl": false,
+      "indexes": []
+    }
+  ]
 }

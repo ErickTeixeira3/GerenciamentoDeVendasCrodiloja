@@ -158,6 +158,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0132](#r-0132) | 2026-12-15 | F6-T08 | Reversão da virada (`reverter-corte`), com teste no emulador; executor integrado | Não |
 | [R-0133](#r-0133) | 2026-12-15 | F6-T02.d, F6-T04 | Auditoria: mesmos nomes de entidade no app e nas migrações; formas de pagamento auditadas pelo id da loja | Não |
 | [R-0134](#r-0134) | 2026-12-15 | F6 | Ponto de parada da F6 (cota de tokens): o que está feito, o que está com executores e de onde continuar | Não |
+| [R-0135](#r-0135) | 2026-12-15 | F6-T06.b | Regras v2 geradas (`firestore.v2.rules`), testes das regras (100% das 4.611 expressões) e índices v2; executor integrado | Não |
 
 ## Modelo de entrada
 
@@ -4526,3 +4527,38 @@ Copie o bloco abaixo para cada entrada nova.
 - **Mudança visível:** nenhuma.
 - **Como verificar:** `git log --oneline` mostra do R-0130 ao R-0134; `git worktree list` mostra `f6-t06` e `f6-t02e`.
 - **Como reverter:** `git revert` do commit (só documentação).
+
+## R-0135
+
+**2026-12-15 · F6-T06.b · Regras v2 geradas, testes das regras e índices v2 (sem trocar o `firestore.rules`)**
+
+- **Decisões e IDs:** F6-T06.b; D-25, D-29, D-43, D-46, D-47, D-56, D-57, D-59, D-61, D-68, D-69, D-71, D-72, D-74, D-75, D-83, Q-29, Q-30; RSK-15; DoD-06, DoD-25, DoD-28; plano §4.6, §4.8, §5.4, §5.5. Segue o R-0121 (protótipo) e se alinha ao R-0127, R-0128, R-0130 e ao R-0133 (nomes das entidades na auditoria).
+- **Branch e origem:** preparado pelo executor na `agente/f6-t06` (worktree `C:\Users\erick\crodiloja-wt\f6-t06`), conciliado pelo coordenador com `package.json` (R-0131) e `docs/refatoracao/03-modelo-dados-v2.md` (R-0133) na `refactor/arquitetura` (commit com `(R-0135)` na mensagem).
+- **Ambiente:** local e emulador (`demo-teste-9` para `test:rules`, um projeto por arquivo de teste v2). Nenhuma homologação, produção ou publicação de regras.
+- **Desenho (por que um arquivo separado):** o `firestore.rules` é o de contenção, publicado em produção e usado pelo `test:integracao` e pelo E2E até a virada. As regras v2 são geradas em **`firestore.v2.rules`** (1.263 linhas), por `npm run rules:gerar`; um teste de unidade (no `verify`) falha se o arquivo gerado estiver desatualizado. A troca (`firestore.rules` apontar/receber o v2) fica para a T02.f. O `firebase.json` e o `firestore.rules` não mudaram.
+- **O que foi feito:**
+  1. **Gerador `scripts/rules/`:**
+     - `montar.ts`: junta `comuns.rules`, as permissões geradas das ações (`pode(m, 'acao', l)`), `permissoesCoerentes` (desenrolada até 10 lojas por membro), `deltaDoEstoqueConfere` (desenrolada em blocos de 5 até `TETO_DO_ESTOQUE_DELTA = 10`), `auditoriaDe<Entidade>(e, a)`, `esquema<Chave>(d)` e os `regras.rules` de cada dono, negando tudo nas coleções reservadas; acusa regra fora do modelo, coleção sem regra, ação não declarada e regra acima de 10 acessos estáticos;
+     - `estrutura.ts`: geração enxuta de `esquema<Chave>(d)` respeitando o limite de 1.000 expressões por documento;
+     - `acessos.ts`: conta estática de acessos (`get`/`getAfter`/`exists`/`existsAfter`);
+     - `regrasV2.ts` e `gerar.mjs` (`npm run rules:gerar` em `package.json`).
+  2. **`src/plataforma/infra/esquemas/descrever.ts`** (novo): descrição neutra dos esquemas `zod/mini`.
+  3. **Trechos escritos à mão:** `scripts/rules/comuns.rules`, `src/plataforma/regras.rules` e `src/modulos/{catalogo,estoque,origens,pagamentos,precificacao,promocoes,relatorios,vendas}/regras.rules` (alinhados aos nomes de entidade do R-0133).
+  4. **Esquema da auditoria:** campo novo e **opcional** `dia` (`AAAA-MM-DD` ou `null`) nas auditorias de venda (`AutoriaV2.dia`, `repositorioBaseV2` grava `autoria.dia ?? null`), além de `TETO_DO_ESTOQUE_DELTA = 10` em `src/plataforma/infra/esquemas/plataforma.ts`; `03-modelo-dados-v2.md` atualizado.
+  5. **Ação nova** `estoque.configurar` (grupo `loja.configurar`) em `src/modulos/estoque/modulo.dados.ts`, para `Configuracoes/estoque`, com cobertura na matriz de `tests/unidade/acesso.test.ts`.
+  6. **Testes das regras `tests/rules/v2/`** (substituindo `tests/rules/prototipo/`): `matriz.test.ts` (29 testes), `isolamento.test.ts` (71 testes), `situacao.test.ts` (15 testes), `venda.test.ts` (18 testes), `paridade.test.ts` (36 testes), `acessos.test.ts` (5 testes) e `cobertura.global.ts`.
+  7. **Testes do gerador** `scripts/rules/regras.test.ts` (12 testes).
+  8. **`firestore.indexes.json`:** 11 índices compostos, `Membros.uid` (`COLLECTION_GROUP`) e 22 isenções (`ProdutosCustos.porVariante`).
+  9. **`.oxlintrc.json` e `vitest.rules.config.ts`:** `conferir` em `assertFunctionNames`; `tsconfigPaths`, `globalSetup` de cobertura e `hookTimeout: 120_000`.
+- **Medições:**
+  - **RSK-15 (`tests/rules/v2/acessos.test.ts`):** estático do lote = **15** (venda 4, estoque 4, resumo 2, uso 2, auditoria 3); maior venda real (7 itens) e criação dos contadores no lote: folga **17** (**3 de 20** acessos usados no emulador); 2 contribuidores futuros (2 acessos cada) cabem na conta estática; com 4 contribuidores, folga medida **17**.
+  - **Cobertura das regras v2 (`cobertura.global.ts`):** **100,0% das 4.611 expressões** (0 linhas sem avaliação, nos 4 arquivos de teste que exercitam o `firestore.v2.rules` completo).
+- **Execuções:**
+  - `npm run rules:gerar` → `firestore.v2.rules` gerado (1.263 linhas), 0 diff;
+  - `npx vitest run scripts/rules` → 1 arquivo, 12 testes passando;
+  - `npm run test:rules` → 7 arquivos (6 de `v2/` + `contencao.test.ts`), **182 testes passando** (243,70 s), cobertura 100,0%;
+  - `npm run verify` e `npm run check:registro` verdes no commit.
+- **Arquivos:** criados `scripts/rules/*`, `firestore.v2.rules`, `src/plataforma/regras.rules`, `src/plataforma/infra/esquemas/descrever.ts`, `src/modulos/*/regras.rules`, `tests/rules/v2/*`; alterados `.oxlintrc.json`, `docs/refatoracao/03-modelo-dados-v2.md`, `firestore.indexes.json`, `package.json`, `src/modulos/estoque/modulo.dados.ts`, `src/plataforma/aplicacao/documentosV2.ts`, `src/plataforma/infra/esquemas/plataforma.{ts,test.ts}`, `src/plataforma/infra/repositorioBaseV2.ts`, `tests/unidade/acesso.test.ts`, `vitest.rules.config.ts`, `docs/refatoracao/02-plano.md` e este registro; removidos `tests/rules/prototipo/*` e `docs/refatoracao/pendentes/f6-t06.md`. MAPA sem linha afetada.
+- **Como verificar:** `npm run rules:gerar`, `npx vitest run scripts/rules`, `npm run test:rules`.
+- **Como reverter:** `git revert` do commit. Nada publicado, nenhum dado muda; o `firestore.rules` de contenção continua ativo até a T02.f.
+- **Pendências geradas:** ligar `AutoriaV2.dia` nas operações de venda (T02.e), respeitar `TETO_DO_ESTOQUE_DELTA = 10` em `reporEstoqueV2`/venda e promover `firestore.v2.rules` para `firestore.rules` na T02.f.

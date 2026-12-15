@@ -1,0 +1,179 @@
+    // ======================= Plataforma (src/plataforma/regras.rules) =======================
+    // As coleções da plataforma (plano §5.2 e §5.5). As funções comuns ficam em scripts/rules/comuns.rules; as de
+    // estrutura (`esquema*`) e as permissões (`pode`) são geradas dos esquemas e das ações declaradas.
+
+    // ——— Globais (fora das empresas) ———
+    // Sistema e Planos: só leitura, por qualquer conta logada (D-44, D-59). Quem grava são os scripts.
+    match /Sistema/{id} {
+      allow read: if logado();
+    }
+    match /Planos/{id} {
+      allow read: if logado();
+    }
+    match /Planos/{id}/Versoes/{v} {
+      allow read: if logado();
+    }
+    // Migracoes: fora do alcance do cliente (plano §6.2).
+    match /Migracoes/{id} {
+      allow read, write: if false;
+    }
+    // O perfil global é só da própria conta (D-49); fora das empresas, sem auditoria.
+    match /Usuarios/{uid} {
+      allow read: if logado() && request.auth.uid == uid;
+      allow create, update: if logado() && request.auth.uid == uid
+        && esquemaGlobalUsuarios(request.resource.data) && criacaoOuEdicao(request.resource.data);
+    }
+    // Um documento por erro, conta e dia (`{uid}-{AAAA-MM-DD}-{hash}`, D-78): só criação; só o admin lê.
+    match /ErrosApp/{id} {
+      allow read: if ehAdmin();
+      allow create: if logado() && erroDoApp(id, request.resource.data);
+    }
+    function erroDoApp(id, d) {
+      let prefixo = request.auth.uid + '-';
+      return esquemaGlobalErrosApp(d) && d.uid == request.auth.uid && d.em == request.time
+        && id.size() > prefixo.size() && id[0:prefixo.size()] == prefixo;
+    }
+
+    // ——— Empresa (D-56, D-59) ———
+    // O membro ativo lê o documento da empresa em qualquer situação, para o app saber a situação (encerrada: o app
+    // mostra o aviso; nada abaixo dela é lido). Só o admin cria; o titular muda só `nome` e `situacaoLojas`.
+    match /Empresas/{e} {
+      allow read: if ehAdmin() || membroAtivo(membroDe(e));
+      allow create: if ehAdmin() && esquemaGlobalEmpresas(request.resource.data) && escritaNaEmpresa(e, e, 'Empresa');
+      allow update: if esquemaGlobalEmpresas(request.resource.data) && escritaNaEmpresa(e, e, 'Empresa')
+        && (ehAdmin() || titularMudaEmpresa(membroDe(e), request.resource.data, resource.data));
+    }
+    function titularMudaEmpresa(m, d, a) {
+      return gravaNaEmpresa(m, a) && pode(m, 'loja.criar', null) && soMudou(d, a, ['nome', 'situacaoLojas']);
+    }
+
+    // ——— Lojas (D-58): o titular cria e encerra, dentro do limite; o gerente da loja muda nome e marca ———
+    // A auditoria da loja é da empresa (`lojaId` nulo): a loja nova ainda não está em `situacaoLojas` antes do lote.
+    match /Empresas/{e}/Lojas/{l} {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaEmpresaLojas(request.resource.data) && escritaNaEmpresa(e, l, 'Loja')
+        && lojaGravada(e, l, request.resource.data);
+    }
+    function contaLoja(d) { return d.situacao == 'ativa' && d.excluido == false; }
+    function lojaGravada(e, l, d) {
+      let emp = empresaDe(e);
+      return (ehAdmin() || gestorDaLoja(membroDe(e), emp, l, d))
+        && usoConfere(e, 'lojas', deltaDoUso(resource != null && contaLoja(resource.data), contaLoja(d)), emp.assinatura);
+    }
+    function gestorDaLoja(m, emp, l, d) {
+      return gravaNaEmpresa(m, emp) && (pode(m, 'loja.criar', null)
+        || (resource != null && lojaGravavel(emp, l) && pode(m, 'loja.perfil', l)
+          && soMudou(d, resource.data, ['nome', 'marca'])));
+    }
+
+    // ——— Membros (D-57, D-71) ———
+    // Lê o próprio membro (também pelo grupo de coleções, a única consulta entre empresas) e quem administra a equipe.
+    // Ninguém muda o próprio membro; o titular mexe em toda a equipe, inclusive em outro titular (§5.5); o gerente da
+    // empresa não mexe no titular nem nos gerentes da empresa; o gerente da loja só nos vendedores da própria loja. As `permissoes` precisam corresponder aos papéis.
+    match /{caminho=**}/Membros/{uid} {
+      allow read: if logado() && resource.data.uid == request.auth.uid;
+    }
+    match /Empresas/{e}/Membros/{uid} {
+      allow read: if logado() && (request.auth.uid == uid || ehAdmin() || leitorDaEquipe(membroDe(e), empresaDe(e)));
+      allow create, update: if esquemaEmpresaMembros(request.resource.data) && escritaNaEmpresa(e, uid, 'Membro')
+        && request.resource.data.uid == uid && permissoesCoerentes(request.resource.data) && membroGravado(e, uid);
+    }
+    function leitorDaEquipe(m, emp) {
+      return leNaEmpresa(m, emp) && (pode(m, 'equipe.gerirEmpresa', null) || pode(m, 'equipe.gerirLojas', null));
+    }
+    function contaMembro(d) { return d.ativo == true && d.excluido == false; }
+    function membroGravado(e, uid) {
+      let d = request.resource.data;
+      let a = resource == null ? d : resource.data;
+      let emp = empresaDe(e);
+      return (ehAdmin() || gestorDoMembro(membroDe(e), emp, uid, d, a))
+        && usoConfere(e, 'membros', deltaDoUso(resource != null && contaMembro(a), contaMembro(d)), emp.assinatura);
+    }
+    function gestorDoMembro(m, emp, uid, d, a) {
+      return gravaNaEmpresa(m, emp) && uid != request.auth.uid
+        && (pode(m, 'equipe.gerirEmpresa', null)
+          || (a.papelEmpresa == null && d.papelEmpresa == null
+            && (pode(m, 'equipe.gerirLojas', null) || vendedorDaPropriaLoja(m, emp, d, a))));
+    }
+    function vendedorDaPropriaLoja(m, emp, d, a) {
+      let ls = d.lojas.keys();
+      return ls.size() == 1 && d.lojas[ls[0]] == 'vendedor'
+        && a.lojas.keys().hasOnly(ls) && a.lojas.values().hasOnly(['vendedor'])
+        && lojaGravavel(emp, ls[0]) && pode(m, 'equipe.gerirVendedores', ls[0]);
+    }
+
+    // ——— Convites (F8-T11): só leitura pela equipe até o fluxo existir ———
+    match /Empresas/{e}/Convites/{id} {
+      allow read: if ehAdmin() || leitorDaEquipe(membroDe(e), empresaDe(e));
+    }
+
+    // ——— Uso (D-59): contadores do plano, lidos por quem vê o plano ———
+    function leitorDoUso(e) { return ehAdmin() || leitorDoPlano(membroDe(e), empresaDe(e)); }
+    function leitorDoPlano(m, emp) { return leNaEmpresa(m, emp) && pode(m, 'assinatura.ver', null); }
+    // `Uso/atual` nasce com a empresa (admin ou script) e só muda em 1, num só contador, com a entidade contada gravada
+    // no mesmo lote (a regra dela confere o contador e o limite).
+    match /Empresas/{e}/Uso/atual {
+      allow read: if leitorDoUso(e);
+      allow create: if ehAdmin() && esquemaEmpresaUsoAtual(request.resource.data)
+        && request.resource.data.ultimaOperacao == idDaAuditoria('Empresa', e, 1)
+        && request.resource.data.atualizadoEm == request.time;
+      allow update: if esquemaEmpresaUsoAtual(request.resource.data) && usoAtualDaOperacao(e);
+    }
+    function campoDoUso(entidade) {
+      return { 'Loja': 'lojas', 'Membro': 'membros', 'Produto': 'produtos', 'Deposito': 'depositos',
+        'FotoProduto': 'fotos' }[entidade];
+    }
+    function colecaoContada(entidade) {
+      return { 'Loja': 'Lojas', 'Membro': 'Membros', 'Produto': 'Produtos', 'Deposito': 'Depositos',
+        'FotoProduto': 'FotosProdutos' }[entidade];
+    }
+    function usoAtualDaOperacao(e) {
+      let d = request.resource.data;
+      let a = operacao(e, d);
+      let campo = campoDoUso(a.entidade);
+      let entidade = getAfter(docNaEmpresa(e, colecaoContada(a.entidade), a.entidadeId)).data; // [acesso]
+      return operacaoNova(e, d)
+        && d.diff(resource.data).affectedKeys().hasOnly([campo, 'atualizadoEm', 'ultimaOperacao'])
+        && (d[campo] - resource.data[campo]) in [1, -1]
+        && entidade.versao == a.versao && entidade.atualizadoEm == request.time;
+    }
+    // `Uso/{AAAA-MM}`: só a venda soma, em 1, no mês do dia guardado na auditoria dela (Q-30: o limite só avisa).
+    match /Empresas/{e}/Uso/{mes} {
+      allow read: if leitorDoUso(e);
+      allow create: if usoDoMes(e, mes, 0);
+      allow update: if usoDoMes(e, mes, resource.data.vendas);
+    }
+    function usoDoMes(e, mes, antes) {
+      let d = request.resource.data;
+      let a = operacao(e, d);
+      return esquemaEmpresaUso(d) && operacaoNova(e, d) && d.vendas == antes + 1
+        && a.entidade == 'Venda' && a.evento == 'VendaRegistrada' && a.versao == 1 && a.dia[0:7] == mes;
+    }
+
+    // ——— Auditoria (D-69, D-74): só criação, no lote da operação ———
+    // Lê: quem audita a empresa (tudo) ou a loja (só a loja). Cria: o autor logado, com o id `{Entidade}-{id}-{versao}`.
+    // A entidade que tem conferência própria (registrada pelo módulo dono, `auditoriaDe<Entidade>`) confere a própria
+    // escrita no lote; as outras exigem um membro que grava na empresa e na loja da auditoria.
+    match /Empresas/{e}/Auditoria/{id} {
+      allow read: if ehAdmin() || leitorDaAuditoria(membroDe(e), empresaDe(e), resource.data.lojaId);
+      allow create: if auditoriaNova(e, id, request.resource.data);
+    }
+    function leitorDaAuditoria(m, emp, l) {
+      return leNaEmpresa(m, emp)
+        && (pode(m, 'auditoria.verEmpresa', null) || (l != null && pode(m, 'auditoria.verLoja', l)));
+    }
+    function auditoriaNova(e, id, a) {
+      return esquemaEmpresaAuditoria(a) && a.uid == request.auth.uid && a.em == request.time && a.origem == 'app'
+        && a.versao != null && id == idDaAuditoria(a.entidade, a.entidadeId, a.versao)
+        && (a.estoqueDelta == null || estoqueDeltaValido(a.estoqueDelta))
+        && (temConferenciaDaAuditoria(a.entidade) ? conferenciaDaAuditoria(e, a)
+          : (ehAdmin() || autorNaEmpresa(membroDe(e), empresaDe(e), a.lojaId)));
+    }
+    function autorNaEmpresa(m, emp, l) {
+      return gravaNaEmpresa(m, emp) && (l == null || (lojaGravavel(emp, l) && temAcessoALoja(m, l)));
+    }
+
+    // ——— Configuracoes/alertas (D-61): desligado até o aviso existir; os membros leem ———
+    match /Empresas/{e}/Configuracoes/alertas {
+      allow read: if leitorDaEmpresa(e);
+    }

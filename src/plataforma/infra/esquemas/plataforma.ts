@@ -5,6 +5,7 @@ import * as z from 'zod/mini';
 import { LIMITES } from '../../assinatura/assinatura';
 import {
   contador,
+  DIA,
   entidadeEditavel,
   enumAberto,
   ID,
@@ -163,6 +164,14 @@ export const ESQUEMA_DO_USO_DO_MES = contador({ vendas: NAO_NEGATIVO });
 /** Origem de um registro de auditoria. */
 export const ORIGENS_DA_AUDITORIA = ['app', 'script', 'migracao'] as const;
 
+/**
+ * Entradas no `estoqueDelta` de uma operação (F6-T06.b): as regras conferem cada uma sem laço, e o limite de 1.000
+ * expressões por documento deixa uns 14 por depósito; 10 deixa folga (a maior venda real tem 7 variantes). Acima
+ * disso, as regras negam o lote: a reposição se divide em operações de até 10 itens, e a venda, em duas. O app
+ * ainda não confere o teto (F6-T02.f).
+ */
+export const TETO_DO_ESTOQUE_DELTA = 10;
+
 /** Diferença de estoque de uma operação (D-43, D-61): por variante, depósito e lote. */
 export const ESTOQUE_DELTA = z.array(
   z.strictObject({ varianteId: ID, depositoId: ID, loteId: ID_OU_NULO, delta: z.int() }),
@@ -185,6 +194,12 @@ export const ESQUEMA_DA_AUDITORIA = registroDeCriacao({
   resumo: texto(2000),
   alteracoes: z.nullable(z.record(z.string(), z.unknown())),
   estoqueDelta: z.nullable(ESTOQUE_DELTA),
+  /**
+   * Campo novo e opcional (ausente = `null`). O dia da venda (o do `registradaEm`, no fuso da loja) nas operações de venda (registro, edição e cancelamento,
+   * que mexem no resumo desse dia, R-0128); `null` nas outras. O resumo e o uso do mês conferem a própria chave contra
+   * ele (F6-T06.b).
+   */
+  dia: z.optional(z.nullable(DIA)),
 });
 
 /** `Empresas/{e}/Configuracoes/alertas` (D-61): fontes de alerta, todas desligadas até o aviso existir. */

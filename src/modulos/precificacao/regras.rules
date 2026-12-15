@@ -1,0 +1,15 @@
+    // ======================= Precificação (src/modulos/precificacao/regras.rules) =======================
+    // Regras de preço da loja, versionadas (D-75), com o id da origem (M4): quem tem papel na loja lê; quem configura
+    // a loja grava (plano §5.5).
+    function configuradorDosPrecos(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'regraPreco.editar', l); }
+
+    match /Empresas/{e}/Lojas/{l}/RegrasPreco/{id} {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaLojaRegrasPreco(request.resource.data) && escritaNaLoja(e, l, id, 'RegraPreco')
+        && (ehAdmin() || configuradorDosPrecos(membroDe(e), empresaDe(e), l));
+    }
+    match /Empresas/{e}/Lojas/{l}/RegrasPreco/{id}/Versoes/{v} {
+      allow read: if leitorDaLoja(e, l);
+      allow create: if esquemaVersaoLojaRegrasPreco(request.resource.data)
+        && versaoGravada(request.resource.data, v, getAfter(docNaLoja(e, l, 'RegrasPreco', id)).data); // [acesso]
+    }
