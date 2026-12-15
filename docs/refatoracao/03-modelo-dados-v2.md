@@ -195,6 +195,17 @@ O plano da Crodiloja é `Planos/interno`, sem limites (F6-T10.a, M001).
 | `alteracoes` | mapa ou `null` | na edição, só os campos alterados, com antes e depois (≤ 20 KB) |
 | `estoqueDelta` | lista de `{ varianteId, depositoId, loteId (ou null), delta (inteiro) }` ou `null` | nas operações que mexem no estoque |
 
+Nomes de `{Entidade}` (R-0133), os mesmos no app e nas migrações:
+
+| Coleção | Entidade | `{id}` |
+|---|---|---|
+| `Empresas`, `Lojas`, `Membros` | `Empresa`, `Loja`, `Membro` | o do documento |
+| `Categorias`, `Colecoes`, `Produtos`, `ProdutosCustos`, `FotosProdutos` | `Categoria`, `Colecao`, `Produto`, `ProdutoCusto`, `FotoProduto` | o do documento |
+| `Depositos`, `Promocoes`, `Origens`, `RegrasPreco`, `Vendas` | `Deposito`, `Promocao`, `Origem`, `RegraPreco`, `Venda` | o do documento |
+| `Lojas/{l}/Configuracoes/estoque` e `/formasPagamento` | `ConfiguracaoEstoque` e `FormasPagamento` | o **id da loja**: a `Auditoria` é da empresa, e duas lojas colidiriam |
+| `Empresas/{e}/Configuracoes/alertas` | `ConfiguracaoDeAlertas` | o do documento |
+| Operação sem entidade editável | `Movimento` (um movimento), `Reposicao` (os movimentos levam `refId` = o id), `Migracao` (`Migracao-{Mnnn}-1`) | o da operação; versão 1 |
+
 **`Empresas/{e}/Configuracoes/alertas`** · entidade editável · gerente da empresa (D-61)
 
 | Campo | Tipo |

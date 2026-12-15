@@ -44,7 +44,10 @@ export interface Migracao {
   gerar(ctx: ContextoDaMigracao): ResultadoDaMigracao;
 }
 
-/** Nome da entidade na auditoria, pela chave da coleção (`{Entidade}-{id}-{versao}`, plano §5.1). */
+/**
+ * Nome da entidade na auditoria, pela chave da coleção (`{Entidade}-{id}-{versao}`, plano §5.1). Os mesmos nomes que o
+ * app grava (R-0133; a tabela fica em `docs/refatoracao/03-modelo-dados-v2.md`, Auditoria).
+ */
 export const ENTIDADES: Readonly<Record<string, string>> = {
   'global/Empresas': 'Empresa',
   'empresa/Lojas': 'Loja',
@@ -53,14 +56,14 @@ export const ENTIDADES: Readonly<Record<string, string>> = {
   'empresa/Categorias': 'Categoria',
   'empresa/Colecoes': 'Colecao',
   'empresa/Produtos': 'Produto',
-  'empresa/ProdutosCustos': 'CustoDoProduto',
-  'empresa/FotosProdutos': 'FotoDoProduto',
+  'empresa/ProdutosCustos': 'ProdutoCusto',
+  'empresa/FotosProdutos': 'FotoProduto',
   'empresa/Depositos': 'Deposito',
   'empresa/Promocoes': 'Promocao',
-  'loja/Configuracoes/estoque': 'ConfiguracaoDoEstoque',
-  'loja/Configuracoes/formasPagamento': 'FormasDePagamento',
+  'loja/Configuracoes/estoque': 'ConfiguracaoEstoque',
+  'loja/Configuracoes/formasPagamento': 'FormasPagamento',
   'loja/Origens': 'Origem',
-  'loja/RegrasPreco': 'RegraDePreco',
+  'loja/RegrasPreco': 'RegraPreco',
   'loja/Vendas': 'Venda',
 };
 

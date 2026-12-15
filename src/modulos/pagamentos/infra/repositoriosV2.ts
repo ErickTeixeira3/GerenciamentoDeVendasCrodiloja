@@ -13,9 +13,6 @@ import { configDePagamentosDeLegado, type AjusteDaForma } from '../dominio/confi
 import { formasPadraoParaTelaV1 } from './mapperV1';
 import type { RepositoriosDePagamentos } from './repositorios';
 
-/** O id que nomeia a auditoria do documento único. */
-const ID = 'formasPagamento';
-
 const ajusteAtivavel = (a: AjusteDaForma): Dados => {
   const ajuste: Ajuste = a.ajuste;
   return ajuste.modo === 'percentual'
@@ -47,6 +44,8 @@ export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2): R
     daLoja: true,
     porDocumento: true,
   });
+  /** O documento é da loja e a `Auditoria` é da empresa: o id da loja nomeia a auditoria (`FormasPagamento-{loja}-{n}`). */
+  const ID = ctx.lojaId;
   return {
     formas: {
       ouvirParaTelaV1: (aoMudar: (config: DocumentoV1) => void, aoFalhar: AoFalhar) =>

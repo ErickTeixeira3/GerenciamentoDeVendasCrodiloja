@@ -62,6 +62,6 @@ describe('formas de pagamento v2', () => {
       metodos: { dinheiro: { desconto: { ativo: true, modo: 'valor', centavos: 300 } } },
     });
     expect(banco.ler(`${CAMINHO}/Versoes/2`)).toMatchObject({ versao: 2 });
-    expect(banco.ler(`${DA_EMPRESA}/Auditoria/FormasPagamento-formasPagamento-2`)).toMatchObject({ lojaId: 'loja1' });
+    expect(banco.ler(`${DA_EMPRESA}/Auditoria/FormasPagamento-loja1-2`)).toMatchObject({ lojaId: 'loja1' });
   });
 });

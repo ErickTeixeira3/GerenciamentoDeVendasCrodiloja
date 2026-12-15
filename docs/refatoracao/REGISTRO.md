@@ -156,6 +156,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0130](#r-0130) | 2026-12-15 | F6-T02.c | Catálogo e estoque v2 (repositórios de tela e casos de uso), sem ligar no app; executor integrado | Não |
 | [R-0131](#r-0131) | 2026-12-15 | F6-T04 | Migrações M001–M014 e M016, executor, auditorias e aceite no emulador; executor integrado | Não |
 | [R-0132](#r-0132) | 2026-12-15 | F6-T08 | Reversão da virada (`reverter-corte`), com teste no emulador; executor integrado | Não |
+| [R-0133](#r-0133) | 2026-12-15 | F6-T02.d, F6-T04 | Auditoria: mesmos nomes de entidade no app e nas migrações; formas de pagamento auditadas pelo id da loja | Não |
 
 ## Modelo de entrada
 
@@ -4448,3 +4449,26 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** os dois comandos acima (o segundo precisa da semente em `crodiloja-dados\seed\r4-20261214` ou em `CRODILOJA_SEMENTE_MIGRACOES`).
 - **Como reverter:** `git revert` do commit. Nenhum dado muda fora do emulador.
 - **De onde continuar:** o ensaio na homologação (F6-T05.b, coordenador): migrar, usar o app v2, republicar o anterior e rodar `reverter-corte.ts --env hml` (simulação, `--apply --confirmar <código>`).
+
+## R-0133
+
+**2026-12-15 · F6-T02.d e F6-T04 · Auditoria com os mesmos nomes no app e nas migrações**
+
+- **Decisões e IDs:** F6-T02.d e F6-T04 (correção do R-0127 e do R-0131); D-69, D-74; plano §5.1.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0133)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **Problemas:**
+  1. **Colisão de ids** (achado pelo executor da T02.c, R-0130, pergunta 3): a auditoria das formas de pagamento v2 (R-0127) usava o id fixo `formasPagamento`. Como a `Auditoria` é da empresa, duas lojas da mesma empresa gravariam o mesmo `FormasPagamento-formasPagamento-1`, e a segunda seria recusada.
+  2. **Nomes diferentes** (achado pelo coordenador na integração da T04): para cinco entidades, a migração (R-0131) e o app davam nomes diferentes na auditoria. O app usava `ProdutoCusto`, `FotoProduto`, `ConfiguracaoEstoque`, `FormasPagamento` e `RegraPreco`; a migração, `CustoDoProduto`, `FotoDoProduto`, `ConfiguracaoDoEstoque`, `FormasDePagamento` e `RegraDePreco`. A versão 1 migrada e a versão 2 gravada pelo app ficariam com nomes diferentes, e as regras da T06.b não teriam um nome só para conferir.
+- **O que foi feito:**
+  1. `src/modulos/pagamentos/infra/repositoriosV2.ts`: o id da auditoria é o da loja, `FormasPagamento-{lojaId}-{n}`, como na configuração do estoque (R-0130) e na migração.
+  2. `scripts/migrations/lib/comuns.ts` (`ENTIDADES`): os nomes do app.
+  3. `docs/refatoracao/03-modelo-dados-v2.md` (Auditoria): a tabela dos nomes de entidade e do `{id}` de cada coleção, inclusive as operações sem entidade editável (`Movimento`, `Reposicao` e `Migracao`). Os nomes foram repassados ao executor da T06.b.
+- **Mudança visível:** nenhuma. Nada está ligado no app, e nada foi migrado fora do emulador.
+- **Execuções:**
+  - `npx tsc --noEmit` ok;
+  - vitest em `src/modulos/pagamentos`, `scripts/migrations` e `scripts/audit`: 70 testes;
+  - `npm run verify` verde no pre-commit.
+- **Arquivos:** `src/modulos/pagamentos/infra/repositoriosV2.ts` e o teste, `scripts/migrations/lib/comuns.ts`, `docs/refatoracao/03-modelo-dados-v2.md` e este registro. MAPA sem linha afetada.
+- **Como verificar:** `npx vitest run src/modulos/pagamentos scripts/migrations`.
+- **Como reverter:** `git revert` do commit.
