@@ -153,6 +153,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0127](#r-0127) | 2026-12-15 | F6-T02.d | Precificação, promoções e pagamentos v2 (repositórios de tela), sem ligar no app | Não |
 | [R-0128](#r-0128) | 2026-12-15 | F6-T10.b | Resumo do dia: contribuidor v2 do lote de venda no módulo relatorios, sem ligar no app | Não |
 | [R-0129](#r-0129) | 2026-12-15 | F6-T09.a | Portas das expansões sem implementação e testes de encaixe (DoD-26) | Não |
+| [R-0130](#r-0130) | 2026-12-15 | F6-T02.c | Catálogo e estoque v2 (repositórios de tela e casos de uso), sem ligar no app; executor integrado | Não |
 
 ## Modelo de entrada
 
@@ -4292,3 +4293,75 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run tests/extensao`.
 - **Como reverter:** `git revert` do commit.
 - **De onde continuar:** integrar os executores (T02.c, T04 e T08, T06.b); depois a T02.e, a T09.b e a T02.f.
+
+## R-0130
+
+**2026-12-15 · F6-T02.c · Catálogo e estoque v2 (sem ligar no app)**
+
+- **Decisões e IDs:** F6-T02.c; D-21, D-29, D-43, D-51, D-59, D-72, D-73, D-74, D-75, D-84; A2, A3, A4, M3, M14; DoD-28; plano §4.3, §5.1 a §5.3.
+- **Branch e commits:** feito pelo executor na `agente/f6-t02c` (worktree `C:\Users\erick\crodiloja-wt\f6-t02c`), sobre o `b9c2ae2` (R-0127), em dois commits (`dc064f0` estoque e `36f7e3e` catálogo). O coordenador integrou os dois num commit só (squash) na `refactor/arquitetura`, sobre o `4f9a4ad` (R-0129); o commit traz `(R-0130)` na mensagem.
+- **Ambiente:** local, só o banco em memória. Nenhum emulador, homologação ou produção.
+- **O que foi feito:**
+  1. **`estoque/aplicacao/estoqueV2.ts`** (novo), os casos de uso v2 com as assinaturas da tela de hoje (`DefinicaoDeEstoque`, `AjusteDeEstoque`, `ItemDaReposicao`; a variante é o id do produto, D-51):
+     - `aplicarDeltasDeEstoqueV2(escritas, estoques, deltas, ultimaOperacao)`: um incremento por depósito em `Estoques/{depositoId}` (`porVariante` e, com lote, `porLote`), somando a mesma variante e pulando a soma zero; delta não inteiro é erro de programação. É a função da venda v2 (T02.e), em `estoque/publico/aplicacao`;
+     - `escreverOperacaoDeEstoque`: os `MovimentosEstoque` (registro), a auditoria da operação com o `estoqueDelta` (evento `EstoqueAjustado`) e os incrementos com a `ultimaOperacao` = essa auditoria. Um movimento só: auditoria `Movimento-{movimentoId}-1` (plano §5.1) e `refId: null`; a reposição: uma auditoria `Reposicao-{operacaoId}-1` por lote e os movimentos com `refId` = a operação;
+     - `ajustarEstoqueV2` e `reporEstoqueV2` em lote, com a confirmação do servidor, como hoje (reposição de 400 em 400 itens: movimentos + auditoria + incremento cabem nas 500 operações); `definirEstoqueV2` em transação (D-43), que lê o saldo no servidor e grava a diferença;
+     - sem depósito (`null`, `''` ou "todos"): o padrão da loja; sem ele, `estoque.semDeposito`. Quantidade não inteira: `estoque.quantidadeInvalida`. Delta zero e "Definir" no mesmo valor não gravam nada.
+  2. **`estoque/aplicacao/depositoPadraoV2.ts`** (novo): `depositoPadraoId` em `Lojas/{l}/Configuracoes/estoque` (A3, M14; com o `porDocumento` do R-0127), editado ou criado, com a auditoria `ConfiguracaoEstoque-{lojaId}-{n}`.
+  3. **`estoque/infra/repositoriosV2.ts`** (novo), `criarRepositoriosDoEstoqueV2(ctx)` → `{ depositos, casosDeUso, paraOCatalogo, paraAVenda }`:
+     - `depositos`: a interface de tela do v1 (`RepositoriosDoEstoqueDaTela`, sem o `base`), mais `restaurar`. Lista só os depósitos com a loja da sessão em `lojaIds`, com `padrao` vindo da configuração da loja (`depositoParaTelaV1` e `compararDepositosV1`, o padrão primeiro). Criar confere o limite `depositos` e grava, no mesmo lote, o depósito (`lojaIds: [loja]`), o contador `Estoques/{id}` vazio (`porVariante`, `porLote` e `lojaIds`), o uso (+1, operação `Deposito-{id}-1`) e, com `padrao`, a configuração. `atualizar` com `padrao: false` no padrão atual o desfaz (`null`). Excluir devolve o uso (−1; excluir de novo não desconta); restaurar confere o limite e soma;
+     - `casosDeUso`: `definir`, `ajustar`, `repor` e `definirDepositoPadrao(depositoId, ids?)` (a lista não é mais usada);
+     - `paraOCatalogo`: `ouvirSaldos` (saldos por depósito e variante, só dos depósitos da loja) e `prepararAcerto` (o acerto do campo de estoque do formulário do produto: um movimento DEFINICAO no depósito padrão, no lote do produto);
+     - `paraAVenda`: `estoques` (o `ContadoresV2` de `Estoques`) e `depositoPadrao()`, para a T02.e.
+  4. **`catalogo/infra/repositoriosV2.ts`** (novo), `criarRepositoriosDoCatalogoV2(ctx, { estoque, veCusto? })`, com a interface de tela do v1 (`RepositoriosDoCatalogoDaTela`):
+     - `categorias` e `colecoes`: `nome` e `nomeBusca`, auditoria `Categoria-…`/`Colecao-…` (dados da empresa, `lojaId: null`), `renomear` sem ler o nome antigo (a auditoria tem o antes e o depois), e `ouvir` com as entidades do domínio;
+     - `produtos.criar`: confere `produtos` (e `fotos`, com foto) e grava no mesmo lote o produto v2 (versionado, `Versoes/1`; variante única com o id do produto, `un`, 0 casas, sem lote; `tipo: 'simples'`, `canais: ['pdv']`, `disponivelEm: null`; preço em centavos; sem custo e sem estoque), `ProdutosCustos/{id}` (custo e o 1º item do histórico, com o relógio do aparelho: o Firestore não aceita a hora do servidor dentro de lista), `FotosProdutos/{id}` (com bytes, largura e altura), o uso (`produtos` +1 e `fotos` +1, cada um com a auditoria da entidade contada) e o estoque inicial do formulário pela porta do estoque;
+     - `produtos.atualizar(id, p, anterior)`: versão nova do produto (ação `mudarPreco` quando o preço muda, senão `editar`); o custo só quando muda, acrescentando ao histórico; a foto só quando o `fotoUrl` difere da miniatura gravada (trocar, restaurar ou excluir, com o uso), e então em transação, porque o documento da foto não fica no cache; o estoque do formulário vira o acerto da diferença para o `estoque` de `anterior` (o que a tela mostrava);
+     - `alternarAtivo`, `excluir` (uso −1), `restaurar` (limite e +1), `ouvir` (entidades do domínio) e `lerFoto(id)` (a foto inteira, sob demanda, D-21).
+  5. **`catalogo/infra/produtoV2.ts`** (novo): o adaptador v2 → tela (`produtoParaTelaV2`: `preco` e `precoCusto` em reais, `categoriaId`/`colecaoId` em texto, `fotoUrl` = a miniatura, `temFoto`, `estoquePorDeposito` = a soma das variantes em cada depósito com saldo, `estoque` = a soma deles, `excluido`), a entidade do domínio e a porta `EstoqueDoCatalogoV2`, que o `paraOCatalogo` do estoque cumpre (o `app/` liga; a infra não importa outro módulo).
+  6. **`catalogo/infra/fotoV2.ts`** (novo): `medirFotoV2` (data URL WebP — com perda, sem perda e estendido — ou PNG, os formatos do `converterParaWebp`; bytes pelo base64; largura e altura pelo cabeçalho; acima de 300 KB ou de outro formato, `catalogo.fotoInvalida`) e `miniaturaDaFoto` (a miniatura dada, se couber em 11.000 caracteres; senão a própria foto, se couber; senão `null`).
+  7. **Chaves v2** em `estoque/colecoes.ts` e `catalogo/colecoes.ts`; exportações em `estoque/publico/{aplicacao,infra}` e `catalogo/publico/infra`.
+  8. **`tests/suporte/contextoV2.ts`**: a opção `plano` (o `ContadorDeUso` e os `LimitesDoPlano` v2 de verdade, com o `Uso/atual` zerado que a M001 cria) e `errosDosEsquemas` (todos os documentos do banco contra os manifestos, por prefixo ou RegExp). Quem já usava o contexto não muda.
+- **Decisão técnica (miniatura):** a infra não tem canvas. A miniatura vem pronta de quem grava (`ProdutoDoFormularioV2.miniatura`, opcional) ou é a própria foto, se couber; senão o produto fica com `miniatura: null` e `temFoto: true`. As medidas da foto saem do cabeçalho, sem decodificar a imagem.
+- **Mudanças visíveis quando a T02.f ligar** (D-84; registrar no checklist e na matriz na integração):
+  1. **A2:** o total do produto passa a ser a soma real dos depósitos da loja, e o depósito padrão sem entrada mostra 0 (sem o "estoque implícito" do legado). Itens: EST-*, PROD-*.
+  2. **A4/M3:** o campo de estoque do formulário grava um movimento DEFINICAO no depósito padrão, com a diferença para o total que a tela mostrava (antes, sobrescrevia o total legado). Mudar o estoque sem depósito padrão na loja dá erro (`estoque.semDeposito`). O ajuste rápido num depósito sem entrada só soma (a base da tela não é mais usada).
+  3. **"Definir X"** roda em transação: sem conexão, falha na hora (antes, ficava pendente até a rede voltar). Trocar ou remover a foto de um produto também exige conexão.
+  4. **Foto:** a lista, o card e o PDV mostram a miniatura. Hoje a tela não gera miniatura: a foto acima de 11.000 caracteres (quase todas as de 600 px) some da lista, a foto ampliada mostra a miniatura, e o formulário de um produto sem miniatura não mostra nem remove a foto. **Precisa de um ponto novo na tela:** o formulário gerar a miniatura (`converterParaWebp(arquivo, 96, …)`) e enviá-la em `miniatura`, e o `Lightbox` carregar a foto por `produtos.lerFoto(id)`. Foto que não for WebP ou PNG em data URL, ou acima de 300 KB: `catalogo.fotoInvalida`.
+  5. **Custo (D-29):** quem não vê custo (`veCusto: false`) recebe `precoCusto: 0`, e a edição não toca no custo.
+  6. **Depósitos:** só os da loja da sessão (`lojaIds`); o padrão vem de `Configuracoes/estoque` (A3, M14), e "Tornar padrão" grava um documento só.
+  7. **Textos:** os códigos novos (`estoque.semDeposito`, `estoque.quantidadeInvalida`, `catalogo.fotoInvalida`, `catalogo.estoqueInvalido`) não têm texto no catálogo pt-BR (fica a mensagem genérica); o `plataforma/i18n` é do coordenador.
+- **Perguntas e pontos para o coordenador:**
+  1. **Leitura por loja:** `Estoques` (e talvez `Depositos`) são ouvidos inteiros e filtrados no aparelho por `lojaIds`. Se as regras (T06.b) limitarem a leitura por `lojaIds`, a escuta da coleção inteira é negada para quem não tem acesso a todos os depósitos: o `Leitor` (plataforma) precisa de um filtro `array-contains`.
+  2. **Auditoria sem entidade:** a do movimento e a da reposição são gravadas pelo módulo com `criarRegistrosV2(ctx.auditoria)`, repetindo o formato da `auditar` da base. Sugestão: a plataforma expor `auditarOperacaoV2`. As regras da T06.b precisam aceitar `Movimento-{id}-1` e `Reposicao-{id}-1` com o `estoqueDelta` igual aos incrementos.
+  3. **R-0127:** a auditoria das formas de pagamento usa o id fixo `formasPagamento` (`FormasPagamento-formasPagamento-{n}`), e a `Auditoria` é da empresa: duas lojas da mesma empresa colidem na versão 1. Aqui a configuração usa o id da loja (`ConfiguracaoEstoque-{lojaId}-{n}`).
+  4. **Invariante 2:** excluir um depósito não zera os saldos (o v1 também não); o plano diz que um depósito excluído tem os saldos zerados. Zerar no lote da exclusão (com movimentos) é decisão de negócio.
+  5. **Invariante 5:** excluir o depósito padrão não mexe na configuração (a tela não deixa excluir o padrão).
+  6. **Uso de fotos:** a foto de um produto excluído continua contada em `fotos` (o produto pode voltar). Confirmar se "itens ativos" deve excluí-la.
+  7. **Pré-condições:** `Uso/atual` precisa existir com os 5 campos (M001; numa empresa nova, o inicializador da F8-T09), e `Estoques/{depositoId}` precisa existir (criado com o depósito ou pela M008): um incremento num documento ausente o cria sem `lojaIds`.
+  8. **Custo fora do cache:** na edição sem foto, se `ProdutosCustos/{id}` não estiver no cache, o repositório o cria; se ele existir no servidor, o lote é recusado. Com a escuta de custos ligada (quem vê custo), ele está no cache.
+- **Testes:**
+  - `src/modulos/estoque/aplicacao/estoqueV2.test.ts` (novo, 2 testes): agrupamento por depósito e lote, soma zero, delta não inteiro;
+  - `src/modulos/estoque/infra/repositoriosV2.test.ts` (novo, 6 testes): criar com o contador, o padrão, a auditoria e o uso; a tela dos depósitos (outra loja fora, padrão primeiro, lixeira), editar e o padrão; o limite (DoD-28), excluir e restaurar; ajustar, definir em transação e repor (movimentos, auditoria com `estoqueDelta`, `ultimaOperacao`, `refId`); sem depósito e quantidade inválida; os saldos para o catálogo, o acerto e o depósito padrão da venda. Todos os documentos gravados passam nos esquemas;
+  - `src/modulos/catalogo/infra/fotoV2.test.ts` (novo, 3 testes): medidas de WebP e PNG, recusas e miniatura;
+  - `tests/unidade/catalogoV2.test.ts` (novo, 8 testes; fora de `src/` porque junta o catálogo e o estoque, como o `app/`): criar o produto com variante, custo, foto, estoque inicial, auditorias e uso; **o mesmo formato de tela do v1 para os mesmos dados** (e sem custo, com a foto grande); editar (versão, custo com histórico, foto mantida, acerto do estoque); trocar, remover e restaurar a foto em transação, com o uso; o limite de produtos e de fotos (DoD-28), excluir e restaurar; estoque sem depósito padrão e fracionado; as entidades do domínio; categorias e coleções. Todos os documentos (inclusive `Versoes`) passam nos esquemas.
+- **Execuções:**
+  - `npx tsc --noEmit` limpo; `npx vitest run src/modulos/catalogo src/modulos/estoque src/modulos/origens tests/unidade/catalogoV2.test.ts`: verde (estoque e catálogo: 19 arquivos, 85 testes);
+  - `npm run lint:base`, `format:check`, `check:dependencias` (596 módulos), `check:caminhos` e `check:tamanho` ok. O `check:tamanho` recusou o `catalogo/infra/repositoriosV2.ts` com 427 linhas: o adaptador saiu para `produtoV2.ts`. O `check:dependencias` recusou o teste do catálogo importando o estoque (`grafo-catalogo`): ele foi para `tests/unidade/`;
+  - `npm run verify` verde no pre-commit dos dois commits (bundle total 388,25 kB de 389 no 1º).
+- **Arquivos:** os novos `src/modulos/estoque/aplicacao/{estoqueV2,depositoPadraoV2}.ts`, `estoqueV2.test.ts`, `src/modulos/estoque/infra/repositoriosV2.ts` e o teste, `src/modulos/catalogo/infra/{repositoriosV2,produtoV2,fotoV2}.ts`, `fotoV2.test.ts`, `tests/unidade/catalogoV2.test.ts`; alterados `src/modulos/{catalogo,estoque}/colecoes.ts`, `src/modulos/estoque/publico/{aplicacao,infra}/index.ts`, `src/modulos/catalogo/publico/infra/index.ts` e `tests/suporte/contextoV2.ts`. Nada em `src/app/`, `src/plataforma/` nem no código v1.
+
+  MAPA sem linha afetada: nada do código antigo saiu (os v1 saem na T02.f).
+- **Integração pelo coordenador:**
+  - Revisão do diff (17 arquivos, +2003 linhas): sem acesso à rede, segredo ou alvo de produção, nada em `src/app/` nem no código v1.
+  - O verify do 2º commit do executor deu 166 arquivos, 921 testes e bundle de 388,33 kB de 389. A entrada acima traz só os números do 1º.
+  - **Textos dos erros novos:** `erro.estoque.semDeposito`, `erro.estoque.quantidadeInvalida`, `erro.catalogo.fotoInvalida` e `erro.catalogo.estoqueInvalido` entraram em `src/plataforma/i18n/catalogo.pt-BR.ts` neste commit.
+  - **As mudanças visíveis** listadas acima vão para o checklist e a matriz na T02.f, quando o app for ligado. A miniatura da foto, gerada no formulário, e o `Lightbox` lendo `lerFoto` também ficam para a T02.f. Nada muda agora.
+  - **Encaminhamento das perguntas:**
+    - 1 e 2: repassadas à T06.b (leitura de `Estoques` e `Depositos` por `lojaIds` e as auditorias `Movimento-…` e `Reposicao-…`). O filtro `array-contains` no `Leitor` entra na T02.f se as regras o exigirem;
+    - 3: corrigida no R-0131;
+    - 4, 5 e 6: decisões de negócio, que vão para o usuário junto com a data da T03;
+    - 7 e 8: pré-condições garantidas pela M001 e pela M008 (T04) e pela escuta de custos na T02.f.
+- **Como verificar:** `npx vitest run src/modulos/estoque src/modulos/catalogo tests/unidade/catalogoV2.test.ts`.
+- **Como reverter:** `git revert` dos dois commits. Nenhum dado muda.
+- **De onde continuar:** T02.e (vendas v2, com `aplicarDeltasDeEstoqueV2` e o `paraAVenda`) e T02.f (ligar: `criarRepositoriosDoCatalogoV2(ctx, { estoque: estoque.paraOCatalogo, veCusto })`, com o `veCusto` vindo da permissão de ver custo, os textos dos erros novos e os pontos da foto na tela).

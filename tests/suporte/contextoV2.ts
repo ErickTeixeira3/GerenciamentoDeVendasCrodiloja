@@ -3,7 +3,11 @@
 // (os testes podem citar nomes de coleção); o módulo passa as próprias declarações.
 import { SEM_LIMITES, type LimitesDoPlano } from '@plataforma/aplicacao/limites';
 import { SEM_CONTAGEM_DE_USO, type ContadorDeUso } from '@plataforma/aplicacao/portas';
+import type { Limites } from '@plataforma/assinatura/assinatura';
 import { criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/adaptadores';
+import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
+import { criarLimitesV2 } from '@plataforma/infra/limites';
+import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
 import { criarLeitorEmMemoria } from '@plataforma/infra/leitura';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import { criarBancoEmMemoria, criarUnidadeDeTrabalhoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
@@ -26,7 +30,12 @@ const DA_PLATAFORMA = [
 
 export function criarContextoV2EmMemoria(
   declaracoes: readonly DeclaracaoDeColecao[],
-  portas: { readonly contadorDeUso?: ContadorDeUso; readonly limites?: LimitesDoPlano } = {},
+  portas: {
+    readonly contadorDeUso?: ContadorDeUso;
+    readonly limites?: LimitesDoPlano;
+    /** Uso e limites de verdade (`Uso/atual` e a assinatura com estes limites), no lugar das portas acima. */
+    readonly plano?: Limites;
+  } = {},
 ) {
   const relogio = criarRelogioManual(AGORA_V2);
   const banco = criarBancoEmMemoria(relogio);
@@ -35,8 +44,10 @@ export function criarContextoV2EmMemoria(
     { empresaId: EMPRESA_V2, lojaId: LOJA_V2 },
     criarRegistroDeColecoes([...DA_PLATAFORMA, ...declaracoes]),
   );
+  const leitor = criarLeitorEmMemoria(banco, caminhos);
+  const plano = portas.plano;
   const ctx: ContextoDoRepositorioV2 = {
-    leitor: criarLeitorEmMemoria(banco, caminhos),
+    leitor,
     unidadeDeTrabalho: criarUnidadeDeTrabalhoEmMemoria(banco, caminhos),
     geradorDeId: criarGeradorSequencial(),
     relogio,
@@ -45,9 +56,30 @@ export function criarContextoV2EmMemoria(
     auditoria: 'empresa/Auditoria',
     empresaId: EMPRESA_V2,
     lojaId: LOJA_V2,
-    contadorDeUso: portas.contadorDeUso ?? SEM_CONTAGEM_DE_USO,
-    limites: portas.limites ?? SEM_LIMITES,
+    contadorDeUso: plano
+      ? criarContadorDeUsoV2({
+          usoAtual: criarContadoresV2('empresa/Uso/atual'),
+          usoDoMes: criarContadoresV2('empresa/Uso'),
+          fusoHorario: 'America/Sao_Paulo',
+        })
+      : (portas.contadorDeUso ?? SEM_CONTAGEM_DE_USO),
+    limites: plano
+      ? criarLimitesV2({ leitor, usoAtual: 'empresa/Uso/atual', assinatura: () => ({ limites: plano }) })
+      : (portas.limites ?? SEM_LIMITES),
   };
+  // O `Uso/atual` que a M001 cria (T04): todos os cadastros em 0.
+  if (plano) {
+    banco.semear(`${DA_EMPRESA}/Uso/atual`, {
+      lojas: 0,
+      produtos: 0,
+      depositos: 0,
+      membros: 0,
+      fotos: 0,
+      atualizadoEm: AGORA_V2,
+      ultimaOperacao: 'M001',
+      schemaVersao: 2,
+    });
+  }
   return { banco, caminhos, relogio, ctx };
 }
 
@@ -76,4 +108,23 @@ export function erroDoEsquema(
   if (!esquemas) return `sem esquema para ${chave}`;
   const r = esquemas.esquema.safeParse(dados) as { success: boolean; error?: unknown };
   return r.success ? null : r.error;
+}
+
+type Manifesto = Parameters<typeof erroDoEsquema>[0];
+
+/**
+ * Os documentos do banco que não passam no esquema: cada caminho vai para a 1ª regra `[prefixo ou RegExp, manifesto, chave]`
+ * que o cobre (os caminhos sem regra, ou com o manifesto `null`, são ignorados). Devolve `[caminho, erro]`, para um `expect(...).toEqual([])`.
+ */
+export function errosDosEsquemas(
+  banco: { caminhos(): string[]; ler(caminho: string): unknown },
+  regras: readonly (readonly [caminho: string | RegExp, manifesto: Manifesto | null, chave: string])[],
+): [string, unknown][] {
+  const erros: [string, unknown][] = [];
+  for (const caminho of banco.caminhos()) {
+    const regra = regras.find(([p]) => (typeof p === 'string' ? caminho.startsWith(p) : p.test(caminho)));
+    const erro = regra?.[1] ? erroDoEsquema(regra[1], regra[2], banco.ler(caminho)) : null;
+    if (erro !== null) erros.push([caminho, erro]);
+  }
+  return erros;
 }

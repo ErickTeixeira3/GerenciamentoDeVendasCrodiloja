@@ -20,6 +20,10 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
     'Esta venda foi cancelada (em outro aparelho ou por outra pessoa) e não pode mais ser editada.',
   'erro.limite.excedido':
     'O limite do plano para este cadastro foi atingido. Exclua um item que não usa mais ou fale com o administrador.',
+  'erro.estoque.semDeposito': 'A loja não tem depósito padrão. Escolha um depósito ou defina o padrão.',
+  'erro.estoque.quantidadeInvalida': 'Quantidade inválida: use um número inteiro.',
+  'erro.catalogo.fotoInvalida': 'Foto inválida: use uma imagem de até 300 KB.',
+  'erro.catalogo.estoqueInvalido': 'Estoque inválido: use um número inteiro.',
   'erro.lote.grandeDemais': 'Operação grande demais para gravar de uma vez. Divida em partes menores.',
   'erro.login.credenciaisInvalidas': 'E-mail ou senha incorretos.',
   'erro.login.emailInvalido': 'E-mail inválido.',

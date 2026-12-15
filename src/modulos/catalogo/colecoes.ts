@@ -16,3 +16,7 @@ export const PRODUTOS = chaveDaColecao(COLECAO_DE_PRODUTOS);
 export const COLECAO_DE_CUSTOS = declararColecao('empresa', 'ProdutosCustos', { dono: 'catalogo' });
 /** A foto do produto, lida sob demanda (D-21). */
 export const COLECAO_DE_FOTOS = declararColecao('empresa', 'FotosProdutos', { dono: 'catalogo' });
+
+// Chaves do modelo v2 (F6-T02.c), para os repositórios v2.
+export const CUSTOS_DOS_PRODUTOS = chaveDaColecao(COLECAO_DE_CUSTOS);
+export const FOTOS_DOS_PRODUTOS = chaveDaColecao(COLECAO_DE_FOTOS);

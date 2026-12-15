@@ -1,0 +1,358 @@
+// Repositório v2 do catálogo com o estoque v2 (F6-T02.c), fora de `src/` porque junta dois módulos, como o `app/`: o formato de tela do v1 sobre os documentos v2 (produto com a variante
+// única, custo em `ProdutosCustos`, foto em `FotosProdutos`, estoque juntado dos depósitos), auditoria e versões, uso
+// e limite do plano. O estoque é o v2 de verdade, ligado como o `app/` vai ligar (a porta `paraOCatalogo`).
+import { describe, expect, it } from 'vitest';
+
+import {
+  COLECAO_DE_DEPOSITOS,
+  COLECAO_DE_ESTOQUES,
+  COLECAO_DE_MOVIMENTOS,
+  DOCUMENTO_DO_ESTOQUE,
+} from '@modulos/estoque/colecoes';
+import { criarRepositoriosDoEstoqueV2 } from '@modulos/estoque/infra/repositoriosV2';
+import { ESQUEMAS_DO_ESTOQUE } from '@modulos/estoque/modulo.esquemas';
+import { erroApp, falha } from '@plataforma/dominio/erros';
+import { ESQUEMAS_DA_PLATAFORMA } from '@plataforma/modulo.esquemas';
+import { criarContextoV2EmMemoria, DA_EMPRESA, errosDosEsquemas, primeiraLista } from '../suporte/contextoV2';
+import {
+  CATEGORIAS,
+  COLECAO_DE_CATEGORIAS,
+  COLECAO_DE_COLECOES,
+  COLECAO_DE_CUSTOS,
+  COLECAO_DE_FOTOS,
+  COLECAO_DE_PRODUTOS,
+  COLECOES,
+  CUSTOS_DOS_PRODUTOS,
+  FOTOS_DOS_PRODUTOS,
+  PRODUTOS,
+} from '@modulos/catalogo/colecoes';
+import { ESQUEMAS_DO_CATALOGO } from '@modulos/catalogo/modulo.esquemas';
+import { produtoParaTelaV1 } from '@modulos/catalogo/infra/mapperV1';
+import { criarRepositoriosDoCatalogoV2, type OpcoesDoCatalogoV2 } from '@modulos/catalogo/infra/repositoriosV2';
+
+const WEBP_1X1 = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
+const PNG_1X1 =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+/** Um PNG 600 × 600 grande demais para a miniatura (só o cabeçalho importa para as medidas). */
+const PNG_GRANDE = `data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAlgAAAJY${'A'.repeat(20_000)}`;
+
+const ok = <T>(r: { ok: true; valor: T } | { ok: false; erro: { codigo: string } }): T => {
+  if (!r.ok) throw new Error(r.erro.codigo);
+  return r.valor;
+};
+
+async function preparar(plano: Readonly<Record<string, number | null>> = {}, opcoes: { veCusto?: boolean } = {}) {
+  const tudo = criarContextoV2EmMemoria(
+    [
+      COLECAO_DE_CATEGORIAS,
+      COLECAO_DE_COLECOES,
+      COLECAO_DE_PRODUTOS,
+      COLECAO_DE_CUSTOS,
+      COLECAO_DE_FOTOS,
+      COLECAO_DE_DEPOSITOS,
+      COLECAO_DE_ESTOQUES,
+      COLECAO_DE_MOVIMENTOS,
+      DOCUMENTO_DO_ESTOQUE,
+    ],
+    { plano },
+  );
+  const estoque = criarRepositoriosDoEstoqueV2(tudo.ctx);
+  const deposito = ok(await estoque.depositos.criar({ nome: 'Loja', descricao: '', padrao: true })).id;
+  const op: OpcoesDoCatalogoV2 = { estoque: estoque.paraOCatalogo, ...opcoes };
+  return { ...tudo, estoque, deposito, catalogo: criarRepositoriosDoCatalogoV2(tudo.ctx, op) };
+}
+
+const formulario = {
+  nome: 'Camiseta Ação',
+  preco: 12.5,
+  precoCusto: 4,
+  categoriaId: 'c1',
+  colecaoId: 'col1',
+  ativo: true,
+  fotoUrl: WEBP_1X1,
+  estoque: 5,
+};
+
+const CAMPOS_DA_TELA = [
+  'id',
+  'nome',
+  'preco',
+  'precoCusto',
+  'categoriaId',
+  'colecaoId',
+  'ativo',
+  'fotoUrl',
+  'estoque',
+  'estoquePorDeposito',
+];
+const daTela = (o: Record<string, unknown> | undefined) => Object.fromEntries(CAMPOS_DA_TELA.map((c) => [c, o?.[c]]));
+
+/** Os documentos gravados nos esquemas dos manifestos (catálogo, estoque e plataforma). */
+const errosDoBanco = (banco: { caminhos(): string[]; ler(c: string): unknown }) => {
+  const versoes = { v: { esquema: ESQUEMAS_DO_CATALOGO[PRODUTOS]!.esquemaDaVersao! } };
+  return errosDosEsquemas(banco, [
+    [/\/Produtos\/[^/]+\/Versoes\//, versoes, 'v'],
+    [`${DA_EMPRESA}/Produtos/`, ESQUEMAS_DO_CATALOGO, PRODUTOS],
+    [`${DA_EMPRESA}/ProdutosCustos/`, ESQUEMAS_DO_CATALOGO, CUSTOS_DOS_PRODUTOS],
+    [`${DA_EMPRESA}/FotosProdutos/`, ESQUEMAS_DO_CATALOGO, FOTOS_DOS_PRODUTOS],
+    [`${DA_EMPRESA}/Categorias/`, ESQUEMAS_DO_CATALOGO, CATEGORIAS],
+    [`${DA_EMPRESA}/Colecoes/`, ESQUEMAS_DO_CATALOGO, COLECOES],
+    [`${DA_EMPRESA}/Estoques/`, ESQUEMAS_DO_ESTOQUE, 'empresa/Estoques'],
+    [`${DA_EMPRESA}/MovimentosEstoque/`, ESQUEMAS_DO_ESTOQUE, 'empresa/MovimentosEstoque'],
+    [`${DA_EMPRESA}/Auditoria/`, ESQUEMAS_DA_PLATAFORMA, 'empresa/Auditoria'],
+    [`${DA_EMPRESA}/Uso/atual`, ESQUEMAS_DA_PLATAFORMA, 'empresa/Uso/atual'],
+  ]);
+};
+
+const auditoriasDe = (banco: { caminhos(): string[] }, id: string) =>
+  banco
+    .caminhos()
+    .filter((c) => c.startsWith(`${DA_EMPRESA}/Auditoria/`) && c.includes(`-${id}-`))
+    .map((c) => c.split('/').pop())
+    .sort();
+
+const telaDosProdutos = (catalogo: Awaited<ReturnType<typeof preparar>>['catalogo']) =>
+  primeiraLista<Record<string, unknown>[]>((aoMudar, aoFalhar) => catalogo.produtos.ouvirParaTelaV1(aoMudar, aoFalhar));
+
+describe('catálogo v2: produtos', () => {
+  it('cria o produto simples com a variante única, o custo, a foto, o estoque inicial, a auditoria e o uso', async () => {
+    const { banco, catalogo, deposito } = await preparar();
+    const { id } = ok(await catalogo.produtos.criar(formulario));
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({
+      nome: 'Camiseta Ação',
+      nomeBusca: 'camiseta acao',
+      tipo: 'simples',
+      precoCentavos: 1250,
+      categoriaId: 'c1',
+      colecaoId: 'col1',
+      variantes: [{ id, unidade: 'un', casasDecimais: 0, precoCentavos: null, controlaLote: false, ativo: true }],
+      miniatura: WEBP_1X1,
+      temFoto: true,
+      versao: 1,
+    });
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).not.toHaveProperty('precoCusto');
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}/Versoes/1`)).toMatchObject({ precoCentavos: 1250, versao: 1 });
+    expect(banco.ler(`${DA_EMPRESA}/ProdutosCustos/${id}`)).toMatchObject({
+      porVariante: { [id]: { custoCentavos: 400, historico: [{ custoCentavos: 400 }] } },
+    });
+    expect(banco.ler(`${DA_EMPRESA}/FotosProdutos/${id}`)).toMatchObject({
+      dataUrl: WEBP_1X1,
+      bytes: 44,
+      largura: 1,
+      altura: 1,
+    });
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${deposito}`)?.['porVariante']).toEqual({ [id]: 5 });
+    expect(banco.ler(`${DA_EMPRESA}/Uso/atual`)).toMatchObject({ produtos: 1, fotos: 1, depositos: 1 });
+    expect(auditoriasDe(banco, id)).toEqual([`FotoProduto-${id}-1`, `Produto-${id}-1`, `ProdutoCusto-${id}-1`]);
+    expect(errosDoBanco(banco)).toEqual([]);
+  });
+
+  it('a tela recebe o mesmo formato que o v1 para os mesmos dados, com o total somado dos depósitos (A2)', async () => {
+    const { catalogo, deposito } = await preparar();
+    const { id } = ok(await catalogo.produtos.criar(formulario));
+    const removido = ok(await catalogo.produtos.criar({ ...formulario, nome: 'Antigo', fotoUrl: '', estoque: 0 }));
+    ok(await catalogo.produtos.excluir(removido.id));
+    const lista = await telaDosProdutos(catalogo);
+    const v1 = produtoParaTelaV1(id, {
+      nome: 'Camiseta Ação',
+      preco: 12.5,
+      precoCusto: 4,
+      categoria: 'c1',
+      colecao: 'col1',
+      ativo: true,
+      fotoUrl: WEBP_1X1,
+      estoque: 5,
+      estoquePorDeposito: { [deposito]: 5 },
+    });
+    expect(lista.map(daTela)).toEqual([daTela(v1)]);
+    expect((lista as unknown as { allWithDeleted: unknown[] }).allWithDeleted).toHaveLength(2);
+
+    const outros = await preparar({}, { veCusto: false });
+    ok(await outros.catalogo.produtos.criar({ ...formulario, fotoUrl: PNG_GRANDE, categoriaId: '', colecaoId: '' }));
+    const [semCusto] = await telaDosProdutos(outros.catalogo);
+    expect(semCusto).toMatchObject({ precoCusto: 0, fotoUrl: '', temFoto: true, categoriaId: '', colecaoId: '' });
+  });
+
+  it('edita: versão nova, custo com histórico, foto mantida e o estoque do formulário como acerto no depósito', async () => {
+    const { banco, catalogo, deposito, relogio } = await preparar();
+    const { id } = ok(await catalogo.produtos.criar(formulario));
+    const [naTela] = await telaDosProdutos(catalogo);
+    relogio.avancar(60_000);
+    ok(
+      await catalogo.produtos.atualizar(
+        id,
+        { ...formulario, preco: 15, precoCusto: 5, fotoUrl: String(naTela?.['fotoUrl']), estoque: 8 },
+        naTela ?? null,
+      ),
+    );
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ precoCentavos: 1500, versao: 2 });
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}/Versoes/2`)).toMatchObject({ precoCentavos: 1500, versao: 2 });
+    expect(banco.ler(`${DA_EMPRESA}/Auditoria/Produto-${id}-2`)).toMatchObject({
+      acao: 'mudarPreco',
+      alteracoes: { precoCentavos: { antes: 1250, depois: 1500 } },
+    });
+    const custo = banco.ler(`${DA_EMPRESA}/ProdutosCustos/${id}`) as Record<string, Record<string, unknown>>;
+    expect(custo['porVariante']?.[id]).toMatchObject({
+      custoCentavos: 500,
+      historico: [{ custoCentavos: 400 }, { custoCentavos: 500 }],
+    });
+    expect(banco.ler(`${DA_EMPRESA}/FotosProdutos/${id}`)).toMatchObject({ versao: 1 });
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${deposito}`)?.['porVariante']).toEqual({ [id]: 8 });
+
+    // O mesmo custo não grava de novo; sem `anterior`, o estoque não muda.
+    ok(await catalogo.produtos.atualizar(id, { ...formulario, preco: 15, precoCusto: 5, estoque: 99 }));
+    expect(banco.ler(`${DA_EMPRESA}/ProdutosCustos/${id}`)).toMatchObject({ versao: 2 });
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ versao: 3 });
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${deposito}`)?.['porVariante']).toEqual({ [id]: 8 });
+
+    ok(await catalogo.produtos.alternarAtivo(id, true));
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ ativo: false, versao: 4 });
+    expect(errosDoBanco(banco)).toEqual([]);
+  });
+
+  it('troca e remove a foto (em transação), contando o uso; a foto grande fica sem miniatura', async () => {
+    const { banco, catalogo } = await preparar();
+    const { id } = ok(await catalogo.produtos.criar({ ...formulario, fotoUrl: '' }));
+    expect(banco.ler(`${DA_EMPRESA}/FotosProdutos/${id}`)).toBeNull();
+    ok(await catalogo.produtos.atualizar(id, { ...formulario, fotoUrl: PNG_GRANDE }));
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ miniatura: null, temFoto: true });
+    expect(banco.ler(`${DA_EMPRESA}/FotosProdutos/${id}`)).toMatchObject({ largura: 600, altura: 600, versao: 1 });
+    expect(await catalogo.produtos.lerFoto(id)).toBe(PNG_GRANDE);
+
+    ok(await catalogo.produtos.atualizar(id, { ...formulario, fotoUrl: PNG_1X1 }));
+    expect(banco.ler(`${DA_EMPRESA}/FotosProdutos/${id}`)).toMatchObject({ dataUrl: PNG_1X1, versao: 2 });
+    expect(banco.ler(`${DA_EMPRESA}/Uso/atual`)).toMatchObject({ fotos: 1 });
+
+    ok(await catalogo.produtos.atualizar(id, { ...formulario, fotoUrl: '' }));
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ miniatura: null, temFoto: false });
+    expect(banco.ler(`${DA_EMPRESA}/FotosProdutos/${id}`)).toMatchObject({ excluido: true, versao: 3 });
+    expect(banco.ler(`${DA_EMPRESA}/Uso/atual`)).toMatchObject({ fotos: 0 });
+    expect(await catalogo.produtos.lerFoto(id)).toBeNull();
+
+    ok(await catalogo.produtos.atualizar(id, { ...formulario, fotoUrl: WEBP_1X1 }));
+    expect(banco.ler(`${DA_EMPRESA}/FotosProdutos/${id}`)).toMatchObject({ excluido: false, versao: 4 });
+    expect(banco.ler(`${DA_EMPRESA}/Uso/atual`)).toMatchObject({ fotos: 1 });
+    expect(await catalogo.produtos.atualizar(id, { ...formulario, fotoUrl: 'https://x.test/a.jpg' })).toMatchObject({
+      ok: false,
+      erro: { codigo: 'catalogo.fotoInvalida' },
+    });
+    expect(errosDoBanco(banco)).toEqual([]);
+  });
+
+  it('o limite do plano nega o produto e a foto acima dele (DoD-28); excluir devolve o uso e restaurar confere', async () => {
+    const { banco, catalogo } = await preparar({ produtos: 1, fotos: 0 });
+    expect(await catalogo.produtos.criar(formulario)).toMatchObject({
+      ok: false,
+      erro: { codigo: 'limite.excedido', detalhes: { recurso: 'fotos' } },
+    });
+    const a = ok(await catalogo.produtos.criar({ ...formulario, fotoUrl: '' }));
+    const antes = banco.caminhos();
+    expect(await catalogo.produtos.criar({ ...formulario, fotoUrl: '' })).toMatchObject({
+      ok: false,
+      erro: { codigo: 'limite.excedido', detalhes: { recurso: 'produtos', limite: 1, uso: 1 } },
+    });
+    expect(await catalogo.produtos.atualizar(a.id, { ...formulario, fotoUrl: WEBP_1X1 })).toMatchObject({
+      ok: false,
+      erro: { codigo: 'limite.excedido' },
+    });
+    expect(banco.caminhos()).toEqual(antes);
+
+    ok(await catalogo.produtos.excluir(a.id));
+    ok(await catalogo.produtos.excluir(a.id));
+    expect(banco.ler(`${DA_EMPRESA}/Uso/atual`)).toMatchObject({ produtos: 0 });
+    const b = ok(await catalogo.produtos.criar({ ...formulario, fotoUrl: '' }));
+    expect(await catalogo.produtos.restaurar(a.id)).toMatchObject({ ok: false, erro: { codigo: 'limite.excedido' } });
+    ok(await catalogo.produtos.excluir(b.id));
+    ok(await catalogo.produtos.restaurar(a.id));
+    ok(await catalogo.produtos.restaurar(a.id));
+    expect(banco.ler(`${DA_EMPRESA}/Uso/atual`)).toMatchObject({ produtos: 1 });
+    expect(await catalogo.produtos.restaurar('nao-existe')).toMatchObject({
+      ok: false,
+      erro: { codigo: 'documento.inexistente' },
+    });
+    expect(await catalogo.produtos.atualizar('nao-existe', formulario)).toMatchObject({
+      ok: false,
+      erro: { codigo: 'documento.inexistente' },
+    });
+    expect(errosDoBanco(banco)).toEqual([]);
+  });
+
+  it('estoque do formulário sem depósito padrão ou fracionado: nada é gravado', async () => {
+    const { banco, catalogo, ctx } = await preparar();
+    const semPadrao = criarRepositoriosDoCatalogoV2(ctx, {
+      estoque: {
+        ouvirSaldos: () => () => undefined,
+        prepararAcerto: () => Promise.resolve(falha(erroApp('estoque.semDeposito'))),
+      },
+    });
+    const antes = banco.caminhos();
+    expect(await semPadrao.produtos.criar(formulario)).toMatchObject({
+      ok: false,
+      erro: { codigo: 'estoque.semDeposito' },
+    });
+    expect(await catalogo.produtos.criar({ ...formulario, estoque: 1.5 })).toMatchObject({
+      ok: false,
+      erro: { codigo: 'catalogo.estoqueInvalido' },
+    });
+    expect(banco.caminhos()).toEqual(antes);
+  });
+
+  it('o código novo recebe as entidades do domínio', async () => {
+    const { catalogo } = await preparar();
+    const { id } = ok(await catalogo.produtos.criar({ ...formulario, categoriaId: '' }));
+    const estados: unknown[] = [];
+    const parar = catalogo.produtos.ouvir((e) => estados.push(e));
+    await new Promise((r) => setTimeout(r, 0));
+    parar();
+    expect(estados).toEqual([
+      { situacao: 'carregando' },
+      {
+        situacao: 'pronto',
+        valor: [
+          {
+            id,
+            nome: 'Camiseta Ação',
+            precoCentavos: 1250,
+            categoriaId: null,
+            colecaoId: 'col1',
+            ativo: true,
+            excluido: false,
+            fotoUrl: WEBP_1X1,
+          },
+        ],
+      },
+    ]);
+  });
+});
+
+describe('catálogo v2: categorias e coleções', () => {
+  it('criam, renomeiam e excluem com auditoria; a tela recebe o formato de hoje', async () => {
+    const { banco, catalogo } = await preparar();
+    const c = ok(await catalogo.categorias.criar('Blusas'));
+    ok(await catalogo.categorias.criar('acessórios'));
+    ok(await catalogo.categorias.renomear(c.id, 'Blusas Ação'));
+    const col = ok(await catalogo.colecoes.criar('Verão'));
+    ok(await catalogo.colecoes.excluir(col.id));
+    expect(banco.ler(`${DA_EMPRESA}/Categorias/${c.id}`)).toMatchObject({ nomeBusca: 'blusas acao', versao: 2 });
+    expect(banco.ler(`${DA_EMPRESA}/Auditoria/Categoria-${c.id}-2`)).toMatchObject({
+      acao: 'renomear',
+      lojaId: null,
+      alteracoes: { nome: { antes: 'Blusas', depois: 'Blusas Ação' } },
+    });
+    expect(banco.ler(`${DA_EMPRESA}/Auditoria/Colecao-${col.id}-2`)).toMatchObject({ acao: 'excluir' });
+    const categorias = await primeiraLista<Record<string, unknown>[]>((aoMudar, aoFalhar) =>
+      catalogo.categorias.ouvirParaTelaV1(aoMudar, aoFalhar),
+    );
+    expect(categorias.map((x) => x['nome'])).toEqual(['acessórios', 'Blusas Ação']);
+    const colecoes = await primeiraLista<Record<string, unknown>[]>((aoMudar, aoFalhar) =>
+      catalogo.colecoes.ouvirParaTelaV1(aoMudar, aoFalhar),
+    );
+    expect(colecoes).toEqual([]);
+    const estados: unknown[] = [];
+    const parar = catalogo.colecoes.ouvir((e) => estados.push(e));
+    await new Promise((r) => setTimeout(r, 0));
+    parar();
+    expect(estados[1]).toEqual({ situacao: 'pronto', valor: [{ id: col.id, nome: 'Verão', excluido: true }] });
+    expect(errosDoBanco(banco)).toEqual([]);
+  });
+});

@@ -14,3 +14,8 @@ export const COLECAO_DE_MOVIMENTOS = declararColecao('empresa', 'MovimentosEstoq
 export const COLECAO_DE_LOTES = declararColecao('empresa', 'Lotes', { dono: 'estoque' });
 /** O depósito padrão de cada loja (A3, M14). */
 export const DOCUMENTO_DO_ESTOQUE = declararColecao('loja', 'Configuracoes', { dono: 'estoque', documento: 'estoque' });
+
+// Chaves do modelo v2 (F6-T02.c), para os repositórios v2.
+export const ESTOQUES = chaveDaColecao(COLECAO_DE_ESTOQUES);
+export const MOVIMENTOS_DE_ESTOQUE = chaveDaColecao(COLECAO_DE_MOVIMENTOS);
+export const CONFIGURACAO_DO_ESTOQUE = chaveDaColecao(DOCUMENTO_DO_ESTOQUE);
