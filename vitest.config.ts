@@ -15,6 +15,9 @@ export default defineConfig({
     ],
     environment: 'node',
     setupFiles: ['tests/suporte/vitest.setup.ts'],
+    // F6-T02.d1 (R-0126): 20 s por teste, como a integração. Com vários agentes na mesma máquina (D-77), os testes de
+    // tela passavam de 5 s só pela carga e derrubavam o pre-commit; o que os testes conferem não muda.
+    testTimeout: 20_000,
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,

@@ -18,3 +18,6 @@ export function contemTermo(texto: string, termo: string): boolean {
 export function contemTermoV1(texto: string, termo: string): boolean {
   return texto.toLowerCase().includes(termo.toLowerCase().trim());
 }
+
+/** O `nomeBusca` gravado na v2 (plano §5.2): minúsculas, sem acentos, até 200 caracteres. */
+export const nomeDeBusca = (nome: string): string => normalizarParaBusca(nome).slice(0, 200);

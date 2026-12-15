@@ -1,0 +1,76 @@
+// Repositório v2 das origens (F6-T02.d): o mesmo formato de tela do v1, gravando documentos v2 com auditoria.
+import { describe, expect, it } from 'vitest';
+
+import {
+  criarContextoV2EmMemoria,
+  DA_EMPRESA,
+  DA_LOJA,
+  erroDoEsquema,
+  primeiraLista,
+} from '../../../../tests/suporte/contextoV2';
+import { COLECAO_DE_ORIGENS, ORIGENS } from '../colecoes';
+import { ESQUEMAS_DAS_ORIGENS } from '../modulo.esquemas';
+import { criarRepositoriosDeOrigensV2 } from './repositoriosV2';
+
+function preparar() {
+  const tudo = criarContextoV2EmMemoria([COLECAO_DE_ORIGENS]);
+  return { ...tudo, repos: criarRepositoriosDeOrigensV2(tudo.ctx) };
+}
+
+describe('origens v2', () => {
+  it('cria, edita, troca o depósito e exclui; cada escrita com versão e auditoria', async () => {
+    const { banco, repos } = preparar();
+    const criada = await repos.origens.criar('Feira de Ação', 'd1');
+    if (!criada.ok) throw new Error(criada.erro.codigo);
+    const caminho = `${DA_LOJA}/Origens/${criada.valor.id}`;
+    expect(banco.ler(caminho)).toMatchObject({
+      nome: 'Feira de Ação',
+      nomeBusca: 'feira de acao',
+      depositoId: 'd1',
+      versao: 1,
+    });
+    expect(erroDoEsquema(ESQUEMAS_DAS_ORIGENS, ORIGENS, banco.ler(caminho))).toBeNull();
+
+    expect(await repos.origens.atualizar(criada.valor.id, 'Feira 2')).toEqual({ ok: true, valor: undefined });
+    expect(await repos.origens.definirDeposito(criada.valor.id, '')).toEqual({ ok: true, valor: undefined });
+    expect(await repos.origens.excluir(criada.valor.id)).toEqual({ ok: true, valor: undefined });
+    expect(banco.ler(caminho)).toMatchObject({ nome: 'Feira 2', depositoId: null, excluido: true, versao: 4 });
+    expect(erroDoEsquema(ESQUEMAS_DAS_ORIGENS, ORIGENS, banco.ler(caminho))).toBeNull();
+    const auditorias = banco.caminhos().filter((c) => c.startsWith(`${DA_EMPRESA}/Auditoria/`));
+    expect(auditorias.map((c) => c.split('/').pop())).toEqual(
+      [1, 2, 3, 4].map((n) => `Origem-${criada.valor.id}-${n}`),
+    );
+    expect(banco.ler(`${DA_EMPRESA}/Auditoria/Origem-${criada.valor.id}-2`)).toMatchObject({
+      lojaId: 'loja1',
+      acao: 'editar',
+      alteracoes: { nome: { antes: 'Feira de Ação', depois: 'Feira 2' } },
+    });
+  });
+
+  it('a tela recebe o formato de hoje: só as ativas, ordenadas, e a lista completa à parte', async () => {
+    const { repos } = preparar();
+    await repos.origens.criar('Zeta');
+    const a = await repos.origens.criar('alfa', 'd2');
+    if (!a.ok) throw new Error(a.erro.codigo);
+    const b = await repos.origens.criar('Beta');
+    if (!b.ok) throw new Error(b.erro.codigo);
+    await repos.origens.excluir(b.valor.id);
+    const lista = await primeiraLista<Record<string, unknown>[]>((aoMudar, aoFalhar) =>
+      repos.origens.ouvirParaTelaV1(aoMudar, aoFalhar),
+    );
+    expect(lista.map((o) => [o['nome'], o['depositoId']])).toEqual([
+      ['alfa', 'd2'],
+      ['Zeta', null],
+    ]);
+    expect((lista as unknown as { allWithDeleted: unknown[] }).allWithDeleted).toHaveLength(3);
+  });
+
+  it('editar o que não está no cache: documento.inexistente, sem gravar nada', async () => {
+    const { banco, repos } = preparar();
+    expect(await repos.origens.atualizar('nao-existe', 'X')).toMatchObject({
+      ok: false,
+      erro: { codigo: 'documento.inexistente' },
+    });
+    expect(banco.caminhos()).toEqual([]);
+  });
+});

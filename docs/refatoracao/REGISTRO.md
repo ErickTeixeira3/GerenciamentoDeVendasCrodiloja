@@ -149,6 +149,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0123](#r-0123) | 2026-12-15 | F6-T02.a | Gravação v2 na plataforma: metadados, versão, auditoria, `Versoes`, contadores e a porta `ContadorDeUso` | Não |
 | [R-0124](#r-0124) | 2026-12-15 | F6-T10.a | A porta de limites do plano (`LimitesDoPlano`, `criarLimitesV2`) e a venda contada em `vendasMes` no mesmo lote | Não |
 | [R-0125](#r-0125) | 2026-12-15 | F6-T02.b1 | Situação da empresa e da loja (`acessoPelaSituacao`, aviso da D-83) e as participações v2 (`Membros` pelo grupo), sem ligar no app | Não |
+| [R-0126](#r-0126) | 2026-12-15 | F6-T02.d1 | Base de tela v2 (`criarRepositorioDeTelaV2`) e o repositório v2 das origens, o modelo dos outros módulos | Não |
 
 ## Modelo de entrada
 
@@ -4092,3 +4093,49 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/plataforma/assinatura src/plataforma/infra/participacoes` e `npm run test:integracao`.
 - **Como reverter:** `git revert` do commit. Nenhum dado muda.
 - **De onde continuar:** T02.b2 (a sessão v2 no app). Em paralelo: T04 (executor `agente/f6-t04`).
+
+## R-0126
+
+**2026-12-15 · F6-T02.d1 · Base de tela v2 e o repositório v2 das origens (o modelo dos outros módulos)**
+
+- **Decisões e IDs:** F6-T02.d, 1ª parte; D-34, D-72, D-74, D-84; plano §4.4.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0126)` na mensagem.
+- **Ambiente:** local. Nenhum acesso à homologação ou à produção.
+- **Como a T02 segue daqui** (decisão do coordenador, registrada também no andamento do plano):
+  - cada módulo ganha um `infra/repositoriosV2.ts`, com a mesma interface de tela do v1 (D-84) e testes próprios no layout `empresas`;
+  - os casos de uso v2 (estoque e vendas) entram no `aplicacao/` do módulo;
+  - nada disso é ligado antes da T02.f. A troca da composição (`app/`), a sessão v2 da T02.b2 e a saída dos mappers e repositórios v1 vão juntas na T02.f, num passo só, sem um app com os dois formatos;
+  - a T02.c (catálogo e estoque) vai para um executor (`agente/f6-t02c`), porque mexe só nos arquivos dos dois módulos.
+- **O que foi feito:**
+  1. **`plataforma/infra/repositorioDeTelaV2.ts`** (novo), o equivalente v2 do `criarRepositorioBaseV1`:
+     - ouvir a coleção;
+     - `criar`, `atualizar`, `excluir` e `restaurar`, com confirmação do servidor (`gravarEConfirmar`) e escritas extras no mesmo lote (contadores, outros documentos);
+     - na edição, o anterior vem do cache do aparelho. Sem ele, falha com `documento.inexistente` e não grava nada. A versão + 1 calculada no aparelho é a trava de concorrência, porque a auditoria `{Entidade}-{id}-{versao}` só pode ser criada uma vez (D-74).
+
+     `ContextoDoRepositorioV2` reúne o contexto da gravação v2 (R-0123), a Unidade de Trabalho, o relógio, a empresa e a loja, o `ContadorDeUso` e os `LimitesDoPlano` (R-0124).
+  2. **`plataforma/dominio/texto.ts`:** `nomeDeBusca` (minúsculas, sem acentos, até 200 caracteres; plano §5.2), a mesma regra que a migração usa.
+  3. **`modulos/origens/infra/repositoriosV2.ts`** (novo):
+     - `Lojas/{l}/Origens` com auditoria `Origem-{id}-{n}`, `nomeBusca` gravado e o mesmo formato de tela do v1 (`origemParaTelaV1`, só as ativas, a lista completa em `allWithDeleted`);
+     - o tipo `RepositoriosDeOrigensDaTela` é o que a tela usa, sem o `base` do v1.
+  5. **`vitest.config.ts`:** `testTimeout` de 20 s, como a integração já usa. As duas primeiras tentativas de commit falharam só por testes de tela que passaram de 5 s, com os executores da T04 e da T06.b rodando na mesma máquina (0,2 GB livres de 7,7): 2 testes na 1ª e 5 na 2ª, todos verdes rodados sozinhos. O que os testes conferem não muda.
+  4. **`tests/suporte/contextoV2.ts`** (novo): o contexto v2 em memória (empresa `emp1`, loja `loja1`, conta `u1`), `primeiraLista` e `erroDoEsquema` (o documento gravado contra o manifesto do módulo).
+- **Mudança visível:** nenhuma. Nada está ligado no app.
+- **Testes:** `src/modulos/origens/infra/repositoriosV2.test.ts` (novo, 3 testes):
+  - criar, editar, trocar o depósito e excluir, com versões 1 a 4, as auditorias `Origem-{id}-1` a `-4`, a loja e as alterações, e o documento no esquema;
+  - o formato de tela;
+  - a edição sem o documento no cache.
+- **Execuções:**
+  - `npx tsc --noEmit` limpo;
+  - `npx vitest run src/modulos/origens/infra`: 6 testes;
+  - `npm run lint:base`, `check:dependencias` e `check:caminhos` ok;
+  - `npm run verify` verde no pre-commit.
+- **Arquivos:**
+  - `src/plataforma/infra/repositorioDeTelaV2.ts` e `src/modulos/origens/infra/repositoriosV2.ts` (novos) e o teste deste;
+  - `src/plataforma/dominio/texto.ts`;
+  - `tests/suporte/contextoV2.ts` (novo);
+  - plano (andamento e status da T02) e este registro.
+
+  MAPA sem linha afetada.
+- **Como verificar:** `npx vitest run src/modulos/origens/infra`.
+- **Como reverter:** `git revert` do commit.
+- **De onde continuar:** T02.d (precificação, promoções e pagamentos v2), a T02.c no executor, a T02.e (vendas v2) e a T10.b. Depois, a T02.f.
