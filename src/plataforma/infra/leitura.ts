@@ -1,7 +1,16 @@
 // Leitura dos dados da sessão (F3-T03; D-72): ouvir coleções e documentos e ler do cache do aparelho, sem rede.
 // Os repositórios dos módulos leem por aqui; os adaptadores são o Firestore (`onSnapshot`, `getDocFromCache`) e a
 // memória dos testes. Um listener entrega os estados carregando, pronto e erro (`ouvirComEstado`).
-import { collection, doc, getDocFromCache, onSnapshot, orderBy, query, type Firestore } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDocFromCache,
+  getDocsFromCache,
+  onSnapshot,
+  orderBy,
+  query,
+  type Firestore,
+} from 'firebase/firestore';
 
 import type { ErroApp } from '../dominio/erros';
 import type { Alvo, Dados } from '../aplicacao/unidadeDeTrabalho';
@@ -32,6 +41,11 @@ export interface Leitor {
   ouvirDocumento(alvo: Alvo, aoMudar: (dados: Dados | null) => void, aoFalhar: AoFalhar): () => void;
   /** O documento como está no cache do aparelho, sem ir à rede; fora do cache, `null`. */
   lerDoCache(alvo: Alvo): Promise<Dados | null>;
+  /**
+   * Os documentos da coleção que estão no cache do aparelho, sem ir à rede (F6-T02.e: as promoções ativas no registro
+   * da venda offline). Sem cache, lista vazia.
+   */
+  lerColecaoDoCache(chave: string): Promise<readonly DocumentoLido[]>;
 }
 
 export type EstadoDaLeitura<T> =
@@ -77,6 +91,14 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
         return null;
       }
     },
+    async lerColecaoDoCache(chave) {
+      try {
+        const snap = await getDocsFromCache(collection(db, caminhos.colecao(chave)));
+        return snap.docs.map((d) => ({ id: d.id, dados: d.data() }));
+      } catch {
+        return [];
+      }
+    },
   };
 }
 
@@ -95,14 +117,17 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
     queueMicrotask(entregar);
     return banco.observar(entregar);
   };
+  const daColecao = (chave: string): DocumentoLido[] => {
+    const prefixo = `${caminhos.colecao(chave)}/`;
+    return banco
+      .caminhos()
+      .filter((c) => c.startsWith(prefixo) && !c.slice(prefixo.length).includes('/'))
+      .map((c) => ({ id: c.slice(prefixo.length), dados: banco.ler(c) as Dados }));
+  };
   return {
     ouvirColecao(chave, ordem, aoMudar) {
-      const prefixo = `${caminhos.colecao(chave)}/`;
       return ouvir(() => {
-        const documentos = banco
-          .caminhos()
-          .filter((c) => c.startsWith(prefixo) && !c.slice(prefixo.length).includes('/'))
-          .map((c) => ({ id: c.slice(prefixo.length), dados: banco.ler(c) as Dados }));
+        const documentos = daColecao(chave);
         if (ordem) {
           const sinal = ordem.direcao === 'asc' ? 1 : -1;
           documentos.sort((a, b) => sinal * comparar(a.dados[ordem.campo], b.dados[ordem.campo]));
@@ -115,5 +140,6 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
       return ouvir(() => aoMudar(banco.ler(caminho)));
     },
     lerDoCache: async (alvo) => Promise.resolve(banco.ler(caminhos.documento(alvo.colecao, alvo.id))),
+    lerColecaoDoCache: async (chave) => Promise.resolve(daColecao(chave)),
   };
 }

@@ -2,126 +2,39 @@
 // `criarNoLote`, a edição e o cancelamento), e a comparação com a venda da raiz. Funções puras.
 import { ATOR_DA_MIGRACAO, idDeReferencia, textoV1 } from './comuns';
 import { ACAO_DA_REVERSAO, AUTOR_DA_REVERSAO, type DocLido, type EntradaDaReversao } from './reversaoTipos';
+import {
+  auditoriaDoDescontoV1 as auditoriaDoDescontoDaVenda,
+  conteudoParaTelaV1,
+  custoDoItemV2,
+  itensParaTelaV1,
+  listaGravada,
+  reaisDeCentavosGravados,
+  textoGravado,
+} from '@modulos/vendas/infra/vendaParaTelaV1';
 import { reais } from './vendaLegada';
 import { codificar, codificarCampos, type CamposRest, type Documento, type Instante, type ValorRest } from './valores';
 
 // ——— Valores ———
+// A venda v2 → tela v1 (auditoria do desconto, itens, conteúdo e custo do item) é a do módulo de vendas
+// (`vendaParaTelaV1.ts`, F6-T02.e), a mesma que o app usa para entregar o histórico às telas.
 
-const reaisDe = (centavos: unknown): number => (Number(centavos) || 0) / 100;
+const reaisDe = reaisDeCentavosGravados;
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-export const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
-export const lista = (v: unknown): Documento[] => (Array.isArray(v) ? (v as Documento[]) : []);
+export const texto = textoGravado;
+export const lista = (v: unknown): Documento[] => listaGravada(v) as Documento[];
 const isoDe = (v: unknown): string | null =>
   v && typeof v === 'object' && 'iso' in v ? (v as Instante).toDate().toISOString() : null;
 
-/** `origemPreco` v2 → v1 (o inverso do da M012; `precificacao/dominio/legado.ts` da R4). */
-const ORIGEM_DO_PRECO_V1: Readonly<Record<string, string>> = {
-  TABELA: 'TABELA_PADRAO',
-  REGRA_PRODUTO: 'REGRA_ORIGEM_PRODUTO',
-  REGRA_COLECAO: 'REGRA_ORIGEM_COLECAO',
-  REGRA_CATEGORIA: 'REGRA_ORIGEM_CATEGORIA',
-  MANUAL: 'EDICAO_MANUAL',
-};
-
-/** `Ajuste` v2 → `{ tipo, valor }` gravado na R4 (`pct` em %, `val` em reais). */
-function ajusteGravadoV1(config: unknown, valorCentavos: number): { tipo: 'pct' | 'val'; valor: number } {
-  const c = config as Documento | null;
-  if (c?.['modo'] === 'percentual') return { tipo: 'pct', valor: (Number(c['bp']) || 0) / 100 };
-  if (c?.['modo'] === 'valor') return { tipo: 'val', valor: reaisDe(c['centavos']) };
-  return { tipo: 'val', valor: reaisDe(valorCentavos) };
-}
-
-const configurado = (config: unknown, valor: number) => {
-  const { tipo, valor: v } = ajusteGravadoV1(config, valor);
-  return { tipo, valorConfigurado: v };
-};
-
 /** A `auditoriaDesconto` da R4 (`vendaDoPdvV1`) a partir dos `ajustes` da venda v2. */
-export function auditoriaDoDescontoV1(v: Documento): Documento {
-  const ajustes = lista(v['ajustes']);
-  const desconto = Number(v['descontoCentavos']) || 0;
-  const de = (tipo: string) => ajustes.filter((a) => a['tipo'] === tipo);
-  const manual = de('MANUAL')[0];
-  const regra = de('DESCONTO_REGRA')[0];
-  const forma = de('FORMA_PAGAMENTO')[0];
-  const promocoes = de('PROMOCAO');
-  const automatico = ajustes
-    .filter((a) => a['automatico'] === true)
-    .reduce((t, a) => t + Number(a['valorCentavos']), 0);
-  const natureza =
-    desconto <= 0
-      ? 'NENHUM'
-      : regra
-        ? 'REGRA_ORIGEM'
-        : manual || !(promocoes.length || forma)
-          ? 'MANUAL'
-          : promocoes.length && forma
-            ? 'COMBINADO'
-            : promocoes.length
-              ? 'PROMOCAO_AUTOMATICA'
-              : 'FORMA_PAGAMENTO';
-  const entrada = manual ?? regra;
-  return {
-    valorTotalDesconto: reaisDe(desconto),
-    natureza,
-    foiEditadoManualmente: natureza === 'MANUAL',
-    valorCalculadoAutomatico: reaisDe(automatico),
-    inputInformado: entrada
-      ? ajusteGravadoV1(entrada['config'], Number(entrada['valorCentavos']))
-      : { tipo: 'val', valor: 0 },
-    promocoesAplicadas: promocoes.map((p) => ({
-      id: texto(p['refId']),
-      nome: texto(p['nome']),
-      desconto: reaisDe(p['valorCentavos']),
-    })),
-    descontoFormaPagamento: forma
-      ? {
-          forma: texto(forma['refId']),
-          ...configurado(forma['config'], Number(forma['valorCentavos'])),
-          descontoCalculado: reaisDe(forma['valorCentavos']),
-        }
-      : null,
-    descontoRegraOrigem: regra
-      ? {
-          regraId: texto(regra['refId']),
-          origemNome: texto(v['origemNome']),
-          ...configurado(regra['config'], Number(regra['valorCentavos'])),
-        }
-      : null,
-  };
-}
+export const auditoriaDoDescontoV1 = (v: Documento): Documento => auditoriaDoDescontoDaVenda(v) as Documento;
 
 /** Custo unitário (centavos) de um item: o da venda (`VendasCustos`), senão o do produto hoje, senão 0. */
-function custoDoItem(e: EntradaDaReversao, vendaId: string, item: Documento): number {
-  const daVenda = lista(e.custosDasVendas.get(vendaId)?.['itens']).find(
-    (c) => c['varianteId'] === item['varianteId'] || c['produtoId'] === item['produtoId'],
-  );
-  if (daVenda) return Number(daVenda['custoUnitarioCentavos']) || 0;
-  const porVariante = e.custosDosProdutos.get(texto(item['produtoId']))?.['porVariante'] as Documento | undefined;
-  return Number((porVariante?.[texto(item['varianteId'])] as Documento | undefined)?.['custoCentavos']) || 0;
-}
+const custoDoItem = (e: EntradaDaReversao, vendaId: string) => (item: Readonly<Record<string, unknown>>) =>
+  custoDoItemV2(item, e.custosDasVendas.get(vendaId), e.custosDosProdutos.get(texto(item['produtoId'])));
 
 /** Itens no formato da R4 (`itemDaVendaV1`): preços em reais e `''` sem categoria ou coleção. */
-function itensV1(e: EntradaDaReversao, vendaId: string, v: Documento): Documento[] {
-  const regraId = ((v['contextoPreco'] as Documento | null)?.['regra'] as Documento | null)?.['id'] ?? null;
-  return lista(v['itens']).map((i) => {
-    const origem = texto(i['origemPreco']);
-    return {
-      produtoId: texto(i['produtoId']),
-      nome: texto(i['nome']),
-      precoUnitario: reaisDe(i['precoUnitarioCentavos']),
-      precoOriginal: reaisDe(i['precoTabelaCentavos']),
-      origemPreco: ORIGEM_DO_PRECO_V1[origem] ?? 'TABELA_PADRAO',
-      regraPrecoId: origem.startsWith('REGRA_') ? (regraId as string | null) : null,
-      regraPrecoNome: null,
-      precoCusto: reaisDe(custoDoItem(e, vendaId, i)),
-      categoriaId: texto(i['categoriaId']),
-      colecaoId: texto(i['colecaoId']),
-      quantidade: Number(i['quantidade']) || 0,
-      subtotal: reaisDe(i['subtotalCentavos']),
-    };
-  });
-}
+const itensV1 = (e: EntradaDaReversao, vendaId: string, v: Documento): Documento[] =>
+  itensParaTelaV1(v, custoDoItem(e, vendaId)) as Documento[];
 
 /** Entrada do histórico v1 (`entradaDeLogV1` da R4). */
 function entradaDoLog(
@@ -149,24 +62,8 @@ export const entradaDaReversao = (e: EntradaDaReversao, detalhes: string, altera
   });
 
 /** Os campos de conteúdo da venda v1 (os que a edição da R4 grava) a partir da v2. */
-function conteudoV1(e: EntradaDaReversao, id: string, v: Documento): Documento {
-  const forma = texto(lista(v['pagamentos'])[0]?.['forma']);
-  return {
-    eventoId: texto(v['origemId']),
-    eventoNome: texto(v['origemNome']),
-    origemId: texto(v['origemId']),
-    origemNome: texto(v['origemNome']),
-    formaPagamento: forma,
-    comissao: reaisDe(v['comissaoCentavos']),
-    taxaPagamento: reaisDe(v['taxaCentavos']),
-    valorLiquido: reaisDe(v['liquidoCentavos']),
-    itens: itensV1(e, id, v),
-    subtotal: reaisDe(v['subtotalCentavos']),
-    desconto: reaisDe(v['descontoCentavos']),
-    valorTotal: reaisDe(v['totalCentavos']),
-    observacoes: texto(v['observacoes']),
-  };
-}
+const conteudoV1 = (e: EntradaDaReversao, id: string, v: Documento): Documento =>
+  conteudoParaTelaV1(v, custoDoItem(e, id)) as Documento;
 
 /** Os campos do cancelamento da R4 (`camposDeExclusao` com `cancelada: true`). */
 function cancelamentoV1(e: EntradaDaReversao, v: Documento): Documento {

@@ -159,6 +159,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0133](#r-0133) | 2026-12-15 | F6-T02.d, F6-T04 | Auditoria: mesmos nomes de entidade no app e nas migrações; formas de pagamento auditadas pelo id da loja | Não |
 | [R-0134](#r-0134) | 2026-12-15 | F6 | Ponto de parada da F6 (cota de tokens): o que está feito, o que está com executores e de onde continuar | Não |
 | [R-0135](#r-0135) | 2026-12-15 | F6-T06.b | Regras v2 geradas (`firestore.v2.rules`), testes das regras (100% das 4.611 expressões) e índices v2; executor integrado | Não |
+| [R-0136](#r-0136) | 2026-12-15 | F6-T02.e | Vendas v2 (casos de uso, conversões únicas com as migrações, mapper v2 e repositório de tela), sem ligar no app; executor integrado e concluído | Não |
 
 ## Modelo de entrada
 
@@ -4562,3 +4563,41 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run rules:gerar`, `npx vitest run scripts/rules`, `npm run test:rules`.
 - **Como reverter:** `git revert` do commit. Nada publicado, nenhum dado muda; o `firestore.rules` de contenção continua ativo até a T02.f.
 - **Pendências geradas:** ligar `AutoriaV2.dia` nas operações de venda (T02.e), respeitar `TETO_DO_ESTOQUE_DELTA = 10` em `reporEstoqueV2`/venda e promover `firestore.v2.rules` para `firestore.rules` na T02.f.
+
+## R-0136
+
+**2026-12-15 · F6-T02.e · Vendas v2 (casos de uso, conversões únicas e repositório de tela, sem ligar no app)**
+
+- **Decisões e IDs:** F6-T02.e; D-12, D-13, D-20, D-29, D-36, D-43, D-46, D-52, D-55, D-59, D-64, D-68, D-69, D-72, D-74, D-75, D-84; A6, M1, M2; R-0012, R-0128, R-0130, R-0135; plano §4.6, §5.2, §5.7.
+- **Branch e origem:** parte inicial feita pelo executor na `agente/f6-t02e` (worktree `C:\Users\erick\crodiloja-wt\f6-t02e`, interrompida no limite da cota) e concluída pelo coordenador na `refactor/arquitetura` (sem incluir `zz_snapshot.tmp.test.ts`); o commit traz `(R-0136)` na mensagem.
+- **Ambiente:** local (memória) e emulador (`demo-teste-9` em `test:migracoes` e `test:integracao`). Nenhuma homologação ou produção.
+- **O que foi feito:**
+  1. **Leitor de coleção em cache** (`src/plataforma/infra/leitura.ts`): `Leitor.lerColecaoDoCache(chave)` (Firestore `getDocsFromCache`, memória `daColecao`), para montar `contextoPreco.promocoes` no registro da venda offline sem ir à rede (A6).
+  2. **Domínio v2 da venda:**
+     - `src/modulos/vendas/dominio/vendaV2.ts`: completado com `ItemDaVendaV2`, `AjusteDaVendaV2`, `ComissaoDaVendaV2`, `ContextoPrecoV2`, `CancelamentoDaVendaV2` e `CANAL_PDV`;
+     - `src/modulos/vendas/dominio/estoqueDaVendaV2.ts` (novo): `produtoDaLinhaV2`, `estoqueAplicadoDaVendaV2` (via `planejarEstoqueAplicado`, aceitando registro de tipos de produto, E-11) e `diferencaDeEstoqueV2` por `(varianteId, depositoId, loteId)`;
+     - `src/modulos/vendas/dominio/eventosV2.ts` (novo): `naturezaDosAjustesV2`, `formaDaVendaV2`, `vendaRegistradaDeV2` e `vendaEditadaDeV2` preservando os payloads v1 para os assinantes de hoje (D-69).
+  3. **Casos de uso v2** (`src/modulos/vendas/aplicacao/vendasV2.ts`, novo):
+     - `registrarVendaV2`: um único lote sem leitura de rede, grava `Vendas/{id}` (v1), `Estoques/{depositoId}` (`aplicarDeltasDeEstoqueV2`), contribuidores (`aplicarContribuidoresV2`, resumo do dia), `Uso/{AAAA-MM}` (`vendasMes`, nunca bloqueia, D-59/Q-30) e auditoria `Venda-{id}-1` com `estoqueDelta` e `dia` (`deps.diaDe(venda.registradaEm)`, exigido por `vendas/regras.rules` e `relatorios/regras.rules`);
+     - `editarVendaV2` e `cancelarVendaV2`: transação (`emTransacao`), conferência de versão (`concorrencia.conflito`, M2) e status (`vendas.naoEncontrada`, `vendas.canceladaNaoEdita`, `vendas.jaCancelada`, M1), diferença em `Estoques`, contribuidores e auditoria `Venda-{id}-{n}` com `dia`.
+  4. **Conversão única app ↔ migrações** (`src/modulos/vendas/infra/vendaDaTelaV1.ts` e `vendaParaTelaV1.ts`, novos):
+     - `scripts/migrations/lib/{vendaLegada,reversaoVendas}.ts` passam a importar `conteudoDaTelaV1`, `ajustesDaTelaV1`, `vendaParaTelaV1`, `auditoriaDoDescontoV1`, `custoDoItemV2`, etc. de `@modulos/vendas/publico/infra`, garantindo implementação única sem divergência.
+  5. **Mapper e repositório v2** (`src/modulos/vendas/infra/{mapperV2,repositoriosV2}.ts`, `src/modulos/vendas/colecoes.ts` com `CUSTOS_DAS_VENDAS`):
+     - `vendaParaDocumentoV2` (com `cancelamento.em = horaDoServidor()` ao cancelar, atendendo `v.cancelamento.em == request.time`), `vendaDeDocumentoV2` e `camposAlteradosDaVendaV2` (escrita parcial sem tocar campos imutáveis);
+     - `criarRepositoriosDeVendasV2`: entrega o formato v1 à tela (D-84), combina `VendasCustos` e `ProdutosCustos` só quando `veCusto` é verdadeiro (D-29: `precoCusto: 0` sem abrir listener de custos quando `false`), monta `contextoPreco`, `produtoVersao`, referências e `vendedorUid`/`vendedorNome` só do cache no registro, e preserva campos imutáveis, `depositoId` e `comissoes` na edição pela UI.
+  6. **Entrypoints públicos (`D-72`) e apoio:** `src/modulos/vendas/publico/{dominio,aplicacao,infra}/index.ts` e `src/modulos/{origens,precificacao,promocoes,pagamentos}/publico/infra/index.ts` (reexportando `repositoriosV2`), `tests/suporte/vendaV2.ts`, ajustes em `contribuidorDoResumo.test.ts` e `expansoes.test.ts`.
+- **Testes novos:**
+  - `src/modulos/vendas/dominio/estoqueDaVendaV2.test.ts` (3 testes);
+  - `src/modulos/vendas/dominio/eventosV2.test.ts` (3 testes);
+  - `src/modulos/vendas/infra/vendaTelaV1.test.ts` (3 testes);
+  - `src/modulos/vendas/aplicacao/vendasV2.test.ts` (3 testes);
+  - `tests/unidade/vendasV2.test.ts` (2 testes integrando os 8 módulos v2 em `criarContextoV2EmMemoria`, validando todos os documentos contra os esquemas v2 e `veCusto: false`).
+- **Execuções:**
+  - `npx vitest run src/modulos/vendas tests/unidade/vendasV2.test.ts` → 26 arquivos, 115 testes passando;
+  - `npm run test:migracoes` → 2 arquivos (`aceite.test.ts` 6 + `reversao.test.ts` 5), 11 testes passando (197 vendas conferidas uma a uma com 0 diferenças, invariantes 0 erros);
+  - `npm run test:integracao` → 3 arquivos, 23 testes passando;
+  - `npm run verify` e `npm run check:registro` verdes no commit.
+- **Arquivos:** criados `src/modulos/vendas/dominio/{estoqueDaVendaV2,eventosV2}.ts` e `.test.ts`, `src/modulos/vendas/aplicacao/vendasV2.{ts,test.ts}`, `src/modulos/vendas/infra/{vendaDaTelaV1,vendaParaTelaV1,mapperV2,repositoriosV2}.ts`, `vendaTelaV1.test.ts`, `tests/suporte/vendaV2.ts`, `tests/unidade/vendasV2.test.ts`; alterados `src/plataforma/infra/leitura.ts`, `src/modulos/vendas/colecoes.ts`, `src/modulos/vendas/dominio/vendaV2.ts`, `src/modulos/vendas/publico/{dominio,aplicacao,infra}/index.ts`, `src/modulos/{origens,precificacao,promocoes,pagamentos}/publico/infra/index.ts`, `scripts/migrations/lib/{vendaLegada,reversaoVendas}.ts`, `src/modulos/relatorios/aplicacao/contribuidorDoResumo.test.ts`, `tests/extensao/expansoes.test.ts`, `docs/refatoracao/02-plano.md` e este registro. MAPA sem linha afetada (códigos v1 saem na T02.f).
+- **Como verificar:** `npx vitest run src/modulos/vendas tests/unidade/vendasV2.test.ts` e `npm run test:migracoes`.
+- **Como reverter:** `git revert` do commit. Nada está ligado no app ainda.
+- **De onde continuar:** `F6-T02.f` (virar a composição do app para `empresas`, sessão v2 `T02.b2`, fotos UI, teto de 10 em `reporEstoqueV2`, remover v1 do `src/`, ativar `firestore.rules` v2 e rodar E2E/visual/integração em v2).

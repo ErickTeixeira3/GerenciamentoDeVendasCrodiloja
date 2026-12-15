@@ -27,8 +27,10 @@ import { sucesso } from '@plataforma/dominio/erros';
 import type { EventoDeDominio } from '@plataforma/dominio/eventos';
 import { criarRegistroDeAssinantes, publicarEventos } from '@plataforma/eventos/registros';
 import { COLECOES_RESERVADAS } from '@plataforma/modulo.dados';
+import { RESTO_DA_VENDA_V2 } from '../suporte/vendaV2';
 
 const VENDA: VendaV2 = {
+  ...RESTO_DA_VENDA_V2,
   status: 'ativa',
   registradaEm: new Date('2026-12-15T15:00:00Z'),
   vendedorUid: 'u1',

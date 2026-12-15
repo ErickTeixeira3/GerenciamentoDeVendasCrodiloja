@@ -8,4 +8,6 @@ export * from '../../dominio/registrosDeVendas';
 export * from '../../dominio/checkout/vendaDoPdvV1';
 export * from '../../dominio/venda';
 export * from '../../dominio/vendaV2';
+export * from '../../dominio/estoqueDaVendaV2';
 export * from '../../dominio/eventos';
+export * from '../../dominio/eventosV2';

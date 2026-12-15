@@ -7,3 +7,4 @@ export const VENDAS = chaveDaColecao(COLECAO_DE_VENDAS);
 
 // Modelo v2 (F6-T01.b): só existe no layout `empresas` (F6-T02). O custo das vendas antigas (D-13), só da migração.
 export const COLECAO_DE_CUSTOS_DAS_VENDAS = declararColecao('loja', 'VendasCustos', { dono: 'vendas' });
+export const CUSTOS_DAS_VENDAS = chaveDaColecao(COLECAO_DE_CUSTOS_DAS_VENDAS);

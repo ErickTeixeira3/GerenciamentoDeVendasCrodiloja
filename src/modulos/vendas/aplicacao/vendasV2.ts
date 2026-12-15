@@ -1,0 +1,230 @@
+// Casos de uso v2 da venda (F6-T02.e; D-43, D-46, D-59, D-68, D-69, D-74; M1, M2, A6; plano §4.6 e §5.7).
+// - Registrar: um único lote, sem nenhuma leitura de rede, aplicado no cache na hora (fica registrado offline). O lote
+//   grava a venda (versão 1, auditoria `Venda-{id}-1` com o `VendaRegistrada` e o `estoqueDelta`), a baixa em
+//   `Estoques/{depositoId}`, os contribuidores (o resumo do dia…) e o uso `vendasMes` (D-59: a venda nunca é
+//   bloqueada pelo limite, só contada). A confirmação do servidor volta à parte (`noServidor`).
+// - Editar e cancelar: numa transação (exige conexão) que lê a venda e confere a situação e a versão; grava a venda com
+//   `versao + 1`, a diferença de estoque em relação ao `estoqueAplicado` anterior, os contribuidores (com a venda
+//   anterior e a nova) e a auditoria `Venda-{id}-{n}`. Os erros são os do v1: `vendas.naoEncontrada`,
+//   `vendas.jaCancelada`, `vendas.canceladaNaoEdita`; versão diferente da esperada: `concorrencia.conflito`.
+// O formato gravado fica com a porta `VendasV2` (infra); a conversão da tela de hoje (D-84), no `infra/` também.
+import type { AutoriaV2, ContadoresV2, GravacaoV2 } from '@plataforma/aplicacao/documentosV2';
+import type { ContadorDeUso, Relogio } from '@plataforma/aplicacao/portas';
+import type { Dados, Escritas, Transacao, UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
+import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
+import type { EventoDeDominio } from '@plataforma/dominio/eventos';
+import { publicarEventos, type AssinanteDeEvento } from '@plataforma/eventos/registros';
+import type { Registro } from '@plataforma/registros/registro';
+import type { ProdutoParaBaixa, TipoDeProduto } from '@modulos/catalogo/publico/dominio';
+import { aplicarDeltasDeEstoqueV2, SEM_DEPOSITO } from '@modulos/estoque/publico/aplicacao';
+import { diferencaDeEstoqueV2, estoqueAplicadoDaVendaV2, type DeltaDeEstoqueV2 } from '../dominio/estoqueDaVendaV2';
+import { VENDA_CANCELADA, VENDA_EDITADA, VENDA_REGISTRADA } from '../dominio/eventos';
+import { vendaEditadaDeV2, vendaRegistradaDeV2 } from '../dominio/eventosV2';
+import type { VendaV2 } from '../dominio/vendaV2';
+import { aplicarContribuidoresV2, type ContribuidorDoLoteDeVendaV2 } from './contribuidoresV2';
+import type { VendaRegistradaNoAparelho } from './registrarVenda';
+
+/** A venda lida numa transação: a versão gravada, a venda e o documento como veio (a base da edição). */
+export interface VendaLidaV2 {
+  readonly versao: number;
+  readonly venda: VendaV2;
+  readonly dados: Dados;
+}
+
+/** A porta do formato gravado de `Lojas/{l}/Vendas` (o adaptador fica em `infra/repositoriosV2.ts`). */
+export interface VendasV2 {
+  novoId(): string;
+  /** Cria a venda com os metadados, a versão 1 e a auditoria `Venda-{id}-1`. */
+  criar(escritas: Escritas, id: string, venda: VendaV2, autoria: AutoriaV2): GravacaoV2;
+  ler(t: Transacao, id: string): Promise<VendaLidaV2 | null>;
+  /** Grava só o que mudou entre `lida` e `nova`, com `versao + 1` e a auditoria `Venda-{id}-{n}`. */
+  editar(escritas: Escritas, id: string, lida: VendaLidaV2, nova: VendaV2, autoria: AutoriaV2): GravacaoV2;
+}
+
+export interface DependenciasDeVendasV2 {
+  readonly unidadeDeTrabalho: UnidadeDeTrabalho;
+  readonly relogio: Relogio;
+  /** A conta que grava (o autor do cancelamento). */
+  readonly uid: () => string;
+  /** Dia de calendário (`AAAA-MM-DD`) no fuso da loja, gravado na auditoria da operação (F6-T06.b). */
+  readonly diaDe: (em: Date) => string;
+  readonly vendas: VendasV2;
+  /** `empresa/Estoques` (o `paraAVenda.estoques` do estoque v2). */
+  readonly estoques: ContadoresV2;
+  /** Conta a venda em `vendasMes` (D-59), no mesmo lote; nunca bloqueia. */
+  readonly contadorDeUso: ContadorDeUso;
+  readonly contribuidores: Registro<ContribuidorDoLoteDeVendaV2>;
+  readonly assinantes: Registro<AssinanteDeEvento>;
+  /** A falha de um assinante não desfaz a venda; o app a mostra no console. */
+  readonly aoFalharAssinante: (erro: unknown, assinante: string, evento: EventoDeDominio) => void;
+  /** Os tipos de produto (E-11): um tipo novo registrado aqui muda o que a venda baixa, sem mudar o caso de uso. */
+  readonly tipos?: Registro<TipoDeProduto>;
+}
+
+/** Os produtos das linhas, como estão no cache (o tipo decide a baixa); o que faltar vale como produto simples. */
+export type ProdutosDaVendaV2 = ReadonlyMap<string, ProdutoParaBaixa>;
+
+const comEstoque = (deps: DependenciasDeVendasV2, venda: VendaV2, produtos: ProdutosDaVendaV2): VendaV2 => ({
+  ...venda,
+  estoqueAplicado:
+    venda.status === 'cancelada' ? [] : estoqueAplicadoDaVendaV2(venda.itens, venda.depositoId, produtos, deps.tipos),
+});
+
+/** A auditoria guarda o efeito no estoque com o sinal do incremento (D-43; invariante 2) e o dia no fuso da loja. */
+const autoria = (
+  acao: string,
+  evento: string,
+  resumo: string,
+  deltas: readonly DeltaDeEstoqueV2[],
+  dia: string,
+): AutoriaV2 => ({
+  acao,
+  evento,
+  resumo,
+  estoqueDelta: deltas,
+  dia,
+});
+
+/** Registra a venda num lote só, sem leitura de rede; o `estoqueAplicado` sai das linhas e dos `produtos`. */
+export function registrarVendaV2(
+  deps: DependenciasDeVendasV2,
+  entrada: VendaV2,
+  produtos: ProdutosDaVendaV2 = new Map(),
+): Result<VendaRegistradaNoAparelho> {
+  if (!entrada.depositoId) return falha(erroApp(SEM_DEPOSITO));
+  const venda = comEstoque(deps, entrada, produtos);
+  const deltas = diferencaDeEstoqueV2([], venda.estoqueAplicado);
+  const id = deps.vendas.novoId();
+  const evento = VENDA_REGISTRADA.criar(id, vendaRegistradaDeV2(venda));
+
+  const lote = deps.unidadeDeTrabalho.lote();
+  const gravacao = deps.vendas.criar(
+    lote,
+    id,
+    venda,
+    autoria('registrar', evento.tipo, evento.auditoriaV1.detalhes ?? '', deltas, deps.diaDe(venda.registradaEm)),
+  );
+  aplicarDeltasDeEstoqueV2(lote, deps.estoques, deltas, gravacao.auditoriaId);
+  aplicarContribuidoresV2(
+    deps.contribuidores,
+    { vendaId: id, anterior: null, nova: venda, operacao: gravacao.auditoriaId },
+    lote,
+  );
+  // O cancelamento não devolve a contagem do mês (D-59, Q-30); o mês é o da venda.
+  deps.contadorDeUso.contar(lote, {
+    recurso: 'vendasMes',
+    quantidade: 1,
+    em: venda.registradaEm,
+    operacao: gravacao.auditoriaId,
+  });
+
+  const envio = lote.enviar();
+  if (!envio.ok) return envio;
+  publicarEventos(deps.assinantes, [evento], deps.aoFalharAssinante);
+  return sucesso({ id, noServidor: envio.valor.noServidor });
+}
+
+/** O que a edição muda: a venda nova a partir da gravada (sem o estoque, que sai das linhas), ou uma falha. */
+export type MudancaDaEdicaoV2 = (atual: VendaV2) => Result<VendaV2>;
+
+interface OperacaoNaVenda {
+  readonly acao: string;
+  /** O evento da operação, com os dados dele, a partir da venda anterior e da nova. */
+  readonly evento: (vendaId: string, anterior: VendaV2, nova: VendaV2) => EventoDeDominio;
+  /** Recusa a venda que já não pode passar pela operação. */
+  readonly recusar: (atual: VendaLidaV2) => string | null;
+  readonly mudar: MudancaDaEdicaoV2;
+}
+
+/** A transação comum da edição e do cancelamento: lê, confere, grava a versão nova e as diferenças. */
+async function operarNaVenda(
+  deps: DependenciasDeVendasV2,
+  vendaId: string,
+  operacao: OperacaoNaVenda,
+  produtos: ProdutosDaVendaV2,
+  versaoEsperada: number | null,
+): Promise<Result<void>> {
+  let eventos: EventoDeDominio[] = [];
+  const resultado = await deps.unidadeDeTrabalho.emTransacao(async (t) => {
+    eventos = [];
+    const lida = await deps.vendas.ler(t, vendaId);
+    if (!lida) return falha(erroApp('vendas.naoEncontrada'));
+    const recusa = operacao.recusar(lida);
+    if (recusa) return falha(erroApp(recusa));
+    if (versaoEsperada !== null && lida.versao !== versaoEsperada) {
+      const detalhes = { vendaId, versaoEsperada, versaoAtual: lida.versao };
+      return falha(erroApp('concorrencia.conflito', { detalhes }));
+    }
+    const mudada = operacao.mudar(lida.venda);
+    if (!mudada.ok) return mudada;
+    const nova = comEstoque(deps, mudada.valor, produtos);
+    const deltas = diferencaDeEstoqueV2(lida.venda.estoqueAplicado, nova.estoqueAplicado);
+    const evento = operacao.evento(vendaId, lida.venda, nova);
+    const gravacao = deps.vendas.editar(
+      t,
+      vendaId,
+      lida,
+      nova,
+      autoria(operacao.acao, evento.tipo, evento.auditoriaV1.detalhes ?? '', deltas, deps.diaDe(nova.registradaEm)),
+    );
+    aplicarDeltasDeEstoqueV2(t, deps.estoques, deltas, gravacao.auditoriaId);
+    aplicarContribuidoresV2(
+      deps.contribuidores,
+      { vendaId, anterior: lida.venda, nova, operacao: gravacao.auditoriaId },
+      t,
+    );
+    eventos = [evento];
+    return sucesso(undefined);
+  });
+  if (resultado.ok) publicarEventos(deps.assinantes, eventos, deps.aoFalharAssinante);
+  return resultado;
+}
+
+/**
+ * Edita a venda (exige conexão). `mudar` monta a venda nova a partir da gravada; o `estoqueAplicado` é recalculado
+ * das linhas, e a diferença vai para os depósitos. Com `versaoEsperada`, outra versão gravada é conflito (M2).
+ */
+export function editarVendaV2(
+  deps: DependenciasDeVendasV2,
+  vendaId: string,
+  mudar: MudancaDaEdicaoV2,
+  opcoes: { readonly produtos?: ProdutosDaVendaV2; readonly versaoEsperada?: number | null } = {},
+): Promise<Result<void>> {
+  return operarNaVenda(
+    deps,
+    vendaId,
+    {
+      acao: 'editar',
+      evento: (id, anterior, nova) => VENDA_EDITADA.criar(id, vendaEditadaDeV2(anterior, nova)),
+      recusar: (lida) => (lida.venda.status === 'cancelada' ? 'vendas.canceladaNaoEdita' : null),
+      mudar,
+    },
+    opcoes.produtos ?? new Map(),
+    opcoes.versaoEsperada ?? null,
+  );
+}
+
+/**
+ * Cancela a venda (exige conexão; M1): só a ativa. Devolve o `estoqueAplicado` aos depósitos em que a baixa
+ * aconteceu, grava `cancelamento` e tira a venda do resumo do dia (pelos contribuidores). Clique duplo ou dois
+ * aparelhos: o segundo recebe `vendas.jaCancelada` e nada é estornado de novo.
+ */
+export function cancelarVendaV2(deps: DependenciasDeVendasV2, vendaId: string, motivo = ''): Promise<Result<void>> {
+  return operarNaVenda(
+    deps,
+    vendaId,
+    {
+      acao: 'cancelar',
+      evento: (id) => VENDA_CANCELADA.criar(id, {}),
+      recusar: (lida) => (lida.venda.status === 'cancelada' ? 'vendas.jaCancelada' : null),
+      mudar: (atual) =>
+        sucesso({
+          ...atual,
+          status: 'cancelada',
+          cancelamento: { em: deps.relogio.agora(), porUid: deps.uid(), motivo: motivo.slice(0, 500) },
+        }),
+    },
+    new Map(),
+    null,
+  );
+}

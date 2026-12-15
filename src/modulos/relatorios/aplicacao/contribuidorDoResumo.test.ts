@@ -11,6 +11,7 @@ import {
 import type { VendaV2 } from '@modulos/vendas/publico/dominio';
 import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
 import { criarContextoV2EmMemoria, DA_LOJA, erroDoEsquema } from '../../../../tests/suporte/contextoV2';
+import { RESTO_DA_VENDA_V2 } from '../../../../tests/suporte/vendaV2';
 import { COLECAO_DE_RESUMOS, RESUMOS } from '../colecoes';
 import { resumoVazio, somarVendaNoResumo } from '../dominio/resumoDoDia';
 import { ESQUEMAS_DE_RELATORIOS } from '../modulo.esquemas';
@@ -19,6 +20,7 @@ import { criarContribuidorDoResumo } from './contribuidorDoResumo';
 const FUSO = 'America/Sao_Paulo';
 
 const VENDA: VendaV2 = {
+  ...RESTO_DA_VENDA_V2,
   status: 'ativa',
   registradaEm: new Date('2027-01-01T02:30:00Z'), // 23h30 de 31/12 em São Paulo
   vendedorUid: 'u1',

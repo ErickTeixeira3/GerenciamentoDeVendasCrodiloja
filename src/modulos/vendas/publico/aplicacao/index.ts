@@ -20,3 +20,13 @@ export {
   type DocumentoDaVendaV1,
   type VendaRegistradaNoAparelho,
 } from '../../aplicacao/registrarVenda';
+export {
+  cancelarVendaV2,
+  editarVendaV2,
+  registrarVendaV2,
+  type DependenciasDeVendasV2,
+  type MudancaDaEdicaoV2,
+  type ProdutosDaVendaV2,
+  type VendaLidaV2,
+  type VendasV2,
+} from '../../aplicacao/vendasV2';
