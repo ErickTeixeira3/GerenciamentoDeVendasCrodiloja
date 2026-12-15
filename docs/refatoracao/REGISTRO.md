@@ -148,6 +148,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0122](#r-0122) | 2026-12-14 | F6-T01.b | Esquemas v2 dos módulos (catálogo, estoque, origens, precificação, promoções, pagamentos, vendas) e o módulo `relatorios` com `Resumos`; tamanho dos maiores documentos (invariante 10) | Não |
 | [R-0123](#r-0123) | 2026-12-15 | F6-T02.a | Gravação v2 na plataforma: metadados, versão, auditoria, `Versoes`, contadores e a porta `ContadorDeUso` | Não |
 | [R-0124](#r-0124) | 2026-12-15 | F6-T10.a | A porta de limites do plano (`LimitesDoPlano`, `criarLimitesV2`) e a venda contada em `vendasMes` no mesmo lote | Não |
+| [R-0125](#r-0125) | 2026-12-15 | F6-T02.b1 | Situação da empresa e da loja (`acessoPelaSituacao`, aviso da D-83) e as participações v2 (`Membros` pelo grupo), sem ligar no app | Não |
 
 ## Modelo de entrada
 
@@ -4031,3 +4032,63 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/plataforma/aplicacao/limites.test.ts src/plataforma/infra/limites.test.ts src/modulos/vendas/aplicacao`.
 - **Como reverter:** `git revert` do commit. Nenhum dado muda.
 - **De onde continuar:** T02.b (participações e sessão v2), com a ligação dos limites e do contador na sessão. Em paralelo: T04 (executor `agente/f6-t04`) e T06.b (executor ainda não iniciado, por falta de memória).
+
+## R-0125
+
+**2026-12-15 · F6-T02.b1 · Situação da empresa e da loja (com o aviso da D-83) e as participações v2**
+
+- **Decisões e IDs:** F6-T02.b, 1ª parte; D-57, D-59, D-64, D-71, D-72, D-83; plano §4.3, §4.7 e §5.5 ("Situação").
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0125)` na mensagem.
+- **Ambiente:** local e o emulador da instância 9 (`test:integracao`). Nenhum acesso à homologação ou à produção.
+- **Divisão da T02.b:**
+  - **T02.b1** (esta): a regra da situação e a fonte v2 das participações, testadas e ainda não ligadas;
+  - **T02.b2:** a sessão v2 no app (`Usuarios.ultimoContexto`, a claim `plataformaAdmin` no Auth, o aviso na tela, a sessão só de leitura e a ligação dos limites e do contador do R-0124). A troca da fonte e a saída do `participacoes/v1.ts` acontecem quando o layout vira (T02.f), porque antes disso não há `Membros` gravados.
+- **O que foi feito:**
+  1. **`plataforma/assinatura/situacao.ts`** (novo, domínio puro): `acessoPelaSituacao(empresa, lojaId, admin, agora)` aplica o §5.5:
+     - `ativa`: uso normal;
+     - `em_teste`: uso normal; depois do `testeAte`, só o aviso `empresa.testeVencido`, sem bloquear nada (D-83);
+     - `suspensa`: só leitura;
+     - `encerrada`: só o admin entra;
+     - loja `encerrada`: só leitura.
+
+     O admin nunca fica só na leitura.
+
+     **Decisão técnica:** a situação é um enum aberto (D-64). Um valor que este app não conhece, na empresa ou na loja (inclusive uma loja fora de `situacaoLojas`), vale como só leitura, com o aviso `*.situacaoDesconhecida`. Assim, um app antigo não grava sobre uma situação nova.
+  2. **`plataforma/infra/participacoes/v2.ts`** (novo):
+     - `participacoesV2`: só os membros ativos e não excluídos, na ordem das empresas, com os papéis e as `permissoes` que o membro guarda (D-71). As lojas de cada empresa saem das chaves de `situacaoLojas`, sem listar `Lojas`;
+     - `criarParticipacoesV2(leitura, ehAdmin)`: o admin (pela claim) vê as lojas de todas as empresas; o membro, as das empresas em que tem papel na empresa toda. Os erros voltam como `Result`.
+  3. **Leituras:**
+     - `participacoes/firestore.ts` (novo): `collectionGroup` filtrado pelo `uid`, com a empresa tirada do caminho do documento;
+     - `participacoes/memoria.ts`: `criarLeituraDasParticipacoesEmMemoria`, sobre o banco em memória.
+
+     As duas recebem do `app/` as chaves das coleções (D-72; a infra não cita nomes). O índice do grupo (`uid`) entra no `firestore.indexes.json` na T06.b.
+  4. **`criarCaminhosGlobais`** ganha `grupoDeColecoes` (só `empresa/Membros`, a mesma regra do layout da sessão, num ajudante comum `nomeDoGrupo`). O tipo novo é `CaminhosGlobais`.
+- **Mudança visível:** nenhuma. Nada disso está ligado no app.
+- **Testes:**
+  - `src/plataforma/assinatura/situacao.test.ts` (novo, 5 testes): cada situação; o teste no prazo, vencido e sem prazo; o admin; a loja encerrada e a desconhecida; a situação desconhecida.
+  - `src/plataforma/infra/participacoes/v2.test.ts` (novo, 4 testes):
+    - membro em duas empresas, com um membro desativado e o membro de outra conta;
+    - admin;
+    - conta sem empresa;
+    - erro inesperado e erro traduzido;
+    - membro sem os mapas.
+  - `tests/integracao/participacoes.test.ts` (novo, 1 teste): o mesmo no emulador, com o SDK de verdade.
+- **Execuções:**
+  - `npx tsc --noEmit` limpo;
+  - vitest em `participacoes`, `assinatura` e `tenancy`: 39 testes;
+  - `npm run lint:base` ok;
+  - `npm run check:caminhos` ok (`collectionGroup` só em `empresa/Membros`);
+  - `npm run check:dependencias` ok (575 módulos);
+  - `npm run test:integracao`: 3 arquivos, 23 testes, instância 9;
+  - `npm run verify` verde no pre-commit.
+- **Arquivos:**
+  - `src/plataforma/assinatura/situacao.ts` e o teste (novos);
+  - `src/plataforma/infra/participacoes/{v2,firestore}.ts` e `v2.test.ts` (novos), `memoria.ts`;
+  - `src/plataforma/tenancy/caminhos.ts`;
+  - `tests/integracao/participacoes.test.ts` (novo);
+  - plano (andamento e status da T02) e este registro.
+
+  MAPA sem linha afetada: o `participacoes/v1.ts` só sai na T02.f.
+- **Como verificar:** `npx vitest run src/plataforma/assinatura src/plataforma/infra/participacoes` e `npm run test:integracao`.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda.
+- **De onde continuar:** T02.b2 (a sessão v2 no app). Em paralelo: T04 (executor `agente/f6-t04`).

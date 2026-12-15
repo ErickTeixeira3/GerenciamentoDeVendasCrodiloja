@@ -36,6 +36,11 @@ export type CaminhosDeLeitura = Pick<Caminhos, 'colecao' | 'documento'>;
 
 const GRUPOS_PERMITIDOS = new Set(['empresa/Membros']);
 
+function nomeDoGrupo(colecoes: Registro<DeclaracaoDeColecao>, chave: string): string {
+  if (!GRUPOS_PERMITIDOS.has(chave)) throw new Error(`Caminhos: collectionGroup só em empresa/Membros, não ${chave}`);
+  return colecoes.exigir(chave).nome;
+}
+
 function exigirId(id: string, oQue: string): string {
   if (!ehIdDeDocumento(id)) throw new Error(`Caminhos: ${oQue} inválido: ${JSON.stringify(id)}`);
   return id;
@@ -88,19 +93,19 @@ export function criarCaminhos(
       if (!Number.isInteger(versao) || versao < 1) throw new Error(`Caminhos: versão inválida em ${chave}: ${versao}`);
       return `${documento(chave, id)}/Versoes/${versao}`;
     },
-    grupoDeColecoes(chave) {
-      if (!GRUPOS_PERMITIDOS.has(chave))
-        throw new Error(`Caminhos: collectionGroup só em empresa/Membros, não ${chave}`);
-      return colecoes.exigir(chave).nome;
-    },
+    grupoDeColecoes: (chave) => nomeDoGrupo(colecoes, chave),
   };
 }
 
 /**
  * Caminhos só das coleções globais (`Sistema`, `Planos`…), sem empresa nem loja (F4-T06.a): o que o app lê antes de
- * escolher a loja, como a versão mínima (D-44). Uma coleção de empresa ou de loja é recusada.
+ * escolher a loja, como a versão mínima (D-44). Uma coleção de empresa ou de loja é recusada, menos o grupo
+ * `empresa/Membros` (F6-T02.b), pelo qual a conta descobre as próprias participações.
  */
-export function criarCaminhosGlobais(colecoes: Registro<DeclaracaoDeColecao>): CaminhosDeLeitura {
+/** Os caminhos de antes da sessão: os globais e o grupo `empresa/Membros` (de que empresas a conta é membro). */
+export type CaminhosGlobais = CaminhosDeLeitura & Pick<Caminhos, 'grupoDeColecoes'>;
+
+export function criarCaminhosGlobais(colecoes: Registro<DeclaracaoDeColecao>): CaminhosGlobais {
   const global = (chave: string): DeclaracaoDeColecao => {
     const d = colecoes.exigir(chave);
     if (d.escopo !== 'global') throw new Error(`Caminhos globais: ${chave} é de ${d.escopo}, não global`);
@@ -121,5 +126,6 @@ export function criarCaminhosGlobais(colecoes: Registro<DeclaracaoDeColecao>): C
       if (id === undefined) throw new Error(`Caminhos: ${chave} exige o id do documento`);
       return `${d.nome}/${exigirId(id, `id em ${chave}`)}`;
     },
+    grupoDeColecoes: (chave) => nomeDoGrupo(colecoes, chave),
   };
 }
