@@ -66,6 +66,27 @@ describe('criarAutenticacaoFirebase', () => {
     const r = await criarAutenticacaoFirebase(auth).sair();
     expect(r.ok ? null : r.erro.codigo).toBe('rede.indisponivel');
   });
+
+  it('ehAdminPlataforma: lê a claim admin do token do usuário atual', async () => {
+    const auth = { currentUser: null } as unknown as Auth;
+    const autenticacao = criarAutenticacaoFirebase(auth);
+    expect(await autenticacao.ehAdminPlataforma()).toBe(false);
+
+    Object.assign(auth, {
+      currentUser: { ...USUARIO, getIdTokenResult: async () => ({ claims: { plataformaAdmin: true } }) },
+    });
+    expect(await autenticacao.ehAdminPlataforma()).toBe(true);
+
+    Object.assign(auth, {
+      currentUser: {
+        ...USUARIO,
+        getIdTokenResult: async () => {
+          throw new Error('offline');
+        },
+      },
+    });
+    expect(await autenticacao.ehAdminPlataforma()).toBe(false);
+  });
 });
 
 describe('criarAutenticacaoEmMemoria', () => {
@@ -86,9 +107,11 @@ describe('criarAutenticacaoEmMemoria', () => {
     expect(avisos).toEqual([null, { uid: 'u1', email: 'a@teste.local' }]);
   });
 
-  it('pode começar com uma conta logada', () => {
+  it('pode começar com uma conta logada e verificar se é admin', async () => {
     const conta = { uid: 'u2', email: null };
-    expect(criarAutenticacaoEmMemoria([], conta).contaAtual()).toBe(conta);
+    const auth = criarAutenticacaoEmMemoria([], { ...conta, admin: true });
+    expect(auth.contaAtual()).toEqual(conta);
+    expect(await auth.ehAdminPlataforma()).toBe(true);
   });
 });
 

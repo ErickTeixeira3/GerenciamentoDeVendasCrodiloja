@@ -30,7 +30,7 @@ import { configuracaoDoEmulador } from '../../../scripts/emu/portas.mjs';
 import { PASTA_DA_COBERTURA, resumirCobertura } from './cobertura.global';
 import { documentoValido, ONTEM } from './documentos';
 
-export const REGRAS_V2 = readFileSync('firestore.v2.rules', 'utf8');
+export const REGRAS_V2 = readFileSync('firestore.rules', 'utf8');
 
 export const A = 'emp-a';
 export const B = 'emp-b';

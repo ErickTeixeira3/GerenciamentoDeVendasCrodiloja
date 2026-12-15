@@ -6,7 +6,7 @@ import { createContext, useContext } from 'react';
 import type { Result } from '@plataforma/dominio/erros';
 import type { StoreDeSelecao } from '@plataforma/ui/dados/selecao';
 import type { ListaDeTelaV1, StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
-import type { AjusteDeEstoque, DefinicaoDeEstoque, ItemDaReposicao } from '../aplicacao/ajustesDeEstoque';
+import type { AjusteDeEstoque, DefinicaoDeEstoque, ItemDaReposicao } from '../aplicacao/estoqueV2';
 
 export type ListasDoEstoque = {
   readonly produtos: StoreDeColecao<ListaDeTelaV1>;

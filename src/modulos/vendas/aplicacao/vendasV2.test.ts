@@ -38,6 +38,7 @@ function criarAmbiente() {
         ouvirColecao: () => () => undefined,
         ouvirDocumento: () => () => undefined,
         lerDoCache: async () => null,
+        lerDocumento: async () => null,
         lerColecaoDoCache: async () => [],
       },
       geradorDeId: gerador,

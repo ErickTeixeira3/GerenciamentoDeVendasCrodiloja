@@ -6,7 +6,7 @@
 // título passa a dizer [xx corrigido].
 import { expect, test as base, type Page } from '@playwright/test';
 import { emuladorDaInstancia, SENHA_DO_EMULADOR } from '../../../scripts/seed/lib/carga.mjs';
-import { CONTA, D, documentos, type Opcoes, simples } from './dados';
+import { CONTA, D, documentos, EMPRESA, LOJA, type Opcoes, simples } from './dados';
 
 type Emulador = ReturnType<typeof emuladorDaInstancia>;
 type Registro = Record<string, unknown> & { id: string };
@@ -26,10 +26,23 @@ export class Banco {
   }
 
   async documento(caminho: string): Promise<Registro> {
-    const [colecao, id] = caminho.split('/');
-    const achado = (await this.colecao(colecao ?? '')).find((d) => d.id === id);
-    if (!achado) throw new Error(`Documento ${caminho} não existe.`);
-    return achado;
+    const r = (await this.emulador.chamar('GET', `${this.emulador.documentos}/${caminho}`, undefined)) as {
+      name: string;
+      fields?: Record<string, Record<string, unknown>>;
+    };
+    return {
+      id: r.name.split('/').pop() ?? '',
+      ...(simples({ mapValue: { fields: r.fields ?? {} } }) as Record<string, unknown>),
+    };
+  }
+
+  async existe(caminho: string): Promise<boolean> {
+    try {
+      await this.documento(caminho);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** Grava campos num documento, como faria outro aparelho. */
@@ -55,7 +68,7 @@ export const test = base.extend<{ banco: Banco; dados: Opcoes }>({
     { auto: true },
   ],
 });
-export { expect };
+export { EMPRESA, expect, LOJA };
 
 /** A chave do aparelho na sessão da conta de teste (F4-T01.b): `{area}:{uid}:{empresa}:{loja}:{nome}`. */
 export const chaveDaSessao = (area: string, nome: string) => `${area}:${CONTA.uid}:crodiloja:principal:${nome}`;
@@ -81,7 +94,7 @@ export async function preencherLogin(page: Page) {
 
 export async function entrar(page: Page) {
   await preencherLogin(page);
-  await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible({ timeout: 15_000 });
   // As origens chegam depois do login, e a tela de Vendas lê a origem atual só ao abrir: sem esta espera,
   // abrir Vendas cedo demais começa em "Todas as Origens". A 1ª origem em A-Z vira a atual (SHELL-04).
   // Desde a F4-T01.b, a origem atual fica na chave da sessão.

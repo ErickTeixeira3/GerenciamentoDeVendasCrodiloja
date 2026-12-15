@@ -2,7 +2,7 @@
 // cabeçalho da seção, a busca e os filtros, os avisos de lista vazia e os produtos agrupados; o formulário, a exclusão
 // com confirmação, a chave de ativar (sem confirmação, PROD-13) e a foto ampliada.
 import { Package, Plus, RotateCcw, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
@@ -37,6 +37,18 @@ export default function AbaDeProdutos() {
   const filtros = useFiltrosProdutos({ produtos, categorias, colecoes, chave: 'filtros' });
   const [formulario, setFormulario] = useState<Formulario>(null);
   const [foto, setFoto] = useState<{ url: string; nome: string } | null>(null);
+  const fotoAbertaId = useRef<string | null>(null);
+
+  const ampliarFoto = (pedido: { id?: string; url: string; nome: string }) => {
+    fotoAbertaId.current = pedido.id ?? null;
+    if (pedido.url) setFoto({ url: pedido.url, nome: pedido.nome });
+    if (pedido.id && acoes.produtos.lerFoto) {
+      const id = pedido.id;
+      void acoes.produtos.lerFoto(id).then((url) => {
+        if (url && fotoAbertaId.current === id) setFoto({ url, nome: pedido.nome });
+      });
+    }
+  };
 
   const nomes = useMemo(
     () => ({
@@ -128,7 +140,7 @@ export default function AbaDeProdutos() {
                 aoAlternar={(x) => void alternar(x)}
                 aoEditar={(x) => setFormulario({ produto: x })}
                 aoExcluir={(x) => void excluir(x)}
-                aoAmpliarFoto={setFoto}
+                aoAmpliarFoto={ampliarFoto}
               />
             )}
           />
@@ -143,10 +155,18 @@ export default function AbaDeProdutos() {
           colecoes={colecoes}
           acoes={acoes.produtos}
           aoFechar={() => setFormulario(null)}
-          aoAmpliarFoto={setFoto}
+          aoAmpliarFoto={(pedido) =>
+            ampliarFoto(formulario.produto ? { ...pedido, id: formulario.produto.id } : pedido)
+          }
         />
       )}
-      <Lightbox foto={foto} aoFechar={() => setFoto(null)} />
+      <Lightbox
+        foto={foto}
+        aoFechar={() => {
+          fotoAbertaId.current = null;
+          setFoto(null);
+        }}
+      />
     </div>
   );
 }

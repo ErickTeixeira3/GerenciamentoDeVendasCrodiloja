@@ -10,7 +10,7 @@ import { resolverPermissoes } from '@plataforma/acesso/acesso';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
 import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 
-function composicaoEmMemoria() {
+function composicaoEmMemoria(opcoes: { readonly admin?: boolean } = {}) {
   const relogio = criarRelogioManual(new Date('2026-12-10T12:00:00Z'));
   const banco = criarBancoEmMemoria(relogio);
   const armazenamento = criarArmazenamentoEmMemoria();
@@ -20,25 +20,36 @@ function composicaoEmMemoria() {
     geradorDeId: criarGeradorSequencial(),
     armazenamento,
     contadorDeUso: SEM_CONTAGEM_DE_USO,
-    autenticacao: criarAutenticacaoEmMemoria([], { uid: 'u1', email: 'u1@teste.local' }),
+    autenticacao: criarAutenticacaoEmMemoria(
+      [],
+      opcoes.admin ? { uid: 'u1', email: 'u1@teste.local', admin: true } : { uid: 'u1', email: 'u1@teste.local' },
+    ),
     appVersao: '0.0.0+teste',
     participacoes: criarParticipacoesEmMemoria({
       u1: {
-        admin: false,
-        participacoes: [
-          { empresaId: 'crodiloja', papelEmpresa: 'gerente', lojas: {}, permissoes: resolverPermissoes('gerente', {}) },
-        ],
+        admin: Boolean(opcoes.admin),
+        participacoes: opcoes.admin
+          ? []
+          : [
+              {
+                empresaId: 'crodiloja',
+                papelEmpresa: 'gerente',
+                lojas: {},
+                permissoes: resolverPermissoes('gerente', {}),
+              },
+            ],
+        lojasPorEmpresa: { crodiloja: ['principal', 'filial'] },
       },
     }),
   });
-  return { app, banco, armazenamento };
+  return { app, banco, armazenamento, relogio };
 }
 
 const CONTA = { uid: 'u1', email: 'u1@teste.local' };
 const LOJA = { empresaId: 'crodiloja', lojaId: 'principal' };
 
-describe('raiz de composição', () => {
-  it('a sessão grava nos caminhos de hoje (layout raiz) pelas coleções declaradas dos módulos', () => {
+describe('raiz de composição (v2)', () => {
+  it('a sessão grava no layout empresas (Empresas/{empresaId}/…) pelas coleções declaradas', () => {
     const { app, banco } = composicaoEmMemoria();
     expect(app.colecoes.chaves()).toContain('loja/Vendas');
     const sessao = app.abrirSessao(CONTA, LOJA);
@@ -46,29 +57,65 @@ describe('raiz de composição', () => {
     lote.criar({ colecao: 'loja/Vendas', id: sessao.geradorDeId.novoId() }, { total: 1 });
     lote.mesclar({ colecao: 'loja/Configuracoes/formasPagamento' }, { pix: {} });
     expect(lote.enviar().ok).toBe(true);
-    expect(banco.caminhos()).toEqual(['Configuracoes/formasPagamento', 'Vendas/id-1']);
-    expect(sessao.dados.caminhos.layout).toBe('raiz');
+    expect(banco.caminhos()).toEqual([
+      'Empresas/crodiloja/Lojas/principal/Configuracoes/formasPagamento',
+      'Empresas/crodiloja/Lojas/principal/Vendas/id-1',
+    ]);
+    expect(sessao.dados.caminhos.layout).toBe('empresas');
     expect(sessao.relogio.agora()).toEqual(new Date('2026-12-10T12:00:00Z'));
     expect(sessao.contadorDeUso).toBe(SEM_CONTAGEM_DE_USO);
   });
 
-  it('recusa abrir sessão de outra empresa ou loja enquanto os dados estão na raiz', () => {
+  it('aceita abrir sessão de outra empresa e outra loja (D-25, D-56)', () => {
     const { app } = composicaoEmMemoria();
-    expect(() => app.abrirSessao(CONTA, { ...LOJA, empresaId: 'outra' })).toThrow('não outra/principal');
+    const s = app.abrirSessao(CONTA, { empresaId: 'outra', lojaId: 'l2' });
+    expect(s.contexto).toEqual({ uid: 'u1', empresaId: 'outra', lojaId: 'l2' });
   });
 
-  it('entrar na loja resolve as participações: a sessão tem a conta, o contexto e o ator (F4-T01.a)', async () => {
-    const { app } = composicaoEmMemoria();
+  it('entrar na loja resolve participações, situação (D-83), fuso da loja e ultimoContexto', async () => {
+    const { app, banco } = composicaoEmMemoria();
+    banco.semear('Empresas/crodiloja', {
+      situacao: 'em_teste',
+      assinatura: {
+        limites: { lojas: null, produtos: null, depositos: null, membros: null, fotos: null, vendasMes: null },
+        recursos: { lotes: true },
+        testeAte: new Date('2026-12-01T00:00:00Z'),
+      },
+      situacaoLojas: { principal: 'ativa', filial: 'encerrada' },
+    });
+    banco.semear('Empresas/crodiloja/Lojas/principal', { localizacao: { fusoHorario: 'America/Manaus' } });
+
     const membro = await app.entrarNaLoja(CONTA, LOJA);
     if (!membro.ok) throw new Error('esperava sucesso');
     const estado = membro.valor.sessao.getState();
     expect(estado.contexto).toEqual({ uid: 'u1', ...LOJA });
-    expect(membro.valor.contexto).toEqual(estado.contexto);
     expect(estado.ator.permissoes.empresa).toContain('pdv.vender');
-    // Quem não participa entra sem acesso (o gate da F4-T06 mostra "sem acesso"); sem ator, também.
+    expect(estado.recursos).toEqual({ lotes: true });
+    expect(estado.avisos).toEqual(['empresa.testeVencido']);
+    expect(estado.soLeitura).toBe(false);
+    expect(banco.ler('Usuarios/u1')?.['ultimoContexto']).toEqual(LOJA);
+
+    // Empresa suspensa → entra em somente leitura
+    banco.semear('Empresas/crodiloja', {
+      situacao: 'suspensa',
+      assinatura: { limites: {}, recursos: {}, testeAte: null },
+      situacaoLojas: { principal: 'ativa' },
+    });
+    const suspensa = await app.entrarNaLoja(CONTA, LOJA);
+    expect(suspensa.ok && suspensa.valor.sessao.getState().soLeitura).toBe(true);
+
+    // Empresa encerrada → nega acesso para não-admin
+    banco.semear('Empresas/crodiloja', {
+      situacao: 'encerrada',
+      assinatura: { limites: {}, recursos: {}, testeAte: null },
+      situacaoLojas: { principal: 'ativa' },
+    });
+    const encerrada = await app.entrarNaLoja(CONTA, LOJA);
+    expect(encerrada.ok ? null : encerrada.erro.codigo).toBe('acesso.negado');
+
+    // Quem não participa entra sem acesso (o gate da F4-T06 mostra "sem acesso")
     const estranho = await app.entrarNaLoja({ uid: 'u9', email: null }, LOJA);
     expect(estranho.ok && estranho.valor.sessao.getState().ator.permissoes.empresa).toEqual([]);
-    expect(app.abrirSessao(CONTA, LOJA).sessao.getState().ator.admin).toBe(false);
   });
 
   it('se as participações falham, não abre a sessão', async () => {
@@ -115,7 +162,7 @@ describe('raiz de composição', () => {
 });
 
 describe('raiz de composição: eventos e extensões (F3-T10)', () => {
-  it('registra os eventos declarados pelos módulos e congela os registros de extensão vazios', () => {
+  it('registra os eventos declarados pelos módulos e congela os registros de extensão', () => {
     const { app } = composicaoEmMemoria();
     expect(app.eventos.chaves()).toEqual([
       'EstoqueAjustado@1',

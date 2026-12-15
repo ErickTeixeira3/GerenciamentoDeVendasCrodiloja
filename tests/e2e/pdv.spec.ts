@@ -2,8 +2,19 @@
 // Os valores esperados saem das fórmulas do diagnóstico §9.4 aplicadas aos dados de `suporte/dados.ts`.
 import type { Page } from '@playwright/test';
 import { SENHA_DO_EMULADOR } from '../../scripts/seed/lib/carga.mjs';
-import { CONTA, D } from './suporte/dados';
-import { abrirPdv, type Banco, chaveDaSessao, expect, irPara, reais, seletorDeOrigem, test } from './suporte/app';
+import { CONTA, D, EMPRESA_ID, PERMISSOES_TITULAR, doc, metaSemente } from './suporte/dados';
+import {
+  EMPRESA,
+  LOJA,
+  abrirPdv,
+  type Banco,
+  chaveDaSessao,
+  expect,
+  irPara,
+  reais,
+  seletorDeOrigem,
+  test,
+} from './suporte/app';
 
 // O painel do carrinho (desde a F5-T03.b2, um `<aside>` com nome, no lugar da classe `.desktop-cart-panel`).
 const carrinho = (page: Page) => page.getByRole('complementary', { name: 'Venda Atual' });
@@ -22,7 +33,7 @@ const pagarCom = (page: Page, forma: 'Pix' | 'Dinheiro' | 'Débito' | 'Crédito'
 async function finalizar(page: Page, banco: Banco) {
   await carrinho(page).getByTitle('Finalizar Venda').click();
   await expect(page.getByText('Venda Registrada!')).toBeVisible();
-  const novas = async () => (await banco.colecao('Vendas')).filter((v) => !v.id.startsWith('v-'));
+  const novas = async () => (await banco.colecao(`${LOJA}/Vendas`)).filter((v) => !v.id.startsWith('v-'));
   await expect.poll(async () => (await novas()).length).toBe(1);
   return (await novas())[0] as Record<string, unknown>;
 }
@@ -111,55 +122,64 @@ test.describe('checkout', () => {
     const venda = await finalizar(page, banco);
     await expect(page.getByText('PIX (3 itens)')).toBeVisible();
     expect(venda).toMatchObject({
-      eventoId: D.origemAlpha.id,
+      status: 'ativa',
+      canal: 'pdv',
       origemId: D.origemAlpha.id,
       origemNome: D.origemAlpha.nome,
       depositoId: D.depFeira,
       depositoNome: 'Feira',
-      regraPrecoId: null,
-      comissao: 0,
-      taxaPagamento: 0,
-      taxaPagamentoConfig: null,
-      subtotal: 23,
-      desconto: 2.3,
-      valorTotal: 20.7,
-      valorLiquido: 20.7,
-      formaPagamento: 'pix',
+      contextoPreco: {
+        regra: null,
+        promocoes: [{ id: D.promoBottons.id, versao: 1 }],
+        pagamentos: { versao: 1 },
+      },
+      comissaoCentavos: 0,
+      taxaCentavos: 0,
+      subtotalCentavos: 2300,
+      descontoCentavos: 230,
+      totalCentavos: 2070,
+      liquidoCentavos: 2070,
+      pagamentos: [{ forma: 'pix', valorCentavos: 2070, parcelas: 1, transacao: null }],
       observacoes: '',
       excluido: false,
-      criadoPor: 'usuario1@teste.local',
-      auditoriaDesconto: {
-        valorTotalDesconto: 2.3,
-        natureza: 'FORMA_PAGAMENTO',
-        foiEditadoManualmente: false,
-        valorCalculadoAutomatico: 2.3,
-        inputInformado: { tipo: 'val', valor: 2.3 },
-        promocoesAplicadas: [],
-        descontoFormaPagamento: { forma: 'pix', tipo: 'pct', valorConfigurado: 10, descontoCalculado: 2.3 },
-        descontoRegraOrigem: null,
-      },
+      vendedorUid: CONTA.uid,
+      ajustes: [
+        expect.objectContaining({
+          tipo: 'FORMA_PAGAMENTO',
+          refId: 'pix',
+          valorCentavos: 230,
+          automatico: true,
+        }),
+      ],
     });
     expect(venda.itens).toEqual([
       expect.objectContaining({
         produtoId: D.bottonG.id,
         quantidade: 2,
-        precoUnitario: 10,
-        precoOriginal: 10,
-        origemPreco: 'TABELA_PADRAO',
-        subtotal: 20,
-        precoCusto: 4,
+        precoUnitarioCentavos: 1000,
+        precoTabelaCentavos: 1000,
+        origemPreco: 'TABELA',
+        subtotalCentavos: 2000,
         categoriaId: D.catBottons.id,
         colecaoId: D.colAurora.id,
       }),
-      expect.objectContaining({ produtoId: D.adesivo.id, quantidade: 1, subtotal: 3, colecaoId: D.colBrisa.id }),
+      expect.objectContaining({
+        produtoId: D.adesivo.id,
+        quantidade: 1,
+        subtotalCentavos: 300,
+        colecaoId: D.colBrisa.id,
+      }),
     ]);
-    expect(venda.historicoLogs).toEqual([expect.objectContaining({ acao: 'CRIACAO' })]);
+    expect(await banco.documento(`${EMPRESA}/Auditoria/Venda-${String(venda.id)}-1`)).toMatchObject({
+      evento: 'VendaRegistrada',
+      acao: 'registrar',
+    });
 
-    // Estoque: baixa no legado e no depósito; sem saldo no depósito, parte do legado (estoque negativo é aceito).
-    const bottonG = await banco.documento(`Produtos/${D.bottonG.id}`);
-    expect(bottonG).toMatchObject({ estoque: 8, estoquePorDeposito: { [D.depFeira]: 4, [D.depLoja]: 4 } });
-    const adesivo = await banco.documento(`Produtos/${D.adesivo.id}`);
-    expect(adesivo).toMatchObject({ estoque: -1, estoquePorDeposito: { [D.depFeira]: -1 } });
+    // Estoque v2: baixa em `Estoques/{depositoId}`; sem saldo no depósito, fica negativo no depósito da venda.
+    const estFeira = await banco.documento(`${EMPRESA}/Estoques/${D.depFeira}`);
+    expect(estFeira.porVariante).toMatchObject({ [D.bottonG.id]: 4, [D.adesivo.id]: -1 });
+    const estLoja = await banco.documento(`${EMPRESA}/Estoques/${D.depLoja}`);
+    expect(estLoja.porVariante).toMatchObject({ [D.bottonG.id]: 4 });
 
     // Mantém a forma de pagamento; o carrinho volta vazio.
     await page.getByRole('button', { name: 'Nova Venda (Próximo Cliente)' }).click();
@@ -183,34 +203,32 @@ test.describe('checkout', () => {
       origemId: D.origemBeta.id,
       depositoId: D.depLoja, // origem sem depósito: usa o padrão
       depositoNome: 'Loja',
-      regraPrecoId: D.regraBeta,
-      subtotal: 21,
-      desconto: 7,
-      valorTotal: 14,
-      comissao: 0.7, // 5% do total
-      formaPagamento: 'dinheiro',
-      auditoriaDesconto: {
-        natureza: 'COMBINADO',
-        valorCalculadoAutomatico: 7,
-        promocoesAplicadas: [{ id: D.promoBottons.id, nome: D.promoBottons.nome, desconto: 5, qtdItens: 3 }],
-        descontoFormaPagamento: { forma: 'dinheiro', tipo: 'val', valorConfigurado: 2, descontoCalculado: 2 },
-      },
+      contextoPreco: expect.objectContaining({ regra: { id: D.regraBeta, versao: 1 } }),
+      subtotalCentavos: 2100,
+      descontoCentavos: 700,
+      totalCentavos: 1400,
+      comissaoCentavos: 70, // 5% do total
+      pagamentos: [expect.objectContaining({ forma: 'dinheiro', valorCentavos: 1400 })],
+      ajustes: [
+        expect.objectContaining({ tipo: 'PROMOCAO', refId: D.promoBottons.id, valorCentavos: 500, automatico: true }),
+        expect.objectContaining({ tipo: 'FORMA_PAGAMENTO', refId: 'dinheiro', valorCentavos: 200, automatico: true }),
+      ],
     });
     expect(venda.itens).toEqual([
       expect.objectContaining({
         produtoId: D.bottonG.id,
-        precoUnitario: 8,
-        precoOriginal: 10,
-        origemPreco: 'REGRA_ORIGEM_PRODUTO',
-        regraPrecoId: D.regraBeta,
-        regraPrecoNome: D.origemBeta.nome,
+        precoUnitarioCentavos: 800,
+        precoTabelaCentavos: 1000,
+        origemPreco: 'REGRA_PRODUTO',
       }),
-      expect.objectContaining({ produtoId: D.bottonP.id, precoUnitario: 5, origemPreco: 'TABELA_PADRAO' }),
+      expect.objectContaining({
+        produtoId: D.bottonP.id,
+        precoUnitarioCentavos: 500,
+        origemPreco: 'TABELA',
+      }),
     ]);
-    // A origem não tem depósito: a venda baixa do padrão (Loja), que o Botton Pequeno não tinha.
-    expect(await banco.documento(`Produtos/${D.bottonP.id}`)).toMatchObject({
-      estoque: 2,
-      estoquePorDeposito: { [D.depLoja]: 2 },
+    expect((await banco.documento(`${EMPRESA}/Estoques/${D.depLoja}`)).porVariante).toMatchObject({
+      [D.bottonP.id]: 2,
     });
   });
 
@@ -227,20 +245,22 @@ test.describe('checkout', () => {
 
     const venda = await finalizar(page, banco);
     expect(venda).toMatchObject({
-      subtotal: 20,
-      desconto: 2,
-      valorTotal: 18,
-      comissao: 0.9,
-      formaPagamento: 'credito',
-      auditoriaDesconto: {
-        natureza: 'REGRA_ORIGEM',
-        foiEditadoManualmente: true,
-        inputInformado: { tipo: 'pct', valor: 10 },
-        descontoRegraOrigem: { regraId: D.regraBeta, origemNome: D.origemBeta.nome, tipo: 'pct', valorConfigurado: 10 },
-      },
+      subtotalCentavos: 2000,
+      descontoCentavos: 200,
+      totalCentavos: 1800,
+      comissaoCentavos: 90,
+      pagamentos: [expect.objectContaining({ forma: 'credito', valorCentavos: 1800 })],
+      ajustes: [
+        expect.objectContaining({
+          tipo: 'MANUAL',
+          config: { modo: 'percentual', bp: 1000 },
+          valorCentavos: 200,
+          automatico: false,
+        }),
+      ],
     });
     expect(venda.itens).toEqual([
-      expect.objectContaining({ origemPreco: 'REGRA_ORIGEM_CATEGORIA', precoOriginal: 25 }),
+      expect.objectContaining({ origemPreco: 'REGRA_CATEGORIA', precoTabelaCentavos: 2500 }),
     ]);
   });
 
@@ -256,13 +276,12 @@ test.describe('checkout', () => {
 
     const venda = await finalizar(page, banco);
     expect(venda).toMatchObject({
-      subtotal: 25,
-      desconto: 5,
-      valorTotal: 20,
-      taxaPagamento: 0.4,
-      taxaPagamentoConfig: { tipo: 'pct', valor: 2 },
-      valorLiquido: 19.6,
-      auditoriaDesconto: { natureza: 'MANUAL', foiEditadoManualmente: true, descontoFormaPagamento: null },
+      subtotalCentavos: 2500,
+      descontoCentavos: 500,
+      totalCentavos: 2000,
+      taxaCentavos: 40,
+      liquidoCentavos: 1960,
+      ajustes: [expect.objectContaining({ tipo: 'MANUAL', valorCentavos: 500, automatico: false })],
     });
   });
 
@@ -287,7 +306,8 @@ test('a venda grava a versão do app que a registrou @PDVVEN-25', async ({ page,
   const venda = await finalizar(page, banco);
   const versao = /^\d+\.\d+\.\d+\+[0-9a-f]{7,}(\.mod)?$/;
   expect(venda['appVersao']).toMatch(versao);
-  expect((venda['historicoLogs'] as Record<string, unknown>[])[0]?.['appVersao']).toBe(venda['appVersao']);
+  const aud = await banco.documento(`${EMPRESA}/Auditoria/Venda-${String(venda.id)}-1`);
+  expect(aud['appVersao']).toBe(venda['appVersao']);
 });
 
 test.describe('sem rede', () => {
@@ -302,12 +322,12 @@ test.describe('sem rede', () => {
     await context.setOffline(true);
     await carrinho(page).getByTitle('Finalizar Venda').click();
     await expect(page.getByText('Venda Registrada!')).toBeVisible();
-    const novas = async () => (await banco.colecao('Vendas')).filter((v) => !v.id.startsWith('v-'));
+    const novas = async () => (await banco.colecao(`${LOJA}/Vendas`)).filter((v) => !v.id.startsWith('v-'));
     expect(await novas()).toHaveLength(0);
     await context.setOffline(false);
     await expect.poll(async () => (await novas()).length, { timeout: 20_000 }).toBe(1);
-    const produto = (await banco.colecao('Produtos')).find((p) => p.id === D.chaveiro.id);
-    expect(produto).toMatchObject({ estoque: -2 });
+    const estFeira = await banco.documento(`${EMPRESA}/Estoques/${D.depFeira}`);
+    expect(estFeira.porVariante).toMatchObject({ [D.chaveiro.id]: -1 });
   });
 
   // F4-T06.b (plano §4.6, passo 5): sair apagaria a venda pendente junto com o cache do aparelho, quando entrasse outra
@@ -331,7 +351,7 @@ test.describe('sem rede', () => {
     await sair();
     await expect(page.getByText(/Há vendas ou alterações ainda não enviadas/)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible();
-    const novas = async () => (await banco.colecao('Vendas')).filter((v) => !v.id.startsWith('v-'));
+    const novas = async () => (await banco.colecao(`${LOJA}/Vendas`)).filter((v) => !v.id.startsWith('v-'));
     expect(await novas()).toHaveLength(0);
 
     await context.setOffline(false);
@@ -344,6 +364,29 @@ test.describe('sem rede', () => {
 
     const titular = { uid: 'Lul5uQB8UNNxoDjoSF8DfjFKvUE3', email: 'usuario2@teste.local' };
     await banco.emulador.criarConta(titular, SENHA_DO_EMULADOR);
+    const agora = new Date();
+    await banco.emulador.gravar([
+      doc(`${EMPRESA}/Membros/${titular.uid}`, {
+        ...metaSemente(agora),
+        uid: titular.uid,
+        nome: titular.email,
+        papelEmpresa: 'titular',
+        lojas: {},
+        permissoes: { empresa: PERMISSOES_TITULAR, lojas: {} },
+        ativo: true,
+      }),
+      doc(`${EMPRESA}/Uso/atual`, {
+        atualizadoEm: agora,
+        ultimaOperacao: 'semente-membro2',
+        schemaVersao: 2,
+        lojas: 1,
+        produtos: 6,
+        depositos: 2,
+        membros: 2,
+        fotos: 0,
+      }),
+    ]);
+    expect(EMPRESA_ID).toBe('crodiloja');
     await page.getByPlaceholder('seu.email@exemplo.com').fill(titular.email);
     await page.locator('input[type="password"]').fill(SENHA_DO_EMULADOR);
     await page.getByRole('button', { name: /Entrar no Sistema/ }).click();

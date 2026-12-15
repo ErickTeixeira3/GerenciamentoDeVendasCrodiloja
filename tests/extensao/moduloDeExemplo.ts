@@ -55,11 +55,10 @@ export const CONTRIBUICAO_DE_SLOT: Contribuicao<string> = {
 export function registrarExtensoesDoExemplo(recebidos: string[]) {
   return (r: RegistrosDeExtensao) => {
     r.contribuidoresDoLoteDeVenda.registrar('exemplo.resumo', {
-      contribuir: (evento, escritas) =>
-        escritas.incrementar(
+      contribuir: ({ vendaId, operacao }, escritas) =>
+        escritas.mesclar(
           { colecao: 'loja/ResumosDeExemplo', id: 'dia' },
-          { vendas: 1 },
-          { ultima: evento.agregadoId },
+          { vendas: 1, ultima: vendaId, ultimaOperacao: operacao },
         ),
     });
     r.assinantesDeEventos.registrar('exemplo.aviso', {

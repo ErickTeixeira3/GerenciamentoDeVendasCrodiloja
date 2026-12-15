@@ -5,34 +5,38 @@ import { erroApp, falha, sucesso } from '../../dominio/erros';
 
 export interface ContaDeTeste extends ContaLogada {
   readonly senha: string;
+  readonly admin?: boolean;
 }
 
 export function criarAutenticacaoEmMemoria(
   contas: readonly ContaDeTeste[],
-  inicial: ContaLogada | null = null,
+  inicial: (ContaLogada & { readonly admin?: boolean }) | null = null,
 ): Autenticacao {
-  let atual = inicial;
+  let atual: (ContaLogada & { readonly admin?: boolean }) | null = inicial;
   const ouvintes = new Set<(conta: ContaLogada | null) => void>();
-  const mudar = (conta: ContaLogada | null) => {
+  const mudar = (conta: (ContaLogada & { readonly admin?: boolean }) | null) => {
     atual = conta;
-    for (const ouvinte of ouvintes) ouvinte(conta);
+    for (const ouvinte of ouvintes) ouvinte(conta ? { uid: conta.uid, email: conta.email } : null);
   };
   return {
-    contaAtual: () => atual,
+    contaAtual: () => (atual ? { uid: atual.uid, email: atual.email } : null),
     observarConta(aoMudar) {
       ouvintes.add(aoMudar);
-      aoMudar(atual);
+      aoMudar(atual ? { uid: atual.uid, email: atual.email } : null);
       return () => ouvintes.delete(aoMudar);
     },
     entrar(email, senha) {
       const conta = contas.find((c) => c.email === email && c.senha === senha);
       if (!conta) return Promise.resolve(falha(erroApp('login.credenciaisInvalidas')));
-      mudar({ uid: conta.uid, email: conta.email });
+      mudar(conta);
       return Promise.resolve(sucesso({ uid: conta.uid, email: conta.email }));
     },
     sair() {
       mudar(null);
       return Promise.resolve(sucesso(undefined));
+    },
+    ehAdminPlataforma() {
+      return Promise.resolve(atual?.admin === true);
     },
   };
 }

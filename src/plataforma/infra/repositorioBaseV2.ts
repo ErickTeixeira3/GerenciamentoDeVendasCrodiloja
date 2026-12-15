@@ -2,6 +2,7 @@
 // `aplicacao/documentosV2.ts` sobre a Unidade de Trabalho. Cada repositório v2 de um módulo é criado com a chave da
 // coleção e o nome da entidade; a raiz de composição dá a chave da `Auditoria` e a loja da sessão. Os documentos
 // gravados seguem os esquemas do manifesto (testado em `repositorioBaseV2.test.ts`).
+import type { Result } from '../dominio/erros';
 import { alteracoesEntre, alteracoesQueCabem, idDaAuditoria } from '../dominio/auditoria';
 import type {
   AutoriaV2,
@@ -12,8 +13,24 @@ import type {
   RegistrosV2,
 } from '../aplicacao/documentosV2';
 import type { GeradorDeId } from '../aplicacao/portas';
-import { horaDoServidor, incremento, type Alvo, type Dados, type Escritas } from '../aplicacao/unidadeDeTrabalho';
+import {
+  horaDoServidor,
+  incremento,
+  type Alvo,
+  type Dados,
+  type Escritas,
+  type Lote,
+  type UnidadeDeTrabalho,
+} from '../aplicacao/unidadeDeTrabalho';
 import type { Leitor } from './leitura';
+
+/** Grava um lote e espera a confirmação do servidor (as gravações de cadastro mostram o erro na tela, como hoje). */
+export async function gravarEConfirmar(uow: UnidadeDeTrabalho, montar: (lote: Lote) => void): Promise<Result<void>> {
+  const lote = uow.lote();
+  montar(lote);
+  const envio = lote.enviar();
+  return envio.ok ? envio.valor.noServidor : envio;
+}
 
 /** A versão do formato que o app grava (D-64). */
 export const SCHEMA_VERSAO_GRAVADA = 2;

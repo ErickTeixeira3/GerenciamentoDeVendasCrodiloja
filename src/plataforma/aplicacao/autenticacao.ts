@@ -18,4 +18,6 @@ export interface Autenticacao {
   /** Erros: `login.*` e `rede.indisponivel`; o resto vem como `erro.inesperado`, com a causa original. */
   entrar(email: string, senha: string): Promise<Result<ContaLogada>>;
   sair(): Promise<Result<void>>;
+  /** Claim `plataformaAdmin` da conta logada (D-57, D-70). */
+  ehAdminPlataforma(): Promise<boolean>;
 }

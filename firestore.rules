@@ -1,34 +1,1262 @@
 rules_version = '2';
 
-// REGRAS PROVISÓRIAS DE CONTENÇÃO
-// Tarefa F1-T01, registro R-0006, 2026-12-07. Contexto: diagnóstico §10.2.
+// REGRAS V2 DO FIRESTORE: ARQUIVO GERADO por `npm run rules:gerar` (scripts/rules). Não edite à mão: mude os
+// esquemas, as ações, scripts/rules/comuns.rules ou o `regras.rules` do dono da coleção e gere de novo.
+// Plano §5.5 (F6-T06.b). Tudo é negado por padrão; não há `delete` em lugar nenhum.
 //
-// O que garantem:
-// - Só as contas conhecidas da equipe acessam o banco. As três são admin (Q-04).
-// - Ninguém exclui documentos definitivamente. O app só faz exclusão lógica (S-01).
+// Acessos (get, getAfter, exists, existsAfter) por regra, na conta estática (sem cache; limite: 10 por documento
+// e 20 por lote):
+//   /Sistema/{id} [read]: 0
+//   /Planos/{id} [read]: 0
+//   /Planos/{id}/Versoes/{v} [read]: 0
+//   /Migracoes/{id} [read, write]: 0
+//   /Usuarios/{uid} [read]: 0
+//   /Usuarios/{uid} [create, update]: 0
+//   /ErrosApp/{id} [read]: 0
+//   /ErrosApp/{id} [create]: 0
+//   /Empresas/{e} [read]: 1
+//   /Empresas/{e} [create]: 1
+//   /Empresas/{e} [update]: 2
+//   /Empresas/{e}/Lojas/{l} [read]: 2
+//   /Empresas/{e}/Lojas/{l} [create, update]: 5
+//   /{caminho=**}/Membros/{uid} [read]: 0
+//   /Empresas/{e}/Membros/{uid} [read]: 2
+//   /Empresas/{e}/Membros/{uid} [create, update]: 5
+//   /Empresas/{e}/Convites/{id} [read]: 2
+//   /Empresas/{e}/Uso/atual [read]: 2
+//   /Empresas/{e}/Uso/atual [create]: 0
+//   /Empresas/{e}/Uso/atual [update]: 3
+//   /Empresas/{e}/Uso/{mes} [read]: 2
+//   /Empresas/{e}/Uso/{mes} [create]: 2
+//   /Empresas/{e}/Uso/{mes} [update]: 2
+//   /Empresas/{e}/Auditoria/{id} [read]: 2
+//   /Empresas/{e}/Auditoria/{id} [create]: 3
+//   /Empresas/{e}/Configuracoes/alertas [read]: 2
+//   /Empresas/{e}/Categorias/{id} [read]: 2
+//   /Empresas/{e}/Categorias/{id} [create, update]: 3
+//   /Empresas/{e}/Colecoes/{id} [read]: 2
+//   /Empresas/{e}/Colecoes/{id} [create, update]: 3
+//   /Empresas/{e}/Produtos/{id} [read]: 2
+//   /Empresas/{e}/Produtos/{id} [create, update]: 5
+//   /Empresas/{e}/Produtos/{id}/Versoes/{v} [read]: 2
+//   /Empresas/{e}/Produtos/{id}/Versoes/{v} [create]: 1
+//   /Empresas/{e}/ProdutosCustos/{id} [read]: 2
+//   /Empresas/{e}/ProdutosCustos/{id} [create, update]: 3
+//   /Empresas/{e}/FotosProdutos/{id} [read]: 2
+//   /Empresas/{e}/FotosProdutos/{id} [create, update]: 5
+//   /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento [read]: 2
+//   /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento [create, update]: 3
+//   /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento/Versoes/{v} [read]: 2
+//   /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento/Versoes/{v} [create]: 1
+//   /Empresas/{e}/Depositos/{id} [read]: 2
+//   /Empresas/{e}/Depositos/{id} [create, update]: 5
+//   /Empresas/{e}/Estoques/{dep} [read]: 2
+//   /Empresas/{e}/Estoques/{dep} [create]: 1
+//   /Empresas/{e}/Estoques/{dep} [update]: 4
+//   /Empresas/{e}/MovimentosEstoque/{id} [read]: 2
+//   /Empresas/{e}/MovimentosEstoque/{id} [create]: 3
+//   /Empresas/{e}/Lotes/{id} [read]: 2
+//   /Empresas/{e}/Lotes/{id} [create, update]: 3
+//   /Empresas/{e}/Lojas/{l}/Configuracoes/estoque [read]: 2
+//   /Empresas/{e}/Lojas/{l}/Configuracoes/estoque [create, update]: 3
+//   /Empresas/{e}/Lojas/{l}/Origens/{id} [read]: 2
+//   /Empresas/{e}/Lojas/{l}/Origens/{id} [create, update]: 3
+//   /Empresas/{e}/Lojas/{l}/Edicoes/{id} [read]: 2
+//   /Empresas/{e}/Lojas/{l}/Edicoes/{id} [create, update]: 3
+//   /Empresas/{e}/Promocoes/{id} [read]: 2
+//   /Empresas/{e}/Promocoes/{id} [create, update]: 3
+//   /Empresas/{e}/Promocoes/{id}/Versoes/{v} [read]: 2
+//   /Empresas/{e}/Promocoes/{id}/Versoes/{v} [create]: 1
+//   /Empresas/{e}/Lojas/{l}/RegrasPreco/{id} [read]: 2
+//   /Empresas/{e}/Lojas/{l}/RegrasPreco/{id} [create, update]: 3
+//   /Empresas/{e}/Lojas/{l}/RegrasPreco/{id}/Versoes/{v} [read]: 2
+//   /Empresas/{e}/Lojas/{l}/RegrasPreco/{id}/Versoes/{v} [create]: 1
+//   /Empresas/{e}/Lojas/{l}/Vendas/{id} [read]: 2
+//   /Empresas/{e}/Lojas/{l}/Vendas/{id} [create]: 4
+//   /Empresas/{e}/Lojas/{l}/Vendas/{id} [update]: 3
+//   /Empresas/{e}/Lojas/{l}/VendasCustos/{id} [read]: 2
+//   /Empresas/{e}/Lojas/{l}/Resumos/{dia} [read]: 2
+//   /Empresas/{e}/Lojas/{l}/Resumos/{dia} [create]: 2
+//   /Empresas/{e}/Lojas/{l}/Resumos/{dia} [update]: 2
+//   /Empresas/{e}/Clientes/{documento=**} [read, write]: 0
+//   /Empresas/{e}/Fornecedores/{documento=**} [read, write]: 0
+//   /Empresas/{e}/Lancamentos/{documento=**} [read, write]: 0
+//   /Empresas/{e}/Papeis/{documento=**} [read, write]: 0
+//   /Empresas/{e}/Inventarios/{documento=**} [read, write]: 0
+//   /Empresas/{e}/Lojas/{l}/Caixas/{documento=**} [read, write]: 0
 //
-// Serão substituídas pelas regras v2, com lojas, papéis e validação de schema
-// (plano §5.5, tarefas F6-T06 e F8-T02).
+// Ações sem regra própria (conferidas só no app ou sem coleção ainda): auditoria.exportarEmpresa, auditoria.exportarLoja, estoque.definir, estoque.repor, estoque.transferir, loja.encerrar, loja.tema, venda.cancelar, venda.descontoManual, venda.desligarDesconto.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function contaConhecida() {
-      return request.auth != null && request.auth.uid in [
-        'Lul5uQB8UNNxoDjoSF8DfjFKvUE3', // mar…@gmail.com
-        'fnJCZrjfmma5cxMYS1PeC4bRq3b2', // cro…@gmail.com
-        'wItVVPfRweVF1eItgSFnXQOW1qk1'  // eri…@gmail.com
-      ];
+    // ======================= Funções comuns (scripts/rules/comuns.rules) =======================
+    // Usadas pelos trechos da plataforma e dos módulos. Cada chamada que lê um documento está marcada com [acesso]; o
+    // gerador conta essas chamadas por regra (relatório no início deste arquivo).
+
+    // ——— Conta (D-57) ———
+    function logado() { return request.auth != null; }
+    // Admin da plataforma: a claim `plataformaAdmin`, dada por script. Acessa todas as empresas.
+    function ehAdmin() { return request.auth != null && request.auth.token.get('plataformaAdmin', false) == true; }
+
+    // ——— Caminhos ———
+    function docEmpresa(e) { return /databases/$(database)/documents/Empresas/$(e); }
+    function docNaEmpresa(e, colecao, id) { return /databases/$(database)/documents/Empresas/$(e)/$(colecao)/$(id); }
+    function docNaLoja(e, l, colecao, id) {
+      return /databases/$(database)/documents/Empresas/$(e)/Lojas/$(l)/$(colecao)/$(id);
+    }
+    function docAuditoria(e, id) { return docNaEmpresa(e, 'Auditoria', id); }
+    function docUsoAtual(e) { return docNaEmpresa(e, 'Uso', 'atual'); }
+    // `{Entidade}-{id}-{versao}` (plano §5.1).
+    function idDaAuditoria(entidade, id, versao) { return entidade + '-' + id + '-' + string(versao); }
+
+    // ——— Membro, empresa e loja (D-25, D-56, D-59) ———
+    function membroDe(e) { return get(docNaEmpresa(e, 'Membros', request.auth.uid)).data; } // [acesso]
+    function empresaDe(e) { return get(docEmpresa(e)).data; } // [acesso]
+    function membroAtivo(m) { return m.ativo == true && m.excluido == false; }
+    // Encerrada: só o admin. Suspensa ou situação desconhecida: só leitura. Em teste, mesmo depois do `testeAte`:
+    // uso normal, só com o aviso na tela (D-83).
+    function empresaLegivel(emp) { return emp.situacao != 'encerrada'; }
+    function empresaGravavel(emp) { return emp.situacao in ['ativa', 'em_teste']; }
+    // A situação da loja vem da cópia na empresa, sem leitura a mais (D-74). Encerrada ou desconhecida: só leitura.
+    function lojaGravavel(emp, l) { return emp.situacaoLojas.get(l, '') == 'ativa'; }
+    // Papel na loja ou na empresa: algum grupo naquela loja, ou um grupo de loja na empresa toda (D-57, D-71).
+    function temAcessoALoja(m, l) {
+      return m.permissoes.lojas.get(l, []).size() > 0 || m.permissoes.empresa.hasAny(gruposDeLoja());
+    }
+    function temGrupoEmpresa(m, g) { return g in m.permissoes.empresa; }
+    function temGrupoLoja(m, g, l) { return g in m.permissoes.empresa || g in m.permissoes.lojas.get(l, []); }
+    function recursoLigado(emp, recurso) { return emp.assinatura.recursos.get(recurso, false) == true; }
+
+    function leNaEmpresa(m, emp) { return membroAtivo(m) && empresaLegivel(emp); }
+    function gravaNaEmpresa(m, emp) { return membroAtivo(m) && empresaGravavel(emp); }
+    function leNaLoja(m, emp, l) { return leNaEmpresa(m, emp) && temAcessoALoja(m, l); }
+    function gravaNaLoja(m, emp, l) { return gravaNaEmpresa(m, emp) && lojaGravavel(emp, l) && temAcessoALoja(m, l); }
+
+    // Leitura com o admin primeiro: sem a claim, a conta precisa ser membro ativo (sem membro, a leitura falha).
+    function leitorDaEmpresa(e) { return ehAdmin() || leNaEmpresa(membroDe(e), empresaDe(e)); }
+    function leitorDaLoja(e, l) { return ehAdmin() || leNaLoja(membroDe(e), empresaDe(e), l); }
+
+    // ——— Entidade editável (D-74, tipo 1; plano §5.1 e §5.5) ———
+    function criacao(d) {
+      return d.criadoEm == request.time && d.atualizadoEm == request.time
+        && d.criadoPorUid == request.auth.uid && d.atualizadoPorUid == request.auth.uid
+        && d.versao == 1 && d.excluido == false && d.excluidoEm == null && d.excluidoPorUid == null;
+    }
+    // Versão anterior + 1, autor e horário; `criado*` imutáveis; exclusão só lógica e sem volta.
+    function edicao(d, a) {
+      return a.excluido == false && d.versao == a.versao + 1
+        && d.atualizadoEm == request.time && d.atualizadoPorUid == request.auth.uid
+        && d.criadoEm == a.criadoEm && d.criadoPorUid == a.criadoPorUid
+        && (d.excluido == false
+          ? d.excluidoEm == null && d.excluidoPorUid == null
+          : d.excluidoEm == request.time && d.excluidoPorUid == request.auth.uid);
+    }
+    function criacaoOuEdicao(d) { return resource == null ? criacao(d) : edicao(d, resource.data); }
+    function naoMudou(d, a, campos) { return !d.diff(a).affectedKeys().hasAny(campos); }
+    function soMudou(d, a, campos) {
+      return d.diff(a).affectedKeys().hasOnly(campos.concat(['atualizadoEm', 'atualizadoPorUid', 'versao']));
+    }
+    // A auditoria da escrita, no mesmo lote (`getAfter`: sem ela, a escrita é negada).
+    function auditoriaDaEscrita(e, entidade, id, versao) {
+      return getAfter(docAuditoria(e, idDaAuditoria(entidade, id, versao))).data; // [acesso]
+    }
+    // Entidade da empresa (auditoria com `lojaId: null`) e da loja (auditoria com a loja).
+    function escritaNaEmpresa(e, id, entidade) {
+      let d = request.resource.data;
+      return criacaoOuEdicao(d) && auditoriaDaEscrita(e, entidade, id, d.versao).lojaId == null;
+    }
+    function escritaNaLoja(e, l, id, entidade) {
+      let d = request.resource.data;
+      return criacaoOuEdicao(d) && auditoriaDaEscrita(e, entidade, id, d.versao).lojaId == l;
+    }
+    // `Versoes/{v}` de uma entidade versionada (D-75): igual à entidade gravada neste mesmo lote, mais `vigenteDesde`.
+    function versaoGravada(d, v, entidade) {
+      return d.versao == int(v) && entidade.versao == d.versao && entidade.atualizadoEm == request.time
+        && d.vigenteDesde == request.time && d.diff(entidade).affectedKeys().hasOnly(['vigenteDesde']);
     }
 
-    // Configuração global do app (F4-T03.d, R-0086; D-44): a versão mínima, lida pelo VersionGate de qualquer
-    // conta logada. A escrita continua só com a equipe até as regras v2, que a deixam só para scripts (F6-T06).
-    match /Sistema/app {
-      allow read: if request.auth != null;
+    // ——— Limites do plano (D-59; plano §5.5, "Limites à prova de adulteração") ———
+    // O cadastro contado confere o próprio contador: depois == antes + delta, e cabe no limite quando sobe (`null` =
+    // sem limite). Vale em toda escrita da entidade, com delta 0 quando a contagem não muda.
+    function usoConfere(e, campo, delta, assinatura) {
+      let antes = get(docUsoAtual(e)).data[campo]; // [acesso]
+      let depois = getAfter(docUsoAtual(e)).data[campo]; // [acesso]
+      let limite = assinatura.limites.get(campo, null);
+      return depois == antes + delta && (delta <= 0 || limite == null || depois <= limite);
+    }
+    function deltaDoUso(contavaAntes, contaDepois) { return (contaDepois ? 1 : 0) - (contavaAntes ? 1 : 0); }
+    // Os cadastros contados por exclusão lógica (produtos, depósitos e fotos).
+    function deltaDaExclusao() {
+      return deltaDoUso(resource != null && resource.data.excluido == false, request.resource.data.excluido == false);
     }
 
-    match /{document=**} {
-      allow read, create, update: if contaConhecida();
-      allow delete: if false;
+    // ——— Contadores (D-74, tipo 3) ———
+    // A operação citada em `ultimaOperacao` é nova: não existia antes do lote.
+    function operacaoNova(e, d) {
+      return d.atualizadoEm == request.time && !exists(docAuditoria(e, d.ultimaOperacao)); // [acesso]
+    }
+    // A auditoria da operação, depois do lote (falha se não estiver no lote).
+    function operacao(e, d) { return getAfter(docAuditoria(e, d.ultimaOperacao)).data; } // [acesso]
+
+    // ——— Tempo ———
+    // Relógio do aparelho (`registradaEm`, `registradoEm`): até 5 minutos no futuro (plano §5.5).
+    function noPassado(t) { return t is timestamp && t <= request.time + duration.value(5, 'm'); }
+    // `dia` (AAAA-MM-DD no fuso da loja) contém o instante `t`, para qualquer fuso de UTC−12 a UTC+14.
+    function diaDoInstante(dia, t) {
+      let inicio = timestamp.date(int(dia[0:4]), int(dia[5:7]), int(dia[8:10]));
+      return t >= inicio - duration.value(14, 'h') && t < inicio + duration.value(36, 'h');
+    }
+
+    // ======================= Permissões (geradas das ações e dos papéis; plataforma/acesso) =======================
+    // Os grupos de escopo loja: valem em todas as lojas quando estão na empresa (D-57).
+    function gruposDeLoja() { return ['equipe.vendedores', 'custo.ver', 'loja.configurar', 'pdv.vender', 'desconto.manual', 'vendas.ver', 'vendas.alterar', 'estoque.movimentar', 'auditoria.loja']; }
+    // O grupo numa loja qualquer do membro (até 10 lojas com papel próprio; sem laço nas regras).
+    function temGrupoEmAlgumaLoja(m, g) {
+      let ls = m.permissoes.lojas.values();
+      return g in m.permissoes.empresa
+        || (ls.size() > 0 && g in ls[0])
+        || (ls.size() > 1 && g in ls[1])
+        || (ls.size() > 2 && g in ls[2])
+        || (ls.size() > 3 && g in ls[3])
+        || (ls.size() > 4 && g in ls[4])
+        || (ls.size() > 5 && g in ls[5])
+        || (ls.size() > 6 && g in ls[6])
+        || (ls.size() > 7 && g in ls[7])
+        || (ls.size() > 8 && g in ls[8])
+        || (ls.size() > 9 && g in ls[9])
+        ;
+    }
+    // As permissões resolvidas dos papéis (`resolverPermissoes`, D-71): o membro gravado precisa trazer exatamente
+    // estas, para ninguém ganhar um grupo sem o papel. Até 10 lojas com papel próprio por membro.
+    function gruposDaEmpresa(papel) {
+      return papel == 'titular' ? ['assinatura.ver', 'lojas.gerir', 'equipe.empresa', 'equipe.lojas', 'catalogo.gerir', 'auditoria.empresa', 'equipe.vendedores', 'custo.ver', 'loja.configurar', 'pdv.vender', 'desconto.manual', 'vendas.ver', 'vendas.alterar', 'estoque.movimentar', 'auditoria.loja'] : papel == 'gerente' ? ['assinatura.ver', 'equipe.lojas', 'catalogo.gerir', 'auditoria.empresa', 'equipe.vendedores', 'custo.ver', 'loja.configurar', 'pdv.vender', 'desconto.manual', 'vendas.ver', 'vendas.alterar', 'estoque.movimentar', 'auditoria.loja'] : [];
+    }
+    function gruposNaLoja(papelEmpresa, p) {
+      return papelEmpresa == 'titular' ? (p == 'gerente' ? [] : p == 'vendedor' ? [] : ['?']) : papelEmpresa == 'gerente' ? (p == 'gerente' ? [] : p == 'vendedor' ? [] : ['?']) : (p == 'gerente' ? ['equipe.vendedores', 'custo.ver', 'loja.configurar', 'pdv.vender', 'desconto.manual', 'vendas.ver', 'vendas.alterar', 'estoque.movimentar', 'auditoria.loja'] : p == 'vendedor' ? ['pdv.vender', 'desconto.manual', 'vendas.ver', 'vendas.alterar', 'estoque.movimentar'] : ['?']);
+    }
+    function lojaDoMembroConfere(d, ls, i) {
+      return ls.size() <= i || d.permissoes.lojas.get(ls[i], null) == gruposNaLoja(d.papelEmpresa, d.lojas[ls[i]]);
+    }
+    function permissoesCoerentes(d) {
+      let ls = d.lojas.keys();
+      return ls.size() <= 10 && d.permissoes.empresa == gruposDaEmpresa(d.papelEmpresa)
+        && d.permissoes.lojas.keys().toSet() == ls.toSet()
+        && lojaDoMembroConfere(d, ls, 0)
+        && lojaDoMembroConfere(d, ls, 1)
+        && lojaDoMembroConfere(d, ls, 2)
+        && lojaDoMembroConfere(d, ls, 3)
+        && lojaDoMembroConfere(d, ls, 4)
+        && lojaDoMembroConfere(d, ls, 5)
+        && lojaDoMembroConfere(d, ls, 6)
+        && lojaDoMembroConfere(d, ls, 7)
+        && lojaDoMembroConfere(d, ls, 8)
+        && lojaDoMembroConfere(d, ls, 9)
+        ;
+    }
+
+    // ======================= Estoque: conferência do `estoqueDelta` (gerada; sem laço nas regras) =======================
+    // Até 10 entradas no `estoqueDelta` da operação (o teto do esquema, `TETO_DO_ESTOQUE_DELTA`); acima disso, o lote é negado.
+    // O limite de 1.000 expressões vale por documento, e cada entrada custa dezenas: a auditoria confere o lote nulo
+    // (os lotes ficam para quando o recurso existir, D-61) e o delta inteiro diferente de zero; cada depósito confere
+    // o saldo das suas (um id que não é texto erra no `get` e nega o lote). A forma completa fica com o `audit:schema`.
+    function entradaDoDeltaValida(x) { return x.loteId == null && x.delta is int && x.delta != 0; }
+    function entradaDoDeltaGuardada(ed, n, i) { return n <= i || entradaDoDeltaValida(ed[i]); }
+    function blocoDoDeltaValido(ed, n, i) {
+      return n <= i || (n >= i + 5
+        ? entradaDoDeltaValida(ed[i]) && entradaDoDeltaValida(ed[i + 1]) && entradaDoDeltaValida(ed[i + 2]) && entradaDoDeltaValida(ed[i + 3]) && entradaDoDeltaValida(ed[i + 4])
+        : entradaDoDeltaGuardada(ed, n, i) && entradaDoDeltaGuardada(ed, n, i + 1) && entradaDoDeltaGuardada(ed, n, i + 2) && entradaDoDeltaGuardada(ed, n, i + 3) && entradaDoDeltaGuardada(ed, n, i + 4));
+    }
+    function estoqueDeltaValido(ed) {
+      let n = ed.size();
+      return n >= 1 && n <= 10
+        && blocoDoDeltaValido(ed, n, 0)
+        && blocoDoDeltaValido(ed, n, 5)
+        ;
+    }
+    // No depósito, numa passada só: cada entrada vale 1 (deste depósito, com o saldo novo igual ao antigo mais o
+    // delta), 0 (de outro depósito ou além do fim) ou -1000 (saldo errado); a soma tem de ser o número de variantes
+    // alteradas, e só as variantes das entradas mudam (uma variante repetida conta duas vezes e nega o lote).
+    function entradaPresente(novo, antes, x, dep) {
+      return x.depositoId != dep ? 0 : (novo.get(x.varianteId, 0) == antes.get(x.varianteId, 0) + x.delta ? 1 : -1000);
+    }
+    // Em blocos de 5: um bloco além do fim custa uma comparação; num bloco cheio, nenhuma entrada confere o fim.
+    function entradaDoEstoque(novo, antes, ed, n, dep, i) { return n <= i ? 0 : entradaPresente(novo, antes, ed[i], dep); }
+    function blocoDoEstoque(novo, antes, ed, n, dep, i) {
+      return n <= i ? 0 : n >= i + 5
+        ? entradaPresente(novo, antes, ed[i], dep) + entradaPresente(novo, antes, ed[i + 1], dep) + entradaPresente(novo, antes, ed[i + 2], dep) + entradaPresente(novo, antes, ed[i + 3], dep) + entradaPresente(novo, antes, ed[i + 4], dep)
+        : entradaDoEstoque(novo, antes, ed, n, dep, i) + entradaDoEstoque(novo, antes, ed, n, dep, i + 1) + entradaDoEstoque(novo, antes, ed, n, dep, i + 2) + entradaDoEstoque(novo, antes, ed, n, dep, i + 3) + entradaDoEstoque(novo, antes, ed, n, dep, i + 4);
+    }
+    function deltaDoEstoqueConfere(novo, antes, ed, dep) {
+      let n = ed.size();
+      return n <= 10 && novo.diff(antes).affectedKeys().size() == 0
+        + blocoDoEstoque(novo, antes, ed, n, dep, 0)
+        + blocoDoEstoque(novo, antes, ed, n, dep, 5)
+        ;
+    }
+
+    // ======================= Auditoria: conferências dos módulos (registro gerado) =======================
+    // Um módulo registra a conferência da auditoria de uma entidade com `function auditoriaDe<Entidade>(e, a)`.
+    function temConferenciaDaAuditoria(entidade) { return entidade in ['Venda']; }
+    function conferenciaDaAuditoria(e, a) { return a.entidade == 'Venda' ? auditoriaDeVenda(e, a) : false; }
+
+    // ======================= Estrutura (gerada dos esquemas; scripts/rules/estrutura.ts) =======================
+
+    function esquemaEmpresaAuditoria(d) {
+      return d.keys().hasOnly(['uid', 'em', 'schemaVersao', 'entidade', 'entidadeId', 'lojaId', 'acao', 'evento', 'versao', 'appVersao', 'origem', 'resumo', 'alteracoes', 'estoqueDelta', 'dia'])
+        && d.keys().hasAll(['uid', 'em', 'schemaVersao', 'entidade', 'entidadeId', 'lojaId', 'acao', 'evento', 'versao', 'appVersao', 'origem', 'resumo', 'alteracoes', 'estoqueDelta'])
+        && d.schemaVersao == 2
+        && d.entidade is string
+        && d.entidade.size() <= 60
+        && d.entidadeId is string
+        && (d.lojaId == null || d.lojaId is string)
+        && d.acao is string
+        && d.acao.size() <= 60
+        && (d.evento == null || d.evento is string && d.evento.size() <= 80)
+        && (d.appVersao == null || d.appVersao is string && d.appVersao.size() <= 80)
+        && d.origem in ['app', 'script', 'migracao']
+        && d.resumo is string
+        && d.resumo.size() <= 2000
+        && (d.alteracoes == null || d.alteracoes is map)
+        && (d.estoqueDelta == null || d.estoqueDelta is list)
+        && (!('dia' in d) || (d.dia == null || d.dia is string && d.dia.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')));
+    }
+
+    function esquemaEmpresaCategorias(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'nomeBusca'])
+        && d.keys().size() == 11
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.nomeBusca is string
+        && d.nomeBusca.size() <= 200;
+    }
+
+    function esquemaEmpresaColecoes(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'nomeBusca'])
+        && d.keys().size() == 11
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.nomeBusca is string
+        && d.nomeBusca.size() <= 200;
+    }
+
+    function esquemaEmpresaDepositos(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'descricao', 'lojaIds'])
+        && d.keys().size() == 12
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.descricao is string
+        && d.descricao.size() <= 500
+        && d.lojaIds is list;
+    }
+
+    function esquemaEmpresaEstoques(d) {
+      return d.keys().hasOnly(['atualizadoEm', 'ultimaOperacao', 'schemaVersao', 'porVariante', 'porLote', 'lojaIds'])
+        && d.keys().size() == 6
+        && d.schemaVersao == 2
+        && d.porVariante is map
+        && d.porLote is map
+        && d.lojaIds is list;
+    }
+
+    function esquemaEmpresaFotosProdutos(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'dataUrl', 'bytes', 'largura', 'altura'])
+        && d.keys().size() == 13
+        && d.schemaVersao == 2
+        && d.dataUrl is string
+        && d.dataUrl.size() <= 410000
+        && d.bytes is int
+        && d.bytes >= 0
+        && d.bytes <= 307200
+        && d.largura is int
+        && d.largura >= 1
+        && d.altura is int
+        && d.altura >= 1;
+    }
+
+    function esquemaEmpresaLojas(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'situacao', 'localizacao', 'marca'])
+        && d.keys().size() == 13
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.situacao in ['ativa', 'encerrada']
+        && d.localizacao is map
+        && d.localizacao.keys().hasOnly(['pais', 'moeda', 'idioma', 'fusoHorario'])
+        && d.localizacao.keys().size() == 4
+        && d.marca is map
+        && d.marca.keys().hasOnly(['logo', 'tema'])
+        && d.marca.keys().size() == 2;
+    }
+
+    function esquemaEmpresaLotes(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'produtoId', 'varianteId', 'codigo', 'validade', 'fabricacao', 'fornecedorId', 'custoUnitarioCentavos'])
+        && d.keys().size() == 16
+        && d.schemaVersao == 2
+        && d.produtoId is string
+        && d.varianteId is string
+        && d.codigo is string
+        && d.codigo.size() <= 60
+        && (d.validade == null || d.validade is string && d.validade.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))
+        && (d.fabricacao == null || d.fabricacao is string && d.fabricacao.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))
+        && (d.fornecedorId == null || d.fornecedorId is string)
+        && (d.custoUnitarioCentavos == null || d.custoUnitarioCentavos is int && d.custoUnitarioCentavos >= 0);
+    }
+
+    function esquemaEmpresaMembros(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'uid', 'nome', 'papelEmpresa', 'lojas', 'permissoes', 'ativo'])
+        && d.keys().size() == 15
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && (d.papelEmpresa == null || d.papelEmpresa in ['titular', 'gerente'])
+        && d.lojas is map
+        && d.permissoes is map
+        && d.permissoes.keys().hasOnly(['empresa', 'lojas'])
+        && d.permissoes.keys().size() == 2
+        && d.ativo is bool;
+    }
+
+    function esquemaEmpresaMovimentosEstoque(d) {
+      return d.keys().hasOnly(['uid', 'em', 'schemaVersao', 'produtoId', 'varianteId', 'depositoId', 'loteId', 'lojaId', 'delta', 'tipo', 'motivo', 'refId', 'registradoEm'])
+        && d.keys().size() == 13
+        && d.schemaVersao == 2
+        && d.produtoId is string
+        && d.varianteId is string
+        && d.depositoId is string
+        && (d.loteId == null || d.loteId is string)
+        && d.lojaId is string
+        && d.delta is int
+        && d.tipo in ['AJUSTE', 'DEFINICAO', 'REPOSICAO', 'TRANSFERENCIA_SAIDA', 'TRANSFERENCIA_ENTRADA', 'INVENTARIO', 'MIGRACAO']
+        && d.motivo is string
+        && d.motivo.size() <= 500
+        && (d.refId == null || d.refId is string)
+        && d.registradoEm is timestamp;
+    }
+
+    function esquemaEmpresaProdutos(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'nomeBusca', 'tipo', 'controlaEstoque', 'precoCentavos', 'categoriaId', 'colecaoId', 'disponivelEm', 'canais', 'opcoes', 'variantes', 'componentes', 'ativo', 'miniatura', 'temFoto'])
+        && d.keys().size() == 24
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.nomeBusca is string
+        && d.nomeBusca.size() <= 200
+        && d.tipo in ['simples']
+        && d.controlaEstoque is bool
+        && d.precoCentavos is int
+        && d.precoCentavos >= 0
+        && (d.categoriaId == null || d.categoriaId is string)
+        && (d.colecaoId == null || d.colecaoId is string)
+        && (d.disponivelEm == null || d.disponivelEm is list)
+        && d.canais is list
+        && d.opcoes is list
+        && d.variantes is list
+        && d.variantes.size() >= 1
+        && d.componentes is list
+        && d.ativo is bool
+        && (d.miniatura == null || d.miniatura is string && d.miniatura.size() <= 11000)
+        && d.temFoto is bool;
+    }
+
+    function esquemaVersaoEmpresaProdutos(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'nomeBusca', 'tipo', 'controlaEstoque', 'precoCentavos', 'categoriaId', 'colecaoId', 'disponivelEm', 'canais', 'opcoes', 'variantes', 'componentes', 'ativo', 'miniatura', 'temFoto', 'vigenteDesde'])
+        && d.keys().size() == 25
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.nomeBusca is string
+        && d.nomeBusca.size() <= 200
+        && d.tipo in ['simples']
+        && d.controlaEstoque is bool
+        && d.precoCentavos is int
+        && d.precoCentavos >= 0
+        && (d.categoriaId == null || d.categoriaId is string)
+        && (d.colecaoId == null || d.colecaoId is string)
+        && (d.disponivelEm == null || d.disponivelEm is list)
+        && d.canais is list
+        && d.opcoes is list
+        && d.variantes is list
+        && d.variantes.size() >= 1
+        && d.componentes is list
+        && d.ativo is bool
+        && (d.miniatura == null || d.miniatura is string && d.miniatura.size() <= 11000)
+        && d.temFoto is bool;
+    }
+
+    function esquemaEmpresaProdutosCustos(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'porVariante'])
+        && d.keys().size() == 10
+        && d.schemaVersao == 2
+        && d.porVariante is map;
+    }
+
+    function esquemaEmpresaPromocoes(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'ativo', 'tipo', 'tipoAlvo', 'alvoIds', 'quantidadeMinima', 'modoAplicacao', 'desconto', 'escopo', 'ordem'])
+        && d.keys().size() == 19
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.ativo is bool
+        && d.tipo in ['quantidade']
+        && d.tipoAlvo in ['geral', 'categoria', 'colecao', 'produto']
+        && d.alvoIds is list
+        && d.quantidadeMinima is int
+        && d.quantidadeMinima >= 1
+        && d.modoAplicacao in ['lote', 'atingiu']
+        && ((d.desconto is map && d.desconto.keys().hasOnly(['modo', 'bp']) && d.desconto.keys().size() == 2) || (d.desconto is map && d.desconto.keys().hasOnly(['modo', 'centavos']) && d.desconto.keys().size() == 2))
+        && d.escopo is map
+        && d.escopo.keys().hasOnly(['lojaIds', 'origemIds'])
+        && d.escopo.keys().size() == 2
+        && d.ordem is int
+        && d.ordem >= 0;
+    }
+
+    function esquemaVersaoEmpresaPromocoes(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'ativo', 'tipo', 'tipoAlvo', 'alvoIds', 'quantidadeMinima', 'modoAplicacao', 'desconto', 'escopo', 'ordem', 'vigenteDesde'])
+        && d.keys().size() == 20
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.ativo is bool
+        && d.tipo in ['quantidade']
+        && d.tipoAlvo in ['geral', 'categoria', 'colecao', 'produto']
+        && d.alvoIds is list
+        && d.quantidadeMinima is int
+        && d.quantidadeMinima >= 1
+        && d.modoAplicacao in ['lote', 'atingiu']
+        && ((d.desconto is map && d.desconto.keys().hasOnly(['modo', 'bp']) && d.desconto.keys().size() == 2) || (d.desconto is map && d.desconto.keys().hasOnly(['modo', 'centavos']) && d.desconto.keys().size() == 2))
+        && d.escopo is map
+        && d.escopo.keys().hasOnly(['lojaIds', 'origemIds'])
+        && d.escopo.keys().size() == 2
+        && d.ordem is int
+        && d.ordem >= 0;
+    }
+
+    function esquemaEmpresaUso(d) {
+      return d.keys().hasOnly(['atualizadoEm', 'ultimaOperacao', 'schemaVersao', 'vendas'])
+        && d.keys().size() == 4
+        && d.schemaVersao == 2
+        && d.vendas is int
+        && d.vendas >= 0;
+    }
+
+    function esquemaEmpresaUsoAtual(d) {
+      return d.keys().hasOnly(['atualizadoEm', 'ultimaOperacao', 'schemaVersao', 'lojas', 'produtos', 'depositos', 'membros', 'fotos'])
+        && d.keys().size() == 8
+        && d.schemaVersao == 2
+        && d.lojas is int
+        && d.lojas >= 0
+        && d.produtos is int
+        && d.produtos >= 0
+        && d.depositos is int
+        && d.depositos >= 0
+        && d.membros is int
+        && d.membros >= 0
+        && d.fotos is int
+        && d.fotos >= 0;
+    }
+
+    function esquemaGlobalEmpresas(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'documento', 'situacao', 'assinatura', 'titularUid', 'situacaoLojas', 'formatoDosDados'])
+        && d.keys().size() == 16
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && (d.documento == null || d.documento is string && d.documento.size() <= 20)
+        && d.situacao in ['ativa', 'em_teste', 'suspensa', 'encerrada']
+        && d.assinatura is map
+        && d.assinatura.keys().hasOnly(['planoId', 'planoVersao', 'limites', 'recursos', 'testeAte', 'desde'])
+        && d.assinatura.keys().size() == 6
+        && d.titularUid is string
+        && d.situacaoLojas is map
+        && d.formatoDosDados is int
+        && d.formatoDosDados >= 1;
+    }
+
+    function esquemaGlobalErrosApp(d) {
+      return d.keys().hasOnly(['uid', 'em', 'schemaVersao', 'empresaId', 'lojaId', 'appVersao', 'rota', 'mensagem', 'pilha', 'contexto'])
+        && d.keys().size() == 10
+        && d.schemaVersao == 2
+        && (d.empresaId == null || d.empresaId is string)
+        && (d.lojaId == null || d.lojaId is string)
+        && d.appVersao is string
+        && d.appVersao.size() <= 80
+        && d.rota is string
+        && d.rota.size() <= 500
+        && d.mensagem is string
+        && d.mensagem.size() <= 2000
+        && d.pilha is string
+        && d.pilha.size() <= 8192
+        && d.contexto is map;
+    }
+
+    function esquemaGlobalUsuarios(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'ultimoContexto', 'preferencias', 'aceites'])
+        && d.keys().size() == 13
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && (d.ultimoContexto == null || d.ultimoContexto is map && d.ultimoContexto.keys().hasOnly(['empresaId', 'lojaId']) && d.ultimoContexto.keys().size() == 2)
+        && d.preferencias is map
+        && d.aceites is list;
+    }
+
+    function esquemaLojaConfiguracoesEstoque(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'depositoPadraoId'])
+        && d.keys().size() == 10
+        && d.schemaVersao == 2
+        && (d.depositoPadraoId == null || d.depositoPadraoId is string);
+    }
+
+    function esquemaLojaConfiguracoesFormasPagamento(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'metodos'])
+        && d.keys().size() == 10
+        && d.schemaVersao == 2
+        && d.metodos is map;
+    }
+
+    function esquemaVersaoLojaConfiguracoesFormasPagamento(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'metodos', 'vigenteDesde'])
+        && d.keys().size() == 11
+        && d.schemaVersao == 2
+        && d.metodos is map;
+    }
+
+    function esquemaLojaEdicoes(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'origemId', 'nome', 'inicio', 'fim', 'situacao', 'observacoes'])
+        && d.keys().size() == 15
+        && d.schemaVersao == 2
+        && d.origemId is string
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.inicio is string
+        && d.inicio.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && d.fim is string
+        && d.fim.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && d.situacao in ['planejada', 'em_andamento', 'encerrada']
+        && d.observacoes is string
+        && d.observacoes.size() <= 2000;
+    }
+
+    function esquemaLojaOrigens(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'nomeBusca', 'depositoId'])
+        && d.keys().size() == 12
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.nomeBusca is string
+        && d.nomeBusca.size() <= 200
+        && (d.depositoId == null || d.depositoId is string);
+    }
+
+    function esquemaLojaRegrasPreco(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'ativo', 'comissao', 'descontoPadrao', 'precosPorCategoriaCentavos', 'precosPorColecaoCentavos', 'precosPorProdutoCentavos'])
+        && d.keys().size() == 16
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.ativo is bool
+        && (d.comissao == null || ((d.comissao is map && d.comissao.keys().hasOnly(['modo', 'bp']) && d.comissao.keys().size() == 2) || (d.comissao is map && d.comissao.keys().hasOnly(['modo', 'centavos']) && d.comissao.keys().size() == 2)))
+        && (d.descontoPadrao == null || ((d.descontoPadrao is map && d.descontoPadrao.keys().hasOnly(['modo', 'bp']) && d.descontoPadrao.keys().size() == 2) || (d.descontoPadrao is map && d.descontoPadrao.keys().hasOnly(['modo', 'centavos']) && d.descontoPadrao.keys().size() == 2)))
+        && d.precosPorCategoriaCentavos is map
+        && d.precosPorColecaoCentavos is map
+        && d.precosPorProdutoCentavos is map;
+    }
+
+    function esquemaVersaoLojaRegrasPreco(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'ativo', 'comissao', 'descontoPadrao', 'precosPorCategoriaCentavos', 'precosPorColecaoCentavos', 'precosPorProdutoCentavos', 'vigenteDesde'])
+        && d.keys().size() == 17
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.ativo is bool
+        && (d.comissao == null || ((d.comissao is map && d.comissao.keys().hasOnly(['modo', 'bp']) && d.comissao.keys().size() == 2) || (d.comissao is map && d.comissao.keys().hasOnly(['modo', 'centavos']) && d.comissao.keys().size() == 2)))
+        && (d.descontoPadrao == null || ((d.descontoPadrao is map && d.descontoPadrao.keys().hasOnly(['modo', 'bp']) && d.descontoPadrao.keys().size() == 2) || (d.descontoPadrao is map && d.descontoPadrao.keys().hasOnly(['modo', 'centavos']) && d.descontoPadrao.keys().size() == 2)))
+        && d.precosPorCategoriaCentavos is map
+        && d.precosPorColecaoCentavos is map
+        && d.precosPorProdutoCentavos is map;
+    }
+
+    function esquemaLojaResumos(d) {
+      return d.keys().hasOnly(['atualizadoEm', 'ultimaOperacao', 'schemaVersao', 'vendas', 'canceladas', 'itensQtd', 'subtotalCentavos', 'subtotalTabelaCentavos', 'descontoCentavos', 'totalCentavos', 'taxaCentavos', 'comissaoCentavos', 'porOrigem', 'porEdicao', 'porPagamento', 'porCategoria', 'porColecao', 'porVendedor', 'semCategoria', 'semColecao'])
+        && d.keys().hasAll(['atualizadoEm', 'ultimaOperacao', 'schemaVersao', 'vendas', 'canceladas', 'itensQtd', 'subtotalCentavos', 'subtotalTabelaCentavos', 'descontoCentavos', 'totalCentavos', 'taxaCentavos', 'comissaoCentavos', 'semCategoria', 'semColecao'])
+        && d.schemaVersao == 2
+        && d.vendas is int
+        && d.vendas >= 0
+        && d.canceladas is int
+        && d.canceladas >= 0
+        && d.itensQtd is int
+        && d.itensQtd >= 0
+        && d.subtotalCentavos is int
+        && d.subtotalCentavos >= 0
+        && d.subtotalTabelaCentavos is int
+        && d.subtotalTabelaCentavos >= 0
+        && d.descontoCentavos is int
+        && d.descontoCentavos >= 0
+        && d.totalCentavos is int
+        && d.totalCentavos >= 0
+        && d.taxaCentavos is int
+        && d.taxaCentavos >= 0
+        && d.comissaoCentavos is int
+        && d.comissaoCentavos >= 0
+        && (!('porOrigem' in d) || d.porOrigem is map)
+        && (!('porEdicao' in d) || d.porEdicao is map)
+        && (!('porPagamento' in d) || d.porPagamento is map)
+        && (!('porCategoria' in d) || d.porCategoria is map)
+        && (!('porColecao' in d) || d.porColecao is map)
+        && (!('porVendedor' in d) || d.porVendedor is map)
+        && d.semCategoria is map
+        && d.semCategoria.keys().hasOnly(['vendas', 'itensQtd', 'totalCentavos', 'subtotalTabelaCentavos'])
+        && d.semCategoria.keys().size() == 4
+        && d.semColecao is map
+        && d.semColecao.keys().hasOnly(['vendas', 'itensQtd', 'totalCentavos', 'subtotalTabelaCentavos'])
+        && d.semColecao.keys().size() == 4;
+    }
+
+    function esquemaLojaVendas(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'codigo', 'status', 'registradaEm', 'vendedorUid', 'vendedorNome', 'appVersao', 'versaoMotor', 'canal', 'origemId', 'origemNome', 'edicaoId', 'depositoId', 'depositoNome', 'caixaId', 'pagamentos', 'contextoPreco', 'descontosDesligados', 'clienteId', 'documentoFiscal', 'itens', 'ajustes', 'comissoes', 'subtotalCentavos', 'descontoCentavos', 'totalCentavos', 'taxaCentavos', 'comissaoCentavos', 'liquidoCentavos', 'itensQtd', 'estoqueAplicado', 'categoriaIds', 'colecaoIds', 'semCategoria', 'semColecao', 'observacoes', 'cancelamento', 'legado'])
+        && d.keys().size() == 46
+        && d.schemaVersao == 2
+        && d.codigo is string
+        && d.codigo.size() <= 12
+        && d.status in ['ativa', 'cancelada']
+        && d.registradaEm is timestamp
+        && d.vendedorUid is string
+        && d.vendedorNome is string
+        && d.vendedorNome.size() <= 200
+        && (d.appVersao == null || d.appVersao is string && d.appVersao.size() <= 80)
+        && d.versaoMotor is string
+        && d.versaoMotor.size() <= 40
+        && d.canal in ['pdv']
+        && d.origemId is string
+        && d.origemNome is string
+        && d.origemNome.size() <= 200
+        && (d.edicaoId == null || d.edicaoId is string)
+        && d.depositoId is string
+        && d.depositoNome is string
+        && d.depositoNome.size() <= 200
+        && (d.caixaId == null || d.caixaId is string)
+        && d.pagamentos is list
+        && d.pagamentos.size() >= 1
+        && d.pagamentos.size() <= 1
+        && (d.contextoPreco == null || d.contextoPreco is map && d.contextoPreco.keys().hasOnly(['regra', 'promocoes', 'pagamentos']) && d.contextoPreco.keys().size() == 3)
+        && d.descontosDesligados is list
+        && d.clienteId == null
+        && d.documentoFiscal == null
+        && d.itens is list
+        && d.itens.size() >= 1
+        && d.ajustes is list
+        && d.comissoes is list
+        && d.subtotalCentavos is int
+        && d.subtotalCentavos >= 0
+        && d.descontoCentavos is int
+        && d.descontoCentavos >= 0
+        && d.totalCentavos is int
+        && d.totalCentavos >= 0
+        && d.taxaCentavos is int
+        && d.taxaCentavos >= 0
+        && d.comissaoCentavos is int
+        && d.comissaoCentavos >= 0
+        && d.liquidoCentavos is int
+        && d.itensQtd is int
+        && d.itensQtd >= 0
+        && d.estoqueAplicado is list
+        && d.categoriaIds is list
+        && d.colecaoIds is list
+        && d.semCategoria is bool
+        && d.semColecao is bool
+        && d.observacoes is string
+        && d.observacoes.size() <= 2000
+        && (d.cancelamento == null || d.cancelamento is map && d.cancelamento.keys().hasOnly(['em', 'porUid', 'motivo']) && d.cancelamento.keys().size() == 3)
+        && d.legado is bool;
+    }
+
+    // ======================= Plataforma (src/plataforma/regras.rules) =======================
+    // As coleções da plataforma (plano §5.2 e §5.5). As funções comuns ficam em scripts/rules/comuns.rules; as de
+    // estrutura (`esquema*`) e as permissões (`pode`) são geradas dos esquemas e das ações declaradas.
+
+    // ——— Globais (fora das empresas) ———
+    // Sistema e Planos: só leitura, por qualquer conta logada (D-44, D-59). Quem grava são os scripts.
+    match /Sistema/{id} {
+      allow read: if logado();
+    }
+    match /Planos/{id} {
+      allow read: if logado();
+    }
+    match /Planos/{id}/Versoes/{v} {
+      allow read: if logado();
+    }
+    // Migracoes: fora do alcance do cliente (plano §6.2).
+    match /Migracoes/{id} {
+      allow read, write: if false;
+    }
+    // O perfil global é só da própria conta (D-49); fora das empresas, sem auditoria.
+    match /Usuarios/{uid} {
+      allow read: if logado() && request.auth.uid == uid;
+      allow create, update: if logado() && request.auth.uid == uid
+        && esquemaGlobalUsuarios(request.resource.data) && criacaoOuEdicao(request.resource.data);
+    }
+    // Um documento por erro, conta e dia (`{uid}-{AAAA-MM-DD}-{hash}`, D-78): só criação; só o admin lê.
+    match /ErrosApp/{id} {
+      allow read: if ehAdmin();
+      allow create: if logado() && erroDoApp(id, request.resource.data);
+    }
+    function erroDoApp(id, d) {
+      let prefixo = request.auth.uid + '-';
+      return esquemaGlobalErrosApp(d) && d.uid == request.auth.uid && d.em == request.time
+        && id.size() > prefixo.size() && id[0:prefixo.size()] == prefixo;
+    }
+
+    // ——— Empresa (D-56, D-59) ———
+    // O membro ativo lê o documento da empresa em qualquer situação, para o app saber a situação (encerrada: o app
+    // mostra o aviso; nada abaixo dela é lido). Só o admin cria; o titular muda só `nome` e `situacaoLojas`.
+    match /Empresas/{e} {
+      allow read: if ehAdmin() || membroAtivo(membroDe(e));
+      allow create: if ehAdmin() && esquemaGlobalEmpresas(request.resource.data) && escritaNaEmpresa(e, e, 'Empresa');
+      allow update: if esquemaGlobalEmpresas(request.resource.data) && escritaNaEmpresa(e, e, 'Empresa')
+        && (ehAdmin() || titularMudaEmpresa(membroDe(e), request.resource.data, resource.data));
+    }
+    function titularMudaEmpresa(m, d, a) {
+      return gravaNaEmpresa(m, a) && temGrupoEmpresa(m, 'lojas.gerir') && soMudou(d, a, ['nome', 'situacaoLojas']);
+    }
+
+    // ——— Lojas (D-58): o titular cria e encerra, dentro do limite; o gerente da loja muda nome e marca ———
+    // A auditoria da loja é da empresa (`lojaId` nulo): a loja nova ainda não está em `situacaoLojas` antes do lote.
+    match /Empresas/{e}/Lojas/{l} {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaEmpresaLojas(request.resource.data) && escritaNaEmpresa(e, l, 'Loja')
+        && lojaGravada(e, l, request.resource.data);
+    }
+    function contaLoja(d) { return d.situacao == 'ativa' && d.excluido == false; }
+    function lojaGravada(e, l, d) {
+      let emp = empresaDe(e);
+      return (ehAdmin() || gestorDaLoja(membroDe(e), emp, l, d))
+        && usoConfere(e, 'lojas', deltaDoUso(resource != null && contaLoja(resource.data), contaLoja(d)), emp.assinatura);
+    }
+    function gestorDaLoja(m, emp, l, d) {
+      return gravaNaEmpresa(m, emp) && (temGrupoEmpresa(m, 'lojas.gerir')
+        || (resource != null && lojaGravavel(emp, l) && temGrupoLoja(m, 'loja.configurar', l)
+          && soMudou(d, resource.data, ['nome', 'marca'])));
+    }
+
+    // ——— Membros (D-57, D-71) ———
+    // Lê o próprio membro (também pelo grupo de coleções, a única consulta entre empresas) e quem administra a equipe.
+    // Ninguém muda o próprio membro; o titular mexe em toda a equipe, inclusive em outro titular (§5.5); o gerente da
+    // empresa não mexe no titular nem nos gerentes da empresa; o gerente da loja só nos vendedores da própria loja. As `permissoes` precisam corresponder aos papéis.
+    match /{caminho=**}/Membros/{uid} {
+      allow read: if logado() && resource.data.uid == request.auth.uid;
+    }
+    match /Empresas/{e}/Membros/{uid} {
+      allow read: if logado() && (request.auth.uid == uid || ehAdmin() || leitorDaEquipe(membroDe(e), empresaDe(e)));
+      allow create, update: if esquemaEmpresaMembros(request.resource.data) && escritaNaEmpresa(e, uid, 'Membro')
+        && request.resource.data.uid == uid && permissoesCoerentes(request.resource.data) && membroGravado(e, uid);
+    }
+    function leitorDaEquipe(m, emp) {
+      return leNaEmpresa(m, emp) && (temGrupoEmpresa(m, 'equipe.empresa') || temGrupoEmpresa(m, 'equipe.lojas'));
+    }
+    function contaMembro(d) { return d.ativo == true && d.excluido == false; }
+    function membroGravado(e, uid) {
+      let d = request.resource.data;
+      let a = resource == null ? d : resource.data;
+      let emp = empresaDe(e);
+      return (ehAdmin() || gestorDoMembro(membroDe(e), emp, uid, d, a))
+        && usoConfere(e, 'membros', deltaDoUso(resource != null && contaMembro(a), contaMembro(d)), emp.assinatura);
+    }
+    function gestorDoMembro(m, emp, uid, d, a) {
+      return gravaNaEmpresa(m, emp) && uid != request.auth.uid
+        && (temGrupoEmpresa(m, 'equipe.empresa')
+          || (a.papelEmpresa == null && d.papelEmpresa == null
+            && (temGrupoEmpresa(m, 'equipe.lojas') || vendedorDaPropriaLoja(m, emp, d, a))));
+    }
+    function vendedorDaPropriaLoja(m, emp, d, a) {
+      let ls = d.lojas.keys();
+      return ls.size() == 1 && d.lojas[ls[0]] == 'vendedor'
+        && a.lojas.keys().hasOnly(ls) && a.lojas.values().hasOnly(['vendedor'])
+        && lojaGravavel(emp, ls[0]) && temGrupoLoja(m, 'equipe.vendedores', ls[0]);
+    }
+
+    // ——— Convites (F8-T11): só leitura pela equipe até o fluxo existir ———
+    match /Empresas/{e}/Convites/{id} {
+      allow read: if ehAdmin() || leitorDaEquipe(membroDe(e), empresaDe(e));
+    }
+
+    // ——— Uso (D-59): contadores do plano, lidos por quem vê o plano ———
+    function leitorDoUso(e) { return ehAdmin() || leitorDoPlano(membroDe(e), empresaDe(e)); }
+    function leitorDoPlano(m, emp) { return leNaEmpresa(m, emp) && temGrupoEmpresa(m, 'assinatura.ver'); }
+    // `Uso/atual` nasce com a empresa (admin ou script) e só muda em 1, num só contador, com a entidade contada gravada
+    // no mesmo lote (a regra dela confere o contador e o limite).
+    match /Empresas/{e}/Uso/atual {
+      allow read: if leitorDoUso(e);
+      allow create: if ehAdmin() && esquemaEmpresaUsoAtual(request.resource.data)
+        && request.resource.data.ultimaOperacao == idDaAuditoria('Empresa', e, 1)
+        && request.resource.data.atualizadoEm == request.time;
+      allow update: if esquemaEmpresaUsoAtual(request.resource.data) && usoAtualDaOperacao(e);
+    }
+    function campoDoUso(entidade) {
+      return { 'Loja': 'lojas', 'Membro': 'membros', 'Produto': 'produtos', 'Deposito': 'depositos',
+        'FotoProduto': 'fotos' }[entidade];
+    }
+    function colecaoContada(entidade) {
+      return { 'Loja': 'Lojas', 'Membro': 'Membros', 'Produto': 'Produtos', 'Deposito': 'Depositos',
+        'FotoProduto': 'FotosProdutos' }[entidade];
+    }
+    function usoAtualDaOperacao(e) {
+      let d = request.resource.data;
+      let a = operacao(e, d);
+      let campo = campoDoUso(a.entidade);
+      let entidade = getAfter(docNaEmpresa(e, colecaoContada(a.entidade), a.entidadeId)).data; // [acesso]
+      return operacaoNova(e, d)
+        && d.diff(resource.data).affectedKeys().hasOnly([campo, 'atualizadoEm', 'ultimaOperacao'])
+        && (d[campo] - resource.data[campo]) in [1, -1]
+        && entidade.versao == a.versao && entidade.atualizadoEm == request.time;
+    }
+    // `Uso/{AAAA-MM}`: só a venda soma, em 1, no mês do dia guardado na auditoria dela (Q-30: o limite só avisa).
+    match /Empresas/{e}/Uso/{mes} {
+      allow read: if leitorDoUso(e);
+      allow create: if usoDoMes(e, mes, 0);
+      allow update: if usoDoMes(e, mes, resource.data.vendas);
+    }
+    function usoDoMes(e, mes, antes) {
+      let d = request.resource.data;
+      let a = operacao(e, d);
+      return esquemaEmpresaUso(d) && operacaoNova(e, d) && d.vendas == antes + 1
+        && a.entidade == 'Venda' && a.evento == 'VendaRegistrada' && a.versao == 1 && a.dia[0:7] == mes;
+    }
+
+    // ——— Auditoria (D-69, D-74): só criação, no lote da operação ———
+    // Lê: quem audita a empresa (tudo) ou a loja (só a loja). Cria: o autor logado, com o id `{Entidade}-{id}-{versao}`.
+    // A entidade que tem conferência própria (registrada pelo módulo dono, `auditoriaDe<Entidade>`) confere a própria
+    // escrita no lote; as outras exigem um membro que grava na empresa e na loja da auditoria.
+    match /Empresas/{e}/Auditoria/{id} {
+      allow read: if ehAdmin() || leitorDaAuditoria(membroDe(e), empresaDe(e), resource.data.lojaId);
+      allow create: if auditoriaNova(e, id, request.resource.data);
+    }
+    function leitorDaAuditoria(m, emp, l) {
+      return leNaEmpresa(m, emp)
+        && (temGrupoEmpresa(m, 'auditoria.empresa') || (l != null && temGrupoLoja(m, 'auditoria.loja', l)));
+    }
+    function auditoriaNova(e, id, a) {
+      return esquemaEmpresaAuditoria(a) && a.uid == request.auth.uid && a.em == request.time && a.origem == 'app'
+        && a.versao != null && id == idDaAuditoria(a.entidade, a.entidadeId, a.versao)
+        && (a.estoqueDelta == null || estoqueDeltaValido(a.estoqueDelta))
+        && (temConferenciaDaAuditoria(a.entidade) ? conferenciaDaAuditoria(e, a)
+          : (ehAdmin() || autorNaEmpresa(membroDe(e), empresaDe(e), a.lojaId)));
+    }
+    function autorNaEmpresa(m, emp, l) {
+      return gravaNaEmpresa(m, emp) && (l == null || (lojaGravavel(emp, l) && temAcessoALoja(m, l)));
+    }
+
+    // ——— Configuracoes/alertas (D-61): desligado até o aviso existir; os membros leem ———
+    match /Empresas/{e}/Configuracoes/alertas {
+      allow read: if leitorDaEmpresa(e);
+    }
+
+    // ======================= Catálogo (src/modulos/catalogo/regras.rules) =======================
+    // O catálogo é da empresa, compartilhado pelas lojas (Q-29): todo membro lê; quem gere o catálogo grava (o gerente
+    // da loja não, Q-29). Produtos e fotos contam no plano (D-59). O custo só é lido por quem vê custo (D-29).
+    function gestorDoCatalogo(m, emp) { return gravaNaEmpresa(m, emp) && temGrupoEmpresa(m, 'catalogo.gerir'); }
+    function catalogoGravavel(e) { return ehAdmin() || gestorDoCatalogo(membroDe(e), empresaDe(e)); }
+    // Cadastro contado: o gestor grava e o contador do plano confere (por exclusão lógica).
+    function cadastroDoCatalogo(e, campo) {
+      let emp = empresaDe(e);
+      return (ehAdmin() || gestorDoCatalogo(membroDe(e), emp)) && usoConfere(e, campo, deltaDaExclusao(), emp.assinatura);
+    }
+
+    match /Empresas/{e}/Categorias/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaCategorias(request.resource.data)
+        && escritaNaEmpresa(e, id, 'Categoria') && catalogoGravavel(e);
+    }
+    match /Empresas/{e}/Colecoes/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaColecoes(request.resource.data)
+        && escritaNaEmpresa(e, id, 'Colecao') && catalogoGravavel(e);
+    }
+    match /Empresas/{e}/Produtos/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaProdutos(request.resource.data)
+        && escritaNaEmpresa(e, id, 'Produto') && cadastroDoCatalogo(e, 'produtos');
+    }
+    match /Empresas/{e}/Produtos/{id}/Versoes/{v} {
+      allow read: if leitorDaEmpresa(e);
+      allow create: if esquemaVersaoEmpresaProdutos(request.resource.data)
+        && versaoGravada(request.resource.data, v, getAfter(docNaEmpresa(e, 'Produtos', id)).data); // [acesso]
+    }
+    match /Empresas/{e}/ProdutosCustos/{id} {
+      allow read: if ehAdmin() || leitorDoCusto(membroDe(e), empresaDe(e));
+      allow create, update: if esquemaEmpresaProdutosCustos(request.resource.data)
+        && escritaNaEmpresa(e, id, 'ProdutoCusto') && catalogoGravavel(e);
+    }
+    function leitorDoCusto(m, emp) { return leNaEmpresa(m, emp) && temGrupoEmAlgumaLoja(m, 'custo.ver'); }
+    match /Empresas/{e}/FotosProdutos/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaFotosProdutos(request.resource.data)
+        && escritaNaEmpresa(e, id, 'FotoProduto') && cadastroDoCatalogo(e, 'fotos');
+    }
+
+    // ======================= Pagamentos (src/modulos/pagamentos/regras.rules) =======================
+    // As formas de pagamento da loja, versionadas (D-75): quem tem papel na loja lê; quem configura a loja grava. O
+    // documento tem id fixo em cada loja; a auditoria, que é da empresa, usa o id da loja (`FormasPagamento-{lojaId}-{versao}`, R-0133).
+    function configuradorDosPagamentos(m, emp, l) { return gravaNaLoja(m, emp, l) && temGrupoLoja(m, 'loja.configurar', l); }
+
+    match /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaLojaConfiguracoesFormasPagamento(request.resource.data)
+        && escritaNaLoja(e, l, l, 'FormasPagamento') && (ehAdmin() || configuradorDosPagamentos(membroDe(e), empresaDe(e), l));
+    }
+    match /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento/Versoes/{v} {
+      allow read: if leitorDaLoja(e, l);
+      allow create: if esquemaVersaoLojaConfiguracoesFormasPagamento(request.resource.data)
+        && versaoGravada(request.resource.data, v, getAfter(docNaLoja(e, l, 'Configuracoes', 'formasPagamento')).data); // [acesso]
+    }
+
+    // ======================= Estoque (src/modulos/estoque/regras.rules) =======================
+    // Depósitos, saldos e movimentos são da empresa (D-43, D-58): todo membro lê. Quem gere o catálogo cria e muda os
+    // depósitos (que contam no plano, D-59); quem movimenta o estoque numa loja do depósito muda o saldo, só pelo
+    // `estoqueDelta` da auditoria da operação (D-74). Os lotes ficam fechados até o recurso `lotes` ser ligado (D-61).
+    function gestorDosDepositos(m, emp) { return gravaNaEmpresa(m, emp) && temGrupoEmpresa(m, 'catalogo.gerir'); }
+
+    match /Empresas/{e}/Depositos/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaDepositos(request.resource.data) && escritaNaEmpresa(e, id, 'Deposito')
+        && depositoGravado(e);
+    }
+    function depositoGravado(e) {
+      let emp = empresaDe(e);
+      return (ehAdmin() || gestorDosDepositos(membroDe(e), emp))
+        && usoConfere(e, 'depositos', deltaDaExclusao(), emp.assinatura);
+    }
+
+    // ——— Saldos (contador, D-43 e D-74) ———
+    // Nasce com o depósito, vazio; acompanha as lojas do depósito; e muda o saldo de cada variante exatamente pelo
+    // `estoqueDelta` da auditoria nova do lote (venda, edição, cancelamento ou movimento). Sem laço nas regras: a
+    // conferência por variante é desenrolada até o teto (`deltaDoEstoqueConfere`, gerada).
+    match /Empresas/{e}/Estoques/{dep} {
+      allow read: if leitorDaEmpresa(e);
+      allow create: if esquemaEmpresaEstoques(request.resource.data) && estoqueNovo(e, dep, request.resource.data);
+      allow update: if esquemaEmpresaEstoques(request.resource.data)
+        && (estoqueMovido(e, dep, request.resource.data) || estoqueDasLojas(e, dep, request.resource.data));
+    }
+    function estoqueNovo(e, dep, d) {
+      let deposito = getAfter(docNaEmpresa(e, 'Depositos', dep)).data; // [acesso]
+      return deposito.criadoEm == request.time && d.atualizadoEm == request.time
+        && d.ultimaOperacao == idDaAuditoria('Deposito', dep, 1)
+        && d.porVariante.size() == 0 && d.porLote.size() == 0 && d.lojaIds == deposito.lojaIds;
+    }
+    function estoqueDasLojas(e, dep, d) {
+      let deposito = getAfter(docNaEmpresa(e, 'Depositos', dep)).data; // [acesso]
+      return deposito.atualizadoEm == request.time && d.atualizadoEm == request.time
+        && d.ultimaOperacao == idDaAuditoria('Deposito', dep, deposito.versao)
+        && d.diff(resource.data).affectedKeys().hasOnly(['lojaIds', 'atualizadoEm', 'ultimaOperacao'])
+        && d.lojaIds == deposito.lojaIds;
+    }
+    function estoqueMovido(e, dep, d) {
+      let a = operacao(e, d);
+      return operacaoNova(e, d)
+        && d.diff(resource.data).affectedKeys().hasOnly(['porVariante', 'atualizadoEm', 'ultimaOperacao'])
+        && a.estoqueDelta != null
+        && deltaDoEstoqueConfere(d.porVariante, resource.data.porVariante, a.estoqueDelta, dep)
+        && (ehAdmin() || movimentadorDoDeposito(membroDe(e), a.lojaId, resource.data.lojaIds));
+    }
+    // A permissão de estoque vale na loja da operação, se ela usa o depósito; ou na empresa toda (D-57). A situação da
+    // empresa e da loja é conferida pela auditoria nova, que vem no mesmo lote.
+    function movimentadorDoDeposito(m, l, lojaIds) {
+      return membroAtivo(m)
+        && ((l != null && l in lojaIds && temGrupoLoja(m, 'estoque.movimentar', l)) || temGrupoEmpresa(m, 'estoque.movimentar'));
+    }
+
+    // ——— Movimentos fora de venda (registro só de criação) ———
+    // Todo membro lê o histórico da empresa. Cria quem movimenta o estoque na loja do movimento, com a auditoria da
+    // operação no mesmo lote (R-0130, R-0133): `Movimento-{id}-1` no movimento avulso e `Reposicao-{refId}-1` nos da
+    // reposição. Migração e inventário ficam com os scripts.
+    match /Empresas/{e}/MovimentosEstoque/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create: if esquemaEmpresaMovimentosEstoque(request.resource.data)
+        && movimentoNovo(e, id, request.resource.data);
+    }
+    function movimentoNovo(e, id, d) {
+      let a = d.refId == null ? auditoriaDaEscrita(e, 'Movimento', id, 1) : auditoriaDaEscrita(e, 'Reposicao', d.refId, 1);
+      return d.uid == request.auth.uid && d.em == request.time && noPassado(d.registradoEm)
+        && d.tipo in ['AJUSTE', 'DEFINICAO', 'REPOSICAO', 'TRANSFERENCIA_SAIDA', 'TRANSFERENCIA_ENTRADA']
+        && a.lojaId == d.lojaId && a.estoqueDelta != null
+        && (ehAdmin() || movimentadorDaLoja(membroDe(e), empresaDe(e), d.lojaId));
+    }
+    function movimentadorDaLoja(m, emp, l) { return gravaNaLoja(m, emp, l) && temGrupoLoja(m, 'estoque.movimentar', l); }
+
+    // ——— Lotes (D-61): só com o recurso `lotes` ligado ———
+    match /Empresas/{e}/Lotes/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaLotes(request.resource.data) && escritaNaEmpresa(e, id, 'Lote')
+        && lotesGravaveis(e);
+    }
+    function gestorDosLotes(m, emp) { return gravaNaEmpresa(m, emp) && temGrupoEmpresa(m, 'catalogo.gerir'); }
+    function lotesGravaveis(e) {
+      let emp = empresaDe(e);
+      return recursoLigado(emp, 'lotes') && (ehAdmin() || gestorDosLotes(membroDe(e), emp));
+    }
+
+    // ——— Configuracoes/estoque da loja (A3, M14): o depósito padrão ———
+    // Id fixo em cada loja; a auditoria, que é da empresa, usa o id da loja (`ConfiguracaoEstoque-{lojaId}-{versao}`, R-0133).
+    match /Empresas/{e}/Lojas/{l}/Configuracoes/estoque {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaLojaConfiguracoesEstoque(request.resource.data)
+        && escritaNaLoja(e, l, l, 'ConfiguracaoEstoque')
+        && (ehAdmin() || configuradorDoEstoque(membroDe(e), empresaDe(e), l));
+    }
+    function configuradorDoEstoque(m, emp, l) { return gravaNaLoja(m, emp, l) && temGrupoLoja(m, 'loja.configurar', l); }
+
+    // ======================= Origens (src/modulos/origens/regras.rules) =======================
+    // Origens e edições da loja: quem tem papel na loja lê; quem configura a loja grava. As edições ficam fechadas até o
+    // recurso `edicoes` ser ligado no plano (D-60).
+    function configuradorDasOrigens(m, emp, l) { return gravaNaLoja(m, emp, l) && temGrupoLoja(m, 'loja.configurar', l); }
+    function configuradorDasEdicoes(m, emp, l) { return gravaNaLoja(m, emp, l) && temGrupoLoja(m, 'loja.configurar', l); }
+    function edicoesGravaveis(e, l) {
+      let emp = empresaDe(e);
+      return recursoLigado(emp, 'edicoes') && (ehAdmin() || configuradorDasEdicoes(membroDe(e), emp, l));
+    }
+
+    match /Empresas/{e}/Lojas/{l}/Origens/{id} {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaLojaOrigens(request.resource.data) && escritaNaLoja(e, l, id, 'Origem')
+        && (ehAdmin() || configuradorDasOrigens(membroDe(e), empresaDe(e), l));
+    }
+    match /Empresas/{e}/Lojas/{l}/Edicoes/{id} {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaLojaEdicoes(request.resource.data) && escritaNaLoja(e, l, id, 'Edicao')
+        && edicoesGravaveis(e, l);
+    }
+
+    // ======================= Promoções (src/modulos/promocoes/regras.rules) =======================
+    // Da empresa e versionadas (D-75): todo membro lê (o PDV aplica); quem gere o catálogo grava (plano §5.5).
+    function gestorDasPromocoes(m, emp) { return gravaNaEmpresa(m, emp) && temGrupoEmpresa(m, 'catalogo.gerir'); }
+
+    match /Empresas/{e}/Promocoes/{id} {
+      allow read: if leitorDaEmpresa(e);
+      allow create, update: if esquemaEmpresaPromocoes(request.resource.data) && escritaNaEmpresa(e, id, 'Promocao')
+        && (ehAdmin() || gestorDasPromocoes(membroDe(e), empresaDe(e)));
+    }
+    match /Empresas/{e}/Promocoes/{id}/Versoes/{v} {
+      allow read: if leitorDaEmpresa(e);
+      allow create: if esquemaVersaoEmpresaPromocoes(request.resource.data)
+        && versaoGravada(request.resource.data, v, getAfter(docNaEmpresa(e, 'Promocoes', id)).data); // [acesso]
+    }
+
+    // ======================= Precificação (src/modulos/precificacao/regras.rules) =======================
+    // Regras de preço da loja, versionadas (D-75), com o id da origem (M4): quem tem papel na loja lê; quem configura
+    // a loja grava (plano §5.5).
+    function configuradorDosPrecos(m, emp, l) { return gravaNaLoja(m, emp, l) && temGrupoLoja(m, 'loja.configurar', l); }
+
+    match /Empresas/{e}/Lojas/{l}/RegrasPreco/{id} {
+      allow read: if leitorDaLoja(e, l);
+      allow create, update: if esquemaLojaRegrasPreco(request.resource.data) && escritaNaLoja(e, l, id, 'RegraPreco')
+        && (ehAdmin() || configuradorDosPrecos(membroDe(e), empresaDe(e), l));
+    }
+    match /Empresas/{e}/Lojas/{l}/RegrasPreco/{id}/Versoes/{v} {
+      allow read: if leitorDaLoja(e, l);
+      allow create: if esquemaVersaoLojaRegrasPreco(request.resource.data)
+        && versaoGravada(request.resource.data, v, getAfter(docNaLoja(e, l, 'RegrasPreco', id)).data); // [acesso]
+    }
+
+    // ======================= Vendas (src/modulos/vendas/regras.rules) =======================
+    // O lote da venda (plano §4.6, D-43, D-59, D-68) grava 5 documentos sem nenhuma leitura no aparelho: a venda, o saldo
+    // do depósito, o resumo do dia, o uso do mês e a auditoria `Venda-{id}-1`, que guarda o `estoqueDelta` e o dia da
+    // venda no fuso da loja. Todos os papéis da loja vendem, editam e cancelam (D-46); excluir é sempre cancelar.
+    function vendedorDaLoja(m, emp, l) { return gravaNaLoja(m, emp, l) && temGrupoLoja(m, 'pdv.vender', l); }
+    function alteradorDaVenda(m, emp, l) { return gravaNaLoja(m, emp, l) && temGrupoLoja(m, 'vendas.alterar', l); }
+    function leitorDasVendas(m, emp, l) { return leNaLoja(m, emp, l) && temGrupoLoja(m, 'vendas.ver', l); }
+
+    match /Empresas/{e}/Lojas/{l}/Vendas/{id} {
+      allow read: if ehAdmin() || leitorDasVendas(membroDe(e), empresaDe(e), l);
+      allow create: if esquemaLojaVendas(request.resource.data) && vendaNova(e, l, id, request.resource.data);
+      allow update: if esquemaLojaVendas(request.resource.data)
+        && vendaAlterada(e, l, id, request.resource.data, resource.data);
+    }
+    // Registrar: venda ativa, do próprio vendedor, com a auditoria (o dia confere com `registradaEm`) e o uso do mês
+    // somado no mesmo lote (o limite de vendas só avisa, Q-30). O reenvio vira atualização e é negado com o lote todo.
+    function vendaNova(e, l, id, v) {
+      let a = auditoriaDaEscrita(e, 'Venda', id, 1);
+      return criacao(v) && v.status == 'ativa' && v.legado == false && v.cancelamento == null
+        && v.vendedorUid == request.auth.uid && noPassado(v.registradaEm)
+        && a.evento == 'VendaRegistrada' && a.lojaId == l && diaDoInstante(a.dia, v.registradaEm)
+        && getAfter(docNaEmpresa(e, 'Uso', a.dia[0:7])).data.ultimaOperacao == idDaAuditoria('Venda', id, 1) // [acesso]
+        && (ehAdmin() || vendedorDaLoja(membroDe(e), empresaDe(e), l));
+    }
+    // Editar ou cancelar (D-12, D-14): só a venda ativa; o que identifica a venda não muda; o cancelamento tem autor e
+    // horário e devolve todo o estoque (`estoqueAplicado` vazio).
+    function vendaAlterada(e, l, id, v, antes) {
+      let a = auditoriaDaEscrita(e, 'Venda', id, v.versao);
+      return edicao(v, antes) && v.excluido == false && antes.status == 'ativa'
+        && naoMudou(v, antes, ['codigo', 'registradaEm', 'vendedorUid', 'vendedorNome', 'canal', 'legado'])
+        && a.evento != 'VendaRegistrada' && a.lojaId == l && diaDoInstante(a.dia, v.registradaEm)
+        && (v.status == 'ativa' ? v.cancelamento == null
+          : v.status == 'cancelada' && v.cancelamento.em == request.time
+            && v.cancelamento.porUid == request.auth.uid && v.estoqueAplicado.size() == 0)
+        && (ehAdmin() || alteradorDaVenda(membroDe(e), empresaDe(e), l));
+    }
+    // Conferência da auditoria da venda (registrada pelo módulo, chamada pela regra da Auditoria): a venda foi gravada
+    // neste mesmo lote, na versão da auditoria. A regra da venda confere o resto (membro, empresa, loja e permissão).
+    function auditoriaDeVenda(e, a) {
+      let venda = getAfter(docNaLoja(e, a.lojaId, 'Vendas', a.entidadeId)).data; // [acesso]
+      return venda.versao == a.versao && venda.atualizadoEm == request.time;
+    }
+
+    // O custo das vendas antigas (D-13): só a migração grava; só quem vê custo na loja lê (D-29).
+    match /Empresas/{e}/Lojas/{l}/VendasCustos/{id} {
+      allow read: if ehAdmin() || leitorDoCustoDaLoja(membroDe(e), empresaDe(e), l);
+    }
+    function leitorDoCustoDaLoja(m, emp, l) { return leNaLoja(m, emp, l) && temGrupoLoja(m, 'custo.ver', l); }
+
+    // ======================= Relatórios (src/modulos/relatorios/regras.rules) =======================
+    // O resumo do dia da loja (D-68) é um contador (D-74): só muda junto com uma venda, uma edição ou um cancelamento
+    // novos do mesmo lote, e só o resumo do dia guardado na auditoria da venda. Quem vê o histórico lê. O contribuidor
+    // (F6-T10.b, R-0128) grava por `merge` e incremento, sem ler: os mapas `por*` podem faltar, os campos fixos não. O
+    // membro é conferido pela venda do lote (a auditoria `Venda` só nasce com ela, e a venda só com quem vende ou edita
+    // naquela loja), sem acesso a mais. Ninguém apaga.
+    function leitorDosResumos(m, emp, l) { return leNaLoja(m, emp, l) && temGrupoLoja(m, 'vendas.ver', l); }
+
+    match /Empresas/{e}/Lojas/{l}/Resumos/{dia} {
+      allow read: if ehAdmin() || leitorDosResumos(membroDe(e), empresaDe(e), l);
+      allow create: if resumoDaOperacao(e, l, dia, 0);
+      allow update: if resumoDaOperacao(e, l, dia, resource.data.vendas);
+    }
+    // Na venda registrada, `vendas` soma exatamente 1; na edição não muda; no cancelamento, fica igual ou desce 1 (a
+    // contribuição do resumo, F6-T10.b, escolhe). Os outros valores o `audit:invariantes` confere com as vendas.
+    function resumoDaOperacao(e, l, dia, vendasAntes) {
+      let d = request.resource.data;
+      let a = operacao(e, d);
+      return esquemaLojaResumos(d) && operacaoNova(e, d)
+        && a.entidade == 'Venda' && a.lojaId == l && a.dia == dia
+        && (a.evento == 'VendaRegistrada' ? d.vendas == vendasAntes + 1
+          : d.vendas == vendasAntes || (a.evento == 'VendaCancelada' && d.vendas == vendasAntes - 1));
+    }
+
+    // ======================= Coleções reservadas (§2.6): negam tudo até o recurso existir =======================
+
+    match /Empresas/{e}/Clientes/{documento=**} {
+      allow read, write: if false;
+    }
+
+    match /Empresas/{e}/Fornecedores/{documento=**} {
+      allow read, write: if false;
+    }
+
+    match /Empresas/{e}/Lancamentos/{documento=**} {
+      allow read, write: if false;
+    }
+
+    match /Empresas/{e}/Papeis/{documento=**} {
+      allow read, write: if false;
+    }
+
+    match /Empresas/{e}/Inventarios/{documento=**} {
+      allow read, write: if false;
+    }
+
+    match /Empresas/{e}/Lojas/{l}/Caixas/{documento=**} {
+      allow read, write: if false;
     }
   }
 }

@@ -19,7 +19,7 @@ interface Props {
   readonly eventos: EventosDaLista;
   readonly aoAdicionar: (produto: ProdutoDoPdv) => void;
   readonly aoRemoverUm: (produtoId: string) => void;
-  readonly aoVerFoto: (foto: { readonly url: string; readonly nome: string }) => void;
+  readonly aoVerFoto: (foto: { readonly id?: string; readonly url: string; readonly nome: string }) => void;
   readonly aoIrParaProdutos: () => void;
 }
 
@@ -76,7 +76,10 @@ export function GradeDoCatalogo({
                       quantidade={quantidades.get(produto.id) ?? 0}
                       aoAdicionar={() => aoAdicionar(produto)}
                       aoRemoverUm={() => aoRemoverUm(produto.id)}
-                      aoVerFoto={() => card.foto && aoVerFoto({ url: card.foto, nome: card.nome })}
+                      aoVerFoto={() =>
+                        (card.foto || produto.documento['temFoto'] === true) &&
+                        aoVerFoto({ id: produto.id, url: card.foto ?? '', nome: card.nome })
+                      }
                     />
                   );
                 })}

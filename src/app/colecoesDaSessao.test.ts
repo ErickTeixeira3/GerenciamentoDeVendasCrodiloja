@@ -1,11 +1,17 @@
-// M8 (F1-T08, R-0033), desde a F4-T01.c (R-0075) nas stores da sessão: um erro de listener avisa o shell uma vez e
-// não apaga os dados já entregues; o fallback de Vendas é cancelado junto com o listener principal. O Firestore é
-// simulado: só o `onSnapshot` importa aqui. (Antes, `src/services/firestoreService.test.ts`, com os `subscribe*`.)
+// M8 (F1-T08, R-0033), desde a F4-T01.c (R-0075) nas stores da sessão (atualizado para v2 na F6-T02.f):
+// um erro de listener avisa o shell uma vez e não apaga os dados já entregues; o fallback de Vendas é cancelado junto
+// com o listener principal. O Firestore é simulado.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type AoMudar = (snapshot: unknown) => void;
 type AoFalhar = (erro: Error) => void;
-type Escuta = { alvo: unknown; aoMudar: AoMudar; aoFalhar: AoFalhar | undefined; cancelar: () => void };
+type Escuta = {
+  caminho: string;
+  alvo: unknown;
+  aoMudar: AoMudar;
+  aoFalhar: AoFalhar | undefined;
+  cancelar: () => void;
+};
 
 const escutas: Escuta[] = [];
 
@@ -15,39 +21,49 @@ vi.mock('../plataforma/infra/firebase/clienteFirestore', () => ({ criarFirestore
 vi.mock('firebase/firestore', async (original) => ({
   ...(await original<typeof import('firebase/firestore')>()),
   collection: (_db: unknown, nome: string) => ({ colecao: nome }),
-  doc: (_db: unknown, nome: string, id: string) => ({ documento: `${nome}/${id}` }),
+  collectionGroup: (_db: unknown, nome: string) => ({ grupo: nome }),
+  doc: (_db: unknown, nome: string, id?: string) => ({ documento: id ? `${nome}/${id}` : nome }),
   query: (alvo: unknown) => ({ consulta: alvo }),
+  where: () => ({}),
   orderBy: () => ({}),
-  onSnapshot: (alvo: unknown, aoMudar: AoMudar, aoFalhar?: AoFalhar) => {
+  getDocs: async () => ({ docs: [] }),
+  getDoc: async () => ({ exists: () => false, data: () => ({}) }),
+  onSnapshot: (
+    alvo: { colecao?: string; documento?: string; consulta?: { colecao?: string } },
+    aoMudar: AoMudar,
+    aoFalhar?: AoFalhar,
+  ) => {
     const cancelar = vi.fn<() => void>();
-    escutas.push({ alvo, aoMudar, aoFalhar, cancelar });
+    const caminho = alvo.colecao ?? alvo.consulta?.colecao ?? alvo.documento ?? '';
+    escutas.push({ caminho, alvo, aoMudar, aoFalhar, cancelar });
     return cancelar;
   },
 }));
 
 const { composicaoDoApp } = await import('./composicao.firebase');
-const { CONTEXTO_DA_RAIZ } = await import('../plataforma/infra/fonteDeDados');
-const aberta = await composicaoDoApp().entrarNaLoja(CONTA, CONTEXTO_DA_RAIZ);
-if (!aberta.ok) throw aberta.erro;
-const sessao = aberta.valor;
+const { CONTEXTO_CRODILOJA } = await import('../plataforma/infra/fonteDeDados');
+const sessao = composicaoDoApp().abrirSessao(CONTA, CONTEXTO_CRODILOJA);
 
-/** A ordem em que `ligarColecoes` abre os listeners, com o rótulo do aviso na tela. */
 const COLECOES = [
-  ['categorias', 'Categorias'],
-  ['colecoes', 'Coleções'],
-  ['origens', 'Origens'],
-  ['depositos', 'Depósitos'],
-  ['produtos', 'Produtos'],
-  ['vendas', 'Vendas'],
-  ['regras', 'Regras de Preço'],
-  ['promocoes', 'Promoções'],
-  ['formas', 'Formas de Pagamento'],
+  ['categorias', 'Categorias', 'Empresas/crodiloja/Categorias'],
+  ['colecoes', 'Coleções', 'Empresas/crodiloja/Colecoes'],
+  ['origens', 'Origens', 'Empresas/crodiloja/Lojas/principal/Origens'],
+  ['depositos', 'Depósitos', 'Empresas/crodiloja/Depositos'],
+  ['produtos', 'Produtos', 'Empresas/crodiloja/Produtos'],
+  ['vendas', 'Vendas', 'Empresas/crodiloja/Lojas/principal/Vendas'],
+  ['regras', 'Regras de Preço', 'Empresas/crodiloja/Lojas/principal/RegrasPreco'],
+  ['promocoes', 'Promoções', 'Empresas/crodiloja/Promocoes'],
+  ['formas', 'Formas de Pagamento', 'Empresas/crodiloja/Lojas/principal/Configuracoes/formasPagamento'],
 ] as const;
 
 const erro = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
 
-/** Falha a escuta `i` e, se ela abrir uma escuta de reserva (Vendas), falha a reserva também. */
-function falhar(i: number) {
+function indiceDe(caminho: string) {
+  return escutas.findIndex((e) => e.caminho === caminho);
+}
+
+function falhar(caminho: string) {
+  const i = indiceDe(caminho);
   const antes = escutas.length;
   escutas[i]?.aoFalhar?.(erro);
   for (const reserva of escutas.slice(antes)) reserva.aoFalhar?.(erro);
@@ -62,21 +78,21 @@ beforeEach(() => {
 });
 
 describe('listeners com erro (M8)', () => {
-  it('um listener por coleção', () => {
+  it('abre listeners para todas as coleções declaradas', () => {
     desligar = sessao.ligarColecoes(vi.fn());
-    expect(escutas).toHaveLength(COLECOES.length);
+    for (const [, , caminho] of COLECOES) expect(indiceDe(caminho)).toBeGreaterThanOrEqual(0);
     expect(escutas.every((e) => typeof e.aoFalhar === 'function')).toBe(true);
   });
 
-  it.each(COLECOES.map((c, i) => [...c, i] as const))(
+  it.each(COLECOES)(
     '%s: avisa o erro uma vez, com o rótulo "%s", e não troca o valor por vazio',
-    (nome, rotulo, i) => {
+    (nome, rotulo, caminho) => {
       const avisar = vi.fn<(rotulo: string, erro: unknown) => void>();
       desligar = sessao.ligarColecoes(avisar);
       const store = sessao.colecoes[nome];
       const antes = store.getState().valor;
 
-      falhar(i);
+      falhar(caminho);
 
       expect(avisar).toHaveBeenCalledTimes(1);
       expect(avisar).toHaveBeenCalledWith(rotulo, erro);
@@ -86,24 +102,41 @@ describe('listeners com erro (M8)', () => {
 
   it('depois do erro, os dados já entregues continuam na store', () => {
     desligar = sessao.ligarColecoes(vi.fn());
-    escutas[0]?.aoMudar({ docs: [{ id: 'c1', data: () => ({ nome: 'Anéis' }) }] });
+    escutas[indiceDe('Empresas/crodiloja/Categorias')]?.aoMudar({
+      docs: [{ id: 'c1', data: () => ({ nome: 'Anéis' }) }],
+    });
     expect(sessao.colecoes.categorias.getState()).toMatchObject({ carregada: true, valor: [{ id: 'c1' }] });
-    falhar(0);
+    falhar('Empresas/crodiloja/Categorias');
     expect(sessao.colecoes.categorias.getState()).toMatchObject({ carregada: true, valor: [{ id: 'c1' }] });
     expect(sessao.colecoes.categorias.getState().erro).not.toBeNull();
   });
 
   it('vendas: a escuta de reserva entrega as vendas e é cancelada junto com a principal', () => {
     desligar = sessao.ligarColecoes(vi.fn());
-    const i = COLECOES.findIndex(([nome]) => nome === 'vendas');
+    const i = indiceDe('Empresas/crodiloja/Lojas/principal/Vendas');
     const total = escutas.length;
     escutas[i]?.aoFalhar?.(erro);
     expect(escutas).toHaveLength(total + 1);
     const reserva = escutas[total];
-    expect(reserva?.alvo).toEqual({ colecao: 'Vendas' });
+    expect(reserva?.alvo).toEqual({ colecao: 'Empresas/crodiloja/Lojas/principal/Vendas' });
 
-    reserva?.aoMudar({ docs: [{ id: 'v1', data: () => ({ valorTotal: 10 }) }] });
-    expect(sessao.colecoes.vendas.getState().valor).toEqual([{ id: 'v1', valorTotal: 10 }]);
+    reserva?.aoMudar({
+      docs: [
+        {
+          id: 'v1',
+          data: () => ({
+            status: 'ativa',
+            totalCentavos: 1000,
+            subtotalCentavos: 1000,
+            descontoCentavos: 0,
+            itens: [],
+            ajustes: [],
+            pagamentos: [{ forma: 'pix', valorCentavos: 1000, parcelas: 1, transacao: null }],
+          }),
+        },
+      ],
+    });
+    expect(sessao.colecoes.vendas.getState().valor).toMatchObject([{ id: 'v1', valorTotal: 10 }]);
 
     desligar();
     desligar = () => {};

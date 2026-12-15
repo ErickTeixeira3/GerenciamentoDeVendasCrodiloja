@@ -27,5 +27,15 @@ export function criarAutenticacaoFirebase(auth: Auth): Autenticacao {
         return falha(erroDoFirebase(e));
       }
     },
+    async ehAdminPlataforma() {
+      const usuario = auth.currentUser;
+      if (!usuario) return false;
+      try {
+        const token = await usuario.getIdTokenResult();
+        return token.claims['plataformaAdmin'] === true;
+      } catch {
+        return false;
+      }
+    },
   };
 }

@@ -73,19 +73,27 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
     const recebidos: string[] = [];
     const { app, banco } = appComExemplo(recebidos);
     expect(app.colecoes.tem('loja/ResumosDeExemplo')).toBe(true);
-    banco.semear('ResumosDeExemplo/dia', { vendas: 2 });
+    banco.semear('Empresas/crodiloja/Lojas/principal/ResumosDeExemplo/dia', { vendas: 2 });
     const sessao = app.abrirSessao(CONTA, LOJA, GERENTE);
+    const dep = await sessao.repositorios.depositos.criar({ nome: 'Loja', padrao: true });
+    if (!dep.ok) throw new Error(dep.erro.codigo);
     const r = await sessao.casosDeUso.vendas.registrar({
+      depositoId: dep.valor.id,
+      eventoId: 'o1',
       eventoNome: 'Feira',
       formaPagamento: 'pix',
       subtotal: 10,
       desconto: 0,
       valorTotal: 10,
-      itens: [{ produtoId: '', nome: 'Avulso', quantidade: 1, precoUnitario: 10, subtotal: 10 }],
+      itens: [{ produtoId: 'p1', nome: 'Avulso', quantidade: 1, precoUnitario: 10, subtotal: 10 }],
     });
     if (!r.ok) throw new Error(r.erro.codigo);
     await r.valor.noServidor;
-    expect(banco.ler('ResumosDeExemplo/dia')).toEqual({ vendas: 3, ultima: r.valor.id });
+    expect(banco.ler('Empresas/crodiloja/Lojas/principal/ResumosDeExemplo/dia')).toEqual({
+      vendas: 1,
+      ultima: r.valor.id,
+      ultimaOperacao: `Venda-${r.valor.id}-1`,
+    });
     expect(recebidos).toEqual([r.valor.id]);
   });
 

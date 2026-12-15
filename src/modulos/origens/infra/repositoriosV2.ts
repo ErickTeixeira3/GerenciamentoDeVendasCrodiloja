@@ -7,9 +7,8 @@ import type { AoMudarTelaV1 } from '@plataforma/infra/telaV1';
 import { compararNomeV1, listaComExcluidosV1 } from '@plataforma/infra/v1';
 import { ORIGENS } from '../colecoes';
 import { origemParaTelaV1 } from './mapperV1';
-import type { RepositoriosDeOrigens } from './repositorios';
 
-export function criarRepositoriosDeOrigensV2(ctx: ContextoDoRepositorioV2): RepositoriosDeOrigensDaTela {
+export function criarRepositoriosDeOrigensV2(ctx: ContextoDoRepositorioV2) {
   const base = criarRepositorioDeTelaV2(ORIGENS, ctx, { entidade: 'Origem', versionada: false, daLoja: true });
   return {
     origens: {
@@ -35,7 +34,5 @@ export function criarRepositoriosDeOrigensV2(ctx: ContextoDoRepositorioV2): Repo
   };
 }
 
-/** O que as telas usam das origens: o mesmo no v1 e no v2. */
-export type RepositoriosDeOrigensDaTela = {
-  readonly origens: Omit<RepositoriosDeOrigens['origens'], 'base'>;
-};
+/** O que as telas usam das origens. */
+export type RepositoriosDeOrigensDaTela = ReturnType<typeof criarRepositoriosDeOrigensV2>;

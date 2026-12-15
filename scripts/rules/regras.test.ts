@@ -1,5 +1,5 @@
 // Testes do gerador das regras v2 (F6-T06.b): a descrição dos esquemas, a estrutura, a conta de acessos, a montagem
-// (com os problemas que ela acusa) e o `firestore.v2.rules` em dia com as fontes.
+// (com os problemas que ela acusa) e o `firestore.rules` em dia com as fontes.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -201,13 +201,13 @@ describe('montagem', () => {
   });
 });
 
-describe('firestore.v2.rules', () => {
+describe('firestore.rules', () => {
   it('está em dia com os esquemas, as ações e os trechos (npm run rules:gerar)', () => {
     const raiz = path.resolve(import.meta.dirname, '../..');
     const montagem = montarRegrasV2(raiz);
     expect(montagem.problemas).toEqual([]);
     const gravado = fs.readFileSync(path.join(raiz, ARQUIVO_DAS_REGRAS_V2), 'utf8').replace(/\r\n/g, '\n');
-    expect(gravado === montagem.texto, 'firestore.v2.rules desatualizado: rode npm run rules:gerar').toBe(true);
+    expect(gravado === montagem.texto, 'firestore.rules desatualizado: rode npm run rules:gerar').toBe(true);
   });
 });
 

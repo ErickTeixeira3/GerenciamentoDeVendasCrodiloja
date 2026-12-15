@@ -6,7 +6,7 @@
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import type { AoFalhar, DocumentoLido } from '@plataforma/infra/leitura';
-import { gravarEConfirmar } from '@plataforma/infra/repositorioBaseV1';
+import { gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
 import { criarContadoresV2, criarEntidadesV2, criarRegistrosV2 } from '@plataforma/infra/repositorioBaseV2';
 import {
   criarRepositorioDeTelaV2,
@@ -16,18 +16,23 @@ import {
 import type { AoMudarTelaV1 } from '@plataforma/infra/telaV1';
 import { listaComExcluidosV1 } from '@plataforma/infra/v1';
 import { definirDepositoPadraoV2, escreverDepositoPadraoV2 } from '../aplicacao/depositoPadraoV2';
-import type { AjusteDeEstoque, DefinicaoDeEstoque, ItemDaReposicao } from '../aplicacao/ajustesDeEstoque';
 import {
   ajustarEstoqueV2,
   definirEstoqueV2,
   escreverOperacaoDeEstoque,
   reporEstoqueV2,
   SEM_DEPOSITO,
+  type AjusteDeEstoque,
+  type DefinicaoDeEstoque,
   type DependenciasDoEstoqueV2,
+  type ItemDaReposicao,
 } from '../aplicacao/estoqueV2';
 import { CONFIGURACAO_DO_ESTOQUE, DEPOSITOS, ESTOQUES, MOVIMENTOS_DE_ESTOQUE } from '../colecoes';
 import { compararDepositosV1, depositoParaTelaV1 } from './mapperV1';
-import type { DepositoDaTelaV1, RepositoriosDoEstoque } from './repositorios';
+
+/** O depósito como as telas enviam: o nome (texto) ou `{ nome, descricao, padrao }`. */
+export type DepositoDaTelaV1 =
+  string | { readonly nome?: string; readonly descricao?: string; readonly padrao?: unknown };
 
 /** Saldo por depósito e por variante, só dos depósitos da loja da sessão. */
 export type SaldosPorDeposito = Readonly<Record<string, Readonly<Record<string, number>>>>;
@@ -180,7 +185,7 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2) {
       if (!limite.ok) return limite;
       return base.restaurar(id, { acao: 'restaurar' }, (lote, gravacao) => contar(lote, 1, gravacao.auditoriaId));
     },
-  } satisfies RepositoriosDoEstoqueDaTela['depositos'];
+  };
 
   /** Os casos de uso da tela de estoque, com as assinaturas de hoje (`AcoesDoEstoque`). */
   const casosDeUso = {
@@ -246,12 +251,8 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2) {
   return { depositos, casosDeUso, paraOCatalogo, paraAVenda };
 }
 
-/** O que as telas usam do estoque: os depósitos no mesmo formato do v1 (sem o `base`), mais a restauração. */
-export type RepositoriosDoEstoqueDaTela = {
-  readonly depositos: Omit<RepositoriosDoEstoque['depositos'], 'base'> & {
-    restaurar(id: string): Promise<Result<void>>;
-  };
-};
+/** O que as telas usam do estoque: os depósitos e a restauração. */
+export type RepositoriosDoEstoqueDaTela = Pick<EstoqueV2, 'depositos'>;
 
 export type EstoqueV2 = ReturnType<typeof criarRepositoriosDoEstoqueV2>;
 /** A porta do estoque que o catálogo v2 recebe (`criarRepositoriosDoCatalogoV2`). */

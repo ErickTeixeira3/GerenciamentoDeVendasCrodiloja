@@ -16,8 +16,12 @@ import {
   type UnidadeDeTrabalho,
 } from '../aplicacao/unidadeDeTrabalho';
 import type { AoFalhar, DocumentoLido, OrdemDaLeitura } from './leitura';
-import { gravarEConfirmar } from './repositorioBaseV1';
-import { criarEntidadesV2, type ContextoDaGravacaoV2, type OpcoesDaEntidadeV2 } from './repositorioBaseV2';
+import {
+  criarEntidadesV2,
+  gravarEConfirmar,
+  type ContextoDaGravacaoV2,
+  type OpcoesDaEntidadeV2,
+} from './repositorioBaseV2';
 
 /** O que os repositórios v2 dos módulos recebem da raiz de composição. */
 export interface ContextoDoRepositorioV2 extends ContextoDaGravacaoV2 {

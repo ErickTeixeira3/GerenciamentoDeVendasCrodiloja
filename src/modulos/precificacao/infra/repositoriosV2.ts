@@ -11,7 +11,6 @@ import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
 import { listaComExcluidosV1, nomeV1, type DocumentoV1 } from '@plataforma/infra/v1';
 import { REGRAS_DE_PRECO } from '../colecoes';
 import { regraDeLegado } from '../dominio/legado';
-import type { RepositoriosDaPrecificacao } from './repositorios';
 
 const ajusteV2 = (a: Ajuste | null): Dados | null =>
   a === null
@@ -67,7 +66,7 @@ export function criarRepositoriosDaPrecificacaoV2(
   ctx: ContextoDoRepositorioV2,
   /** A chave da coleção das origens (`loja/Origens`), para juntar o nome da origem. */
   origens: string,
-): RepositoriosDaPrecificacaoDaTela {
+) {
   const base = criarRepositorioDeTelaV2(REGRAS_DE_PRECO, ctx, {
     entidade: 'RegraPreco',
     versionada: true,
@@ -113,6 +112,4 @@ export function criarRepositoriosDaPrecificacaoV2(
   };
 }
 
-export type RepositoriosDaPrecificacaoDaTela = {
-  readonly regras: Omit<RepositoriosDaPrecificacao['regras'], 'base'>;
-};
+export type RepositoriosDaPrecificacaoDaTela = ReturnType<typeof criarRepositoriosDaPrecificacaoV2>;

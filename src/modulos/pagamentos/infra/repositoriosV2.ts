@@ -11,7 +11,6 @@ import type { DocumentoV1 } from '@plataforma/infra/v1';
 import { FORMAS_DE_PAGAMENTO } from '../colecoes';
 import { configDePagamentosDeLegado, type AjusteDaForma } from '../dominio/configuracao';
 import { formasPadraoParaTelaV1 } from './mapperV1';
-import type { RepositoriosDePagamentos } from './repositorios';
 
 const ajusteAtivavel = (a: AjusteDaForma): Dados => {
   const ajuste: Ajuste = a.ajuste;
@@ -37,7 +36,7 @@ function formasParaTelaV1(dados: Dados | null): DocumentoV1 {
   );
 }
 
-export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2): RepositoriosDePagamentosDaTela {
+export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2) {
   const base = criarRepositorioDeTelaV2(FORMAS_DE_PAGAMENTO, ctx, {
     entidade: 'FormasPagamento',
     versionada: true,
@@ -75,4 +74,4 @@ export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2): R
   };
 }
 
-export type RepositoriosDePagamentosDaTela = RepositoriosDePagamentos;
+export type RepositoriosDePagamentosDaTela = ReturnType<typeof criarRepositoriosDePagamentosV2>;

@@ -20,6 +20,7 @@ export interface ProdutoDoFormularioV1 {
   readonly colecaoId: string;
   readonly ativo: boolean;
   readonly fotoUrl: string;
+  readonly miniatura?: string;
   readonly estoque: number;
 }
 
@@ -37,6 +38,7 @@ export interface AcoesDoCatalogo {
     readonly atualizar: (id: string, produto: ProdutoDoFormularioV1, anterior: ObjetoDeTelaV1) => Gravacao;
     readonly alternarAtivo: (id: string, ativoAtual: boolean) => Gravacao;
     readonly excluir: (id: string) => Gravacao;
+    readonly lerFoto?: (id: string) => Promise<string | null>;
   };
   readonly categorias: AcoesDaClassificacao;
   readonly colecoes: AcoesDaClassificacao;

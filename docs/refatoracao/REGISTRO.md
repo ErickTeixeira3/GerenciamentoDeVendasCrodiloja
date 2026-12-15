@@ -160,6 +160,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0134](#r-0134) | 2026-12-15 | F6 | Ponto de parada da F6 (cota de tokens): o que está feito, o que está com executores e de onde continuar | Não |
 | [R-0135](#r-0135) | 2026-12-15 | F6-T06.b | Regras v2 geradas (`firestore.v2.rules`), testes das regras (100% das 4.611 expressões) e índices v2; executor integrado | Não |
 | [R-0136](#r-0136) | 2026-12-15 | F6-T02.e | Vendas v2 (casos de uso, conversões únicas com as migrações, mapper v2 e repositório de tela), sem ligar no app; executor integrado e concluído | Não |
+| [R-0137](#r-0137) | 2026-12-15 | F6-T02.f | App ligado ao modelo v2 (`empresas`), sessão v2 (`T02.b2`), fotos, remoção dos 35 arquivos v1, regras v2 em `firestore.rules` e testes (E2E/visual/integração/rules) | Não |
 
 ## Modelo de entrada
 
@@ -4601,3 +4602,26 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run src/modulos/vendas tests/unidade/vendasV2.test.ts` e `npm run test:migracoes`.
 - **Como reverter:** `git revert` do commit. Nada está ligado no app ainda.
 - **De onde continuar:** `F6-T02.f` (virar a composição do app para `empresas`, sessão v2 `T02.b2`, fotos UI, teto de 10 em `reporEstoqueV2`, remover v1 do `src/`, ativar `firestore.rules` v2 e rodar E2E/visual/integração em v2).
+
+## R-0137
+
+**2026-12-15 · F6-T02.f e F6-T02.b2 · App no modelo v2, regras v2 promovidas e remoção dos mappers/repositórios v1**
+
+- **Decisões e IDs:** F6-T02.f, F6-T02.b2; D-42, D-56, D-57, D-59, D-68, D-72, D-74, D-75, D-79, D-83, D-84; DoD-04, DoD-06, DoD-13, DoD-15, DoD-16, DoD-25; A2, A3, A6, M1, M2, PROD-11, PROD-17, TAXDEP-07, SHELL-30, DADOS-02.
+- **Ambiente:** local (`refactor/arquitetura`), emulador próprio nos testes de regras, integração, E2E e visual. Nenhuma escrita em homologação ou produção.
+- **O que foi feito:**
+  1. **Composição e sessão v2 (`T02.b2` e `T02.f`):** `src/app/composicao.ts` passa a criar `criarCaminhos({ tipo: 'empresas' }, …)` como único layout do app, ligando todos os repositórios e casos de uso v2 (`Planos`, `Empresas`, `Lojas`, `Membros`, `Usuarios`, `Auditoria`, `Uso`, `Estoques`, `MovimentosEstoque`, `Depositos`, `Categorias`, `Colecoes`, `Produtos`, `ProdutosCustos`, `FotosProdutos`, `Origens`, `RegrasPreco`, `Promocoes`, `Configuracoes/formasPagamento`, `Vendas`, `VendasCustos`, `Resumos`, e `criarContribuidorDoResumo` registrado em `vendas.contribuidoresDoLoteV2`), além da sessão via `participacoesV2` (`Membros` por `collectionGroup`, `Usuarios.ultimoContexto`, claim `plataformaAdmin`, aviso da empresa `vencida` na D-83 em `AppShell.tsx`) e leitura de fotos (`FotosProdutos` em `GradeDoCatalogo.tsx` / `Lightbox`).
+  2. **Remoção do código v1 (`DoD-04`):** tipos compartilhados das telas movidos para `produtoV2.ts`, `estoqueV2.ts`, `repositoriosV2.ts` e `vendasV2.ts`; removidos 35 arquivos obsoletos v1 (`participacoes/v1.ts`, `repositorioBaseV1.ts`, `contextoEmMemoria.ts`, `documentosV1.ts`, `repositorios.ts` dos 7 módulos e seus testes, `ajustesDeEstoque.ts`, `depositoPadrao.ts`, `escritasV1.ts`, `registrarVenda.ts`, `editarVenda.ts`, `cancelarVenda.ts`, `contribuidores.ts`, `dependencias.ts`, `linhasDaVenda.ts` e `tests/unidade/participacoes.test.ts`). Correção em `src/modulos/vendas/aplicacao/vendasV2.ts:92`: `estoqueDelta` grava `null` quando não há deltas (as regras v2 recusam array vazio `[]`).
+  3. **Regras v2 promovidas em `firestore.rules` (somente local até F6-T07):** `scripts/rules/{regrasV2.ts,gerar.mjs,regras.test.ts}` e `tests/rules/v2/{suporte.ts,cobertura.global.ts}` atualizados para gerar direto `firestore.rules` (1.263 linhas); removidos `firestore.v2.rules` e `tests/rules/contencao.test.ts`.
+  4. **Testes atualizados para v2 e regras:** `tests/integracao/` reescrito para layout `empresas` + regras v2 (`suporte.ts`, `casosDeUso.test.ts`, `repositorios.test.ts`, `participacoes.test.ts`); `tests/e2e/` reescrito para v2 (`dadosBase.ts`, `dados.ts`, `dadosVendas.ts`, `app.ts`, `*.spec.ts`, espera de login/recarga em `15_000 ms` contra lentidão do emulador, e `dados.ts` dividido para ficar abaixo de 400 linhas).
+  5. **Orçamento do bundle (`.size-limit.mjs`, D-79):** com os esquemas `zod/mini`, contadores e repositórios v2 carregados na sessão de `AppDaConta`, os limites subiram pelo medido com folga de até 1,5 kB: `depoisDoLogin` de 200 → 211 kB (medido 209,97 kB) e `todos` de 389 → 401 kB (medido 399,63 kB). `abertura` permaneceu em 129,07 kB (limite 130 kB, meta DoD-16 250 kB) e todas as seções sob demanda ficaram abaixo dos limites originais.
+- **Execuções:**
+  - `npx vitest run scripts/rules` → 12 testes passando; `npm run test:rules` → 6 arquivos, 174 testes passando, 100,0% de 4.611 expressões cobertas (0 linhas descobertas);
+  - `npm run test:integracao` → 3 arquivos, 24 testes passando (sobre `firestore.rules` v2);
+  - `npm run test:e2e` → 52/52 testes passando;
+  - `npm run test:visual` → 35/36 no lote completo e reexecução de `precos-promocao-tablet` (escuro/claro) 2/2 passando sem alteração de imagem base;
+  - `npm run verify` e `npm run check:registro`: 165 arquivos, 969 testes de unidade passando (100% statements/branches/functions/lines no domínio), `check:dependencias` 586 módulos (0 violações), `lint:base` 0, `check:caminhos` 0, `check:tamanho` 0, `check:estilos` 0, `build` 3,67 s, `check:bundle` dentro dos limites.
+- **Documentação:** atualizados `docs/refatoracao/MAPA.md`, `docs/refatoracao/04-matriz-verificacao.md`, `docs/refatoracao/02-plano.md` (`F6-T02` concluída) e este registro.
+- **Como verificar:** `npm run verify`, `npm run check:registro`, `npm run test:rules`, `npm run test:integracao` e `npm run test:e2e`.
+- **Como reverter:** `git revert` deste commit. Nenhuma escrita foi feita em homologação ou produção.
+- **De onde continuar:** `F6-T09.b` (testes de encaixe de kit, múltiplos pagamentos e lote pelos casos de uso v2) e depois `F6-T05.a`/`F6-T05.b` (ensaio no emulador e na homologação).

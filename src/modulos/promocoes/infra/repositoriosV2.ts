@@ -11,7 +11,6 @@ import { listaComExcluidosV1, type DocumentoV1 } from '@plataforma/infra/v1';
 import { PROMOCOES } from '../colecoes';
 import { promocaoDeLegado } from '../dominio/legado';
 import { compararPromocoesV1 } from './mapperV1';
-import type { RepositoriosDePromocoes } from './repositorios';
 
 const ajusteV2 = (a: Ajuste): Dados =>
   a.modo === 'percentual' ? { modo: 'percentual', bp: a.bp } : { modo: 'valor', centavos: a.centavos };
@@ -44,7 +43,7 @@ function promocaoParaTelaV1(d: DocumentoLido): ObjetoDaTelaV1 {
   };
 }
 
-export function criarRepositoriosDePromocoesV2(ctx: ContextoDoRepositorioV2): RepositoriosDePromocoesDaTela {
+export function criarRepositoriosDePromocoesV2(ctx: ContextoDoRepositorioV2) {
   const base = criarRepositorioDeTelaV2(PROMOCOES, ctx, { entidade: 'Promocao', versionada: true, daLoja: false });
   return {
     promocoes: {
@@ -65,6 +64,4 @@ export function criarRepositoriosDePromocoesV2(ctx: ContextoDoRepositorioV2): Re
   };
 }
 
-export type RepositoriosDePromocoesDaTela = {
-  readonly promocoes: Omit<RepositoriosDePromocoes['promocoes'], 'base'>;
-};
+export type RepositoriosDePromocoesDaTela = ReturnType<typeof criarRepositoriosDePromocoesV2>;

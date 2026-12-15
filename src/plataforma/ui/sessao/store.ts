@@ -11,6 +11,7 @@ import type { ContextoDaSessao } from '../../aplicacao/portas';
 import type { AcaoDef, Ator } from '../../acesso/acesso';
 import type { Registro } from '../../registros/registro';
 import { PLANO_INTERNO, temRecurso, type Recursos } from '../../assinatura/assinatura';
+import type { AvisoDaSituacao } from '../../assinatura/situacao';
 
 export interface EstadoDaSessao {
   readonly conta: ContaLogada;
@@ -20,6 +21,10 @@ export interface EstadoDaSessao {
   readonly acoes: Registro<AcaoDef>;
   /** Recursos ligados no plano da empresa. */
   readonly recursos: Recursos;
+  /** Avisos da situação da empresa ou da loja (ex.: `empresa.testeVencido`, D-83). */
+  readonly avisos: readonly AvisoDaSituacao[];
+  /** Sessão em modo somente leitura (empresa suspensa ou loja encerrada). */
+  readonly soLeitura: boolean;
   /** Troca o ator (permissões atualizadas), sem trocar a sessão. */
   readonly atualizarAtor: (ator: Ator) => void;
 }
@@ -32,6 +37,7 @@ export function criarStoreDaSessao(
   ator: Ator,
   acoes: Registro<AcaoDef>,
   recursos: Recursos = PLANO_INTERNO.recursos,
+  opcoes: { readonly avisos?: readonly AvisoDaSituacao[]; readonly soLeitura?: boolean } = {},
 ): StoreDaSessao {
   if (conta.uid !== contexto.uid) throw new Error(`Sessão de ${contexto.uid} aberta para a conta ${conta.uid}`);
   return createStore<EstadoDaSessao>()((set) => ({
@@ -40,6 +46,8 @@ export function criarStoreDaSessao(
     ator,
     acoes,
     recursos,
+    avisos: opcoes.avisos ?? [],
+    soLeitura: opcoes.soLeitura ?? false,
     atualizarAtor: (novo) => set({ ator: novo }),
   }));
 }

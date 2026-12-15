@@ -29,6 +29,7 @@ export function useProdutoForm(
   const [ativo, setAtivo] = useState(() => produto?.ativo ?? true);
   const [estoque, setEstoque] = useState(() => String(produto?.doc['estoque'] ?? 0));
   const [foto, setFoto] = useState(() => produto?.fotoUrl ?? '');
+  const [miniatura, setMiniatura] = useState<string | null>(null);
   const [tamanhoDaFoto, setTamanhoDaFoto] = useState<string | null>(null);
   const [convertendo, setConvertendo] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -37,8 +38,12 @@ export function useProdutoForm(
     if (!arquivo) return;
     setConvertendo(true);
     try {
-      const convertida = await converterParaWebp(arquivo, 600, 0.82);
+      const [convertida, mini] = await Promise.all([
+        converterParaWebp(arquivo, 600, 0.82),
+        converterParaWebp(arquivo, 96, 0.75),
+      ]);
       setFoto(convertida.dataUrl);
+      setMiniatura(mini.dataUrl);
       setTamanhoDaFoto(convertida.tamanho);
       toast.info(t('catalogo.form.fotoAnexada'));
     } catch (e) {
@@ -50,6 +55,7 @@ export function useProdutoForm(
 
   const removerFoto = () => {
     setFoto('');
+    setMiniatura(null);
     setTamanhoDaFoto(null);
   };
 
@@ -67,6 +73,7 @@ export function useProdutoForm(
       colecaoId: colecaoId || '',
       ativo,
       fotoUrl: foto || '',
+      ...(miniatura ? { miniatura } : {}),
       estoque: Number(estoque) || 0,
     };
     setSalvando(true);

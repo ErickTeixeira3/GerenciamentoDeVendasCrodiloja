@@ -1,15 +1,9 @@
-// Adaptadores do navegador para a raiz de composição do app (F3-T09; D-72): Firestore com cache persistente,
-// relógio do aparelho, ids gerados no aparelho, `localStorage`, o Auth (F3-T05) e as participações v1 (F4-T01.a).
-// Montada na primeira vez que é pedida. Desde a F4-T06.a, o `EmpresaLojaGate` abre e descarta a sessão
-// (`entrarNaLoja`).
-// Desde a F4-T06.b, o Firestore pode ser descartado: quando entra uma conta diferente da última do aparelho, o cache é
-// apagado e a composição é montada de novo, com uma instância nova (`prepararConta`). O Auth e o `localStorage` são os
-// mesmos durante toda a vida da página. Desde a F4-T04, o Auth fica em `autenticacao.firebase.ts` e este arquivo
-// só é carregado depois do login (`AppDaConta.tsx`).
+// Adaptadores do navegador para a raiz de composição v2 do app (F3-T09, F6-T02.f; D-72): Firestore com cache
+// persistente no layout `empresas`, relógio do aparelho, ids gerados no aparelho, `localStorage`, o Auth (F3-T05) e
+// as participações v2 (lendo `Membros` e a claim `plataformaAdmin`). Montada na primeira vez que é pedida.
 import { autenticacao } from './autenticacao.firebase';
 import { criarComposicaoDoApp, type ComposicaoDoApp } from './composicao';
 import { PRAZO_DOS_ENVIOS_MS, prepararContaNoAparelho } from '@plataforma/aplicacao/aparelho';
-import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
 import { VERSAO_GRAVADA } from '@plataforma/config/versao';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import {
@@ -20,7 +14,6 @@ import {
 import { criarCacheDoFirestore } from '@plataforma/infra/firebase/cacheDoAparelho';
 import { criarFirestore } from '@plataforma/infra/firebase/clienteFirestore';
 import { criarFonteFirestore } from '@plataforma/infra/fonteDeDados';
-import { PARTICIPACOES_V1 } from '@plataforma/infra/participacoes/v1';
 
 type Firestore = ReturnType<typeof criarFirestore>;
 
@@ -44,10 +37,8 @@ export function composicaoDoApp(): ComposicaoDoApp {
     relogio: RELOGIO_DO_SISTEMA,
     geradorDeId: criarGeradorAleatorio(),
     armazenamento,
-    contadorDeUso: SEM_CONTAGEM_DE_USO,
     autenticacao: autenticacao(),
     appVersao: VERSAO_GRAVADA,
-    participacoes: PARTICIPACOES_V1,
   });
   return composicao;
 }

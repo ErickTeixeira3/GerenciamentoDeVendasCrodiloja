@@ -1,7 +1,7 @@
 // Caracterização de Produtos (F0-T12): catálogo, cadastro, estoque por depósito e categorias.
 import type { Page } from '@playwright/test';
-import { D } from './suporte/dados';
-import { entrar, expect, irPara, lerDaSessao, test } from './suporte/app';
+import { CONTA, D } from './suporte/dados';
+import { EMPRESA, LOJA, entrar, expect, irPara, lerDaSessao, test } from './suporte/app';
 
 async function abrirProdutos(page: Page) {
   await entrar(page);
@@ -22,7 +22,7 @@ test('inativar sem confirmação, com aviso @PROD-13', async ({ page, banco }) =
   await page.getByPlaceholder('Pesquisar por nome do produto...').fill(D.chaveiro.nome);
   await page.getByTitle('Inativar produto').click();
   await expect(page.getByText(`"${D.chaveiro.nome}" inativado (não aparecerá no PDV).`)).toBeVisible();
-  expect(await banco.documento(`Produtos/${D.chaveiro.id}`)).toMatchObject({ ativo: false });
+  expect(await banco.documento(`${EMPRESA}/Produtos/${D.chaveiro.id}`)).toMatchObject({ ativo: false });
 });
 
 test('cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] @PROD-15 @PROD-18 @PROD-19 @PROD-20 @DADOS-02', async ({
@@ -42,17 +42,18 @@ test('cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [B
   await expect(page.getByRole('button', { name: 'Produtos (7)' })).toBeVisible();
 
   // A tela atualiza antes de o emulador confirmar a gravação: a leitura espera o documento.
-  await expect.poll(async () => (await banco.colecao('Produtos')).length).toBe(7);
-  const novo = (await banco.colecao('Produtos')).find((p) => p.nome === 'Caneca Nova');
+  await expect.poll(async () => (await banco.colecao(`${EMPRESA}/Produtos`)).length).toBe(7);
+  const novo = (await banco.colecao(`${EMPRESA}/Produtos`)).find((p) => p.nome === 'Caneca Nova');
   expect(novo).toMatchObject({
-    preco: 19.9,
+    precoCentavos: 1990,
     ativo: true,
-    estoque: 0,
-    categoria: D.catAdesivos.id, // 1ª em A-Z
-    colecao: `REF:Colecoes/${D.colAurora.id}`, // gravada como referência
-    criadoPor: 'usuario1@teste.local',
+    categoriaId: D.catAdesivos.id, // 1ª em A-Z
+    colecaoId: D.colAurora.id,
+    criadoPorUid: CONTA.uid,
   });
-  expect(novo?.historicoLogs).toEqual([expect.objectContaining({ acao: 'CRIACAO' })]);
+  expect(await banco.documento(`${EMPRESA}/Auditoria/Produto-${String(novo?.id)}-1`)).toMatchObject({
+    acao: 'criar',
+  });
 });
 
 test('estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito @EST-01 @EST-07 @EST-08', async ({
@@ -68,8 +69,11 @@ test('estoque: ajuste de +1 só com um depósito escolhido, gravado no depósito
   await page.getByPlaceholder('Buscar produto no estoque...').fill(D.bottonG.nome);
   await page.getByTitle('Aumentar 1 unidade').click();
   await expect
-    .poll(async () => (await banco.documento(`Produtos/${D.bottonG.id}`)).estoquePorDeposito)
-    .toMatchObject({ [D.depFeira]: 7, [D.depLoja]: 4 });
+    .poll(async () => (await banco.documento(`${EMPRESA}/Estoques/${D.depFeira}`)).porVariante)
+    .toMatchObject({ [D.bottonG.id]: 7 });
+  expect((await banco.documento(`${EMPRESA}/Estoques/${D.depLoja}`)).porVariante).toMatchObject({
+    [D.bottonG.id]: 4,
+  });
 });
 
 // F1-T05 (M9): invertido. Antes, o botão lançava "ReferenceError: setStockCategoryFilter is not defined".
@@ -97,23 +101,20 @@ test('categorias: criar aceita nome duplicado @TAXDEP-01', async ({ page, banco 
   await page.getByPlaceholder('Nome da nova categoria (ex: Chaveiros, Canecas...)').press('Enter');
   await expect(page.getByRole('button', { name: 'Categorias (4)' })).toBeVisible();
   await expect
-    .poll(async () => (await banco.colecao('Categorias')).filter((c) => c.nome === D.catBottons.nome).length)
+    .poll(async () => (await banco.colecao(`${EMPRESA}/Categorias`)).filter((c) => c.nome === D.catBottons.nome).length)
     .toBe(2);
 });
 
-// F3-T04e: "Tornar Padrão" grava todos os depósitos num lote só (antes, uma gravação por depósito).
-test('depósitos: "Tornar Padrão" troca o padrão de todos de uma vez @TAXDEP-07', async ({ page, banco }) => {
+// F3-T04e / F6-T02: "Tornar Padrão" grava `depositoPadraoId` em `Configuracoes/estoque` da loja (A3, M14).
+test('depósitos: "Tornar Padrão" troca o padrão em Configuracoes/estoque @TAXDEP-07', async ({ page, banco }) => {
   await abrirProdutos(page);
   await page.getByRole('button', { name: 'Estoque', exact: true }).click();
   await page.getByRole('button', { name: /Gerenciar Depósitos/ }).click();
   await page.getByRole('button', { name: 'Tornar Padrão' }).click();
   await expect(page.getByText('Depósito padrão alterado!')).toBeVisible();
   await expect
-    .poll(async () => (await banco.colecao('Depositos')).map((d) => [d.nome, d.padrao]).sort())
-    .toEqual([
-      ['Feira', true],
-      ['Loja', false],
-    ]);
+    .poll(async () => (await banco.documento(`${LOJA}/Configuracoes/estoque`)).depositoPadraoId)
+    .toBe(D.depFeira);
 });
 
 // F4-T01.b (M15): antes, um depósito salvo que não existia mais ficava escolhido, e os ajustes iam para uma chave fantasma.

@@ -14,7 +14,7 @@ export interface PropsDoCartao {
   readonly aoAlternar: (produto: ProdutoDaTela) => void;
   readonly aoEditar: (produto: ProdutoDaTela) => void;
   readonly aoExcluir: (produto: ProdutoDaTela) => void;
-  readonly aoAmpliarFoto: (foto: { url: string; nome: string }) => void;
+  readonly aoAmpliarFoto: (foto: { id?: string; url: string; nome: string }) => void;
 }
 
 /** O lucro em % sobre o preço de venda, arredondado, como hoje (só com preço e custo). */
@@ -55,14 +55,18 @@ export function CartaoDoProduto({
         </div>
 
         <div className={css.identificacao}>
-          {p.fotoUrl ? (
+          {p.fotoUrl || p.doc['temFoto'] === true ? (
             <button
               type="button"
               className={`${css.foto} ${css.fotoClicavel}`}
               title={t('catalogo.produto.verFoto')}
-              onClick={() => aoAmpliarFoto({ url: p.fotoUrl, nome: p.nome })}
+              onClick={() => aoAmpliarFoto({ id: p.id, url: p.fotoUrl, nome: p.nome })}
             >
-              <img src={p.fotoUrl} alt={p.nome} loading="lazy" />
+              {p.fotoUrl ? (
+                <img src={p.fotoUrl} alt={p.nome} loading="lazy" />
+              ) : (
+                <ImageIcon size={18} className={css.semFoto} aria-hidden="true" />
+              )}
             </button>
           ) : (
             <div className={css.foto}>

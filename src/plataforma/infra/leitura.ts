@@ -4,6 +4,7 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocFromCache,
   getDocsFromCache,
   onSnapshot,
@@ -41,6 +42,8 @@ export interface Leitor {
   ouvirDocumento(alvo: Alvo, aoMudar: (dados: Dados | null) => void, aoFalhar: AoFalhar): () => void;
   /** O documento como está no cache do aparelho, sem ir à rede; fora do cache, `null`. */
   lerDoCache(alvo: Alvo): Promise<Dados | null>;
+  /** Lê do servidor (com fallback do cache se estiver offline); fora do banco, `null`. */
+  lerDocumento(alvo: Alvo): Promise<Dados | null>;
   /**
    * Os documentos da coleção que estão no cache do aparelho, sem ir à rede (F6-T02.e: as promoções ativas no registro
    * da venda offline). Sem cache, lista vazia.
@@ -89,6 +92,23 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
         return snap.exists() ? snap.data() : null;
       } catch {
         return null;
+      }
+    },
+    async lerDocumento(alvo) {
+      try {
+        const snap = await getDoc(referencia(alvo));
+        return snap.exists() ? snap.data() : null;
+      } catch (causa) {
+        const traduzido = erroDoFirebase(causa);
+        if (traduzido.codigo === 'rede.indisponivel') {
+          try {
+            const cache = await getDocFromCache(referencia(alvo));
+            return cache.exists() ? cache.data() : null;
+          } catch {
+            return null;
+          }
+        }
+        throw traduzido;
       }
     },
     async lerColecaoDoCache(chave) {
@@ -140,6 +160,7 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
       return ouvir(() => aoMudar(banco.ler(caminho)));
     },
     lerDoCache: async (alvo) => Promise.resolve(banco.ler(caminhos.documento(alvo.colecao, alvo.id))),
+    lerDocumento: async (alvo) => Promise.resolve(banco.ler(caminhos.documento(alvo.colecao, alvo.id))),
     lerColecaoDoCache: async (chave) => Promise.resolve(daColecao(chave)),
   };
 }

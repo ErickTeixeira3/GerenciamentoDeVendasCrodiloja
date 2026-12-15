@@ -22,6 +22,7 @@ export function useDependenciasDeProdutos(sessao: ComposicaoDaSessao) {
             repos.produtos.atualizar(id, p, anterior as unknown as Parameters<typeof repos.produtos.atualizar>[2]),
           alternarAtivo: (id, ativoAtual) => repos.produtos.alternarAtivo(id, ativoAtual),
           excluir: (id) => repos.produtos.excluir(id),
+          lerFoto: (id) => repos.produtos.lerFoto(id),
         },
         categorias: {
           criar: (nome) => repos.categorias.criar(nome),

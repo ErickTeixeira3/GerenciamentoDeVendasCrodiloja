@@ -9,11 +9,12 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
 
 /**
  * Limites em kB com gzip (medidos no R-0099; a abertura, depois do login, o total e as abas de Produtos e de Regras de
- * Preço, no R-0114 e no R-0115); as seções e as abas pelo arquivo da tela carregada sob demanda.
+ * Preço, no R-0114 e no R-0115; `depoisDoLogin` e `todos` atualizados na F6-T02.f, R-0137, pelos repositórios e esquemas v2);
+ * as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 130,
-  depoisDoLogin: 200,
+  depoisDoLogin: 211,
   secoes: {
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
     'src/modulos/vendas/ui/historico/TelaDoHistorico.tsx': 16,
@@ -27,7 +28,7 @@ const LIMITES = {
     'src/modulos/promocoes/ui/promocoes/AbaDePromocoes.tsx': 8,
     'src/modulos/pagamentos/ui/formas/AbaDeFormas.tsx': 4.5,
   },
-  todos: 389,
+  todos: 401,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

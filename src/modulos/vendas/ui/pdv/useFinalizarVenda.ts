@@ -8,7 +8,7 @@ import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { useAsyncAction } from '@plataforma/ui/hooks/useAsyncAction';
-import type { DocumentoDaVendaV1, VendaRegistradaNoAparelho } from '../../aplicacao/registrarVenda';
+import type { DocumentoDaVendaV1, VendaRegistradaNoAparelho } from '../../aplicacao/vendasV2';
 import { descartarVendaEnviada } from '../../dominio/checkout/carrinho';
 import type { StoreDoCarrinho } from '../carrinho';
 

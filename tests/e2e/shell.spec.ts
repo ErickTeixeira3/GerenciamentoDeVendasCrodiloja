@@ -1,5 +1,5 @@
 // Caracterização do shell (F0-T12): login, tema, abas, origem atual e logout.
-import { CONTA, D, tipar } from './suporte/dados';
+import { CONTA, D, LOJA as CAMINHO_LOJA, tipar } from './suporte/dados';
 import { SENHA_DO_EMULADOR } from '../../scripts/seed/lib/carga.mjs';
 import { entrar, expect, irPara, lerDaSessao, preencherLogin, seletorDeOrigem, test } from './suporte/app';
 
@@ -66,7 +66,7 @@ test('[A5 corrigido] numa sessão que começou sem origem salva, mudanças nas o
   await seletorDeOrigem(page).selectOption(D.origemBeta.id);
   await expect(seletorDeOrigem(page)).toHaveValue(D.origemBeta.id);
   // Outro aparelho renomeia a Beta. O nome novo na lista prova que a mudança chegou.
-  await banco.alterar(`Eventos/${D.origemBeta.id}`, { nome: tipar('Beta Loja Centro') });
+  await banco.alterar(`${CAMINHO_LOJA}/Origens/${D.origemBeta.id}`, { nome: tipar('Beta Loja Centro') });
   await expect(seletorDeOrigem(page).locator('option', { hasText: 'Beta Loja Centro' })).toHaveCount(1);
   await expect(seletorDeOrigem(page)).toHaveValue(D.origemBeta.id);
   // F4-T01.b: a origem fica na chave da sessão (conta, empresa e loja), não mais em `crodiloja_event_id`.
@@ -260,8 +260,8 @@ test('[F4-T04] uma seção que falha ao carregar (deploy novo) recarrega a pági
   page.on('load', () => (cargas += 1));
   // Só o login: a recarga pode vir logo depois dele, e o `entrar` lê a sessão na página.
   await preencherLogin(page);
-  await expect.poll(() => cargas).toBe(2);
-  await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible();
+  await expect.poll(() => cargas, { timeout: 15_000 }).toBe(2);
+  await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible({ timeout: 15_000 });
   await irPara(page, 'Vendas');
   await expect(page.getByText('Histórico de Vendas')).toBeVisible();
   expect(falhas).toBeGreaterThan(0);

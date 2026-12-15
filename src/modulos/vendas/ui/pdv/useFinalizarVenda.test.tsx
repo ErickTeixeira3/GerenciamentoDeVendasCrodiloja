@@ -9,7 +9,7 @@ import { centavos } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
 import { toast } from '@plataforma/ui/avisos/toast';
-import type { VendaRegistradaNoAparelho } from '../../aplicacao/registrarVenda';
+import type { VendaRegistradaNoAparelho } from '../../aplicacao/vendasV2';
 import { adicionarAoCarrinho, type ProdutoDoCarrinho } from '../../dominio/checkout/carrinho';
 import { criarCarrinhoDaSessao, type StoreDoCarrinho } from '../carrinho';
 import { useFinalizarVenda, type RegistrarVenda } from './useFinalizarVenda';

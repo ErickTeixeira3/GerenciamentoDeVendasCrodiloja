@@ -14,13 +14,14 @@ import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTel
 import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
 import { listaComExcluidosV1 } from '@plataforma/infra/v1';
 import { CUSTOS_DAS_VENDAS, VENDAS } from '../colecoes';
-import type { DocumentoDaVendaV1, VendaRegistradaNoAparelho } from '../aplicacao/registrarVenda';
 import {
   cancelarVendaV2,
   editarVendaV2,
   registrarVendaV2,
   type DependenciasDeVendasV2,
+  type DocumentoDaVendaV1,
   type ProdutosDaVendaV2,
+  type VendaRegistradaNoAparelho,
   type VendasV2,
 } from '../aplicacao/vendasV2';
 import { produtoDaLinhaV2 } from '../dominio/estoqueDaVendaV2';

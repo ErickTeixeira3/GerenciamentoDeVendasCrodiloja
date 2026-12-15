@@ -8,6 +8,7 @@
 // (`telasDasSecoes.ts`), com o carregamento enquanto chegam.
 import { Activity, Suspense, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { useStore } from 'zustand';
 
 import type { ComposicaoDaSessao, EmpresaELoja } from '../composicao';
 import { caminhoDaSecao, lerRota, SECAO_INICIAL, type Secao } from '../rotas';
@@ -102,12 +103,14 @@ export function AppShell({ sessao, onde, user }: Props) {
     definirCabecalhoOculto: setIsHeaderHidden,
     irParaSecao,
   };
+  const avisosDaSituacao = useStore(sessao.sessao, (s) => s.avisos);
   const dependenciasDoPdv = useMemo<DependenciasDoPdv>(
     () => ({
       listas: sessao.colecoes,
       origemAtual: sessao.selecoes.origemAtual,
       carrinho: sessao.carrinho,
       registrar: sessao.casosDeUso.vendas.registrar,
+      lerFoto: (id) => sessao.repositorios.produtos.lerFoto(id),
     }),
     [sessao],
   );
@@ -160,6 +163,11 @@ export function AppShell({ sessao, onde, user }: Props) {
 
       {/* Conteúdo Principal de acordo com a Aba */}
       <main className={css.conteudo}>
+        {avisosDaSituacao.length > 0 && (
+          <output className={css.avisoSituacao}>
+            {avisosDaSituacao.map((a) => t(`shell.situacao.${a}`)).join(' ')}
+          </output>
+        )}
         <ProvedorDoLayout valor={layout}>
           <ProvedorDoPdv valor={dependenciasDoPdv}>
             <ProvedorDoHistorico valor={dependenciasDoHistorico}>

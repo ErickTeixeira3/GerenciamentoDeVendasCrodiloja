@@ -12,7 +12,7 @@ import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { useAsyncAction } from '@plataforma/ui/hooks/useAsyncAction';
-import type { DocumentoDaVendaV1 } from '../../../aplicacao/registrarVenda';
+import type { DocumentoDaVendaV1 } from '../../../aplicacao/vendasV2';
 import {
   editarPrecoV1,
   editarQuantidadeV1,

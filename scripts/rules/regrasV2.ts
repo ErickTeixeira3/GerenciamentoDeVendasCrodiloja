@@ -1,7 +1,6 @@
-// As regras v2 do app (F6-T06.b): lê as funções comuns e os trechos da plataforma e de cada módulo de dados
-// (`regras.rules`, ao lado do `modulo.dados.ts`) e monta com os esquemas e as ações declaradas. O resultado fica em
-// `firestore.v2.rules`, versionado e revisado no diff; o `firestore.rules` (contenção, em produção) só é trocado na
-// virada (F6-T07).
+// As regras v2 do app (F6-T06.b, promovidas na F6-T02.f): lê as funções comuns e os trechos da plataforma e de cada
+// módulo de dados (`regras.rules`, ao lado do `modulo.dados.ts`) e monta com os esquemas e as ações declaradas em
+// `firestore.rules` (D-76).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -11,7 +10,7 @@ import { TETO_DO_ESTOQUE_DELTA } from '@plataforma/infra/esquemas/plataforma';
 import { TODOS_OS_ESQUEMAS } from '../modelo/manifestos';
 import { montarRegras, type Fragmento, type Montagem } from './montar';
 
-export const ARQUIVO_DAS_REGRAS_V2 = 'firestore.v2.rules';
+export const ARQUIVO_DAS_REGRAS_V2 = 'firestore.rules';
 /** Entradas do `estoqueDelta` conferidas sem laço: o teto do esquema da auditoria (F6-T06.b). */
 export const TETO_DO_ESTOQUE = TETO_DO_ESTOQUE_DELTA;
 /** Lojas com papel próprio por membro. */

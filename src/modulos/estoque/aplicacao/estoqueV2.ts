@@ -13,8 +13,33 @@ import { idDaAuditoria } from '@plataforma/dominio/auditoria';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { ESTOQUE_AJUSTADO } from '../dominio/eventos';
 import { TODOS_OS_DEPOSITOS } from '../dominio/estoqueV1';
-import type { AjusteDeEstoque, DefinicaoDeEstoque, ItemDaReposicao } from './ajustesDeEstoque';
-import { ITENS_POR_LOTE_DA_REPOSICAO } from './ajustesDeEstoque';
+export interface DefinicaoDeEstoque {
+  readonly produtoId: string;
+  readonly novo: number;
+  readonly depositoId: string | null;
+  /** O estoque que a tela mostrava no depósito; sem ele, o total não muda. */
+  readonly estoqueNaTela: number | null;
+}
+
+export interface AjusteDeEstoque {
+  readonly produtoId: string;
+  readonly delta: number;
+  readonly depositoId: string | null;
+  readonly estoqueNaTela: number | null;
+  /** O depósito já tem entrada própria no produto? Sem a informação, vem do produto no cache do aparelho. */
+  readonly temEntrada: boolean | null;
+}
+
+/** Item da reposição como a tela envia (`ProdutosManager`). */
+export interface ItemDaReposicao {
+  readonly produtoId: string;
+  readonly quantidade: unknown;
+  readonly currentDepositStock?: number | null;
+  readonly hasExplicitDepositStock?: boolean | null;
+}
+
+/** Máximo de variantes por lote de reposição v2 (alinhado ao `TETO_DO_ESTOQUE_DELTA = 10` das regras, F6-T06.b). */
+export const ITENS_POR_LOTE_DA_REPOSICAO_V2 = 10;
 
 /** Sem depósito escolhido e sem depósito padrão na loja: não há onde guardar o estoque. */
 export const SEM_DEPOSITO = 'estoque.semDeposito';
@@ -230,7 +255,7 @@ export async function ajustarEstoqueV2(deps: DependenciasDoEstoqueV2, a: AjusteD
 
 /**
  * Reposição em lote: ignora item sem produto e quantidade inválida ou zero, como hoje; uma operação por lote de até
- * 400 itens (os movimentos, a auditoria e o incremento cabem nas 500 operações do Firestore).
+ * `ITENS_POR_LOTE_DA_REPOSICAO_V2` (10) itens para caber no teto de `estoqueDelta` das regras v2 (F6-T06.b).
  */
 export async function reporEstoqueV2(
   deps: DependenciasDoEstoqueV2,
@@ -244,8 +269,8 @@ export async function reporEstoqueV2(
   const deposito = await depositoDaOperacao(deps, depositoId);
   if (!deposito.ok) return deposito;
   const confirmacoes: Promise<Result<void>>[] = [];
-  for (let inicio = 0; inicio < validos.length; inicio += ITENS_POR_LOTE_DA_REPOSICAO) {
-    const parte = validos.slice(inicio, inicio + ITENS_POR_LOTE_DA_REPOSICAO);
+  for (let inicio = 0; inicio < validos.length; inicio += ITENS_POR_LOTE_DA_REPOSICAO_V2) {
+    const parte = validos.slice(inicio, inicio + ITENS_POR_LOTE_DA_REPOSICAO_V2);
     const lote = deps.unidadeDeTrabalho.lote();
     escreverOperacaoDeEstoque(
       deps,

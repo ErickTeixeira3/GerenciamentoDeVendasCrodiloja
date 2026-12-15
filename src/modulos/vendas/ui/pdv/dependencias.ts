@@ -26,6 +26,8 @@ export interface DependenciasDoPdv {
   readonly origemAtual: StoreDeColecao<string>;
   readonly carrinho: StoreDoCarrinho;
   readonly registrar: RegistrarVenda;
+  /** Foto completa sob demanda (D-21), quando `temFoto` está ativo. */
+  readonly lerFoto?: (produtoId: string) => Promise<string | null>;
 }
 
 export const ContextoDoPdv = createContext<DependenciasDoPdv | null>(null);

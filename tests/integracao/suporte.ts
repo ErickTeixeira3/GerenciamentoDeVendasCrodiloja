@@ -1,7 +1,6 @@
-// Integração no emulador (F3-T06; DoD-15): cada "aparelho" é um cliente do SDK modular com cache próprio, ligado ao
-// emulador da instância (`npm run test:integracao`, que o sobe). A conta entra pelo `mockUserToken`, com um uid da
-// equipe, porque o emulador carrega as regras de contenção (R-0006). Os repositórios e os casos de uso são os da raiz
-// de composição do app, no layout `raiz` (o de hoje). Dados sintéticos; nada aqui toca outro projeto.
+// Integração no emulador (F3-T06, atualizado para v2 na F6-T02.f; DoD-15): cada "aparelho" é um cliente do SDK
+// modular com cache próprio, ligado ao emulador da instância (`npm run test:integracao`, que o sobe com
+// `firestore.rules` v2). A conta entra pelo `mockUserToken`, como titular de `Empresas/crodiloja`. Dados sintéticos.
 import { createServer } from 'node:net';
 import { deleteApp, initializeApp } from 'firebase/app';
 import {
@@ -12,30 +11,35 @@ import {
   getDocFromServer,
   initializeFirestore,
   memoryLocalCache,
-  setDoc,
   terminate,
 } from 'firebase/firestore';
 import { criarComposicaoDoApp, type ComposicaoDaSessao, type ComposicaoDoApp } from '@app/composicao';
-import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
+import { resolverPermissoes, type Ator } from '@plataforma/acesso/acesso';
+import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
 import { criarArmazenamentoEmMemoria, criarGeradorAleatorio, RELOGIO_DO_SISTEMA } from '@plataforma/infra/adaptadores';
 import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
-import { criarParticipacoesEmMemoria } from '@plataforma/infra/participacoes/memoria';
-import { CONTEXTO_DA_RAIZ, criarFonteFirestore } from '@plataforma/infra/fonteDeDados';
+import { CONTEXTO_CRODILOJA, criarFonteFirestore } from '@plataforma/infra/fonteDeDados';
 import { configuracaoDoEmulador } from '../../scripts/emu/portas.mjs';
+import { emuladorDaInstancia } from '../../scripts/seed/lib/carga.mjs';
+import { campos, tipar } from '../e2e/suporte/dados';
 
-/** Um dos uids de `firestore.rules` (as regras de contenção só aceitam as contas da equipe). */
 export const CONTA = Object.freeze({ uid: 'Lul5uQB8UNNxoDjoSF8DfjFKvUE3', email: 'equipe@teste.local' });
 export const APP_VERSAO = '0.0.0+integracao';
+export const EMPRESA = 'Empresas/crodiloja';
+export const LOJA = `${EMPRESA}/Lojas/principal`;
+
+const ATOR_TITULAR: Ator = { admin: false, permissoes: resolverPermissoes('titular', {}) };
 
 const { projeto, emuladores } = configuracaoDoEmulador(process.env);
 const { host, port } = emuladores.firestore;
+const emulador = emuladorDaInstancia(process.env);
 
 export interface Aparelho {
   readonly app: ComposicaoDoApp;
   readonly sessao: ComposicaoDaSessao;
   /** Lê do servidor, sem passar pelo cache do aparelho. */
   ler(caminho: string): Promise<Record<string, unknown> | null>;
-  /** Grava direto (preparação dos testes). */
+  /** Grava direto com owner (ignora regras, para preparação dos testes). */
   semear(caminho: string, dados: Record<string, unknown>): Promise<void>;
   semRede(): Promise<void>;
   comRede(): Promise<void>;
@@ -58,19 +62,19 @@ export function criarAparelho(porta: number = port): Aparelho {
     relogio: RELOGIO_DO_SISTEMA,
     geradorDeId: criarGeradorAleatorio(),
     armazenamento: criarArmazenamentoEmMemoria(),
-    contadorDeUso: SEM_CONTAGEM_DE_USO,
     autenticacao: criarAutenticacaoEmMemoria([], CONTA),
     appVersao: APP_VERSAO,
-    participacoes: criarParticipacoesEmMemoria(),
   });
   return {
     app: composicao,
-    sessao: composicao.abrirSessao(CONTA, CONTEXTO_DA_RAIZ),
+    sessao: composicao.abrirSessao(CONTA, CONTEXTO_CRODILOJA, ATOR_TITULAR, {
+      assinatura: { limites: PLANO_INTERNO.limites, recursos: PLANO_INTERNO.recursos },
+    }),
     async ler(caminho) {
       const snap = await getDocFromServer(doc(db, caminho));
       return snap.exists() ? snap.data() : null;
     },
-    semear: (caminho, dados) => setDoc(doc(db, caminho), dados),
+    semear: (caminho, dados) => emulador.gravar([{ caminho, fields: campos(dados as never) }]),
     semRede: () => disableNetwork(db),
     comRede: () => enableNetwork(db),
     async encerrar() {
@@ -80,13 +84,100 @@ export function criarAparelho(porta: number = port): Aparelho {
   };
 }
 
-/** Apaga todos os documentos do projeto do emulador (endpoint do próprio emulador). */
+/** Metadados válidos v2 para semente em testes de integração. */
+export function metaV2(versao = 1) {
+  const agora = new Date();
+  return {
+    criadoEm: agora,
+    criadoPorUid: 'semente',
+    atualizadoEm: agora,
+    atualizadoPorUid: 'semente',
+    versao,
+    schemaVersao: 2,
+    excluido: false,
+    excluidoEm: null,
+    excluidoPorUid: null,
+  };
+}
+
+/** Apaga todos os documentos do emulador (somente Firestore) e recarrega a empresa/loja/membro base v2. */
 export async function limparEmulador(): Promise<void> {
   const resposta = await fetch(`http://${host}:${port}/emulator/v1/projects/${projeto}/databases/(default)/documents`, {
     method: 'DELETE',
   });
   if (!resposta.ok) throw new Error(`Falha ao limpar o emulador: ${resposta.status}`);
+  const agora = new Date();
+  const meta = metaV2();
+  const plano = {
+    ...meta,
+    nome: PLANO_INTERNO.nome,
+    publico: PLANO_INTERNO.publico,
+    limites: { ...PLANO_INTERNO.limites },
+    recursos: { ...PLANO_INTERNO.recursos },
+    testeDias: PLANO_INTERNO.testeDias,
+    ordem: PLANO_INTERNO.ordem,
+  };
+  await emulador.gravar([
+    { caminho: 'Planos/interno', fields: campos(plano as never) },
+    {
+      caminho: EMPRESA,
+      fields: campos({
+        ...meta,
+        nome: 'Crodiloja',
+        documento: null,
+        situacao: 'ativa',
+        assinatura: {
+          planoId: 'interno',
+          planoVersao: 1,
+          limites: plano.limites,
+          recursos: plano.recursos,
+          testeAte: null,
+          desde: agora,
+        },
+        titularUid: CONTA.uid,
+        situacaoLojas: { principal: 'ativa' },
+        formatoDosDados: 2,
+      } as never),
+    },
+    {
+      caminho: LOJA,
+      fields: campos({
+        ...meta,
+        nome: 'Loja Principal',
+        situacao: 'ativa',
+        localizacao: { pais: 'BR', moeda: 'BRL', idioma: 'pt-BR', fusoHorario: 'America/Sao_Paulo' },
+        marca: { logo: null, tema: 'padrao' },
+      } as never),
+    },
+    {
+      caminho: `${EMPRESA}/Membros/${CONTA.uid}`,
+      fields: campos({
+        ...meta,
+        uid: CONTA.uid,
+        nome: CONTA.email,
+        papelEmpresa: 'titular',
+        lojas: {},
+        permissoes: resolverPermissoes('titular', {}),
+        ativo: true,
+      } as never),
+    },
+    {
+      caminho: `${EMPRESA}/Uso/atual`,
+      fields: campos({
+        atualizadoEm: agora,
+        ultimaOperacao: 'semente',
+        schemaVersao: 2,
+        lojas: 1,
+        produtos: 0,
+        depositos: 0,
+        membros: 1,
+        fotos: 0,
+      } as never),
+    },
+  ]);
 }
+
+export { tipar };
 
 /** Espera o primeiro aviso de um listener que satisfaça a condição. */
 export function esperarAviso<T>(

@@ -34,7 +34,7 @@ const SEM_DADOS = Object.freeze({
 });
 
 export function TelaDoPdv() {
-  const { listas, origemAtual, carrinho, registrar } = useDependenciasDoPdv();
+  const { listas, origemAtual, carrinho, registrar, lerFoto } = useDependenciasDoPdv();
   const { produtos, categorias, origens, depositos, regras, promocoes, vendas, formas } = useValores(listas, SEM_DADOS);
   const origemAtualId = useStore(origemAtual, (s) => s.valor);
   const criadoPor = useSessao((s) => s.conta.email) || '';
@@ -108,6 +108,7 @@ export function TelaDoPdv() {
         cabecalhoOculto={cabecalhoOculto}
         definirCabecalhoOculto={definirCabecalhoOculto}
         aoIrParaProdutos={() => irParaSecao('produtos')}
+        {...(lerFoto ? { lerFoto } : {})}
       />
 
       {painelLateral ? (

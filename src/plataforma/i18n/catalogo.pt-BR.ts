@@ -55,6 +55,12 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'shell.versao.titulo': 'Atualização necessária',
   'shell.versao.mensagem': 'Esta versão do app ({atual}) é anterior à mínima ({minima}). Atualize para continuar.',
   'shell.versao.atualizar': 'Atualizar agora',
+  // Situação da empresa e da loja (D-59, D-83)
+  'shell.situacao.empresa.testeVencido': 'O período de teste terminou.',
+  'shell.situacao.empresa.suspensa': 'Empresa suspensa: modo somente leitura.',
+  'shell.situacao.empresa.situacaoDesconhecida': 'Situação da empresa desconhecida: modo somente leitura.',
+  'shell.situacao.loja.encerrada': 'Loja encerrada: modo somente leitura.',
+  'shell.situacao.loja.situacaoDesconhecida': 'Situação da loja desconhecida: modo somente leitura.',
   // EmpresaLojaGate (F4-T06.a)
   'shell.gate.escolher.titulo': 'Escolha a loja',
   'shell.gate.escolher.mensagem': 'Esta conta participa de mais de uma loja. Em qual você quer entrar?',

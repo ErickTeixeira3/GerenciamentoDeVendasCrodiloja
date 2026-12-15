@@ -1,7 +1,7 @@
 // O painel do catálogo do PDV (F5-T03.a; antes o painel esquerdo de `PDVView.jsx` 1150-1673): a busca e os chips de
 // categoria em cima (escondidos junto com a barra do app no celular deitado, ao rolar), a lista de produtos e a foto
 // ampliada. A busca, a escolha de categorias e a grade aberta são estado do painel; o carrinho é de quem o usa.
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import { t } from '@plataforma/i18n/t';
@@ -29,6 +29,7 @@ export interface PropsDoPainelDoCatalogo {
   readonly aoIrParaProdutos: () => void;
   /** O "agora" das vendas dos últimos 6 meses (padrão: o relógio do aparelho, lido quando as listas mudam). */
   readonly agora?: () => Date;
+  readonly lerFoto?: (produtoId: string) => Promise<string | null>;
 }
 
 const RELOGIO = () => new Date();
@@ -45,12 +46,25 @@ export function PainelDoCatalogo({
   definirCabecalhoOculto,
   aoIrParaProdutos,
   agora = RELOGIO,
+  lerFoto,
 }: PropsDoPainelDoCatalogo) {
   const [busca, setBusca] = useState('');
   const [escolhidas, setEscolhidas] = useState<readonly string[]>([]);
   const [expandido, setExpandido] = useState(false);
   const [foto, setFoto] = useState<FotoAmpliada | null>(null);
+  const fotoAbertaId = useRef<string | null>(null);
   const eventos = useAutoOcultarCabecalho(cabecalhoOculto, definirCabecalhoOculto);
+
+  const verFoto = (pedido: { readonly id?: string; readonly url: string; readonly nome: string }) => {
+    fotoAbertaId.current = pedido.id ?? null;
+    if (pedido.url) setFoto({ url: pedido.url, nome: pedido.nome });
+    if (pedido.id && lerFoto) {
+      const id = pedido.id;
+      void lerFoto(id).then((url) => {
+        if (url && fotoAbertaId.current === id) setFoto({ url, nome: pedido.nome });
+      });
+    }
+  };
 
   const doPdv = useMemo(() => produtosDoPdvV1(produtos), [produtos]);
   const catalogo = useMemo(
@@ -91,11 +105,17 @@ export function PainelDoCatalogo({
         eventos={eventos}
         aoAdicionar={(produto) => aoAdicionar(produto.documento)}
         aoRemoverUm={aoRemoverUm}
-        aoVerFoto={setFoto}
+        aoVerFoto={verFoto}
         aoIrParaProdutos={aoIrParaProdutos}
       />
 
-      <Lightbox foto={foto} aoFechar={() => setFoto(null)} />
+      <Lightbox
+        foto={foto}
+        aoFechar={() => {
+          fotoAbertaId.current = null;
+          setFoto(null);
+        }}
+      />
     </div>
   );
 }

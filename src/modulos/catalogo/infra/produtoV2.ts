@@ -7,7 +7,19 @@ import type { Result } from '@plataforma/dominio/erros';
 import type { AoFalhar } from '@plataforma/infra/leitura';
 import type { ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
 import type { Produto } from '../dominio/entidades';
-import type { ProdutoDaTelaV1 } from './repositorios';
+
+/** O produto como a tela o envia (`ProdutosManager`): preços em reais, ids de categoria e coleção. */
+export interface ProdutoDaTelaV1 {
+  readonly nome: string;
+  readonly preco: unknown;
+  readonly precoCusto?: unknown;
+  readonly categoriaId?: string;
+  readonly colecaoId?: string;
+  readonly fotoUrl?: string;
+  readonly ativo?: unknown;
+  readonly estoque?: unknown;
+  readonly estoquePorDeposito?: unknown;
+}
 
 /** Saldo por depósito e por variante (só os depósitos da loja da sessão). */
 export type SaldosDoCatalogo = Readonly<Record<string, Readonly<Record<string, number>>>>;

@@ -1,10 +1,20 @@
-// Repositórios no emulador, no layout `raiz` (F3-T06; aceite da F3-T08): cada repositório grava no nome de coleção
-// de hoje, a tela recebe pelo listener, e editar, excluir (lógico) e restaurar mantêm o histórico com a versão do app.
+// Repositórios v2 no emulador, no layout `empresas` com `firestore.rules` v2 (F3-T06, F6-T02.f): cada repositório
+// grava no caminho da empresa ou da loja, registra a `Auditoria` (`{Entidade}-{id}-{versao}`), grava `Versoes/{v}`
+// nas entidades versionadas e atualiza `Uso/atual` nos cadastros contados.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Result } from '@plataforma/dominio/erros';
 import type { AoFalhar } from '@plataforma/infra/leitura';
 import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
-import { APP_VERSAO, CONTA, criarAparelho, esperarAviso, limparEmulador, type Aparelho } from './suporte';
+import {
+  APP_VERSAO,
+  CONTA,
+  EMPRESA,
+  LOJA,
+  criarAparelho,
+  esperarAviso,
+  limparEmulador,
+  type Aparelho,
+} from './suporte';
 
 let aparelho: Aparelho;
 beforeAll(() => {
@@ -19,53 +29,76 @@ const idDe = (r: Result<{ readonly id: string }>) => {
   if (!r.ok) throw new Error(r.erro.codigo);
   return r.valor.id;
 };
-const historico = (d: Record<string, unknown> | null) => (d?.['historicoLogs'] ?? []) as Record<string, unknown>[];
 
 const CASOS: readonly {
   readonly nome: string;
-  readonly colecao: string;
+  readonly entidade: string;
+  readonly caminho: (id: string) => string;
+  readonly audId: (id: string) => string;
+  readonly versionada: boolean;
   readonly criar: () => Promise<Result<{ readonly id: string }>>;
   readonly ouvir: Ouvir;
 }[] = [
   {
     nome: 'categorias',
-    colecao: 'Categorias',
+    entidade: 'Categoria',
+    caminho: (id) => `${EMPRESA}/Categorias/${id}`,
+    audId: (id) => `Categoria-${id}-1`,
+    versionada: false,
     criar: () => repos().categorias.criar('Bottons'),
     ouvir: (m, f) => repos().categorias.ouvirParaTelaV1(m, f),
   },
   {
     nome: 'coleções',
-    colecao: 'Colecoes',
+    entidade: 'Colecao',
+    caminho: (id) => `${EMPRESA}/Colecoes/${id}`,
+    audId: (id) => `Colecao-${id}-1`,
+    versionada: false,
     criar: () => repos().colecoes.criar('Anime'),
     ouvir: (m, f) => repos().colecoes.ouvirParaTelaV1(m, f),
   },
   {
     nome: 'produtos',
-    colecao: 'Produtos',
-    criar: () => repos().produtos.criar({ nome: 'Botton', preco: 5, estoque: 3 }),
+    entidade: 'Produto',
+    caminho: (id) => `${EMPRESA}/Produtos/${id}`,
+    audId: (id) => `Produto-${id}-1`,
+    versionada: true,
+    criar: () => repos().produtos.criar({ nome: 'Botton', preco: 5, estoque: 0 }),
     ouvir: (m, f) => repos().produtos.ouvirParaTelaV1(m, f),
   },
   {
     nome: 'depósitos',
-    colecao: 'Depositos',
+    entidade: 'Deposito',
+    caminho: (id) => `${EMPRESA}/Depositos/${id}`,
+    audId: (id) => `Deposito-${id}-1`,
+    versionada: false,
     criar: () => repos().depositos.criar('Loja'),
     ouvir: (m, f) => repos().depositos.ouvirParaTelaV1(m, f),
   },
   {
     nome: 'origens',
-    colecao: 'Eventos',
+    entidade: 'Origem',
+    caminho: (id) => `${LOJA}/Origens/${id}`,
+    audId: (id) => `Origem-${id}-1`,
+    versionada: false,
     criar: () => repos().origens.criar('Feira', null),
     ouvir: (m, f) => repos().origens.ouvirParaTelaV1(m, f),
   },
   {
     nome: 'regras de preço',
-    colecao: 'RegrasPreco',
+    entidade: 'RegraPreco',
+    caminho: (id) => `${LOJA}/RegrasPreco/${id}`,
+    audId: (id) => `RegraPreco-${id}-1`,
+    versionada: true,
     criar: () => repos().regras.criar({ origemId: 'o1', origemNome: 'Feira', comissaoPadrao: 10 }),
     ouvir: (m, f) => repos().regras.ouvirParaTelaV1(m, f),
   },
   {
     nome: 'promoções',
-    colecao: 'Promocoes',
+    entidade: 'Promocao',
+    caminho: (id) => `${EMPRESA}/Promocoes/${id}`,
+    audId: (id) => `Promocao-${id}-1`,
+    versionada: true,
     criar: () =>
       repos().promocoes.criar({
         nome: 'Leve 3',
@@ -79,27 +112,67 @@ const CASOS: readonly {
   },
 ];
 
-describe('repositórios no layout raiz (emulador)', () => {
-  it.each(CASOS)('$nome: grava em $colecao, a tela recebe, e o histórico vai com a conta e a versão', async (caso) => {
-    const id = idDe(await caso.criar());
-    const gravado = await aparelho.ler(`${caso.colecao}/${id}`);
-    expect(gravado).toMatchObject({ excluido: false, criadoPor: CONTA.email, criadoPorUid: CONTA.uid });
-    expect(historico(gravado)[0]).toMatchObject({ acao: 'CRIACAO', uid: CONTA.uid, appVersao: APP_VERSAO });
+describe('repositórios v2 no layout empresas (emulador)', () => {
+  it.each(CASOS)(
+    '$nome: grava no caminho v2, a tela recebe, e grava Auditoria (+ Versoes quando versionada)',
+    async (caso) => {
+      if (caso.entidade === 'RegraPreco') {
+        await aparelho.semear(`${LOJA}/Origens/o1`, {
+          nome: 'Feira',
+          nomeBusca: 'feira',
+          depositoId: null,
+          criadoEm: new Date(),
+          criadoPorUid: 'semente',
+          atualizadoEm: new Date(),
+          atualizadoPorUid: 'semente',
+          versao: 1,
+          schemaVersao: 2,
+          excluido: false,
+          excluidoEm: null,
+          excluidoPorUid: null,
+        });
+      }
+      const id = idDe(await caso.criar());
+      const gravado = await aparelho.ler(caso.caminho(id));
+      expect(gravado).toMatchObject({ excluido: false, criadoPorUid: CONTA.uid, versao: 1, schemaVersao: 2 });
 
-    const lista = await esperarAviso<ObjetoDaTelaV1[]>(caso.ouvir, (l) => l.some((d) => d.id === id));
-    expect(lista.map((d) => d.id)).toContain(id);
-  });
+      const auditoria = await aparelho.ler(`${EMPRESA}/Auditoria/${caso.audId(id)}`);
+      expect(auditoria).toMatchObject({
+        entidade: caso.entidade,
+        entidadeId: id,
+        versao: 1,
+        uid: CONTA.uid,
+        appVersao: APP_VERSAO,
+        origem: 'app',
+      });
+      const versao1 = caso.versionada ? await aparelho.ler(`${caso.caminho(id)}/Versoes/1`) : { versao: 1 };
+      expect(versao1).toMatchObject({ versao: 1 });
 
-  it('editar, excluir (lógico) e restaurar pelo repositório base', async () => {
+      const lista = await esperarAviso<ObjetoDaTelaV1[]>(caso.ouvir, (l) => l.some((d) => d.id === id));
+      expect(lista.map((d) => d.id)).toContain(id);
+    },
+  );
+
+  it('editar e excluir (lógico) atualizam versao, Auditoria e Uso/atual (regras v2 não permitem desexcluir)', async () => {
     const id = idDe(await repos().depositos.criar('Loja'));
-    const base = repos().depositos.base;
+    expect(await aparelho.ler(`${EMPRESA}/Estoques/${id}`)).toMatchObject({
+      lojaIds: ['principal'],
+      ultimaOperacao: `Deposito-${id}-1`,
+    });
+    expect(await aparelho.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ depositos: 1 });
+
     expect((await repos().depositos.atualizar(id, { nome: 'Loja 2' })).ok).toBe(true);
     expect((await repos().depositos.excluir(id)).ok).toBe(true);
-    expect(await aparelho.ler(`Depositos/${id}`)).toMatchObject({ nome: 'Loja 2', excluido: true });
-    expect((await base.restaurar(id, { acao: 'RESTAURACAO', detalhes: 'x' })).ok).toBe(true);
-    const doc = await aparelho.ler(`Depositos/${id}`);
-    expect(doc).toMatchObject({ excluido: false, restauradoPor: CONTA.email });
-    expect(historico(doc).map((e) => e['acao'])).toEqual(['CRIACAO', 'EDICAO', 'EXCLUSAO', 'RESTAURACAO']);
+    expect(await aparelho.ler(`${EMPRESA}/Depositos/${id}`)).toMatchObject({
+      nome: 'Loja 2',
+      excluido: true,
+      versao: 3,
+    });
+    expect(await aparelho.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ depositos: 0 });
+    expect(await aparelho.ler(`${EMPRESA}/Auditoria/Deposito-${id}-3`)).toMatchObject({ acao: 'excluir', versao: 3 });
+
+    const tentativa = await repos().depositos.restaurar(id);
+    expect(tentativa.ok).toBe(false);
   });
 
   it('a atualização de um documento que não existe vem como documento.inexistente', async () => {
@@ -107,13 +180,17 @@ describe('repositórios no layout raiz (emulador)', () => {
     expect(r.ok ? null : r.erro.codigo).toBe('documento.inexistente');
   });
 
-  it('formas de pagamento: um documento só, em Configuracoes', async () => {
-    expect((await repos().formas.salvar({ pix: { tipo: 'pct', valor: 5 } })).ok).toBe(true);
+  it('formas de pagamento: um documento só, em Configuracoes/formasPagamento, com Versoes e Auditoria', async () => {
+    expect((await repos().formas.salvar({ pix: { ativo: true, tipo: 'pct', valor: 5 } })).ok).toBe(true);
     const config = await esperarAviso<Record<string, unknown>>(
       (aoMudar, aoFalhar) => repos().formas.ouvirParaTelaV1(aoMudar, aoFalhar),
-      (c) => c['pix'] !== undefined,
+      (c) => (c['pix'] as { desconto?: { valor?: number } } | undefined)?.desconto?.valor === 5,
     );
-    expect(config['pix']).toMatchObject({ tipo: 'pct', valor: 5 });
+    expect(config['pix']).toMatchObject({ desconto: { ativo: true, tipo: 'pct', valor: 5 } });
+    expect(await aparelho.ler(`${LOJA}/Configuracoes/formasPagamento/Versoes/1`)).toMatchObject({ versao: 1 });
+    expect(await aparelho.ler(`${EMPRESA}/Auditoria/FormasPagamento-principal-1`)).toMatchObject({
+      lojaId: 'principal',
+    });
   });
 });
 
@@ -121,7 +198,7 @@ describe('Sistema/app pelo leitor global (F4-T03.d, D-44; desde a F4-T06.a, ante
   it('sem o documento, null; depois de gravado, a versão mínima', async () => {
     const sistema = aparelho.app.sistema;
     await expect(esperarAviso(sistema.ouvir, (c) => c === null)).resolves.toBeNull();
-    await aparelho.semear('Sistema/app', { versaoMinimaApp: '1.2.3' });
+    await aparelho.semear('Sistema/app', { versaoMinimaApp: '1.2.3', manutencao: { ativa: false, mensagem: '' } });
     await expect(esperarAviso(sistema.ouvir, (c) => c !== null)).resolves.toEqual({ versaoMinimaApp: '1.2.3' });
   });
 });

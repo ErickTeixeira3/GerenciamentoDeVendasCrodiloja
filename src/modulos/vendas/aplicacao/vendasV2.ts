@@ -22,7 +22,15 @@ import { VENDA_CANCELADA, VENDA_EDITADA, VENDA_REGISTRADA } from '../dominio/eve
 import { vendaEditadaDeV2, vendaRegistradaDeV2 } from '../dominio/eventosV2';
 import type { VendaV2 } from '../dominio/vendaV2';
 import { aplicarContribuidoresV2, type ContribuidorDoLoteDeVendaV2 } from './contribuidoresV2';
-import type { VendaRegistradaNoAparelho } from './registrarVenda';
+
+export interface VendaRegistradaNoAparelho {
+  readonly id: string;
+  /** Resolve quando o servidor confirma ou recusa a venda; sem rede, fica pendente até a volta da conexão. */
+  readonly noServidor: Promise<Result<void>>;
+}
+
+/** O documento da venda no formato de hoje (`vendaDoPdvV1`), em reais. */
+export type DocumentoDaVendaV1 = Readonly<Record<string, unknown>>;
 
 /** A venda lida numa transação: a versão gravada, a venda e o documento como veio (a base da edição). */
 export interface VendaLidaV2 {
@@ -81,7 +89,7 @@ const autoria = (
   acao,
   evento,
   resumo,
-  estoqueDelta: deltas,
+  estoqueDelta: deltas.length > 0 ? deltas : null,
   dia,
 });
 

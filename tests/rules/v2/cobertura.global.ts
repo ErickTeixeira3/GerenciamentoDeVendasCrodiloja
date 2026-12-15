@@ -45,7 +45,7 @@ export function teardown(): void {
     const resumo = JSON.parse(readFileSync(path.join(PASTA, arquivo), 'utf8')) as Record<string, boolean>;
     for (const [chave, sim] of Object.entries(resumo)) avaliadas.set(chave, (avaliadas.get(chave) ?? false) || sim);
   }
-  const regras = readFileSync('firestore.v2.rules', 'utf8');
+  const regras = readFileSync('firestore.rules', 'utf8');
   const linhaDe = (offset: number) => regras.slice(0, offset).split('\n').length;
   const faltam = [...avaliadas].filter(([, sim]) => !sim).map(([chave]) => Number(chave.split('-')[0]));
   const linhas = [...new Set(faltam.map(linhaDe))].sort((a, b) => a - b);

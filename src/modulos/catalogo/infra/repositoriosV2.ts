@@ -9,7 +9,7 @@ import { centavosDeReais } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { nomeDeBusca } from '@plataforma/dominio/texto';
 import { ouvirComEstado, type AoFalhar, type DocumentoLido, type EstadoDaLeitura } from '@plataforma/infra/leitura';
-import { gravarEConfirmar } from '@plataforma/infra/repositorioBaseV1';
+import { gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
 import {
   criarRepositorioDeTelaV2,
   DOCUMENTO_INEXISTENTE,
@@ -33,7 +33,7 @@ import {
   type ProdutoDoFormularioV2,
   type SaldosDoCatalogo,
 } from './produtoV2';
-import type { ProdutoDaTelaV1, RepositoriosDoCatalogo } from './repositorios';
+import type { ProdutoDaTelaV1 } from './produtoV2';
 
 export * from './produtoV2';
 
@@ -63,7 +63,7 @@ function criarRepositorioDeClassificacaoV2(
     renomear: (id: string, nome: string, _nomeAntigo: string | null = null) =>
       base.atualizar(id, { nome, nomeBusca: nomeDeBusca(nome) }, { acao: 'renomear' }),
     excluir: (id: string) => base.excluir(id, { acao: 'excluir' }),
-  } satisfies RepositoriosDoCatalogo['categorias'];
+  };
 }
 
 function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: OpcoesDoCatalogoV2) {
@@ -341,16 +341,9 @@ export function criarRepositoriosDoCatalogoV2(ctx: ContextoDoRepositorioV2, opco
   return {
     categorias: criarRepositorioDeClassificacaoV2(CATEGORIAS, 'Categoria', 'Categoria', ctx),
     colecoes: criarRepositorioDeClassificacaoV2(COLECOES, 'Colecao', 'Coleção', ctx),
-    produtos: criarRepositorioDeProdutosV2(ctx, opcoes) satisfies RepositoriosDoCatalogoDaTela['produtos'],
+    produtos: criarRepositorioDeProdutosV2(ctx, opcoes),
   };
 }
 
-/** O que as telas usam do catálogo: o mesmo que o v1 (sem o `base`), mais a restauração e a foto sob demanda. */
-export type RepositoriosDoCatalogoDaTela = {
-  readonly categorias: RepositoriosDoCatalogo['categorias'];
-  readonly colecoes: RepositoriosDoCatalogo['colecoes'];
-  readonly produtos: Omit<RepositoriosDoCatalogo['produtos'], 'base'> & {
-    restaurar(id: string): Promise<Result<void>>;
-    lerFoto(id: string): Promise<string | null>;
-  };
-};
+/** O que as telas usam do catálogo. */
+export type RepositoriosDoCatalogoDaTela = ReturnType<typeof criarRepositoriosDoCatalogoV2>;

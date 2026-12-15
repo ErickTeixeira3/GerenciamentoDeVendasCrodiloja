@@ -1,4 +1,4 @@
-// Gera as regras v2 do Firestore (F6-T06.b): `npm run rules:gerar` grava `firestore.v2.rules`;
+// Gera as regras v2 do Firestore (F6-T06.b, F6-T02.f): `npm run rules:gerar` grava `firestore.rules`;
 // `npm run rules:gerar -- --conferir` só confere que o arquivo está em dia (sai com erro se não estiver).
 // Carrega o TypeScript do gerador pelo Vite (`runnerImport`), com os atalhos do tsconfig.
 import fs from 'node:fs';
