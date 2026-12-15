@@ -157,6 +157,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0131](#r-0131) | 2026-12-15 | F6-T04 | Migrações M001–M014 e M016, executor, auditorias e aceite no emulador; executor integrado | Não |
 | [R-0132](#r-0132) | 2026-12-15 | F6-T08 | Reversão da virada (`reverter-corte`), com teste no emulador; executor integrado | Não |
 | [R-0133](#r-0133) | 2026-12-15 | F6-T02.d, F6-T04 | Auditoria: mesmos nomes de entidade no app e nas migrações; formas de pagamento auditadas pelo id da loja | Não |
+| [R-0134](#r-0134) | 2026-12-15 | F6 | Ponto de parada da F6 (cota de tokens): o que está feito, o que está com executores e de onde continuar | Não |
 
 ## Modelo de entrada
 
@@ -4472,3 +4473,56 @@ Copie o bloco abaixo para cada entrada nova.
 - **Arquivos:** `src/modulos/pagamentos/infra/repositoriosV2.ts` e o teste, `scripts/migrations/lib/comuns.ts`, `docs/refatoracao/03-modelo-dados-v2.md` e este registro. MAPA sem linha afetada.
 - **Como verificar:** `npx vitest run src/modulos/pagamentos scripts/migrations`.
 - **Como reverter:** `git revert` do commit.
+
+## R-0134
+
+**2026-12-15 · F6 · Ponto de parada (a cota de tokens do coordenador acabou): de onde continuar**
+
+- **Decisões e IDs:** F6; AGENTS.md §3 e §9. Pedido do usuário: "deixar registrado até onde as tarefas foram, para continuar com outro agente".
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0134)` na mensagem. Só documentação.
+- **Feito e integrado na F6 (R-0119 a R-0133):**
+  - T01, T06.a, T02.a, T02.b1, T02.c (R-0130), T02.d, T10.a, T10.b, T09.a, T04 (R-0131) e T08 (R-0132);
+  - a correção dos nomes da auditoria (R-0133).
+
+  Tudo o que é v2 continua **sem ligar no app**: produção e homologação seguem no layout `raiz`. O Chromium do Playwright foi reinstalado (`chromium-1255`).
+- **Com executores** (sem revisão do coordenador; podem ter parado no limite da cota):
+  1. **T06.b, regras v2 e índices:**
+     - worktree `C:\Users\erick\crodiloja-wt\f6-t06`, branch `agente/f6-t06`, emulador na instância 3;
+     - não pode substituir o `firestore.rules` da produção: gera um arquivo separado;
+     - o que foi repassado a ele:
+       - os mapas `por*` de `Resumos` são opcionais (R-0128);
+       - os nomes e ids da auditoria seguem o R-0133;
+       - se a leitura de `Estoques` e `Depositos` ficar restrita por `lojaIds`, o `Leitor` precisa de `array-contains`, e isso fica para a T02.f.
+  2. **T02.e, vendas v2:**
+     - worktree `C:\Users\erick\crodiloja-wt\f6-t02e`, branch `agente/f6-t02e`, criada sobre o `d6cad26`, emulador na instância 4;
+     - escopo: registrar num lote sem leitura, editar e cancelar em transação, `contextoPreco`, `VendasCustos` só leitura, e o tipo `VendaV2` completo;
+     - as conversões de venda saem de `scripts/migrations/lib/{vendaLegada,reversaoVendas}.ts` e vão para o módulo de vendas; o `npm run test:migracoes` tem de continuar igual (197 vendas iguais).
+- **Como retomar:**
+  1. Em cada worktree, olhar `git log` e `git status`, e ler `docs/refatoracao/pendentes/*.md`. Se o executor parou no meio, retomá-lo com um agente novo, que lê o pendente e continua; ou o coordenador termina.
+  2. Revisar o diff: nada de produção, segredo ou arquivo compartilhado fora do combinado.
+  3. Integrar com squash, numerando a partir do R-0135: mover o pendente para o REGISTRO, apagar o arquivo pendente, atualizar o status no plano e rodar o `verify` (mais `test:rules` para a T06.b, e `test:migracoes` e `test:integracao` para a T02.e).
+  4. Remover o worktree: primeiro a junction (`cmd /c rmdir <worktree>\node_modules`), depois `git worktree remove` e `git branch -D`.
+- **Falta na F6, nesta ordem:**
+  1. **T02.f (coordenador):**
+     - `src/app/composicao.ts` e `composicao.firebase.ts` passam ao layout `empresas`, com todos os `infra/repositoriosV2.ts`;
+     - a sessão v2 (T02.b2): participações v2, `Usuarios.ultimoContexto`, a claim `plataformaAdmin`, o aviso da D-83 e a sessão só de leitura;
+     - `criarLimitesV2` e `criarContadorDeUsoV2` ligados;
+     - o `criarContribuidorDoResumo` registrado em `vendas.contribuidoresDoLoteV2`;
+     - os pontos da foto na tela (miniatura no formulário e `lerFoto` no `Lightbox`; R-0130);
+     - a remoção dos repositórios e mappers v1 e de `participacoes/v1.ts`;
+     - os dados do E2E, da integração e do visual em v2. Ideia: rodar as migrações sobre os dados sintéticos v1;
+     - as mudanças visíveis do R-0130 e da T02.e no checklist e na matriz;
+     - se precisar, subir o limite do bundle só pelo medido (D-79).
+  2. **T09.b:** um `kit` que baixa dois componentes, a venda com dois pagamentos e a política de lote, pelos casos de uso v2.
+  3. **T05.a e T05.b:** o ensaio no emulador e, só pelo coordenador, na homologação, com o script `migrate:reverter`.
+  4. **Parar e perguntar ao usuário:**
+     - a data da contagem física (T03);
+     - a autorização da janela em produção (T07, protocolo do §6);
+     - as decisões de negócio levantadas:
+       - excluir um depósito zera o saldo dele?
+       - a foto de um produto excluído sai da contagem do plano?
+       - a contagem física não volta para a raiz na reversão;
+       - a venda nova revertida fica sem `taxaPagamentoConfig` e `regraPrecoNome`.
+- **Mudança visível:** nenhuma.
+- **Como verificar:** `git log --oneline` mostra do R-0130 ao R-0134; `git worktree list` mostra `f6-t06` e `f6-t02e`.
+- **Como reverter:** `git revert` do commit (só documentação).
