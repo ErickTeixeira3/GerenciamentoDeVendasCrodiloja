@@ -175,6 +175,29 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
     expect(tentativa.ok).toBe(false);
   });
 
+  it('excluir depósito com saldo zera Estoques no emulador sob regras v2 (decisão 2a)', async () => {
+    const d1 = idDe(await repos().depositos.criar('Loja'));
+    expect(
+      (await aparelho.sessao.casosDeUso.estoque.definir({ produtoId: 'p1', novo: 4, depositoId: d1, estoqueNaTela: 0 }))
+        .ok,
+    ).toBe(true);
+    expect((await repos().depositos.excluir(d1)).ok).toBe(true);
+    expect(await aparelho.ler(`${EMPRESA}/Depositos/${d1}`)).toMatchObject({ excluido: true });
+    expect(await aparelho.ler(`${EMPRESA}/Estoques/${d1}`)).toMatchObject({ porVariante: { p1: 0 } });
+  });
+
+  it('criar e excluir produto com foto atualizam FotosProdutos e Uso/atual no emulador sob regras v2 (decisão 2b)', async () => {
+    const wep = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
+    const pId = idDe(await repos().produtos.criar({ nome: 'Botton', preco: 5, estoque: 0, fotoUrl: wep }));
+    expect(await aparelho.ler(`${EMPRESA}/FotosProdutos/${pId}`)).toMatchObject({ excluido: false, versao: 1 });
+    expect(await aparelho.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ produtos: 1, fotos: 1 });
+
+    expect((await repos().produtos.excluir(pId)).ok).toBe(true);
+    expect(await aparelho.ler(`${EMPRESA}/Produtos/${pId}`)).toMatchObject({ excluido: true, versao: 2 });
+    expect(await aparelho.ler(`${EMPRESA}/FotosProdutos/${pId}`)).toMatchObject({ excluido: true, versao: 2 });
+    expect(await aparelho.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ produtos: 0, fotos: 0 });
+  });
+
   it('a atualização de um documento que não existe vem como documento.inexistente', async () => {
     const r = await repos().depositos.atualizar('nao-existe', { nome: 'x' });
     expect(r.ok ? null : r.erro.codigo).toBe('documento.inexistente');

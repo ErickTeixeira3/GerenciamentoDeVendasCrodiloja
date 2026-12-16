@@ -21,6 +21,7 @@ import {
   definirEstoqueV2,
   escreverOperacaoDeEstoque,
   reporEstoqueV2,
+  zerarEstoqueDoDepositoV2,
   SEM_DEPOSITO,
   type AjusteDeEstoque,
   type DefinicaoDeEstoque,
@@ -169,10 +170,15 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2) {
       });
     },
 
-    /** Exclusão lógica, com o uso (−1) no mesmo lote. O depósito padrão da loja não muda (a tela não o exclui). */
+    /** Exclusão lógica: zera saldos restantes do depósito (decisão 2a) e devolve o uso (−1) no lote da exclusão. */
     async excluir(id: string): Promise<Result<void>> {
       const anterior = await base.lerDoCache(id);
       if (anterior?.['excluido'] === true) return sucesso(undefined);
+      const alvoEstoque = deps.alvoDoEstoque(id);
+      const estoqueAtual = (await ctx.leitor.lerDocumento(alvoEstoque)) ?? (await ctx.leitor.lerDoCache(alvoEstoque));
+      const porVariante = (estoqueAtual?.['porVariante'] ?? {}) as Readonly<Record<string, unknown>>;
+      const zerado = await zerarEstoqueDoDepositoV2(deps, id, porVariante);
+      if (!zerado.ok) return zerado;
       return base.excluir(id, { acao: 'excluir' }, (lote, gravacao) => contar(lote, -1, gravacao.auditoriaId));
     },
 

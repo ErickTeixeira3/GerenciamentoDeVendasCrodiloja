@@ -24,7 +24,14 @@ export function criarContadorDeUsoV2(opcoes: OpcoesDoContadorDeUso): ContadorDeU
         const mes = mesNoFuso(uso.em, opcoes.fusoHorario);
         opcoes.usoDoMes.incrementar(escritas, mes, { vendas: uso.quantidade }, uso.operacao);
       } else {
-        opcoes.usoAtual.incrementar(escritas, undefined, { [uso.recurso]: uso.quantidade }, uso.operacao);
+        const deltas: Record<string, number> = { [uso.recurso]: uso.quantidade };
+        for (const [chave, qtd] of Object.entries(uso.extras ?? {})) {
+          if (!(LIMITES as readonly string[]).includes(chave) || chave === 'vendasMes') {
+            throw new Error(`Uso: recurso extra inválido em Uso/atual: ${chave}`);
+          }
+          deltas[chave] = qtd;
+        }
+        opcoes.usoAtual.incrementar(escritas, undefined, deltas, uso.operacao);
       }
     },
   };

@@ -297,3 +297,47 @@ export async function reporEstoqueV2(
   for (const resultado of await Promise.all(confirmacoes)) if (!resultado.ok) return resultado;
   return sucesso(undefined);
 }
+
+/**
+ * Zera os saldos de um depósito em lotes de até `ITENS_POR_LOTE_DA_REPOSICAO_V2` variantes, usado ao excluir o
+ * depósito (decisão 2a, R-0140).
+ */
+export async function zerarEstoqueDoDepositoV2(
+  deps: DependenciasDoEstoqueV2,
+  depositoId: string,
+  saldos: Readonly<Record<string, unknown>>,
+): Promise<Result<void>> {
+  const ajustes = Object.entries(saldos)
+    .filter((par): par is [string, number] => typeof par[1] === 'number' && Number.isFinite(par[1]))
+    .map(([varianteId, qtd]) => ({ varianteId, delta: -Math.round(qtd) }))
+    .filter((item) => item.delta !== 0);
+  if (ajustes.length === 0) return sucesso(undefined);
+  const confirmacoes: Promise<Result<void>>[] = [];
+  for (let inicio = 0; inicio < ajustes.length; inicio += ITENS_POR_LOTE_DA_REPOSICAO_V2) {
+    const parte = ajustes.slice(inicio, inicio + ITENS_POR_LOTE_DA_REPOSICAO_V2);
+    const lote = deps.unidadeDeTrabalho.lote();
+    escreverOperacaoDeEstoque(
+      deps,
+      lote,
+      {
+        entidade: 'Reposicao',
+        id: deps.geradorDeId.novoId(),
+        acao: 'ajustar',
+        resumo: `Zeramento de estoque ao excluir depósito: ${parte.length} produto(s)`,
+      },
+      parte.map((item) => ({
+        produtoId: item.varianteId,
+        varianteId: item.varianteId,
+        depositoId,
+        delta: item.delta,
+        tipo: 'AJUSTE',
+        motivo: 'Exclusão de depósito',
+      })),
+    );
+    const envio = lote.enviar();
+    if (!envio.ok) return envio;
+    confirmacoes.push(envio.valor.noServidor);
+  }
+  for (const resultado of await Promise.all(confirmacoes)) if (!resultado.ok) return resultado;
+  return sucesso(undefined);
+}

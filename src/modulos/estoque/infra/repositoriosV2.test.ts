@@ -140,6 +140,30 @@ describe('estoque v2: depósitos', () => {
     });
     conferirEsquemas(banco);
   });
+
+  it('excluir depósito com saldo em estoque zera porVariante e registra auditoria de reposição (decisão 2a)', async () => {
+    const { banco, estoque } = preparar({ depositos: 2 });
+    const d1 = ok(await estoque.depositos.criar({ nome: 'Principal', descricao: '', padrao: true })).id;
+    const d2 = ok(await estoque.depositos.criar('Filial')).id;
+    ok(await estoque.casosDeUso.definir({ produtoId: 'p1', novo: 7, depositoId: d2, estoqueNaTela: 0 }));
+    ok(await estoque.casosDeUso.definir({ produtoId: 'p2', novo: 3, depositoId: d1, estoqueNaTela: 0 }));
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${d2}`)?.['porVariante']).toEqual({ p1: 7 });
+
+    ok(await estoque.depositos.excluir(d2));
+
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${d2}`)?.['porVariante']).toEqual({ p1: 0 });
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${d1}`)?.['porVariante']).toEqual({ p2: 3 });
+    expect(banco.ler(`${DA_EMPRESA}/Depositos/${d2}`)).toMatchObject({ excluido: true });
+    expect(banco.ler(`${DA_EMPRESA}/Uso/atual`)).toMatchObject({ depositos: 1 });
+    const zeramentos = auditorias(banco).filter((a) => a?.startsWith('Reposicao-'));
+    expect(zeramentos).toHaveLength(1);
+    expect(banco.ler(`${DA_EMPRESA}/Auditoria/${zeramentos[0]}`)).toMatchObject({
+      entidade: 'Reposicao',
+      acao: 'ajustar',
+      estoqueDelta: [{ varianteId: 'p1', depositoId: d2, loteId: null, delta: -7 }],
+    });
+    conferirEsquemas(banco);
+  });
 });
 
 describe('estoque v2: movimentos', () => {

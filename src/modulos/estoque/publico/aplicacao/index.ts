@@ -4,6 +4,7 @@ export {
   ajustarEstoqueV2,
   definirEstoqueV2,
   reporEstoqueV2,
+  zerarEstoqueDoDepositoV2,
   SEM_DEPOSITO,
   type AjusteDeEstoque,
   type DefinicaoDeEstoque,

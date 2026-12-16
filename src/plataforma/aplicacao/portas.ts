@@ -24,6 +24,8 @@ export interface UsoContado {
   readonly recurso: string;
   /** Quanto somar (negativo ao excluir). */
   readonly quantidade: number;
+  /** Outros campos de `Uso/atual` alterados pela mesma operação (ex.: produto + foto no mesmo lote). */
+  readonly extras?: Readonly<Record<string, number>>;
   readonly em: Date;
   /** A auditoria da operação (`ultimaOperacao` do contador, D-74). */
   readonly operacao: string;

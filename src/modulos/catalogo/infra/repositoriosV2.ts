@@ -79,8 +79,20 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
     daLoja: false,
   }).entidades;
   const veCusto = opcoes.veCusto ?? true;
-  const contar = (escritas: Escritas, recurso: 'produtos' | 'fotos', quantidade: number, operacao: string) =>
-    ctx.contadorDeUso.contar(escritas, { recurso, quantidade, em: ctx.relogio.agora(), operacao });
+  const contar = (
+    escritas: Escritas,
+    recurso: 'produtos' | 'fotos',
+    quantidade: number,
+    operacao: string,
+    extras?: Readonly<Record<string, number>>,
+  ) =>
+    ctx.contadorDeUso.contar(escritas, {
+      recurso,
+      quantidade,
+      ...(extras ? { extras } : {}),
+      em: ctx.relogio.agora(),
+      operacao,
+    });
   const custoComHistorico = (custoCentavos: number, historico: readonly unknown[] = []) => ({
     custoCentavos,
     historico: [...historico, { desde: ctx.relogio.agora(), custoCentavos }],
@@ -188,12 +200,13 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
         { acao: 'criar', resumo: `Produto "${p.nome}" criado` },
         id,
       );
-      contar(lote, 'produtos', 1, produto.auditoriaId);
       const custo = centavosDeReais(Number(p.precoCusto) || 0);
       custos.criar(lote, { porVariante: { [id]: custoComHistorico(custo) } }, { acao: 'criar', resumo: '' }, id);
       if (medidas) {
         const gravada = fotos.criar(lote, { dataUrl: foto, ...medidas }, { acao: 'criar', resumo: '' }, id);
-        contar(lote, 'fotos', 1, gravada.auditoriaId);
+        contar(lote, 'fotos', 1, gravada.auditoriaId, { produtos: 1 });
+      } else {
+        contar(lote, 'produtos', 1, produto.auditoriaId);
       }
       acerto.valor?.(lote, { produtoId: id, varianteId: id, delta: Number(p.estoque || 0), motivo: 'Estoque inicial' });
     });
@@ -298,23 +311,60 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
     atualizar,
     alternarAtivo: (id: string, ativoAtual: unknown) =>
       base.atualizar(id, { ativo: !ativoAtual }, { acao: ativoAtual ? 'ocultar' : 'ativar' }),
-    /** Exclusão lógica, com o uso (−1). A foto fica (o produto pode voltar) e continua contada. */
+    /** Exclusão lógica do produto, da foto (decisão 2b) e do uso no mesmo lote/transação. */
     async excluir(id: string): Promise<Result<void>> {
-      if ((await base.lerDoCache(id))?.['excluido'] === true) return sucesso(undefined);
-      return base.excluir(id, { acao: 'excluir' }, (lote, gravacao) =>
-        contar(lote, 'produtos', -1, gravacao.auditoriaId),
-      );
+      const cache = await base.lerDoCache(id);
+      if (cache?.['excluido'] === true) return sucesso(undefined);
+      if (cache && cache['temFoto'] !== true) {
+        return base.excluir(id, { acao: 'excluir' }, (lote, gravacao) =>
+          contar(lote, 'produtos', -1, gravacao.auditoriaId),
+        );
+      }
+      return ctx.unidadeDeTrabalho.emTransacao(async (t) => {
+        const produtoAtual = await t.ler(base.alvo(id));
+        if (!produtoAtual || produtoAtual['excluido'] === true) return sucesso(undefined);
+        const prodGrav = base.entidades.excluir(t, id, produtoAtual, { acao: 'excluir' });
+        const fotoAtual = await t.ler(fotos.alvo(id));
+        if (fotoAtual && fotoAtual['excluido'] !== true) {
+          const fotoGrav = fotos.excluir(t, id, fotoAtual, { acao: 'excluir' });
+          contar(t, 'fotos', -1, fotoGrav.auditoriaId, { produtos: -1 });
+        } else {
+          contar(t, 'produtos', -1, prodGrav.auditoriaId);
+        }
+        return sucesso(undefined);
+      });
     },
-    /** Desfaz a exclusão: confere o limite do plano e soma o uso (+1). */
+    /** Desfaz a exclusão do produto e da foto (decisão 2b): confere os limites e soma o uso (+1). */
     async restaurar(id: string): Promise<Result<void>> {
       const anterior = await base.lerDoCache(id);
       if (!anterior) return falha(erroApp(DOCUMENTO_INEXISTENTE, { detalhes: { colecao: PRODUTOS, id } }));
       if (anterior['excluido'] !== true) return sucesso(undefined);
       const limite = await ctx.limites.conferir('produtos');
       if (!limite.ok) return limite;
-      return base.restaurar(id, { acao: 'restaurar' }, (lote, gravacao) =>
-        contar(lote, 'produtos', 1, gravacao.auditoriaId),
-      );
+      if (anterior['temFoto'] !== true) {
+        return base.restaurar(id, { acao: 'restaurar' }, (lote, gravacao) =>
+          contar(lote, 'produtos', 1, gravacao.auditoriaId),
+        );
+      }
+      return ctx.unidadeDeTrabalho.emTransacao(async (t) => {
+        const produtoAtual = await t.ler(base.alvo(id));
+        if (!produtoAtual) return falha(erroApp(DOCUMENTO_INEXISTENTE, { detalhes: { colecao: PRODUTOS, id } }));
+        if (produtoAtual['excluido'] !== true) return sucesso(undefined);
+        const fotoAtual = await t.ler(fotos.alvo(id));
+        if (fotoAtual && fotoAtual['excluido'] === true) {
+          const limiteFoto = await ctx.limites.conferir('fotos');
+          if (!limiteFoto.ok) return limiteFoto;
+        }
+        const reativar = { excluido: false, excluidoEm: null, excluidoPorUid: null };
+        const prodGrav = base.entidades.editar(t, id, produtoAtual, reativar, { acao: 'restaurar' });
+        if (fotoAtual && fotoAtual['excluido'] === true) {
+          const fotoGrav = fotos.editar(t, id, fotoAtual, reativar, { acao: 'restaurar' });
+          contar(t, 'fotos', 1, fotoGrav.auditoriaId, { produtos: 1 });
+        } else {
+          contar(t, 'produtos', 1, prodGrav.auditoriaId);
+        }
+        return sucesso(undefined);
+      });
     },
     /** A foto inteira, lida sob demanda (D-21): o data URL, ou `null` sem foto. */
     lerFoto(id: string): Promise<string | null> {

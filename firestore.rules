@@ -25,7 +25,7 @@ rules_version = '2';
 //   /Empresas/{e}/Convites/{id} [read]: 2
 //   /Empresas/{e}/Uso/atual [read]: 2
 //   /Empresas/{e}/Uso/atual [create]: 0
-//   /Empresas/{e}/Uso/atual [update]: 3
+//   /Empresas/{e}/Uso/atual [update]: 4
 //   /Empresas/{e}/Uso/{mes} [read]: 2
 //   /Empresas/{e}/Uso/{mes} [create]: 2
 //   /Empresas/{e}/Uso/{mes} [update]: 2
@@ -908,10 +908,15 @@ service cloud.firestore {
       let a = operacao(e, d);
       let campo = campoDoUso(a.entidade);
       let entidade = getAfter(docNaEmpresa(e, colecaoContada(a.entidade), a.entidadeId)).data; // [acesso]
+      let delta = d[campo] - resource.data[campo];
+      let comProduto = a.entidade == 'FotoProduto'
+        && d.diff(resource.data).affectedKeys().hasOnly(['fotos', 'produtos', 'atualizadoEm', 'ultimaOperacao'])
+        && (d.produtos - resource.data.produtos) == delta
+        && getAfter(docNaEmpresa(e, 'Produtos', a.entidadeId)).data.atualizadoEm == request.time; // [acesso]
       return operacaoNova(e, d)
-        && d.diff(resource.data).affectedKeys().hasOnly([campo, 'atualizadoEm', 'ultimaOperacao'])
-        && (d[campo] - resource.data[campo]) in [1, -1]
-        && entidade.versao == a.versao && entidade.atualizadoEm == request.time;
+        && delta in [1, -1]
+        && entidade.versao == a.versao && entidade.atualizadoEm == request.time
+        && (d.diff(resource.data).affectedKeys().hasOnly([campo, 'atualizadoEm', 'ultimaOperacao']) || comProduto);
     }
     // `Uso/{AAAA-MM}`: só a venda soma, em 1, no mês do dia guardado na auditoria dela (Q-30: o limite só avisa).
     match /Empresas/{e}/Uso/{mes} {

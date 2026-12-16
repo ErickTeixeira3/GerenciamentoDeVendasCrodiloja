@@ -2,12 +2,12 @@
 // §5.5): a empresa suspensa só lê, a encerrada só o admin acessa, a loja encerrada só lê, o teste vencido não bloqueia;
 // a coleção de um recurso desligado nega escrita; um cadastro contado acima do limite é negado, e a venda nunca.
 // Os contadores (`Uso`, `Estoques`, `Resumos`) não mudam sem a operação correspondente no mesmo lote.
-import { doc, increment, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
+import { doc, increment, serverTimestamp, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
 import { documentoValido, ONTEM } from './documentos';
 import { diaDaLoja } from './loteDaVenda';
-import { op, sementeDasOperacoes } from './operacoes';
+import { op, proprios, sementeDasOperacoes } from './operacoes';
 import {
   A,
   ADMIN,
@@ -15,10 +15,13 @@ import {
   conferir,
   empresa,
   encerrarAmbiente,
+  escreverEntidade,
   iniciarAmbiente,
   L1,
   L3,
   ler,
+  produto,
+  semente,
   SEM_LIMITES,
   semear,
   TITULAR,
@@ -160,5 +163,63 @@ describe('contadores (D-74): só mudam com a operação do mesmo lote', () => {
     await semearCom({});
     const ref = doc(banco(VENDEDOR), `${EMPRESA}/Lojas/${L1}/Resumos/${diaDaLoja(new Date())}`);
     await conferir('sem venda', false, setDoc(ref, { vendas: increment(1) }, { merge: true }));
+  });
+
+  it('Uso/atual: Produto + FotoProduto mudam fotos e produtos juntos, e não mudam sem o Produto (R-0140)', async () => {
+    const fotoAntes = documentoValido('empresa/FotosProdutos', { dataUrl: 'data:image/webp;base64,AA', bytes: 1 });
+    await semearCom({ [`${EMPRESA}/FotosProdutos/prod-1`]: fotoAntes });
+
+    const enviar = (
+      modo: 'criar' | 'excluir',
+      opts: { comProduto?: boolean; deltaProdutos?: number; campoExtra?: boolean } = {},
+    ) => {
+      const db = banco(TITULAR);
+      const lote = writeBatch(db);
+      const id = modo === 'criar' ? 'prod-com-foto' : 'prod-1';
+      const delta = modo === 'criar' ? 1 : -1;
+      if (opts.comProduto ?? true) {
+        escreverEntidade(lote, db, {
+          uid: TITULAR,
+          caminho: `${EMPRESA}/Produtos/${id}`,
+          entidade: 'Produto',
+          id,
+          lojaId: null,
+          dados:
+            modo === 'criar'
+              ? proprios(produto(id))
+              : { excluido: true, excluidoEm: serverTimestamp(), excluidoPorUid: TITULAR },
+          ...(modo === 'excluir'
+            ? { anterior: semente()[`${EMPRESA}/Produtos/${id}`] as Record<string, unknown>, acao: 'excluir' }
+            : {}),
+          versionada: true,
+        });
+      }
+      escreverEntidade(lote, db, {
+        uid: TITULAR,
+        caminho: `${EMPRESA}/FotosProdutos/${id}`,
+        entidade: 'FotoProduto',
+        id,
+        lojaId: null,
+        dados:
+          modo === 'criar'
+            ? proprios(fotoAntes)
+            : { excluido: true, excluidoEm: serverTimestamp(), excluidoPorUid: TITULAR },
+        ...(modo === 'excluir' ? { anterior: fotoAntes, acao: 'excluir' } : {}),
+      });
+      lote.update(doc(db, `${EMPRESA}/Uso/atual`), {
+        fotos: increment(delta),
+        produtos: increment(opts.deltaProdutos ?? delta),
+        ...(opts.campoExtra ? { depositos: increment(1) } : {}),
+        atualizadoEm: serverTimestamp(),
+        ultimaOperacao: `FotoProduto-${id}-${modo === 'criar' ? 1 : 2}`,
+      });
+      return lote.commit();
+    };
+
+    await conferir('criar produto com foto (+1/+1)', true, enviar('criar'));
+    await conferir('excluir produto com foto (-1/-1)', true, enviar('excluir'));
+    await conferir('foto mudando produtos sem gravar o produto', false, enviar('criar', { comProduto: false }));
+    await conferir('delta divergente em produtos', false, enviar('criar', { deltaProdutos: -1 }));
+    await conferir('campo extra junto de comProduto', false, enviar('criar', { campoExtra: true }));
   });
 });
