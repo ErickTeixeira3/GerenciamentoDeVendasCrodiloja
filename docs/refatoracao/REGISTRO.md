@@ -165,6 +165,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0139](#r-0139) | 2026-12-15 | F6-T05 | Ensaio da virada no emulador (`T05.a`: migração, auditorias, isolamento, edição v2 e `ops:restaurar`) e na homologação (`T05.b`: `crodiloja-hml`), mais script `migrate:reverter` | Não |
 | [R-0140](#r-0140) | 2026-12-16 | F6-T03 | Decisões da F6 (`T03` usando saldo atual; `2a` zerar depósito ao excluir; `2b` foto excluída fora do uso de forma atômica; `2c` e `2d` na reversão) + regras v2 (`firestore.rules`) e testes | Não |
 | [R-0141](#r-0141) | 2026-12-16 | F6-T05.c | Ensaio final pós-R4 (`pre-f6-t05c` / `pre-f6-t05c-sim`, semente `ensaio-20261216` no emulador, `deploy:hml` com regras atualizadas e simulação somente leitura em produção: 1.907 docs, 10% Spark) | Leitura (backup + dry-run prod) |
+| [R-0142](#r-0142) | 2026-12-16 | F6-T07 | Janela em produção (`crodiloja-599eb`): migração v1 → v2 (`1.907` docs), auditorias pós-migração, 15 índices `READY`, claim `plataformaAdmin` (`wItVVP…`), regras v2 e Hosting R5 (`2ac6cf536f337db9`); **F6 concluída** | **Sim** (migração, índices, regras, hosting, claim) |
 
 ## Modelo de entrada
 
@@ -4708,3 +4709,36 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run check:registro`, `npm run verify` e `npm run test:e2e`.
 - **Como reverter:** `git revert` deste commit (apenas documentação).
 - **De onde continuar:** obter confirmação explícita do usuário no protocolo `AGENTS.md` §6 para executar `F6-T07` em produção (`crodiloja-599eb`).
+
+## R-0142
+
+**2026-12-16 · F6-T07 · Janela em produção (`crodiloja-599eb`): migração v1 → v2, índices, claim `plataformaAdmin`, regras v2 e Hosting R5**
+
+- **Decisões e IDs:** F6-T07; D-42, D-56, D-57, D-59, D-70, D-74, D-75; plano §6.1 a §6.4; regras §2.1, §2.2 e §6.
+- **Confirmações do usuário (2026-12-16):**
+  1. Para backup e migração: `"sim, pode fazer o backup e a migração"`.
+  2. Para publicação dos índices, deploy R5 + regras v2, claim `plataformaAdmin` e registro: `"se estiver tudo certo com as auditorias, backups e com o plano num geral, pode executar"`.
+- **Ambiente:** produção (`crodiloja-599eb`), commit publicado `51e88df` (sem código alterado neste registro).
+- **Backups realizados (todos fora do repositório):**
+  - Pré-migração (`npm run backup:prod -- --rotulo pre-f6-t07`): `C:\Users\erick\crodiloja-backups\2026-12-16-pre-f6-t07` (436 docs na raiz, 4 contas, 20 arquivos, 1.397.091 bytes, SHA-256 `6aac314644b9ae586f9f25baaea5b45d3ee7e3227e45e11b13b8cabaf767b09a`).
+  - Pós-migração (`npm run backup:prod -- --rotulo pos-migracao-f6-t07`): `C:\Users\erick\crodiloja-backups\2026-12-16-pos-migracao-f6-t07` (2.358 docs consultados; 209 subcoleções / 1.901 docs, 25 arquivos, 6.757.384 bytes, SHA-256 `e69e1a615fcc218436e4bca23d27b82548dd30bcb5e89f8b898202f25e651777`).
+  - Pré-deploy índices (`E05FC619`): originalmente gravado como `pre-deploy-51e88df` e renomeado no disco (sem perda de arquivos) para `C:\Users\erick\crodiloja-backups\2026-12-16-pre-deploy-51e88df-indices` (2.358 docs, SHA-256 `63833f3338ac27350cd724d5461e5b2b4bc6f2269795f0bf87447cfbb2f9e828`).
+  - Pré-deploy R5 (`2EE694CD`): `C:\Users\erick\crodiloja-backups\2026-12-16-pre-deploy-51e88df` (2.358 docs, 11 índices, 25 arquivos, 6.763.445 bytes, SHA-256 `01d23f658a5e896c272b3ba8b70a3abd76721da1a84fc5f8909d1e77d3b55e28`).
+- **O que foi executado em produção:**
+  1. **Migração v1 → v2 (`npm run migrate -- --env prod --empresa crodiloja --apply --verify --backup-antes …\2026-12-16-pre-f6-t07 --confirmar B8B103D5`):**
+     - **1.907 documentos** gravados em 5 lotes (400 × 4 + 307; 10% da cota diária do Spark); 15 documentos de execução em `Migracoes` (`crodiloja-20261216T132010Z-Mnnn`, situação `"verificada"`); arquivo de desfazer em `C:\Users\erick\crodiloja-backups\migracoes\crodiloja-20261216T132010Z\desfazer.json`.
+     - Verificação pós-gravação: `esquema v2: 0 erro(s)`, `0` ausentes/diferentes, **197 vendas** conferidas uma a uma (`checkout@1`, 0 diferenças), **182 produtos**, **3 depósitos** (**388 unidades**), **118 logs legados**, **invariantes: 0 erro(s), 0 aviso(s)** (`Verificação: ok.`).
+  2. **Auditorias pós-migração sobre `2026-12-16-pos-migracao-f6-t07`:** `audit:schema` (**1.922 documentos v2**, 0 erros); `audit:invariantes` (**0 erros, 0 avisos**); `audit:recalcular` (**0 contadores diferentes**).
+  3. **Índices v2 (`npm run deploy:prod -- --so firestore:indexes --confirmar E05FC619`):** os **15 índices** (11 compostos + `Membros.uid`, incluindo `COLLECTION_GROUP`) atingiram estado **`READY`** antes da publicação do app e das regras.
+  4. **Auth (`accounts:update`):** custom claim `{ "plataformaAdmin": true }` gravada na conta `wItVVP…` (`eri…`, HTTP 200) e verificada via `npm run ops:contas`.
+  5. **Hosting R5 e regras v2 (`npm run deploy:prod -- --confirmar 2EE694CD`):** publicados a partir do commit `51e88df` em `https://crodiloja-599eb.web.app`.
+     - **Versão publicada no Hosting:** `2ac6cf536f337db9` (`2026-12-16T13:33:59.839Z`).
+     - **Versão de rollback (R4):** `a25d5576c29d0971` (`2026-12-14T18:07:00.455Z`, tag `prod-20261214-1`).
+     - **Ruleset publicado (`cloud.firestore`):** `20bbecce-a721-48cf-9940-3675b68880ed` (`2026-12-16T13:33:59.604017Z`, 1.268 linhas).
+- **Documentação:** `docs/refatoracao/02-plano.md` (**Fase 6 concluída**), `AGENTS.md` §8 e este registro.
+- **Como verificar:** `npm run ops:contas`, `npm run check:registro`, `npm run verify`; conferir nos tablets após recarregar o app e refazer login na conta `eri…` para renovar o token com `plataformaAdmin`.
+- **Como reverter:**
+  1. Hosting: `firebase hosting:clone crodiloja-599eb@a25d5576c29d0971 crodiloja-599eb:live`.
+  2. Regras: restaurar `firestore.rules` da tag `prod-20261214-1` e publicar (com confirmação §6).
+  3. Dados migrados: `npm run migrate -- --env prod --empresa crodiloja --desfazer C:\Users\erick\crodiloja-backups\migracoes\crodiloja-20261216T132010Z --backup-antes <backup> --confirmar <codigo>` (ou `migrate:reverter` caso haja gravações pós-virada em v2).
+- **De onde continuar:** recarregar tablets + login da conta admin para UAT rápida da R5 e iniciar a Fase 7.
