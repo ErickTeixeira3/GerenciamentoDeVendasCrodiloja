@@ -25,7 +25,7 @@ test('inativar sem confirmação, com aviso @PROD-13', async ({ page, banco }) =
   expect(await banco.documento(`${EMPRESA}/Produtos/${D.chaveiro.id}`)).toMatchObject({ ativo: false });
 });
 
-test('cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [BUG M13] @PROD-15 @PROD-18 @PROD-19 @PROD-20 @DADOS-02', async ({
+test('[M13 corrigido] cadastrar: validação e produto novo começa sem categoria e sem coleção @PROD-15 @PROD-18 @PROD-19 @PROD-20 @DADOS-02', async ({
   page,
   banco,
 }) => {
@@ -47,8 +47,8 @@ test('cadastrar: validação, 1ª categoria e 1ª coleção pré-selecionadas [B
   expect(novo).toMatchObject({
     precoCentavos: 1990,
     ativo: true,
-    categoriaId: D.catAdesivos.id, // 1ª em A-Z
-    colecaoId: D.colAurora.id,
+    categoriaId: null,
+    colecaoId: null,
     criadoPorUid: CONTA.uid,
   });
   expect(await banco.documento(`${EMPRESA}/Auditoria/Produto-${String(novo?.id)}-1`)).toMatchObject({
@@ -132,4 +132,70 @@ test('[M15 corrigido] depósito salvo que não existe mais: volta a "todos", sem
   await expect(page.locator('select', { has: page.locator('option[value="all"]') })).toHaveValue('all');
   await expect(page.getByTitle('Aumentar 1 unidade')).toHaveCount(0);
   expect(await lerDaSessao(page, 'estoque', 'depositoSelecionado')).toBe('all');
+});
+
+test('F7-T07: transferir entre depósitos, consultar movimentos do produto e excluir depósito com saldo transferindo @EST-01 @TAXDEP-10', async ({
+  page,
+  banco,
+}) => {
+  await abrirProdutos(page);
+  await page.getByRole('button', { name: 'Estoque', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Transferir' }).click();
+  const modalTransf = page.getByRole('dialog', { name: 'Transferir entre Depósitos' });
+  await modalTransf.getByLabel('De:').selectOption(D.depLoja);
+  await modalTransf.getByLabel('Para:').selectOption(D.depFeira);
+  await modalTransf.getByLabel(D.bottonG.nome).fill('2');
+  await modalTransf.getByRole('button', { name: 'Transferir (2 un)' }).click();
+  await expect(page.getByText('Transferência de 2 unidade(s) concluída!')).toBeVisible();
+  await expect
+    .poll(async () => (await banco.documento(`${EMPRESA}/Estoques/${D.depFeira}`)).porVariante)
+    .toMatchObject({ [D.bottonG.id]: 8 });
+
+  await page.getByPlaceholder('Buscar produto no estoque...').fill(D.bottonG.nome);
+  await page.getByTitle('Histórico de movimentos').first().click();
+  const modalHist = page.getByRole('dialog', { name: `Movimentos de ${D.bottonG.nome}` });
+  await expect(modalHist.getByText('Transferência (entrada)')).toBeVisible();
+  await modalHist.getByRole('button', { name: 'Fechar' }).first().click();
+
+  await page.getByRole('button', { name: /Gerenciar Depósitos/ }).click();
+  // 2º botão de excluir na lista (Feira, após Loja que é padrão e aparece primeiro)
+  await page.getByTitle('Excluir depósito').nth(1).click();
+  const confirmar = page.getByRole('dialog', { name: 'Excluir Depósito' });
+  await expect(confirmar.getByText(/tem .* unidade\(s\) em estoque\./)).toBeVisible();
+  await confirmar.getByRole('button', { name: 'Transferir unidades e excluir' }).click();
+  await expect(page.getByText('Depósito "Feira" excluído.')).toBeVisible();
+  await expect.poll(async () => (await banco.documento(`${EMPRESA}/Depositos/${D.depFeira}`)).excluido).toBe(true);
+});
+
+test('F7-T08 (A4): editar produto não tem campo de estoque e "Definir estoque" ajusta no depósito @PROD-18 @EST-07', async ({
+  page,
+  banco,
+}) => {
+  await abrirProdutos(page);
+  await page.getByPlaceholder('Pesquisar por nome do produto...').fill(D.bottonG.nome);
+  await expect(page.getByText('10 un')).toBeVisible();
+  await page.getByTitle('Editar produto').click();
+
+  const modal = page.getByRole('dialog', { name: 'Editar Produto' });
+  await expect(modal.getByLabel('Quantidade em Estoque')).toHaveCount(0);
+  await modal.getByRole('button', { name: 'Definir estoque' }).click();
+  await modal.getByLabel('Depósito para definir estoque').selectOption(D.depLoja);
+  await modal.getByLabel('Nova quantidade em estoque').fill('9');
+  await modal.getByRole('button', { name: 'Aplicar' }).click();
+  await expect(page.getByText('Estoque definido com sucesso!')).toBeVisible();
+
+  await expect
+    .poll(async () => (await banco.documento(`${EMPRESA}/Estoques/${D.depLoja}`)).porVariante)
+    .toMatchObject({ [D.bottonG.id]: 9 });
+  const movs = (await banco.colecao(`${EMPRESA}/MovimentosEstoque`)).filter((m) => m.produtoId === D.bottonG.id);
+  expect(movs.some((m) => m.tipo === 'DEFINICAO' && m.depositoId === D.depLoja)).toBe(true);
+
+  await modal.getByPlaceholder('R$ 0,00').first().fill('');
+  await modal.getByPlaceholder('R$ 0,00').first().pressSequentially('1600');
+  await modal.getByRole('button', { name: 'Atualizar Produto' }).click();
+  await expect(page.getByText(`Produto "${D.bottonG.nome}" atualizado com sucesso!`)).toBeVisible();
+  await expect
+    .poll(async () => (await banco.documento(`${EMPRESA}/Estoques/${D.depLoja}`)).porVariante)
+    .toMatchObject({ [D.bottonG.id]: 9 });
 });

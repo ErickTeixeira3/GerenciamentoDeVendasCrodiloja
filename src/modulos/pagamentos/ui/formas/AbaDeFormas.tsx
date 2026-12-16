@@ -24,6 +24,15 @@ export function AbaDeFormas() {
   const [salvando, setSalvando] = useState(false);
 
   const gravar = async () => {
+    const percentualInvalido = Object.values(config).some((forma) =>
+      [forma.taxa, forma.desconto].some(
+        (ajuste) => ajuste.ativo && ajuste.tipo === 'pct' && Number(ajuste.valor) > 100,
+      ),
+    );
+    if (percentualInvalido) {
+      toast.warning(t('pagamentos.percentualAcimaDeCem'));
+      return;
+    }
     setSalvando(true);
     const r = await salvar(config);
     setSalvando(false);

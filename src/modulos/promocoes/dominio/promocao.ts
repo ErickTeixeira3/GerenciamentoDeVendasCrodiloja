@@ -32,6 +32,8 @@ export interface Promocao {
   readonly desconto: Ajuste;
   /** Origens em que vale; `null` = todas (fim do sentinela `['todas']`). */
   readonly origemIds: readonly string[] | null;
+  /** Ordem de aplicação na cascata (menor primeiro; desempate por id). */
+  readonly ordem?: number;
 }
 
 /** O que a promoção precisa saber de cada linha do carrinho. */
@@ -98,17 +100,39 @@ export function criarEstrategiasV1(): Registro<EstrategiaDePromocao> {
 
 export const ESTRATEGIAS_V1 = criarEstrategiasV1().congelar();
 
-const CASA_ALVO: Readonly<Record<TipoAlvo, (l: LinhaParaPromocao, ids: readonly string[]) => boolean>> = {
+type AlvoDaLinha = Pick<LinhaParaPromocao, 'produtoId' | 'categoriaId' | 'colecaoId'>;
+
+const CASA_ALVO: Readonly<Record<TipoAlvo, (l: AlvoDaLinha, ids: readonly string[]) => boolean>> = {
   geral: () => true,
   categoria: (l, ids) => l.categoriaId !== null && ids.includes(l.categoriaId),
   colecao: (l, ids) => l.colecaoId !== null && ids.includes(l.colecaoId),
   produto: (l, ids) => ids.includes(l.produtoId),
 };
 
-const valeNaOrigem = (p: Promocao, origemId: string | null) =>
+export const promocaoValeNaOrigem = (p: Promocao, origemId: string | null): boolean =>
   p.origemIds === null || (origemId !== null && origemId !== '' && p.origemIds.includes(origemId));
 
-const temDesconto = (a: Ajuste) => (a.modo === 'valor' ? a.centavos > 0 : a.bp > 0);
+export const promocaoTemDesconto = (a: Ajuste): boolean => (a.modo === 'valor' ? a.centavos > 0 : a.bp > 0);
+
+/** Itens da lista que casam com o alvo da promoção (geral, categoria, coleção ou produto). */
+export function itensDoAlvoDaPromocao<T extends AlvoDaLinha>(
+  linhas: readonly T[],
+  promo: Pick<Promocao, 'tipoAlvo' | 'alvoIds'>,
+): T[] {
+  const casa = CASA_ALVO[promo.tipoAlvo as TipoAlvo] as
+    ((l: AlvoDaLinha, ids: readonly string[]) => boolean) | undefined;
+  return casa ? linhas.filter((l) => casa(l, promo.alvoIds)) : [];
+}
+
+/** Ordena promoções pela `ordem` ascendente (ausente no fim), com desempate determinístico por `id`. */
+export function ordenarPromocoes(promocoes: readonly Promocao[]): Promocao[] {
+  return [...promocoes].sort((a, b) => {
+    const oa = a.ordem ?? Number.MAX_SAFE_INTEGER;
+    const ob = b.ordem ?? Number.MAX_SAFE_INTEGER;
+    if (oa !== ob) return oa - ob;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+}
 
 /** Promoções aplicadas ao carrinho e o total (PDVVEN-11), na ordem da lista. */
 export function calcularPromocoesV1(
@@ -119,10 +143,8 @@ export function calcularPromocoesV1(
 ): { totalCentavos: Centavos; aplicadas: PromocaoAplicada[] } {
   const aplicadas: PromocaoAplicada[] = [];
   for (const promo of promocoes) {
-    if (!promo.ativo || !valeNaOrigem(promo, origemId) || !temDesconto(promo.desconto)) continue;
-    const casa = CASA_ALVO[promo.tipoAlvo as TipoAlvo] as
-      ((l: LinhaParaPromocao, ids: readonly string[]) => boolean) | undefined;
-    const doAlvo = casa ? linhas.filter((l) => casa(l, promo.alvoIds)) : [];
+    if (!promo.ativo || !promocaoValeNaOrigem(promo, origemId) || !promocaoTemDesconto(promo.desconto)) continue;
+    const doAlvo = itensDoAlvoDaPromocao(linhas, promo);
     const quantidade = doAlvo.reduce((t, l) => t + l.quantidade, 0);
     if (quantidade < promo.quantidadeMinima) continue;
     const subtotalCentavos = somar(...doAlvo.map((l) => l.subtotalCentavos));

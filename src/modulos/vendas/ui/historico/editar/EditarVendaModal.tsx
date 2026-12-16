@@ -8,6 +8,7 @@ import { useId } from 'react';
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { FonteDeEdicaoV2 } from '../dependencias';
 import { DadosDaEdicao } from './DadosDaEdicao';
 import { ItensDaEdicao } from './ItensDaEdicao';
 import { PreviaDoEstoque } from './PreviaDoEstoque';
@@ -22,11 +23,21 @@ export interface PropsDoEditarVendaModal {
   readonly produtos: ListaDeTelaV1;
   readonly editar: EditarVenda;
   readonly aoFechar: () => void;
+  readonly edicaoV2?: FonteDeEdicaoV2;
+  readonly veCusto?: boolean;
 }
 
-export function EditarVendaModal({ venda, origens, produtos, editar, aoFechar }: PropsDoEditarVendaModal) {
+export function EditarVendaModal({
+  venda,
+  origens,
+  produtos,
+  editar,
+  aoFechar,
+  edicaoV2,
+  veCusto = true,
+}: PropsDoEditarVendaModal) {
   const titulo = useId();
-  const edicao = useEditarVenda(venda, origens, editar, aoFechar);
+  const edicao = useEditarVenda(venda, origens, editar, aoFechar, edicaoV2, veCusto);
   return (
     <Modal
       aberto

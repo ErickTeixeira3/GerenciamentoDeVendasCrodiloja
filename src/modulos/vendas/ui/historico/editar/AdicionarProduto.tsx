@@ -59,7 +59,10 @@ export function AdicionarProduto({ produtos, aoEscolher }: Props) {
         ) : (
           encontrados.map((produto) => (
             <button key={produto.id} type="button" className={css.resultado} onClick={() => aoEscolher(produto)}>
-              <span className={css.nomeDoResultado}>{nomeDe(produto)}</span>
+              <span className={css.nomeDoResultado}>
+                {nomeDe(produto)}
+                {produto['ativo'] === false && <span className={css.inativo}>{t('catalogo.produto.inativo')}</span>}
+              </span>
               <span className={css.dadosDoResultado}>
                 <span className={css.estoqueDoResultado}>
                   {t('vendas.editar.estoque', { n: Number(produto['estoque']) || 0 })}

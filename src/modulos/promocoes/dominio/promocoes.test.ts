@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import { descreverPromocao } from './descricao';
-import { linhaDeItemV1, promocaoDeLegado } from './legado';
-import { calcularPromocoesV1, criarEstrategiasV1, type LinhaParaPromocao, type Promocao } from './promocao';
+import { linhaDeItemV1, promocaoDeDocumentoV2, promocaoDeLegado } from './legado';
+import {
+  calcularPromocoesV1,
+  criarEstrategiasV1,
+  ordenarPromocoes,
+  type LinhaParaPromocao,
+  type Promocao,
+} from './promocao';
 
 const promo = (extra: Partial<Promocao> = {}): Promocao => ({
   id: 'p',
@@ -122,6 +128,10 @@ describe('descreverPromocao (REGRA-21)', () => {
         promo({ modoAplicacao: 'atingiu', tipoAlvo: 'geral', desconto: { modo: 'percentual', bp: bp(1250) } }),
       ),
     ).toEqual({ condicao: 'A partir de 3 itens', desconto: '12.5%', alvo: 'Todo o Carrinho' });
+    expect(descreverPromocao(promo({ modoAplicacao: 'atingiu', tipoAlvo: 'colecao', alvoIds: ['c1'] })).alvo).toBe(
+      'COLEÇÃO (1)',
+    );
+    expect(descreverPromocao(promo({ tipoAlvo: 'outro' as 'geral' })).alvo).toBe('OUTRO (1)');
     expect(descreverPromocao(promo({ modoAplicacao: 'sumiu' })).condicao).toBe('');
   });
 
@@ -178,6 +188,51 @@ describe('formato de hoje', () => {
       categoriaId: 'k',
       quantidade: 0,
       subtotalCentavos: 0,
+    });
+  });
+
+  it('ordenarPromocoes e promocaoDeLegado preservam ordem numérica e desempate por id', () => {
+    const ordenada = ordenarPromocoes([
+      promo({ id: 'c' }),
+      promo({ id: 'b', ordem: 10 }),
+      promo({ id: 'a', ordem: 10 }),
+      promo({ id: 'd', ordem: 2 }),
+      promo({ id: 'e' }),
+    ]);
+    expect(ordenada.map((p) => p.id)).toEqual(['d', 'a', 'b', 'c', 'e']);
+    expect(promocaoDeLegado({ ordem: 5 }).ordem).toBe(5);
+    expect(promocaoDeLegado({ ordem: Number.NaN }).ordem).toBeUndefined();
+  });
+
+  it('promocaoDeDocumentoV2 converte promoção v2 com escopo, desconto e ordem', () => {
+    expect(
+      promocaoDeDocumentoV2('pr1', {
+        nome: 'Combo',
+        ativo: true,
+        tipoAlvo: 'categoria',
+        alvoIds: ['c1'],
+        quantidadeMinima: 3,
+        modoAplicacao: 'atingiu',
+        desconto: { modo: 'percentual', bp: 1000 },
+        escopo: { lojaIds: null, origemIds: ['o1'] },
+        ordem: 2,
+      }),
+    ).toEqual({
+      id: 'pr1',
+      nome: 'Combo',
+      ativo: true,
+      tipoAlvo: 'categoria',
+      alvoIds: ['c1'],
+      quantidadeMinima: 3,
+      modoAplicacao: 'atingiu',
+      desconto: { modo: 'percentual', bp: 1000 },
+      origemIds: ['o1'],
+      ordem: 2,
+    });
+    expect(promocaoDeDocumentoV2('pr2', { desconto: { modo: 'valor', centavos: 500 } })).toMatchObject({
+      origemIds: null,
+      modoAplicacao: 'lote',
+      desconto: { modo: 'valor', centavos: 500 },
     });
   });
 });

@@ -1,7 +1,7 @@
 // Um produto na aba Estoque (F5-T05.c; antes `ProdutosManager.jsx` 1626-1856; EST-07 a EST-10): categoria, coleção,
 // situação, nome e preços; o estoque no depósito (ou a soma); com um depósito escolhido, −1, +1 e "Definir X", que
 // abre o campo (Enter salva, Esc cancela).
-import { AlertTriangle, Check, Edit3, Layers, Minus, Plus, X } from 'lucide-react';
+import { AlertTriangle, Check, Edit3, History, Layers, Minus, Plus, X } from 'lucide-react';
 
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
@@ -24,6 +24,7 @@ export interface PropsDaLinha {
   readonly aoCancelar: () => void;
   readonly aoSalvar: () => void;
   readonly aoPasso: (delta: number) => void;
+  readonly aoHistorico?: () => void;
 }
 
 export function LinhaDoEstoque(props: PropsDaLinha) {
@@ -124,6 +125,17 @@ export function LinhaDoEstoque(props: PropsDaLinha) {
               </>
             )}
           </div>
+        )}
+        {props.aoHistorico && (
+          <button
+            type="button"
+            onClick={props.aoHistorico}
+            title={t('estoque.movimentos.abrir')}
+            aria-label={t('estoque.movimentos.abrir')}
+            className={css.historico}
+          >
+            <History size={15} aria-hidden="true" />
+          </button>
         )}
       </div>
     </div>

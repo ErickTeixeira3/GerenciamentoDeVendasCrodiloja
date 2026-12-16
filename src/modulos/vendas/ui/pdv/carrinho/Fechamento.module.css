@@ -25,24 +25,74 @@
   gap: 6px;
 }
 
-.atalho {
-  border-radius: 4px;
-  padding: 3px 6px;
+.automaticos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.automaticosTopo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.automaticosTitulo {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.acaoTodos {
   font-size: 11px;
   font-weight: 700;
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 2px 4px;
   cursor: pointer;
 }
 
-.auto {
-  background: rgb(var(--rgb-verde) / 0.12);
-  border: 1px solid rgb(var(--rgb-verde) / 0.3);
+.acaoTodos:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ajusteAutomatico {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
   color: var(--cor-sucesso);
 }
 
-.daRegra {
-  background: rgb(var(--rgb-amarelo) / 0.15);
-  border: 1px solid rgb(var(--rgb-amarelo) / 0.3);
-  color: rgb(var(--rgb-amarelo-escuro));
+.ajusteEsquerda {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ajusteNome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ajusteValor {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ajusteDesligado {
+  color: var(--text-muted);
+  text-decoration: line-through;
 }
 
 .tipo {
@@ -236,7 +286,8 @@
     padding: 2px 0;
     margin: 0;
   }
-  .linhaDoDesconto.semDesconto {
+  .linhaDoDesconto.semDesconto,
+  .automaticos.semDesconto {
     display: none;
   }
 

@@ -35,3 +35,6 @@ export function criarFormasV1(): Registro<FormaDePagamento> {
 }
 
 export const FORMAS_V1 = criarFormasV1().congelar();
+
+/** Rótulo curto da forma com acentuação ("Débito", "Crédito"), caindo no próprio id se desconhecida. */
+export const rotuloDaForma = (id: string): string => FORMAS_V1.obter(id)?.rotulo ?? id;

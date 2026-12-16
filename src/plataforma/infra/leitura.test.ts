@@ -131,4 +131,39 @@ describe('leitor em memória', () => {
     expect(await ctx.leitor.lerDoCache(alvo)).toEqual({ pix: { taxa: 0 } });
     expect(await ctx.leitor.lerDocumento(alvo)).toEqual({ pix: { taxa: 0 } });
   });
+
+  it('lê Versoes/{n}, lerVersaoVigente e consultarColecao com filtros e limite', async () => {
+    const { banco, ctx } = criarContextoTeste();
+    banco.semear(`${VENDAS}/v1`, { versao: 2, nome: 'atual' });
+    banco.semear(`${VENDAS}/v1/Versoes/1`, { versao: 1, nome: 'v1', vigenteDesde: new Date('2026-12-01T10:00:00Z') });
+    banco.semear(`${VENDAS}/v1/Versoes/2`, { versao: 2, nome: 'v2', vigenteDesde: new Date('2026-12-05T10:00:00Z') });
+
+    expect(await ctx.leitor.lerDocumento({ colecao: 'loja/Vendas', id: 'v1', versao: 1 })).toMatchObject({
+      nome: 'v1',
+    });
+    expect(
+      await ctx.leitor.lerVersaoVigente({ colecao: 'loja/Vendas', id: 'v1' }, new Date('2026-12-03T00:00:00Z')),
+    ).toMatchObject({ nome: 'v1' });
+    expect(
+      await ctx.leitor.lerVersaoVigente({ colecao: 'loja/Vendas', id: 'v1' }, new Date('2026-12-06T00:00:00Z')),
+    ).toMatchObject({ nome: 'v2' });
+    // Antes de qualquer versão gravada, cai para Versoes/1 (e depois documento atual)
+    expect(
+      await ctx.leitor.lerVersaoVigente({ colecao: 'loja/Vendas', id: 'v1' }, new Date('2026-11-01T00:00:00Z')),
+    ).toMatchObject({ nome: 'v1' });
+
+    banco.semear(`${VENDAS}/v2`, { origemId: 'o1', total: 20 });
+    banco.semear(`${VENDAS}/v3`, { origemId: 'o1', total: 50 });
+    banco.semear(`${VENDAS}/v4`, { origemId: 'o2', total: 30 });
+    const achadas = await ctx.leitor.consultarColecao(
+      'loja/Vendas',
+      [
+        { campo: 'origemId', op: '==', valor: 'o1' },
+        { campo: 'total', op: '>=', valor: 20 },
+      ],
+      { campo: 'total', direcao: 'desc' },
+      1,
+    );
+    expect(achadas.map((d) => d.id)).toEqual(['v3']);
+  });
 });

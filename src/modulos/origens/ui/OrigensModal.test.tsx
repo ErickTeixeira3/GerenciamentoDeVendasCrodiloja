@@ -231,4 +231,20 @@ describe('OrigensModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar nova origem' }));
     expect(campoDoNome()).toHaveValue('Rascunho');
   });
+
+  it('F7-T10: nome duplicado ao criar ou renomear origem emite aviso sem bloquear', async () => {
+    const warnings: string[] = [];
+    vi.spyOn(toast, 'warning').mockImplementation((m) => void warnings.push(m));
+    render(<Tela />);
+    fireEvent.change(campoDoNome(), { target: { value: ' evora ' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Criar' })));
+    expect(warnings).toContain('Já existe uma origem chamada "evora".');
+    expect(acoes.criar).toHaveBeenCalledWith('evora', null);
+
+    fireEvent.click(within(linhaDe('beta')).getByTitle('Renomear origem'));
+    fireEvent.change(screen.getByLabelText('Novo nome de "beta"'), { target: { value: 'Alfa' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Salvar nome' })));
+    expect(warnings).toContain('Já existe uma origem chamada "Alfa".');
+    expect(acoes.atualizar).toHaveBeenCalledWith('o2', 'Alfa');
+  });
 });

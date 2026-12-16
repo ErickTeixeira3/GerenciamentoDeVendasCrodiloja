@@ -17,7 +17,11 @@ import {
   useFiltrosProdutos,
   type ProdutoDaTela,
 } from '@modulos/catalogo/publico/ui/telas';
-import { filtrarEstoqueV1, type FiltroDeProdutosV1 } from '@modulos/catalogo/publico/dominio';
+import {
+  filtrarEstoqueV1,
+  type ClassificacoesValidas,
+  type FiltroDeProdutosV1,
+} from '@modulos/catalogo/publico/dominio';
 import {
   consultarEstoqueV1,
   depositoPadraoV1,
@@ -77,7 +81,8 @@ export function useEstoque({
 
   const [marcados, setMarcados] = useEstadoDaAba<string[]>('marcados', []);
   const filtrar = useMemo(
-    () => (ps: readonly ProdutoDaTela[], f: FiltroDeProdutosV1) => filtrarEstoqueV1(ps, { ...f, marcados }, estoqueDe),
+    () => (ps: readonly ProdutoDaTela[], f: FiltroDeProdutosV1, validos?: ClassificacoesValidas) =>
+      filtrarEstoqueV1(ps, { ...f, marcados }, estoqueDe, validos),
     [marcados, estoqueDe],
   );
   const filtros = useFiltrosProdutos({

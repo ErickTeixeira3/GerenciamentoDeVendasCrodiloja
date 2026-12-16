@@ -4,9 +4,11 @@ import { Package } from 'lucide-react';
 import type { ComponentType } from 'react';
 
 import type { ModuloUiDef } from '@plataforma/registros/modulo';
+import type { ComponenteDeSlot } from '@plataforma/ui/layout/Slots';
 
-export const UI_DO_CATALOGO: ModuloUiDef<ComponentType<{ size?: number }>> = {
+export const UI_DO_CATALOGO: ModuloUiDef<ComponentType<{ size?: number }>, ComponenteDeSlot> = {
   id: 'catalogo',
+  slots: ['catalogo.produto.card', 'catalogo.produto.formulario'],
   secoes: [
     {
       id: 'produtos',

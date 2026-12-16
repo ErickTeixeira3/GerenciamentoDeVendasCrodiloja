@@ -43,10 +43,12 @@ export function useDependenciasDeProdutos(sessao: ComposicaoDaSessao) {
         definir: casos.definir,
         ajustar: casos.ajustar,
         repor: casos.repor,
+        transferir: casos.transferir,
+        listarMovimentos: casos.listarMovimentos,
         definirDepositoPadrao: casos.definirDepositoPadrao,
         criarDeposito: (dados) => repos.depositos.criar(dados),
         atualizarDeposito: (id, dados) => repos.depositos.atualizar(id, dados),
-        excluirDeposito: (id) => repos.depositos.excluir(id),
+        excluirDeposito: (id, opcoes) => repos.depositos.excluir(id, opcoes),
         vincularOrigem: (origemId, depositoId) => repos.origens.definirDeposito(origemId, depositoId),
       },
     };

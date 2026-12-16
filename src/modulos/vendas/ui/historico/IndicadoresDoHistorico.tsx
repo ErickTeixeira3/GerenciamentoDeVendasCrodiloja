@@ -32,10 +32,12 @@ export function IndicadoresDoHistorico({ indicadores: i }: { readonly indicadore
         <div className={css.rotulo}>{t('vendas.historico.itens')}</div>
         <div className={classes(css.valor, css.itens)}>{t('vendas.historico.unidades', { n: i.itens })}</div>
       </div>
-      <div className={css.cartao}>
-        <div className={css.rotulo}>{t('vendas.historico.lucro')}</div>
-        <div className={classes(css.valor, css.lucro)}>{formatarReaisV1(i.lucro)}</div>
-      </div>
+      {i.lucro !== null && (
+        <div className={css.cartao}>
+          <div className={css.rotulo}>{t('vendas.historico.lucro')}</div>
+          <div className={classes(css.valor, css.lucro)}>{formatarReaisV1(i.lucro)}</div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 // Configuração de taxa e desconto por forma de pagamento (F2-T05; PDVVEN-12, PDVVEN-20; M5; plano §5.2).
-import { aplicarBp, minimo, ZERO, type Ajuste, type Centavos } from '@plataforma/dominio/dinheiro';
+import { aplicarBp, bp, centavos, minimo, ZERO, type Ajuste, type Centavos } from '@plataforma/dominio/dinheiro';
 import { ajusteDeLegado } from '@plataforma/dominio/dinheiroLegado';
 import type { Registro } from '@plataforma/registros/registro';
 import { FORMAS_V1, type FormaDePagamento } from './formas';
@@ -80,6 +80,33 @@ export function configDePagamentosDeLegado(
   const saida: Record<string, ConfigDaForma> = {};
   for (const [id, c] of Object.entries(normalizarFormasV1(doc, formas))) {
     saida[id] = { taxa: ajusteDaFormaDeV1(c.taxa), desconto: ajusteDaFormaDeV1(c.desconto) };
+  }
+  return saida;
+}
+
+/** Documento v2 de `Configuracoes/formasPagamento` ou `Versoes/{n}` (`metodos`) → `ConfigDePagamentos`. */
+export function configDePagamentosDeDocumentoV2(
+  doc: Readonly<Record<string, unknown>> | null | undefined,
+  formas: Registro<FormaDePagamento> = FORMAS_V1,
+): ConfigDePagamentos {
+  const metodos = (doc?.['metodos'] && typeof doc['metodos'] === 'object' ? doc['metodos'] : {}) as Readonly<
+    Record<string, Readonly<Record<string, unknown>>>
+  >;
+  const lerAjuste = (raw: unknown, habilitado: boolean): AjusteDaForma => {
+    const a = (raw && typeof raw === 'object' ? raw : {}) as Readonly<Record<string, unknown>>;
+    const ativo = habilitado && Boolean(a['ativo']);
+    if (a['modo'] === 'valor') {
+      const valor = centavos(Math.max(0, Math.round(Number(a['centavos']) || 0)));
+      return { ativo: ativo && valor > 0, ajuste: { modo: 'valor', centavos: valor } };
+    }
+    const percentual = bp(Math.max(0, Math.round(Number(a['bp']) || 0)));
+    return { ativo: ativo && percentual > 0, ajuste: { modo: 'percentual', bp: percentual } };
+  };
+  const saida: Record<string, ConfigDaForma> = {};
+  for (const id of formas.chaves()) {
+    const m = metodos[id];
+    const habilitado = m ? m['habilitado'] !== false : false;
+    saida[id] = { taxa: lerAjuste(m?.['taxa'], habilitado), desconto: lerAjuste(m?.['desconto'], habilitado) };
   }
   return saida;
 }

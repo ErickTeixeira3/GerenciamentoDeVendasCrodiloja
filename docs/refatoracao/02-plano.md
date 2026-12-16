@@ -1867,20 +1867,25 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
 ### F7. Regras de negócio novas
 
 - **F7-T01 · Motor `checkout@2`** (§5.6; corrige M17), com testes de propriedades. O registro de etapas nasce aqui (D-73).
+  - Status: concluída (R-0143).
 - **F7-T02 · PDV com `checkout@2`.**
   - Linhas de ajuste com interruptores.
   - Desconto manual em R$ ou % que soma aos demais.
   - Os botões "⚡ Auto" e "⚡ Aplicar" saem, substituídos por D-09, D-10 e D-12. O checklist registra a mudança.
   - As vendas novas passam a gravar `versaoMotor: checkout@2`. O `contextoPreco` já é gravado desde a F6-T02.
+  - Status: concluída (R-0144).
 - **F7-T03 · Entidades versionadas.** Toda alteração de produto, regra, promoção ou forma de pagamento grava uma `Versoes/{n}` no mesmo lote.
   - Status: cancelada (R-0011). Absorvida pela F6-T02, porque a virada precisa gravar `Versoes` desde o primeiro dia (D-75).
 - **F7-T04 · Edição de venda v2** (§5.7). Aplica S-03, S-04 (revista pela D-75) e D-36, com as permissões da D-46, e corrige A9 e M19. Prepara a devolução (E-06) e traz os testes de encaixe que passam pela edição (DoD-26).
+  - Status: concluída (R-0147).
 - **F7-T05 · Cancelamento v2.** Idempotente, com estorno no depósito certo. Traz os testes de encaixe que passam pelo cancelamento (DoD-26).
+  - Status: concluída (R-0145).
 - **F7-T06 · Histórico e KPIs só com o que foi gravado** (D-13, M11; corrige também o preço riscado quando a regra é mais cara).
   - Filtros por `categoriaIds` e `colecaoIds` da venda.
   - Com filtro ativo, os KPIs somam só os itens que casam.
   - "Faturamento sem regra" usa o preço de tabela gravado.
   - Lucro conforme a D-30, só para quem vê custo (§5.5), com o custo vigente na data da venda (D-29). Em períodos longos, o custo da consulta é medido antes; se passar do orçamento do §10, um resumo diário de custo, gravado sob demanda por quem vê custo e invalidado quando o resumo do dia muda, entra numa tarefa própria (D-78).
+  - Status: concluída (R-0146).
 - **F7-T07 · Estoque v2 nas telas** (A1, A2, A3).
   - "Todos" mostra o total real.
   - O depósito padrão fica na configuração.
@@ -1888,14 +1893,18 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
   - Excluir um depósito exige saldo zero ou transferência.
   - Nova função de **transferência entre depósitos**, necessária para A3.
   - Histórico de movimentos por produto.
+  - Status: concluída (R-0148).
 - **F7-T08 · Produto sem estoque absoluto (A4).** O campo do formulário vira atalho para "Definir estoque", que gera um movimento.
+  - Status: concluída (R-0149).
 - **F7-T09 · "Sem categoria" e "sem coleção" com um único significado.** Ids órfãos contam como "sem". Produto novo começa sem categoria e sem coleção (M13, PROD-15).
+  - Status: concluída (R-0150).
 - **F7-T10 · Validações da lista "baixa".**
   - Percentual até 100%.
   - Desconto até o subtotal.
   - Aviso de nome duplicado.
   - Confirmação para venda de R$ 0.
   - Acentos nos rótulos.
+  - Status: concluída (R-0151).
 - **Release R6 e UAT (Você).**
 
 ### F8. Segurança completa, equipe e novas empresas

@@ -11,6 +11,7 @@ import { ATOR_SEM_ACESSO } from '@plataforma/aplicacao/participacoes';
 import { sucesso } from '@plataforma/dominio/erros';
 import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
 import { toast } from '@plataforma/ui/avisos/toast';
+import { filaDeConfirmacao } from '@plataforma/ui/confirmacao/confirmar';
 import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
@@ -45,7 +46,13 @@ afterEach(() => {
 });
 
 /** Com `painelLateral`, a consulta de mídia do painel responde que sim (tablet deitado). */
-function renderizar({ painelLateral = false, produtos = PRODUTOS, origens = ORIGENS } = {}) {
+function renderizar({
+  painelLateral = false,
+  produtos = PRODUTOS,
+  origens = ORIGENS,
+  regras = [] as ListaDeTelaV1,
+  formas = {} as Readonly<Record<string, unknown>>,
+} = {}) {
   vi.stubGlobal('matchMedia', (consulta: string) => ({
     matches: painelLateral && consulta.includes('min-width: 900px'),
     addEventListener: () => undefined,
@@ -58,10 +65,10 @@ function renderizar({ painelLateral = false, produtos = PRODUTOS, origens = ORIG
       categorias: lista([]),
       origens: lista(origens),
       depositos: lista(DEPOSITOS),
-      regras: lista([]),
+      regras: lista(regras),
       promocoes: lista([]),
       vendas: lista([]),
-      formas: criarStoreDeColecao<Readonly<Record<string, unknown>>>({}),
+      formas: criarStoreDeColecao<Readonly<Record<string, unknown>>>(formas),
     },
     origemAtual: criarStoreDeColecao('o1'),
     carrinho,
@@ -147,5 +154,84 @@ describe('TelaDoPdv', () => {
   it('sem o ProvedorDoPdv, é erro de montagem', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => render(<TelaDoPdv />)).toThrow('A tela do PDV precisa do ProvedorDoPdv.');
+  });
+
+  it('checkout@2 no PDV: soma manual ao automático, alterna interruptores e desliga/religa todos sem violações', async () => {
+    const { container } = renderizar({
+      painelLateral: true,
+      regras: [
+        {
+          id: 'r1',
+          origemId: 'o1',
+          ativo: true,
+          descontoPadrao: { ativo: true, tipo: 'pct', valor: 10 },
+          comissaoPadrao: { ativo: false, tipo: 'pct', valor: 0 },
+        },
+      ],
+      formas: {
+        pix: { desconto: { ativo: true, tipo: 'pct', valor: 10 }, taxa: { ativo: false, tipo: 'pct', valor: 0 } },
+      },
+    });
+    adicionarBotton(); // R$ 10,00 -> regra 10% (-1,00 -> 9,00) -> pix 10% (-0,90 -> 8,10)
+    const painel = screen.getByRole('complementary', { name: 'Venda Atual' });
+    expect(painel.textContent).toContain('R$ 8,10');
+    expect(screen.queryByRole('button', { name: /⚡/ })).toBeNull();
+    expect(await violacoesGraves(container)).toEqual([]);
+
+    // Desconto manual soma aos automáticos (M6 corrigido) e modo alterna entre R$ e %
+    fireEvent.change(screen.getByLabelText('Valor do desconto manual'), { target: { value: '1.1' } });
+    expect(painel.textContent).toContain('R$ 7,00');
+
+    // Desligar o interruptor do Pix recalcula: R$ 10,00 -> regra -1,00 -> manual -1,10 = R$ 7,90
+    fireEvent.click(screen.getByRole('switch', { name: 'Pix (10%)' }));
+    expect(painel.textContent).toContain('R$ 7,90');
+
+    // Desligar todos / Religar todos
+    fireEvent.click(screen.getByRole('button', { name: 'Desligar todos' }));
+    expect(painel.textContent).toContain('R$ 8,90');
+    fireEvent.click(screen.getByRole('button', { name: 'Religar todos' }));
+    expect(painel.textContent).toContain('R$ 7,00');
+
+    // Alternar modo para % e zerar/digitar 10% sobre 8,10 = 0,81 -> total 7,29
+    fireEvent.click(screen.getByRole('button', { name: 'R$' }));
+    expect(screen.getByRole('button', { name: '%' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Valor do desconto manual'), { target: { value: '10' } });
+    expect(painel.textContent).toContain('R$ 7,29');
+
+    await act(async () => fireEvent.click(screen.getByTitle('Finalizar Venda')));
+    expect(registrar.mock.calls[0]?.[0]).toMatchObject({
+      versaoMotor: 'checkout@2',
+      subtotalCentavos: 1000,
+      descontoCentavos: 271,
+      totalCentavos: 729,
+      descontosDesligados: [],
+    });
+  });
+
+  it('F7-T10: limita % a 100%, desconto ao subtotal, confirma venda R$ 0,00 e acentua Crédito/Débito', async () => {
+    renderizar({ painelLateral: true });
+    adicionarBotton(); // R$ 10,00
+    const painel = screen.getByRole('complementary', { name: 'Venda Atual' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'R$' }));
+    fireEvent.change(screen.getByLabelText('Valor do desconto manual'), { target: { value: '120' } });
+    expect(avisos).toContain('O desconto percentual não pode ultrapassar 100%.');
+    expect(painel.textContent).toContain('R$ 0,00');
+
+    const pedir = vi.spyOn(filaDeConfirmacao, 'pedir').mockResolvedValueOnce(false);
+    await act(async () => fireEvent.click(screen.getByTitle('Finalizar Venda')));
+    expect(pedir).toHaveBeenCalledTimes(1);
+    expect(registrar).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '%' }));
+    fireEvent.change(screen.getByLabelText('Valor do desconto manual'), { target: { value: '25' } });
+    expect(avisos).toContain('O desconto não pode ultrapassar o subtotal da venda.');
+    expect(painel.textContent).toContain('R$ 0,00');
+
+    pedir.mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Crédito' }));
+    await act(async () => fireEvent.click(screen.getByTitle('Finalizar Venda')));
+    expect(registrar).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('dialog', { name: 'Venda Registrada!' }).textContent).toContain('CRÉDITO (1 itens)');
   });
 });

@@ -35,7 +35,7 @@ const campo = (nome: string) =>
 
 beforeEach(() => {
   avisos = [];
-  for (const tipo of ['success', 'error'] as const)
+  for (const tipo of ['success', 'error', 'warning'] as const)
     vi.spyOn(toast, tipo).mockImplementation((m) => void avisos.push(m));
 });
 afterEach(() => {
@@ -81,5 +81,13 @@ describe('AbaDeFormas', () => {
     const formas = montar({});
     act(() => formas.receber({ dinheiro: { desconto: { ativo: true, tipo: 'val', valor: 2 } } }));
     expect(campo('DESCONTO (PROMOÇÃO) – Dinheiro').value).toBe('2');
+  });
+
+  it('F7-T10: recusa percentual de taxa ou desconto acima de 100%', async () => {
+    montar({ pix: { taxa: { ativo: true, tipo: 'pct', valor: 2 } } });
+    fireEvent.change(campo('TAXA (CUSTO) – Pix'), { target: { value: '101' } });
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Salvar Configurações/ })));
+    expect(avisos).toEqual(['Percentuais de taxa ou desconto não podem ultrapassar 100%!']);
+    expect(dependencias.salvar).not.toHaveBeenCalled();
   });
 });

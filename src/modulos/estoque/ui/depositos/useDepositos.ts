@@ -3,10 +3,12 @@
 // (desfazendo antes o vínculo das origens) e ligar uma origem a um depósito.
 import { useState } from 'react';
 
+import { existeNomeDuplicado } from '@plataforma/dominio/texto';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
+import { resumoDoDepositoV1, type EstoqueDoProdutoV1 } from '../../dominio/estoqueV1';
 import type { AcoesDoEstoque } from '../dependencias';
 import type { DepositoDaTela } from '../estoque/useEstoque';
 
@@ -19,9 +21,17 @@ export interface OrigemDoDeposito {
 const erro = (chave: string, e: Parameters<typeof mensagemDoErro>[0]) =>
   toast.error(t(chave, { mensagem: mensagemDoErro(e) }));
 
+export interface ExclusaoPendente {
+  readonly deposito: DepositoDaTela;
+  readonly unidades: number;
+  readonly ligadas: readonly OrigemDoDeposito[];
+}
+
 export function useDepositos(
   depositos: readonly DepositoDaTela[],
   origens: readonly OrigemDoDeposito[],
+  estoques: readonly EstoqueDoProdutoV1[],
+  padraoId: string | null,
   acoes: AcoesDoEstoque,
 ) {
   const [nome, setNome] = useState('');
@@ -29,12 +39,15 @@ export function useDepositos(
   const [padrao, setPadrao] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [edicao, setEdicao] = useState<{ id: string; nome: string; descricao: string } | null>(null);
+  const [exclusaoPendente, setExclusaoPendente] = useState<ExclusaoPendente | null>(null);
 
   const criar = async () => {
     if (!nome.trim()) {
       toast.warning(t('estoque.depositos.semNome'));
       return;
     }
+    const limpo = nome.trim();
+    if (existeNomeDuplicado(depositos, limpo)) toast.warning(t('estoque.depositos.nomeDuplicado', { nome: limpo }));
     setEnviando(true);
     try {
       const r = await acoes.criarDeposito({
@@ -74,6 +87,9 @@ export function useDepositos(
       toast.warning(t('estoque.depositos.nomeVazio'));
       return;
     }
+    const limpo = edicao.nome.trim();
+    if (existeNomeDuplicado(depositos, limpo, edicao.id))
+      toast.warning(t('estoque.depositos.nomeDuplicado', { nome: limpo }));
     const r = await acoes.atualizarDeposito(edicao.id, {
       nome: edicao.nome.trim(),
       descricao: edicao.descricao.trim(),
@@ -93,8 +109,36 @@ export function useDepositos(
     else erro('estoque.depositos.erroPadrao', r.erro);
   };
 
+  const finalizarExclusao = async (
+    d: DepositoDaTela,
+    ligadas: readonly OrigemDoDeposito[],
+    transferirParaId?: string,
+  ) => {
+    setEnviando(true);
+    try {
+      const desligadas = await Promise.all(ligadas.map((o) => acoes.vincularOrigem(o.id, null)));
+      const falhaVinculo = desligadas.find((r) => !r.ok);
+      if (falhaVinculo && !falhaVinculo.ok) {
+        erro('estoque.depositos.erroExcluir', falhaVinculo.erro);
+        return;
+      }
+      const r = await acoes.excluirDeposito(d.id, transferirParaId ? { transferirParaId } : undefined);
+      if (r.ok) {
+        toast.success(t('estoque.depositos.excluido', { nome: d.nome }));
+        setExclusaoPendente(null);
+      } else erro('estoque.depositos.erroExcluir', r.erro);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
   const excluir = async (d: DepositoDaTela) => {
     const ligadas = origens.filter((o) => o.depositoId === d.id);
+    const { unidades } = resumoDoDepositoV1(estoques, d.id, padraoId);
+    if (unidades !== 0) {
+      setExclusaoPendente({ deposito: d, unidades, ligadas });
+      return;
+    }
     const confirmado = await confirmDialog({
       title: t('estoque.depositos.excluirTitulo'),
       message:
@@ -106,15 +150,7 @@ export function useDepositos(
       danger: true,
     });
     if (!confirmado) return;
-    const desligadas = await Promise.all(ligadas.map((o) => acoes.vincularOrigem(o.id, null)));
-    const falha = desligadas.find((r) => !r.ok);
-    if (falha && !falha.ok) {
-      erro('estoque.depositos.erroExcluir', falha.erro);
-      return;
-    }
-    const r = await acoes.excluirDeposito(d.id);
-    if (r.ok) toast.success(t('estoque.depositos.excluido', { nome: d.nome }));
-    else erro('estoque.depositos.erroExcluir', r.erro);
+    await finalizarExclusao(d, ligadas);
   };
 
   const vincular = async (origem: OrigemDoDeposito, depositoId: string) => {
@@ -146,6 +182,12 @@ export function useDepositos(
     salvarEdicao,
     tornarPadrao,
     excluir,
+    exclusaoPendente,
+    cancelarExclusao: () => setExclusaoPendente(null),
+    confirmarExclusao: (transferirParaId?: string) =>
+      exclusaoPendente
+        ? finalizarExclusao(exclusaoPendente.deposito, exclusaoPendente.ligadas, transferirParaId)
+        : Promise.resolve(),
     vincular,
   };
 }

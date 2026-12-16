@@ -5,13 +5,13 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { criarArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
-import { centavos } from '@plataforma/dominio/dinheiro';
+import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
 import { toast } from '@plataforma/ui/avisos/toast';
 import type { VendaRegistradaNoAparelho } from '../../aplicacao/vendasV2';
 import { adicionarAoCarrinho, type ProdutoDoCarrinho } from '../../dominio/checkout/carrinho';
-import { criarCarrinhoDaSessao, type StoreDoCarrinho } from '../carrinho';
+import { criarCarrinhoDaSessao, DESCONTO_MANUAL_ZERADO, type StoreDoCarrinho } from '../carrinho';
 import { useFinalizarVenda, type RegistrarVenda } from './useFinalizarVenda';
 
 const botton: ProdutoDoCarrinho = {
@@ -100,8 +100,10 @@ describe('useFinalizarVenda', () => {
     expect(sucessos).toEqual([]);
   });
 
-  it('a recusa do servidor, depois, só vai para o console (A6)', async () => {
+  it('a recusa do servidor, depois, só vai para o console (A6) e esvaziar o carrinho zera descontos', async () => {
     por(botton);
+    carrinho.alterar('descontoManual', { modo: 'percentual', bp: bp(1000) });
+    carrinho.alterar('descontosDesligados', ['forma:pix']);
     const console_ = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const recusa = erroApp('acesso.negado', { causa: 'regras' });
     const registrar = vi.fn<RegistrarVenda>(async () =>
@@ -111,5 +113,7 @@ describe('useFinalizarVenda', () => {
     await act(async () => expect(await result.current.finalizar(VENDA)).toBe('v2'));
     expect(console_).toHaveBeenCalledWith('Venda recusada pelo servidor:', 'regras');
     expect(carrinho.getState().itens).toEqual([]);
+    expect(carrinho.getState().descontoManual).toEqual(DESCONTO_MANUAL_ZERADO);
+    expect(carrinho.getState().descontosDesligados).toEqual([]);
   });
 });

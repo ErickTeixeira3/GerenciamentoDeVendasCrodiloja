@@ -11,7 +11,7 @@ import {
 } from './datas';
 import { codigoCurto, ehIdDeDocumento } from './ids';
 import { compararPorNome, compararTexto, ordenarPorNome } from './ordenacao';
-import { contemTermo, contemTermoV1, normalizarParaBusca } from './texto';
+import { contemTermo, contemTermoV1, existeNomeDuplicado, normalizarParaBusca } from './texto';
 
 describe('datas', () => {
   it('lê Timestamp, { seconds }, texto e número; inválido vira null', () => {
@@ -71,6 +71,14 @@ describe('texto', () => {
   it('a busca de hoje não ignora acentos', () => {
     expect(contemTermoV1('Coração', ' CORA ')).toBe(true);
     expect(contemTermoV1('Coração', 'coracao')).toBe(false);
+  });
+
+  it('existeNomeDuplicado compara normalizado e ignora o próprio id', () => {
+    const itens = [{ id: '1', nome: 'Coleção Verão' }];
+    expect(existeNomeDuplicado(itens, '   ')).toBe(false);
+    expect(existeNomeDuplicado(itens, '  colecao verao ')).toBe(true);
+    expect(existeNomeDuplicado(itens, 'Coleção Verão', '1')).toBe(false);
+    expect(existeNomeDuplicado(itens, 'Outra', '2')).toBe(false);
   });
 });
 

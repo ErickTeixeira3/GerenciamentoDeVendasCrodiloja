@@ -150,7 +150,7 @@ export function vendasSinteticas(
         depositoId: D.depLoja,
         depositoNome: 'Loja',
         pagamentos: [{ forma: 'debito', valorCentavos: 2000, parcelas: 1, transacao: null }],
-        itens: [item(D.chaveiro, 1, D.catChaveiros, null)],
+        itens: [{ ...item(D.chaveiro, 1, D.catChaveiros, null), descontoAlocadoCentavos: 500, totalCentavos: 2000 }],
         subtotalCentavos: 2500,
         descontoCentavos: 500,
         totalCentavos: 2000,

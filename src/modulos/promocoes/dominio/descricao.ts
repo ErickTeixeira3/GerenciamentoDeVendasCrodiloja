@@ -13,6 +13,12 @@ export interface DescricaoDePromocao {
   readonly alvo: string;
 }
 
+const ROTULOS_DO_ALVO: Readonly<Record<string, string>> = {
+  categoria: 'CATEGORIA',
+  colecao: 'COLEÇÃO',
+  produto: 'PRODUTO',
+};
+
 export function descreverPromocao(
   promo: Promocao,
   estrategias: Registro<EstrategiaDePromocao> = ESTRATEGIAS_V1,
@@ -24,6 +30,9 @@ export function descreverPromocao(
       promo.desconto.modo === 'percentual'
         ? `${percentualDeBp(promo.desconto.bp)}%`
         : formatarReaisV1(promo.desconto.centavos / 100),
-    alvo: promo.tipoAlvo === 'geral' ? 'Todo o Carrinho' : `${promo.tipoAlvo.toUpperCase()} (${promo.alvoIds.length})`,
+    alvo:
+      promo.tipoAlvo === 'geral'
+        ? 'Todo o Carrinho'
+        : `${ROTULOS_DO_ALVO[promo.tipoAlvo] ?? promo.tipoAlvo.toUpperCase()} (${promo.alvoIds.length})`,
   };
 }

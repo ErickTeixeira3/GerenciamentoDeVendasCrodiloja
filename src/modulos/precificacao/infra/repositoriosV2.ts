@@ -10,7 +10,7 @@ import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@platafo
 import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
 import { listaComExcluidosV1, nomeV1, type DocumentoV1 } from '@plataforma/infra/v1';
 import { REGRAS_DE_PRECO } from '../colecoes';
-import { regraDeLegado } from '../dominio/legado';
+import { regraDeDocumentoV2, regraDeLegado } from '../dominio/legado';
 
 const ajusteV2 = (a: Ajuste | null): Dados | null =>
   a === null
@@ -108,6 +108,16 @@ export function criarRepositoriosDaPrecificacaoV2(
       alternarAtivo: (id: string, ativoAtual: unknown) =>
         base.atualizar(id, { ativo: !ativoAtual }, { acao: 'editar' }),
       excluir: (id: string) => base.excluir(id, { acao: 'excluir' }, undefined, { ativo: false }),
+      /** Lê a versão `versao` da regra em `Versoes/{versao}` (D-75, F7-T04). */
+      async lerVersao(id: string, versao: number) {
+        const dados = await ctx.leitor.lerDocumento({ colecao: REGRAS_DE_PRECO, id, versao });
+        return dados ? regraDeDocumentoV2(id, dados) : null;
+      },
+      /** Lê a versão vigente da regra da `origemId` no instante `em` (D-15, §5.7). */
+      async lerVigenteEm(origemId: string, em: Date) {
+        const dados = await ctx.leitor.lerVersaoVigente({ colecao: REGRAS_DE_PRECO, id: origemId }, em);
+        return dados ? regraDeDocumentoV2(origemId, dados) : null;
+      },
     },
   };
 }

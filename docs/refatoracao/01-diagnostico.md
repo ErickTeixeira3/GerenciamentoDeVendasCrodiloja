@@ -259,7 +259,7 @@ Os itens abaixo já foram deduplicados entre as auditorias. **✔** indica que f
 | M10 | Itens adicionados durante "Gravando..." são apagados pelo `clearCart` depois do `await` | PDV:642 |
 | M11 | **O histórico se reescreve.** Filtros, chips e o "faturamento sem regra" da VendasList usam a categoria, a regra e o preço **atuais** do produto. Com filtro de categoria, os KPIs somam a venda inteira | VendasList:117, 127, 155-249 |
 | M12 | O formulário de regra reinicia a cada snapshot de regras ou eventos. `FormasPagamentoConfig` sobrescreve edições a cada snapshot | RegraPrecoModal:96-179; FormasPagamentoConfig:42-74 |
-| M13 | "Sem categoria" tem semânticas diferentes: o agrupamento inclui ids órfãos, o filtro não. Editar ou criar produto **atribui a 1ª categoria e coleção** sem aviso | ProdutosManager:87, 353, 375-392 |
+| M13 ✔ | "Sem categoria" tem semânticas diferentes: o agrupamento inclui ids órfãos, o filtro não. Editar ou criar produto **atribui a 1ª categoria e coleção** sem aviso | ProdutosManager:87, 353, 375-392 (corrigido na F7-T09) |
 | M14 | Criar depósito marcado como "padrão" não desmarca o anterior, resultando em 2 padrões. `setDefault` não é atômico | DepositosModal:77, 137-149 |
 | M15 ✔ | Chaves de localStorage desatualizadas não são validadas. `crodiloja_selected_deposit` aponta para depósito inexistente, e os ajustes gravam numa chave fantasma. `crodiloja_event_id` aponta para origem excluída, gerando filtro fantasma em Vendas e id inválido em Regras | ProdutosManager:262-272; App:43, 178 |
 | M16 | A edição inline de estoque persiste ao trocar de depósito A→B: Enter grava em B o valor que era de A | ProdutosManager:267-272 |
@@ -287,10 +287,10 @@ Agrupados por tema.
 - O `theme-color` é fixo no escuro.
 
 **Validações ausentes**
-- Percentuais (comissão, taxa, desconto) aceitam mais de 100%.
-- Desconto maior que o subtotal é gravado.
-- Nomes duplicados de categoria, coleção e origem são aceitos.
-- Desconto de 100% gera venda de R$0 sem confirmação.
+- Percentuais (comissão, taxa, desconto) aceitam mais de 100%. **Corrigido na F7-T10 (`R-0151`).**
+- Desconto maior que o subtotal é gravado. **Corrigido na F7-T10 (`R-0151`).**
+- Nomes duplicados de categoria, coleção e origem são aceitos. **Aviso não bloqueante em produto, categoria, coleção, depósito e origem na F7-T10 (`R-0151`).**
+- Desconto de 100% gera venda de R$0 sem confirmação. **Confirmação adicionada na F7-T10 (`R-0151`).**
 
 **Auditoria**
 - Os logs usam o relógio do cliente e "R$ 12.50" com ponto.
@@ -300,7 +300,7 @@ Agrupados por tema.
 **Outros**
 - Lote com mais de 500 produtos estoura o `writeBatch`. **Corrigido na F3-T04 (R-0068).**
 - Possível PNG gigante no Safari (canvas sem WebP).
-- Rótulos de forma de pagamento sem acento: "DEBITO", "CREDITO".
+- Rótulos de forma de pagamento sem acento: "DEBITO", "CREDITO". **Corrigido na F7-T10 (`R-0151`), usando `rotuloDaForma` (`DÉBITO`, `CRÉDITO`) e `"COLEÇÃO"`.**
 
 ---
 
@@ -819,7 +819,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
 **Lista**
 - [ ] **PROD-04** Ordem A-Z pt-BR. Busca por nome com X.
-- [ ] **PROD-05** Filtros múltiplos de categoria e coleção, com "Sem categoria" e "Sem coleção" (casam só sem id).
+- [ ] **PROD-05** Filtros múltiplos de categoria e coleção, com "Sem categoria" e "Sem coleção" (F7-T09: casam também com ids órfãos, mesma semântica do agrupamento).
 - [ ] **PROD-06** "Mostrando X de Y". "Limpar filtros" não limpa o agrupamento.
 - [ ] **PROD-07** "Organizar: Por Categoria | Por Coleção" em 2 níveis.
   - Grupos "Sem Categoria" e "Geral / Sem Coleção" ficam por último e incluem ids órfãos.
@@ -835,7 +835,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **PROD-14** Editar. Excluir com confirmação "Excluir Produto" e soft delete. Não há interface de restauração.
 
 **Modal de produto**
-- [ ] **PROD-15** **Novo:** pré-seleciona a 1ª categoria e a 1ª coleção, ativo, estoque 0. **[BUG M13]**
+- [ ] **PROD-15** **Novo:** começa sem categoria e sem coleção, ativo, estoque 0. **[M13 corrigido — F7-T09]**
 - [ ] **PROD-16** **Editar:** preço e custo formatados. Categoria e coleção do produto, ou a primeira se não houver. Estoque legado.
 - [ ] **PROD-17** **Foto:**
   - Conversão para WebP com 600 px e qualidade 0,82; aparece "Carregando foto..." durante a conversão. Toast "Foto anexada".

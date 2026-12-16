@@ -1,92 +1,103 @@
-// Os descontos do carrinho num bloco só (F5-T03.b1; antes `PDVView.jsx` 572-652; PDVVEN-13 a PDVVEN-16; M6): o campo
-// do `checkout@1` (R$ ou %), "⚡ Auto" para voltar ao automático e "⚡ Aplicar" para o desconto padrão da regra da
-// origem. Um bloco só porque a F7-T02 o refaz (a cascata nova); hoje a máquina do campo é a do domínio.
+// Os descontos do carrinho no checkout@2 (F7-T02; D-09 a D-12, D-31; M6 corrigido): campo de desconto manual
+// (R$ ou %, que soma aos demais) e lista de descontos automáticos (promoções, desconto da regra e forma de
+// pagamento) com interruptores individuais e ação para desligar/religar todos.
 import { Percent } from 'lucide-react';
 
-import { reaisDeCentavos, type Ajuste, type Centavos } from '@plataforma/dominio/dinheiro';
 import { textoDoAjusteV1 } from '@modulos/pagamentos/publico/dominio';
+import { reaisDeCentavos, ZERO, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { t } from '@plataforma/i18n/t';
-import { toast } from '@plataforma/ui/avisos/toast';
 import { classes } from '@plataforma/ui/componentes/classes';
-import {
-  alternarTipoDoDesconto,
-  aplicarDescontoDaRegra,
-  digitarDesconto,
-  podeAplicarDescontoDaRegra,
-  podeRestaurarAutomatico,
-  restaurarAutomatico,
-  type CampoDeDesconto,
-} from '../../../dominio/checkout/campoDeDesconto';
+import { ToggleSwitch } from '@plataforma/ui/componentes/ToggleSwitch';
+import type { AjusteCalculadoV2 } from '../../../dominio/checkout/etapas';
 import { reaisV1 } from './formato';
 import css from './Fechamento.module.css';
 
 interface Props {
-  readonly campo: CampoDeDesconto;
-  readonly aoMudarCampo: (mudar: (campo: CampoDeDesconto) => CampoDeDesconto) => void;
-  readonly automatico: Centavos;
-  readonly descontoDaRegra: Ajuste | null;
+  readonly descontoManual: Ajuste;
+  readonly aoMudarManual: (valor: number) => void;
+  readonly aoAlternarModoManual: () => void;
+  readonly ajustes: readonly AjusteCalculadoV2[];
+  readonly aoAlternarAutomatico: (chave: string) => void;
+  readonly aoDefinirTodosAutomaticos: (ligados: boolean) => void;
   /** Há desconto na venda (no celular deitado, a linha some sem desconto). */
   readonly comDesconto: boolean;
   readonly travado: boolean;
 }
 
-export function BlocoDeDescontos({ campo, aoMudarCampo, automatico, descontoDaRegra, comDesconto, travado }: Props) {
-  const emValor = campo.entrada.modo === 'valor';
-  const valor = campo.entrada.modo === 'valor' ? reaisDeCentavos(campo.entrada.centavos) : campo.entrada.bp / 100;
+const rotuloDoAjuste = (a: AjusteCalculadoV2): string =>
+  a.tipo !== 'PROMOCAO' && a.config ? `${a.nome} (${textoDoAjusteV1(a.config)})` : a.nome;
+
+export function BlocoDeDescontos({
+  descontoManual,
+  aoMudarManual,
+  aoAlternarModoManual,
+  ajustes,
+  aoAlternarAutomatico,
+  aoDefinirTodosAutomaticos,
+  comDesconto,
+  travado,
+}: Props) {
+  const emValor = descontoManual.modo === 'valor';
+  const valor = emValor ? reaisDeCentavos(descontoManual.centavos) : descontoManual.bp / 100;
+  const automaticos = ajustes.filter((a) => a.automatico);
+  const algumLigado = automaticos.some((a) => !a.desligado);
+
   return (
-    <div className={classes(css.linhaDoDesconto, !comDesconto && css.semDesconto)}>
-      <span className={css.rotuloDoDesconto}>
-        <Percent size={14} aria-hidden="true" /> {t('pdv.desconto.rotulo')}
-      </span>
-      <div className={css.controlesDoDesconto}>
-        {podeRestaurarAutomatico(campo, automatico) && (
-          <button
-            type="button"
-            className={classes(css.atalho, css.auto)}
-            title={t('pdv.desconto.autoTitulo')}
-            disabled={travado}
-            onClick={() => aoMudarCampo((atual) => restaurarAutomatico(atual, automatico))}
-          >
-            {t('pdv.desconto.auto', { valor: reaisV1(automatico) })}
+    <>
+      <div className={classes(css.linhaDoDesconto, !comDesconto && css.semDesconto)}>
+        <span className={css.rotuloDoDesconto}>
+          <Percent size={14} aria-hidden="true" /> {t('pdv.desconto.rotulo')}
+        </span>
+        <div className={css.controlesDoDesconto}>
+          <button type="button" className={css.tipo} disabled={travado} onClick={aoAlternarModoManual}>
+            {emValor ? 'R$' : '%'}
           </button>
-        )}
-        {descontoDaRegra && podeAplicarDescontoDaRegra(campo, descontoDaRegra) && (
-          <button
-            type="button"
-            className={classes(css.atalho, css.daRegra)}
-            title={t('pdv.desconto.regraTitulo')}
+          <input
+            type="number"
+            min="0"
+            step="any"
+            placeholder="0,00"
+            aria-label={t('pdv.desconto.campo')}
+            className={css.campo}
+            value={valor || ''}
             disabled={travado}
-            onClick={() => {
-              aoMudarCampo((atual) => aplicarDescontoDaRegra(atual, descontoDaRegra));
-              toast.info(t('pdv.desconto.regraAplicada'));
-            }}
-          >
-            {t('pdv.desconto.aplicar', { valor: textoDoAjusteV1(descontoDaRegra) })}
-          </button>
-        )}
-        <button
-          type="button"
-          className={css.tipo}
-          disabled={travado}
-          onClick={() => aoMudarCampo(alternarTipoDoDesconto)}
-        >
-          {emValor ? 'R$' : '%'}
-        </button>
-        <input
-          type="number"
-          min="0"
-          step="any"
-          placeholder="0,00"
-          aria-label={t('pdv.desconto.campo')}
-          className={css.campo}
-          value={valor || ''}
-          disabled={travado}
-          onChange={(e) => {
-            const digitado = Number(e.target.value);
-            aoMudarCampo((atual) => digitarDesconto(atual, digitado));
-          }}
-        />
+            onChange={(e) => aoMudarManual(Number(e.target.value))}
+          />
+        </div>
       </div>
-    </div>
+
+      {automaticos.length > 0 && (
+        <div className={classes(css.automaticos, !comDesconto && css.semDesconto)}>
+          <div className={css.automaticosTopo}>
+            <span className={css.automaticosTitulo}>{t('pdv.desconto.automaticos')}</span>
+            <button
+              type="button"
+              className={css.acaoTodos}
+              disabled={travado}
+              onClick={() => aoDefinirTodosAutomaticos(!algumLigado)}
+            >
+              {algumLigado ? t('pdv.desconto.desligarTodos') : t('pdv.desconto.religarTodos')}
+            </button>
+          </div>
+          {automaticos.map((a) => {
+            const rotulo = rotuloDoAjuste(a);
+            return (
+              <div key={a.chave} className={classes(css.ajusteAutomatico, a.desligado && css.ajusteDesligado)}>
+                <span className={css.ajusteEsquerda}>
+                  <ToggleSwitch
+                    ligado={!a.desligado}
+                    aoMudar={() => aoAlternarAutomatico(a.chave)}
+                    rotulo={rotulo}
+                    desabilitado={travado}
+                  />
+                  <span className={css.ajusteNome}>{rotulo}</span>
+                </span>
+                <span className={css.ajusteValor}>{a.desligado ? reaisV1(ZERO) : `- ${reaisV1(a.valorCentavos)}`}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
   );
 }

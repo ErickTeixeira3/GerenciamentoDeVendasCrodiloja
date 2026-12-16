@@ -165,3 +165,31 @@ export function formatarMoeda(valor: Centavos, opcoes: OpcoesDeMoeda = {}): stri
 export function formatarPercentual(valor: Bp, localidade = 'pt-BR'): string {
   return `${new Intl.NumberFormat(localidade, { maximumFractionDigits: 2 }).format(valor / 100)}%`;
 }
+
+/**
+ * Divide `total` entre as `partes` de forma inteira, proporcional a cada uma, pelo método do maior resto (§5.6).
+ * Soma exata e nenhuma parte recebe mais que o próprio valor (um total acima da soma é limitado à soma).
+ */
+export function alocarPeloMaiorResto(total: number, partes: readonly number[]): number[] {
+  exigirInteiro(total, 'Total');
+  const soma = partes.reduce((t, p) => {
+    exigirInteiro(p, 'Parte');
+    return t + p;
+  }, 0);
+  if (total <= 0 || soma <= 0) return partes.map(() => 0);
+  const t = BigInt(Math.min(total, soma));
+  const s = BigInt(soma);
+  const base = partes.map((p) => (p <= 0 ? 0 : Number((t * BigInt(p)) / s)));
+  let resto = Number(t) - base.reduce((x, b) => x + b, 0);
+  const ordem = partes
+    .map((p, i) => ({ i, p, r: p <= 0 ? -1n : (t * BigInt(p)) % s }))
+    .sort((a, b) => (a.r === b.r ? a.i - b.i : a.r > b.r ? -1 : 1));
+  for (const { i, p } of ordem) {
+    if (resto <= 0) break;
+    if ((base[i] ?? 0) < p) {
+      base[i] = (base[i] ?? 0) + 1;
+      resto--;
+    }
+  }
+  return base;
+}

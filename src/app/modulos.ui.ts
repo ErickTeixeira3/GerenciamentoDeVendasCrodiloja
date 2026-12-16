@@ -9,13 +9,22 @@ import { UI_DE_PAGAMENTOS } from '@modulos/pagamentos/modulo.ui';
 import { UI_DA_PRECIFICACAO } from '@modulos/precificacao/modulo.ui';
 import { UI_DAS_PROMOCOES } from '@modulos/promocoes/modulo.ui';
 import { UI_DE_VENDAS } from '@modulos/vendas/modulo.ui';
-import { montarAbas, montarSecoes, type AbaDef, type ModuloUiDef, type SecaoDef } from '@plataforma/registros/modulo';
+import {
+  montarAbas,
+  montarSecoes,
+  montarSlots,
+  type AbaDef,
+  type ModuloUiDef,
+  type SecaoDef,
+} from '@plataforma/registros/modulo';
+import type { PontosDeSlot } from '@plataforma/registros/slots';
+import type { ComponenteDeSlot } from '@plataforma/ui/layout/Slots';
 
 /** O componente de um ícone (recebe o tamanho) ou de uma tela (sem props: lê a sessão sozinha). */
 export type ComponenteDaSecao = ComponentType<{ size?: number }>;
 export type SecaoDoApp = SecaoDef<ComponenteDaSecao>;
 
-export const MODULOS_DE_UI: readonly ModuloUiDef<ComponenteDaSecao>[] = [
+export const MODULOS_DE_UI: readonly ModuloUiDef<ComponenteDaSecao, ComponenteDeSlot>[] = [
   UI_DE_VENDAS,
   UI_DO_CATALOGO,
   UI_DO_ESTOQUE,
@@ -31,3 +40,6 @@ export const ABAS_DECLARADAS: ReadonlyMap<string, readonly AbaDef<ComponenteDaSe
   MODULOS_DE_UI,
   SECOES_DECLARADAS,
 );
+
+/** Os slots declarados pelos módulos e preenchidos por quem está acima no grafo (F7-T08; D-73). */
+export const SLOTS_DECLARADOS: PontosDeSlot<ComponenteDeSlot> = montarSlots(MODULOS_DE_UI);

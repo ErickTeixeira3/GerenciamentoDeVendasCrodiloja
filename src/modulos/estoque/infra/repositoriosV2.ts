@@ -4,6 +4,7 @@
 // formato de hoje (`depositoParaTelaV1`), com `padrao` vindo da configuração da loja. O catálogo, abaixo do estoque,
 // recebe pelo `app/` a porta `paraOCatalogo` (os saldos para a tela e o acerto do campo de estoque do formulário).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
+import { dataDoInstante } from '@plataforma/dominio/datas';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import type { AoFalhar, DocumentoLido } from '@plataforma/infra/leitura';
 import { gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
@@ -28,6 +29,12 @@ import {
   type DependenciasDoEstoqueV2,
   type ItemDaReposicao,
 } from '../aplicacao/estoqueV2';
+import {
+  transferirEstoqueV2,
+  transferirTodosDoDepositoV2,
+  type MovimentoDeEstoqueDto,
+  type TransferenciaDeEstoque,
+} from '../aplicacao/transferenciaV2';
 import { CONFIGURACAO_DO_ESTOQUE, DEPOSITOS, ESTOQUES, MOVIMENTOS_DE_ESTOQUE } from '../colecoes';
 import { compararDepositosV1, depositoParaTelaV1 } from './mapperV1';
 
@@ -43,6 +50,20 @@ export type AcertoDeEstoque = (
   escritas: Escritas,
   acerto: { readonly produtoId: string; readonly varianteId: string; readonly delta: number; readonly motivo: string },
 ) => void;
+
+export type { MovimentoDeEstoqueDto };
+
+const movimentoDeDocumentoV2 = (id: string, dados: Dados): MovimentoDeEstoqueDto => ({
+  id,
+  produtoId: typeof dados['produtoId'] === 'string' ? dados['produtoId'] : '',
+  varianteId: typeof dados['varianteId'] === 'string' ? dados['varianteId'] : '',
+  depositoId: typeof dados['depositoId'] === 'string' ? dados['depositoId'] : '',
+  delta: typeof dados['delta'] === 'number' ? dados['delta'] : 0,
+  tipo: typeof dados['tipo'] === 'string' ? dados['tipo'] : '',
+  motivo: typeof dados['motivo'] === 'string' ? dados['motivo'] : '',
+  uid: typeof dados['uid'] === 'string' ? dados['uid'] : '',
+  em: dataDoInstante(dados['registradoEm'] ?? dados['em']),
+});
 
 const daLoja = (dados: Dados, lojaId: string): boolean =>
   Array.isArray(dados['lojaIds']) && (dados['lojaIds'] as unknown[]).includes(lojaId);
@@ -170,16 +191,24 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2) {
       });
     },
 
-    /** Exclusão lógica: zera saldos restantes do depósito (decisão 2a) e devolve o uso (−1) no lote da exclusão. */
-    async excluir(id: string): Promise<Result<void>> {
+    /** Exclusão lógica: transfere (se indicado) ou zera saldos restantes (decisão 2a), ajusta padrão e devolve uso (−1). */
+    async excluir(id: string, opcoes?: { readonly transferirParaId?: string }): Promise<Result<void>> {
       const anterior = await base.lerDoCache(id);
       if (anterior?.['excluido'] === true) return sucesso(undefined);
       const alvoEstoque = deps.alvoDoEstoque(id);
       const estoqueAtual = (await ctx.leitor.lerDocumento(alvoEstoque)) ?? (await ctx.leitor.lerDoCache(alvoEstoque));
       const porVariante = (estoqueAtual?.['porVariante'] ?? {}) as Readonly<Record<string, unknown>>;
-      const zerado = await zerarEstoqueDoDepositoV2(deps, id, porVariante);
-      if (!zerado.ok) return zerado;
-      return base.excluir(id, { acao: 'excluir' }, (lote, gravacao) => contar(lote, -1, gravacao.auditoriaId));
+      const destino = opcoes?.transferirParaId && opcoes.transferirParaId !== id ? opcoes.transferirParaId : null;
+      const acertado = destino
+        ? await transferirTodosDoDepositoV2(deps, id, destino, porVariante)
+        : await zerarEstoqueDoDepositoV2(deps, id, porVariante);
+      if (!acertado.ok) return acertado;
+      const config = (await ctx.leitor.lerDocumento({ colecao: CONFIGURACAO_DO_ESTOQUE })) ?? (await lerConfiguracao());
+      const ehPadrao = config?.['depositoPadraoId'] === id;
+      return base.excluir(id, { acao: 'excluir' }, (lote, gravacao) => {
+        contar(lote, -1, gravacao.auditoriaId);
+        if (ehPadrao) escreverDepositoPadraoV2(padrao, lote, config, destino);
+      });
     },
 
     /** Desfaz a exclusão: confere o limite do plano e soma o uso (+1). */
@@ -198,6 +227,16 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2) {
     definir: (definicao: DefinicaoDeEstoque) => definirEstoqueV2(deps, definicao),
     ajustar: (ajuste: AjusteDeEstoque) => ajustarEstoqueV2(deps, ajuste),
     repor: (itens: readonly ItemDaReposicao[], depositoId: string | null) => reporEstoqueV2(deps, itens, depositoId),
+    transferir: (transferencia: TransferenciaDeEstoque) => transferirEstoqueV2(deps, transferencia),
+    async listarMovimentos(produtoId: string, limite = 50): Promise<MovimentoDeEstoqueDto[]> {
+      const docs = await ctx.leitor.consultarColecao(
+        MOVIMENTOS_DE_ESTOQUE,
+        [{ campo: 'produtoId', op: '==', valor: produtoId }],
+        { campo: 'em', direcao: 'desc' },
+        limite,
+      );
+      return docs.map((d) => movimentoDeDocumentoV2(d.id, d.dados));
+    },
     /** A lista da tela (`ids`) não é mais necessária: o padrão é um campo só. */
     definirDepositoPadrao: (depositoId: string, _ids: readonly string[] = []) =>
       definirDepositoPadraoV2(padrao, depositoId),

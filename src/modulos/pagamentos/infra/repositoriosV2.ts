@@ -9,7 +9,11 @@ import type { AoFalhar } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import type { DocumentoV1 } from '@plataforma/infra/v1';
 import { FORMAS_DE_PAGAMENTO } from '../colecoes';
-import { configDePagamentosDeLegado, type AjusteDaForma } from '../dominio/configuracao';
+import {
+  configDePagamentosDeDocumentoV2,
+  configDePagamentosDeLegado,
+  type AjusteDaForma,
+} from '../dominio/configuracao';
 import { formasPadraoParaTelaV1 } from './mapperV1';
 
 const ajusteAtivavel = (a: AjusteDaForma): Dados => {
@@ -69,6 +73,16 @@ export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2) {
           ? await base.atualizar(ID, { metodos }, { acao: 'editar' })
           : await base.criar({ metodos }, { acao: 'criar' }, { id: ID });
         return r.ok ? sucesso(undefined) : r;
+      },
+      /** Lê a versão `versao` das formas de pagamento em `Versoes/{versao}` (D-75, F7-T04). */
+      async lerVersao(versao: number) {
+        const dados = await ctx.leitor.lerDocumento({ colecao: FORMAS_DE_PAGAMENTO, versao });
+        return dados ? configDePagamentosDeDocumentoV2(dados) : {};
+      },
+      /** Lê a configuração de pagamento vigente em `em` (A9, §5.7). */
+      async lerVigenteEm(em: Date) {
+        const dados = await ctx.leitor.lerVersaoVigente({ colecao: FORMAS_DE_PAGAMENTO }, em);
+        return configDePagamentosDeDocumentoV2(dados);
       },
     },
   };

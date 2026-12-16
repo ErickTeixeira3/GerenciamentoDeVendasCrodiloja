@@ -298,4 +298,36 @@ describe('estoque v2: movimentos', () => {
       { tipo: 'DEFINICAO', delta: 4, motivo: 'Formulário do produto' },
     ]);
   });
+
+  it('F7-T07: transferir, listarMovimentos e excluir depósito padrão transferindo saldo + padrão', async () => {
+    const { banco, estoque } = preparar({ depositos: 2 });
+    const d1 = ok(await estoque.depositos.criar({ nome: 'Principal', descricao: '', padrao: true })).id;
+    const d2 = ok(await estoque.depositos.criar('Filial')).id;
+    ok(await estoque.casosDeUso.definir({ produtoId: 'p1', novo: 10, depositoId: d1, estoqueNaTela: 0 }));
+    ok(
+      await estoque.casosDeUso.transferir({
+        origemId: d1,
+        destinoId: d2,
+        itens: [{ produtoId: 'p1', quantidade: 3 }],
+        motivo: 'Repor filial',
+      }),
+    );
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${d1}`)?.['porVariante']).toEqual({ p1: 7 });
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${d2}`)?.['porVariante']).toEqual({ p1: 3 });
+
+    const lista = await estoque.casosDeUso.listarMovimentos('p1', 10);
+    expect(lista.map((m) => [m.tipo, m.depositoId, m.delta])).toEqual(
+      expect.arrayContaining([
+        ['DEFINICAO', d1, 10],
+        ['TRANSFERENCIA_SAIDA', d1, -3],
+        ['TRANSFERENCIA_ENTRADA', d2, 3],
+      ]),
+    );
+
+    ok(await estoque.depositos.excluir(d1, { transferirParaId: d2 }));
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${d1}`)?.['porVariante']).toEqual({ p1: 0 });
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${d2}`)?.['porVariante']).toEqual({ p1: 10 });
+    expect(banco.ler(`${DA_LOJA}/Configuracoes/estoque`)).toMatchObject({ depositoPadraoId: d2, versao: 2 });
+    conferirEsquemas(banco);
+  });
 });

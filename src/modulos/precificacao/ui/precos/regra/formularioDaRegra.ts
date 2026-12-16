@@ -108,11 +108,14 @@ function precosParaGravar(precos: PrecosDigitados): Record<string, number> {
   return saida;
 }
 
-function ajusteParaGravar(ajuste: AjusteDigitado): { tipo: TipoDeAjuste; valor: number } | null | undefined {
+function ajusteParaGravar(
+  ajuste: AjusteDigitado,
+): { tipo: TipoDeAjuste; valor: number } | null | 'invalido' | 'acimaDeCem' {
   if (!ajuste.ligado) return null;
   const valor =
     ajuste.tipo === 'val' ? reaisDoTexto(ajuste.texto) : Number.parseFloat(String(ajuste.texto).replace(',', '.'));
-  if (Number.isNaN(valor) || valor <= 0) return undefined;
+  if (Number.isNaN(valor) || valor <= 0) return 'invalido';
+  if (ajuste.tipo === 'pct' && valor > 100) return 'acimaDeCem';
   return { tipo: ajuste.tipo, valor };
 }
 
@@ -128,9 +131,11 @@ export function regraParaGravar(
 ): RegraParaGravar {
   if (!formulario.eventoId) return { ok: false, aviso: 'precos.regra.semOrigem', voltarAoGeral: false };
   const comissao = ajusteParaGravar(formulario.comissao);
-  if (comissao === undefined) return { ok: false, aviso: 'precos.regra.comissaoInvalida', voltarAoGeral: true };
+  if (comissao === 'invalido') return { ok: false, aviso: 'precos.regra.comissaoInvalida', voltarAoGeral: true };
+  if (comissao === 'acimaDeCem') return { ok: false, aviso: 'precos.regra.comissaoAcimaDeCem', voltarAoGeral: true };
   const desconto = ajusteParaGravar(formulario.desconto);
-  if (desconto === undefined) return { ok: false, aviso: 'precos.regra.descontoInvalido', voltarAoGeral: true };
+  if (desconto === 'invalido') return { ok: false, aviso: 'precos.regra.descontoInvalido', voltarAoGeral: true };
+  if (desconto === 'acimaDeCem') return { ok: false, aviso: 'precos.regra.descontoAcimaDeCem', voltarAoGeral: true };
 
   const nome = texto(origens.find((o) => o.id === formulario.eventoId)?.['nome']) || 'Origem';
   return {

@@ -1,7 +1,9 @@
 // Venda v2 → formato da tela de hoje (v1: o documento que o `vendaDoPdvV1`, a edição e o cancelamento da R4 gravam)
-// (F6-T02.e; D-29, D-84). Uma implementação só: o repositório v2 entrega o histórico às telas por aqui, e a reversão da
-// virada (`scripts/migrations/lib/reversaoVendas.ts`, F6-T08) monta as vendas que voltam para a raiz com as mesmas
-// funções. Funções puras sobre o documento gravado; o custo do item vem de quem chama (só quem vê custo, D-29).
+// (F6-T02.e, F7-T06; D-13, D-29, D-84). Uma implementação só: o repositório v2 entrega o histórico às telas por
+// aqui, e a reversão da virada (`scripts/migrations/lib/reversaoVendas.ts`, F6-T08) monta as vendas que voltam para a
+// raiz com as mesmas funções. Funções puras sobre o documento gravado; o custo do item vem de quem chama (`D-29`).
+import { centavos } from '@plataforma/dominio/dinheiro';
+import { custoVigenteEm, type RegistroDeCustoHistorico } from '../dominio/checkout/lucro';
 import { naturezaDosAjustesV2 } from '../dominio/eventosV2';
 
 type Documento = Readonly<Record<string, unknown>>;
@@ -98,15 +100,14 @@ export function custoDoItemV2(
   if (daVenda) return Number(daVenda['custoUnitarioCentavos']) || 0;
   const porVariante = custoDoProduto?.['porVariante'] as Documento | undefined;
   const daVariante = porVariante?.[textoGravado(item['varianteId'])] as Documento | undefined;
-  if (em) {
-    const vigentes = listaGravada(daVariante?.['historico']).filter((h) => {
-      const desde = instanteGravado(h['desde']);
-      return desde !== null && desde.getTime() <= em.getTime();
-    });
-    const vigente = vigentes[vigentes.length - 1];
-    if (vigente) return Number(vigente['custoCentavos']) || 0;
+  const custoAtual = centavos(Number(daVariante?.['custoCentavos']) || 0);
+  if (!em) return custoAtual;
+  const historico: RegistroDeCustoHistorico[] = [];
+  for (const h of listaGravada(daVariante?.['historico'])) {
+    const desde = instanteGravado(h['desde']);
+    if (desde) historico.push({ desde, custoCentavos: centavos(Number(h['custoCentavos']) || 0) });
   }
-  return Number(daVariante?.['custoCentavos']) || 0;
+  return custoVigenteEm(historico, custoAtual, em);
 }
 
 /** Instante gravado (`Timestamp`, `Date` ou `{ seconds }`) → `Date`; senão `null`. */
@@ -197,5 +198,56 @@ export function vendaParaTelaV1(id: string, v: Documento, custoDoItem: CustoDoIt
           ...(motivo ? { motivoCancelamento: motivo } : {}),
         }
       : {}),
+  };
+}
+
+/**
+ * Enriquecimento do objeto entregue para o histórico e para a edição v2 (F7-T06, F7-T04; D-13): preserva na tela
+ * os campos gravados da venda v2 (centavos, snapshots de categoria/coleção, descontos e custo por permissão), sem
+ * alterar o contrato de `vendaParaTelaV1` usado na reversão para a raiz.
+ */
+export function enriquecerVendaParaHistorico(id: string, v: Documento, custoDoItem: CustoDoItem): Documento {
+  const base = vendaParaTelaV1(id, v, custoDoItem);
+  const originais = listaGravada(v['itens']);
+  const itensTela = listaGravada(base['itens']);
+  const itens = itensTela.map((item, idx) => {
+    const orig = originais[idx] ?? {};
+    return {
+      ...item,
+      varianteId: textoGravado(orig['varianteId']) || textoGravado(orig['produtoId']),
+      varianteDescricao: textoGravado(orig['varianteDescricao']),
+      produtoVersao: Number(orig['produtoVersao']) || 1,
+      tipoProduto: textoGravado(orig['tipoProduto']) || 'simples',
+      unidade: textoGravado(orig['unidade']) || 'un',
+      categoriaNome: typeof orig['categoriaNome'] === 'string' ? orig['categoriaNome'] : null,
+      colecaoNome: typeof orig['colecaoNome'] === 'string' ? orig['colecaoNome'] : null,
+      precoTabelaCentavos: Number(orig['precoTabelaCentavos']) || 0,
+      precoUnitarioCentavos: Number(orig['precoUnitarioCentavos']) || 0,
+      descontoAlocadoCentavos: Number(orig['descontoAlocadoCentavos']) || 0,
+      totalCentavos: Number(orig['totalCentavos']) || 0,
+      custoUnitarioCentavos: custoDoItem(orig),
+    };
+  });
+  return {
+    ...base,
+    itens,
+    registradaEm: v['registradaEm'],
+    versaoMotor: textoGravado(v['versaoMotor']) || 'checkout@1',
+    legado: v['legado'] === true,
+    descontosDesligados: Array.isArray(v['descontosDesligados']) ? v['descontosDesligados'] : [],
+    ajustes: listaGravada(v['ajustes']),
+    comissoes: listaGravada(v['comissoes']),
+    comissaoCentavos: Number(v['comissaoCentavos']) || 0,
+    taxaCentavos: Number(v['taxaCentavos']) || 0,
+    subtotalCentavos: Number(v['subtotalCentavos']) || 0,
+    descontoCentavos: Number(v['descontoCentavos']) || 0,
+    totalCentavos: Number(v['totalCentavos']) || 0,
+    liquidoCentavos: Number(v['liquidoCentavos']) || 0,
+    categoriaIds: Array.isArray(v['categoriaIds']) ? v['categoriaIds'] : [],
+    colecaoIds: Array.isArray(v['colecaoIds']) ? v['colecaoIds'] : [],
+    semCategoria: v['semCategoria'] === true,
+    semColecao: v['semColecao'] === true,
+    contextoPreco: v['contextoPreco'] ?? null,
+    pagamentos: listaGravada(v['pagamentos']),
   };
 }

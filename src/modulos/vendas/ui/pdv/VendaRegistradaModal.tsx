@@ -4,6 +4,7 @@
 import { CheckCircle2 } from 'lucide-react';
 import { useId } from 'react';
 
+import { rotuloDaForma } from '@modulos/pagamentos/publico/dominio';
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import { reaisV1 } from './carrinho/formato';
@@ -39,7 +40,10 @@ export function VendaRegistradaModal({ venda, aoFechar }: Props) {
           </div>
           <div className={css.resumo}>
             <span className={css.forma}>
-              {t('pdv.registrada.resumo', { forma: venda.forma.toUpperCase(), unidades: venda.unidades })}
+              {t('pdv.registrada.resumo', {
+                forma: rotuloDaForma(venda.forma).toUpperCase(),
+                unidades: venda.unidades,
+              })}
             </span>
             <span className={css.total}>{reaisV1(venda.totalCentavos)}</span>
           </div>

@@ -2,6 +2,9 @@
 // com `firestore.rules` v2 ativas, dois aparelhos ao mesmo tempo (concorrência) e um aparelho sem rede (A6). Os
 // aparelhos têm caches separados, como dois tablets: o que um grava só chega ao outro pelo servidor.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
+import { calcularCheckoutV2, vendaDoPdvV2, type ItemDoCarrinho } from '@modulos/vendas/publico/dominio';
+import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import {
   APP_VERSAO,
   CONTA,
@@ -72,6 +75,14 @@ beforeEach(async () => {
     schemaVersao: 2,
     lojaIds: ['principal'],
     porVariante: { p1: 4, p2: 5 },
+    porLote: {},
+  });
+  await a.semear(`${EMPRESA}/Estoques/d2`, {
+    atualizadoEm: agora,
+    ultimaOperacao: 'semente',
+    schemaVersao: 2,
+    lojaIds: ['principal'],
+    porVariante: {},
     porLote: {},
   });
   await a.semear(`${LOJA}/Configuracoes/estoque`, { ...metaV2(), depositoPadraoId: 'd1' });
@@ -163,6 +174,113 @@ describe('registrarVenda (v2)', () => {
     await Promise.all([v1.noServidor, v2.noServidor]);
     expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 0, p2: 3 } });
   });
+
+  it('checkout@2 (F7-T02): grava ajustes em cascata, descontosDesligados e alocações sob regras v2', async () => {
+    const itens: ItemDoCarrinho[] = [
+      {
+        produtoId: 'p1',
+        nome: 'Botton',
+        quantidade: 2,
+        preco: {
+          precoUnitarioCentavos: centavos(500),
+          precoTabelaCentavos: centavos(500),
+          origemPreco: 'TABELA',
+          regraId: null,
+          regraNome: null,
+        },
+        precoCustoCentavos: centavos(0),
+        categoriaId: null,
+        colecaoId: null,
+      },
+      {
+        produtoId: 'p2',
+        nome: 'Chaveiro',
+        quantidade: 1,
+        preco: {
+          precoUnitarioCentavos: centavos(1500),
+          precoTabelaCentavos: centavos(1500),
+          origemPreco: 'TABELA',
+          regraId: null,
+          regraNome: null,
+        },
+        precoCustoCentavos: centavos(0),
+        categoriaId: null,
+        colecaoId: null,
+      },
+    ];
+    const regra = {
+      id: 'o1',
+      origemId: 'o1',
+      origemNome: 'Feira',
+      ativo: true,
+      comissao: { modo: 'percentual' as const, bp: bp(500) },
+      descontoPadrao: { modo: 'percentual' as const, bp: bp(1000) },
+      precosPorProduto: {},
+      precosPorColecao: {},
+      precosPorCategoria: {},
+    };
+    const checkout = calcularCheckoutV2(itens, {
+      contexto: {
+        origemId: 'o1',
+        regra,
+        promocoes: [
+          {
+            id: 'pr1',
+            nome: 'Geral 10%',
+            ativo: true,
+            tipoAlvo: 'geral',
+            alvoIds: [],
+            quantidadeMinima: 1,
+            modoAplicacao: 'atingiu',
+            desconto: { modo: 'percentual', bp: bp(1000) },
+            origemIds: null,
+            ordem: 0,
+          },
+        ],
+        pagamentos: configDePagamentosDeLegado({
+          pix: { taxa: { ativo: false, tipo: 'pct', valor: 0 }, desconto: { ativo: true, tipo: 'pct', valor: 10 } },
+        }),
+        formaId: 'pix',
+      },
+      descontoManual: { modo: 'valor', centavos: centavos(25) },
+      descontosDesligados: ['regra:o1'],
+    });
+    const payload = vendaDoPdvV2(checkout, {
+      origem: { id: 'o1', nome: 'Feira' },
+      deposito: { depositoId: 'd1', depositoNome: 'Loja' },
+      regra,
+      formaId: 'pix',
+      descontosDesligados: ['regra:o1'],
+      observacoes: '',
+      criadoPor: CONTA.email,
+    });
+    const { id, noServidor } = await registrar(a, payload);
+    expect(await noServidor).toEqual({ ok: true, valor: undefined });
+
+    const venda = await a.ler(`${LOJA}/Vendas/${id}`);
+    // Subtotal 2500 -> promo 10% (-250 -> 2250) -> regra desligada -> pix 10% (-225 -> 2025) -> manual -25 = 2000
+    expect(venda).toMatchObject({
+      versaoMotor: 'checkout@2',
+      descontosDesligados: ['regra:o1'],
+      subtotalCentavos: 2500,
+      descontoCentavos: 500,
+      totalCentavos: 2000,
+      comissaoCentavos: 100,
+    });
+    const ajustes = venda?.['ajustes'] as Array<Record<string, unknown>>;
+    expect(ajustes.map((aj) => [aj['tipo'], aj['valorCentavos']])).toEqual([
+      ['PROMOCAO', 250],
+      ['FORMA_PAGAMENTO', 225],
+      ['MANUAL', 25],
+    ]);
+    expect(ajustes.every((aj) => !('desligado' in aj))).toBe(true);
+    const itensGravados = venda?.['itens'] as Array<Record<string, unknown>>;
+    expect(itensGravados.reduce((s, it) => s + Number(it['descontoAlocadoCentavos']), 0)).toBe(500);
+    expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 2, p2: 4 } });
+    const aud = await a.ler(`${EMPRESA}/Auditoria/Venda-${id}-1`);
+    const dia = String(aud?.['dia'] ?? '');
+    expect(await a.ler(`${LOJA}/Resumos/${dia}`)).toMatchObject({ vendas: 1, totalCentavos: 2000 });
+  });
 });
 
 describe('cancelarVenda (M1)', () => {
@@ -196,6 +314,19 @@ describe('cancelarVenda (M1)', () => {
     expect(r.ok ? null : r.erro.codigo).toBe('rede.indisponivel');
     expect(await a.ler(`${LOJA}/Vendas/${id}`)).toMatchObject({ status: 'ativa' });
   }, 120_000);
+
+  it('venda movida para outro depósito na edição estorna no depósito novo ao cancelar', async () => {
+    const { id, noServidor } = await registrar(a);
+    await noServidor;
+    expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 2, p2: 4 } });
+    expect((await a.sessao.casosDeUso.vendas.editar(id, { ...VENDA, depositoId: 'd2' })).ok).toBe(true);
+    expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 4, p2: 5 } });
+    expect(await a.ler(`${EMPRESA}/Estoques/d2`)).toMatchObject({ porVariante: { p1: -2, p2: -1 } });
+
+    expect((await b.sessao.casosDeUso.vendas.cancelar(id, 'estorno depósito d2')).ok).toBe(true);
+    expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 4, p2: 5 } });
+    expect(await a.ler(`${EMPRESA}/Estoques/d2`)).toMatchObject({ porVariante: { p1: 0, p2: 0 } });
+  });
 });
 
 describe('editarVenda (M2)', () => {
@@ -227,50 +358,5 @@ describe('editarVenda (M2)', () => {
     expect((await b.sessao.casosDeUso.vendas.editar(id, editada)).ok).toBe(true);
     expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 1, p2: 5 } });
     expect(await a.ler(`${EMPRESA}/Auditoria/Venda-${id}-2`)).toMatchObject({ evento: 'VendaEditada' });
-  });
-});
-
-describe('estoque (v2)', () => {
-  it('ajustes ao mesmo tempo em dois aparelhos somam os dois (incremento)', async () => {
-    const ajuste = { produtoId: 'p1', delta: 1, depositoId: 'd1', estoqueNaTela: 4, temEntrada: true };
-    const [r1, r2] = await Promise.all([
-      a.sessao.casosDeUso.estoque.ajustar(ajuste),
-      b.sessao.casosDeUso.estoque.ajustar(ajuste),
-    ]);
-    expect([r1.ok, r2.ok]).toEqual([true, true]);
-    expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 6 } });
-  });
-
-  it('definir no depósito calcula a diferença na transação no servidor', async () => {
-    const r = await a.sessao.casosDeUso.estoque.definir({
-      produtoId: 'p1',
-      novo: 7,
-      depositoId: 'd1',
-      estoqueNaTela: 999,
-    });
-    expect(r.ok).toBe(true);
-    expect(await b.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 7 } });
-  });
-
-  it('reposição de 600 itens: lotes de até 10 variantes (teto das regras v2), todos gravados', async () => {
-    const itens = Array.from({ length: 600 }, (_, i) => ({ produtoId: `q${i}`, quantidade: 1 }));
-    expect(await a.sessao.casosDeUso.estoque.repor(itens, null)).toEqual({ ok: true, valor: undefined });
-    const est = await b.ler(`${EMPRESA}/Estoques/d1`);
-    expect(est?.['porVariante']).toMatchObject({ q0: 1, q599: 1 });
-  }, 60_000);
-
-  it('depósito padrão: grava em Configuracoes/estoque da loja', async () => {
-    const parar = a.sessao.repositorios.depositos.ouvirParaTelaV1(
-      () => undefined,
-      () => undefined,
-    );
-    try {
-      await esperarAviso(a.sessao.repositorios.depositos.ouvirParaTelaV1, (l) => l.some((d) => d['padrao'] === true));
-      const r = await a.sessao.casosDeUso.estoque.definirDepositoPadrao('d2', ['d1', 'd2']);
-      expect(r.ok).toBe(true);
-      expect(await b.ler(`${LOJA}/Configuracoes/estoque`)).toMatchObject({ depositoPadraoId: 'd2', versao: 2 });
-    } finally {
-      parar();
-    }
   });
 });

@@ -4,10 +4,13 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
+import { filaDeConfirmacao } from '@plataforma/ui/confirmacao/confirmar';
 import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { violacoesGraves } from '../../../../../../tests/suporte/axe';
+import type { FonteDeEdicaoV2 } from '../dependencias';
 import { EditarVendaModal } from './EditarVendaModal';
 import type { EditarVenda } from './useEditarVenda';
 
@@ -59,8 +62,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const abrir = (venda: ObjetoDeTelaV1 = VENDA) =>
-  render(<EditarVendaModal venda={venda} origens={ORIGENS} produtos={PRODUTOS} editar={editar} aoFechar={aoFechar} />);
+const abrir = (venda: ObjetoDeTelaV1 = VENDA, edicaoV2?: FonteDeEdicaoV2, veCusto = true) =>
+  render(
+    <EditarVendaModal
+      venda={venda}
+      origens={ORIGENS}
+      produtos={PRODUTOS}
+      editar={editar}
+      veCusto={veCusto}
+      {...(edicaoV2 ? { edicaoV2 } : {})}
+      aoFechar={aoFechar}
+    />,
+  );
 const salvar = async () => {
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar Alterações' }));
@@ -184,5 +197,149 @@ describe('EditarVendaModal', () => {
       />,
     );
     expect((screen.getByLabelText('Observações (opcional):') as HTMLInputElement).value).toBe('editando');
+  });
+
+  it('F7-T04: troca de origem mantém preço até "Reaplicar preços", marca inativo (M19), oculta lucro sem custo.ver e envia versaoEsperada', async () => {
+    const fonte: FonteDeEdicaoV2 = {
+      carregarContexto: async () => ({
+        regra: null,
+        promocoes: [],
+        pagamentos: {
+          debito: {
+            taxa: { ativo: true, ajuste: { modo: 'percentual', bp: bp(200) } },
+            desconto: { ativo: false, ajuste: { modo: 'percentual', bp: bp(0) } },
+          },
+        },
+        produtosPorId: new Map(),
+        semContextoHistorico: false,
+      }),
+      carregarRegraVigente: async () => ({
+        id: 'o2',
+        origemId: 'o2',
+        origemNome: 'Loja B',
+        ativo: true,
+        comissao: { modo: 'percentual', bp: bp(500) },
+        descontoPadrao: null,
+        precosPorProduto: { p1: centavos(750) },
+        precosPorColecao: {},
+        precosPorCategoria: {},
+      }),
+      lerDepositoDaOrigem: async () => 'd2',
+      carregarProdutoVigente: async (id) => ({
+        produtoId: id,
+        versao: 2,
+        nome: 'Descontinuado',
+        precoTabelaCentavos: centavos(400),
+        categoriaId: null,
+        colecaoId: null,
+        ativo: false,
+        tipo: 'simples',
+        unidade: 'un',
+      }),
+    };
+    const vendaV2: ObjetoDeTelaV1 = {
+      ...VENDA,
+      versao: 4,
+      versaoMotor: 'checkout@2',
+      contextoPreco: { regra: null, promocoes: [], pagamentos: { versao: 1 } },
+      desconto: 0,
+      ajustes: [],
+      descontosDesligados: [],
+    };
+    render(
+      <EditarVendaModal
+        venda={vendaV2}
+        origens={ORIGENS}
+        produtos={[...PRODUTOS, { id: 'p3', nome: 'Descontinuado', preco: 4, estoque: 1, ativo: false }]}
+        editar={editar}
+        edicaoV2={fonte}
+        veCusto={false}
+        aoFechar={aoFechar}
+      />,
+    );
+    expect(screen.queryByText('Lucro Bruto Estimado:')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar Produto' }));
+    expect(screen.getByText('Inativo')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Origem / Feira:'), { target: { value: 'o2' } });
+    });
+    const botaoReaplicar = await screen.findByRole('button', { name: 'Reaplicar preços da nova origem' });
+    // Preço continua R$ 10,00 (S-03) antes de clicar no botão
+    expect((screen.getByLabelText('Preço Un. (R$):') as HTMLInputElement).value).toBe('10');
+    await act(async () => {
+      fireEvent.click(botaoReaplicar);
+    });
+    expect((screen.getByLabelText('Preço Un. (R$):') as HTMLInputElement).value).toBe('7.5');
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Débito' }));
+    });
+    await salvar();
+    expect(editar).toHaveBeenCalledWith(
+      'v1',
+      expect.objectContaining({
+        versaoEdicao: 2,
+        versaoEsperada: 4,
+        origemId: 'o2',
+        depositoId: 'd2',
+        taxaCentavos: 30, // 2% de R$ 15,00 (2 x 7,50)
+        comissaoCentavos: 75, // 5% de R$ 15,00
+      }),
+    );
+  });
+
+  it('corrige corrida: carregamento inicial tardio não sobrescreve a regra da nova origem escolhida antes', async () => {
+    let liberarContexto!: (v: Awaited<ReturnType<FonteDeEdicaoV2['carregarContexto']>>) => void;
+    const fonteCorrida: FonteDeEdicaoV2 = {
+      carregarContexto: () => new Promise((resolve) => void (liberarContexto = resolve)),
+      carregarRegraVigente: async () => ({
+        id: 'o2',
+        origemId: 'o2',
+        origemNome: 'Loja B',
+        ativo: true,
+        comissao: { modo: 'percentual', bp: bp(500) },
+        descontoPadrao: null,
+        precosPorProduto: {},
+        precosPorColecao: {},
+        precosPorCategoria: {},
+      }),
+      lerDepositoDaOrigem: async () => null,
+      carregarProdutoVigente: async () => null,
+    };
+    abrir(VENDA, fonteCorrida, true);
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Origem / Feira:'), { target: { value: 'o2' } });
+    });
+    await act(async () => {
+      liberarContexto({
+        regra: null,
+        promocoes: [],
+        pagamentos: {},
+        produtosPorId: new Map(),
+        semContextoHistorico: true,
+      });
+    });
+    await salvar();
+    expect(editar).toHaveBeenCalledWith('v1', expect.objectContaining({ origemId: 'o2', comissaoCentavos: 90 }));
+  });
+
+  it('F7-T10: limita desconto ao subtotal e pede confirmação ao salvar venda de R$ 0,00', async () => {
+    const warnings: string[] = [];
+    vi.spyOn(toast, 'warning').mockImplementation((m) => void warnings.push(m));
+    abrir();
+    const campoDesconto = screen.getByLabelText('Desconto Aplicado (R$):') as HTMLInputElement;
+    fireEvent.change(campoDesconto, { target: { value: '50' } });
+    expect(warnings).toContain('O desconto não pode ultrapassar o subtotal da venda.');
+    expect(campoDesconto.value).toBe('20');
+
+    const pedir = vi.spyOn(filaDeConfirmacao, 'pedir').mockResolvedValueOnce(false);
+    await salvar();
+    expect(pedir).toHaveBeenCalledTimes(1);
+    expect(editar).not.toHaveBeenCalled();
+
+    pedir.mockResolvedValueOnce(true);
+    await salvar();
+    expect(editar).toHaveBeenCalledTimes(1);
   });
 });

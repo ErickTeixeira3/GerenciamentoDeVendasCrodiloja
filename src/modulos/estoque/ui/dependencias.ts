@@ -7,6 +7,7 @@ import type { Result } from '@plataforma/dominio/erros';
 import type { StoreDeSelecao } from '@plataforma/ui/dados/selecao';
 import type { ListaDeTelaV1, StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 import type { AjusteDeEstoque, DefinicaoDeEstoque, ItemDaReposicao } from '../aplicacao/estoqueV2';
+import type { MovimentoDeEstoqueDto, TransferenciaDeEstoque } from '../aplicacao/transferenciaV2';
 
 export type ListasDoEstoque = {
   readonly produtos: StoreDeColecao<ListaDeTelaV1>;
@@ -22,10 +23,12 @@ export interface AcoesDoEstoque {
   readonly definir: (definicao: DefinicaoDeEstoque) => Gravacao;
   readonly ajustar: (ajuste: AjusteDeEstoque) => Gravacao;
   readonly repor: (itens: readonly ItemDaReposicao[], depositoId: string | null) => Gravacao;
+  readonly transferir?: (transferencia: TransferenciaDeEstoque) => Gravacao;
+  readonly listarMovimentos?: (produtoId: string, limite?: number) => Promise<MovimentoDeEstoqueDto[]>;
   readonly definirDepositoPadrao: (depositoId: string, ids: readonly string[]) => Gravacao;
   readonly criarDeposito: (dados: { nome: string; descricao: string; padrao: boolean }) => Gravacao;
   readonly atualizarDeposito: (id: string, dados: { nome: string; descricao: string }) => Gravacao;
-  readonly excluirDeposito: (id: string) => Gravacao;
+  readonly excluirDeposito: (id: string, opcoes?: { readonly transferirParaId?: string }) => Gravacao;
   /** Liga a origem a um depósito (`null` = o padrão). */
   readonly vincularOrigem: (origemId: string, depositoId: string | null) => Gravacao;
 }

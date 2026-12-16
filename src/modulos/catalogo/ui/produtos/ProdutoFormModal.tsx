@@ -6,6 +6,7 @@ import { useId } from 'react';
 
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Slot } from '@plataforma/ui/layout/Slots';
 import type { AcoesDoCatalogo } from '../dependencias';
 import { FotoDoProduto } from './FotoDoProduto';
 import type { ClassificacaoDaTela, ProdutoDaTela } from './produtoDaTela';
@@ -20,13 +21,21 @@ export interface PropsDoFormulario {
   readonly acoes: AcoesDoCatalogo['produtos'];
   readonly aoFechar: () => void;
   readonly aoAmpliarFoto: (foto: { url: string; nome: string }) => void;
+  readonly produtosExistentes?: readonly ProdutoDaTela[];
 }
 
-export function ProdutoFormModal({ produto, categorias, colecoes, acoes, aoFechar, aoAmpliarFoto }: PropsDoFormulario) {
+export function ProdutoFormModal({
+  produto,
+  categorias,
+  colecoes,
+  acoes,
+  aoFechar,
+  aoAmpliarFoto,
+  produtosExistentes = [],
+}: PropsDoFormulario) {
   const id = useId();
-  const form = useProdutoForm(produto, categorias, colecoes, acoes, aoFechar);
+  const form = useProdutoForm(produto, categorias, colecoes, acoes, aoFechar, produtosExistentes);
   const ocupado = form.salvando || form.convertendo;
-  const negativo = Number(form.estoque) < 0;
   return (
     <Modal
       aberto
@@ -141,25 +150,7 @@ export function ProdutoFormModal({ produto, categorias, colecoes, acoes, aoFecha
         </div>
 
         <div className={css.duasColunas}>
-          <div>
-            <label htmlFor={`${id}-estoque`} className={css.rotuloDoCampo}>
-              {t('catalogo.form.estoque')}
-            </label>
-            <div className={css.campoDoEstoque}>
-              <input
-                id={`${id}-estoque`}
-                type="number"
-                step="1"
-                placeholder="0"
-                value={form.estoque}
-                onChange={(e) => form.setEstoque(e.target.value)}
-                className={`${css.estoque} ${form.estoque !== '' ? css.comUnidade : ''} ${negativo ? css.negativo : ''}`}
-              />
-              {form.estoque !== '' && (
-                <span className={`${css.unidade} ${negativo ? css.negativo : ''}`}>{t('catalogo.form.un')}</span>
-              )}
-            </div>
-          </div>
+          <div>{produto && <Slot nome="catalogo.produto.formulario" dados={{ produto }} />}</div>
           <div className={css.colunaDaSituacao}>
             <span className={css.rotuloDoCampo}>{t('catalogo.form.situacao')}</span>
             <button

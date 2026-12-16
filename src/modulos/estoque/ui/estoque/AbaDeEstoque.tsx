@@ -1,20 +1,22 @@
 // A aba Estoque da seção Produtos (F5-T05.c; antes `ProdutosManager.jsx` 730-750 e 1334-2249; EST-*): o botão da
 // reposição em lote no cabeçalho da seção, o depósito, os indicadores, os filtros e os produtos agrupados, com o
 // ajuste rápido. Os depósitos abrem num modal. A aba é do módulo de estoque, na seção do catálogo (D-73).
-import { Box, Search, TrendingUp } from 'lucide-react';
+import { ArrowLeftRight, Box, Search, TrendingUp } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { t } from '@plataforma/i18n/t';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { useEstadoDaAba } from '@plataforma/ui/layout/abas';
 import { AcaoDaAba } from '@plataforma/ui/layout/ProvedorDasAbas';
-import { GruposDeProdutos } from '@modulos/catalogo/publico/ui/telas';
+import { GruposDeProdutos, type ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { Eixo } from '@modulos/catalogo/publico/dominio';
 import { DepositosModal } from '../depositos/DepositosModal';
 import { useDependenciasDoEstoque } from '../dependencias';
 import { ReposicaoLoteModal } from '../reposicao/ReposicaoLoteModal';
 import { LinhaDoEstoque } from './LinhaDoEstoque';
+import { MovimentosProdutoModal } from './MovimentosProdutoModal';
 import { IndicadoresDoEstoque, SeletorDeDeposito } from './PainelDoDeposito';
+import { TransferenciaModal } from './TransferenciaModal';
 import { FiltrosDoEstoque } from './FiltrosDoEstoque';
 import { useEstoque } from './useEstoque';
 import css from './AbaDeEstoque.module.css';
@@ -27,7 +29,9 @@ export default function AbaDeEstoque() {
   const { depositoId } = useValores({ depositoId: depositoSelecionado }, { depositoId: 'all' });
   const e = useEstoque({ ...dados, depositoId, acoes });
   const [repondo, setRepondo] = useState(false);
+  const [transferindo, setTransferindo] = useState(false);
   const [gerenciando, setGerenciando] = useState(false);
+  const [movimentoProduto, setMovimentoProduto] = useState<ProdutoDaTela | null>(null);
   // O agrupamento da reposição continua entre uma abertura e outra, como hoje.
   const agrupamentoDaReposicao = useEstadoDaAba<Eixo>('agrupamentoDaReposicao', 'categoria');
 
@@ -42,9 +46,16 @@ export default function AbaDeEstoque() {
   return (
     <div className={css.aba}>
       <AcaoDaAba>
-        <button type="button" onClick={() => setRepondo(true)} className={css.repor}>
-          <TrendingUp size={16} aria-hidden="true" /> {t('estoque.reposicao.abrir')}
-        </button>
+        <div className={css.acoesDoTopo}>
+          {e.depositos.length >= 2 && acoes.transferir && (
+            <button type="button" onClick={() => setTransferindo(true)} className={css.transferir}>
+              <ArrowLeftRight size={16} aria-hidden="true" /> {t('estoque.transferencia.abrir')}
+            </button>
+          )}
+          <button type="button" onClick={() => setRepondo(true)} className={css.repor}>
+            <TrendingUp size={16} aria-hidden="true" /> {t('estoque.reposicao.abrir')}
+          </button>
+        </div>
       </AcaoDaAba>
 
       <SeletorDeDeposito
@@ -92,6 +103,7 @@ export default function AbaDeEstoque() {
                 aoCancelar={e.cancelarEdicao}
                 aoSalvar={() => void e.salvarDireto(p, e.editando?.valor ?? '')}
                 aoPasso={(delta) => void e.passo(p, delta)}
+                {...(acoes.listarMovimentos ? { aoHistorico: () => setMovimentoProduto(p) } : {})}
               />
             )}
           />
@@ -114,6 +126,23 @@ export default function AbaDeEstoque() {
           produtos={e.produtos}
           acoes={acoes}
           aoFechar={() => setGerenciando(false)}
+        />
+      )}
+      {transferindo && acoes.transferir && (
+        <TransferenciaModal
+          depositos={e.depositos}
+          produtos={e.produtos}
+          depositoInicial={depositoId}
+          transferir={acoes.transferir}
+          aoFechar={() => setTransferindo(false)}
+        />
+      )}
+      {movimentoProduto && acoes.listarMovimentos && (
+        <MovimentosProdutoModal
+          produto={movimentoProduto}
+          depositos={e.depositos}
+          listar={acoes.listarMovimentos}
+          aoFechar={() => setMovimentoProduto(null)}
         />
       )}
     </div>

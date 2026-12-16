@@ -2,7 +2,7 @@
 // `ProdutosCustos` e o estoque dos depósitos juntados) e como o código novo o vê, e a porta do estoque que o catálogo
 // recebe do `app/` (o módulo de estoque está acima; a infra não importa outro módulo, D-72).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
-import { reaisDeCentavos, type Centavos } from '@plataforma/dominio/dinheiro';
+import { centavos, reaisDeCentavos, type Centavos } from '@plataforma/dominio/dinheiro';
 import type { Result } from '@plataforma/dominio/erros';
 import type { AoFalhar } from '@plataforma/infra/leitura';
 import type { ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
@@ -106,3 +106,31 @@ export const produtoDeV2 = (id: string, dados: Dados): Produto => ({
   excluido: dados['excluido'] === true,
   fotoUrl: textoOu(dados['miniatura'], '') || null,
 });
+
+/** Versão histórica de um produto em `Produtos/{id}/Versoes/{n}` (F7-T04, §5.7). */
+export interface ProdutoVigenteV2 {
+  readonly produtoId: string;
+  readonly versao: number;
+  readonly nome: string;
+  readonly precoTabelaCentavos: Centavos;
+  readonly categoriaId: string | null;
+  readonly colecaoId: string | null;
+  readonly ativo: boolean;
+  readonly tipo: string;
+  readonly unidade: string;
+}
+
+export function produtoVigenteDeV2(id: string, dados: Dados): ProdutoVigenteV2 {
+  const variantes = Array.isArray(dados['variantes']) ? (dados['variantes'] as { unidade?: unknown }[]) : [];
+  return {
+    produtoId: id,
+    versao: Number(dados['versao']) || 1,
+    nome: textoOu(dados['nome'], 'Produto sem nome'),
+    precoTabelaCentavos: centavos(Number(dados['precoCentavos']) || 0),
+    categoriaId: textoOu(dados['categoriaId'], '') || null,
+    colecaoId: textoOu(dados['colecaoId'], '') || null,
+    ativo: dados['ativo'] !== false,
+    tipo: textoOu(dados['tipo'], 'simples'),
+    unidade: textoOu(variantes[0]?.unidade, 'un'),
+  };
+}

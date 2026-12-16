@@ -1,10 +1,11 @@
-// O formulário do produto (F5-T05.b; antes `ProdutosManager.jsx` 96-113 e 231-336): nasce uma vez do produto (ou
-// vazio, com a 1ª categoria e a 1ª coleção, como hoje: M13 fica para a F7-T09) e os snapshots não o reiniciam (M12).
+// O formulário do produto (F5-T05.b, F7-T09; antes `ProdutosManager.jsx` 96-113 e 231-336): nasce uma vez do produto
+// (novo começa sem categoria e sem coleção: M13 corrigido) e os snapshots não o reiniciam (M12).
 // A foto é convertida para WebP no aparelho e vai no documento (D-82).
 import { useState } from 'react';
 
 import { reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import { formatarReaisV1, lerCampoDeReaisV1, mascararCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
+import { existeNomeDuplicado } from '@plataforma/dominio/texto';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
@@ -16,18 +17,18 @@ const reaisDoCampo = (texto: string) => reaisDeCentavos(lerCampoDeReaisV1(texto)
 
 export function useProdutoForm(
   produto: ProdutoDaTela | null,
-  categorias: readonly ClassificacaoDaTela[],
-  colecoes: readonly ClassificacaoDaTela[],
+  _categorias: readonly ClassificacaoDaTela[],
+  _colecoes: readonly ClassificacaoDaTela[],
   acoes: AcoesDoCatalogo['produtos'],
   aoFechar: () => void,
+  produtosExistentes: readonly ProdutoDaTela[] = [],
 ) {
   const [nome, setNome] = useState(() => produto?.nome ?? '');
   const [preco, setPreco] = useState(() => (produto?.preco ? formatarReaisV1(produto.preco) : ''));
   const [precoCusto, setPrecoCusto] = useState(() => (produto?.precoCusto ? formatarReaisV1(produto.precoCusto) : ''));
-  const [categoriaId, setCategoriaId] = useState(() => produto?.categoriaId || categorias[0]?.id || '');
-  const [colecaoId, setColecaoId] = useState(() => produto?.colecaoId || colecoes[0]?.id || '');
+  const [categoriaId, setCategoriaId] = useState(() => produto?.categoriaId ?? '');
+  const [colecaoId, setColecaoId] = useState(() => produto?.colecaoId ?? '');
   const [ativo, setAtivo] = useState(() => produto?.ativo ?? true);
-  const [estoque, setEstoque] = useState(() => String(produto?.doc['estoque'] ?? 0));
   const [foto, setFoto] = useState(() => produto?.fotoUrl ?? '');
   const [miniatura, setMiniatura] = useState<string | null>(null);
   const [tamanhoDaFoto, setTamanhoDaFoto] = useState<string | null>(null);
@@ -74,8 +75,10 @@ export function useProdutoForm(
       ativo,
       fotoUrl: foto || '',
       ...(miniatura ? { miniatura } : {}),
-      estoque: Number(estoque) || 0,
     };
+    if (existeNomeDuplicado(produtosExistentes, dados.nome, produto?.id)) {
+      toast.warning(t('catalogo.form.nomeDuplicado', { nome: dados.nome }));
+    }
     setSalvando(true);
     try {
       const r = produto ? await acoes.atualizar(produto.id, dados, produto.doc) : await acoes.criar(dados);
@@ -102,8 +105,6 @@ export function useProdutoForm(
     setColecaoId,
     ativo,
     setAtivo,
-    estoque,
-    setEstoque,
     foto,
     tamanhoDaFoto,
     convertendo,

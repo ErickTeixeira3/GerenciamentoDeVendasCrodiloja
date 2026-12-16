@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { criarRegistro } from '@plataforma/registros/registro';
 import { criarElosDePrecoV1, resolverPrecoUnitario, type EloDePreco, type ItemPrecificavel } from './cadeiaDePreco';
-import { itemPrecificavelDeProdutoV1, origemPrecoV1, regraDeLegado } from './legado';
+import { itemPrecificavelDeProdutoV1, origemPrecoV1, regraDeDocumentoV2, regraDeLegado } from './legado';
 import { resolverRegraAtiva, resolverRegraAtivaPelaUltima, type RegraDePreco } from './regra';
 
 const regra = (extra: Partial<RegraDePreco> = {}): RegraDePreco => ({
@@ -150,6 +150,40 @@ describe('itemPrecificavelDeProdutoV1', () => {
       precoTabelaCentavos: 0,
       categoriaId: 'k',
       colecaoId: null,
+    });
+  });
+
+  it('regraDeDocumentoV2 converte documento v2 em centavos e bp', () => {
+    expect(
+      regraDeDocumentoV2('o1', {
+        ativo: true,
+        comissao: { modo: 'percentual', bp: 500 },
+        descontoPadrao: { modo: 'valor', centavos: 300 },
+        precosPorProdutoCentavos: { p1: 800, bad: -1, ignored: null },
+        precosPorColecaoCentavos: { k1: 900 },
+        precosPorCategoriaCentavos: null,
+      }),
+    ).toEqual({
+      id: 'o1',
+      origemId: 'o1',
+      origemNome: null,
+      ativo: true,
+      comissao: { modo: 'percentual', bp: 500 },
+      descontoPadrao: { modo: 'valor', centavos: 300 },
+      precosPorProduto: { p1: 800 },
+      precosPorColecao: { k1: 900 },
+      precosPorCategoria: {},
+    });
+    expect(
+      regraDeDocumentoV2('o2', {
+        ativo: false,
+        comissao: { modo: 'outro', bp: 0 },
+        descontoPadrao: { modo: 'valor', centavos: 0 },
+      }),
+    ).toMatchObject({
+      ativo: false,
+      comissao: null,
+      descontoPadrao: null,
     });
   });
 });

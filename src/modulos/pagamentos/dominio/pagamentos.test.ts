@@ -3,13 +3,14 @@ import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import { conferirContrato } from '@plataforma/registros/registro';
 import {
   ajusteLigado,
+  configDePagamentosDeDocumentoV2,
   configDePagamentosDeLegado,
   descontoDaForma,
   normalizarFormasV1,
   taxaDaForma,
   textoDoAjusteV1,
 } from './configuracao';
-import { criarFormasV1, FORMAS_V1, type FormaDePagamento } from './formas';
+import { criarFormasV1, FORMAS_V1, rotuloDaForma, type FormaDePagamento } from './formas';
 import { criarInicializadorDePagamentos, INICIALIZADOR_DE_PAGAMENTOS } from './inicializacao';
 
 const desligado = { ativo: false, tipo: 'pct', valor: 0 };
@@ -23,6 +24,9 @@ describe('formas de pagamento (PDVVEN-18)', () => {
       cor: 'var(--cor-forma-debito)',
     });
     expect(FORMAS_V1.congelado).toBe(true);
+    expect(rotuloDaForma('debito')).toBe('Débito');
+    expect(rotuloDaForma('credito')).toBe('Crédito');
+    expect(rotuloDaForma('fiado')).toBe('fiado');
   });
 
   it('contrato: rótulos e cor preenchidos', () => {
@@ -102,5 +106,33 @@ describe('inicializador de pagamentos (D-73)', () => {
     expect(Object.keys(criarInicializadorDePagamentos(comFiado).criar({ empresaId: 'e1' })[0]?.dados ?? {})).toContain(
       'fiado',
     );
+  });
+});
+
+describe('configDePagamentosDeDocumentoV2', () => {
+  it('converte metodos v2 (bp, centavos e habilitado)', () => {
+    const cfg = configDePagamentosDeDocumentoV2({
+      metodos: {
+        pix: {
+          habilitado: true,
+          taxa: { ativo: false, modo: 'percentual', bp: 0 },
+          desconto: { ativo: true, modo: 'percentual', bp: 1000 },
+        },
+        debito: {
+          habilitado: true,
+          taxa: { ativo: true, modo: 'valor', centavos: 50 },
+          desconto: { ativo: false, modo: 'valor', centavos: 0 },
+        },
+        credito: {
+          habilitado: false,
+          taxa: { ativo: true, modo: 'percentual', bp: 300 },
+          desconto: { ativo: true, modo: 'valor', centavos: 100 },
+        },
+      },
+    });
+    expect(descontoDaForma(cfg, 'pix', centavos(1000))).toBe(100);
+    expect(taxaDaForma(cfg, 'debito', centavos(1000))).toBe(50);
+    expect(taxaDaForma(cfg, 'credito', centavos(1000))).toBe(0);
+    expect(taxaDaForma(configDePagamentosDeDocumentoV2(null), 'pix', centavos(1000))).toBe(0);
   });
 });

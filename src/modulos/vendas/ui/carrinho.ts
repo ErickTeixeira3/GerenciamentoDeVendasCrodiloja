@@ -1,27 +1,30 @@
-// O carrinho do PDV como rascunho da sessão (F4-T01.d; D-24, SHELL-10; plano §4.6 e §4.7): itens, forma de pagamento,
-// observação e campo de desconto, guardados em `pdv:{uid}:{empresa}:{loja}:carrinho` a cada mudança. Sobrevive à
-// troca de tela e ao recarregamento; outra conta ou outra loja no aparelho tem o próprio rascunho. Um rascunho que não
-// passa na validação (corrompido ou de outra versão) é descartado. Store *vanilla* do Zustand, criada com a sessão.
+// O carrinho do PDV como rascunho da sessão (F4-T01.d, F7-T02; D-12, D-24, SHELL-10; plano §4.6 e §4.7): itens,
+// forma de pagamento, observação, desconto manual e descontos automáticos desligados, guardados em
+// `pdv:{uid}:{empresa}:{loja}:carrinho`. Rascunho de versão anterior ou corrompido é descartado na leitura.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { ArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
-import { CAMPO_INICIAL, type CampoDeDesconto } from '../dominio/checkout/campoDeDesconto';
+import { ZERO, type Ajuste } from '@plataforma/dominio/dinheiro';
 import type { ItemDoCarrinho } from '../dominio/checkout/carrinho';
 
 export interface RascunhoDoCarrinho {
-  readonly versao: 1;
+  readonly versao: 2;
   readonly itens: readonly ItemDoCarrinho[];
   readonly formaDePagamento: string;
   readonly observacao: string;
-  readonly campo: CampoDeDesconto;
+  readonly descontoManual: Ajuste;
+  readonly descontosDesligados: readonly string[];
 }
 
+export const DESCONTO_MANUAL_ZERADO: Ajuste = { modo: 'valor', centavos: ZERO };
+
 export const RASCUNHO_VAZIO: RascunhoDoCarrinho = {
-  versao: 1,
+  versao: 2,
   itens: [],
   formaDePagamento: 'pix',
   observacao: '',
-  campo: CAMPO_INICIAL,
+  descontoManual: DESCONTO_MANUAL_ZERADO,
+  descontosDesligados: [],
 };
 
 export const CARRINHO = { area: 'pdv', nome: 'carrinho' } as const;
@@ -29,7 +32,7 @@ export const CARRINHO = { area: 'pdv', nome: 'carrinho' } as const;
 type Objeto = Readonly<Record<string, unknown>>;
 const ehObjeto = (v: unknown): v is Objeto => typeof v === 'object' && v !== null && !Array.isArray(v);
 const ehTextoOuNulo = (v: unknown) => v === null || typeof v === 'string';
-const ehCentavos = (v: unknown) => Number.isInteger(v);
+const ehInteiroNaoNegativo = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
 
 function ehItem(v: unknown): v is ItemDoCarrinho {
   if (!ehObjeto(v) || !ehObjeto(v['preco'])) return false;
@@ -39,40 +42,35 @@ function ehItem(v: unknown): v is ItemDoCarrinho {
     typeof v['nome'] === 'string' &&
     typeof v['quantidade'] === 'number' &&
     v['quantidade'] > 0 &&
-    ehCentavos(v['precoCustoCentavos']) &&
+    Number.isInteger(v['precoCustoCentavos']) &&
     ehTextoOuNulo(v['categoriaId']) &&
     ehTextoOuNulo(v['colecaoId']) &&
-    ehCentavos(preco['precoUnitarioCentavos']) &&
-    ehCentavos(preco['precoTabelaCentavos']) &&
+    Number.isInteger(preco['precoUnitarioCentavos']) &&
+    Number.isInteger(preco['precoTabelaCentavos']) &&
     typeof preco['origemPreco'] === 'string' &&
     ehTextoOuNulo(preco['regraId']) &&
     ehTextoOuNulo(preco['regraNome'])
   );
 }
 
-function ehCampo(v: unknown): v is CampoDeDesconto {
-  if (!ehObjeto(v) || !ehObjeto(v['entrada'])) return false;
-  const entrada = v['entrada'];
-  const entradaValida =
-    (entrada['modo'] === 'valor' && ehCentavos(entrada['centavos'])) ||
-    (entrada['modo'] === 'percentual' && ehCentavos(entrada['bp']));
-  return (
-    entradaValida &&
-    typeof v['editado'] === 'boolean' &&
-    ehCentavos(v['automaticoAnterior']) &&
-    ['AUTO', 'MANUAL', 'REGRA_ORIGEM'].includes(v['modo'] as string)
-  );
+function ehAjuste(v: unknown): v is Ajuste {
+  if (!ehObjeto(v)) return false;
+  if (v['modo'] === 'valor') return ehInteiroNaoNegativo(v['centavos']);
+  if (v['modo'] === 'percentual') return ehInteiroNaoNegativo(v['bp']);
+  return false;
 }
 
 export function ehRascunhoDoCarrinho(v: unknown): v is RascunhoDoCarrinho {
   return (
     ehObjeto(v) &&
-    v['versao'] === 1 &&
+    v['versao'] === 2 &&
     Array.isArray(v['itens']) &&
     v['itens'].every(ehItem) &&
     typeof v['formaDePagamento'] === 'string' &&
     typeof v['observacao'] === 'string' &&
-    ehCampo(v['campo'])
+    ehAjuste(v['descontoManual']) &&
+    Array.isArray(v['descontosDesligados']) &&
+    v['descontosDesligados'].every((x) => typeof x === 'string')
   );
 }
 

@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { conferirContrato } from '@plataforma/registros/registro';
 import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
 import { CAMPO_INICIAL } from './checkout/campoDeDesconto';
-import { calcularCheckoutV1 } from './checkout/checkoutV1';
+import { calcularCheckoutV1, VERSAO_CHECKOUT_V1 } from './checkout/checkoutV1';
+import { calcularCheckoutV2, VERSAO_CHECKOUT_V2 } from './checkout/checkoutV2';
 import {
   CANAIS,
-  criarMotoresV1,
+  criarMotoresV2,
   criarStatusDaVendaV1,
   MOTORES,
   motorDaVenda,
@@ -40,12 +41,15 @@ describe('registros de vendas (D-63; E-06, E-07, E-08 preparadas)', () => {
     ]);
   });
 
-  it('canal pdv e motores: venda sem versão usa o checkout@1, que é o mesmo cálculo', () => {
+  it('canal pdv e motores: venda sem versão usa checkout@1; checkout@2 está registrado', () => {
     expect(CANAIS.chaves()).toEqual(['pdv']);
-    expect(MOTORES.chaves()).toEqual(['checkout@1']);
-    expect(motorDaVenda(undefined).calcular).toBe(calcularCheckoutV1);
+    expect(MOTORES.chaves()).toEqual(['checkout@1', 'checkout@2']);
+    const m1 = motorDaVenda(undefined);
+    expect(m1.versao).toBe('checkout@1');
+    expect(m1.calcular).toBe(calcularCheckoutV1);
+    if (m1.versao !== 'checkout@1') throw new Error('Esperado checkout@1');
     expect(
-      motorDaVenda('checkout@1').calcular(
+      m1.calcular(
         [],
         {
           origemId: null,
@@ -57,7 +61,26 @@ describe('registros de vendas (D-63; E-06, E-07, E-08 preparadas)', () => {
         CAMPO_INICIAL,
       ).totalCentavos,
     ).toBe(0);
+    const m2 = motorDaVenda(VERSAO_CHECKOUT_V2);
+    expect(m2.versao).toBe('checkout@2');
+    expect(m2.calcular).toBe(calcularCheckoutV2);
+    if (m2.versao !== 'checkout@2') throw new Error('Esperado checkout@2');
+    expect(
+      m2.calcular([], {
+        contexto: {
+          origemId: null,
+          regra: null,
+          promocoes: [],
+          pagamentos: configDePagamentosDeLegado({}),
+          formaId: 'pix',
+        },
+        descontoManual: null,
+        descontosDesligados: [],
+      }).totalCentavos,
+    ).toBe(0);
     expect(() => motorDaVenda('checkout@9')).toThrow(/checkout@9/);
-    expect(() => criarMotoresV1().registrar('checkout@1', { calcular: calcularCheckoutV1 })).toThrow(/chave repetida/);
+    expect(() =>
+      criarMotoresV2().registrar('checkout@1', { versao: VERSAO_CHECKOUT_V1, calcular: calcularCheckoutV1 }),
+    ).toThrow(/chave repetida/);
   });
 });

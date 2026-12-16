@@ -1,10 +1,6 @@
-// Agrupamentos e filtros do catálogo como são hoje (F2-T08; PROD-*, EST-*, PDVCAT-*; bug M13, documentado).
-//
-// Há 4 semânticas de "sem categoria" hoje, e todas ficam como estão (a unificação é da F7-T09):
-// - agrupamento da aba Produtos (`agruparProdutosV1`): sem id **ou** com id de categoria excluída;
-// - filtros (`casaComFiltroV1`): só sem id (o produto com categoria excluída não aparece em "Sem categoria");
-// - catálogo do PDV ("Outros"): sem id ou com categoria excluída;
-// - as sentinelas são diferentes em cada tela (`__sem_categoria__`, `__sem_colecao__`, `uncategorized`).
+// Agrupamentos e filtros do catálogo (F2-T08, F7-T09; PROD-*, EST-*, PDVCAT-*):
+// semântica única de "sem categoria" / "sem coleção": ausência de id ou id órfão (que não está entre as
+// classificações ativas) casa tanto nos agrupamentos (Produtos/Estoque/PDV "Outros") quanto nos filtros.
 import { dataDoInstante, subtrairMeses } from '@plataforma/dominio/datas';
 import { compararPorNome, ordenarPorNome } from '@plataforma/dominio/ordenacao';
 import { contemTermoV1 } from '@plataforma/dominio/texto';
@@ -83,9 +79,25 @@ export function agruparProdutosV1<P extends ProdutoCatalogavel>(
   }));
 }
 
-/** Filtro de categoria ou coleção das telas: vazio casa com tudo; a sentinela casa só com quem não tem id. */
-export function casaComFiltroV1(id: string | null | undefined, filtros: readonly string[], sentinela: string): boolean {
-  return filtros.length === 0 || filtros.some((f) => (f === sentinela ? !id : id === f));
+/**
+ * Filtro de categoria ou coleção: vazio casa com tudo; a sentinela casa com ausência de id ou com id órfão (quando
+ * `idsValidos` é informado).
+ */
+export function casaComFiltroV1(
+  id: string | null | undefined,
+  filtros: readonly string[],
+  sentinela: string,
+  idsValidos?: ReadonlySet<string>,
+): boolean {
+  return (
+    filtros.length === 0 ||
+    filtros.some((f) => (f === sentinela ? !id || (idsValidos !== undefined && !idsValidos.has(id)) : id === f))
+  );
+}
+
+export interface ClassificacoesValidas {
+  readonly categorias?: ReadonlySet<string>;
+  readonly colecoes?: ReadonlySet<string>;
 }
 
 export interface FiltroDeProdutosV1 {
@@ -94,16 +106,17 @@ export interface FiltroDeProdutosV1 {
   readonly colecoes: readonly string[];
 }
 
-const casaComFiltroDeProdutos = (p: ProdutoCatalogavel, f: FiltroDeProdutosV1) =>
+const casaComFiltroDeProdutos = (p: ProdutoCatalogavel, f: FiltroDeProdutosV1, validos?: ClassificacoesValidas) =>
   contemTermoV1(p.nome ?? '', f.termo) &&
-  casaComFiltroV1(p.categoriaId, f.categorias, SEM_CATEGORIA) &&
-  casaComFiltroV1(p.colecaoId, f.colecoes, SEM_COLECAO);
+  casaComFiltroV1(p.categoriaId, f.categorias, SEM_CATEGORIA, validos?.categorias) &&
+  casaComFiltroV1(p.colecaoId, f.colecoes, SEM_COLECAO, validos?.colecoes);
 
 /** Filtro da aba Produtos e da reposição em lote: nome, categorias e coleções. */
 export const filtrarProdutosV1 = <P extends ProdutoCatalogavel>(
   produtos: readonly P[],
   filtro: FiltroDeProdutosV1,
-): P[] => produtos.filter((p) => casaComFiltroDeProdutos(p, filtro));
+  validos?: ClassificacoesValidas,
+): P[] => produtos.filter((p) => casaComFiltroDeProdutos(p, filtro, validos));
 
 export type FiltroDeEstoque = 'ativos' | 'inativos' | 'com_estoque' | 'zerados' | 'negativos';
 
@@ -121,11 +134,12 @@ export function filtrarEstoqueV1<P extends ProdutoCatalogavel>(
   produtos: readonly P[],
   filtro: FiltroDeProdutosV1 & { readonly marcados: readonly string[] },
   estoqueDe: (produto: P) => number,
+  validos?: ClassificacoesValidas,
 ): P[] {
   const situacao = filtro.marcados.filter((f) => f === 'ativos' || f === 'inativos');
   const niveis = filtro.marcados.filter((f) => f in NIVEIS);
   return produtos.filter((p) => {
-    if (!casaComFiltroDeProdutos(p, filtro)) return false;
+    if (!casaComFiltroDeProdutos(p, filtro, validos)) return false;
     if (situacao.length === 1 && (situacao[0] === 'ativos') !== (p.ativo !== false)) return false;
     if (niveis.length === 0 || niveis.length === 3) return true;
     const estoque = estoqueDe(p);

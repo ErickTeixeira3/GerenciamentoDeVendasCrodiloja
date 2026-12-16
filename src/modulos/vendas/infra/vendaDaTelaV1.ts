@@ -4,8 +4,10 @@
 // da raiz) usam esta conversão. Os valores gravados são mantidos como estão (D-13): nada é recalculado; os `ajustes`
 // vêm da `auditoriaDesconto` e, sem ela ou incoerente, o desconto vira um ajuste só, com o mesmo valor. Funções puras;
 // o que é só da migração (`legado`, metadados, instantes do REST, referências v1) fica nos scripts.
-import { centavos, centavosDeReais, type Ajuste } from '@plataforma/dominio/dinheiro';
+import { alocarPeloMaiorResto, centavos, centavosDeReais, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { ajusteDeLegado } from '@plataforma/dominio/dinheiroLegado';
+
+export { alocarPeloMaiorResto };
 
 type Documento = Readonly<Record<string, unknown>>;
 
@@ -37,30 +39,6 @@ export const TIPO_LEGADO = 'LEGADO';
 export const chaveDoAjuste = (tipo: string, refId: string | null): string =>
   ({ PROMOCAO: `promocao:${refId}`, FORMA_PAGAMENTO: `forma:${refId}`, DESCONTO_REGRA: `regra:${refId}` })[tipo] ??
   tipo.toLowerCase();
-
-/**
- * Divide `total` entre as partes, proporcional a cada uma, pelo maior resto (plano §5.6). Soma exata, e nenhuma parte
- * recebe mais que ela mesma: um total acima da soma das partes é cortado nela.
- */
-export function alocarPeloMaiorResto(total: number, partes: readonly number[]): number[] {
-  const soma = partes.reduce((t, p) => t + p, 0);
-  if (total <= 0 || soma <= 0) return partes.map(() => 0);
-  const t = BigInt(Math.min(total, soma));
-  const s = BigInt(soma);
-  const base = partes.map((p) => Number((t * BigInt(p)) / s));
-  let resto = Number(t) - base.reduce((x, b) => x + b, 0);
-  const ordem = partes
-    .map((p, i) => ({ i, r: (t * BigInt(p)) % s }))
-    .sort((a, b) => (a.r === b.r ? a.i - b.i : a.r > b.r ? -1 : 1));
-  for (const { i } of ordem) {
-    if (resto <= 0) break;
-    if ((base[i] ?? 0) < (partes[i] ?? 0)) {
-      base[i] = (base[i] ?? 0) + 1;
-      resto--;
-    }
-  }
-  return base;
-}
 
 /** Os mesmos campos do `ItemDaVendaV2` (um tipo, e não interface, para servir também ao `Documento` dos scripts). */
 export type ItemConvertido = {

@@ -1,5 +1,5 @@
 // Formato de hoje (v1) → domínio de promoções (F2-T04, F2-T10). Vai para o mapper v1 na F3-T02.
-import { bpDePercentual, centavosDeReais } from '@plataforma/dominio/dinheiro';
+import { bp, bpDePercentual, centavos, centavosDeReais, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { numeroV1 } from '@plataforma/dominio/dinheiroLegado';
 import type { LinhaParaPromocao, Promocao } from './promocao';
 
@@ -27,6 +27,31 @@ export function promocaoDeLegado(doc: Documento): Promocao {
         ? { modo: 'valor', centavos: centavosDeReais(valor) }
         : { modo: 'percentual', bp: bpDePercentual(valor) },
     origemIds: origens.length === 0 || origens.includes('todas') ? null : origens,
+    ...(typeof doc['ordem'] === 'number' && Number.isFinite(doc['ordem']) ? { ordem: doc['ordem'] } : {}),
+  };
+}
+
+/** Documento v2 de `Promocoes/{id}` ou `Versoes/{n}` (em centavos, bp e `escopo`) → `Promocao`. */
+export function promocaoDeDocumentoV2(id: string, doc: Documento): Promocao {
+  const escopo = (doc['escopo'] && typeof doc['escopo'] === 'object' ? doc['escopo'] : {}) as Documento;
+  const ajuste = (raw: unknown): Ajuste => {
+    const a = (raw && typeof raw === 'object' ? raw : {}) as Documento;
+    if (a['modo'] === 'percentual') {
+      return { modo: 'percentual', bp: bp(Math.max(0, Math.round(Number(a['bp']) || 0))) };
+    }
+    return { modo: 'valor', centavos: centavos(Math.max(0, Math.round(Number(a['centavos']) || 0))) };
+  };
+  return {
+    id,
+    nome: String(doc['nome'] ?? ''),
+    ativo: doc['ativo'] !== false,
+    tipoAlvo: String(doc['tipoAlvo'] || 'categoria'),
+    alvoIds: Array.isArray(doc['alvoIds']) ? (doc['alvoIds'] as string[]) : [],
+    quantidadeMinima: Math.max(1, Math.trunc(Number(doc['quantidadeMinima'])) || 1),
+    modoAplicacao: doc['modoAplicacao'] === 'atingiu' ? 'atingiu' : 'lote',
+    desconto: ajuste(doc['desconto']),
+    origemIds: Array.isArray(escopo['origemIds']) ? (escopo['origemIds'] as string[]) : null,
+    ...(typeof doc['ordem'] === 'number' && Number.isFinite(doc['ordem']) ? { ordem: doc['ordem'] } : {}),
   };
 }
 

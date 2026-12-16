@@ -72,7 +72,8 @@ describe('layout empresas (v2, a partir da F6-T02)', () => {
     );
   });
 
-  it('Versoes/{versao} de uma entidade versionada (F6-T02.a)', () => {
+  it('Versoes/{versao} de uma entidade versionada (F6-T02.a, F7-T04)', () => {
+    expect(empresas.versoes('empresa/Produtos', 'p1')).toBe('Empresas/emp1/Produtos/p1/Versoes');
     expect(empresas.versao('empresa/Produtos', 'p1', 3)).toBe('Empresas/emp1/Produtos/p1/Versoes/3');
     expect(raiz.versao('loja/RegrasPreco', 'r1', 1)).toBe('RegrasPreco/r1/Versoes/1');
     expect(() => empresas.versao('empresa/Produtos', 'p1', 0)).toThrow('versão inválida');

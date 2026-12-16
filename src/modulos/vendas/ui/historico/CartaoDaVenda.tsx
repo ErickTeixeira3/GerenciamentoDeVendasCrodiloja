@@ -1,13 +1,20 @@
-// O cartão de uma venda do histórico (F5-T04.a; VENHIS-10 a VENHIS-14): data, forma, taxa e origem; o total (com o
-// valor sem a regra da origem riscado); "Editar" e "Cancelar" (travado durante o cancelamento, M1); os itens, com a
-// categoria e a coleção atuais do produto (M11, como hoje), o desconto e a taxa.
+// O cartão de uma venda do histórico (F5-T04.a, F7-T06; VENHIS-10 a VENHIS-14; M11 corrigido, D-13): data, forma,
+// taxa e origem; o total (com o valor sem a regra riscado só quando a regra reduziu o preço); "Editar" e "Cancelar"
+// (travado durante o cancelamento, M1); os itens, exibindo exclusivamente categoria, coleção e preços gravados na venda.
 import { Edit2, Trash2 } from 'lucide-react';
 
+import { rotuloDaForma } from '@modulos/pagamentos/publico/dominio';
 import { dataDoInstante, formatarMomentoDaVenda } from '@plataforma/dominio/datas';
+import { reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
 import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
-import { diferencaDaVendaV1, diferencaDoItemV1, type ContextoDaRegraV1 } from './diferencaDaRegraV1';
+import {
+  diferencaGravadaDaVenda,
+  diferencaGravadaDoItem,
+  type ItemDoHistorico,
+  type VendaDoHistorico,
+} from '../../dominio/historicoV2';
 import css from './CartaoDaVenda.module.css';
 
 type Documento = Readonly<Record<string, unknown>>;
@@ -17,8 +24,7 @@ const numero = (v: unknown) => Number(v) || 0;
 
 interface Props {
   readonly venda: ObjetoDeTelaV1;
-  readonly contexto: ContextoDaRegraV1;
-  /** O nome da categoria e o da coleção pelo id. */
+  /** Nome de categoria/coleção pelo id gravado na venda quando o snapshot nominal não veio salvo. */
   readonly nomeDaCategoria: (id: string) => string | undefined;
   readonly nomeDaColecao: (id: string) => string | undefined;
   /** O momento de referência para "Hoje" e "Ontem". */
@@ -30,7 +36,6 @@ interface Props {
 
 export function CartaoDaVenda({
   venda,
-  contexto,
   nomeDaCategoria,
   nomeDaColecao,
   agora,
@@ -38,10 +43,10 @@ export function CartaoDaVenda({
   aoEditar,
   aoCancelar,
 }: Props) {
-  const forma = texto(venda['formaPagamento']).toUpperCase();
+  const forma = rotuloDaForma(texto(venda['formaPagamento'])).toUpperCase();
   const taxa = numero(venda['taxaPagamento']);
   const desconto = Number(venda['desconto']);
-  const diferenca = diferencaDaVendaV1(venda, contexto);
+  const diferenca = diferencaGravadaDaVenda(venda as unknown as VendaDoHistorico);
   const itens = Array.isArray(venda['itens']) ? (venda['itens'] as Documento[]) : [];
   return (
     <div className={css.cartao}>
@@ -60,7 +65,9 @@ export function CartaoDaVenda({
         </div>
 
         <div className={css.acoes}>
-          {diferenca.temDiferenca && <span className={css.riscado}>{formatarReaisV1(diferenca.totalSemRegra)}</span>}
+          {diferenca.temDiferenca && (
+            <span className={css.riscado}>{formatarReaisV1(reaisDeCentavos(diferenca.totalSemRegraCentavos))}</span>
+          )}
           <span className={css.total}>{formatarReaisV1(numero(venda['valorTotal']))}</span>
           <button type="button" className={css.editar} title={t('vendas.historico.editarDica')} onClick={aoEditar}>
             <Edit2 size={14} aria-hidden="true" />
@@ -81,10 +88,9 @@ export function CartaoDaVenda({
 
       <div className={css.itens}>
         {itens.map((item, posicao) => {
-          const produto = contexto.produtos.get(texto(item['produtoId']));
-          const categoria = nomeDaCategoria(texto(produto?.['categoriaId']) || texto(item['categoriaId']));
-          const colecao = nomeDaColecao(texto(produto?.['colecaoId']) || texto(item['colecaoId']));
-          const doItem = diferencaDoItemV1(item, venda, contexto);
+          const categoria = texto(item['categoriaNome']) || nomeDaCategoria(texto(item['categoriaId']));
+          const colecao = texto(item['colecaoNome']) || nomeDaColecao(texto(item['colecaoId']));
+          const doItem = diferencaGravadaDoItem(item as unknown as ItemDoHistorico);
           return (
             // A posição é a identidade da linha: o mesmo produto pode vir em duas linhas de uma venda antiga.
             // eslint-disable-next-line react/no-array-index-key
@@ -99,7 +105,9 @@ export function CartaoDaVenda({
               </div>
               <div className={css.valoresDoItem}>
                 {doItem.temDiferenca && (
-                  <span className={css.riscadoDoItem}>{formatarReaisV1(doItem.subtotalOriginal)}</span>
+                  <span className={css.riscadoDoItem}>
+                    {formatarReaisV1(reaisDeCentavos(doItem.subtotalOriginalCentavos))}
+                  </span>
                 )}
                 <span className={css.subtotal}>{formatarReaisV1(numero(item['subtotal']))}</span>
               </div>

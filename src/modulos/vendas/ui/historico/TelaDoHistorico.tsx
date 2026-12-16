@@ -31,10 +31,10 @@ const unidadesDe = (venda: ObjetoDeTelaV1) =>
   );
 
 export function TelaDoHistorico() {
-  const { listas, origemAtual, editar, cancelar } = useDependenciasDoHistorico();
+  const { listas, origemAtual, editar, cancelar, veCusto = true, edicaoV2 } = useDependenciasDoHistorico();
   const dados = useValores(listas, SEM_DADOS);
   const [origemInicial] = useState(() => origemAtual.getState().valor);
-  const h = useHistorico({ ...dados, origemInicial });
+  const h = useHistorico({ ...dados, origemInicial, veCusto });
   const [editando, setEditando] = useState<ObjetoDeTelaV1 | null>(null);
   // M1 (F1-T06): o "Cancelar" da venda fica travado enquanto o cancelamento roda.
   const [cancelandoId, setCancelandoId] = useState<string | null>(null);
@@ -104,7 +104,6 @@ export function TelaDoHistorico() {
             <CartaoDaVenda
               key={venda.id}
               venda={venda}
-              contexto={h.contextoDaRegra}
               nomeDaCategoria={nomeDaCategoria}
               nomeDaColecao={nomeDaColecao}
               agora={agora}
@@ -124,6 +123,8 @@ export function TelaDoHistorico() {
           origens={h.origensEmOrdem}
           produtos={dados.produtos}
           editar={editar}
+          veCusto={veCusto}
+          {...(edicaoV2 ? { edicaoV2 } : {})}
           aoFechar={() => setEditando(null)}
         />
       )}

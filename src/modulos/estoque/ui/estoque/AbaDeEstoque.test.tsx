@@ -10,7 +10,7 @@ import { sucesso } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
 import type { StoreDeSelecao } from '@plataforma/ui/dados/selecao';
 import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
-import { ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
+import { LugarDaAcao, ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
 import type { AcoesDoEstoque } from '../dependencias';
 import { ProvedorDoEstoque } from '../ProvedorDoEstoque';
 import AbaDeEstoque from './AbaDeEstoque';
@@ -39,11 +39,26 @@ let acoes: AcoesDoEstoque;
 let deposito: StoreDeSelecao;
 
 beforeEach(() => {
-  const ok = <K extends keyof AcoesDoEstoque>() => vi.fn<AcoesDoEstoque[K]>(async () => sucesso(undefined));
+  const ok = <K extends Exclude<keyof AcoesDoEstoque, 'listarMovimentos'>>() =>
+    vi.fn<NonNullable<AcoesDoEstoque[K]>>(async () => sucesso(undefined));
   acoes = {
     definir: ok<'definir'>(),
     ajustar: ok<'ajustar'>(),
     repor: ok<'repor'>(),
+    transferir: ok<'transferir'>(),
+    listarMovimentos: vi.fn<NonNullable<AcoesDoEstoque['listarMovimentos']>>(async () => [
+      {
+        id: 'm1',
+        produtoId: 'p1',
+        varianteId: 'p1',
+        depositoId: 'd1',
+        delta: 5,
+        tipo: 'REPOSICAO',
+        motivo: 'Carga inicial',
+        uid: 'u1',
+        em: new Date('2026-12-16T10:00:00Z'),
+      },
+    ]),
     definirDepositoPadrao: ok<'definirDepositoPadrao'>(),
     criarDeposito: ok<'criarDeposito'>(),
     atualizarDeposito: ok<'atualizarDeposito'>(),
@@ -71,6 +86,7 @@ async function montar() {
   const r = render(
     <ProvedorDasAbas valor={{ abas: [], ativa: 'estoque', irPara: () => undefined }}>
       <ProvedorDoEstoque valor={{ listas, depositoSelecionado: deposito, acoes }}>
+        <LugarDaAcao />
         <AbaDeEstoque />
       </ProvedorDoEstoque>
     </ProvedorDasAbas>,
@@ -103,5 +119,46 @@ describe('aba Estoque', () => {
     fireEvent.click(screen.getByTitle('Salvar quantidade'));
     await act(async () => undefined);
     expect(acoes.definir).toHaveBeenCalledWith(expect.objectContaining({ produtoId: 'p1', novo: 9, depositoId: 'd1' }));
+  });
+
+  it('F7-T07: transfere entre depósitos, lista movimentos e pede confirmação ao excluir depósito com saldo', async () => {
+    await montar();
+    fireEvent.click(screen.getByRole('button', { name: /Transferir/ }));
+    fireEvent.change(screen.getByLabelText('Botton'), { target: { value: '2' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Transferir (2 un)' }));
+    });
+    expect(acoes.transferir).toHaveBeenCalledWith({
+      origemId: 'd1',
+      destinoId: 'd2',
+      itens: [{ produtoId: 'p1', quantidade: 2 }],
+      motivo: '',
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByTitle('Histórico de movimentos')[0]!);
+    });
+    expect(await screen.findByText('Reposição')).toBeTruthy();
+    expect(screen.getByText('+5')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]!);
+
+    fireEvent.click(screen.getByRole('button', { name: /Gerenciar Depósitos/ }));
+    expect(screen.getAllByText('Nenhuma').length).toBeGreaterThan(0);
+
+    const warnings: string[] = [];
+    vi.spyOn(toast, 'warning').mockImplementation((m) => void warnings.push(m));
+    fireEvent.change(screen.getByLabelText('Nome do Depósito *'), { target: { value: ' loja ' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Cadastrar Depósito/ }));
+    });
+    expect(warnings).toContain('Já existe um depósito chamado "loja".');
+    expect(acoes.criarDeposito).toHaveBeenCalledWith(expect.objectContaining({ nome: 'loja' }));
+
+    fireEvent.click(screen.getAllByTitle('Excluir depósito')[0]!);
+    expect(screen.getByText('Loja tem 5 unidade(s) em estoque.')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Transferir unidades e excluir' }));
+    });
+    expect(acoes.excluirDeposito).toHaveBeenCalledWith('d1', { transferirParaId: 'd2' });
   });
 });

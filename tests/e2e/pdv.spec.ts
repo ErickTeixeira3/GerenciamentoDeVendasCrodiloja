@@ -1,20 +1,8 @@
 // Caracterização do PDV (F0-T12): catálogo, carrinho, preço, descontos e o documento gravado no checkout.
 // Os valores esperados saem das fórmulas do diagnóstico §9.4 aplicadas aos dados de `suporte/dados.ts`.
 import type { Page } from '@playwright/test';
-import { SENHA_DO_EMULADOR } from '../../scripts/seed/lib/carga.mjs';
-import { CONTA, D, EMPRESA_ID, PERMISSOES_TITULAR, doc, metaSemente } from './suporte/dados';
-import {
-  EMPRESA,
-  LOJA,
-  abrirPdv,
-  type Banco,
-  chaveDaSessao,
-  expect,
-  irPara,
-  reais,
-  seletorDeOrigem,
-  test,
-} from './suporte/app';
+import { CONTA, D } from './suporte/dados';
+import { EMPRESA, LOJA, abrirPdv, type Banco, expect, irPara, reais, seletorDeOrigem, test } from './suporte/app';
 
 // O painel do carrinho (desde a F5-T03.b2, um `<aside>` com nome, no lugar da classe `.desktop-cart-panel`).
 const carrinho = (page: Page) => page.getByRole('complementary', { name: 'Venda Atual' });
@@ -115,14 +103,14 @@ test.describe('checkout', () => {
     await abrirPdv(page);
     await adicionar(page, D.bottonG.nome, 2);
     await adicionar(page, D.adesivo.nome);
-    // F1-T07 (M5): invertido. Antes, o rótulo lia o formato antigo e mostrava "PIX (R$ undefined)".
-    await expect(carrinho(page).getByText('PIX (10%):')).toBeVisible();
+    await expect(carrinho(page).getByText('Pix (10%)')).toBeVisible();
     await expect(carrinho(page).getByText(reais(20.7), { exact: true })).toBeVisible();
 
     const venda = await finalizar(page, banco);
     await expect(page.getByText('PIX (3 itens)')).toBeVisible();
     expect(venda).toMatchObject({
       status: 'ativa',
+      versaoMotor: 'checkout@2',
       canal: 'pdv',
       origemId: D.origemAlpha.id,
       origemNome: D.origemAlpha.nome,
@@ -186,7 +174,7 @@ test.describe('checkout', () => {
     await expect(carrinho(page).getByText('Carrinho vazio')).toBeVisible();
   });
 
-  test('regra da origem, promoção por lote e desconto do dinheiro (formato antigo) se acumulam @PDVVEN-09 @PDVVEN-10 @PDVVEN-11 @PDVVEN-12 @PDVVEN-20 @PDVVEN-23 @PDVVEN-24', async ({
+  test('regra da origem, promoção por lote e desconto do dinheiro em cascata (D-10, D-31) @PDVVEN-09 @PDVVEN-10 @PDVVEN-11 @PDVVEN-12 @PDVVEN-20 @PDVVEN-23 @PDVVEN-24', async ({
     page,
     banco,
   }) => {
@@ -195,22 +183,26 @@ test.describe('checkout', () => {
     await adicionar(page, D.bottonG.nome, 2); // 8 pela regra do produto
     await adicionar(page, D.bottonP.nome); // 5, tabela
     await pagarCom(page, 'Dinheiro');
-    await expect(carrinho(page).getByText(`${D.promoBottons.nome}:`)).toBeVisible();
-    await expect(carrinho(page).getByText('DINHEIRO (R$ 2):')).toBeVisible();
+    await expect(carrinho(page).getByText(D.promoBottons.nome)).toBeVisible();
+    await expect(carrinho(page).getByText('Desconto da regra (10%)')).toBeVisible();
+    await expect(carrinho(page).getByText('Dinheiro (R$ 2)')).toBeVisible();
 
     const venda = await finalizar(page, banco);
+    // 2100 -> promo -500 (1600) -> regra 10% -160 (1440) -> dinheiro -200 (1240); comissão 5% de 1240 = 62
     expect(venda).toMatchObject({
+      versaoMotor: 'checkout@2',
       origemId: D.origemBeta.id,
       depositoId: D.depLoja, // origem sem depósito: usa o padrão
       depositoNome: 'Loja',
       contextoPreco: expect.objectContaining({ regra: { id: D.regraBeta, versao: 1 } }),
       subtotalCentavos: 2100,
-      descontoCentavos: 700,
-      totalCentavos: 1400,
-      comissaoCentavos: 70, // 5% do total
-      pagamentos: [expect.objectContaining({ forma: 'dinheiro', valorCentavos: 1400 })],
+      descontoCentavos: 860,
+      totalCentavos: 1240,
+      comissaoCentavos: 62, // 5% do total
+      pagamentos: [expect.objectContaining({ forma: 'dinheiro', valorCentavos: 1240 })],
       ajustes: [
         expect.objectContaining({ tipo: 'PROMOCAO', refId: D.promoBottons.id, valorCentavos: 500, automatico: true }),
+        expect.objectContaining({ tipo: 'DESCONTO_REGRA', refId: D.regraBeta, valorCentavos: 160, automatico: true }),
         expect.objectContaining({ tipo: 'FORMA_PAGAMENTO', refId: 'dinheiro', valorCentavos: 200, automatico: true }),
       ],
     });
@@ -232,19 +224,27 @@ test.describe('checkout', () => {
     });
   });
 
-  test('desconto padrão da regra: botão "Aplicar" e natureza REGRA_ORIGEM @PDVVEN-15 @PDVVEN-17 @PDVVEN-23', async ({
+  test('desconto padrão da regra entra automaticamente e pode ser desligado e religado (D-10, D-12) @PDVVEN-15 @PDVVEN-17 @PDVVEN-23', async ({
     page,
     banco,
   }) => {
     await abrirPdv(page);
     await seletorDeOrigem(page).selectOption(D.origemBeta.id);
     await adicionar(page, D.chaveiro.nome); // 20 pela regra da categoria
-    await pagarCom(page, 'Crédito'); // os botões de pagamento só aparecem com itens no carrinho
-    await carrinho(page).getByRole('button', { name: '⚡ Aplicar 10%' }).click();
-    await expect(page.getByText('Desconto padrão da regra aplicado!')).toBeVisible();
+    await pagarCom(page, 'Crédito');
+    await expect(carrinho(page).getByRole('button', { name: /Aplicar/ })).toHaveCount(0);
+    await expect(carrinho(page).getByText('Desconto da regra (10%)')).toBeVisible();
+    await expect(carrinho(page).getByText(reais(18), { exact: true }).last()).toBeVisible();
+
+    const interruptor = carrinho(page).getByRole('switch', { name: 'Desconto da regra (10%)' });
+    await interruptor.click();
+    await expect(carrinho(page).getByText(reais(20), { exact: true }).last()).toBeVisible();
+    await interruptor.click();
+    await expect(carrinho(page).getByText(reais(18), { exact: true }).last()).toBeVisible();
 
     const venda = await finalizar(page, banco);
     expect(venda).toMatchObject({
+      versaoMotor: 'checkout@2',
       subtotalCentavos: 2000,
       descontoCentavos: 200,
       totalCentavos: 1800,
@@ -252,10 +252,11 @@ test.describe('checkout', () => {
       pagamentos: [expect.objectContaining({ forma: 'credito', valorCentavos: 1800 })],
       ajustes: [
         expect.objectContaining({
-          tipo: 'MANUAL',
+          tipo: 'DESCONTO_REGRA',
+          refId: D.regraBeta,
           config: { modo: 'percentual', bp: 1000 },
           valorCentavos: 200,
-          automatico: false,
+          automatico: true,
         }),
       ],
     });
@@ -276,6 +277,7 @@ test.describe('checkout', () => {
 
     const venda = await finalizar(page, banco);
     expect(venda).toMatchObject({
+      versaoMotor: 'checkout@2',
       subtotalCentavos: 2500,
       descontoCentavos: 500,
       totalCentavos: 2000,
@@ -285,17 +287,34 @@ test.describe('checkout', () => {
     });
   });
 
-  test('o desconto manual é sobrescrito quando o automático aumenta [DECIDIR M6] @PDVVEN-13 @PDVVEN-14', async ({
+  test('[M6 corrigido] desconto manual soma aos automáticos e não é sobrescrito @PDVVEN-13 @PDVVEN-14', async ({
     page,
+    banco,
   }) => {
     await abrirPdv(page);
     const desconto = carrinho(page).getByPlaceholder('0,00');
-    await adicionar(page, D.adesivo.nome); // pix 10%: automático 0,30
-    await expect(desconto).toHaveValue('0.3');
-    await desconto.fill('1');
-    await expect(carrinho(page).getByRole('button', { name: '⚡ Auto (R$ 0,30)' })).toBeVisible();
-    await adicionar(page, D.adesivo.nome); // automático sobe para 0,60 e apaga o manual
-    await expect(desconto).toHaveValue('0.6');
+    await adicionar(page, D.adesivo.nome); // subtotal 3,00; pix 10% (-0,30) → total 2,70
+    await expect(desconto).toHaveValue('');
+    await desconto.fill('1'); // +1,00 manual → total 1,70
+    await expect(carrinho(page).getByText(reais(1.7), { exact: true })).toBeVisible();
+    await expect(carrinho(page).getByRole('button', { name: /⚡/ })).toHaveCount(0);
+
+    await adicionar(page, D.adesivo.nome); // subtotal 6,00; pix 10% (-0,60), manual segue 1,00 → total 4,40
+    await expect(desconto).toHaveValue('1');
+    await expect(carrinho(page).getByText(reais(4.4), { exact: true })).toBeVisible();
+
+    await carrinho(page).getByRole('button', { name: 'Desligar todos' }).click();
+    await expect(carrinho(page).getByText(reais(5), { exact: true })).toBeVisible();
+    await carrinho(page).getByRole('button', { name: 'Religar todos' }).click();
+    await expect(carrinho(page).getByText(reais(4.4), { exact: true })).toBeVisible();
+
+    const venda = await finalizar(page, banco);
+    expect(venda).toMatchObject({
+      versaoMotor: 'checkout@2',
+      subtotalCentavos: 600,
+      descontoCentavos: 160,
+      totalCentavos: 440,
+    });
   });
 });
 
@@ -308,92 +327,4 @@ test('a venda grava a versão do app que a registrou @PDVVEN-25', async ({ page,
   expect(venda['appVersao']).toMatch(versao);
   const aud = await banco.documento(`${EMPRESA}/Auditoria/Venda-${String(venda.id)}-1`);
   expect(aud['appVersao']).toBe(venda['appVersao']);
-});
-
-test.describe('sem rede', () => {
-  test('[A6 corrigido] a venda é registrada no aparelho e chega ao banco quando a rede volta @PDVVEN-22 @PDVVEN-26', async ({
-    page,
-    context,
-    banco,
-  }) => {
-    await abrirPdv(page);
-    await adicionar(page, D.chaveiro.nome);
-    // F3-T04 (A6): antes, sem rede, o botão ficava em "Gravando..." até a rede voltar, e recarregar perdia a venda.
-    await context.setOffline(true);
-    await carrinho(page).getByTitle('Finalizar Venda').click();
-    await expect(page.getByText('Venda Registrada!')).toBeVisible();
-    const novas = async () => (await banco.colecao(`${LOJA}/Vendas`)).filter((v) => !v.id.startsWith('v-'));
-    expect(await novas()).toHaveLength(0);
-    await context.setOffline(false);
-    await expect.poll(async () => (await novas()).length, { timeout: 20_000 }).toBe(1);
-    const estFeira = await banco.documento(`${EMPRESA}/Estoques/${D.depFeira}`);
-    expect(estFeira.porVariante).toMatchObject({ [D.chaveiro.id]: -1 });
-  });
-
-  // F4-T06.b (plano §4.6, passo 5): sair apagaria a venda pendente junto com o cache do aparelho, quando entrasse outra
-  // conta. Sem rede, a saída é recusada com um aviso; com a rede de volta, a venda sobe e a saída acontece. A conta
-  // seguinte começa sem as chaves da anterior.
-  test('[F4-T06] sair espera os envios pendentes; outra conta começa sem os dados da anterior @SHELL-31 @PDVVEN-22', async ({
-    page,
-    context,
-    banco,
-  }) => {
-    await abrirPdv(page);
-    await adicionar(page, D.chaveiro.nome);
-    await context.setOffline(true);
-    await carrinho(page).getByTitle('Finalizar Venda').click();
-    await expect(page.getByText('Venda Registrada!')).toBeVisible();
-    await page.getByRole('button', { name: /Nova Venda/ }).click();
-    const sair = async () => {
-      await page.getByTitle(`Sair (${CONTA.email})`).click();
-      await page.getByRole('button', { name: 'Sim, sair' }).click();
-    };
-    await sair();
-    await expect(page.getByText(/Há vendas ou alterações ainda não enviadas/)).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible();
-    const novas = async () => (await banco.colecao(`${LOJA}/Vendas`)).filter((v) => !v.id.startsWith('v-'));
-    expect(await novas()).toHaveLength(0);
-
-    await context.setOffline(false);
-    await expect.poll(async () => (await novas()).length, { timeout: 20_000 }).toBe(1);
-    await sair();
-    await expect(page.getByPlaceholder('seu.email@exemplo.com')).toBeVisible();
-    expect(
-      await page.evaluate((chave) => localStorage.getItem(chave), chaveDaSessao('origens', 'atual')),
-    ).not.toBeNull();
-
-    const titular = { uid: 'Lul5uQB8UNNxoDjoSF8DfjFKvUE3', email: 'usuario2@teste.local' };
-    await banco.emulador.criarConta(titular, SENHA_DO_EMULADOR);
-    const agora = new Date();
-    await banco.emulador.gravar([
-      doc(`${EMPRESA}/Membros/${titular.uid}`, {
-        ...metaSemente(agora),
-        uid: titular.uid,
-        nome: titular.email,
-        papelEmpresa: 'titular',
-        lojas: {},
-        permissoes: { empresa: PERMISSOES_TITULAR, lojas: {} },
-        ativo: true,
-      }),
-      doc(`${EMPRESA}/Uso/atual`, {
-        atualizadoEm: agora,
-        ultimaOperacao: 'semente-membro2',
-        schemaVersao: 2,
-        lojas: 1,
-        produtos: 6,
-        depositos: 2,
-        membros: 2,
-        fotos: 0,
-      }),
-    ]);
-    expect(EMPRESA_ID).toBe('crodiloja');
-    await page.getByPlaceholder('seu.email@exemplo.com').fill(titular.email);
-    await page.locator('input[type="password"]').fill(SENHA_DO_EMULADOR);
-    await page.getByRole('button', { name: /Entrar no Sistema/ }).click();
-    await expect(page.getByTitle('Botton Grande Azul', { exact: true })).toBeVisible();
-    const chaves = await page.evaluate(() => Object.keys(localStorage));
-    expect(chaves.filter((c) => c.split(':')[1] === CONTA.uid)).toEqual([]);
-    expect(chaves.some((c) => c.split(':')[1] === titular.uid)).toBe(true);
-    expect(await novas()).toHaveLength(1);
-  });
 });

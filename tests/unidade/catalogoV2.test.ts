@@ -173,7 +173,7 @@ describe('catálogo v2: produtos', () => {
     expect(semCusto).toMatchObject({ precoCusto: 0, fotoUrl: '', temFoto: true, categoriaId: '', colecaoId: '' });
   });
 
-  it('edita: versão nova, custo com histórico, foto mantida e o estoque do formulário como acerto no depósito', async () => {
+  it('edita: versão nova, custo com histórico, foto mantida e não altera o estoque ao editar (F7-T08, A4)', async () => {
     const { banco, catalogo, deposito, relogio } = await preparar();
     const { id } = ok(await catalogo.produtos.criar(formulario));
     const [naTela] = await telaDosProdutos(catalogo);
@@ -197,13 +197,13 @@ describe('catálogo v2: produtos', () => {
       historico: [{ custoCentavos: 400 }, { custoCentavos: 500 }],
     });
     expect(banco.ler(`${DA_EMPRESA}/FotosProdutos/${id}`)).toMatchObject({ versao: 1 });
-    expect(banco.ler(`${DA_EMPRESA}/Estoques/${deposito}`)?.['porVariante']).toEqual({ [id]: 8 });
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${deposito}`)?.['porVariante']).toEqual({ [id]: 5 });
 
-    // O mesmo custo não grava de novo; sem `anterior`, o estoque não muda.
+    // O mesmo custo não grava de novo; o estoque segue inalterado pelo formulário de edição.
     ok(await catalogo.produtos.atualizar(id, { ...formulario, preco: 15, precoCusto: 5, estoque: 99 }));
     expect(banco.ler(`${DA_EMPRESA}/ProdutosCustos/${id}`)).toMatchObject({ versao: 2 });
     expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ versao: 3 });
-    expect(banco.ler(`${DA_EMPRESA}/Estoques/${deposito}`)?.['porVariante']).toEqual({ [id]: 8 });
+    expect(banco.ler(`${DA_EMPRESA}/Estoques/${deposito}`)?.['porVariante']).toEqual({ [id]: 5 });
 
     ok(await catalogo.produtos.alternarAtivo(id, true));
     expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ ativo: false, versao: 4 });

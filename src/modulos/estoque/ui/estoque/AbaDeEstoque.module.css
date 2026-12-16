@@ -5,8 +5,28 @@
   gap: 16px;
 }
 
-.repor {
+.acoesDoTopo {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.transferir {
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  font-weight: 700;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.repor {
   background: linear-gradient(135deg, var(--primary), rgb(var(--rgb-indigo)));
   color: var(--texto-sobre-primaria);
   padding: 10px 16px;

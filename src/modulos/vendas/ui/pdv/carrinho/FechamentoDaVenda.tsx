@@ -1,23 +1,21 @@
-// O fechamento do carrinho (F5-T03.b1; antes `PDVView.jsx` 653-789; PDVVEN-17 a PDVVEN-22): a forma de pagamento,
-// com o desconto de cada uma; o resumo (subtotal, desconto, promoções, desconto da forma e total); e "Finalizar",
-// que mostra "Gravando..." e fica travado enquanto a venda é gravada (M10).
+// O fechamento do carrinho (F5-T03.b1, F7-T02; PDVVEN-17 a PDVVEN-22): a forma de pagamento, os descontos em
+// cascata (checkout@2), o resumo (subtotal, desconto total e total a pagar) e "Finalizar" (M10).
 import { ArrowRight, Banknote, CreditCard, QrCode, type LucideIcon } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { ajusteLigado, FORMAS_V1, textoDoAjusteV1, type ConfigDePagamentos } from '@modulos/pagamentos/publico/dominio';
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
-import type { ResultadoDoCheckoutV1 } from '../../../dominio/checkout/checkoutV1';
+import type { ResultadoDoCheckoutV2 } from '../../../dominio/checkout/checkoutV2';
 import { reaisV1 } from './formato';
 import css from './Fechamento.module.css';
 
-/** O registro `pagamentos.formas` não conhece a interface: os ícones das formas de hoje ficam aqui. */
 const ICONES: Readonly<Record<string, LucideIcon>> = { pix: QrCode, dinheiro: Banknote, debito: CreditCard };
 
 interface Props {
   /** O bloco de descontos, em cima. */
   readonly descontos: ReactNode;
-  readonly checkout: ResultadoDoCheckoutV1;
+  readonly checkout: ResultadoDoCheckoutV2;
   readonly pagamentos: ConfigDePagamentos;
   readonly forma: string;
   readonly aoEscolherForma: (forma: string) => void;
@@ -75,26 +73,6 @@ export function FechamentoDaVenda({
             <div className={css.descontoNoResumo}>
               <span>{t('pdv.resumo.desconto')}</span>
               <span>- {reaisV1(checkout.descontoCentavos)}</span>
-            </div>
-          )}
-          {checkout.promocoesAplicadas.length > 0 && (
-            <div className={css.promocoes}>
-              {checkout.promocoesAplicadas.map((p, i) => (
-                // A mesma promoção pode aparecer mais de uma vez; a posição é a chave, como antes.
-                // eslint-disable-next-line react/no-array-index-key
-                <div key={i} className={css.linhaVerde}>
-                  <span>{p.nome}:</span>
-                  <span>- {reaisV1(p.descontoCentavos)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          {checkout.formaCentavos > 0 && checkout.ajusteDaForma && (
-            <div className={classes(css.linhaVerde, css.linhaDaForma)}>
-              <span>
-                {forma.toUpperCase()} ({textoDoAjusteV1(checkout.ajusteDaForma)}):
-              </span>
-              <span>- {reaisV1(checkout.formaCentavos)}</span>
             </div>
           )}
           <div className={classes(css.total, comDesconto && css.totalComDesconto)}>

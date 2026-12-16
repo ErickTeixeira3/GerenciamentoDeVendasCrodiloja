@@ -21,3 +21,14 @@ export function contemTermoV1(texto: string, termo: string): boolean {
 
 /** O `nomeBusca` gravado na v2 (plano §5.2): minúsculas, sem acentos, até 200 caracteres. */
 export const nomeDeBusca = (nome: string): string => normalizarParaBusca(nome).slice(0, 200);
+
+/** Já existe outro item com o mesmo nome normalizado (sem contar o próprio item em `ignorarId`)? */
+export function existeNomeDuplicado(
+  itens: readonly { readonly id?: string; readonly nome: string }[],
+  nome: string,
+  ignorarId?: string,
+): boolean {
+  const alvo = normalizarParaBusca(nome);
+  if (!alvo) return false;
+  return itens.some((i) => (ignorarId === undefined || i.id !== ignorarId) && normalizarParaBusca(i.nome) === alvo);
+}

@@ -1,22 +1,16 @@
 // @vitest-environment jsdom
-// O carrinho do PDV (F5-T03.b1; PDVVEN-05 a PDVVEN-08, PDVVEN-13 a PDVVEN-19, PDVVEN-22; M10; DoD-20): itens, cabeçalho,
-// descontos, formas de pagamento, resumo e "Finalizar", e tudo travado enquanto a venda é gravada.
+// O carrinho do PDV (F5-T03.b1, F7-T02; PDVVEN-05 a PDVVEN-08, PDVVEN-13 a PDVVEN-19, PDVVEN-22; M6, M10; DoD-20):
+// itens, cabeçalho, descontos em cascata com interruptores e manual somado, formas, resumo e "Finalizar".
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { violacoesGraves } from '../../../../../../tests/suporte/axe';
 import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
-import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
-import { toast } from '@plataforma/ui/avisos/toast';
+import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
+import { bp, bpDePercentual, centavos, centavosDeReais, ZERO, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { adicionarAoCarrinho, type ItemDoCarrinho, type ProdutoDoCarrinho } from '../../../dominio/checkout/carrinho';
-import {
-  CAMPO_INICIAL,
-  digitarDesconto,
-  sincronizarComAutomatico,
-  type CampoDeDesconto,
-} from '../../../dominio/checkout/campoDeDesconto';
-import { calcularCheckoutV1 } from '../../../dominio/checkout/checkoutV1';
+import { calcularCheckoutV2 } from '../../../dominio/checkout/checkoutV2';
 import { BlocoDeDescontos } from './BlocoDeDescontos';
 import { CarrinhoDaVenda } from './CarrinhoDaVenda';
 import { FechamentoDaVenda } from './FechamentoDaVenda';
@@ -37,6 +31,17 @@ const ITENS: readonly ItemDoCarrinho[] = [botton, botton, adesivo].reduce<ItemDo
 );
 const PAGAMENTOS = configDePagamentosDeLegado({ pix: { desconto: { ativo: true, tipo: 'pct', valor: 10 } } });
 const DEZ_POR_CENTO: Ajuste = { modo: 'percentual', bp: bp(1000) };
+const REGRA_COM_DESCONTO: RegraDePreco = {
+  id: 'o1',
+  origemId: 'o1',
+  origemNome: 'Feira',
+  ativo: true,
+  comissao: null,
+  descontoPadrao: DEZ_POR_CENTO,
+  precosPorProduto: {},
+  precosPorColecao: {},
+  precosPorCategoria: {},
+};
 
 afterEach(() => {
   cleanup();
@@ -46,21 +51,26 @@ afterEach(() => {
 interface Opcoes {
   readonly itens?: readonly ItemDoCarrinho[];
   readonly gravando?: boolean;
-  readonly descontoDaRegra?: Ajuste | null;
-  readonly campoInicial?: CampoDeDesconto;
+  readonly regra?: RegraDePreco | null;
+  readonly descontoManualInicial?: Ajuste;
 }
 
-/** O carrinho com o estado do PDV: itens, campo de desconto e forma, como o `PDVView` faz. */
-function Carrinho({ itens: iniciais = ITENS, gravando = false, descontoDaRegra = null, campoInicial }: Opcoes) {
+function Carrinho({
+  itens: iniciais = ITENS,
+  gravando = false,
+  regra = null,
+  descontoManualInicial = { modo: 'valor', centavos: ZERO },
+}: Opcoes) {
   const [itens, setItens] = useState(iniciais);
   const [forma, setForma] = useState('pix');
-  const contexto = { origemId: 'o1', regra: null, promocoes: [], pagamentos: PAGAMENTOS, formaId: forma };
-  const automatico = calcularCheckoutV1(itens, contexto, CAMPO_INICIAL).automaticoCentavos;
-  const [campo, setCampo] = useState(
-    () =>
-      campoInicial ?? sincronizarComAutomatico(CAMPO_INICIAL, { carrinhoVazio: false, automatico, formaMudou: false }),
-  );
-  const checkout = calcularCheckoutV1(itens, contexto, campo);
+  const [descontoManual, setDescontoManual] = useState<Ajuste>(descontoManualInicial);
+  const [desligados, setDesligados] = useState<readonly string[]>([]);
+  const checkout = calcularCheckoutV2(itens, {
+    contexto: { origemId: 'o1', regra, promocoes: [], pagamentos: PAGAMENTOS, formaId: forma },
+    descontoManual,
+    descontosDesligados: desligados,
+  });
+
   return (
     <CarrinhoDaVenda
       itens={itens}
@@ -77,10 +87,29 @@ function Carrinho({ itens: iniciais = ITENS, gravando = false, descontoDaRegra =
         <FechamentoDaVenda
           descontos={
             <BlocoDeDescontos
-              campo={campo}
-              aoMudarCampo={setCampo}
-              automatico={automatico}
-              descontoDaRegra={descontoDaRegra}
+              descontoManual={descontoManual}
+              aoMudarManual={(valor) => {
+                const limpo = Number.isFinite(valor) && valor > 0 ? valor : 0;
+                setDescontoManual((a) =>
+                  a.modo === 'valor'
+                    ? { modo: 'valor', centavos: centavosDeReais(limpo) }
+                    : { modo: 'percentual', bp: bpDePercentual(limpo) },
+                );
+              }}
+              aoAlternarModoManual={() =>
+                setDescontoManual((a) =>
+                  a.modo === 'valor' ? { modo: 'percentual', bp: bp(0) } : { modo: 'valor', centavos: ZERO },
+                )
+              }
+              ajustes={checkout.ajustes}
+              aoAlternarAutomatico={(chave) =>
+                setDesligados((atuais) =>
+                  atuais.includes(chave) ? atuais.filter((k) => k !== chave) : [...atuais, chave],
+                )
+              }
+              aoDefinirTodosAutomaticos={(ligar) =>
+                setDesligados(ligar ? [] : checkout.ajustes.filter((a) => a.automatico).map((a) => a.chave))
+              }
               comDesconto={checkout.descontoCentavos > 0}
               travado={gravando}
             />
@@ -125,42 +154,39 @@ describe('CarrinhoDaVenda', () => {
     expect(screen.getByText('Carrinho vazio')).toBeTruthy();
   });
 
-  it('forma de pagamento: a escolhida fica marcada, com o desconto dela no botão e no resumo (PDVVEN-12, 18, 19)', () => {
+  it('forma de pagamento e interruptores automáticos: Pix tira 10%, pode desligar e trocar forma (PDVVEN-12, 18, 19)', () => {
     render(<Carrinho />);
     const pix = screen.getByRole('button', { name: /^Pix/ });
     expect(pix.getAttribute('aria-pressed')).toBe('true');
     expect(pix.textContent).toBe('Pix-10%');
-    // Subtotal 22,50; o pix tira 10% (2,25), que o campo mostra enquanto ninguém mexe nele.
     expect(screen.getByText('Subtotal:').nextSibling?.textContent).toBe('R$ 22,50');
-    expect(screen.getByText('PIX (10%):').nextSibling?.textContent).toBe('- R$ 2,25');
+    expect(screen.getByText('Pix (10%)')).toBeTruthy();
     expect(screen.getByText('TOTAL A PAGAR:').nextSibling?.textContent).toBe('R$ 20,25');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Pix (10%)' }));
+    expect(screen.getByText('TOTAL A PAGAR:').nextSibling?.textContent).toBe('R$ 22,50');
+
     fireEvent.click(screen.getByRole('button', { name: /^Dinheiro/ }));
     expect(screen.getByRole('button', { name: /^Dinheiro/ }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.queryByText('PIX (10%):')).toBeNull();
+    expect(screen.queryByText('Pix (10%)')).toBeNull();
   });
 
-  it('desconto: digitar troca o automático; "⚡ Auto" o restaura; R$/% alterna (PDVVEN-13, 14, 16)', () => {
-    render(<Carrinho />);
-    const campo = screen.getByLabelText<HTMLInputElement>('Valor do desconto');
-    expect(campo.value).toBe('2.25');
-    fireEvent.change(campo, { target: { value: '5' } });
-    expect(screen.getByText('TOTAL A PAGAR:').nextSibling?.textContent).toBe('R$ 17,50');
+  it('desconto manual soma ao automático e alterna R$/%; regra da origem entra automática (D-09, D-10, D-12)', () => {
+    render(<Carrinho regra={REGRA_COM_DESCONTO} />);
+    // Subtotal 22,50 -> regra 10% (-2,25 -> 20,25) -> pix 10% (-2,03 -> 18,22)
+    expect(screen.getByText('Desconto da regra (10%)')).toBeTruthy();
+    expect(screen.getByText('TOTAL A PAGAR:').nextSibling?.textContent).toBe('R$ 18,22');
+
+    const campo = screen.getByLabelText<HTMLInputElement>('Valor do desconto manual');
+    expect(campo.value).toBe('');
+    fireEvent.change(campo, { target: { value: '2.22' } });
+    expect(screen.getByText('TOTAL A PAGAR:').nextSibling?.textContent).toBe('R$ 16,00');
+
     fireEvent.click(screen.getByRole('button', { name: 'R$' }));
     expect(screen.getByRole('button', { name: '%' })).toBeTruthy();
-    expect(screen.getByText('TOTAL A PAGAR:').nextSibling?.textContent).toBe('R$ 21,37'); // 5% de 22,50 = 1,125, arredondado para 1,13
-    fireEvent.click(screen.getByRole('button', { name: '⚡ Auto (R$ 2,25)' }));
-    expect(campo.value).toBe('2.25');
-    expect(screen.queryByRole('button', { name: /⚡ Auto/ })).toBeNull();
-  });
-
-  it('"⚡ Aplicar" põe o desconto padrão da regra, com aviso (PDVVEN-15)', () => {
-    const avisos: string[] = [];
-    vi.spyOn(toast, 'info').mockImplementation((m) => void avisos.push(m));
-    render(<Carrinho campoInicial={CAMPO_INICIAL} descontoDaRegra={DEZ_POR_CENTO} />);
-    fireEvent.click(screen.getByRole('button', { name: '⚡ Aplicar 10%' }));
-    expect(avisos).toEqual(['Desconto padrão da regra aplicado!']);
-    expect(screen.getByRole('button', { name: '%' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /⚡ Aplicar/ })).toBeNull();
+    fireEvent.change(campo, { target: { value: '10' } });
+    // 10% sobre 18,22 = 1,82 -> total 16,40
+    expect(screen.getByText('TOTAL A PAGAR:').nextSibling?.textContent).toBe('R$ 16,40');
   });
 
   it('"Finalizar" chama a finalização; gravando, mostra "Gravando..." e trava o carrinho todo (PDVVEN-22, M10)', () => {
@@ -171,7 +197,9 @@ describe('CarrinhoDaVenda', () => {
     expect(screen.getByTitle('Finalizar Venda').textContent).toBe('FINALIZAR VENDA');
 
     cleanup();
-    render(<Carrinho gravando campoInicial={digitarDesconto(CAMPO_INICIAL, 1)} descontoDaRegra={DEZ_POR_CENTO} />);
+    render(
+      <Carrinho gravando regra={REGRA_COM_DESCONTO} descontoManualInicial={{ modo: 'valor', centavos: c(100) }} />,
+    );
     expect(screen.getByTitle('Finalizar Venda').textContent).toBe('Gravando...');
     const travados = [
       screen.getByTitle('Finalizar Venda'),
@@ -180,8 +208,9 @@ describe('CarrinhoDaVenda', () => {
       screen.getByRole('button', { name: 'Tirar 1 unidade de "Botton"' }),
       screen.getByRole('button', { name: /^Dinheiro/ }),
       screen.getByRole('button', { name: 'R$' }),
-      screen.getByRole('button', { name: /⚡ Auto/ }),
-      screen.getByLabelText('Valor do desconto'),
+      screen.getByRole('button', { name: 'Desligar todos' }),
+      screen.getByRole('switch', { name: 'Desconto da regra (10%)' }),
+      screen.getByLabelText('Valor do desconto manual'),
     ];
     for (const controle of travados) expect((controle as HTMLButtonElement).disabled).toBe(true);
   });

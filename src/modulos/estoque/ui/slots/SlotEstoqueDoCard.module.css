@@ -1,0 +1,27 @@
+.estoque {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.rotulo {
+  color: var(--text-muted);
+}
+
+.valor {
+  font-weight: 800;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.valor.negativo {
+  color: var(--danger);
+}
+
+.valor.zerado {
+  color: var(--cor-alerta-viva);
+}

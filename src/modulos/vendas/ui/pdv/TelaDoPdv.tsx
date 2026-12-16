@@ -76,10 +76,12 @@ export function TelaDoPdv() {
         <FechamentoDaVenda
           descontos={
             <BlocoDeDescontos
-              campo={venda.campo}
-              aoMudarCampo={venda.mudarCampo}
-              automatico={venda.checkout.automaticoCentavos}
-              descontoDaRegra={venda.regra?.descontoPadrao ?? null}
+              descontoManual={venda.descontoManual}
+              aoMudarManual={venda.mudarDescontoManual}
+              aoAlternarModoManual={venda.alternarModoDescontoManual}
+              ajustes={venda.checkout.ajustes}
+              aoAlternarAutomatico={venda.alternarDescontoAutomatico}
+              aoDefinirTodosAutomaticos={venda.definirTodosDescontosAutomaticos}
               comDesconto={venda.checkout.descontoCentavos > 0}
               travado={venda.gravando}
             />

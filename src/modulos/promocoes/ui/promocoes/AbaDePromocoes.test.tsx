@@ -172,10 +172,16 @@ describe('PromocaoFormModal', () => {
     expect(avisos.at(-1)).toBe('Promoção criada com sucesso!');
   });
 
-  it('não fecha no ESC', () => {
+  it('não fecha no ESC e recusa desconto percentual acima de 100%', async () => {
     const aoFechar = vi.fn<() => void>();
-    render(elemento(PROMO, acoes(), aoFechar));
+    const a = acoes();
+    render(elemento(PROMO, a, aoFechar));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(aoFechar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '%' }));
+    fireEvent.change(screen.getByLabelText('Valor do Desconto'), { target: { value: '150' } });
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Salvar Promoção/ })));
+    expect(avisos).toContain('O desconto percentual não pode ultrapassar 100%!');
+    expect(a.atualizar).not.toHaveBeenCalled();
   });
 });

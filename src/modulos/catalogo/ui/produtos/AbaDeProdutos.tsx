@@ -154,6 +154,7 @@ export default function AbaDeProdutos() {
           categorias={categorias}
           colecoes={colecoes}
           acoes={acoes.produtos}
+          produtosExistentes={produtos}
           aoFechar={() => setFormulario(null)}
           aoAmpliarFoto={(pedido) =>
             ampliarFoto(formulario.produto ? { ...pedido, id: formulario.produto.id } : pedido)

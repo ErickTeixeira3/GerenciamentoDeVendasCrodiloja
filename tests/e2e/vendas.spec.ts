@@ -199,3 +199,71 @@ test('[A8 corrigido] Enter na edição não salva a venda; só o botão salva @V
   await expect(page.getByText('Venda atualizada com sucesso! O estoque foi recalculado.')).toBeVisible();
   expect(await banco.documento(`${LOJA}/Vendas/v-hoje`)).toMatchObject({ observacoes: 'conferido' });
 });
+
+test('[M11 corrigido] filtro de categoria soma só os itens que casam e ignora edição posterior do produto @VENHIS-04 @VENHIS-05 @VENHIS-07', async ({
+  page,
+}) => {
+  await entrar(page);
+  await irPara(page, 'Produtos');
+  await page.locator('[class*="cartao"]', { hasText: D.bottonG.nome }).getByTitle('Editar produto').click();
+  const modal = page.getByRole('dialog');
+  await modal.locator('select').first().selectOption('');
+  await modal.getByRole('button', { name: 'Atualizar Produto' }).click();
+  await expect(page.getByText(/atualizado com sucesso/)).toBeVisible();
+
+  await irPara(page, 'Vendas');
+  await page.getByRole('button', { name: 'Todas as categorias' }).click();
+  await page.getByRole('checkbox', { name: D.catBottons.nome }).click();
+  // Na venda v-hoje: 2 bottons (R$ 20,00, custo 2x4=8) + 1 adesivo (R$ 3,00). Mesmo sem categoria no cadastro atual do Botton G, o histórico usa o retrato gravado e soma só os 2 bottons.
+  await expect(kpi(page, 'FATURAMENTO TOTAL')).toContainText('R$ 20,00');
+  await expect(page.getByText('2 un.', { exact: true })).toBeVisible();
+  await expect(kpi(page, 'LUCRO BRUTO ESTIMADO')).toContainText('R$ 12,00');
+});
+
+test('[A9 corrigido] [M19] [S-03] editar v2 mantém preço até "Reaplicar preços", marca inativo, troca depósito e recalcula taxa @VENEDI-03 @VENEDI-06 @VENEDI-12', async ({
+  page,
+  banco,
+}) => {
+  await abrirVendas(page);
+  await page.getByTitle('Editar venda').click();
+  const modal = page.getByRole('dialog', { name: 'Editar Venda' });
+
+  // M19: produto inativo aparece sinalizado na busca de produtos
+  await modal.getByRole('button', { name: 'Adicionar Produto' }).click();
+  await expect(modal.getByText(D.inativo.nome)).toBeVisible();
+  await expect(modal.getByText('Inativo', { exact: true })).toBeVisible();
+
+  // S-03: trocar origem mostra botão manual e mantém preços dos itens até clicar
+  await modal.getByLabel('Origem / Feira:').selectOption(D.origemBeta.id);
+  const reaplicar = modal.getByRole('button', { name: 'Reaplicar preços da nova origem' });
+  await expect(reaplicar).toBeVisible();
+  await expect(modal.getByLabel('Preço Un. (R$):').first()).toHaveValue('10');
+  await reaplicar.click();
+  await expect(modal.getByLabel('Preço Un. (R$):').first()).toHaveValue('8');
+
+  // A9: trocar forma para Débito recalcula taxa (2%) em vez de copiar a da venda original
+  await modal.getByRole('button', { name: 'Débito' }).click();
+  await modal.getByRole('button', { name: 'Salvar Alterações' }).click();
+  await expect(page.getByText('Venda atualizada com sucesso! O estoque foi recalculado.')).toBeVisible();
+
+  const venda = await banco.documento(`${LOJA}/Vendas/v-hoje`);
+  // 2x R$ 8 + 1x R$ 3 = 1900; débito 2% = 38; Beta comissão 5% = 95; depósito da Beta = padrão (Loja)
+  expect(venda).toMatchObject({
+    origemId: D.origemBeta.id,
+    depositoId: D.depLoja,
+    subtotalCentavos: 1900,
+    totalCentavos: 1900,
+    taxaCentavos: 38,
+    comissaoCentavos: 95,
+    liquidoCentavos: 1862,
+  });
+  // Feira recebeu de volta os 2 bottons e 1 adesivo; Loja baixou 2 bottons e 1 adesivo
+  expect((await banco.documento(`${EMPRESA}/Estoques/${D.depFeira}`)).porVariante).toMatchObject({
+    [D.bottonG.id]: 8,
+    [D.adesivo.id]: 1,
+  });
+  expect((await banco.documento(`${EMPRESA}/Estoques/${D.depLoja}`)).porVariante).toMatchObject({
+    [D.bottonG.id]: 2,
+    [D.adesivo.id]: -1,
+  });
+});

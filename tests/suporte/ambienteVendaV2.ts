@@ -1,19 +1,29 @@
-// Ambiente em memória reutilizável para testar `registrarVendaV2` nos testes de extensão (F6-T09.b).
+// Ambiente em memória reutilizável para testar `registrarVendaV2`, `editarVendaV2` e `cancelarVendaV2` nos testes de
+// extensão (F6-T09.b, F7-T05).
 import { criarPoliticasDeLoteV1, type LoteDisponivel } from '@modulos/estoque/publico/dominio';
 import { criarContribuidorDoResumo } from '@modulos/relatorios/publico/aplicacao';
-import { criarRegistroDeContribuidoresDoLoteV2, type DependenciasDeVendasV2 } from '@modulos/vendas/publico/aplicacao';
-import { vendaParaDocumentoV2 } from '@modulos/vendas/publico/infra';
+import {
+  criarRegistroDeContribuidoresDoLoteV2,
+  type ContribuidorDoLoteDeVendaV2,
+  type DependenciasDeVendasV2,
+} from '@modulos/vendas/publico/aplicacao';
+import { camposAlteradosDaVendaV2, vendaDeDocumentoV2, vendaParaDocumentoV2 } from '@modulos/vendas/publico/infra';
 import { diaNoFuso } from '@plataforma/dominio/datas';
 import { quantidade, type Quantidade } from '@plataforma/dominio/quantidade';
 import { criarRegistroDeAssinantes } from '@plataforma/eventos/registros';
 import { criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/adaptadores';
 import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
+import { criarLeitorEmMemoria } from '@plataforma/infra/leitura';
 import { criarContadoresV2, criarEntidadesV2 } from '@plataforma/infra/repositorioBaseV2';
 import { criarBancoEmMemoria, criarUnidadeDeTrabalhoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 import { criarRegistroDeColecoes, declararColecao } from '@plataforma/registros/colecoes';
 import { criarCaminhos } from '@plataforma/tenancy/caminhos';
 
-export function criarAmbienteVendaV2(extras: Partial<Pick<DependenciasDeVendasV2, 'tipos' | 'lotes'>> = {}) {
+export function criarAmbienteVendaV2(
+  extras: Partial<Pick<DependenciasDeVendasV2, 'tipos' | 'lotes' | 'status'>> & {
+    readonly contribuidoresExtras?: Readonly<Record<string, ContribuidorDoLoteDeVendaV2>>;
+  } = {},
+) {
   const colecoes = criarRegistroDeColecoes([
     declararColecao('empresa', 'Auditoria', { dono: 'plataforma' }),
     declararColecao('empresa', 'Uso', { dono: 'plataforma', documento: 'atual' }),
@@ -21,24 +31,17 @@ export function criarAmbienteVendaV2(extras: Partial<Pick<DependenciasDeVendasV2
     declararColecao('empresa', 'Estoques', { dono: 'estoque' }),
     declararColecao('loja', 'Vendas', { dono: 'vendas' }),
     declararColecao('loja', 'Resumos', { dono: 'relatorios' }),
+    declararColecao('loja', 'Caixas', { dono: 'plataforma' }),
   ]);
   const agora = new Date('2026-12-15T15:00:00Z');
   const banco = criarBancoEmMemoria(criarRelogioManual(agora));
-  const ut = criarUnidadeDeTrabalhoEmMemoria(
-    banco,
-    criarCaminhos({ tipo: 'empresas' }, { empresaId: 'emp1', lojaId: 'loja1' }, colecoes),
-  );
+  const caminhos = criarCaminhos({ tipo: 'empresas' }, { empresaId: 'emp1', lojaId: 'loja1' }, colecoes);
+  const ut = criarUnidadeDeTrabalhoEmMemoria(banco, caminhos);
   const gerador = criarGeradorSequencial();
   const entidades = criarEntidadesV2(
     'loja/Vendas',
     {
-      leitor: {
-        ouvirColecao: () => () => undefined,
-        ouvirDocumento: () => () => undefined,
-        lerDoCache: async () => null,
-        lerDocumento: async () => null,
-        lerColecaoDoCache: async () => [],
-      },
+      leitor: criarLeitorEmMemoria(banco, caminhos),
       geradorDeId: gerador,
       uid: () => 'u1',
       appVersao: '1.0.0',
@@ -50,6 +53,10 @@ export function criarAmbienteVendaV2(extras: Partial<Pick<DependenciasDeVendasV2
     'relatorios.resumo',
     criarContribuidorDoResumo({ resumos: criarContadoresV2('loja/Resumos'), fusoHorario: 'America/Sao_Paulo' }),
   );
+  for (const [nome, contribuidor] of Object.entries(extras.contribuidoresExtras ?? {})) {
+    contribuidores.registrar(nome, contribuidor);
+  }
+  const { contribuidoresExtras: _, ...depsExtras } = extras;
   const deps: DependenciasDeVendasV2 = {
     unidadeDeTrabalho: ut,
     relogio: criarRelogioManual(agora),
@@ -58,8 +65,24 @@ export function criarAmbienteVendaV2(extras: Partial<Pick<DependenciasDeVendasV2
     vendas: {
       novoId: () => gerador.novoId(),
       criar: (e, id, v, a) => entidades.criar(e, vendaParaDocumentoV2(v), a, id),
-      ler: async () => null,
-      editar: (e, _id, _l, nova, a) => entidades.criar(e, vendaParaDocumentoV2(nova), a),
+      async ler(t, id) {
+        const dados = await t.ler(entidades.alvo(id));
+        if (!dados) return null;
+        return { versao: Number(dados['versao']) || 1, venda: vendaDeDocumentoV2(dados), dados };
+      },
+      editar: (e, id, lida, nova, a) =>
+        entidades.editar(
+          e,
+          id,
+          lida.dados,
+          camposAlteradosDaVendaV2(
+            lida.dados,
+            vendaParaDocumentoV2(nova, {
+              cancelamentoNoServidor: nova.status === 'cancelada' && lida.venda.status === 'ativa',
+            }),
+          ),
+          a,
+        ),
     },
     estoques: criarContadoresV2('empresa/Estoques'),
     contadorDeUso: criarContadorDeUsoV2({
@@ -70,7 +93,7 @@ export function criarAmbienteVendaV2(extras: Partial<Pick<DependenciasDeVendasV2
     contribuidores,
     assinantes: criarRegistroDeAssinantes(),
     aoFalharAssinante: () => undefined,
-    ...extras,
+    ...depsExtras,
   };
   return { banco, deps };
 }

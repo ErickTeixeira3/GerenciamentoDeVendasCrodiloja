@@ -8,3 +8,4 @@ export * from '../../ui/pdv/ProvedorDoPdv';
 // As do histórico (F5-T04.a), do mesmo jeito.
 export * from '../../ui/historico/dependencias';
 export * from '../../ui/historico/ProvedorDoHistorico';
+export type { ProdutoParaEdicaoV2 } from '../../dominio/edicao/edicaoV2';

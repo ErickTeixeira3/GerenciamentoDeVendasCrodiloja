@@ -27,12 +27,14 @@ export interface Caminhos {
   documento(chave: string, id?: string): string;
   /** Documento `Versoes/{versao}` de uma entidade versionada (D-75): `{documento}/Versoes/{versao}`. */
   versao(chave: string, id: string | undefined, versao: number): string;
+  /** Subcoleção `Versoes` de uma entidade versionada (D-75): `{documento}/Versoes`. */
+  versoes(chave: string, id?: string): string;
   /** Nome para `collectionGroup`. Só `empresa/Membros` (plano §4.3): a única consulta entre empresas. */
   grupoDeColecoes(chave: string): string;
 }
 
-/** O que um leitor precisa dos caminhos: a coleção e o documento. */
-export type CaminhosDeLeitura = Pick<Caminhos, 'colecao' | 'documento'>;
+/** O que um leitor precisa dos caminhos: coleção, documento e versões. */
+export type CaminhosDeLeitura = Pick<Caminhos, 'colecao' | 'documento' | 'versao' | 'versoes'>;
 
 const GRUPOS_PERMITIDOS = new Set(['empresa/Membros']);
 
@@ -89,6 +91,7 @@ export function criarCaminhos(
       return baseDoEscopo(d);
     },
     documento,
+    versoes: (chave, id) => `${documento(chave, id)}/Versoes`,
     versao(chave, id, versao) {
       if (!Number.isInteger(versao) || versao < 1) throw new Error(`Caminhos: versão inválida em ${chave}: ${versao}`);
       return `${documento(chave, id)}/Versoes/${versao}`;
@@ -111,20 +114,26 @@ export function criarCaminhosGlobais(colecoes: Registro<DeclaracaoDeColecao>): C
     if (d.escopo !== 'global') throw new Error(`Caminhos globais: ${chave} é de ${d.escopo}, não global`);
     return d;
   };
+  const docGlobal = (chave: string, id?: string): string => {
+    const d = global(chave);
+    if (d.documento) {
+      if (id !== undefined) throw new Error(`Caminhos: ${chave} já é um documento; não recebe id`);
+      return `${d.nome}/${d.documento}`;
+    }
+    if (id === undefined) throw new Error(`Caminhos: ${chave} exige o id do documento`);
+    return `${d.nome}/${exigirId(id, `id em ${chave}`)}`;
+  };
   return {
     colecao(chave) {
       const d = global(chave);
       if (d.documento) throw new Error(`Caminhos: ${chave} é declarada por documento; use documento("${chave}")`);
       return d.nome;
     },
-    documento(chave, id) {
-      const d = global(chave);
-      if (d.documento) {
-        if (id !== undefined) throw new Error(`Caminhos: ${chave} já é um documento; não recebe id`);
-        return `${d.nome}/${d.documento}`;
-      }
-      if (id === undefined) throw new Error(`Caminhos: ${chave} exige o id do documento`);
-      return `${d.nome}/${exigirId(id, `id em ${chave}`)}`;
+    documento: docGlobal,
+    versoes: (chave, id) => `${docGlobal(chave, id)}/Versoes`,
+    versao(chave, id, versao) {
+      if (!Number.isInteger(versao) || versao < 1) throw new Error(`Caminhos: versão inválida em ${chave}: ${versao}`);
+      return `${docGlobal(chave, id)}/Versoes/${versao}`;
     },
     grupoDeColecoes: (chave) => nomeDoGrupo(colecoes, chave),
   };

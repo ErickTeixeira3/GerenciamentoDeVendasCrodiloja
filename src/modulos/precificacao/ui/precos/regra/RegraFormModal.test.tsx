@@ -153,4 +153,21 @@ describe('RegraFormModal', () => {
     expect(screen.getByText(/Todas as origens cadastradas já possuem/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Criar Regra' }).hasAttribute('disabled')).toBe(true);
   });
+
+  it('F7-T10: recusa comissão ou desconto percentual acima de 100%', async () => {
+    render(elemento(null));
+    fireEvent.click(screen.getByLabelText('Ativar comissão'));
+    fireEvent.change(campo('Comissão Padrão das Vendas'), { target: { value: '120' } });
+    await salvar('Criar Regra');
+    expect(avisos).toEqual(['A comissão percentual não pode ultrapassar 100%!']);
+    expect(acoes.criar).not.toHaveBeenCalled();
+
+    avisos = [];
+    fireEvent.change(campo('Comissão Padrão das Vendas'), { target: { value: '10' } });
+    fireEvent.click(screen.getByLabelText('Ativar desconto'));
+    fireEvent.change(campo('Desconto Padrão no PDV'), { target: { value: '105' } });
+    await salvar('Criar Regra');
+    expect(avisos).toEqual(['O desconto percentual não pode ultrapassar 100%!']);
+    expect(acoes.criar).not.toHaveBeenCalled();
+  });
 });

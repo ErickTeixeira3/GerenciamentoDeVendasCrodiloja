@@ -12,6 +12,7 @@ import { depositoPadraoV1, estoqueDoProdutoDeLegado, ordenarDepositosV1 } from '
 import type { AcoesDoEstoque } from '../dependencias';
 import type { DepositoDaTela } from '../estoque/useEstoque';
 import { CartaoDoDeposito } from './CartaoDoDeposito';
+import { ExcluirDepositoModal } from './ExcluirDepositoModal';
 import { NovoDeposito } from './NovoDeposito';
 import { useDepositos, type OrigemDoDeposito } from './useDepositos';
 import { VinculoDasOrigens } from './VinculoDasOrigens';
@@ -36,7 +37,7 @@ export function DepositosModal({ depositos, origens: lista, produtos, acoes, aoF
   const ordenados = useMemo(() => ordenarDepositosV1(depositos), [depositos]);
   const padraoId = useMemo(() => depositoPadraoV1(depositos)?.id ?? null, [depositos]);
   const estoques = useMemo(() => produtos.map((p) => estoqueDoProdutoDeLegado(p.doc)), [produtos]);
-  const g = useDepositos(depositos, origens, acoes);
+  const g = useDepositos(depositos, origens, estoques, padraoId, acoes);
   return (
     <Modal
       aberto
@@ -109,6 +110,18 @@ export function DepositosModal({ depositos, origens: lista, produtos, acoes, aoF
           {t('comum.fechar')}
         </button>
       </div>
+      {g.exclusaoPendente && (
+        <ExcluirDepositoModal
+          deposito={g.exclusaoPendente.deposito}
+          unidades={g.exclusaoPendente.unidades}
+          outros={depositos.filter((x) => x.id !== g.exclusaoPendente?.deposito.id)}
+          ligadas={g.exclusaoPendente.ligadas}
+          enviando={g.enviando}
+          aoZerar={() => void g.confirmarExclusao()}
+          aoTransferir={(destinoId) => void g.confirmarExclusao(destinoId)}
+          aoCancelar={g.cancelarExclusao}
+        />
+      )}
     </Modal>
   );
 }

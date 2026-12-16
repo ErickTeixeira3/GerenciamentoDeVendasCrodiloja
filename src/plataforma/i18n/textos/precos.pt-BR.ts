@@ -96,7 +96,9 @@ export const TEXTOS_DE_PRECOS: Readonly<Record<string, string>> = {
   'precos.regra.criar': 'Criar Regra',
   'precos.regra.semOrigem': 'Selecione uma origem para esta regra de preço!',
   'precos.regra.comissaoInvalida': 'Informe um valor válido para a comissão padrão!',
+  'precos.regra.comissaoAcimaDeCem': 'A comissão percentual não pode ultrapassar 100%!',
   'precos.regra.descontoInvalido': 'Informe um valor válido para o desconto padrão!',
+  'precos.regra.descontoAcimaDeCem': 'O desconto percentual não pode ultrapassar 100%!',
   'precos.regra.atualizada': 'Regra de preço para "{nome}" atualizada com sucesso!',
   'precos.regra.criada': 'Regra de preço para "{nome}" criada com sucesso!',
   'precos.regra.erro': 'Erro ao salvar regra: {mensagem}',
@@ -162,6 +164,7 @@ export const TEXTOS_DE_PRECOS: Readonly<Record<string, string>> = {
   'pagamentos.descontoInativo': 'Inativo',
   'pagamentos.ligar': 'Ligar {ajuste}',
   'pagamentos.salvar': 'Salvar Configurações',
+  'pagamentos.percentualAcimaDeCem': 'Percentuais de taxa ou desconto não podem ultrapassar 100%!',
   'pagamentos.salvos': 'Taxas e descontos salvos com sucesso!',
   'pagamentos.erro': 'Erro ao salvar configurações: {mensagem}',
 };

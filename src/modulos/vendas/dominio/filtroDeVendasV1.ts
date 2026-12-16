@@ -2,7 +2,12 @@
 // A categoria e a coleção de cada linha vêm do produto **atual**, e só na falta dele da linha gravada (M11); a v2 usa
 // só o que foi gravado na venda (D-13, F7-T06).
 import { dataDoInstante, limitesDoDiaLocal } from '@plataforma/dominio/datas';
-import { casaComFiltroV1, SEM_CATEGORIA, SEM_COLECAO } from '@modulos/catalogo/publico/dominio';
+import {
+  casaComFiltroV1,
+  SEM_CATEGORIA,
+  SEM_COLECAO,
+  type ClassificacoesValidas,
+} from '@modulos/catalogo/publico/dominio';
 
 /** Valor do seletor de origem para todas as origens. */
 export const TODAS_AS_ORIGENS = 'ALL';
@@ -26,6 +31,7 @@ export interface FiltroDeVendasV1 {
   readonly fim: string;
   readonly categorias: readonly string[];
   readonly colecoes: readonly string[];
+  readonly validos?: ClassificacoesValidas;
 }
 
 export type ClassificacaoAtual = { readonly categoriaId?: string | null; readonly colecaoId?: string | null };

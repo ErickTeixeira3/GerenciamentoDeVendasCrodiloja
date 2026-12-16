@@ -4,6 +4,7 @@
 import { Layers, Plus, Tag } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 
+import { existeNomeDuplicado } from '@plataforma/dominio/texto';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
@@ -45,6 +46,7 @@ export function AbaDaTaxonomia({ tipo }: { readonly tipo: TipoDeTaxonomia }) {
     e.preventDefault();
     const nome = novo.trim();
     if (!nome) return;
+    if (existeNomeDuplicado(itens, nome)) toast.warning(texto('nomeDuplicado', { nome }));
     const r = await acoesDoTipo.criar(nome);
     if (r.ok) {
       toast.success(texto('criada', { nome }));
@@ -55,6 +57,7 @@ export function AbaDaTaxonomia({ tipo }: { readonly tipo: TipoDeTaxonomia }) {
   const renomear = async (id: string) => {
     const nome = editando?.nome.trim() ?? '';
     if (!nome) return;
+    if (existeNomeDuplicado(itens, nome, id)) toast.warning(texto('nomeDuplicado', { nome }));
     const r = await acoesDoTipo.renomear(id, nome);
     if (r.ok) {
       toast.success(texto('atualizada'));

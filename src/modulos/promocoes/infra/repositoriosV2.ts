@@ -9,7 +9,7 @@ import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@platafo
 import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
 import { listaComExcluidosV1, type DocumentoV1 } from '@plataforma/infra/v1';
 import { PROMOCOES } from '../colecoes';
-import { promocaoDeLegado } from '../dominio/legado';
+import { promocaoDeDocumentoV2, promocaoDeLegado } from '../dominio/legado';
 import { compararPromocoesV1 } from './mapperV1';
 
 const ajusteV2 = (a: Ajuste): Dados =>
@@ -60,6 +60,11 @@ export function criarRepositoriosDePromocoesV2(ctx: ContextoDoRepositorioV2) {
       alternarAtivo: (id: string, ativoAtual: unknown) =>
         base.atualizar(id, { ativo: !ativoAtual }, { acao: 'editar' }),
       excluir: (id: string) => base.excluir(id, { acao: 'excluir' }, undefined, { ativo: false }),
+      /** Lê a versão `versao` da promoção em `Versoes/{versao}` (D-75, F7-T04). */
+      async lerVersao(id: string, versao: number) {
+        const dados = await ctx.leitor.lerDocumento({ colecao: PROMOCOES, id, versao });
+        return dados ? promocaoDeDocumentoV2(id, dados) : null;
+      },
     },
   };
 }

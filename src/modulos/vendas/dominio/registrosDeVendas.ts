@@ -1,7 +1,8 @@
-// Registros de vendas (F2-T14; D-63, D-73; plano §4.8; E-06, E-07 e E-08 preparadas): status da venda (máquina de
-// estados), canais e motores de checkout.
+// Registros de vendas (F2-T14, F7-T01; D-63, D-73; plano §4.8; E-06, E-07 e E-08 preparadas): status da venda
+// (máquina de estados), canais e motores de checkout.
 import { criarRegistro, type Registro } from '@plataforma/registros/registro';
 import { calcularCheckoutV1, VERSAO_CHECKOUT_V1 } from './checkout/checkoutV1';
+import { calcularCheckoutV2, VERSAO_CHECKOUT_V2 } from './checkout/checkoutV2';
 
 export interface StatusDaVenda {
   readonly rotulo: string;
@@ -37,18 +38,22 @@ export const CANAIS = criarCanaisV1().congelar();
  * Motor de checkout: cada versão é congelada (plano §5.6). A venda guarda `versaoMotor`, e o registro escolhe o cálculo
  * certo para exibir e editar cada venda. O `checkout@2` (F7-T01) entra como entrada nova, sem mudar o `checkout@1`.
  */
-export interface MotorDeCheckout {
-  readonly calcular: typeof calcularCheckoutV1;
+export type MotorDeCheckout =
+  | { readonly versao: typeof VERSAO_CHECKOUT_V1; readonly calcular: typeof calcularCheckoutV1 }
+  | { readonly versao: typeof VERSAO_CHECKOUT_V2; readonly calcular: typeof calcularCheckoutV2 };
+
+export function criarMotoresV2(): Registro<MotorDeCheckout> {
+  return criarRegistro<MotorDeCheckout>('vendas.motores')
+    .registrar(VERSAO_CHECKOUT_V1, { versao: VERSAO_CHECKOUT_V1, calcular: calcularCheckoutV1 })
+    .registrar(VERSAO_CHECKOUT_V2, { versao: VERSAO_CHECKOUT_V2, calcular: calcularCheckoutV2 });
 }
 
-export function criarMotoresV1(): Registro<MotorDeCheckout> {
-  return criarRegistro<MotorDeCheckout>('vendas.motores').registrar(VERSAO_CHECKOUT_V1, {
-    calcular: calcularCheckoutV1,
-  });
-}
+export const criarMotoresV1 = criarMotoresV2;
 
-export const MOTORES = criarMotoresV1().congelar();
+export const MOTORES = criarMotoresV2().congelar();
 
-/** O motor da venda; venda sem `versaoMotor` (as de hoje) usa o `checkout@1`. */
-export const motorDaVenda = (versaoMotor: string | null | undefined, motores: Registro<MotorDeCheckout> = MOTORES) =>
-  motores.exigir(versaoMotor || VERSAO_CHECKOUT_V1);
+/** O motor da venda; venda sem `versaoMotor` (as antigas) usa o `checkout@1`. */
+export const motorDaVenda = (
+  versaoMotor: string | null | undefined,
+  motores: Registro<MotorDeCheckout> = MOTORES,
+): MotorDeCheckout => motores.exigir(versaoMotor || VERSAO_CHECKOUT_V1);

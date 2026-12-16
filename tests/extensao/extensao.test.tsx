@@ -18,6 +18,8 @@ import { RecursoGate } from '@app/gates/RecursoGate';
 import { MODULOS_DE_DADOS } from '@app/modulos';
 import { MODULOS_DE_UI } from '@app/modulos.ui';
 import { calcularPromocoesV1, criarEstrategiasV1 } from '@modulos/promocoes/publico/dominio';
+import { aplicarDescontoNosItens, calcularCheckoutV2, criarEtapasDoCheckoutV2 } from '@modulos/vendas/publico/dominio';
+import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
 import { resolverPermissoes } from '@plataforma/acesso/acesso';
 import { avaliarAlertas, criarFontesDeAlerta } from '@plataforma/alertas/alertas';
 import { centavos } from '@plataforma/dominio/dinheiro';
@@ -27,8 +29,9 @@ import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
 import { criarParticipacoesEmMemoria } from '@plataforma/infra/participacoes/memoria';
 import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
-import { montarAbas, montarSecoes } from '@plataforma/registros/modulo';
+import { montarAbas, montarSecoes, montarSlots, type ModuloUiDef } from '@plataforma/registros/modulo';
 import { criarPontosDeSlot } from '@plataforma/registros/slots';
+import { ProvedorDeSlots, Slot, type ComponenteDeSlot } from '@plataforma/ui/layout/Slots';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
 
 const CONTA = { uid: 'u1', email: 'u1@teste.local' };
@@ -120,7 +123,7 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
     expect(screen.queryByText('Resumo de exemplo')).toBeNull();
   });
 
-  it('slot: o exemplo contribui no slot de outro módulo, só com o recurso ligado', () => {
+  it('slot: o exemplo contribui no slot de outro módulo e o app monta a lista com montarSlots, só com recurso ligado', () => {
     const slots = criarPontosDeSlot<string>('catalogo', ['catalogo.produto.card'])
       .contribuir('catalogo.produto.card', CONTRIBUICAO_DE_SLOT)
       .congelar();
@@ -128,6 +131,33 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
       'ResumoNoCard',
     ]);
     expect(slots.doSlot('catalogo.produto.card', () => false)).toEqual([]);
+
+    const SlotExemplo: ComponenteDeSlot = ({ dados }) => <span>{`Extra:${String(dados['id'])}`}</span>;
+    const modExemplo: ModuloUiDef<(typeof MODULOS_DE_UI)[number]['secoes'][number]['icone'], ComponenteDeSlot> = {
+      ...UI_DO_EXEMPLO,
+      contribuicoesDeSlot: [
+        {
+          slot: 'catalogo.produto.card',
+          contribuicao: { id: 'exemplo.extra', ordem: 99, componente: SlotExemplo, requerRecurso: 'exemplo' },
+        },
+      ],
+    };
+    const pontos = montarSlots([...MODULOS_DE_UI, modExemplo]);
+    const { app } = appComExemplo([]);
+    const sessao = app.abrirSessao(CONTA, LOJA, GERENTE);
+    sessao.sessao.setState({ recursos: { exemplo: true } });
+    const arvore = (
+      <ProvedorDaSessao store={sessao.sessao}>
+        <ProvedorDeSlots valor={pontos}>
+          <Slot nome="catalogo.produto.card" dados={{ id: 'p1' }} />
+        </ProvedorDeSlots>
+      </ProvedorDaSessao>
+    );
+    const { rerender } = render(arvore);
+    expect(screen.queryByText('Extra:p1')).not.toBeNull();
+    sessao.sessao.setState({ recursos: {} });
+    rerender(arvore);
+    expect(screen.queryByText('Extra:p1')).toBeNull();
   });
 
   it('fonte de alerta: roda ligada na configuração e com o recurso do plano', () => {
@@ -169,5 +199,77 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
         { ...DADOS_DO_EXEMPLO, dependeDe: ['moduloInexistente'] },
       ]),
     ).toThrow('exemplo: depende de moduloInexistente, que não existe');
+  });
+
+  it('etapa da cascata (E-01 / F7-T01): fidelidade entra pelo registro sem editar o motor', () => {
+    const etapas = criarEtapasDoCheckoutV2()
+      .registrar('exemplo.fidelidade@1', {
+        id: 'exemplo.fidelidade@1',
+        ordem: 350,
+        executar(estado) {
+          const baseCentavos = estado.restantePorItem.reduce((a, b) => centavos(a + b), centavos(0));
+          const valorCentavos = centavos(Math.min(baseCentavos, 500));
+          const proximo = aplicarDescontoNosItens(
+            estado,
+            estado.itens.map((_, i) => i),
+            valorCentavos,
+          );
+          return {
+            ...estado,
+            ...proximo,
+            ajustes: [
+              ...estado.ajustes,
+              {
+                chave: 'exemplo:fidelidade',
+                tipo: 'FIDELIDADE',
+                refId: null,
+                nome: 'Fidelidade',
+                config: { modo: 'valor', centavos: centavos(500) },
+                baseCentavos,
+                valorCentavos,
+                automatico: true,
+                desligado: false,
+              },
+            ],
+          };
+        },
+      })
+      .congelar();
+    const r = calcularCheckoutV2(
+      [
+        {
+          produtoId: 'p1',
+          nome: 'Produto',
+          quantidade: 1,
+          preco: {
+            precoUnitarioCentavos: centavos(5000),
+            precoTabelaCentavos: centavos(5000),
+            origemPreco: 'TABELA',
+            regraId: null,
+            regraNome: null,
+          },
+          precoCustoCentavos: centavos(0),
+          categoriaId: null,
+          colecaoId: null,
+        },
+      ],
+      {
+        contexto: {
+          origemId: null,
+          regra: null,
+          promocoes: [],
+          pagamentos: configDePagamentosDeLegado({}),
+          formaId: 'pix',
+        },
+        descontoManual: { modo: 'valor', centavos: centavos(300) },
+        descontosDesligados: [],
+      },
+      etapas,
+    );
+    expect(r.ajustes.map((a) => [a.tipo, a.valorCentavos])).toEqual([
+      ['FIDELIDADE', 500],
+      ['MANUAL', 300],
+    ]);
+    expect(r.totalCentavos).toBe(4200);
   });
 });

@@ -10,7 +10,6 @@ import { toast } from '@plataforma/ui/avisos/toast';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
 import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import type { CancelarVenda, DependenciasDoHistorico } from './dependencias';
-import { diferencaDaVendaV1, regraPorOrigemV1 } from './diferencaDaRegraV1';
 import type { EditarVenda } from './editar/useEditarVenda';
 import { ProvedorDoHistorico } from './ProvedorDoHistorico';
 import { TelaDoHistorico } from './TelaDoHistorico';
@@ -20,7 +19,7 @@ const AGORA = new Date(2026, 11, 11, 15, 0);
 const instante = (d: Date) => ({ seconds: Math.floor(d.getTime() / 1000), nanoseconds: 0 });
 
 const PRODUTOS: ListaDeTelaV1 = [
-  { id: 'p1', nome: 'Botton', preco: 10, categoriaId: 'c1', colecaoId: 'k1' },
+  { id: 'p1', nome: 'Botton', preco: 99, categoriaId: 'c_mudou', colecaoId: 'k_mudou' },
   { id: 'p2', nome: 'Adesivo', preco: 3, categoriaId: '' },
 ];
 const VENDAS: ListaDeTelaV1 = [
@@ -41,6 +40,10 @@ const VENDAS: ListaDeTelaV1 = [
         precoOriginal: 10,
         precoCusto: 4,
         subtotal: 16,
+        categoriaId: 'c1',
+        categoriaNome: 'Bottons',
+        colecaoId: 'k1',
+        colecaoNome: 'Aurora',
         origemPreco: 'REGRA_ORIGEM_PRODUTO',
       },
     ],
@@ -80,7 +83,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function abrir(vendas: ListaDeTelaV1 = VENDAS, origemAtual = '') {
+function abrir(vendas: ListaDeTelaV1 = VENDAS, origemAtual = '', veCusto = true) {
   const valor: DependenciasDoHistorico = {
     listas: {
       vendas: lista(vendas),
@@ -96,6 +99,7 @@ function abrir(vendas: ListaDeTelaV1 = VENDAS, origemAtual = '') {
     origemAtual: criarStoreDeColecao(origemAtual),
     editar,
     cancelar,
+    veCusto,
   };
   return render(
     <ProvedorDoHistorico valor={valor}>
@@ -122,8 +126,9 @@ describe('TelaDoHistorico', () => {
     expect(within(feira).getByText('Bottons')).toBeTruthy();
     expect(within(feira).getByText('Aurora')).toBeTruthy();
     const loja = cartao('• Loja');
+    expect(within(loja).getByText('CRÉDITO')).toBeTruthy();
     expect(within(loja).getByText('Taxa: R$ 1,00')).toBeTruthy();
-    expect(within(loja).getByText('Taxa (CREDITO)')).toBeTruthy();
+    expect(within(loja).getByText('Taxa (CRÉDITO)')).toBeTruthy();
     expect(within(loja).getByText('- R$ 1,00', { selector: 'div[class*="desconto"] span' })).toBeTruthy();
     vi.useRealTimers();
     expect(await violacoesGraves()).toEqual([]);
@@ -201,27 +206,70 @@ describe('TelaDoHistorico', () => {
     await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar Alterações' })));
     expect(editar).toHaveBeenCalledWith('v2', expect.objectContaining({ origemId: 'o2' }));
   });
-});
+  it('D-29, D-30, D-13 e M11: omite lucro sem custo.ver, desconta comissão, soma só itens do filtro e não risca regra mais cara', () => {
+    const semCusto = abrir(VENDAS, '', false);
+    expect(screen.queryByText('LUCRO BRUTO ESTIMADO')).toBeNull();
+    semCusto.unmount();
 
-describe('diferencaDaVendaV1 (M4: a regra da origem é a última ativa)', () => {
-  const produtos = new Map(PRODUTOS.map((p) => [p.id, p]));
-  const venda = {
-    origemId: 'o1',
-    valorTotal: 16,
-    itens: [{ produtoId: 'p1', quantidade: 2, precoUnitario: 8, precoOriginal: 10 }],
-  };
-  it('pela regra da origem com preço para o produto; sem regra, nada muda', () => {
-    const regras: ListaDeTelaV1 = [
-      { id: 'r1', origemId: 'o1', ativo: true, precosPorProduto: {} },
-      { id: 'r2', origemId: 'o1', ativo: true, precosPorProduto: { p1: 8 } },
+    const vendaMista: ListaDeTelaV1 = [
+      {
+        id: 'v-mista',
+        origemId: 'o1',
+        origemNome: 'Feira',
+        formaPagamento: 'pix',
+        criadoEm: instante(new Date(2026, 11, 11, 10, 30)),
+        subtotalCentavos: 3500,
+        descontoCentavos: 0,
+        totalCentavos: 3500,
+        valorTotal: 35,
+        taxaCentavos: 0,
+        comissaoCentavos: 350,
+        itens: [
+          {
+            produtoId: 'p1',
+            nome: 'Botton',
+            quantidade: 2,
+            categoriaId: 'c1',
+            categoriaNome: 'Bottons',
+            precoTabelaCentavos: 1000,
+            precoUnitarioCentavos: 1200,
+            precoOriginal: 10,
+            precoUnitario: 12,
+            subtotal: 24,
+            subtotalCentavos: 2400,
+            descontoAlocadoCentavos: 0,
+            totalCentavos: 2400,
+            custoUnitarioCentavos: 400,
+          },
+          {
+            produtoId: 'p2',
+            nome: 'Adesivo',
+            quantidade: 1,
+            categoriaId: 'c2',
+            categoriaNome: 'Adesivos',
+            precoTabelaCentavos: 1100,
+            precoUnitarioCentavos: 1100,
+            precoOriginal: 11,
+            precoUnitario: 11,
+            subtotal: 11,
+            subtotalCentavos: 1100,
+            descontoAlocadoCentavos: 0,
+            totalCentavos: 1100,
+            custoUnitarioCentavos: 100,
+          },
+        ],
+      },
     ];
-    expect(diferencaDaVendaV1(venda, { produtos, regras, regraPorOrigem: regraPorOrigemV1(regras) })).toEqual({
-      temDiferenca: true,
-      totalSemRegra: 20,
-    });
-    const soPrimeira = regras.slice(0, 1);
-    expect(
-      diferencaDaVendaV1(venda, { produtos, regras: soPrimeira, regraPorOrigem: regraPorOrigemV1(soPrimeira) }),
-    ).toEqual({ temDiferenca: false, totalSemRegra: 16 });
+    abrir(vendaMista);
+    // Regra cobrou mais caro (12 em vez de 10): preço de tabela (R$ 20,00 / R$ 31,00) não é riscado.
+    expect(screen.queryByText('R$ 20,00')).toBeNull();
+    // Sem filtro: lucro = 35 − 9 (custo) − 3,50 (comissão D-30) = 22,50
+    expect(screen.getByText('R$ 22,50')).toBeTruthy();
+
+    // Filtra categoria Bottons: soma só Botton (2 un., R$ 24,00, lucro = 24 − 8 − 2,40 = R$ 13,60).
+    fireEvent.click(screen.getByText('Todas as categorias'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bottons' }));
+    expect(screen.getByText('2 un.')).toBeTruthy();
+    expect(screen.getByText('R$ 13,60')).toBeTruthy();
   });
 });

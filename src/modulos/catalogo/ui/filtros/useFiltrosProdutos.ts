@@ -10,6 +10,7 @@ import {
   filtrarProdutosV1,
   opcoesDoFiltroV1,
   type Classificacao,
+  type ClassificacoesValidas,
   type Eixo,
   type FiltroDeProdutosV1,
   type Grupo,
@@ -22,7 +23,7 @@ export interface EntradaDosFiltros<P extends ProdutoCatalogavel> {
   readonly categorias: readonly Classificacao[];
   readonly colecoes: readonly Classificacao[];
   /** Outro filtro no lugar do de produtos (o do estoque soma situação e nível). */
-  readonly filtrar?: (produtos: readonly P[], filtro: FiltroDeProdutosV1) => P[];
+  readonly filtrar?: (produtos: readonly P[], filtro: FiltroDeProdutosV1, validos?: ClassificacoesValidas) => P[];
   /** Os filtros a mais de quem usa: contam em "tem filtro" e são limpos em "Limpar filtros". */
   readonly extra?: { readonly ativo: boolean; readonly limpar: () => void };
   /** O agrupamento guardado por quem usa (a reposição o mantém entre uma abertura e outra, como hoje). */
@@ -64,9 +65,16 @@ export function useFiltrosProdutos<P extends ProdutoCatalogavel>({
   const proprio = useEstadoDaAba<Eixo>(guardar('agrupamento'), 'categoria');
   const [agrupamento, setAgrupamento] = agrupamentoGuardado ?? proprio;
 
+  const validos = useMemo<ClassificacoesValidas>(
+    () => ({
+      categorias: new Set(listaDeCategorias.map((c) => c.id)),
+      colecoes: new Set(listaDeColecoes.map((c) => c.id)),
+    }),
+    [listaDeCategorias, listaDeColecoes],
+  );
   const filtrados = useMemo(
-    () => filtrar(produtos, { termo: busca, categorias, colecoes }),
-    [filtrar, produtos, busca, categorias, colecoes],
+    () => filtrar(produtos, { termo: busca, categorias, colecoes }, validos),
+    [filtrar, produtos, busca, categorias, colecoes, validos],
   );
   const grupos = useMemo(
     () => agruparProdutosV1(filtrados, listaDeCategorias, listaDeColecoes, agrupamento),

@@ -12,3 +12,12 @@ export {
   type ItemDaReposicao,
 } from '../../aplicacao/estoqueV2';
 export { definirDepositoPadraoV2, type DependenciasDoDepositoPadraoV2 } from '../../aplicacao/depositoPadraoV2';
+export {
+  DEPOSITOS_IGUAIS,
+  ITENS_POR_LOTE_DA_TRANSFERENCIA_V2,
+  transferirEstoqueV2,
+  transferirTodosDoDepositoV2,
+  type ItemDaTransferencia,
+  type MovimentoDeEstoqueDto,
+  type TransferenciaDeEstoque,
+} from '../../aplicacao/transferenciaV2';

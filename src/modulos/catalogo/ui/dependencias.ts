@@ -21,7 +21,7 @@ export interface ProdutoDoFormularioV1 {
   readonly ativo: boolean;
   readonly fotoUrl: string;
   readonly miniatura?: string;
-  readonly estoque: number;
+  readonly estoque?: number;
 }
 
 type Gravacao = Promise<Result<unknown>>;

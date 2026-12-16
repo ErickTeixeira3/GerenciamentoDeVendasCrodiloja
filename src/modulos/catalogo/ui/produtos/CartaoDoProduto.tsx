@@ -1,9 +1,10 @@
 // O cartão do produto na lista (F5-T05.b; antes `ProdutosManager.jsx` 755-983; PROD-*): categoria, coleção, situação,
 // lucro, foto (ampliada ao toque), nome, estoque, preços, a chave de ativar e os botões de editar e excluir.
-import { AlertTriangle, Edit3, Image as ImageIcon, Layers, Trash2 } from 'lucide-react';
+import { Edit3, Image as ImageIcon, Layers, Trash2 } from 'lucide-react';
 
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
+import { Slot } from '@plataforma/ui/layout/Slots';
 import type { ProdutoDaTela } from './produtoDaTela';
 import css from './CartaoDoProduto.module.css';
 
@@ -33,7 +34,6 @@ export function CartaoDoProduto({
   const inativo = !p.ativo;
   const negativo = p.estoque < 0;
   const lucro = lucroDe(p);
-  const classeDoEstoque = negativo ? css.estoqueNegativo : p.estoque === 0 ? css.estoqueZerado : '';
   return (
     <div
       className={`${css.cartao} ${negativo ? css.negativo : inativo ? css.inativo : ''} ${inativo ? css.apagado : ''}`}
@@ -76,13 +76,7 @@ export function CartaoDoProduto({
           <div className={css.nome}>{p.nome}</div>
         </div>
 
-        <div className={css.estoque}>
-          <span className={css.rotuloDoEstoque}>{t('catalogo.produto.estoque')}</span>
-          <span className={`${css.valorDoEstoque} ${classeDoEstoque}`}>
-            {negativo && <AlertTriangle size={13} aria-hidden="true" />}
-            {t('catalogo.produto.unidades', { n: p.estoque })}
-          </span>
-        </div>
+        <Slot nome="catalogo.produto.card" dados={{ produto: p }} />
       </div>
 
       <div className={css.rodape}>

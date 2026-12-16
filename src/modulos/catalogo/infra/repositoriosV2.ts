@@ -18,15 +18,16 @@ import {
 import type { AoMudarTelaV1 } from '@plataforma/infra/telaV1';
 import { compararNomeV1, listaComExcluidosV1 } from '@plataforma/infra/v1';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, FOTOS_DOS_PRODUTOS, PRODUTOS } from '../colecoes';
-import type { ClassificacaoDoCatalogo, Produto } from '../dominio/entidades';
+import type { Produto } from '../dominio/entidades';
+import { criarRepositorioDeClassificacaoV2 } from './classificacaoV2';
 import { medirFotoV2, miniaturaDaFoto, type MedidasDaFoto } from './fotoV2';
-import { classificacaoDeV1, classificacaoParaTelaV1 } from './mapperV1';
 import {
   custosPorVariante,
   ESTOQUE_INVALIDO,
   idsDasVariantes,
   produtoDeV2,
   produtoParaTelaV2,
+  produtoVigenteDeV2,
   textoOu,
   type AcertoDoCatalogo,
   type OpcoesDoCatalogoV2,
@@ -36,35 +37,6 @@ import {
 import type { ProdutoDaTelaV1 } from './produtoV2';
 
 export * from './produtoV2';
-
-function criarRepositorioDeClassificacaoV2(
-  colecao: string,
-  entidade: 'Categoria' | 'Colecao',
-  rotulo: string,
-  ctx: ContextoDoRepositorioV2,
-) {
-  const base = criarRepositorioDeTelaV2(colecao, ctx, { entidade, versionada: false, daLoja: false });
-  return {
-    ouvirParaTelaV1: (aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar) =>
-      base.ouvirDocumentos(
-        (docs) =>
-          aoMudar(listaComExcluidosV1(docs.map((d) => classificacaoParaTelaV1(d.id, d.dados)).sort(compararNomeV1))),
-        aoFalhar,
-      ),
-    ouvir: (aoMudar: (estado: EstadoDaLeitura<ClassificacaoDoCatalogo[]>) => void) =>
-      ouvirComEstado<ClassificacaoDoCatalogo[]>(
-        (pronto, falhou) =>
-          base.ouvirDocumentos((docs) => pronto(docs.map((d) => classificacaoDeV1(d.id, d.dados))), falhou),
-        aoMudar,
-      ),
-    criar: (nome: string) =>
-      base.criar({ nome, nomeBusca: nomeDeBusca(nome) }, { acao: 'criar', resumo: `${rotulo} "${nome}" criada` }),
-    /** O nome antigo vem do documento anterior, na auditoria; o parâmetro do v1 fica só pela assinatura. */
-    renomear: (id: string, nome: string, _nomeAntigo: string | null = null) =>
-      base.atualizar(id, { nome, nomeBusca: nomeDeBusca(nome) }, { acao: 'renomear' }),
-    excluir: (id: string) => base.excluir(id, { acao: 'excluir' }),
-  };
-}
 
 function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: OpcoesDoCatalogoV2) {
   const base = criarRepositorioDeTelaV2(PRODUTOS, ctx, { entidade: 'Produto', versionada: true, daLoja: false });
@@ -214,15 +186,14 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
   }
 
   /**
-   * Edição: o produto (versão nova), o custo (só se mudou, acrescentando ao histórico), a foto (só se mudou) e o
-   * acerto do estoque (a diferença entre o número do formulário e o total que a tela mostrava em `anterior`).
-   * Com a foto trocada, a edição roda em transação: o documento da foto não fica no cache e a versão dele vem do
-   * servidor.
+   * Edição: o produto (versão nova), o custo (só se mudou, acrescentando ao histórico) e a foto (só se mudou). O estoque
+   * não é alterado aqui (F7-T08, A4): ajustes absolutos ficam no fluxo próprio de estoque ("Definir estoque"). Com a
+   * foto trocada, a edição roda em transação: o documento da foto não fica no cache e a versão dele vem do servidor.
    */
   async function atualizar(
     id: string,
     p: ProdutoDoFormularioV2,
-    anterior: Readonly<Record<string, unknown>> | null = null,
+    _anterior: Readonly<Record<string, unknown>> | null = null,
   ): Promise<Result<void>> {
     const doCache = await base.lerDoCache(id);
     if (!doCache) return falha(erroApp(DOCUMENTO_INEXISTENTE, { detalhes: { colecao: PRODUTOS, id } }));
@@ -234,10 +205,6 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
       if (!m.ok) return m;
       medidas = m.valor;
     }
-    const delta =
-      anterior && p.estoque !== undefined ? (Number(p.estoque) || 0) - (Number(anterior['estoque']) || 0) : 0;
-    const acerto = await acertoPara(delta);
-    if (!acerto.ok) return acerto;
 
     const montar = (escritas: Escritas, ant: { produto: Dados; custos: Dados | null; foto: Dados | null }) => {
       const campos = camposDoFormulario(p);
@@ -278,7 +245,6 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
           contar(escritas, 'fotos', -1, fotos.excluir(escritas, id, ant.foto, { acao: 'excluir' }).auditoriaId);
         }
       }
-      acerto.valor?.(escritas, { produtoId: id, varianteId, delta, motivo: 'Formulário do produto' });
     };
 
     if (!fotoMudou) {
@@ -383,6 +349,10 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
           () => terminar(null),
         );
       });
+    },
+    lerVigenteEm: async (id: string, em: Date) => {
+      const dados = await ctx.leitor.lerVersaoVigente({ colecao: PRODUTOS, id }, em);
+      return dados ? produtoVigenteDeV2(id, dados) : null;
     },
   };
 }

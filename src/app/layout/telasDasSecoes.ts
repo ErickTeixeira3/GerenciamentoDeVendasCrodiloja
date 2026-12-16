@@ -7,7 +7,7 @@ import { lazy } from 'react';
 import type { AbaDaSecao } from '@plataforma/ui/layout/abas';
 import { t } from '@plataforma/i18n/t';
 
-import { ABAS_DECLARADAS, SECOES_DECLARADAS, type ComponenteDaSecao } from '../modulos.ui';
+import { ABAS_DECLARADAS, MODULOS_DE_UI, SECOES_DECLARADAS, type ComponenteDaSecao } from '../modulos.ui';
 import { comRecarga } from '../recarga';
 
 const TELAS_DOS_MODULOS = new Map(
@@ -40,8 +40,13 @@ export function abasDaSecao(secao: string, tamanhoDaColecao: (colecao: string) =
 /** A tela de módulo da seção, carregada sob demanda; `undefined` = a seção não tem (ou tem `Tela`). */
 export const telaDoModulo = (secao: string): ComponenteDaSecao | undefined => TELAS_DOS_MODULOS.get(secao)?.Tela;
 
-/** Baixa as telas das seções antes de serem abertas (depois do login), para abrirem sem rede. */
+const CARGAS_DE_SLOTS = MODULOS_DE_UI.flatMap((m) => m.contribuicoesDeSlot ?? []).flatMap((c) =>
+  c.precarregar ? [comRecarga(c.precarregar)] : [],
+);
+
+/** Baixa as telas das seções e dos slots antes de serem abertos (depois do login), para abrirem sem rede. */
 export function precarregarTelas(): void {
   for (const { carga } of [...TELAS_DOS_MODULOS.values(), ...TELAS_DAS_ABAS.values()])
     void carga().catch(() => undefined);
+  for (const carga of CARGAS_DE_SLOTS) void carga().catch(() => undefined);
 }

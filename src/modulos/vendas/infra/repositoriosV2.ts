@@ -26,6 +26,7 @@ import {
 } from '../aplicacao/vendasV2';
 import { produtoDaLinhaV2 } from '../dominio/estoqueDaVendaV2';
 import { CANAL_PDV, type VendaV2 } from '../dominio/vendaV2';
+import { edicaoV2ParaVendaV2 } from './edicaoParaVendaV2';
 import { camposAlteradosDaVendaV2, vendaDeDocumentoV2, vendaParaDocumentoV2 } from './mapperV2';
 import {
   conteudoDaTelaV1,
@@ -34,7 +35,8 @@ import {
   type ProdutoDaLinha,
   type ReferenciasDaTela,
 } from './vendaDaTelaV1';
-import { custoDoItemV2, instanteGravado, vendaParaTelaV1 } from './vendaParaTelaV1';
+import { custoDoItemV2, enriquecerVendaParaHistorico, instanteGravado } from './vendaParaTelaV1';
+import { conteudoDoPdvV2, ehVendaDoPdvV2 } from './vendaV2DoPdv';
 
 /** Chaves das coleções que o repositório lê do cache ou ouve para montar custos, nomes e `contextoPreco`. */
 export interface ColecoesParaVendasV2 {
@@ -164,7 +166,7 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
           vendasDocs.map((d): ObjetoDaTelaV1 => {
             const em = instanteGravado(d.dados['registradaEm']) ?? undefined;
             const custoDaVenda = cv.get(d.id);
-            return vendaParaTelaV1(d.id, d.dados, (item) =>
+            return enriquecerVendaParaHistorico(d.id, d.dados, (item) =>
               veCusto ? custoDoItemV2(item, custoDaVenda, cp.get(String(item['produtoId'] ?? '')), em) : 0,
             ) as ObjetoDaTelaV1;
           }),
@@ -255,14 +257,17 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
       .filter((p): p is { id: string; versao: number } => p.versao !== null)
       .sort((a, b) => a.id.localeCompare(b.id));
 
-    const conteudo = conteudoDaTelaV1(doc, {
-      origemId,
-      depositoId,
-      cancelada: false,
-      referencias,
-      semConfiguracao: 'MANUAL',
-      configDaComissao: comissaoDaRegra(regraDoc),
-    });
+    const pdvV2 = ehVendaDoPdvV2(doc);
+    const conteudo = pdvV2
+      ? conteudoDoPdvV2(doc, referencias)
+      : conteudoDaTelaV1(doc, {
+          origemId,
+          depositoId,
+          cancelada: false,
+          referencias,
+          semConfiguracao: 'MANUAL',
+          configDaComissao: comissaoDaRegra(regraDoc),
+        });
 
     const desligados = Array.isArray(doc['descontosDesligados'])
       ? doc['descontosDesligados'].filter((x): x is string => typeof x === 'string')
@@ -276,7 +281,7 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
       vendedorUid: ctx.uid(),
       vendedorNome,
       appVersao: ctx.appVersao,
-      versaoMotor: VERSAO_MOTOR_V1,
+      versaoMotor: pdvV2 ? 'checkout@2' : VERSAO_MOTOR_V1,
       canal: CANAL_PDV,
       origemId,
       origemNome: primeiroTexto(doc['origemNome'], doc['eventoNome']).slice(0, 200),
@@ -302,13 +307,32 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
   async function editar(vendaId: string, editada: DocumentoDaVendaV1): Promise<Result<void>> {
     const { referencias, produtosParaBaixa } = await carregarReferencias(editada);
     const versaoEsperada = typeof editada['versaoEsperada'] === 'number' ? (editada['versaoEsperada'] as number) : null;
+    const depositoPedido =
+      idDaTela(editada['depositoId']) ??
+      (editada['origemAlterada'] === true ? await opcoes.estoque.depositoPadrao() : null);
+    const depositoDoc = depositoPedido
+      ? await ctx.leitor.lerDoCache({ colecao: opcoes.colecoes.depositos, id: depositoPedido })
+      : null;
 
     return editarVendaV2(
       deps,
       vendaId,
       (atual) => {
-        const depositoId = idDaTela(editada['depositoId']) ?? atual.depositoId;
+        const depositoId = depositoPedido ?? atual.depositoId;
         const origemId = idDaTela(editada['origemId'] ?? editada['eventoId']) ?? atual.origemId;
+        const origemNome = (primeiroTexto(editada['origemNome'], editada['eventoNome']) || atual.origemNome).slice(
+          0,
+          200,
+        );
+        const depositoNome = (
+          primeiroTexto(editada['depositoNome'], depositoDoc?.['nome']) || atual.depositoNome
+        ).slice(0, 200);
+        if (editada['versaoEdicao'] === 2) {
+          return {
+            ok: true,
+            valor: edicaoV2ParaVendaV2(atual, editada, { origemId, origemNome, depositoId, depositoNome }),
+          };
+        }
         const referenciasDaEdicao: ReferenciasDaTela = {
           categorias: referencias.categorias,
           colecoes: referencias.colecoes,

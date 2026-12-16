@@ -10,7 +10,7 @@ import { toast } from '@plataforma/ui/avisos/toast';
 import { useAsyncAction } from '@plataforma/ui/hooks/useAsyncAction';
 import type { DocumentoDaVendaV1, VendaRegistradaNoAparelho } from '../../aplicacao/vendasV2';
 import { descartarVendaEnviada } from '../../dominio/checkout/carrinho';
-import type { StoreDoCarrinho } from '../carrinho';
+import { DESCONTO_MANUAL_ZERADO, type StoreDoCarrinho } from '../carrinho';
 
 /** O caso de uso `vendas.registrar` da sessão. */
 export type RegistrarVenda = (venda: DocumentoDaVendaV1) => Promise<Result<VendaRegistradaNoAparelho>>;
@@ -37,6 +37,10 @@ export function useFinalizarVenda(carrinho: StoreDoCarrinho, registrar: Registra
     toast.success(t('pdv.venda.registrada'));
     carrinho.alterar('itens', (atuais) => descartarVendaEnviada(atuais, enviados));
     carrinho.alterar('observacao', '');
+    if (carrinho.getState().itens.length === 0) {
+      carrinho.alterar('descontoManual', DESCONTO_MANUAL_ZERADO);
+      carrinho.alterar('descontosDesligados', []);
+    }
     return r.valor.id;
   });
   return { finalizar: async (venda) => (await executar(venda)) ?? null, gravando: executando };

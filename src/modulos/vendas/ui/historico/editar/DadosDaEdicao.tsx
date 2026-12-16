@@ -36,6 +36,11 @@ export function DadosDaEdicao({ edicao, origens }: Props) {
             </option>
           ))}
         </select>
+        {edicao.origemTrocada && (
+          <button type="button" className={css.reaplicar} onClick={edicao.reaplicarPrecos}>
+            {t('vendas.editar.reaplicarPrecos')}
+          </button>
+        )}
       </div>
 
       <fieldset className={css.grupo}>

@@ -8,6 +8,7 @@ import { Calendar, Plus, Warehouse, X } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { useStore } from 'zustand';
 
+import { existeNomeDuplicado } from '@plataforma/dominio/texto';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
@@ -65,6 +66,7 @@ function ConteudoDasOrigens({
   const criar = useAsyncAction(async () => {
     const nomeLimpo = rascunho.getState().nome.trim();
     if (!nomeLimpo) return;
+    if (existeNomeDuplicado(origens, nomeLimpo)) toast.warning(t('origens.aviso.nomeDuplicado', { nome: nomeLimpo }));
     const r = await acoes.criar(nomeLimpo, rascunho.getState().depositoId || null);
     if (!r.ok) {
       toast.error(t('origens.erro.criar', { mensagem: mensagemDoErro(r.erro) }));
@@ -78,6 +80,7 @@ function ConteudoDasOrigens({
   const salvarNome = async (id: string) => {
     const novo = rascunho.getState().renomeacao?.nome.trim();
     if (!novo) return;
+    if (existeNomeDuplicado(origens, novo, id)) toast.warning(t('origens.aviso.nomeDuplicado', { nome: novo }));
     const r = await acoes.atualizar(id, novo);
     if (!r.ok) {
       toast.error(t('origens.erro.renomear', { mensagem: mensagemDoErro(r.erro) }));

@@ -58,23 +58,31 @@ describe('agrupamento da aba Produtos (PROD-*)', () => {
   });
 });
 
-describe('filtros (PROD-*, EST-*; M13)', () => {
-  it('"Sem categoria" do filtro casa só com quem não tem id (o órfão não entra)', () => {
+describe('filtros (PROD-*, EST-*; M13 corrigido)', () => {
+  const validos = { categorias: new Set(categorias.map((c) => c.id)), colecoes: new Set(colecoes.map((c) => c.id)) };
+
+  it('"Sem categoria" / "Sem coleção" unificado: sem id ou com id órfão quando validos é informado', () => {
     expect(casaComFiltroV1('excluida', [SEM_CATEGORIA], SEM_CATEGORIA)).toBe(false);
+    expect(casaComFiltroV1('excluida', [SEM_CATEGORIA], SEM_CATEGORIA, validos.categorias)).toBe(true);
+    expect(casaComFiltroV1('aneis', [SEM_CATEGORIA], SEM_CATEGORIA, validos.categorias)).toBe(false);
     expect(casaComFiltroV1(null, [SEM_CATEGORIA], SEM_CATEGORIA)).toBe(true);
     expect(casaComFiltroV1('aneis', [], SEM_CATEGORIA)).toBe(true);
     expect(ids(filtrarProdutosV1(produtos, { termo: ' ANEL ', categorias: [], colecoes: [] }))).toEqual(['p1', 'p5']);
     expect(
       ids(filtrarProdutosV1(produtos, { termo: '', categorias: ['brincos', SEM_CATEGORIA], colecoes: [] })),
     ).toEqual(['p2', 'p4']);
-    expect(ids(filtrarProdutosV1(produtos, { termo: '', categorias: [], colecoes: [SEM_COLECAO] }))).toEqual([
+    expect(
+      ids(filtrarProdutosV1(produtos, { termo: '', categorias: ['brincos', SEM_CATEGORIA], colecoes: [] }, validos)),
+    ).toEqual(['p2', 'p3', 'p4']);
+    expect(ids(filtrarProdutosV1(produtos, { termo: '', categorias: [], colecoes: [SEM_COLECAO] }, validos))).toEqual([
       'p2',
+      'p4',
       'p5',
     ]);
     expect(ids(filtrarProdutosV1([{ id: 'x' }], { termo: 'a', categorias: [], colecoes: [] }))).toEqual([]);
   });
 
-  it('aba Estoque: situação só com um marcado; nível só com 1 ou 2 marcados', () => {
+  it('aba Estoque: situação só com um marcado; nível só com 1 ou 2 marcados e respeita validos', () => {
     const estoque: Record<string, number> = { p1: 3, p2: 0, p3: -1, p4: 0, p5: 2 };
     const filtrar = (marcados: string[]) =>
       ids(filtrarEstoqueV1(produtos, { termo: '', categorias: [], colecoes: [], marcados }, (p) => estoque[p.id] ?? 0));
@@ -85,6 +93,16 @@ describe('filtros (PROD-*, EST-*; M13)', () => {
     expect(filtrar(['zerados', 'negativos'])).toEqual(['p2', 'p3', 'p4']);
     expect(filtrar(['com_estoque'])).toEqual(['p1', 'p5']);
     expect(filtrar(['brincos-nao'])).toHaveLength(5);
+    expect(
+      ids(
+        filtrarEstoqueV1(
+          produtos,
+          { termo: '', categorias: [SEM_CATEGORIA], colecoes: [], marcados: ['inativos'] },
+          () => 0,
+          validos,
+        ),
+      ),
+    ).toEqual(['p3']);
     expect(
       ids(filtrarEstoqueV1(produtos, { termo: 'colar', categorias: [], colecoes: [], marcados: ['ativos'] }, () => 0)),
     ).toEqual([]);

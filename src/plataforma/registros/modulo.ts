@@ -4,6 +4,7 @@
 // `modulo.ui.ts`, D-72); aqui está o contrato comum que as duas compartilham, conferido na montagem.
 import type { IdentidadeDoEvento } from '../dominio/eventos';
 import type { DeclaracaoDeColecao } from './colecoes';
+import { criarPontosDeSlot, type Contribuicao, type PontosDeSlot } from './slots';
 
 export interface ModuloDef {
   /** Igual ao nome da pasta em `src/modulos/`. */
@@ -116,17 +117,28 @@ export interface AbaDef<Componente = unknown> {
   readonly carregarTela: () => Promise<{ readonly default: Componente }>;
 }
 
-/** Parte de interface do módulo (`modulo.ui.ts`, D-72): as seções e as abas; slots e textos entram nas tarefas que os usam. */
-export interface ModuloUiDef<Componente = unknown> {
+export interface ContribuicaoDeSlot<SlotComp = unknown> {
+  readonly slot: string;
+  readonly contribuicao: Contribuicao<SlotComp>;
+  /** Carrega o bloco sob demanda antes de ser aberto, para funcionar sem rede (F4-T04 / F7-T08). */
+  readonly precarregar?: () => Promise<unknown>;
+}
+
+/** Parte de interface do módulo (`modulo.ui.ts`, D-72): seções, abas e slots. */
+export interface ModuloUiDef<Componente = unknown, SlotComp = never> {
   /** O mesmo id da parte de dados. */
   readonly id: string;
   readonly secoes: readonly SecaoDef<Componente>[];
   /** Abas de seções (deste ou de outro módulo abaixo dele). */
   readonly abas?: readonly AbaDef<Componente>[];
+  /** Slots declarados pelas telas deste módulo (`F7-T08`, D-73). */
+  readonly slots?: readonly string[];
+  /** Componentes contribuídos para slots declarados por outros módulos (`F7-T08`, D-73). */
+  readonly contribuicoesDeSlot?: readonly ContribuicaoDeSlot<SlotComp>[];
 }
 
 /** As seções dos módulos, na ordem do menu; id repetido é erro na montagem. */
-export function montarSecoes<C>(modulos: readonly ModuloUiDef<C>[]): SecaoDef<C>[] {
+export function montarSecoes<C>(modulos: readonly ModuloUiDef<C, unknown>[]): SecaoDef<C>[] {
   const secoes = modulos.flatMap((m) => m.secoes);
   const vistos = new Set<string>();
   for (const s of secoes) {
@@ -141,7 +153,7 @@ export function montarSecoes<C>(modulos: readonly ModuloUiDef<C>[]): SecaoDef<C>
  * mesma sub declarada duas vezes.
  */
 export function montarAbas<C>(
-  modulos: readonly ModuloUiDef<C>[],
+  modulos: readonly ModuloUiDef<C, unknown>[],
   secoes: readonly SecaoDef<C>[],
 ): ReadonlyMap<string, readonly AbaDef<C>[]> {
   const porSecao = new Map<string, AbaDef<C>[]>();
@@ -152,4 +164,23 @@ export function montarAbas<C>(
     porSecao.set(aba.secao, [...lista, aba]);
   }
   return new Map([...porSecao].map(([secao, abas]) => [secao, [...abas].sort((a, b) => a.ordem - b.ordem)]));
+}
+
+/** Junta os slots declarados e as contribuições dos módulos (`F7-T08`, D-73); slot ou id repetido é erro. */
+export function montarSlots<C>(
+  modulos: readonly {
+    readonly slots?: readonly string[];
+    readonly contribuicoesDeSlot?: readonly ContribuicaoDeSlot<C>[];
+  }[],
+): PontosDeSlot<C> {
+  const declarados: string[] = [];
+  for (const s of modulos.flatMap((m) => m.slots ?? [])) {
+    if (declarados.includes(s)) throw new Error(`Slot com nome repetido: "${s}"`);
+    declarados.push(s);
+  }
+  const pontos = criarPontosDeSlot<C>('ui', declarados);
+  for (const item of modulos.flatMap((m) => m.contribuicoesDeSlot ?? [])) {
+    pontos.contribuir(item.slot, item.contribuicao);
+  }
+  return pontos.congelar();
 }

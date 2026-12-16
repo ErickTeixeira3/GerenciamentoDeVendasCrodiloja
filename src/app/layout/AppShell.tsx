@@ -13,7 +13,7 @@ import { useStore } from 'zustand';
 import type { ComposicaoDaSessao, EmpresaELoja } from '../composicao';
 import { caminhoDaSecao, lerRota, SECAO_INICIAL, type Secao } from '../rotas';
 import { ErrorBoundary } from '../gates/ErrorBoundary';
-import { SECOES_DECLARADAS } from '../modulos.ui';
+import { SECOES_DECLARADAS, SLOTS_DECLARADOS } from '../modulos.ui';
 import { Navbar } from './Navbar';
 import { ProvedorDoCatalogo } from '@modulos/catalogo/publico/ui';
 import { ProvedorDoEstoque } from '@modulos/estoque/publico/ui';
@@ -27,17 +27,20 @@ import {
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { t } from '@plataforma/i18n/t';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
+import { podeNaSessao } from '@plataforma/ui/sessao/store';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { useCelularDeitado } from '@plataforma/ui/hooks/useMediaQuery';
 import type { LayoutDoApp } from '@plataforma/ui/layout/layout';
 import type { AbasDaSecao } from '@plataforma/ui/layout/abas';
 import { ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
+import { ProvedorDeSlots } from '@plataforma/ui/layout/Slots';
 
 import { dependenciasDePrecos } from './dependenciasDePrecos';
 import { ProvedoresDePrecos } from './ProvedoresDePrecos';
 import { abasDaSecao, precarregarTelas, telaDoModulo } from './telasDasSecoes';
 import { useDependenciasDeProdutos } from './dependenciasDeProdutos';
+import { fonteDaEdicaoV2 } from './edicaoDeVenda';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
 import css from './AppShell.module.css';
 
@@ -104,6 +107,7 @@ export function AppShell({ sessao, onde, user }: Props) {
     irParaSecao,
   };
   const avisosDaSituacao = useStore(sessao.sessao, (s) => s.avisos);
+  const veCusto = useStore(sessao.sessao, podeNaSessao('custo.ver'));
   const dependenciasDoPdv = useMemo<DependenciasDoPdv>(
     () => ({
       listas: sessao.colecoes,
@@ -121,8 +125,10 @@ export function AppShell({ sessao, onde, user }: Props) {
       origemAtual: sessao.selecoes.origemAtual,
       editar: sessao.casosDeUso.vendas.editar,
       cancelar: sessao.casosDeUso.vendas.cancelar,
+      veCusto,
+      edicaoV2: fonteDaEdicaoV2(sessao),
     };
-  }, [sessao]);
+  }, [sessao, veCusto]);
   const dependenciasDosPrecos = useMemo(() => dependenciasDePrecos(sessao, () => setIsEventModalOpen(true)), [sessao]);
 
   const dependenciasDeProdutos = useDependenciasDeProdutos(sessao);
@@ -174,22 +180,24 @@ export function AppShell({ sessao, onde, user }: Props) {
               <ProvedoresDePrecos valor={dependenciasDosPrecos}>
                 <ProvedorDoCatalogo valor={dependenciasDeProdutos.catalogo}>
                   <ProvedorDoEstoque valor={dependenciasDeProdutos.estoque}>
-                    {SECOES_DECLARADAS.map((s) => {
-                      const Tela = s.Tela ?? telaDoModulo(s.id);
-                      const abas = abasDe(s.id);
-                      const tela = Tela ? <Tela /> : null;
-                      return (
-                        visitadas.includes(s.id) && (
-                          <Activity key={s.id} mode={modo(s.id)}>
-                            <ErrorBoundary secao={t(s.rotulo)}>
-                              <Suspense fallback={<TelaDeCarregamento />}>
-                                {abas ? <ProvedorDasAbas valor={abas}>{tela}</ProvedorDasAbas> : tela}
-                              </Suspense>
-                            </ErrorBoundary>
-                          </Activity>
-                        )
-                      );
-                    })}
+                    <ProvedorDeSlots valor={SLOTS_DECLARADOS}>
+                      {SECOES_DECLARADAS.map((s) => {
+                        const Tela = s.Tela ?? telaDoModulo(s.id);
+                        const abas = abasDe(s.id);
+                        const tela = Tela ? <Tela /> : null;
+                        return (
+                          visitadas.includes(s.id) && (
+                            <Activity key={s.id} mode={modo(s.id)}>
+                              <ErrorBoundary secao={t(s.rotulo)}>
+                                <Suspense fallback={<TelaDeCarregamento />}>
+                                  {abas ? <ProvedorDasAbas valor={abas}>{tela}</ProvedorDasAbas> : tela}
+                                </Suspense>
+                              </ErrorBoundary>
+                            </Activity>
+                          )
+                        );
+                      })}
+                    </ProvedorDeSlots>
                   </ProvedorDoEstoque>
                 </ProvedorDoCatalogo>
               </ProvedoresDePrecos>

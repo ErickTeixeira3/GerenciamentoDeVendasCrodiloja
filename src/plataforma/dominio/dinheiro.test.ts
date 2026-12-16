@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  alocarPeloMaiorResto,
   aplicarBp,
   arredondarMeioParaCima,
   bp,
@@ -197,5 +198,37 @@ describe('valores gravados de hoje', () => {
     expect(ajusteDeLegado('pct', 12.5)).toEqual({ modo: 'percentual', bp: 1250 });
     expect(ajusteDeLegado('val', '2.5')).toEqual({ modo: 'valor', centavos: 250 });
     expect(ajusteDeLegado(undefined, null)).toEqual({ modo: 'valor', centavos: 0 });
+  });
+});
+
+describe('alocarPeloMaiorResto', () => {
+  it('distribui inteiros sem exceder nenhuma parte e trata zeros/empates', () => {
+    expect(alocarPeloMaiorResto(10, [33, 33, 34])).toEqual([3, 3, 4]);
+    expect(alocarPeloMaiorResto(10, [10, 10])).toEqual([5, 5]);
+    expect(alocarPeloMaiorResto(1, [0, 1, 1])).toEqual([0, 1, 0]);
+    expect(alocarPeloMaiorResto(0, [100, 200])).toEqual([0, 0]);
+    expect(alocarPeloMaiorResto(-5, [100, 200])).toEqual([0, 0]);
+    expect(alocarPeloMaiorResto(10, [0, 0])).toEqual([0, 0]);
+    expect(alocarPeloMaiorResto(500, [100, 200])).toEqual([100, 200]);
+    expect(alocarPeloMaiorResto(2, [1, 1])).toEqual([1, 1]);
+  });
+
+  it('propriedade: soma exata e teto individual respeitado', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 100_000 }),
+        fc.array(fc.integer({ min: 0, max: 50_000 }), { minLength: 1, maxLength: 10 }),
+        (total, partes) => {
+          const resultado = alocarPeloMaiorResto(total, partes);
+          const somaPartes = partes.reduce((a, b) => a + b, 0);
+          const somaAlocada = resultado.reduce((a, b) => a + b, 0);
+          expect(somaAlocada).toBe(Math.min(total, somaPartes));
+          resultado.forEach((v, i) => {
+            expect(v).toBeGreaterThanOrEqual(0);
+            expect(v).toBeLessThanOrEqual(partes[i] ?? 0);
+          });
+        },
+      ),
+    );
   });
 });

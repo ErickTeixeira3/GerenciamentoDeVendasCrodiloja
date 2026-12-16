@@ -109,7 +109,7 @@ export interface MovimentoPlanejado {
   readonly varianteId: string;
   readonly depositoId: string;
   readonly delta: number;
-  readonly tipo: 'AJUSTE' | 'DEFINICAO' | 'REPOSICAO';
+  readonly tipo: 'AJUSTE' | 'DEFINICAO' | 'REPOSICAO' | 'TRANSFERENCIA_SAIDA' | 'TRANSFERENCIA_ENTRADA';
   readonly motivo: string;
 }
 

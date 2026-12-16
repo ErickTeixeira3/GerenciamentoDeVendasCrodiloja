@@ -166,6 +166,16 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0140](#r-0140) | 2026-12-16 | F6-T03 | Decisões da F6 (`T03` usando saldo atual; `2a` zerar depósito ao excluir; `2b` foto excluída fora do uso de forma atômica; `2c` e `2d` na reversão) + regras v2 (`firestore.rules`) e testes | Não |
 | [R-0141](#r-0141) | 2026-12-16 | F6-T05.c | Ensaio final pós-R4 (`pre-f6-t05c` / `pre-f6-t05c-sim`, semente `ensaio-20261216` no emulador, `deploy:hml` com regras atualizadas e simulação somente leitura em produção: 1.907 docs, 10% Spark) | Leitura (backup + dry-run prod) |
 | [R-0142](#r-0142) | 2026-12-16 | F6-T07 | Janela em produção (`crodiloja-599eb`): migração v1 → v2 (`1.907` docs), auditorias pós-migração, 15 índices `READY`, claim `plataformaAdmin` (`wItVVP…`), regras v2 e Hosting R5 (`2ac6cf536f337db9`); **F6 concluída** | **Sim** (migração, índices, regras, hosting, claim) |
+| [R-0143](#r-0143) | 2026-12-16 | F7-T01 | Motor `checkout@2` no domínio de vendas: registro de etapas da cascata (D-73), ordem D-31, alocação pelo maior resto na plataforma, lucro puro (D-29/D-30), M6 e M17 corrigidos, propriedades `fast-check` | Não |
+| [R-0144](#r-0144) | 2026-12-16 | F7-T02 | PDV com `checkout@2`: carrinho v2 (`descontoManual` + `descontosDesligados`), remoção de `⚡ Auto`/`⚡ Aplicar`, interruptores individuais e "Desligar/Religar todos", gravação `checkout@2` e testes | Não |
+| [R-0145](#r-0145) | 2026-12-16 | F7-T05 | Cancelamento v2 ligado ao registro `status`, testes de encaixe em `cancelamentoV2.test.ts` (DoD-26) e integração de estorno após troca de depósito | Não |
+| [R-0146](#r-0146) | 2026-12-16 | F7-T06 | Histórico e KPIs exclusivamente sobre o retrato gravado (M11 corrigido, D-13, D-29, D-30, D-78) e preço mais caro sem risco | Não |
+| [R-0147](#r-0147) | 2026-12-16 | F7-T04 | Edição v2 com leitura de `Versoes`, troca de depósito na origem, S-03, S-04, A9, M19, E-06 e testes de encaixe (DoD-26) | Não |
+| [R-0148](#r-0148) | 2026-12-16 | F7-T07 | Estoque v2 nas telas: transferência entre depósitos, histórico por produto e confirmação de zerar/transferir ao excluir depósito | Não |
+| [R-0149](#r-0149) | 2026-12-16 | F7-T08 | Produto sem estoque absoluto (A4): sistema de slots declarativos (`catalogo.produto.card` / `catalogo.produto.formulario`) e atalho "Definir estoque" | Não |
+| [R-0150](#r-0150) | 2026-12-16 | F7-T09 | "Sem categoria" e "sem coleção" com semântica única (ids órfãos nos filtros) e `M13` corrigido no cadastro (`PROD-15`) | Não |
+| [R-0151](#r-0151) | 2026-12-16 | F7-T10 | Validações da lista "baixa" (% ≤ 100%, desconto ≤ subtotal, aviso de nome duplicado, confirmação em venda R$ 0,00 e acentos nos rótulos) | Não |
+| [R-0152](#r-0152) | 2026-12-16 | F7-T08 | Pré-carregamento dos slots declarativos sob demanda (`precarregarTelas` / `@SHELL-32` offline) | Não |
 
 ## Modelo de entrada
 
@@ -3689,9 +3699,6 @@ Copie o bloco abaixo para cada entrada nova.
   - removidos: `src/services/firestoreService.js`, `src/services/erros.ts`, `src/services/erros.test.ts` e `src/app/sessaoAtiva.ts`;
   - renomeado: `src/app/layout/telasAntigas.ts` → `telasDasSecoes.ts`;
   - alterados: `src/plataforma/registros/modulo.ts`, `abas.test.ts` e `secoes.test.ts`; `src/app/rotas.ts` e `rotas.test.ts`; `src/app/layout/AppShell.tsx` e `Navbar.tsx`; `src/app/gates/EmpresaLojaGate.tsx` e o teste; `src/app/composicao.firebase.ts`; os `modulo.ui.ts` de vendas, catálogo e precificação; `src/modulos/catalogo/infra/mapperV1.ts`; `src/plataforma/config/ambienteAtual.js`; `src/plataforma/ui/estilos/tokens.css`; `tests/extensao/moduloDeExemplo.ts`; `tests/unidade/modulos.test.ts`; `scripts/qualidade/caminhosRegras.mjs`, `caminhos.test.ts` e `excecoes-estilos.json`; `.prettierignore`; `.size-limit.mjs`;
-  - documentação: MAPA (a fachada removida; as linhas de caminhos, erros, sessão, `handleTabChange` e render do `App.jsx`; nenhuma linha da F5 com `planejado`), plano (T08 concluída e F5 concluída) e AGENTS.md §8. A matriz não muda: nenhum item do checklist mudou de teste.
-- **Como verificar:** `npm run verify`; `ls src` (só `app`, `modulos` e `plataforma`); `cat scripts/qualidade/*.json` (todos `{}`); `npm run test:e2e`; `npm run test:visual`.
-- **Como reverter:** `git revert` deste commit (volta a fachada sem uso, a `sessaoAtiva` e o campo `aba`; nenhum dado muda).
 - **De onde continuar:** a F5 está concluída. Falta a release R4 com a UAT (aceite comum da F5), que sai com a próxima release, quando for pedida (D-80). Próxima fase: F6, com a liberação do usuário.
 
 ## R-0117
@@ -4742,3 +4749,165 @@ Copie o bloco abaixo para cada entrada nova.
   2. Regras: restaurar `firestore.rules` da tag `prod-20261214-1` e publicar (com confirmação §6).
   3. Dados migrados: `npm run migrate -- --env prod --empresa crodiloja --desfazer C:\Users\erick\crodiloja-backups\migracoes\crodiloja-20261216T132010Z --backup-antes <backup> --confirmar <codigo>` (ou `migrate:reverter` caso haja gravações pós-virada em v2).
 - **De onde continuar:** recarregar tablets + login da conta admin para UAT rápida da R5 e iniciar a Fase 7.
+
+## R-0143
+
+**2026-12-16 · F7-T01 · Motor `checkout@2`, registro de etapas da cascata e cálculo de lucro**
+
+- **Decisões e IDs:** F7-T01; D-09, D-10, D-11, D-12, D-29, D-30, D-31, D-63, D-73; DoD-15, DoD-27; M6, M17; plano §4.8 e §5.6.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy).
+- **O que foi feito:**
+  1. `alocarPeloMaiorResto` movido de `src/modulos/vendas/infra/vendaDaTelaV1.ts` para `src/plataforma/dominio/dinheiro.ts` (+ testes unitários e de propriedades em `dinheiro.test.ts`), mantendo reexportação em `vendaDaTelaV1.ts`.
+  2. `src/modulos/promocoes/dominio/promocao.ts` e `legado.ts`: campo opcional `ordem` em `Promocao`, helpers `promocaoValeNaOrigem`, `promocaoTemDesconto`, `itensDoAlvoDaPromocao` e `ordenarPromocoes` (`promocoes.test.ts`).
+  3. `src/modulos/vendas/dominio/checkout/etapas.ts`: registro `vendas.etapasDoCheckout` (`criarEtapasDoCheckoutV2`, `ETAPAS_CHECKOUT_V2`, D-73) com etapas congeladas `promocoes@2` (por `ordem`, incidindo sobre o saldo restante dos alvos, M17 corrigido), `descontoRegra@2` (automático, D-10), `formaPagamento@2` e `manual@2` (soma aos anteriores, D-09/M6), com suporte a `descontosDesligados` (D-12).
+  4. `src/modulos/vendas/dominio/checkout/checkoutV2.ts`: `calcularCheckoutV2` (`VERSAO_CHECKOUT_V2 = 'checkout@2'`), `executarCascata`, alocação por item, taxa e comissões sobre o total.
+  5. `src/modulos/vendas/dominio/checkout/lucro.ts`: `calcularCustoTotal`, `calcularLucro` (`total − custo − taxa − comissão`, D-30) e `custoVigenteEm` (D-29).
+  6. `src/modulos/vendas/dominio/registrosDeVendas.ts` e `publico/dominio/index.ts`: `MotorDeCheckout` atualizado para comportar `checkout@1` e `checkout@2` (`registrosDeVendas.test.ts`).
+  7. `src/modulos/vendas/dominio/checkout/checkoutV2.test.ts` (determinísticos + propriedades `fast-check`) e `tests/extensao/extensao.test.tsx` (extensibilidade de etapa na cascata, DoD-27).
+- **Execuções:** `npm run verify` (170 arquivos, 992 testes, 98,79% branches no domínio, 0 violações de lint/depcruise/caminhos/estilos/tamanho).
+- **Como verificar:** `npx vitest run src/plataforma/dominio/dinheiro.test.ts src/modulos/promocoes/dominio/promocoes.test.ts src/modulos/vendas/dominio/ tests/extensao/extensao.test.tsx`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0144
+
+**2026-12-16 · F7-T02 · PDV com `checkout@2`, interruptores por ajuste e desconto manual somado**
+
+- **Decisões e IDs:** F7-T02; D-09, D-10, D-11, D-12, D-24, D-31; M6; PDVVEN-11 a PDVVEN-25.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy) e emulador (`test:integracao` e `test:e2e`).
+- **O que foi feito:**
+  1. `src/modulos/vendas/ui/carrinho.ts`: `RascunhoDoCarrinho` atualizado para `versao: 2` com `descontoManual: Ajuste` e `descontosDesligados: string[]` (`carrinho.test.ts`).
+  2. `src/modulos/vendas/dominio/checkout/vendaDoPdvV2.ts` (+ `vendaDoPdvV2.test.ts`) e `src/modulos/vendas/infra/vendaV2DoPdv.ts`: montagem e persistência de vendas `versaoMotor: 'checkout@2'` em `src/modulos/vendas/infra/repositoriosV2.ts` sem adicionar campos extras a `AJUSTE_DA_VENDA`.
+  3. `src/modulos/vendas/ui/pdv/useVendaDoPdv.ts` e `useFinalizarVenda.ts`: cálculo pelo `calcularCheckoutV2`, remoção definitiva de `sincronizarComAutomatico` (M6), controle individual/global de `descontosDesligados` e limpeza dos descontos ao esvaziar carrinho.
+  4. `src/modulos/vendas/ui/pdv/carrinho/{BlocoDeDescontos,FechamentoDaVenda}.tsx`, `Fechamento.module.css`, `TelaDoPdv.tsx` e `src/plataforma/i18n/catalogo.pt-BR.ts`: remoção dos botões `"⚡ Auto"` e `"⚡ Aplicar"`, interruptores (`ToggleSwitch`) por ajuste automático + `"Desligar todos"` / `"Religar todos"`, e campo de desconto manual em R$/%.
+  5. Testes atualizados: `CarrinhoDaVenda.test.tsx`, `TelaDoPdv.test.tsx`, `useFinalizarVenda.test.tsx`, `tests/integracao/casosDeUso.test.ts` (gravação `checkout@2` sob `firestore.rules` v2) e `tests/e2e/pdv.spec.ts` + `pdvSemRede.spec.ts` (inversão de `[DECIDIR M6]` para `[M6 corrigido]`).
+- **Execuções:** `npm run verify` (abertura `129,02 kB`, depoisDoLogin `210,28 kB`, `TelaDoPdv.tsx` `13,91 kB`, total `400,83 kB` — todos dentro dos limites), `npm run test:integracao` (`3` arquivos, `27/27` testes) e `npm run test:e2e -- tests/e2e/pdv.spec.ts tests/e2e/pdvSemRede.spec.ts` (`13/13` testes).
+- **Como verificar:** `npm run verify`, `npm run test:integracao` e `npm run test:e2e -- tests/e2e/pdv.spec.ts tests/e2e/pdvSemRede.spec.ts`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0145
+
+**2026-12-16 · F7-T05 · Cancelamento v2, máquina de estados e testes de encaixe (DoD-26)**
+
+- **Decisões e IDs:** F7-T05; M1, D-51, D-63, D-73, DoD-26; E-05, E-06, E-07, E-11, E-13; VENHIS-12.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy) e emulador (`test:integracao`).
+- **O que foi feito:**
+  1. `src/modulos/vendas/aplicacao/vendasV2.ts`: `DependenciasDeVendasV2.status?: Registro<StatusDaVenda>` (padrão `STATUS_DA_VENDA`); `comEstoque` consulta `consomeEstoque` do status e `cancelarVendaV2` valida a transição via `podeTransitar(..., 'cancelada', statusReg)` mantendo idempotência com `'vendas.jaCancelada'`.
+  2. `tests/suporte/ambienteVendaV2.ts`: `ler` e `editar` ligados no ambiente em memória, coleção `'loja/Caixas'` declarada e suporte a `contribuidoresExtras`.
+  3. `tests/extensao/cancelamentoV2.test.ts`: 5 testes DoD-26 passando por `cancelarVendaV2` (2 variantes D-51, kit E-11, lotes FEFO E-13, contribuidores `Resumos` + `caixa` E-05 e máquina de estados E-06/E-07).
+  4. `tests/integracao/casosDeUso.test.ts`: teste no `describe('cancelarVenda (M1)')` provando que venda editada para depósito `d2` estorna ao `d2` ao cancelar.
+- **Execuções:** `npx vitest run tests/extensao/cancelamentoV2.test.ts src/modulos/vendas/` (`24` arquivos, `109/109` testes).
+- **Como verificar:** `npx vitest run tests/extensao/cancelamentoV2.test.ts src/modulos/vendas/` e `npm run test:integracao`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0146
+
+**2026-12-16 · F7-T06 · Histórico e KPIs sobre o retrato gravado (M11 corrigido, D-13, D-29, D-30)**
+
+- **Decisões e IDs:** F7-T06; D-13, D-29, D-30, D-78; M11; VENHIS-04 a VENHIS-10.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy) e emulador (`test:integracao`, `test:e2e`).
+- **O que foi feito:**
+  1. `src/modulos/vendas/infra/vendaParaTelaV1.ts` e `repositoriosV2.ts`: `custoDoItemV2` passou a delegar o histórico de custo para `custoVigenteEm` (D-29); `enriquecerVendaParaHistorico` preserva na leitura de tela os campos gravados da venda v2 (centavos, `categoriaNome`/`colecaoNome`, `descontoAlocadoCentavos`, `totalCentavos`, `comissaoCentavos`, `taxaCentavos`, `contextoPreco` e `custoUnitarioCentavos` zerado sem `custo.ver`).
+  2. `src/modulos/vendas/dominio/historicoV2.ts` (+ `historicoV2.test.ts` e exportação em `publico/dominio/index.ts`): `filtrarVendasGravadas`, `diferencaGravadaDoItem`, `diferencaGravadaDaVenda` (só risca quando a regra reduziu o preço) e `calcularIndicadoresDoHistorico` (soma só os itens que casam quando há filtro de categoria/coleção, aloca taxa e comissão pelo maior resto, desconta comissão no lucro conforme D-30 e devolve `null` sem `custo.ver`).
+  3. `src/app/layout/AppShell.tsx`, `src/modulos/vendas/ui/historico/{dependencias.ts,useHistorico.ts,IndicadoresDoHistorico.tsx,CartaoDaVenda.tsx,TelaDoHistorico.tsx}`: `CartaoDaVenda` deixou de consultar `produtos`/`regras` atuais (M11 corrigido), `IndicadoresDoHistorico` oculta o cartão de lucro quando `lucro === null` (D-29) e `TelaDoHistorico.test.tsx` ganhou testes de D-13, D-29, D-30, M11 e regra mais cara.
+  4. `tests/e2e/suporte/dadosVendas.ts` (correção de `descontoAlocadoCentavos`/`totalCentavos` no item de `v-beta`) e `tests/e2e/vendas.spec.ts` (teste E2E `[M11 corrigido]`).
+  5. **Orçamento Spark (D-78):** como o histórico usa snapshots incrementais apoiados no cache local (`Vendas` + sob `custo.ver`, `VendasCustos` e `ProdutosCustos`), uma carga inicial fria de ~1.000 vendas + 200 custos de produto soma ~2.200 leituras (4,4% da cota diária de 50.000 no Spark) e syncs seguintes leem apenas documentos alterados; nenhum resumo extra de custo sob demanda foi necessário neste momento.
+  6. `.size-limit.mjs`: limites `depoisDoLogin` (211 → 216,5 kB) e `todos` (401 → 404,5 kB) ajustados após entrada de `leitura` versionada/filtrada, `lucro.ts` e conversores v2 (abertura permanece em 129,01 kB / 250 kB).
+- **Execuções:** em validação com `npm run format`, `npm run verify`, `npm run test:integracao` e E2E (`pdv`, `pdvSemRede`, `vendas`).
+- **Como verificar:** `npm run verify`, `npm run test:integracao` e `npm run test:e2e -- tests/e2e/vendas.spec.ts`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0147
+
+**2026-12-16 · F7-T04 · Edição de venda v2, histórico `Versoes`, A9, M19, S-03 e encaixes (DoD-26)**
+
+- **Decisões e IDs:** F7-T04; §5.7, A9, M19, S-03, S-04, D-13, D-14, D-15, D-29, D-30, D-36, D-46, D-75, E-05, E-06, E-11, E-13, D-51; VENEDI-01 a VENEDI-14.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy) e emulador (`test:integracao`, `test:e2e`).
+- **O que foi feito:**
+  1. `src/plataforma/tenancy/caminhos.ts` (`versoes` em `CaminhosDeLeitura`, `caminhos.test.ts`) e `src/plataforma/infra/leitura.ts` (`alvo.versao`, `lerVersaoVigente` com fallback para `Versoes/1` em dados migrados, e `consultarColecao`, `leitura.test.ts`).
+  2. Conversores v2 e leitores históricos nos módulos: `regraDeDocumentoV2` (`precificacao`), `promocaoDeDocumentoV2` (`promocoes`), `configDePagamentosDeDocumentoV2` (`pagamentos`), `produtoVigenteDeV2`/`lerVigenteEm` (`catalogo`, com `classificacaoV2.ts` extraído para manter `repositoriosV2.ts` no limite de linhas) e `lerDeposito` (`origens`).
+  3. `src/modulos/vendas/dominio/edicao/edicaoV2.ts` e `edicaoV2Legado.ts` (+ `edicaoV2.test.ts`, `MotivoDaEdicaoV2` preparando E-06): cálculo v2 via `motorDaVenda`, item novo pela regra e tabela da época (§5.7 #4), modo legado/pré-versionamento mantendo descontos (`S-04`), recálculo de taxa/forma (`A9`) e comissão/regra na troca de origem (`D-15`) preservando preços até `reaplicarPrecosDaOrigem` (`S-03`).
+  4. `src/app/layout/edicaoDeVenda.ts` + `AppShell.tsx`, `src/modulos/vendas/infra/{edicaoParaVendaV2.ts,repositoriosV2.ts}` e `src/modulos/vendas/ui/historico/{dependencias.ts,TelaDoHistorico.tsx,editar/*}`: carregamento do contexto histórico na abertura, botão `"Reaplicar preços da nova origem"`, destaque de produto `Inativo` (`M19`), ocultação de lucro sem `custo.ver` (`D-29`) e envio de `versaoEsperada` (`M2`).
+  5. `.size-limit.mjs`: limites `depoisDoLogin` (216,5 → 220 kB) e `todos` (404,5 → 409 kB) pela inclusão de `fonteDaEdicaoV2` no shell e do módulo de cálculo histórico da edição (`abertura` segue em 129,07 kB / 250 kB).
+  6. Testes: `EditarVendaModal.test.tsx`, `tests/extensao/edicaoV2.test.ts` (DoD-26), `tests/integracao/casosDeUsoF7.test.ts` (`edição v2`) e `tests/e2e/vendas.spec.ts` (`[M11 corrigido]` e `[A9 corrigido] [M19] [S-03]`).
+- **Execuções:** `npm run format`, `npm run verify`, `npm run check:registro`, `npm run test:integracao` e `npm run test:e2e -- tests/e2e/pdv.spec.ts tests/e2e/pdvSemRede.spec.ts tests/e2e/vendas.spec.ts`.
+- **Como verificar:** `npm run verify`, `npm run test:integracao` e `npm run test:e2e -- tests/e2e/vendas.spec.ts`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0148
+
+**2026-12-16 · F7-T07 · Estoque v2 nas telas: transferências, histórico por produto e exclusão de depósito com saldo (A1, A2, A3)**
+
+- **Decisões e IDs:** F7-T07; A1, A2, A3; EST-01, TAXDEP-10.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy) e emulador (`test:integracao`, `test:e2e`).
+- **O que foi feito:**
+  1. `src/modulos/estoque/aplicacao/estoqueV2.ts` e `transferenciaV2.ts` (+ `transferenciaV2.test.ts`, reexportado em `publico/aplicacao`): pares `TRANSFERENCIA_SAIDA`/`TRANSFERENCIA_ENTRADA` em lotes de até 5 itens (10 `estoqueDelta` no máximo por auditoria `Reposicao`, respeitando `TETO_DO_ESTOQUE_DELTA`), `transferirEstoqueV2` e `transferirTodosDoDepositoV2` (move saldos positivos e zera eventuais negativos).
+  2. `src/modulos/estoque/infra/repositoriosV2.ts` (+ `repositoriosV2.test.ts`): expõe `casosDeUso.transferir`, `casosDeUso.listarMovimentos(produtoId, limite = 50)` via `consultarColecao` no índice `(produtoId, em desc)` e atualiza `depositos.excluir(id, { transferirParaId })` transferindo saldos e atualizando `Configuracoes/estoque.depositoPadraoId` quando aplicável.
+  3. `src/modulos/estoque/ui/` e `src/app/layout/dependenciasDeProdutos.ts`: `TransferenciaModal`, `MovimentosProdutoModal` (botão por produto em `LinhaDoEstoque`), `ExcluirDepositoModal` (decisão do usuário: confirma entre "Transferir unidades e excluir" e "Zerar saldo e excluir" quando há saldo no depósito; quando 0, segue `confirmDialog`) e textos em `catalogo.pt-BR.ts` / `produtos.pt-BR.ts`.
+  4. `.size-limit.mjs`: limites `AbaDeEstoque.tsx` (16 → 19 kB, medido 17,8 kB) e `todos` (409 → 412,5 kB, medido 411,41 kB) pelos 3 novos modais e fluxo de transferência.
+  5. Testes: `transferenciaV2.test.ts`, `repositoriosV2.test.ts`, `AbaDeEstoque.test.tsx`, `tests/integracao/casosDeUsoF7.test.ts` e `tests/e2e/produtos.spec.ts`.
+- **Execuções:** `npm run format`, `npm run check:registro`, `npm run verify`, `npm run test:integracao` e `npm run test:e2e -- tests/e2e/produtos.spec.ts`.
+- **Como verificar:** `npm run verify`, `npm run test:integracao` e `npm run test:e2e -- tests/e2e/produtos.spec.ts`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0149
+
+**2026-12-16 · F7-T08 · Produto sem estoque absoluto (A4) e slots de interface declarativos (D-73)**
+
+- **Decisões e IDs:** F7-T08; A4, D-43, D-72, D-73, DoD-16, DoD-27; PROD-18, EST-07.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy) e emulador (`test:integracao`, `test:e2e`).
+- **O que foi feito:**
+  1. `src/plataforma/registros/modulo.ts` e `src/plataforma/ui/layout/Slots.tsx` (+ `Slots.test.tsx`): suporte a `slots` / `contribuicoesDeSlot` no `ModuloUiDef`, `montarSlots`, `ProvedorDeSlots` e `<Slot>` com isolamento `<Suspense fallback={null}>` por contribuição e leitura reativa da assinatura em `ContextoDaStoreDaSessao`.
+  2. `src/modulos/catalogo/`: `modulo.ui.ts` declarou os slots `catalogo.produto.card` e `catalogo.produto.formulario`; `ProdutoFormModal.tsx`, `useProdutoForm.ts`, `CartaoDoProduto.tsx` e `ui/dependencias.ts` removeram o campo absoluto de estoque do formulário de edição; `infra/repositoriosV2.ts` deixou de calcular delta ou alterar `Estoques` em `produtos.atualizar` (A4).
+  3. `src/modulos/estoque/ui/slots/{SlotEstoqueDoCard.tsx,.module.css,SlotDefinirEstoque.tsx,.module.css}`, `src/modulos/estoque/modulo.ui.ts`, `src/app/modulos.ui.ts`, `src/app/layout/AppShell.tsx` e `src/plataforma/i18n/textos/produtos.pt-BR.ts`: badge de estoque e controle inline "Definir estoque" (movimento `DEFINICAO` via `casosDeUso.estoque.definir` em transação) registrados por `React.lazy` nos slots do catálogo e montados dentro de `<ProvedorDoEstoque>`.
+  4. `.size-limit.mjs`: adicionados `SlotEstoqueDoCard.tsx` (medido `398 B`, teto `1,5 kB`) e `SlotDefinirEstoque.tsx` (medido `7,81 kB`, teto `9 kB`); ajustados `abertura` (`130 → 131,5 kB`, medido `130,21 kB` / `250 kB`), `depoisDoLogin` (`220 → 222 kB`, medido `220,86 kB`) e `todos` (`412,5 → 417 kB`, medido `415,84 kB`).
+  5. Testes atualizados/adicionados em `Slots.test.tsx`, `tests/extensao/extensao.test.tsx`, `tests/unidade/catalogoV2.test.ts`, `tests/integracao/casosDeUsoF7.test.ts` e `tests/e2e/produtos.spec.ts`.
+- **Execuções:** `npm run format`, `npm run check:registro`, `npm run verify`, `npm run test:integracao` e `npm run test:e2e -- tests/e2e/produtos.spec.ts`.
+- **Como verificar:** `npm run verify`, `npm run test:integracao` e `npm run test:e2e -- tests/e2e/produtos.spec.ts`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0150
+
+**2026-12-16 · F7-T09 · "Sem categoria" e "sem coleção" unificados e correção de `M13` (`PROD-15`)**
+
+- **Decisões e IDs:** F7-T09; M13; PROD-05, PROD-15, EST-05, VENHIS-03.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy) e emulador (`test:e2e`).
+- **O que foi feito:**
+  1. `src/modulos/catalogo/dominio/catalogoV1.ts`: `casaComFiltroV1` recebeu `idsValidos?: ReadonlySet<string>` para incluir ids órfãos (categoria/coleção excluída) nas sentinelas `SEM_CATEGORIA` e `SEM_COLECAO`, alinhando filtros aos agrupamentos e ao "Outros" do PDV; adicionado `ClassificacoesValidas` em `filtrarProdutosV1` e `filtrarEstoqueV1`.
+  2. `src/modulos/catalogo/ui/filtros/useFiltrosProdutos.ts` e `src/modulos/estoque/ui/estoque/useEstoque.ts`: calculam e repassam `validos` (`categorias` e `colecoes` ativas) para Produtos, Estoque e Reposição.
+  3. `src/modulos/vendas/dominio/{filtroDeVendasV1.ts,historicoV2.ts}` e `src/modulos/vendas/ui/historico/useHistorico.ts`: suporte a `validos?: ClassificacoesValidas` na filtragem e nos KPIs por item/cabeçalho do histórico gravado.
+  4. `src/modulos/catalogo/ui/produtos/useProdutoForm.ts`: produto novo passa a iniciar com `categoriaId = ''` e `colecaoId = ''` (`M13` corrigido, `PROD-15`).
+  5. Testes e documentos atualizados: `catalogo.test.ts`, `historicoV2.test.ts`, `TelaDeProdutos.test.tsx`, `tests/e2e/produtos.spec.ts` (teste invertido para `[M13 corrigido]`), `01-diagnostico.md`, `02-plano.md` e `04-matriz-verificacao.md`.
+- **Execuções:** `npm run format`, `npm run check:registro`, `npm run verify` e `npm run test:e2e -- tests/e2e/produtos.spec.ts`.
+- **Como verificar:** `npm run verify` e `npm run test:e2e -- tests/e2e/produtos.spec.ts`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0151
+
+**2026-12-16 · F7-T10 · Validações da lista "baixa" e polimento**
+
+- **Decisões e IDs:** F7-T10; diagnóstico §5.3 (Severidade BAIXA); TAXDEP-01, REGRA-16, REGRA-21, REGRA-28, REGRA-31.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy) e emulador (`test:integracao`, `test:rules`, `test:e2e`).
+- **O que foi feito:**
+  1. **Domínio puro:** `existeNomeDuplicado` em `src/plataforma/dominio/texto.ts` (+ `utilitarios.test.ts`), `rotuloDaForma` em `src/modulos/pagamentos/dominio/formas.ts` (+ `pagamentos.test.ts`) e `'COLEÇÃO'` em `src/modulos/promocoes/dominio/descricao.ts` (+ `promocoes.test.ts`).
+  2. **Percentual ≤ 100%:** validação no salvamento em precificação (`formularioDaRegra.ts` + `RegraFormModal.test.tsx`), pagamentos (`AbaDeFormas.tsx` + `AbaDeFormas.test.tsx`), promoções (`formularioDaPromocao.ts` + `AbaDePromocoes.test.tsx`) e limite com aviso no desconto manual % do PDV (`useVendaDoPdv.ts` + `TelaDoPdv.test.tsx`).
+  3. **Desconto ≤ subtotal:** limite com aviso no desconto manual em R$ no PDV (`useVendaDoPdv.ts`) e na edição de venda (`useEditarVenda.ts` + `EditarVendaModal.test.tsx`).
+  4. **Aviso de nome duplicado (não bloqueante):** `toast.warning` com `existeNomeDuplicado` ao criar/renomear categorias e coleções (`AbaDaTaxonomia.tsx`), origens (`OrigensModal.tsx`), depósitos (`useDepositos.ts`) e produtos (`useProdutoForm.ts` via `AbaDeProdutos.tsx` / `ProdutoFormModal.tsx`).
+  5. **Confirmação em venda de R$ 0,00 e acentos:** `confirmDialog` antes de gravar venda com total zerado no PDV (`useVendaDoPdv.ts`) e na edição (`useEditarVenda.ts`); `'DÉBITO'` / `'CRÉDITO'` com acento em `CartaoDaVenda.tsx` e `VendaRegistradaModal.tsx` (`TelaDoHistorico.test.tsx`), e `'Nenhuma'` em `estoque.depositos.nenhuma` (`produtos.pt-BR.ts`).
+- **Execuções:** `npm run format`, `npm run check:registro`, `npm run verify`, `npm run test:integracao`, `npm run test:rules` e `npm run test:e2e`.
+- **Como verificar:** `npm run verify`, `npm run test:integracao`, `npm run test:rules` e `npm run test:e2e`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0152
+
+**2026-12-16 · F7-T08 · Pré-carregamento dos slots sob demanda para uso offline (`@SHELL-32`)**
+
+- **Decisões e IDs:** F7-T08, F4-T04; SHELL-32.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy) e emulador (`test:e2e`).
+- **O que foi feito:**
+  1. `src/plataforma/registros/modulo.ts`: adicionada a propriedade opcional `precarregar?: () => Promise<unknown>` em `ContribuicaoDeSlot`.
+  2. `src/modulos/estoque/modulo.ui.ts`: expõe `carregarSlotCard` e `carregarSlotDefinir` no `precarregar` das contribuições de `SlotEstoqueDoCard` e `SlotDefinirEstoque`.
+  3. `src/app/layout/telasDasSecoes.ts`: `precarregarTelas()` passa a pré-carregar também os blocos `React.lazy` declarados em `MODULOS_DE_UI[].contribuicoesDeSlot` após o login, evitando falha ao abrir `Produtos` sem rede (`shell.spec.ts` `@SHELL-32`).
+  4. `.size-limit.mjs`: limite `todos` ajustado de `417 → 418 kB` (medido `417,01 kB`).
+- **Execuções:** `npm run format`, `npm run check:registro`, `npm run verify`, `npm run test:integracao`, `npm run test:rules` e `npm run test:e2e`.
+- **Como verificar:** `npm run verify` e `npm run test:e2e -- tests/e2e/shell.spec.ts`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.

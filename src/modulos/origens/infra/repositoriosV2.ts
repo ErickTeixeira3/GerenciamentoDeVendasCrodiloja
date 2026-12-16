@@ -30,6 +30,14 @@ export function criarRepositoriosDeOrigensV2(ctx: ContextoDoRepositorioV2) {
       definirDeposito: (id: string, depositoId: string | null) =>
         base.atualizar(id, { depositoId: depositoId || null }, { acao: 'editar' }),
       excluir: (id: string) => base.excluir(id, { acao: 'excluir' }),
+      /** Lê o depósito atual da origem (do cache ou servidor, F7-T04, D-15). */
+      async lerDeposito(id: string): Promise<string | null> {
+        const dados =
+          (await ctx.leitor.lerDoCache({ colecao: ORIGENS, id })) ??
+          (await ctx.leitor.lerDocumento({ colecao: ORIGENS, id }));
+        const dep = dados?.['depositoId'];
+        return typeof dep === 'string' && dep ? dep : null;
+      },
     },
   };
 }
