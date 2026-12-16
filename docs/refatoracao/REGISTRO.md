@@ -164,6 +164,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0138](#r-0138) | 2026-12-15 | F6-T09.b | Testes de encaixe pelos casos de uso v2 (kit, múltiplos pagamentos com invariantes e saída de lote FEFO); F6-T09 concluída | Não |
 | [R-0139](#r-0139) | 2026-12-15 | F6-T05 | Ensaio da virada no emulador (`T05.a`: migração, auditorias, isolamento, edição v2 e `ops:restaurar`) e na homologação (`T05.b`: `crodiloja-hml`), mais script `migrate:reverter` | Não |
 | [R-0140](#r-0140) | 2026-12-16 | F6-T03 | Decisões da F6 (`T03` usando saldo atual; `2a` zerar depósito ao excluir; `2b` foto excluída fora do uso de forma atômica; `2c` e `2d` na reversão) + regras v2 (`firestore.rules`) e testes | Não |
+| [R-0141](#r-0141) | 2026-12-16 | F6-T05.c | Ensaio final pós-R4 (`pre-f6-t05c` / `pre-f6-t05c-sim`, semente `ensaio-20261216` no emulador, `deploy:hml` com regras atualizadas e simulação somente leitura em produção: 1.907 docs, 10% Spark) | Leitura (backup + dry-run prod) |
 
 ## Modelo de entrada
 
@@ -4687,3 +4688,23 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:rules`, `npm run test:integracao`, `npm run verify` e `npm run check:registro`.
 - **Como reverter:** `git revert` deste commit.
 - **De onde continuar:** executar o ensaio final `F6-T05.c` (backup pós-R4, semente de ensaio, emulador, `deploy:hml`, simulação somente leitura em produção) e aguardar confirmação explícita do usuário para `F6-T07`.
+
+## R-0141
+
+**2026-12-16 · F6-T05.c · Ensaio final pós-R4, publicação em `crodiloja-hml` e simulação somente leitura em produção**
+
+- **Decisões e IDs:** F6-T05.c; DoD-02, DoD-03, DoD-05; plano §6.1 a §6.4; regras §2.1 e §2.2. Nenhuma escrita foi feita na produção (`crodiloja-599eb`).
+- **Ambiente:** backups somente leitura da produção (`crodiloja-599eb`), emulador local (`demo-crodiloja`, instância 0) e homologação (`crodiloja-hml`).
+- **O que foi feito:**
+  1. **Backup pós-R4 (somente leitura) e semente:** `npm run backup:prod -- --rotulo pre-f6-t05c` gravou `C:\Users\erick\crodiloja-backups\2026-12-16-pre-f6-t05c` (436 documentos, 4 contas, hosting `a25d5576c29d0971`, SHA-256 `15645872…`). `npm run seed:gerar -- --backup …\2026-12-16-pre-f6-t05c --tipo ensaio --nome ensaio-20261216` gerou `C:\Users\erick\crodiloja-dados\seed\ensaio-20261216` (436 documentos, 4 contas).
+  2. **Ensaio completo no emulador (instância 0):**
+     - Semente `ensaio-20261216` carregada (`npm run emu:seed`) e `npm run migrate -- --env emulator --empresa crodiloja --apply --verify`: **1.907 documento(s)** gravados (10% da cota diária do Spark; 5 lotes; desfazer em `C:\Users\erick\crodiloja-dados\migracoes\crodiloja-20261216T125538Z\desfazer.json`), **197 vendas** conferidas uma a uma (`checkout@1`, 0 diferenças), **182 produtos**, **3 depósitos** (**388 unidades**), **118 logs legados**, esquema v2 0 erros e invariantes 0 erros / 0 avisos.
+     - Auditorias: `audit:schema -- --empresa crodiloja` (**1.922 documento(s) v2**, 0 erros); `audit:invariantes -- --empresa crodiloja` (**0 erros, 0 avisos**); `audit:recalcular -- --empresa crodiloja` (**0 contadores diferentes**).
+     - Idempotência (`migrate --apply --verify`): **0 documento(s)** a gravar (1.907 iguais, código `61ED7DF8`).
+     - Reversão simulada (`migrate:reverter -- --env emulator --empresa crodiloja`): `0 documento(s)` (código `366AD322`), `Simulação: nada foi gravado.` Emulador encerrado via `npm run emu:parar` (PID 16248).
+  3. **Publicação em homologação (`crodiloja-hml`):** `npm run deploy:hml` (commit `199e818`) atualizou `firestore.rules` (com a regra de `FotoProduto` do `R-0140`), `firestore.indexes.json` e o Hosting v2 em `https://crodiloja-hml.web.app`.
+  4. **Simulação somente leitura em produção (`crodiloja-599eb`):** backup atualizado `npm run backup:prod -- --rotulo pre-f6-t05c-sim` em `C:\Users\erick\crodiloja-backups\2026-12-16-pre-f6-t05c-sim` (436 docs, SHA-256 `d5733c92b739cc22f6fdeac8ff609e4a53cccc2602f57b9613c56945ab34c780`) e `npm run migrate -- --env prod --empresa crodiloja --origem-backup …\2026-12-16-pre-f6-t05c-sim --backup-antes …\2026-12-16-pre-f6-t05c-sim` (sem `--apply`): **1.907 documento(s)** planejados (10% da cota diária do Spark), 1 conta Auth para claim (`wItV…`), código `3117D019`, `Simulação: nada foi gravado.`
+- **Documentação:** `docs/refatoracao/02-plano.md` (`F6-T05` concluída), `AGENTS.md` §8 e este registro.
+- **Como verificar:** `npm run check:registro`, `npm run verify` e `npm run test:e2e`.
+- **Como reverter:** `git revert` deste commit (apenas documentação).
+- **De onde continuar:** obter confirmação explícita do usuário no protocolo `AGENTS.md` §6 para executar `F6-T07` em produção (`crodiloja-599eb`).
