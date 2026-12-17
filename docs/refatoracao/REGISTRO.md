@@ -197,6 +197,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0171](#r-0171) | 2026-12-17 | F9-T06 | Otimização de render: fallback JPEG no Safari sem PNG grande, `ListaVirtualizada` (≥ 300 itens), `React.memo`, seletores memoizados, miniaturas `lazy`/`async` e `useContagensDasColecoes` no `AppShell` | Não |
 | [R-0172](#r-0172) | 2026-12-17 | F9-T07 | Acessibilidade WCAG 2.2 AA: zoom liberado, `touch-action: manipulation`, `:focus-visible`, contraste AA claro/escuro, skip link/`aria-label` e `axe-core` no CI e E2E (`0` violações sérias/críticas) | Não |
 | [R-0173](#r-0173) | 2026-12-17 | F9-T08 | Monitor de cota Spark `npm run ops:cota` (Cloud Monitoring + `Uso`, somente leitura em `crodiloja-599eb`) comprovando projeção §10 ≤ 40% (`24,6%` leituras, `11,5%` escritas, `0,3%` armazenamento) | Não |
+| [R-0174](#r-0174) | 2026-12-17 | F9 (Release R8) | Homologação (`crodiloja-hml`, versão `f2cae250edf73a17`) e deploy Hosting Release R8 / Fase 9 em produção (`crodiloja-599eb`, commit `3074f3a`, versão `4129d50b9bbf3ecf`, rollback `61dff7cc9d6b6e1a`) | **Sim** (hosting) |
 
 ## Modelo de entrada
 
@@ -5224,3 +5225,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run scripts/ops/cota.test.ts`, `npm run ops:cota`, `npm run verify`, `npm run test:rules`, `npm run test:integracao`, `npm run test:e2e` e `npm run check:segredos`.
 - **Impacto em dados de produção:** nenhum (apenas leitura via `ops:cota`).
 - **Como reverter:** remover `scripts/ops/cota*` e o script `ops:cota` em `package.json`.
+
+## R-0174
+
+**2026-12-17 · F9 (Release R8) · Homologação (`crodiloja-hml`) e deploy Hosting da Fase 9 em produção (`crodiloja-599eb`)**
+
+- **Decisões e IDs:** F9 (`F9-T01` a `F9-T08`, `R-0166` a `R-0173`, Release R8); D-40; `AGENTS.md §6`.
+- **Confirmação do usuário (2026-12-17 17:06 -03:00):** `"sim, faça o commit e deploy da fase 8"` / `"meu deus cara eu ja te mandei fazer a publicação pelo amor de deus"` (após apresentação do bloco formal `AGENTS.md §6` com backup prévio e código `BBC6A9E7`).
+- **Branch e commit publicado:** `refactor/arquitetura`, commit `3074f3a`.
+- **Ambiente:** `origin/refactor/arquitetura`, homologação (`crodiloja-hml`) e PRODUÇÃO (`crodiloja-599eb`, Hosting apenas).
+- **O que foi feito:**
+  1. **Commit e push:** `3074f3a` enviado para `origin/refactor/arquitetura` (`41ef97b..3074f3a`, conforme `D-40`).
+  2. **Homologação (`crodiloja-hml`):** `npm run deploy:hml -- --so hosting` publicou Hosting (`f2cae250edf73a17` em `2026-12-17T19:51:20.894Z`) em `https://crodiloja-hml.web.app` (`137` arquivos, incluindo `sw.js`, `manifest.webmanifest` e `@fontsource/inter`).
+  3. **Backups pré-operação (fora do repositório):**
+     - `npm run backup:prod -- --rotulo pre-r8-prod`: `C:\Users\erick\crodiloja-backups\2026-12-17-pre-r8-prod` (`25` arquivos, `6.915.703` bytes, `2.366` docs, SHA-256 `e1d94c0ff8b525e221546391c0056ee94d43a13350e3c704a1825bc8d353ee95`).
+     - Pré-deploy (`deploy:prod`): `C:\Users\erick\crodiloja-backups\2026-12-17-pre-deploy-3074f3a` (`25` arquivos, `6.915.703` bytes, `2.366` docs, SHA-256 `dac098583a2e65c63ef3dd81a02cd387448b7ebda4656eee2cf33e4ee71e8f58`).
+  4. **Deploy Release R8 em produção (`npm run deploy:prod -- --so hosting --confirmar BBC6A9E7`):**
+     - **Versão publicada no Hosting:** `4129d50b9bbf3ecf` (`2026-12-17T20:09:14.130Z`) em `https://crodiloja-599eb.web.app` (`137` arquivos em `dist`, PWA precache `129` entradas / `1761,13 KiB` + CSP `worker-src 'self'; manifest-src 'self'` sem Google Fonts).
+     - **Versão de rollback (R6+R7):** `61dff7cc9d6b6e1a` (`2026-12-17T17:30:36Z`, commit `41ef97b`).
+- **Como verificar:** consulta à API `firebasehosting.googleapis.com` (`4129d50b9bbf3ecf` em `live`), `npm run check:registro` e smoke test / UAT em `https://crodiloja-599eb.web.app`.
+- **Impacto em dados de produção:** nenhum (apenas arquivos estáticos e cabeçalhos CSP no Hosting; Firestore e Auth intocados).
+- **Como reverter:** `firebase hosting:clone crodiloja-599eb@61dff7cc9d6b6e1a crodiloja-599eb:live`.

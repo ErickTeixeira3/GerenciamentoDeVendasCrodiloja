@@ -2012,7 +2012,7 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
   - Comprova a DoD-17 pelo custo por operação medido na homologação × as premissas do §10, e pelo `ops:cota` numa feira. Acompanha também o armazenamento (§10).
   - **Ficha.** Altera `scripts/ops/lib/leitura.mjs` e `package.json`; cria `scripts/ops/lib/cotaCalculo.mjs`, `scripts/ops/cota.mjs` e `scripts/ops/cota.test.ts`. IDs: DoD-17, §10, RSK-01. Aceite: `ops:cota` somente leitura funciona com Cloud Monitoring/Firestore, projeção §10 ≤ 40% da cota do Spark e testes com rede bloqueada verdes.
   - Status: concluída (R-0173).
-- **Release R8 e UAT (Você).**
+- **Release R8 e UAT (Você).** Hosting publicado em homologação (`f2cae250edf73a17`) e produção (`4129d50b9bbf3ecf`, commit `3074f3a`, R-0174); UAT nos tablets pendente.
 
 ### F10. Contração e encerramento
 
