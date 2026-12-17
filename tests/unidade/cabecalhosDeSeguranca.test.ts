@@ -20,6 +20,10 @@ describe('cabeçalhos de segurança do Hosting (F8-T05)', () => {
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("form-action 'self'");
+    expect(csp).toContain("worker-src 'self'");
+    expect(csp).toContain("manifest-src 'self'");
+    expect(csp).not.toContain('fonts.googleapis.com');
+    expect(csp).not.toContain('fonts.gstatic.com');
     const scriptSrc = csp
       .split(';')
       .map((s) => s.trim())
@@ -38,8 +42,11 @@ describe('cabeçalhos de segurança do Hosting (F8-T05)', () => {
     expect(cabecalho('Strict-Transport-Security')).toContain('max-age=31536000');
   });
 
-  it('index.html não contém scripts inline (compatível com CSP estrita)', () => {
+  it('index.html não contém scripts inline nem Google Fonts (compatível com CSP estrita e PWA local)', () => {
     expect(indexHtml).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
     expect(indexHtml).toContain('src="/tema-inicial.js"');
+    expect(indexHtml).not.toContain('fonts.googleapis.com');
+    expect(indexHtml).not.toContain('fonts.gstatic.com');
+    expect(indexHtml).toContain('href="/manifest.webmanifest"');
   });
 });

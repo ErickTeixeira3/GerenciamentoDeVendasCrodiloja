@@ -18,7 +18,8 @@ import css from './PainelDoCatalogo.module.css';
 export interface PropsDoPainelDoCatalogo {
   readonly produtos: ListaDeTelaV1;
   readonly categorias: ListaDeTelaV1;
-  readonly vendas: ListaDeTelaV1;
+  readonly vendas?: ListaDeTelaV1;
+  readonly rankingCategorias?: Readonly<Record<string, number>>;
   readonly regra: RegraDePreco | null;
   /** Quantas unidades de cada produto estão no carrinho. */
   readonly quantidades: ReadonlyMap<string, number>;
@@ -34,10 +35,13 @@ export interface PropsDoPainelDoCatalogo {
 
 const RELOGIO = () => new Date();
 
+const SEM_VENDAS: ListaDeTelaV1 = [];
+
 export function PainelDoCatalogo({
   produtos,
   categorias,
-  vendas,
+  vendas = SEM_VENDAS,
+  rankingCategorias,
   regra,
   quantidades,
   aoAdicionar,
@@ -68,8 +72,8 @@ export function PainelDoCatalogo({
 
   const doPdv = useMemo(() => produtosDoPdvV1(produtos), [produtos]);
   const catalogo = useMemo(
-    () => categoriasDoPdv(doPdv, categorias, vendas, agora()),
-    [doPdv, categorias, vendas, agora],
+    () => categoriasDoPdv(doPdv, categorias, rankingCategorias ?? vendas, agora()),
+    [doPdv, categorias, rankingCategorias, vendas, agora],
   );
   const grupos = useMemo(() => gruposDoPdv(catalogo, busca, escolhidas), [catalogo, busca, escolhidas]);
 

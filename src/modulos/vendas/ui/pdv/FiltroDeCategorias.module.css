@@ -61,7 +61,11 @@
 
 .contagem {
   font-size: 11px;
-  opacity: 0.8;
+  color: var(--text-muted);
+}
+
+.chip.escolhido .contagem {
+  color: inherit;
 }
 
 .expandir {

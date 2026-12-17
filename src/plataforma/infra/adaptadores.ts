@@ -42,8 +42,11 @@ export function criarGeradorSequencial(prefixo = 'id'): GeradorDeId {
   return { novoId: () => `${prefixo}-${++n}` };
 }
 
-/** O `localStorage` do navegador. Falha de leitura vira `null`; falha de gravação (cota cheia) é ignorada. */
-export function criarArmazenamentoDoNavegador(storage: Storage = globalThis.localStorage): ArmazenamentoLocal {
+/** O `localStorage` do navegador (em memória se indisponível, ex.: Node). Falha de leitura vira `null`; falha de gravação é ignorada. */
+export function criarArmazenamentoDoNavegador(
+  storage: Storage | undefined = globalThis.localStorage,
+): ArmazenamentoLocal {
+  if (!storage) return criarArmazenamentoEmMemoria();
   return {
     ler(chave) {
       try {

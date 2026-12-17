@@ -31,13 +31,14 @@ import { ORIGENS } from '@modulos/origens/colecoes';
 import { PROMOCOES } from '@modulos/promocoes/colecoes';
 import { criarRepositoriosDePromocoesV2 } from '@modulos/promocoes/publico/infra';
 import { RESUMOS } from '@modulos/relatorios/colecoes';
-import { criarContribuidorDoResumo } from '@modulos/relatorios/publico/aplicacao';
+import { criarContribuidorDoResumo, criarServicosDeRelatorios } from '@modulos/relatorios/publico/aplicacao';
+import { criarRepositorioDeResumosV2 } from '@modulos/relatorios/publico/infra';
 import {
   criarRegistroDeContribuidoresDoLoteV2,
   type ContribuidorDoLoteDeVendaV2,
 } from '@modulos/vendas/publico/aplicacao';
 import { criarRepositoriosDeVendasV2 } from '@modulos/vendas/publico/infra';
-import { criarCarrinhoDaSessao } from '@modulos/vendas/publico/ui';
+import { criarCarrinhoDaSessao, criarStoreDeVendasPendentes } from '@modulos/vendas/publico/ui';
 import type { Ator } from '@plataforma/acesso/acesso';
 import { criarArmazenamentoDaSessao, type ArmazenamentoLocal } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { Autenticacao, ContaLogada } from '@plataforma/aplicacao/autenticacao';
@@ -205,6 +206,7 @@ export function criarComposicaoDoApp(
       assinatura: () => assinatura,
     });
     const uid = () => adaptadores.autenticacao.contaAtual()?.uid ?? conta.uid;
+    const armazenamento = criarArmazenamentoDaSessao(adaptadores.armazenamento, contexto);
     const ctxV2: ContextoDoRepositorioV2 = {
       leitor: dados.leitor,
       unidadeDeTrabalho: dados.unidadeDeTrabalho,
@@ -217,6 +219,7 @@ export function criarComposicaoDoApp(
       lojaId: onde.lojaId,
       contadorDeUso,
       limites,
+      armazenamento,
     };
 
     const veCusto = podeNaLoja(ator, 'custo.ver', onde.lojaId, acoes);
@@ -258,6 +261,15 @@ export function criarComposicaoDoApp(
         console.error(`Assinante "${assinante}" falhou em ${evento.tipo}:`, erro),
     });
 
+    const relatorios = comRelatorios
+      ? criarServicosDeRelatorios({
+          resumos: criarRepositorioDeResumosV2(dados.leitor, armazenamento),
+          vendas: vendas.consultaPaginada,
+          relogio: adaptadores.relogio,
+          fusoHorario,
+        })
+      : null;
+
     const sessaoF8 = criarServicosDaSessaoF8(ctxV2, {
       fonteDeDados,
       declaracoes,
@@ -276,9 +288,10 @@ export function criarComposicaoDoApp(
     };
     const casosDeUso = { estoque: estoque.casosDeUso, vendas: vendas.casosDeUso };
     const stores = criarColecoesDaSessao();
-    const armazenamento = criarArmazenamentoDaSessao(adaptadores.armazenamento, contexto);
     return {
       repositorios,
+      vendasConsulta: vendas.consultaPaginada,
+      relatorios,
       casosDeUso,
       contexto,
       dados,
@@ -293,6 +306,7 @@ export function criarComposicaoDoApp(
       }),
       colecoes: stores,
       carrinho: criarCarrinhoDaSessao(armazenamento),
+      vendasPendentes: criarStoreDeVendasPendentes(armazenamento),
       selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, stores),
       rascunhos: { origens: criarRascunhoDasOrigens() },
       ligarColecoes: (avisar: AvisarFalhaDeLeitura) => ligarColecoes(stores, repositorios, avisar),

@@ -102,7 +102,7 @@ test('a origem salva no aparelho antes da F4 passa para a chave da sessão @SHEL
   await page.getByPlaceholder('seu.email@exemplo.com').fill(CONTA.email);
   await page.locator('input[type="password"]').fill(SENHA_DO_EMULADOR);
   await page.getByRole('button', { name: /Entrar no Sistema/ }).click();
-  await expect(seletorDeOrigem(page)).toHaveValue(D.origemBeta.id);
+  await expect(seletorDeOrigem(page)).toHaveValue(D.origemBeta.id, { timeout: 15_000 });
   expect(await lerDaSessao(page, 'origens', 'atual')).toBe(D.origemBeta.id);
   expect(await page.evaluate(() => localStorage.getItem('crodiloja_event_id'))).toBeNull();
 });

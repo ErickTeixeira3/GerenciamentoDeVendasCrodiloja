@@ -78,3 +78,24 @@
   flex-direction: column;
   gap: 12px;
 }
+
+.mais {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.carregarMais {
+  padding: 10px 20px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.carregarMais:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

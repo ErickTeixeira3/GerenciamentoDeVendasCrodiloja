@@ -23,11 +23,16 @@ vi.mock('firebase/firestore', async (original) => ({
   collection: (_db: unknown, nome: string) => ({ colecao: nome }),
   collectionGroup: (_db: unknown, nome: string) => ({ grupo: nome }),
   doc: (_db: unknown, nome: string, id?: string) => ({ documento: id ? `${nome}/${id}` : nome }),
+  documentId: () => '__name__',
   query: (alvo: unknown) => ({ consulta: alvo }),
   where: () => ({}),
   orderBy: () => ({}),
+  startAfter: () => ({}),
+  getCountFromServer: async () => ({ data: () => ({ count: 0 }) }),
   getDocs: async () => ({ docs: [] }),
+  getDocsFromCache: async () => ({ docs: [], size: 0 }),
   getDoc: async () => ({ exists: () => false, data: () => ({}) }),
+  getDocFromCache: async () => ({ exists: () => false, data: () => ({}) }),
   onSnapshot: (
     alvo: { colecao?: string; documento?: string; consulta?: { colecao?: string } },
     aoMudar: AoMudar,
@@ -50,7 +55,6 @@ const COLECOES = [
   ['origens', 'Origens', 'Empresas/crodiloja/Lojas/principal/Origens'],
   ['depositos', 'Depósitos', 'Empresas/crodiloja/Depositos'],
   ['produtos', 'Produtos', 'Empresas/crodiloja/Produtos'],
-  ['vendas', 'Vendas', 'Empresas/crodiloja/Lojas/principal/Vendas'],
   ['regras', 'Regras de Preço', 'Empresas/crodiloja/Lojas/principal/RegrasPreco'],
   ['promocoes', 'Promoções', 'Empresas/crodiloja/Promocoes'],
   ['formas', 'Formas de Pagamento', 'Empresas/crodiloja/Lojas/principal/Configuracoes/formasPagamento'],
@@ -73,6 +77,7 @@ let desligar = () => {};
 beforeEach(() => {
   desligar();
   escutas.length = 0;
+  sessao.armazenamento.remover('sync', 'empresa_Categorias');
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -111,37 +116,8 @@ describe('listeners com erro (M8)', () => {
     expect(sessao.colecoes.categorias.getState().erro).not.toBeNull();
   });
 
-  it('vendas: a escuta de reserva entrega as vendas e é cancelada junto com a principal', () => {
+  it('não abre listener irrestrito para Vendas no arranque (F9-T02)', () => {
     desligar = sessao.ligarColecoes(vi.fn());
-    const i = indiceDe('Empresas/crodiloja/Lojas/principal/Vendas');
-    const total = escutas.length;
-    escutas[i]?.aoFalhar?.(erro);
-    expect(escutas).toHaveLength(total + 1);
-    const reserva = escutas[total];
-    expect(reserva?.alvo).toEqual({ colecao: 'Empresas/crodiloja/Lojas/principal/Vendas' });
-
-    reserva?.aoMudar({
-      docs: [
-        {
-          id: 'v1',
-          data: () => ({
-            status: 'ativa',
-            totalCentavos: 1000,
-            subtotalCentavos: 1000,
-            descontoCentavos: 0,
-            itens: [],
-            ajustes: [],
-            pagamentos: [{ forma: 'pix', valorCentavos: 1000, parcelas: 1, transacao: null }],
-          }),
-        },
-      ],
-    });
-    expect(sessao.colecoes.vendas.getState().valor).toMatchObject([{ id: 'v1', valorTotal: 10 }]);
-
-    desligar();
-    desligar = () => {};
-    expect(escutas[i]?.cancelar).toHaveBeenCalledTimes(1);
-    expect(reserva?.cancelar).toHaveBeenCalledTimes(1);
-    expect(escutas.every((e) => vi.mocked(e.cancelar).mock.calls.length === 1)).toBe(true);
+    expect(indiceDe('Empresas/crodiloja/Lojas/principal/Vendas')).toBe(-1);
   });
 });

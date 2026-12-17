@@ -44,6 +44,7 @@
     "ops:contas": "node scripts/ops/contas.mjs",
     "ops:comparar": "node scripts/ops/comparar-backups.mjs",
     "ops:restaurar": "node scripts/ops/restaurar.mjs",
+    "ops:cota": "node scripts/ops/cota.mjs",
     "migrate": "node scripts/modelo/executar.mjs scripts/migrations/migrar.ts",
     "migrate:reverter": "node scripts/modelo/executar.mjs scripts/migrations/reverter-corte.ts",
     "audit:schema": "node scripts/modelo/executar.mjs scripts/audit/auditar.ts schema",
@@ -55,6 +56,7 @@
     "admin:empresa": "node scripts/modelo/executar.mjs scripts/admin/empresa.ts"
   },
   "dependencies": {
+    "@fontsource/inter": "5.3.2",
     "firebase": "^13.0.0",
     "lucide-react": "^1.54.0",
     "react": "^19.2.8",
@@ -88,6 +90,7 @@
     "size-limit": "^14.3.0",
     "typescript": "^6.0.3",
     "vite": "^8.3.0",
+    "vite-plugin-pwa": "2.0.0",
     "vitest": "^5.1.2"
   }
 }

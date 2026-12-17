@@ -86,7 +86,7 @@
 
 .salvar {
   background: var(--primary);
-  color: rgb(var(--rgb-branco));
+  color: var(--texto-sobre-primaria);
   padding: 10px 20px;
   border-radius: var(--radius-md);
   font-size: 13px;

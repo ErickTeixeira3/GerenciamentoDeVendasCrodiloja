@@ -30,6 +30,7 @@ const OPERACOES_PERMITIDAS = [
   ['GET', /^https:\/\/identitytoolkit\.googleapis\.com\/admin\/v2\/projects\/[a-z0-9-]+\/config$/],
   ['POST', /^https:\/\/identitytoolkit\.googleapis\.com\/v1\/projects\/[a-z0-9-]+\/accounts:query$/],
   ['GET', /^https:\/\/firebasestorage\.googleapis\.com\/v1beta\/projects\/[a-z0-9-]+\/buckets(\?[^#]*)?$/],
+  ['GET', /^https:\/\/monitoring\.googleapis\.com\/v3\/projects\/[a-z0-9-]+\/timeSeries(\?[^#]*)?$/],
 ];
 
 /** Recusa (lança erro) qualquer operação fora da lista fechada. Exportada para os testes. */

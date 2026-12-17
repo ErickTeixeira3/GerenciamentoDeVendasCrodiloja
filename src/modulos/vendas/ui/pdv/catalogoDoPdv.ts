@@ -68,19 +68,21 @@ export interface CategoriasDoPdv {
   readonly categorias: readonly CategoriaDoFiltro[];
 }
 
-/** Os produtos ativos e as categorias na ordem das vendas dos últimos 6 meses (PDVCAT-01, PDVCAT-03, PDVCAT-04). */
+/** Os produtos ativos e as categorias na ordem das vendas dos últimos 6 meses (PDVCAT-01, PDVCAT-03, PDVCAT-04, F9-T03). */
 export function categoriasDoPdv(
   produtos: readonly ProdutoDoPdv[],
   categorias: ListaDeTelaV1,
-  vendas: ListaDeTelaV1,
+  vendasOuRanking: ListaDeTelaV1 | Readonly<Record<string, number>>,
   agora: Date,
 ): CategoriasDoPdv {
   const ativos = produtosAtivosV1(produtos);
-  const vendidas = contarVendasPorCategoriaV1(
-    vendas as readonly VendaParaRankingV1[],
-    new Map(produtos.map((p) => [p.id, p.categoriaId ?? ''])),
-    agora,
-  );
+  const vendidas: Readonly<Record<string, number>> = Array.isArray(vendasOuRanking)
+    ? contarVendasPorCategoriaV1(
+        vendasOuRanking as readonly VendaParaRankingV1[],
+        new Map(produtos.map((p) => [p.id, p.categoriaId ?? ''])),
+        agora,
+      )
+    : (vendasOuRanking as Readonly<Record<string, number>>);
   const ordenadas = ordenarCategoriasPorVendasV1(
     categorias.map((c) => ({ id: c.id, nome: texto(c['nome']) })),
     vendidas,

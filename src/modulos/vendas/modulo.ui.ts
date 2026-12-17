@@ -8,6 +8,7 @@ import type { ModuloUiDef } from '@plataforma/registros/modulo';
 
 export const UI_DE_VENDAS: ModuloUiDef<ComponentType<{ size?: number }>> = {
   id: 'vendas',
+  slots: ['vendas.historico.kpis'],
   secoes: [
     {
       id: 'pdv',

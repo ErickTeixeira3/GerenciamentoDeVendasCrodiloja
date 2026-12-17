@@ -3,6 +3,7 @@
 // produto no carrinho: borda destacada, a quantidade no canto e o "−", que tira uma unidade. A foto abre ampliada
 // (sem foto, o quadrado também põe no carrinho). Com preço de regra, o de tabela aparece riscado.
 import { Image as IconeDeImagem, Minus, Plus } from 'lucide-react';
+import { memo } from 'react';
 
 import { reaisDeCentavos, type Centavos } from '@plataforma/dominio/dinheiro';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
@@ -28,7 +29,13 @@ interface Props {
 
 const preco = (valor: Centavos) => formatarReaisV1(reaisDeCentavos(valor));
 
-export function CardDoProduto({ produto, quantidade, aoAdicionar, aoRemoverUm, aoVerFoto }: Props) {
+export const CardDoProduto = memo(function CardDoProduto({
+  produto,
+  quantidade,
+  aoAdicionar,
+  aoRemoverUm,
+  aoVerFoto,
+}: Props) {
   const noCarrinho = quantidade > 0;
   const { nome, foto } = produto;
   return (
@@ -56,7 +63,7 @@ export function CardDoProduto({ produto, quantidade, aoAdicionar, aoRemoverUm, a
               aoVerFoto();
             }}
           >
-            <img src={foto} alt={nome} className={css.imagem} loading="lazy" />
+            <img src={foto} alt={nome} className={css.imagem} loading="lazy" decoding="async" />
           </button>
         ) : (
           <div className={css.foto}>
@@ -100,4 +107,4 @@ export function CardDoProduto({ produto, quantidade, aoAdicionar, aoRemoverUm, a
       </div>
     </div>
   );
-}
+});

@@ -41,7 +41,7 @@
 }
 
 .ticket {
-  color: rgb(var(--rgb-esmeralda));
+  color: var(--cor-sucesso);
 }
 
 .itens {
@@ -49,5 +49,5 @@
 }
 
 .lucro {
-  color: rgb(var(--rgb-ceu));
+  color: var(--primary);
 }

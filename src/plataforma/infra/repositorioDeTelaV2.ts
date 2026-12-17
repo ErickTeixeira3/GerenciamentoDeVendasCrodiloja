@@ -5,6 +5,7 @@
 // auditoria `{Entidade}-{id}-{versao}` só pode ser criada uma vez (D-74). Os módulos convertem tela ↔ v2 nos próprios
 // `infra/repositoriosV2.ts`, e as telas recebem o formato de hoje (D-84).
 import { erroApp, falha, sucesso, type Result } from '../dominio/erros';
+import type { ArmazenamentoDaSessao } from '../aplicacao/armazenamentoLocal';
 import type { AutoriaV2, EntidadesV2, GravacaoV2 } from '../aplicacao/documentosV2';
 import type { ContadorDeUso, Relogio } from '../aplicacao/portas';
 import type { LimitesDoPlano } from '../aplicacao/limites';
@@ -22,6 +23,7 @@ import {
   type ContextoDaGravacaoV2,
   type OpcoesDaEntidadeV2,
 } from './repositorioBaseV2';
+import { ouvirColecaoIncremental } from './sync/sincronizacaoIncremental';
 
 /** O que os repositórios v2 dos módulos recebem da raiz de composição. */
 export interface ContextoDoRepositorioV2 extends ContextoDaGravacaoV2 {
@@ -33,6 +35,8 @@ export interface ContextoDoRepositorioV2 extends ContextoDaGravacaoV2 {
   readonly contadorDeUso: ContadorDeUso;
   /** "Cabe mais um?" antes de um cadastro com limite (R-0124). */
   readonly limites: LimitesDoPlano;
+  /** Armazenamento da sessão para marca de sincronização incremental (F9-T01). */
+  readonly armazenamento?: ArmazenamentoDaSessao;
 }
 
 /** O documento sumiu do cache (ou nunca chegou): a tela mostra "não encontrado". */
@@ -41,6 +45,8 @@ export const DOCUMENTO_INEXISTENTE = 'documento.inexistente';
 export interface OpcoesDoRepositorioDeTelaV2 extends Omit<OpcoesDaEntidadeV2, 'lojaId'> {
   /** A auditoria leva a loja da sessão (dados de loja) ou `null` (dados da empresa). */
   readonly daLoja: boolean;
+  /** Sincronização incremental sobre o cache persistente (F9-T01; padrão `true`). */
+  readonly incremental?: boolean;
 }
 
 export function criarRepositorioDeTelaV2(
@@ -78,6 +84,19 @@ export function criarRepositorioDeTelaV2(
       aoFalhar: AoFalhar,
       ordem: OrdemDaLeitura | null = null,
     ): () => void {
+      if (opcoes.incremental !== false && ctx.armazenamento) {
+        return ouvirColecaoIncremental(
+          {
+            leitor: ctx.leitor,
+            armazenamento: ctx.armazenamento,
+            relogio: ctx.relogio,
+            chave: colecao,
+            ordem,
+          },
+          aoMudar,
+          aoFalhar,
+        );
+      }
       return ctx.leitor.ouvirColecao(colecao, ordem, aoMudar, aoFalhar);
     },
 

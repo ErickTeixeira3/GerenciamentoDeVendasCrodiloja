@@ -5,6 +5,7 @@ import { Layers, Tag } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { t } from '@plataforma/i18n/t';
+import { ListaVirtualizada } from '@plataforma/ui/componentes/ListaVirtualizada';
 import type { Eixo, Grupo } from '../../dominio/catalogoV1';
 import css from './GruposDeProdutos.module.css';
 
@@ -74,7 +75,12 @@ export function GruposDeProdutos<P extends { readonly id: string }>({
                 <span className={css.contagem}>{sub.produtos.length}</span>
               </div>
             )}
-            <div className={css[`itens_${variante}`]}>{sub.produtos.map(item)}</div>
+            <ListaVirtualizada
+              itens={sub.produtos}
+              alturaEstimada={variante === 'grade' ? 220 : 84}
+              className={css[`itens_${variante}`]}
+              renderizarItem={(p) => item(p)}
+            />
           </div>
         ))}
       </div>

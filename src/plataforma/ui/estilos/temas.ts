@@ -3,6 +3,12 @@
 // não troca nada. A escolha da loja vem do perfil dela, que nasce na F6; até lá, todas ficam na `padrao`.
 // O tema claro ou escuro continua por aparelho (`data-theme`, SHELL-06).
 
+/** Cor da barra do navegador (`<meta name="theme-color">`) por tema, alinhada a `--bg-main` (F9-T04). */
+export const COR_THEME_META: Record<'light' | 'dark', string> = {
+  light: '#f8fafc',
+  dark: '#0b0f19',
+};
+
 /** As opções de cor; uma opção nova entra aqui e com o seu bloco em `tokens.css`. */
 export const OPCOES_DE_COR = ['padrao'] as const;
 export type OpcaoDeCor = (typeof OPCOES_DE_COR)[number];

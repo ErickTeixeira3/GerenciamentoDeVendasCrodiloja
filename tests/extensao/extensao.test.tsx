@@ -18,6 +18,7 @@ import { RecursoGate } from '@app/gates/RecursoGate';
 import { MODULOS_DE_DADOS } from '@app/modulos';
 import { MODULOS_DE_UI } from '@app/modulos.ui';
 import { calcularPromocoesV1, criarEstrategiasV1 } from '@modulos/promocoes/publico/dominio';
+import { conferirContratoDeRelatorios, criarRegistroDeRelatorios } from '@modulos/relatorios/publico/dominio';
 import { aplicarDescontoNosItens, calcularCheckoutV2, criarEtapasDoCheckoutV2 } from '@modulos/vendas/publico/dominio';
 import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
 import { resolverPermissoes } from '@plataforma/acesso/acesso';
@@ -280,5 +281,20 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
       ['MANUAL', 300],
     ]);
     expect(r.totalCentavos).toBe(4200);
+  });
+
+  it('relatórios (E-14 / F9-T02): relatório customizado entra pelo registro sem editar relatorios/', () => {
+    const registro = criarRegistroDeRelatorios()
+      .registrar('exemplo.margemPorLoja', {
+        id: 'exemplo.margemPorLoja',
+        titulo: 'Margem por loja',
+        escopo: 'empresa',
+        permissao: 'auditoria.empresa',
+        fonte: 'resumos',
+        requerRecurso: 'relatoriosAvancados',
+      })
+      .congelar();
+    expect(conferirContratoDeRelatorios(registro)).toEqual([]);
+    expect(registro.tem('exemplo.margemPorLoja')).toBe(true);
   });
 });

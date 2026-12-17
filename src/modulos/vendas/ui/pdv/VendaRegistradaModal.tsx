@@ -13,10 +13,11 @@ import css from './VendaRegistradaModal.module.css';
 
 interface Props {
   readonly venda: VendaRegistrada | null;
+  readonly pendenteDeEnvio?: boolean;
   readonly aoFechar: () => void;
 }
 
-export function VendaRegistradaModal({ venda, aoFechar }: Props) {
+export function VendaRegistradaModal({ venda, pendenteDeEnvio = false, aoFechar }: Props) {
   const titulo = useId();
   return (
     <Modal
@@ -37,6 +38,7 @@ export function VendaRegistradaModal({ venda, aoFechar }: Props) {
               {t('pdv.registrada.titulo')}
             </h2>
             <p className={css.subtitulo}>{t('pdv.registrada.subtitulo')}</p>
+            {pendenteDeEnvio && <span className={css.pendente}>{t('pdv.registrada.pendente')}</span>}
           </div>
           <div className={css.resumo}>
             <span className={css.forma}>

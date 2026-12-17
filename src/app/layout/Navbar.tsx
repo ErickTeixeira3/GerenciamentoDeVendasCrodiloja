@@ -2,11 +2,12 @@
 // o seletor de origem, as abas, o tema e o logout com confirmação (SHELL-15 a SHELL-19; desde a F4-T06.b, só sem envios pendentes). Desde a F4-T08.b as abas vêm
 // das seções que os módulos declaram (`modulos.ui.ts`). Desde a F5-T02.d, com CSS Modules; a aba atual tem
 // `aria-current="page"`.
-import { LogOut, Moon, Sun } from 'lucide-react';
+import { LogOut, Moon, Sun, WifiOff } from 'lucide-react';
 
 import { classes } from '@plataforma/ui/componentes/classes';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { SECOES_DECLARADAS } from '../modulos.ui';
+import { useConexao } from '../providers/conexao';
 import { useTema } from '../providers/tema';
 import { sairComAviso } from '../sair';
 import { SeletorOrigem } from './SeletorOrigem';
@@ -31,6 +32,7 @@ interface Props {
   readonly onOpenNewEventModal: () => void;
   readonly user: ContaLogada | null;
   readonly isHeaderHidden?: boolean;
+  readonly pendentesCount?: number;
 }
 
 export function Navbar({
@@ -43,8 +45,10 @@ export function Navbar({
   onOpenNewEventModal,
   user,
   isHeaderHidden = false,
+  pendentesCount = 0,
 }: Props) {
   const { tema: theme, alternar: toggleTheme } = useTema();
+  const { online } = useConexao();
   const abas = secoesVisiveis ? TODAS_ABAS.filter((a) => secoesVisiveis.includes(a.secao)) : TODAS_ABAS;
 
   const handleLogout = async () => {
@@ -85,7 +89,19 @@ export function Navbar({
 
       {/* Navegação entre Abas e Ações */}
       <div className={css.acoes}>
-        <nav className={css.abas}>
+        {(!online || pendentesCount > 0) && (
+          <div className={css.selosSync}>
+            {!online && (
+              <output className={css.seloOffline}>
+                <WifiOff size={13} aria-hidden="true" /> {t('shell.offline.semConexao')}
+              </output>
+            )}
+            {pendentesCount > 0 && (
+              <output className={css.seloPendente}>{t('shell.offline.pendentes', { n: pendentesCount })}</output>
+            )}
+          </div>
+        )}
+        <nav className={css.abas} aria-label={t('shell.nav.rotulo')}>
           {abas.map(({ secao, rotulo, Icone }) => (
             <button
               key={secao}
@@ -94,7 +110,7 @@ export function Navbar({
               onClick={() => irParaSecao(secao)}
               className={css.aba}
             >
-              <Icone size={16} />
+              <Icone size={16} aria-hidden="true" />
               <span>{rotulo}</span>
             </button>
           ))}
@@ -105,9 +121,10 @@ export function Navbar({
           type="button"
           onClick={toggleTheme}
           title={theme === 'dark' ? t('shell.tema.paraClaro') : t('shell.tema.paraEscuro')}
+          aria-label={theme === 'dark' ? t('shell.tema.paraClaro') : t('shell.tema.paraEscuro')}
           className={classes(css.icone, css.tema)}
         >
-          {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
         </button>
 
         {user && (
@@ -115,9 +132,10 @@ export function Navbar({
             type="button"
             onClick={() => void handleLogout()}
             title={t('shell.sair.titulo', { email: String(user.email) })}
+            aria-label={t('shell.sair.titulo', { email: String(user.email) })}
             className={css.icone}
           >
-            <LogOut size={16} />
+            <LogOut size={16} aria-hidden="true" />
           </button>
         )}
       </div>

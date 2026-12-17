@@ -40,11 +40,12 @@ export * from './produtoV2';
 
 function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: OpcoesDoCatalogoV2) {
   const base = criarRepositorioDeTelaV2(PRODUTOS, ctx, { entidade: 'Produto', versionada: true, daLoja: false });
-  const custos = criarRepositorioDeTelaV2(CUSTOS_DOS_PRODUTOS, ctx, {
+  const custosRepo = criarRepositorioDeTelaV2(CUSTOS_DOS_PRODUTOS, ctx, {
     entidade: 'ProdutoCusto',
     versionada: false,
     daLoja: false,
-  }).entidades;
+  });
+  const custos = custosRepo.entidades;
   const fotos = criarRepositorioDeTelaV2(FOTOS_DOS_PRODUTOS, ctx, {
     entidade: 'FotoProduto',
     versionada: false,
@@ -112,15 +113,10 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
     ];
     if (veCusto) {
       parar.push(
-        ctx.leitor.ouvirColecao(
-          CUSTOS_DOS_PRODUTOS,
-          null,
-          (docs) => {
-            custosLidos = new Map(docs.map((d) => [d.id, d.dados]));
-            emitir();
-          },
-          aoFalhar,
-        ),
+        custosRepo.ouvirDocumentos((docs) => {
+          custosLidos = new Map(docs.map((d) => [d.id, d.dados]));
+          emitir();
+        }, aoFalhar),
       );
     }
     return () => parar.forEach((p) => p());

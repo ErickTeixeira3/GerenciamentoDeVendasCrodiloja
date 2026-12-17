@@ -12,6 +12,7 @@ import { toast } from '@plataforma/ui/avisos/toast';
 import type { VendaRegistradaNoAparelho } from '../../aplicacao/vendasV2';
 import { adicionarAoCarrinho, type ProdutoDoCarrinho } from '../../dominio/checkout/carrinho';
 import { criarCarrinhoDaSessao, DESCONTO_MANUAL_ZERADO, type StoreDoCarrinho } from '../carrinho';
+import { criarStoreDeVendasPendentes } from '../vendasPendentes';
 import { useFinalizarVenda, type RegistrarVenda } from './useFinalizarVenda';
 
 const botton: ProdutoDoCarrinho = {
@@ -115,5 +116,42 @@ describe('useFinalizarVenda', () => {
     expect(carrinho.getState().itens).toEqual([]);
     expect(carrinho.getState().descontoManual).toEqual(DESCONTO_MANUAL_ZERADO);
     expect(carrinho.getState().descontosDesligados).toEqual([]);
+  });
+
+  it('F9-T05: registra em pendentes, limpa na confirmação e move para rejeitadas com erro e aviso na recusa', async () => {
+    const arm = criarArmazenamentoDaSessao(criarArmazenamentoEmMemoria(), { uid: 'u1', empresaId: 'e1', lojaId: 'l1' });
+    const vendasPendentes = criarStoreDeVendasPendentes(arm);
+    const registrarErro = vi.fn<(erro: unknown) => void>();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    por(botton);
+    let resolverServidor: (r: Result<void>) => void = () => undefined;
+    const registrar = vi.fn<RegistrarVenda>(() =>
+      Promise.resolve(
+        sucesso({
+          id: 'v-off',
+          noServidor: new Promise((res) => {
+            resolverServidor = res;
+          }),
+        }),
+      ),
+    );
+    const { result } = renderHook(() =>
+      useFinalizarVenda(carrinho, registrar, { vendasPendentes, registrarErro, agoraMs: () => 5000 }),
+    );
+
+    await act(async () => expect(await result.current.finalizar(VENDA)).toBe('v-off'));
+    expect(vendasPendentes.getState().pendentes).toHaveLength(1);
+    expect(vendasPendentes.getState().pendentes[0]?.rascunho.itens).toHaveLength(1);
+
+    await act(async () => {
+      resolverServidor(falha(erroApp('acesso.negado', { causa: 'regra-servidor' })));
+      await Promise.resolve();
+    });
+    expect(vendasPendentes.getState().pendentes).toEqual([]);
+    expect(vendasPendentes.getState().rejeitadas).toHaveLength(1);
+    expect(vendasPendentes.getState().rejeitadas[0]?.codigoErro).toBe('acesso.negado');
+    expect(registrarErro).toHaveBeenCalledTimes(1);
+    expect(erros).toHaveLength(1);
   });
 });

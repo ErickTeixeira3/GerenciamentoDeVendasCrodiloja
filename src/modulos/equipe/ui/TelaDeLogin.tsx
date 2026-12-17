@@ -80,22 +80,23 @@ export function TelaDeLogin({
   };
 
   return (
-    <div className={css.tela}>
+    <main className={css.tela}>
       {/* Botão de Alternar Modo Claro / Escuro na Tela de Login */}
       <button
         type="button"
         onClick={toggleTheme}
         title={theme === 'dark' ? t('shell.tema.paraClaro') : t('shell.tema.paraEscuro')}
+        aria-label={theme === 'dark' ? t('shell.tema.paraClaro') : t('shell.tema.paraEscuro')}
         className={css.tema}
       >
-        {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
       </button>
 
       <div className={css.cartao}>
         {/* Logo e Cabeçalho */}
         <div className={css.cabecalho}>
           <div className={css.logo}>
-            <img src={marca.logo} alt={marca.nome} className={`crodiloja-logo ${css.imagem}`} />
+            <img src={marca.logo} alt={marca.nome} width={54} height={54} className={`crodiloja-logo ${css.imagem}`} />
           </div>
           <h1 className={css.nome}>{marca.nome}</h1>
           <p className={css.descricao}>{marca.descricao}</p>
@@ -104,7 +105,7 @@ export function TelaDeLogin({
         {/* Mensagem de Erro / Info */}
         {errorMsg && (
           <div role="alert" className={css.erro}>
-            <AlertCircle size={16} className={css.erroIcone} />
+            <AlertCircle size={16} className={css.erroIcone} aria-hidden="true" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -166,7 +167,7 @@ export function TelaDeLogin({
               <span>{t('login.entrando')}</span>
             ) : (
               <>
-                <LogIn size={18} />
+                <LogIn size={18} aria-hidden="true" />
                 <span>{t('login.entrar')}</span>
               </>
             )}
@@ -179,6 +180,6 @@ export function TelaDeLogin({
         </form>
         <p className="versao-do-app versao-do-app--login">{versao}</p>
       </div>
-    </div>
+    </main>
   );
 }

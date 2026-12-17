@@ -29,8 +29,8 @@
 }
 
 .etiquetas .colecao {
-  background: rgb(var(--rgb-indigo) / 0.18);
-  color: rgb(var(--rgb-indigo-claro));
+  background: rgb(var(--rgb-indigo) / 0.12);
+  color: var(--accent);
   gap: 4px;
 }
 
@@ -41,7 +41,7 @@
   padding: 2px 8px;
   border-radius: 4px;
   background: rgb(var(--rgb-verde) / 0.15);
-  color: var(--cor-sucesso-viva);
+  color: var(--cor-sucesso);
 }
 
 .inativo {

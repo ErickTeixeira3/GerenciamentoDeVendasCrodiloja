@@ -189,6 +189,14 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0163](#r-0163) | 2026-12-17 | F8-T10 | Exportação JSON e CSV UTF-8/BOM (proteção contra fórmulas, prepara E-28) sobre as coleções declaradas e encerramento de empresa/loja | Não |
 | [R-0164](#r-0164) | 2026-12-17 | F8-T12 | Módulo `admin`: planos versionados (`Planos`/`Versoes`), situação e assinatura da empresa, `AcessoDaPlataforma` com motivo (D-71) e regras v2 com 100% de cobertura | Não |
 | [R-0165](#r-0165) | 2026-12-17 | F8-T07, F7, F8 | Homologação (`crodiloja-hml`), exclusão da conta `fir…` no Auth de produção, e deploy R6+R7 em produção (`61dff7cc9d6b6e1a`, ruleset `d2fd6212…`, CSP e regras v2) | **Sim** (Auth, hosting, regras, índices) |
+| [R-0166](#r-0166) | 2026-12-17 | F9-T01 | Sincronização incremental (§4.6) do catálogo e configurações: cache → delta `atualizadoEm > ultimaSync - 5min` → `count()` → ressincronização sob divergência (M8 preservado) | Não |
+| [R-0167](#r-0167) | 2026-12-17 | F9-T02 | Histórico de vendas paginado por cursor (`consultaVendasV2`), KPIs via `Resumos` (`relatorios`, E-14, slot `vendas.historico.kpis`, D-73) e remoção do listener irrestrito de `Vendas` | Não |
+| [R-0168](#r-0168) | 2026-12-17 | F9-T03 | Ranking de categorias do PDV via `Resumos.porCategoria` dos últimos 180 dias com cache diário na sessão (0 leituras após 1ª carga) | Não |
+| [R-0169](#r-0169) | 2026-12-17 | F9-T04 | PWA (`manifest.webmanifest`, `vite-plugin-pwa`, aviso de atualização, `@fontsource/inter` local, `theme-color` dinâmico, CSP `worker-src`/`manifest-src` sem Google Fonts) e Lighthouse Mobile `97/100/100` | Não |
+| [R-0170](#r-0170) | 2026-12-17 | F9-T05 | Experiência offline (`Sem conexão`, contador de pendentes, alerta de recusa do servidor + `ErrosApp` + restauração no carrinho, e alerta de desvio de relógio > 5 min) | Não |
+| [R-0171](#r-0171) | 2026-12-17 | F9-T06 | Otimização de render: fallback JPEG no Safari sem PNG grande, `ListaVirtualizada` (≥ 300 itens), `React.memo`, seletores memoizados, miniaturas `lazy`/`async` e `useContagensDasColecoes` no `AppShell` | Não |
+| [R-0172](#r-0172) | 2026-12-17 | F9-T07 | Acessibilidade WCAG 2.2 AA: zoom liberado, `touch-action: manipulation`, `:focus-visible`, contraste AA claro/escuro, skip link/`aria-label` e `axe-core` no CI e E2E (`0` violações sérias/críticas) | Não |
+| [R-0173](#r-0173) | 2026-12-17 | F9-T08 | Monitor de cota Spark `npm run ops:cota` (Cloud Monitoring + `Uso`, somente leitura em `crodiloja-599eb`) comprovando projeção §10 ≤ 40% (`24,6%` leituras, `11,5%` escritas, `0,3%` armazenamento) | Não |
 
 ## Modelo de entrada
 
@@ -3682,16 +3690,6 @@ Copie o bloco abaixo para cada entrada nova.
 
 ## R-0116
 
-**2026-12-14 · F5-T08 · Conferência do legado: saem a fachada, o `erros.ts`, a `sessaoAtiva` e o campo `aba` das seções; F5 concluída**
-
-- **Decisões e IDs:** F5-T08; D-18, D-66, D-72, D-73, D-79, D-81, D-82; DoD-13, DoD-14, DoD-22 (a parte da F5); plano §4.8.
-- **Branch e commit:** `refactor/arquitetura`, um commit, depois do R-0115; a mensagem traz `(R-0116)`.
-- **Ambiente:** local, com o emulador (E2E e visual na instância automática). Nenhum acesso à homologação ou à produção.
-- **Contexto:** com a T03 a T07 concluídas, nenhuma tela antiga sobra. Sobravam a fachada (`restoreDeletedDocument`, sem uso, e o reexport do `mensagemParaTela`), o `services/erros.ts`, a `sessaoAtiva` que só a fachada lia, o nome da "aba" antiga ao lado do id de cada seção e uma cor fora dos tokens.
-- **O que foi feito:**
-  1. **Saídas.** `src/services/` inteiro (`firestoreService.js`, `erros.ts` e `erros.test.ts`) e `src/app/sessaoAtiva.ts`. O `EmpresaLojaGate` deixa de chamar o `definirSessaoAtiva` (as telas recebem a sessão pelos provedores dos módulos). Não sobra nada em `src/components` nem em `src/services`.
-  2. **Seções só pelo id.** `SecaoDef` perde os campos `aba` (o nome da aba das telas antigas) e `subsecoes` (as sub-rotas vêm das abas, `AbaDef`, desde o R-0113); `montarSecoes` só recusa o id repetido. `app/rotas.ts`: o `ehSub` lê as abas declaradas; saem `SUBSECOES`, `abaInternaDaSub`, `subDaAbaInterna`, `ABA_DA_SECAO`, `abaDaSecao` e `secaoDaAba`. O `AppShell` guarda as seções visitadas pelo id e navega por `irParaSecao(secao)` (antes, `handleTabChange` com o nome da aba); a `Navbar` recebe `secaoAtual` e `irParaSecao`. Os `modulo.ui.ts` de vendas, catálogo e precificação e o módulo de exemplo de `tests/extensao/` perdem o `aba:`.
-  3. **Telas das seções.** `app/layout/telasAntigas.ts` vira `telasDasSecoes.ts` (`git mv`, sem mudança no conteúdo): as telas das seções e das abas, sob demanda, e a precarga.
   - removidos: `src/services/firestoreService.js`, `src/services/erros.ts`, `src/services/erros.test.ts` e `src/app/sessaoAtiva.ts`;
   - renomeado: `src/app/layout/telasAntigas.ts` → `telasDasSecoes.ts`;
   - alterados: `src/plataforma/registros/modulo.ts`, `abas.test.ts` e `secoes.test.ts`; `src/app/rotas.ts` e `rotas.test.ts`; `src/app/layout/AppShell.tsx` e `Navbar.tsx`; `src/app/gates/EmpresaLojaGate.tsx` e o teste; `src/app/composicao.firebase.ts`; os `modulo.ui.ts` de vendas, catálogo e precificação; `src/modulos/catalogo/infra/mapperV1.ts`; `src/plataforma/config/ambienteAtual.js`; `src/plataforma/ui/estilos/tokens.css`; `tests/extensao/moduloDeExemplo.ts`; `tests/unidade/modulos.test.ts`; `scripts/qualidade/caminhosRegras.mjs`, `caminhos.test.ts` e `excecoes-estilos.json`; `.prettierignore`; `.size-limit.mjs`;
@@ -5112,3 +5110,117 @@ Copie o bloco abaixo para cada entrada nova.
   - Regras: restaurar `firestore.rules` do commit `51e88df` e publicar com confirmação §6.
   - Conta `fir…`: exclusão definitiva no Auth (não possuía participação em `Membros`).
 - **Pendências geradas:** aprovar UAT de F7/F8 nos tablets (DoD-01), concluir ativação do App Check no console conforme `docs/refatoracao/runbook-app-check.md` (F8-T04), corrigir endpoint `/admin/v2/.../config` de `politica-senha` em `scripts/admin/plataforma.mjs` e decidir início da F9.
+
+## R-0166
+
+**2026-12-17 · F9-T01 · Sincronização incremental de catálogo e configurações (§4.6)**
+
+- **Decisões e IDs:** F9-T01; §4.6, §10, DoD-17, M8.
+- **Ambiente:** local e emulador (`verify`, `test:e2e`).
+- **O que foi feito:**
+  1. `src/plataforma/infra/leituraConsultas.ts` e `src/plataforma/infra/leitura.ts`: suporte a `__name__`/`documentId()`, operadores `array-contains`, `array-contains-any` e `in`, além de `contarColecao` (`getCountFromServer`), `ouvirColecaoComFiltros` e `consultarColecaoPaginada`.
+  2. `src/plataforma/infra/sync/sincronizacaoIncremental.ts` (+ `.test.ts`): em carga fria ouve a coleção e grava `ultimaSyncMs`; em carga quente lê cache imediatamente, abre listener delta `atualizadoEm > ultimaSync - 5min`, confere quantidade no servidor via `count()` e ressincroniza completamente se divergir, preservando M8 (`aoFalhar` sem apagar cache).
+  3. `src/plataforma/infra/repositorioDeTelaV2.ts`, `src/modulos/catalogo/infra/repositoriosV2.ts`, `src/plataforma/infra/adaptadores.ts`, `src/app/composicao.ts`: ativação da sincronização incremental nos repositórios de catálogo/configurações quando há `armazenamento` e `relogio`, com fallback em memória para Node sem `localStorage`.
+- **Como verificar:** `npx vitest run src/plataforma/infra/sync/sincronizacaoIncremental.test.ts src/plataforma/infra/leitura.test.ts src/plataforma/infra/adaptadores.test.ts`.
+- **Impacto em dados de produção:** nenhum (alteração local não commitada).
+- **Como reverter:** reverter os arquivos listados e restaurar `ouvirColecao` direto em `repositorioDeTelaV2.ts`.
+
+## R-0167
+
+**2026-12-17 · F9-T02 · Histórico paginado por cursor e KPIs via `Resumos` (D-68, E-14)**
+
+- **Decisões e IDs:** F9-T02; D-68, D-73, E-14, DoD-17, DoD-27, VENHIS-*.
+- **Ambiente:** local e emulador (`verify`, `test:e2e` › `vendas.spec.ts` 9/9).
+- **O que foi feito:**
+  1. `src/modulos/vendas/`: criados `aplicacao/consultaHistorico.ts`, `aplicacao/relatoriosPortas.ts` e `infra/consultaVendasV2.ts` (+ `.test.ts`, paginação de 25 vendas via `registradaEm desc` e índices do §5.4, omitindo custos sem `custo.ver`), além de `useHistorico.ts`, `TelaDoHistorico.tsx` (botão "Carregar mais"), `IndicadoresDoHistorico.tsx`, `modulo.ui.ts` (slot `vendas.historico.kpis`) e `dependenciasDeVendas.ts`.
+  2. `src/modulos/relatorios/`: criados `dominio/registroDeRelatorios.ts` (+ `.test.ts`, E-14), `dominio/agregacaoResumos.ts` (+ `.test.ts`), `aplicacao/relatoriosV2.ts` (+ `.test.ts`, leitura de `Resumos/{AAAA-MM-DD}`, `count()` com `array-contains-any` para filtros múltiplos e fallback local para combinações/órfãos), `infra/repositorioResumosV2.ts` (+ `.test.ts`), `modulo.ui.ts` e `ui/SlotIndicadoresDoHistorico.tsx`.
+  3. `src/app/{colecoesDaSessao.ts,composicao.ts,modulos.ui.ts,layout/AppShell.tsx}`, `src/plataforma/ui/layout/Slots.tsx`, `tests/e2e/suporte/dadosVendas.ts` e `tests/extensao/extensao.test.tsx`: remoção do listener irrestrito da coleção `Vendas` na sessão e ligação do módulo `relatorios`.
+- **Como verificar:** `npx vitest run src/modulos/relatorios src/modulos/vendas/infra/consultaVendasV2.test.ts` e `npm run test:e2e -- tests/e2e/vendas.spec.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** restaurar `Vendas` em `colecoesDaSessao.ts` e reverter arquivos de paginação e `relatorios`.
+
+## R-0168
+
+**2026-12-17 · F9-T03 · Ranking de categorias do PDV via `Resumos` com cache diário**
+
+- **Decisões e IDs:** F9-T03; D-68, §10, PDVCAT-03, PDVCAT-04.
+- **Ambiente:** local e emulador (`verify`, `test:e2e` › `pdv.spec.ts`).
+- **O que foi feito:**
+  1. `src/modulos/relatorios/aplicacao/relatoriosV2.ts` e `infra/repositorioResumosV2.ts`: `FonteDeRankingDeCategorias` lê os últimos 180 dias de `Resumos.porCategoria` e grava em `ArmazenamentoDaSessao` indexado pelo dia local (`ranking_{AAAA-MM-DD}`), zerando leituras nas aberturas seguintes do dia.
+  2. `src/modulos/vendas/ui/pdv/{dependencias.ts,TelaDoPdv.tsx,PainelDoCatalogo.tsx,catalogoDoPdv.ts}`: `categoriasDoPdv` aceita mapa pré-agregado sem depender do listener da coleção `Vendas`.
+- **Como verificar:** `npx vitest run src/modulos/relatorios/aplicacao/relatoriosV2.test.ts src/modulos/relatorios/infra/repositorioResumosV2.test.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** reverter alterações em `catalogoDoPdv.ts`, `TelaDoPdv.tsx` e `relatoriosV2.ts`.
+
+## R-0169
+
+**2026-12-17 · F9-T04 · PWA offline, `@fontsource/inter`, `theme-color` e CSP estrita**
+
+- **Decisões e IDs:** F9-T04; D-19, DoD-16, DoD-19, E-22.
+- **Ambiente:** local (`build`, `verify`) e emulador (`lighthouse.mjs` no Chrome padrão).
+- **O que foi feito:**
+  1. `package.json`: instaladas versões exatas `@fontsource/inter@5.3.2` e `vite-plugin-pwa@2.0.0`; ícones `public/pwa-192.png` (11.774 bytes) e `public/pwa-512.png` (34.308 bytes) gerados a partir de `public/favicon.svg`, junto com `public/manifest.webmanifest`.
+  2. `vite.config.js`, `index.html`, `src/app/{main.tsx,pwa.ts,pwa.test.ts}`, `src/app/layout/BannersDoShell.tsx`: SW Workbox (`registerType: 'prompt'`, `dist/sw.js` com 129 entradas em precache), fontes `@fontsource/inter/latin-{400..800}.css` locais e aviso de atualização no shell ("Nova versão disponível" + "Atualizar").
+  3. `src/plataforma/ui/estilos/temas.ts` (`COR_THEME_META`), `public/tema-inicial.js`, `src/app/providers/TemaProvider.tsx`, `firebase.json` e `tests/unidade/cabecalhosDeSeguranca.test.ts`: `<meta name="theme-color">` acompanha o tema e CSP remove domínios do Google Fonts adicionando `worker-src 'self'; manifest-src 'self'`.
+  4. **Bundle e Lighthouse (DoD-16 / DoD-19):** abertura `135,6 kB` gzip (limite `250 kB`), `depoisDoLogin` `241,76 kB`, total `454,12 kB` (`.size-limit.mjs` atualizado com `SlotIndicadoresDoHistorico` `195 B`). Lighthouse Mobile (throttling padrão 4x/4G, `--mode emulator`): **Performance 97**, **Accessibility 100**, **Best Practices 100** (`FCP 1,0 s`, `LCP 2,7 s`, `TBT 50 ms`, `CLS 0`, `SI 1,1 s`).
+- **Como verificar:** `npm run check:bundle` e auditoria Lighthouse sobre `vite preview --mode emulator`.
+- **Impacto em dados de produção:** nenhum (não publicado; aguardando autorização de commit e deploy).
+- **Como reverter:** remover `VitePWA`, reverter CSP em `firebase.json` e arquivos `public/pwa-*` / `src/app/pwa.ts`.
+
+## R-0170
+
+**2026-12-17 · F9-T05 · Experiência offline, fila pendente/rejeitada e desvio de relógio**
+
+- **Decisões e IDs:** F9-T05; DoD-18, RSK-06, §4.6, PDVVEN-22, SHELL-31.
+- **Ambiente:** local e emulador (`verify`, `test:e2e` › `pdvSemRede.spec.ts` 3/3).
+- **O que foi feito:**
+  1. `src/plataforma/dominio/datas.ts` (+ `.test.ts`) e `src/plataforma/infra/sync/desvioDeRelogio.ts` (+ `.test.ts`): `LIMITE_DESVIO_RELOGIO_MS` (5 min) e checagem por `HEAD /tema-inicial.js` via cabeçalho HTTP `Date` sem gerar leituras no Firestore.
+  2. `src/app/providers/{conexao.ts,ConexaoProvider.tsx}` e `src/app/layout/{Navbar.tsx,BannersDoShell.tsx,AppShell.tsx}`: selos compactos "Sem conexão" e `{n} pendente(s)`, alerta "Relógio desajustado" e aviso com ações "Restaurar no carrinho" / "Dispensar" para vendas recusadas pelo servidor.
+  3. `src/modulos/vendas/ui/{vendasPendentes.ts,vendasPendentes.test.ts}` e `pdv/{useFinalizarVenda.ts,.test.tsx,useVendaDoPdv.ts,VendaRegistradaModal.tsx,TelaDoPdv.tsx,dependencias.ts}`: persistência por conta/empresa/loja da fila pendente, registro de erro em `ErrosApp` em recusa, selo "Pendente de envio" no modal e restauração do rascunho no carrinho.
+  4. `tests/e2e/pdvSemRede.spec.ts`: ampliado para validar selos offline/pendente e sincronização sem duplicidade, além de novo teste simulando cabeçalho `Date` deslocado em +10 min.
+- **Como verificar:** `npm run test:e2e -- tests/e2e/pdvSemRede.spec.ts` e `npx vitest run src/plataforma/dominio/datas.test.ts src/plataforma/infra/sync/desvioDeRelogio.test.ts src/modulos/vendas/ui/vendasPendentes.test.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** reverter os arquivos da fila e o banner de relógio desajustado.
+
+## R-0171
+
+**2026-12-17 · F9-T06 · Otimização de render, virtualização ≥ 300 itens e fallback JPEG no Safari**
+
+- **Decisões e IDs:** F9-T06; Lista "baixa", PDVCAT-13, PROD-10.
+- **Ambiente:** local (`verify`, `check:estilos`, `check:tamanho`).
+- **O que foi feito:**
+  1. `src/plataforma/ui/imagem/converterParaWebp.ts` (+ `.test.ts`), `src/modulos/catalogo/infra/fotoV2.ts` (+ `.test.ts`) e `src/modulos/catalogo/ui/produtos/useProdutoForm.ts`: fallback JPEG sobre fundo branco quando `canvas.toDataURL('image/webp')` não retorna WebP (Safari antigo), redução iterativa até `limiteBytes` (`300 KiB` / `8 KiB` miniatura) e detecção de dimensões JPEG (SOF0/1/2) no cliente.
+  2. `src/plataforma/ui/componentes/ListaVirtualizada.tsx` (+ `.module.css`, `.test.tsx`): DOM normal abaixo de 300 itens e janela virtualizada com `grid-column: 1 / -1` e `--altura-topo`/`--altura-base` acima de 300, integrada em `GradeDoCatalogo.tsx`, `GruposDeProdutos.tsx` (Produtos e Estoque) e `TelaDoHistorico.tsx`.
+  3. `CardDoProduto.tsx`, `CartaoDoProduto.tsx`, `CartaoDaVenda.tsx`, `LinhaDoEstoque.tsx` (`React.memo` e `decoding="async"` nas miniaturas) e `src/app/colecoesDaSessao.ts` (`useContagensDasColecoes` no `AppShell` para evitar re-renders ao editar itens).
+- **Como verificar:** `npx vitest run src/plataforma/ui/imagem/converterParaWebp.test.ts src/modulos/catalogo/infra/fotoV2.test.ts src/plataforma/ui/componentes/ListaVirtualizada.test.tsx`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** remover `ListaVirtualizada`, `useContagensDasColecoes` e reverter o fallback JPEG.
+
+## R-0172
+
+**2026-12-17 · F9-T07 · Acessibilidade WCAG 2.2 AA e `axe-core` no CI e E2E**
+
+- **Decisões e IDs:** F9-T07; DoD-20, P-4, `SHELL-14`.
+- **Ambiente:** local (`verify`) e emulador (`test:e2e` › `acessibilidade.spec.ts` 3/3).
+- **O que foi feito:**
+  1. `index.html` e `src/plataforma/ui/estilos/base.css`: zoom liberado (removidos `maximum-scale=1.0` e `user-scalable=no`), `touch-action: manipulation`, contorno visível em `:focus-visible` e classe `.pular-para-conteudo`.
+  2. `src/plataforma/ui/estilos/tokens.css` (`--rgb-verde-escuro`, `--primary`, `--danger`, `--warning`, `--text-muted`, `--accent` e `:root[data-theme='dark']` após `:root`) e CSS Modules de Produtos, PDV, Vendas, Estoque e Regras (`--texto-sobre-primaria`, `--cor-sucesso`, `--cor-informacao`, `--cor-colecao`), atingindo razão ≥ 4,5:1 (≥ 3:1 texto grande) em ambos os temas.
+  3. `src/app/layout/{AppShell.tsx,Navbar.tsx,SeletorOrigem.tsx}` e `src/modulos/equipe/ui/TelaDeLogin.tsx`: link "Pular para o conteúdo" para `<main id="conteudo-principal" tabIndex={-1}>`, `<main>` e dimensões explícitas `54×54` no login, `<nav aria-label>`, `<output>` nos selos, `aria-label` em ícones/select de origem e `aria-hidden="true"` em ícones decorativos.
+  4. `tests/unidade/acessibilidade.test.tsx` e `tests/e2e/acessibilidade.spec.ts`: auditoria WCAG 2.2 AA com `axe-core` em Login, PDV, Vendas, Produtos e Preços nos temas claro e escuro (`0` violações sérias ou críticas) e navegação por teclado.
+- **Como verificar:** `npx vitest run tests/unidade/acessibilidade.test.tsx` e `npm run test:e2e -- tests/e2e/acessibilidade.spec.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** reverter os tokens de contraste, `base.css`, `index.html` e arquivos de teste adicionados.
+
+## R-0173
+
+**2026-12-17 · F9-T08 · Monitor de cota Spark (`npm run ops:cota`) e validação §10 (DoD-17)**
+
+- **Decisões e IDs:** F9-T08; DoD-17, §10, RSK-01.
+- **Ambiente:** local (testes unitários com rede bloqueada) e **leitura** em produção (`crodiloja-599eb`, somente GET).
+- **O que foi feito:**
+  1. `scripts/ops/lib/leitura.mjs`, `scripts/ops/lib/cotaCalculo.mjs`, `scripts/ops/cota.mjs` (+ `scripts/ops/cota.test.ts`) e `package.json` (`ops:cota`): consulta séries diárias do Cloud Monitoring (`monitoring.googleapis.com/v3`) e documentos `Empresas` + `Uso/atual` (somente leitura), estima armazenamento e projeta pico de feira conforme §10 contra cota Spark (`50.000` leituras, `20.000` escritas, `1.024 MiB`, teto DoD-17 `≤ 40%`).
+  2. **Leitura real em produção (`npm run ops:cota` em 2026-12-17):** pico observado em 7 dias de `13.684/50.000` leituras (`27,4%`) e `1.945/20.000` escritas (`9,7%`); armazenamento estimado `2,79 MiB / 1.024 MiB` (`0,3%`, `182` produtos, `196` vendas); projeção de pico §10 **12.300/50.000 leituras (24,6%)** e **2.300/20.000 escritas (11,5%)** → **DoD-17: ATENDE**.
+  3. **Consolidação da Fase 9:** `npm run verify` (`213` arquivos, `1.141` testes, `97,13%` branches `1458/1501`), `npm run test:rules` (`7` arquivos, `178` testes, `100,0%` de `5.209` expressões), `npm run test:integracao` (`4` arquivos, `31` testes), `npm run test:e2e` (`65` testes aprovados entre execução completa e revalidações em `shell.spec.ts` `16/16` e `vendas.spec.ts` `9/9`) e `npm run check:segredos` (`0` vazamentos). Mudanças ainda não commitadas nem publicadas, aguardando autorização do usuário.
+- **Como verificar:** `npx vitest run scripts/ops/cota.test.ts`, `npm run ops:cota`, `npm run verify`, `npm run test:rules`, `npm run test:integracao`, `npm run test:e2e` e `npm run check:segredos`.
+- **Impacto em dados de produção:** nenhum (apenas leitura via `ops:cota`).
+- **Como reverter:** remover `scripts/ops/cota*` e o script `ops:cota` em `package.json`.

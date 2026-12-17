@@ -22,7 +22,7 @@ function sistemaFalso() {
 function montar(online: boolean, recarregar = vi.fn<() => void>()) {
   const falso = sistemaFalso();
   render(
-    <ContextoDaConexao value={{ online }}>
+    <ContextoDaConexao value={{ online, relogioDesajustado: false, desvioMs: 0 }}>
       <VersionGate sistema={falso.sistema} versaoDoApp="1.1.0+abc1234" recarregar={recarregar}>
         <div>app</div>
       </VersionGate>

@@ -28,11 +28,16 @@ export function SeletorOrigem({ origens, origemAtual, escolher, abrirOrigens }: 
 
   return (
     <div className={css.seletor}>
-      <Calendar size={16} color="var(--primary)" />
+      <Calendar size={16} color="var(--primary)" aria-hidden="true" />
       <span className={css.rotulo}>{t('shell.origem.rotulo')}</span>
 
       {ordenadas.length > 0 ? (
-        <select value={origemAtual || ''} onChange={(e) => escolher(e.target.value)} className={css.lista}>
+        <select
+          aria-label={t('shell.origem.rotulo')}
+          value={origemAtual || ''}
+          onChange={(e) => escolher(e.target.value)}
+          className={css.lista}
+        >
           {ordenadas.map((origem) => (
             <option key={origem.id} value={origem.id} className={css.opcao}>
               {nomeDe(origem)}
@@ -46,8 +51,14 @@ export function SeletorOrigem({ origens, origemAtual, escolher, abrirOrigens }: 
       ) : null}
 
       {podeGerirOrigens && (
-        <button type="button" onClick={abrirOrigens} title={t('shell.origem.adicionar')} className={css.adicionar}>
-          <Plus size={14} />
+        <button
+          type="button"
+          onClick={abrirOrigens}
+          title={t('shell.origem.adicionar')}
+          aria-label={t('shell.origem.adicionar')}
+          className={css.adicionar}
+        >
+          <Plus size={14} aria-hidden="true" />
         </button>
       )}
     </div>

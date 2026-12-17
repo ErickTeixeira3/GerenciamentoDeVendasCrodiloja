@@ -11,6 +11,7 @@ import { UI_DO_ESTOQUE } from '@modulos/estoque/modulo.ui';
 import { UI_DE_PAGAMENTOS } from '@modulos/pagamentos/modulo.ui';
 import { UI_DA_PRECIFICACAO } from '@modulos/precificacao/modulo.ui';
 import { UI_DAS_PROMOCOES } from '@modulos/promocoes/modulo.ui';
+import { UI_DE_RELATORIOS } from '@modulos/relatorios/modulo.ui';
 import { UI_DE_VENDAS } from '@modulos/vendas/modulo.ui';
 import {
   montarAbas,
@@ -34,6 +35,7 @@ export const MODULOS_DE_UI: readonly ModuloUiDef<ComponenteDaSecao, ComponenteDe
   UI_DA_PRECIFICACAO,
   UI_DAS_PROMOCOES,
   UI_DE_PAGAMENTOS,
+  UI_DE_RELATORIOS,
   UI_DA_EQUIPE,
   UI_DA_EMPRESA,
   UI_DO_ADMIN,

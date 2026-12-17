@@ -63,3 +63,20 @@ export function diaNoFuso(instante: Date, fusoHorario: string): string {
 export function mesNoFuso(instante: Date, fusoHorario: string): string {
   return diaNoFuso(instante, fusoHorario).slice(0, 7);
 }
+
+/** Tolerância máxima para diferença entre o relógio do aparelho e o servidor (F9-T05). */
+export const LIMITE_DESVIO_RELOGIO_MS = 5 * 60 * 1000;
+
+/** Diferença absoluta em ms entre a hora do aparelho e a hora do servidor. */
+export function desvioDeRelogioMs(horaLocal: Date, horaServidor: Date): number {
+  return Math.abs(horaLocal.getTime() - horaServidor.getTime());
+}
+
+/** Indica se o relógio do aparelho diverge do servidor acima do limite tolerado (F9-T05). */
+export function relogioDesajustado(
+  horaLocal: Date,
+  horaServidor: Date | null,
+  limiteMs = LIMITE_DESVIO_RELOGIO_MS,
+): boolean {
+  return horaServidor !== null && desvioDeRelogioMs(horaLocal, horaServidor) > limiteMs;
+}

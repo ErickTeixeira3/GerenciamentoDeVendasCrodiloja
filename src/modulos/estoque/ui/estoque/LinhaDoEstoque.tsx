@@ -2,6 +2,7 @@
 // situação, nome e preços; o estoque no depósito (ou a soma); com um depósito escolhido, −1, +1 e "Definir X", que
 // abre o campo (Enter salva, Esc cancela).
 import { AlertTriangle, Check, Edit3, History, Layers, Minus, Plus, X } from 'lucide-react';
+import { memo } from 'react';
 
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
@@ -27,7 +28,7 @@ export interface PropsDaLinha {
   readonly aoHistorico?: () => void;
 }
 
-export function LinhaDoEstoque(props: PropsDaLinha) {
+export const LinhaDoEstoque = memo(function LinhaDoEstoque(props: PropsDaLinha) {
   const { produto: p, estoque, categoria, colecao, deposito, edicao } = props;
   const negativo = estoque < 0;
   return (
@@ -140,4 +141,4 @@ export function LinhaDoEstoque(props: PropsDaLinha) {
       </div>
     </div>
   );
-}
+});

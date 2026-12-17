@@ -39,6 +39,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  touch-action: manipulation;
+}
+
 html,
 body {
   height: 100%;
@@ -114,7 +118,40 @@ body {
   animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Utilitários táteis */
+/* Utilitários táteis e acessibilidade (F9-T07) */
+button,
+a,
+input,
+select,
+textarea,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.pular-para-conteudo {
+  position: fixed;
+  top: -100px;
+  left: 12px;
+  z-index: var(--camada-aviso);
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-lg);
+}
+
+.pular-para-conteudo:focus {
+  top: 12px;
+}
+
 button {
   font-family: inherit;
   cursor: pointer;

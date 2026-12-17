@@ -32,8 +32,8 @@
 
 .seloDaTaxa {
   font-size: 11px;
-  color: rgb(var(--rgb-ambar-escuro));
-  background: rgb(var(--rgb-ambar-escuro) / 0.12);
+  color: var(--warning);
+  background: var(--warning-light);
 }
 
 .origem {
@@ -130,7 +130,7 @@
 
 .colecao {
   background: rgb(var(--rgb-roxo) / 0.12);
-  color: rgb(var(--rgb-roxo));
+  color: var(--cor-colecao);
 }
 
 .valoresDoItem {

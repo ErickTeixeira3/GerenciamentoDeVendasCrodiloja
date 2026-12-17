@@ -18,3 +18,14 @@ export {
   type VendaRegistradaNoAparelho,
   type VendasV2,
 } from '../../aplicacao/vendasV2';
+export type {
+  FiltroDeConsultaDeVendas,
+  FonteDeHistoricoPaginado,
+  PaginaDeVendas,
+  VendaListadaTela,
+} from '../../aplicacao/consultaHistorico';
+export type {
+  FonteDeIndicadoresDeVendas,
+  FonteDeRankingDeCategorias,
+  IndicadoresDeVendas,
+} from '../../aplicacao/relatoriosPortas';

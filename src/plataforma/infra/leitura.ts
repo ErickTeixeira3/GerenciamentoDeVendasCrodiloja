@@ -1,8 +1,9 @@
-// Leitura dos dados da sessão (F3-T03, F7-T04, F7-T07; D-72, D-75): ouvir coleções e documentos, ler versões
-// históricas (`Versoes/{n}` ou `vigenteDesde <= em`), consultar coleções com filtros e ler do cache sem rede.
+// Leitura dos dados da sessão (F3-T03, F7-T04, F7-T07, F9-T01, F9-T02; D-72, D-75): ouvir coleções/filtros, ler
+// versões históricas (`Versoes/{n}` ou `vigenteDesde <= em`), consultar com paginação/contagem e ler do cache.
 import {
   collection,
   doc,
+  getCountFromServer,
   getDoc,
   getDocFromCache,
   getDocs,
@@ -14,37 +15,39 @@ import {
   where,
   type Firestore,
   type Query,
-  type QueryConstraint,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 
 import type { ErroApp } from '../dominio/erros';
 import type { Alvo, Dados } from '../aplicacao/unidadeDeTrabalho';
 import type { CaminhosDeLeitura } from '../tenancy/caminhos';
 import { erroDoFirebase } from './firebase/erros';
+import {
+  casaFiltroDocumento,
+  compararValores,
+  montarRestricoesFirestore,
+  ordenarDocumentos,
+  type AoFalhar,
+  type DocumentoLido,
+  type FiltroDeLeitura,
+  type OpcoesDeConsultaPaginada,
+  type OrdemDaLeitura,
+  type PaginaDeDocumentos,
+} from './leituraConsultas';
 import type { BancoEmMemoria } from './unidadeDeTrabalho/memoria';
 
-export interface DocumentoLido {
-  readonly id: string;
-  readonly dados: Dados;
-}
-
-export interface OrdemDaLeitura {
-  readonly campo: string;
-  readonly direcao: 'asc' | 'desc';
-}
-
-export interface FiltroDeLeitura {
-  readonly campo: string;
-  readonly op: '==' | '<=' | '>=' | '<' | '>';
-  readonly valor: unknown;
-}
-
-/** O erro chega traduzido, com o original em `causa`. */
-export type AoFalhar = (erro: ErroApp) => void;
+export type { AoFalhar, DocumentoLido, FiltroDeLeitura, OpcoesDeConsultaPaginada, OrdemDaLeitura, PaginaDeDocumentos };
 
 export interface Leitor {
   ouvirColecao(
     chave: string,
+    ordem: OrdemDaLeitura | null,
+    aoMudar: (documentos: readonly DocumentoLido[]) => void,
+    aoFalhar: AoFalhar,
+  ): () => void;
+  ouvirColecaoComFiltros(
+    chave: string,
+    filtros: readonly FiltroDeLeitura[],
     ordem: OrdemDaLeitura | null,
     aoMudar: (documentos: readonly DocumentoLido[]) => void,
     aoFalhar: AoFalhar,
@@ -66,6 +69,10 @@ export interface Leitor {
     ordem?: OrdemDaLeitura | null,
     limite?: number,
   ): Promise<readonly DocumentoLido[]>;
+  /** Consulta paginada por cursor (`startAfter` no Firestore; `id` do último doc em memória). */
+  consultarColecaoPaginada(chave: string, opcoes: OpcoesDeConsultaPaginada): Promise<PaginaDeDocumentos>;
+  /** Contagem no servidor com `getCountFromServer` (1 leitura por consulta) e fallback para cache se offline. */
+  contarColecao(chave: string, filtros?: readonly FiltroDeLeitura[]): Promise<number>;
   /**
    * Os documentos da coleção que estão no cache do aparelho, sem ir à rede (F6-T02.e: as promoções ativas no registro
    * da venda offline). Sem cache, lista vazia.
@@ -95,22 +102,27 @@ const caminhoDoAlvo = (caminhos: CaminhosDeLeitura, alvo: Alvo): string =>
     ? caminhos.versao(alvo.colecao, alvo.id, alvo.versao)
     : caminhos.documento(alvo.colecao, alvo.id);
 
-async function consultarQuery(q: Query): Promise<readonly DocumentoLido[]> {
+async function consultarSnapshots(q: Query): Promise<readonly QueryDocumentSnapshot[]> {
   try {
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ id: d.id, dados: d.data() }));
+    return snap.docs;
   } catch (causa) {
     const traduzido = erroDoFirebase(causa);
     if (traduzido.codigo === 'rede.indisponivel') {
       try {
         const cache = await getDocsFromCache(q);
-        return cache.docs.map((d) => ({ id: d.id, dados: d.data() }));
+        return cache.docs;
       } catch {
         return [];
       }
     }
     throw traduzido;
   }
+}
+
+async function consultarQuery(q: Query): Promise<readonly DocumentoLido[]> {
+  const docs = await consultarSnapshots(q);
+  return docs.map((d) => ({ id: d.id, dados: d.data() }));
 }
 
 export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura): Leitor {
@@ -137,6 +149,16 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       const ref = collection(db, caminhos.colecao(chave));
       return onSnapshot(
         ordem ? query(ref, orderBy(ordem.campo, ordem.direcao)) : ref,
+        (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: d.data() }))),
+        (causa) => aoFalhar(erroDoFirebase(causa)),
+      );
+    },
+    ouvirColecaoComFiltros(chave, filtros, ordem, aoMudar, aoFalhar) {
+      const ref = collection(db, caminhos.colecao(chave));
+      const restricoes = montarRestricoesFirestore(filtros, ordem);
+      const q = restricoes.length > 0 ? query(ref, ...restricoes) : ref;
+      return onSnapshot(
+        q,
         (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: d.data() }))),
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
@@ -172,10 +194,41 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       return lerDocumento(baseAlvo);
     },
     async consultarColecao(chave, filtros, ordem = null, limite) {
-      const constraints: QueryConstraint[] = filtros.map((f) => where(f.campo, f.op, f.valor));
-      if (ordem) constraints.push(orderBy(ordem.campo, ordem.direcao));
-      if (limite !== undefined) constraints.push(limit(limite));
-      return consultarQuery(query(collection(db, caminhos.colecao(chave)), ...constraints));
+      const restricoes = montarRestricoesFirestore(filtros, ordem, limite);
+      const ref = collection(db, caminhos.colecao(chave));
+      return consultarQuery(restricoes.length > 0 ? query(ref, ...restricoes) : ref);
+    },
+    async consultarColecaoPaginada(chave, { filtros, ordem = null, limite, cursor = null }) {
+      const tamanho = Math.max(1, Math.floor(limite));
+      const restricoes = montarRestricoesFirestore(filtros, ordem, tamanho + 1, cursor);
+      const docs = await consultarSnapshots(query(collection(db, caminhos.colecao(chave)), ...restricoes));
+      const temMais = docs.length > tamanho;
+      const pagina = temMais ? docs.slice(0, tamanho) : docs;
+      return {
+        documentos: pagina.map((d) => ({ id: d.id, dados: d.data() })),
+        proximoCursor: temMais ? (pagina[pagina.length - 1] ?? null) : null,
+        temMais,
+      };
+    },
+    async contarColecao(chave, filtros = []) {
+      const ref = collection(db, caminhos.colecao(chave));
+      const restricoes = montarRestricoesFirestore(filtros);
+      const q = restricoes.length > 0 ? query(ref, ...restricoes) : ref;
+      try {
+        const snap = await getCountFromServer(q);
+        return snap.data().count;
+      } catch (causa) {
+        const traduzido = erroDoFirebase(causa);
+        if (traduzido.codigo === 'rede.indisponivel') {
+          try {
+            const cache = await getDocsFromCache(q);
+            return cache.size;
+          } catch {
+            return 0;
+          }
+        }
+        throw traduzido;
+      }
     },
     async lerColecaoDoCache(chave) {
       try {
@@ -186,37 +239,6 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       }
     },
   };
-}
-
-function comparar(a: unknown, b: unknown): number {
-  const valor = (v: unknown) => (v instanceof Date ? v.getTime() : v);
-  const [x, y] = [valor(a), valor(b)];
-  if (x === y) return 0;
-  if (x === undefined || x === null) return -1;
-  if (y === undefined || y === null) return 1;
-  return (x as number) < (y as number) ? -1 : 1;
-}
-
-const normalizarComparable = (v: unknown): unknown => {
-  if (v instanceof Date) return v.getTime();
-  if (v && typeof v === 'object' && 'toDate' in v && typeof v.toDate === 'function') {
-    return (v as { toDate(): Date }).toDate().getTime();
-  }
-  if (v && typeof v === 'object' && 'seconds' in v && typeof v.seconds === 'number') {
-    return v.seconds * 1000;
-  }
-  return v;
-};
-
-function casaFiltro(dados: Dados, f: FiltroDeLeitura): boolean {
-  const a = normalizarComparable(dados[f.campo]);
-  const b = normalizarComparable(f.valor);
-  if (f.op === '==') return a === b;
-  if (a === undefined || a === null || b === undefined || b === null) return false;
-  if (f.op === '<=') return (a as number) <= (b as number);
-  if (f.op === '>=') return (a as number) >= (b as number);
-  if (f.op === '<') return (a as number) < (b as number);
-  return (a as number) > (b as number);
 }
 
 /** Leitor dos testes: entrega de novo a cada gravação no banco em memória; o cache é o próprio banco. */
@@ -231,17 +253,20 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
       .filter((c) => c.startsWith(prefixo) && !c.slice(prefixo.length).includes('/'))
       .map((c) => ({ id: c.slice(prefixo.length), dados: banco.ler(c) as Dados }));
   const daColecao = (chave: string): DocumentoLido[] => listarDePrefixo(`${caminhos.colecao(chave)}/`);
+  const filtrarEOrdenar = (
+    chave: string,
+    filtros: readonly FiltroDeLeitura[],
+    ordem: OrdemDaLeitura | null | undefined,
+  ) =>
+    ordenarDocumentos(
+      daColecao(chave).filter((d) => filtros.every((f) => casaFiltroDocumento(d, f))),
+      ordem,
+    );
+
   return {
-    ouvirColecao(chave, ordem, aoMudar) {
-      return ouvir(() => {
-        const documentos = daColecao(chave);
-        if (ordem) {
-          const sinal = ordem.direcao === 'asc' ? 1 : -1;
-          documentos.sort((a, b) => sinal * comparar(a.dados[ordem.campo], b.dados[ordem.campo]));
-        }
-        aoMudar(documentos);
-      });
-    },
+    ouvirColecao: (chave, ordem, aoMudar) => ouvir(() => aoMudar(ordenarDocumentos(daColecao(chave), ordem))),
+    ouvirColecaoComFiltros: (chave, filtros, ordem, aoMudar) =>
+      ouvir(() => aoMudar(filtrarEOrdenar(chave, filtros, ordem))),
     ouvirDocumento(alvo, aoMudar) {
       const caminho = caminhoDoAlvo(caminhos, alvo);
       return ouvir(() => aoMudar(banco.ler(caminho)));
@@ -250,22 +275,33 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
     lerDocumento: async (alvo) => Promise.resolve(banco.ler(caminhoDoAlvo(caminhos, alvo))),
     async lerVersaoVigente(alvo, em) {
       const versoes = listarDePrefixo(`${caminhos.versoes(alvo.colecao, alvo.id)}/`)
-        .filter((d) => casaFiltro(d.dados, { campo: 'vigenteDesde', op: '<=', valor: em }))
-        .sort((a, b) => -comparar(a.dados['vigenteDesde'], b.dados['vigenteDesde']));
+        .filter((d) => casaFiltroDocumento(d, { campo: 'vigenteDesde', op: '<=', valor: em }))
+        .sort((a, b) => -compararValores(a.dados['vigenteDesde'], b.dados['vigenteDesde']));
       if (versoes[0]) return versoes[0].dados;
       const v1 = banco.ler(caminhos.versao(alvo.colecao, alvo.id, 1));
       if (v1) return v1;
       return banco.ler(caminhos.documento(alvo.colecao, alvo.id));
     },
     async consultarColecao(chave, filtros, ordem = null, limite) {
-      let lista = daColecao(chave).filter((d) => filtros.every((f) => casaFiltro(d.dados, f)));
-      if (ordem) {
-        const sinal = ordem.direcao === 'asc' ? 1 : -1;
-        lista = [...lista].sort((a, b) => sinal * comparar(a.dados[ordem.campo], b.dados[ordem.campo]));
-      }
+      let lista = filtrarEOrdenar(chave, filtros, ordem);
       if (limite !== undefined) lista = lista.slice(0, limite);
       return Promise.resolve(lista);
     },
+    async consultarColecaoPaginada(chave, { filtros, ordem = null, limite, cursor = null }) {
+      const tamanho = Math.max(1, Math.floor(limite));
+      const ordenada = filtrarEOrdenar(chave, filtros, ordem);
+      const inicio = typeof cursor === 'string' ? ordenada.findIndex((d) => d.id === cursor) + 1 : 0;
+      const restante = ordenada.slice(inicio > 0 ? inicio : 0);
+      const temMais = restante.length > tamanho;
+      const documentos = temMais ? restante.slice(0, tamanho) : restante;
+      return Promise.resolve({
+        documentos,
+        proximoCursor: temMais ? (documentos[documentos.length - 1]?.id ?? null) : null,
+        temMais,
+      });
+    },
+    contarColecao: async (chave, filtros = []) =>
+      Promise.resolve(daColecao(chave).filter((d) => filtros.every((f) => casaFiltroDocumento(d, f))).length),
     lerColecaoDoCache: async (chave) => Promise.resolve(daColecao(chave)),
   };
 }

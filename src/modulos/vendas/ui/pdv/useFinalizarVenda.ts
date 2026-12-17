@@ -3,7 +3,8 @@
 // mudar itens, desconto nem forma) e um 2º toque em "Finalizar" é ignorado. Gravada, sai do carrinho só o que foi
 // vendido (`descartarVendaEnviada`) e a observação, que foi com a venda; antes, o carrinho inteiro era limpo e um
 // item posto durante a gravação sumia.
-import type { Result } from '@plataforma/dominio/erros';
+import { centavosDeReais } from '@plataforma/dominio/dinheiro';
+import type { ErroApp, Result } from '@plataforma/dominio/erros';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
@@ -11,9 +12,16 @@ import { useAsyncAction } from '@plataforma/ui/hooks/useAsyncAction';
 import type { DocumentoDaVendaV1, VendaRegistradaNoAparelho } from '../../aplicacao/vendasV2';
 import { descartarVendaEnviada } from '../../dominio/checkout/carrinho';
 import { DESCONTO_MANUAL_ZERADO, type StoreDoCarrinho } from '../carrinho';
+import type { StoreDeVendasPendentes } from '../vendasPendentes';
 
 /** O caso de uso `vendas.registrar` da sessão. */
 export type RegistrarVenda = (venda: DocumentoDaVendaV1) => Promise<Result<VendaRegistradaNoAparelho>>;
+
+export interface OpcoesFinalizarVenda {
+  readonly vendasPendentes?: StoreDeVendasPendentes;
+  readonly registrarErro?: (erro: ErroApp) => void;
+  readonly agoraMs?: () => number;
+}
 
 export interface FinalizacaoDaVenda {
   /** Grava a venda; devolve o id, ou `null` se falhou (o aviso já foi mostrado) ou se já havia uma gravando. */
@@ -21,18 +29,38 @@ export interface FinalizacaoDaVenda {
   readonly gravando: boolean;
 }
 
-export function useFinalizarVenda(carrinho: StoreDoCarrinho, registrar: RegistrarVenda): FinalizacaoDaVenda {
+export function useFinalizarVenda(
+  carrinho: StoreDoCarrinho,
+  registrar: RegistrarVenda,
+  opcoes: OpcoesFinalizarVenda = {},
+): FinalizacaoDaVenda {
+  const { vendasPendentes, registrarErro, agoraMs = Date.now } = opcoes;
   const { executar, executando } = useAsyncAction(async (venda: DocumentoDaVendaV1): Promise<string | null> => {
-    const enviados = carrinho.getState().itens;
+    const estadoInicial = carrinho.getState();
+    const enviados = estadoInicial.itens;
     const r = await registrar(venda);
     if (!r.ok) {
       console.error('Erro ao salvar venda:', r.erro);
       toast.error(t('pdv.venda.erro', { mensagem: mensagemDoErro(r.erro) }));
       return null;
     }
-    // A venda já está no aparelho; a recusa do servidor (regras, por exemplo) só vai para o console, como antes.
+    const rascunhoEnviado = { ...estadoInicial, itens: enviados };
+    const totalBruto = typeof venda['total'] === 'number' ? venda['total'] : 0;
+    vendasPendentes?.adicionarPendente({
+      id: r.valor.id,
+      rascunho: rascunhoEnviado,
+      totalCentavos: centavosDeReais(totalBruto),
+      criadaEmMs: agoraMs(),
+    });
     void r.valor.noServidor.then((s) => {
-      if (!s.ok) console.error('Venda recusada pelo servidor:', s.erro.causa ?? s.erro);
+      if (s.ok) {
+        vendasPendentes?.confirmarPendente(r.valor.id);
+        return;
+      }
+      console.error('Venda recusada pelo servidor:', s.erro.causa ?? s.erro);
+      vendasPendentes?.rejeitarPendente(r.valor.id, s.erro.codigo);
+      registrarErro?.(s.erro);
+      toast.error(t('shell.offline.vendaRecusada', { mensagem: mensagemDoErro(s.erro) }));
     });
     toast.success(t('pdv.venda.registrada'));
     carrinho.alterar('itens', (atuais) => descartarVendaEnviada(atuais, enviados));

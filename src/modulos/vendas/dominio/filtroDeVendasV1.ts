@@ -9,6 +9,8 @@ import {
   type ClassificacoesValidas,
 } from '@modulos/catalogo/publico/dominio';
 
+export { SEM_CATEGORIA, SEM_COLECAO };
+
 /** Valor do seletor de origem para todas as origens. */
 export const TODAS_AS_ORIGENS = 'ALL';
 

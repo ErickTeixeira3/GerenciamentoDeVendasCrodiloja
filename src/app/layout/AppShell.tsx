@@ -6,14 +6,18 @@
 // A seção e a aba interna vêm da URL (F4-T02.a e T02.c); cada seção monta na 1ª visita e depois só se esconde
 // (`<Activity>`, F4-T02.b, M7), sem perder filtros e formulários. Desde a F4-T04, as telas das seções vêm sob demanda
 // (`telasDasSecoes.ts`), com o carregamento enquanto chegam.
-import { Activity, Suspense, useEffect, useMemo, useState } from 'react';
+import { Activity, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useStore } from 'zustand';
 
+import { useContagensDasColecoes } from '../colecoesDaSessao';
 import type { ComposicaoDaSessao, EmpresaELoja } from '../composicao';
+import { useConexao } from '../providers/conexao';
+import { aplicarAtualizacao, atualizacaoDisponivel, observarAtualizacaoPwa } from '../pwa';
 import { caminhoDaSecao, lerRota, SECAO_INICIAL, type Secao } from '../rotas';
 import { ErrorBoundary } from '../gates/ErrorBoundary';
 import { SECOES_DECLARADAS, SLOTS_DECLARADOS } from '../modulos.ui';
+import { BannersDoShell } from './BannersDoShell';
 import { Navbar } from './Navbar';
 import { ProvedorDoAdmin } from '@modulos/admin/publico/ui';
 import type { RepositorioDoAdmin } from '@modulos/admin/publico/aplicacao';
@@ -22,12 +26,7 @@ import { ProvedorDaEmpresa } from '@modulos/empresa/publico/ui';
 import { ProvedorDaEquipe } from '@modulos/equipe/publico/ui';
 import { ProvedorDoEstoque } from '@modulos/estoque/publico/ui';
 import { depositosDaTelaV1, OrigensModal, origensDaTelaV1 } from '@modulos/origens/publico/ui';
-import {
-  ProvedorDoHistorico,
-  ProvedorDoPdv,
-  type DependenciasDoHistorico,
-  type DependenciasDoPdv,
-} from '@modulos/vendas/publico/ui';
+import { ProvedorDoHistorico, ProvedorDoPdv, restaurarRascunhoNoCarrinho } from '@modulos/vendas/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { RegistradorDeErros } from '@plataforma/aplicacao/registradorDeErros';
 import { t } from '@plataforma/i18n/t';
@@ -41,27 +40,17 @@ import { ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 import { ProvedorDeSlots } from '@plataforma/ui/layout/Slots';
 
+import { dependenciasDePdvDaSessao, dependenciasDoHistoricoDaSessao } from './dependenciasDeVendas';
 import { dependenciasDePrecos } from './dependenciasDePrecos';
 import { podeVerAba, podeVerSecao } from './permissoesDeTela';
 import { ProvedoresDePrecos } from './ProvedoresDePrecos';
 import { abasDaSecao, precarregarTelas, telaDoModulo } from './telasDasSecoes';
 import { useDependenciasDeProdutos } from './dependenciasDeProdutos';
-import { fonteDaEdicaoV2 } from './edicaoDeVenda';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
 import css from './AppShell.module.css';
 
-// Antes da sessão abrir, as listas vazias de antes (F4-T01.c).
-const SEM_DADOS = Object.freeze({
-  categorias: [],
-  colecoes: [],
-  origens: [],
-  depositos: [],
-  produtos: [],
-  vendas: [],
-  regras: [],
-  promocoes: [],
-  formas: {},
-});
+// Antes da sessão abrir, as listas vazias do cabeçalho (F9-T06: só o topo usa os itens aqui; o resto lê contagem).
+const SEM_ORIGENS_E_DEPOSITOS = Object.freeze({ origens: [], depositos: [] });
 const SEM_SELECOES = Object.freeze({ origemAtual: '', depositoSelecionado: 'all' });
 
 interface Props {
@@ -84,9 +73,17 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
   const subDaUrl = rota.tipo === 'loja' ? rota.sub : null;
   if (subDaUrl && subs[secaoAtual] !== subDaUrl) setSubs({ ...subs, [secaoAtual]: subDaUrl });
 
-  // Dados do Firestore: as stores da sessão, um listener por coleção (F4-T01.c)
-  const dados = useValores(sessao.colecoes, SEM_DADOS);
-  const { origens: events, depositos: deposits } = dados;
+  // Dados do cabeçalho e contagens das abas sem assinar arrays inteiros das demais coleções (F9-T06).
+  const storesTopo = useMemo(
+    () => ({ origens: sessao.colecoes.origens, depositos: sessao.colecoes.depositos }),
+    [sessao],
+  );
+  const { origens: events, depositos: deposits } = useValores(storesTopo, SEM_ORIGENS_E_DEPOSITOS);
+  const contagens = useContagensDasColecoes(sessao.colecoes);
+  const { online, relogioDesajustado } = useConexao();
+  const temAtualizacao = useSyncExternalStore(observarAtualizacaoPwa, atualizacaoDisponivel);
+  const pendentesCount = useStore(sessao.vendasPendentes, (s) => s.pendentes.length);
+  const rejeitadas = useStore(sessao.vendasPendentes, (s) => s.rejeitadas);
 
   // Origem e depósito selecionados: guardados por conta, empresa e loja e validados contra as listas (F4-T01.b, M15)
   const { origemAtual: currentEventId } = useValores(sessao.selecoes, SEM_SELECOES);
@@ -135,36 +132,17 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
         : null,
     [admin, navegar],
   );
-  const dependenciasDoPdv = useMemo<DependenciasDoPdv>(
-    () => ({
-      listas: sessao.colecoes,
-      origemAtual: sessao.selecoes.origemAtual,
-      carrinho: sessao.carrinho,
-      registrar: sessao.casosDeUso.vendas.registrar,
-      lerFoto: (id) => sessao.repositorios.produtos.lerFoto(id),
-    }),
-    [sessao],
+  const dependenciasDoPdv = useMemo(
+    () => dependenciasDePdvDaSessao(sessao, onde, online, errosApp),
+    [sessao, onde, online, errosApp],
   );
-  const dependenciasDoHistorico = useMemo<DependenciasDoHistorico>(() => {
-    const { vendas, origens, produtos, categorias, colecoes, regras } = sessao.colecoes;
-    return {
-      listas: { vendas, origens, produtos, categorias, colecoes, regras },
-      origemAtual: sessao.selecoes.origemAtual,
-      editar: sessao.casosDeUso.vendas.editar,
-      cancelar: sessao.casosDeUso.vendas.cancelar,
-      veCusto,
-      edicaoV2: fonteDaEdicaoV2(sessao),
-    };
-  }, [sessao, veCusto]);
+  const dependenciasDoHistorico = useMemo(() => dependenciasDoHistoricoDaSessao(sessao, veCusto), [sessao, veCusto]);
   const dependenciasDosPrecos = useMemo(() => dependenciasDePrecos(sessao, () => setIsEventModalOpen(true)), [sessao]);
 
   const dependenciasDeProdutos = useDependenciasDeProdutos(sessao);
 
   // As abas de uma seção (F5-T05.a): as declaradas pelos módulos, a ativa pela URL (ou a última, ou a 1ª).
-  const tamanhoDaColecao = (colecao: string) => {
-    const valor: unknown = (dados as Readonly<Record<string, unknown>>)[colecao];
-    return Array.isArray(valor) ? valor.length : undefined;
-  };
+  const tamanhoDaColecao = (colecao: string) => contagens[colecao];
   const abasDe = (secao: Secao): AbasDaSecao | null => {
     const abas = abasDaSecao(secao, tamanhoDaColecao, (a) => podeVerAba(a, estadoSessao));
     const primeira = abas[0];
@@ -183,9 +161,22 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
 
   const origensDoModal = useMemo(() => origensDaTelaV1(events), [events]);
   const depositosDoModal = useMemo(() => depositosDaTelaV1(deposits), [deposits]);
+  const primeiraRejeitada = rejeitadas[0];
+  const restaurarPrimeiraRejeitada = () => {
+    if (!primeiraRejeitada) return;
+    restaurarRascunhoNoCarrinho(sessao.carrinho, primeiraRejeitada.rascunho);
+    sessao.vendasPendentes.removerRejeitada(primeiraRejeitada.id);
+    irParaSecao('pdv');
+  };
+  const dispensarPrimeiraRejeitada = () => {
+    if (primeiraRejeitada) sessao.vendasPendentes.removerRejeitada(primeiraRejeitada.id);
+  };
 
   return (
     <div className={css.shell}>
+      <a href="#conteudo-principal" className="pular-para-conteudo">
+        {t('shell.pularParaConteudo')}
+      </a>
       {/* Topo / Navbar */}
       <Navbar
         secaoAtual={secaoAtual}
@@ -197,15 +188,20 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
         onOpenNewEventModal={() => setIsEventModalOpen(true)}
         user={user}
         isHeaderHidden={isHeaderHidden}
+        pendentesCount={pendentesCount}
       />
 
       {/* Conteúdo Principal de acordo com a Aba */}
-      <main className={css.conteudo}>
-        {avisosDaSituacao.length > 0 && (
-          <output className={css.avisoSituacao}>
-            {avisosDaSituacao.map((a) => t(`shell.situacao.${a}`)).join(' ')}
-          </output>
-        )}
+      <main id="conteudo-principal" tabIndex={-1} className={css.conteudo}>
+        <BannersDoShell
+          avisosDaSituacao={avisosDaSituacao}
+          atualizacaoDisponivel={temAtualizacao}
+          aoAtualizarPwa={() => void aplicarAtualizacao()}
+          relogioDesajustado={relogioDesajustado}
+          rejeitadasCount={rejeitadas.length}
+          aoRestaurarRejeitada={restaurarPrimeiraRejeitada}
+          aoDispensarRejeitada={dispensarPrimeiraRejeitada}
+        />
         <ProvedorDoLayout valor={layout}>
           <ProvedorDoPdv valor={dependenciasDoPdv}>
             <ProvedorDoHistorico valor={dependenciasDoHistorico}>

@@ -23,5 +23,5 @@
 }
 
 .valor.zerado {
-  color: var(--cor-alerta-viva);
+  color: var(--warning);
 }

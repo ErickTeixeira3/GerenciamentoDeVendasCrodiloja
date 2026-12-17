@@ -40,8 +40,8 @@ export function useProdutoForm(
     setConvertendo(true);
     try {
       const [convertida, mini] = await Promise.all([
-        converterParaWebp(arquivo, 600, 0.82),
-        converterParaWebp(arquivo, 96, 0.75),
+        converterParaWebp(arquivo, 600, 0.82, 300 * 1024),
+        converterParaWebp(arquivo, 96, 0.75, 8 * 1024),
       ]);
       setFoto(convertida.dataUrl);
       setMiniatura(mini.dataUrl);

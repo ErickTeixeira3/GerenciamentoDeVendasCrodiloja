@@ -1,12 +1,20 @@
 // A entrada do app (F4-T02.d; antes `src/main.jsx`).
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
+import '@fontsource/inter/latin-800.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import '@plataforma/ui/estilos/tokens.css';
 import '@plataforma/ui/estilos/base.css';
+import { iniciarPwa } from './pwa';
 import { Rotas } from './router';
 import { verificarEmulador } from '@plataforma/config/ambiente.js';
 import { ambiente, falhaFatal } from '@plataforma/config/ambienteAtual.js';
+
+void iniciarPwa();
 
 function iniciar() {
   createRoot(document.getElementById('root')!).render(

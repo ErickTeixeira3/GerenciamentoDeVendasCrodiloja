@@ -12,6 +12,7 @@ import {
   type RegraDePreco,
 } from '@modulos/precificacao/publico/dominio';
 import { promocaoDeLegado } from '@modulos/promocoes/publico/dominio';
+import type { ErroApp } from '@plataforma/dominio/erros';
 import { bp, bpDePercentual, centavosDeReais, ZERO, type Ajuste, type Centavos } from '@plataforma/dominio/dinheiro';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
@@ -29,6 +30,7 @@ import { depositoDaVendaV1 } from '../../dominio/checkout/checkoutV1';
 import { produtoDoCarrinhoDeLegado } from '../../dominio/checkout/vendaDoPdvV1';
 import { vendaDoPdvV2 } from '../../dominio/checkout/vendaDoPdvV2';
 import { DESCONTO_MANUAL_ZERADO, type StoreDoCarrinho } from '../carrinho';
+import type { StoreDeVendasPendentes } from '../vendasPendentes';
 import { useParteDoCarrinho } from '../useCarrinho';
 import { useFinalizarVenda, type RegistrarVenda } from './useFinalizarVenda';
 
@@ -57,6 +59,8 @@ export interface EntradaDaVendaDoPdv {
   readonly registrar: RegistrarVenda;
   /** O e-mail de quem vende, gravado em `criadoPor`. */
   readonly criadoPor: string;
+  readonly vendasPendentes?: StoreDeVendasPendentes;
+  readonly registrarErro?: (erro: ErroApp) => void;
 }
 
 /** O que o modal "Venda Registrada!" mostra. */
@@ -95,7 +99,19 @@ export interface VendaDoPdv {
 }
 
 export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
-  const { produtos, origens, depositos, regras, promocoes, formas, origemAtualId, carrinho, registrar } = entrada;
+  const {
+    produtos,
+    origens,
+    depositos,
+    regras,
+    promocoes,
+    formas,
+    origemAtualId,
+    carrinho,
+    registrar,
+    vendasPendentes,
+    registrarErro,
+  } = entrada;
 
   const listaDeOrigens = useMemo(() => origensDaLista(origens), [origens]);
   const origem = listaDeOrigens.find((o) => o.id === origemAtualId) ?? listaDeOrigens[0];
@@ -111,7 +127,10 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
   const [observacao, setObservacao] = useParteDoCarrinho(carrinho, 'observacao');
   const [descontoManual, setDescontoManual] = useParteDoCarrinho(carrinho, 'descontoManual');
   const [descontosDesligados, setDescontosDesligados] = useParteDoCarrinho(carrinho, 'descontosDesligados');
-  const { finalizar: gravar, gravando } = useFinalizarVenda(carrinho, registrar);
+  const { finalizar: gravar, gravando } = useFinalizarVenda(carrinho, registrar, {
+    ...(vendasPendentes ? { vendasPendentes } : {}),
+    ...(registrarErro ? { registrarErro } : {}),
+  });
 
   const pagamentos = useMemo(() => configDePagamentosDeLegado(formas), [formas]);
   const promocoesDoDominio = useMemo(() => promocoes.map(promocaoDeLegado), [promocoes]);

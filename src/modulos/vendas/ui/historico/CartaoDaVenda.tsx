@@ -2,6 +2,7 @@
 // taxa e origem; o total (com o valor sem a regra riscado só quando a regra reduziu o preço); "Editar" e "Cancelar"
 // (travado durante o cancelamento, M1); os itens, exibindo exclusivamente categoria, coleção e preços gravados na venda.
 import { Edit2, Trash2 } from 'lucide-react';
+import { memo } from 'react';
 
 import { rotuloDaForma } from '@modulos/pagamentos/publico/dominio';
 import { dataDoInstante, formatarMomentoDaVenda } from '@plataforma/dominio/datas';
@@ -34,7 +35,7 @@ interface Props {
   readonly aoCancelar: () => void;
 }
 
-export function CartaoDaVenda({
+export const CartaoDaVenda = memo(function CartaoDaVenda({
   venda,
   nomeDaCategoria,
   nomeDaColecao,
@@ -130,4 +131,4 @@ export function CartaoDaVenda({
       </div>
     </div>
   );
-}
+});

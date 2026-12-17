@@ -42,25 +42,35 @@ function SlotComSessao({
   pontos,
   nome,
   dados,
+  fallback,
 }: {
   readonly store: StoreDaSessao;
   readonly pontos: PontosDeSlot<ComponenteDeSlot>;
   readonly nome: string;
   readonly dados: DadosDoSlot;
+  readonly fallback?: ReactNode;
 }) {
   const recursos = useStore(store, (s) => s.recursos);
   const itens = pontos.doSlot(nome, (r) => temRecurso({ recursos }, r));
-  if (itens.length === 0) return null;
+  if (itens.length === 0) return fallback ?? null;
   return renderizarItens(itens, dados);
 }
 
 /** Desenha os componentes registrados em `nome`, em `ordem`, filtrando por `requerRecurso` quando há sessão ativa. */
-export function Slot({ nome, dados }: { readonly nome: string; readonly dados: DadosDoSlot }) {
+export function Slot({
+  nome,
+  dados,
+  fallback = null,
+}: {
+  readonly nome: string;
+  readonly dados: DadosDoSlot;
+  readonly fallback?: ReactNode;
+}) {
   const pontos = useContext(ContextoDosSlots);
   const store = useContext(ContextoDaStoreDaSessao);
-  if (!pontos) return null;
-  if (store) return <SlotComSessao store={store} pontos={pontos} nome={nome} dados={dados} />;
+  if (!pontos) return fallback;
+  if (store) return <SlotComSessao store={store} pontos={pontos} nome={nome} dados={dados} fallback={fallback} />;
   const itens = pontos.doSlot(nome, () => true);
-  if (itens.length === 0) return null;
+  if (itens.length === 0) return fallback;
   return renderizarItens(itens, dados);
 }

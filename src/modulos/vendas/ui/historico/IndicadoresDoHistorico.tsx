@@ -3,10 +3,18 @@
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
-import type { Historico } from './useHistorico';
 import css from './IndicadoresDoHistorico.module.css';
 
-export function IndicadoresDoHistorico({ indicadores: i }: { readonly indicadores: Historico['indicadores'] }) {
+export interface IndicadoresFormatados {
+  readonly faturamento: number;
+  readonly semRegra: number;
+  readonly ticket: number;
+  readonly pedidos: number;
+  readonly itens: number;
+  readonly lucro: number | null;
+}
+
+export function IndicadoresDoHistorico({ indicadores: i }: { readonly indicadores: IndicadoresFormatados }) {
   return (
     <div className={css.grade}>
       <div className={css.cartao}>

@@ -2,15 +2,17 @@
 // carrinho, renderizado uma vez só: no painel lateral (tablet deitado, computador e telas deitadas) ou, no celular e no
 // tablet em pé, na folha que a barra de baixo abre. Lê a sessão sozinha: as dependências do PDV (`ProvedorDoPdv`), o
 // layout do app (`useLayoutDoApp`) e a conta (`useSessao`).
-import { useState } from 'react';
-import { useStore } from 'zustand';
+import { useEffect, useMemo, useState } from 'react';
+import { createStore, useStore } from 'zustand';
 
 import { t } from '@plataforma/i18n/t';
 import { BottomSheet } from '@plataforma/ui/componentes/BottomSheet';
+import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { usePainelLateral } from '@plataforma/ui/hooks/useMediaQuery';
 import { useLayoutDoApp } from '@plataforma/ui/layout/layout';
 import { useSessao } from '@plataforma/ui/sessao/useSessao';
+import type { EstadoDasVendasPendentes } from '../vendasPendentes';
 import { BarraDoCarrinho } from './BarraDoCarrinho';
 import { BlocoDeDescontos } from './carrinho/BlocoDeDescontos';
 import { CarrinhoDaVenda } from './carrinho/CarrinhoDaVenda';
@@ -22,6 +24,12 @@ import { VendaRegistradaModal } from './VendaRegistradaModal';
 import css from './TelaDoPdv.module.css';
 
 // Antes das listas chegarem, as vazias de antes (F4-T01.c).
+const STORE_VENDAS_VAZIA = criarStoreDeColecao<ListaDeTelaV1>([]);
+const STORE_PENDENTES_VAZIA = createStore<EstadoDasVendasPendentes>()(() => ({
+  versao: 1,
+  pendentes: [],
+  rejeitadas: [],
+}));
 const SEM_DADOS = Object.freeze({
   produtos: [],
   categorias: [],
@@ -34,8 +42,36 @@ const SEM_DADOS = Object.freeze({
 });
 
 export function TelaDoPdv() {
-  const { listas, origemAtual, carrinho, registrar, lerFoto } = useDependenciasDoPdv();
-  const { produtos, categorias, origens, depositos, regras, promocoes, vendas, formas } = useValores(listas, SEM_DADOS);
+  const {
+    listas,
+    origemAtual,
+    carrinho,
+    registrar,
+    rankingCategorias,
+    lerFoto,
+    vendasPendentes,
+    registrarErro,
+    online = true,
+  } = useDependenciasDoPdv();
+  const listasComVendas = useMemo(() => ({ ...listas, vendas: listas.vendas ?? STORE_VENDAS_VAZIA }), [listas]);
+  const { produtos, categorias, origens, depositos, regras, promocoes, vendas, formas } = useValores(
+    listasComVendas,
+    SEM_DADOS,
+  );
+  const [ranking, setRanking] = useState<Readonly<Record<string, number>> | undefined>(undefined);
+  useEffect(() => {
+    if (!rankingCategorias) return;
+    let vivo = true;
+    void rankingCategorias
+      .obterRanking(new Date())
+      .then((r) => {
+        if (vivo) setRanking(r);
+      })
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [rankingCategorias]);
   const origemAtualId = useStore(origemAtual, (s) => s.valor);
   const criadoPor = useSessao((s) => s.conta.email) || '';
   const { cabecalhoOculto, definirCabecalhoOculto, irParaSecao } = useLayoutDoApp();
@@ -51,9 +87,13 @@ export function TelaDoPdv() {
     carrinho,
     registrar,
     criadoPor,
+    ...(vendasPendentes ? { vendasPendentes } : {}),
+    ...(registrarErro ? { registrarErro } : {}),
   });
   const [folhaAberta, setFolhaAberta] = useState(false);
   const [registrada, setRegistrada] = useState<VendaRegistrada | null>(null);
+  const pendentesLista = useStore(vendasPendentes ?? STORE_PENDENTES_VAZIA, (s) => s.pendentes);
+  const registradaPendente = Boolean(registrada && (!online || pendentesLista.some((p) => p.id === registrada.id)));
 
   const finalizar = async () => {
     const gravada = await venda.finalizar();
@@ -103,6 +143,7 @@ export function TelaDoPdv() {
         produtos={produtos}
         categorias={categorias}
         vendas={vendas}
+        {...(ranking ? { rankingCategorias: ranking } : {})}
         regra={venda.regra}
         quantidades={venda.quantidades}
         aoAdicionar={venda.adicionar}
@@ -132,7 +173,11 @@ export function TelaDoPdv() {
         </>
       )}
 
-      <VendaRegistradaModal venda={registrada} aoFechar={() => setRegistrada(null)} />
+      <VendaRegistradaModal
+        venda={registrada}
+        pendenteDeEnvio={registradaPendente}
+        aoFechar={() => setRegistrada(null)}
+      />
     </div>
   );
 }

@@ -1,0 +1,14 @@
+/* Espaçadores da janela virtualizada (F9-T06): alturas vêm por propriedades customizadas do CSS. */
+.espacadorTopo {
+  grid-column: 1 / -1;
+  flex-shrink: 0;
+  height: var(--altura-topo, 0px);
+  pointer-events: none;
+}
+
+.espacadorBase {
+  grid-column: 1 / -1;
+  flex-shrink: 0;
+  height: var(--altura-base, 0px);
+  pointer-events: none;
+}

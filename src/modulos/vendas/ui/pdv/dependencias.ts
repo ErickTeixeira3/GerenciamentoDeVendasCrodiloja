@@ -3,8 +3,11 @@
 // `ProvedorDoPdv`; a tela (`TelaDoPdv`, sem props) o lê com `useDependenciasDoPdv`. Sem o provedor, é erro de montagem.
 import { createContext, useContext } from 'react';
 
+import type { ErroApp } from '@plataforma/dominio/erros';
 import type { ListaDeTelaV1, StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import type { FonteDeRankingDeCategorias } from '../../aplicacao/relatoriosPortas';
 import type { StoreDoCarrinho } from '../carrinho';
+import type { StoreDeVendasPendentes } from '../vendasPendentes';
 import type { RegistrarVenda } from './useFinalizarVenda';
 
 /** As listas como as telas antigas as recebem (D-82), até a F6-T02 (um `type`, para servir ao `useValores`). */
@@ -15,7 +18,7 @@ export type ListasDoPdv = {
   readonly depositos: StoreDeColecao<ListaDeTelaV1>;
   readonly regras: StoreDeColecao<ListaDeTelaV1>;
   readonly promocoes: StoreDeColecao<ListaDeTelaV1>;
-  readonly vendas: StoreDeColecao<ListaDeTelaV1>;
+  readonly vendas?: StoreDeColecao<ListaDeTelaV1>;
   /** A configuração das formas de pagamento (um objeto). */
   readonly formas: StoreDeColecao<Readonly<Record<string, unknown>>>;
 };
@@ -26,8 +29,16 @@ export interface DependenciasDoPdv {
   readonly origemAtual: StoreDeColecao<string>;
   readonly carrinho: StoreDoCarrinho;
   readonly registrar: RegistrarVenda;
+  /** Ranking de vendas por categoria dos últimos 6 meses via `Resumos` (F9-T03). */
+  readonly rankingCategorias?: FonteDeRankingDeCategorias;
   /** Foto completa sob demanda (D-21), quando `temFoto` está ativo. */
   readonly lerFoto?: (produtoId: string) => Promise<string | null>;
+  /** Fila de vendas pendentes de envio / recusadas pelo servidor (F9-T05). */
+  readonly vendasPendentes?: StoreDeVendasPendentes;
+  /** Registra erros assíncronos de sincronização em `ErrosApp` (F9-T05). */
+  readonly registrarErro?: (erro: ErroApp) => void;
+  /** Estado atual da conexão fornecido pela casca do app (F9-T05). */
+  readonly online?: boolean;
 }
 
 export const ContextoDoPdv = createContext<DependenciasDoPdv | null>(null);

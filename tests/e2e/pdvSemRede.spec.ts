@@ -18,12 +18,17 @@ test.describe('sem rede', () => {
     await abrirPdv(page);
     await adicionar(page, D.chaveiro.nome);
     await context.setOffline(true);
+    await expect(page.getByText('Sem conexão')).toBeVisible();
     await carrinho(page).getByTitle('Finalizar Venda').click();
     await expect(page.getByText('Venda Registrada!')).toBeVisible();
+    await expect(page.getByText('Pendente de envio')).toBeVisible();
+    await expect(page.getByText('1 pendente(s)')).toBeVisible();
     const novas = async () => (await banco.colecao(`${LOJA}/Vendas`)).filter((v) => !v.id.startsWith('v-'));
     expect(await novas()).toHaveLength(0);
     await context.setOffline(false);
     await expect.poll(async () => (await novas()).length, { timeout: 20_000 }).toBe(1);
+    await expect(page.getByText('1 pendente(s)')).toHaveCount(0);
+    await expect(page.getByText('Sem conexão')).toHaveCount(0);
     const estFeira = await banco.documento(`${EMPRESA}/Estoques/${D.depFeira}`);
     expect(estFeira.porVariante).toMatchObject({ [D.chaveiro.id]: -1 });
   });
@@ -100,5 +105,23 @@ test.describe('sem rede', () => {
     expect(chaves.filter((c) => c.split(':')[1] === CONTA.uid)).toEqual([]);
     expect(chaves.some((c) => c.split(':')[1] === titular.uid)).toBe(true);
     expect(await novas()).toHaveLength(1);
+  });
+
+  test('[F9-T05] exibe alerta quando o relógio do aparelho diverge mais de 5 minutos do servidor @SHELL-31', async ({
+    page,
+  }) => {
+    await page.route('**/tema-inicial.js', async (route) => {
+      const resposta = await route.fetch();
+      await route.fulfill({
+        response: resposta,
+        headers: {
+          ...resposta.headers(),
+          date: new Date(Date.now() + 10 * 60_000).toUTCString(),
+        },
+      });
+    });
+
+    await abrirPdv(page);
+    await expect(page.getByText('Relógio desajustado')).toBeVisible({ timeout: 10_000 });
   });
 });

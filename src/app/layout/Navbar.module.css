@@ -113,6 +113,35 @@
   color: var(--cor-alerta-viva);
 }
 
+.selosSync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.seloOffline,
+.seloPendente {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.seloOffline {
+  background: var(--warning-light);
+  color: var(--warning);
+}
+
+.seloPendente {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
 /* Celular deitado e altura baixa: a barra mais justa (antes uma regra com !important em base.css, que valia também
    para a barra escondida). */
 @media (orientation: landscape) and (max-height: 520px) {

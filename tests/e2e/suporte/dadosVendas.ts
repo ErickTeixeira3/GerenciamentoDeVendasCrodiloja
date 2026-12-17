@@ -80,6 +80,13 @@ export function vendasSinteticas(
 
   const quandoHoje = diasAtras(0, 10);
   const diaHoje = diaEmSaoPaulo(quandoHoje);
+  const quandoBeta = diasAtras(10);
+  const diaBeta = diaEmSaoPaulo(quandoBeta);
+  const quandoAntiga = diasAtras(120);
+  const diaAntiga = diaEmSaoPaulo(quandoAntiga);
+  const quandoCancelada = diasAtras(2);
+  const diaCancelada = diaEmSaoPaulo(quandoCancelada);
+  const zeroFatia = { vendas: 0, itensQtd: 0, totalCentavos: 0, subtotalTabelaCentavos: 0 };
   return [
     ...venda(
       'v-hoje',
@@ -138,12 +145,12 @@ export function vendasSinteticas(
         [D.colBrisa.id]: { vendas: 1, itensQtd: 1, totalCentavos: 300, subtotalTabelaCentavos: 300 },
       },
       porVendedor: { usuario2: { vendas: 1, itensQtd: 3, totalCentavos: 2300, subtotalTabelaCentavos: 2300 } },
-      semCategoria: { vendas: 0, itensQtd: 0, totalCentavos: 0, subtotalTabelaCentavos: 0 },
-      semColecao: { vendas: 0, itensQtd: 0, totalCentavos: 0, subtotalTabelaCentavos: 0 },
+      semCategoria: zeroFatia,
+      semColecao: zeroFatia,
     }),
     ...venda(
       'v-beta',
-      diasAtras(10),
+      quandoBeta,
       {
         origemId: D.origemBeta.id,
         origemNome: D.origemBeta.nome,
@@ -166,9 +173,33 @@ export function vendasSinteticas(
       [{ produtoId: D.chaveiro.id, custoCentavos: 1000 }],
       1000,
     ),
+    doc(`${LOJA}/Resumos/${diaBeta}`, {
+      atualizadoEm: quandoBeta,
+      ultimaOperacao: 'semente-beta',
+      schemaVersao: 2,
+      vendas: 1,
+      canceladas: 0,
+      itensQtd: 1,
+      subtotalCentavos: 2500,
+      subtotalTabelaCentavos: 2500,
+      descontoCentavos: 500,
+      totalCentavos: 2000,
+      taxaCentavos: 40,
+      comissaoCentavos: 0,
+      porOrigem: {
+        [D.origemBeta.id]: { vendas: 1, itensQtd: 1, totalCentavos: 2000, subtotalTabelaCentavos: 2500 },
+      },
+      porPagamento: { debito: { vendas: 1, itensQtd: 1, totalCentavos: 2000, subtotalTabelaCentavos: 2500 } },
+      porCategoria: {
+        [D.catChaveiros.id]: { vendas: 1, itensQtd: 1, totalCentavos: 2000, subtotalTabelaCentavos: 2500 },
+      },
+      porVendedor: { usuario2: { vendas: 1, itensQtd: 1, totalCentavos: 2000, subtotalTabelaCentavos: 2500 } },
+      semCategoria: zeroFatia,
+      semColecao: { vendas: 1, itensQtd: 1, totalCentavos: 2000, subtotalTabelaCentavos: 2500 },
+    }),
     ...venda(
       'v-antiga',
-      diasAtras(120),
+      quandoAntiga,
       {
         origemId: D.origemAlpha.id,
         origemNome: D.origemAlpha.nome,
@@ -191,9 +222,30 @@ export function vendasSinteticas(
       [],
       0,
     ),
+    doc(`${LOJA}/Resumos/${diaAntiga}`, {
+      atualizadoEm: quandoAntiga,
+      ultimaOperacao: 'semente-antiga',
+      schemaVersao: 2,
+      vendas: 1,
+      canceladas: 0,
+      itensQtd: 1,
+      subtotalCentavos: 800,
+      subtotalTabelaCentavos: 800,
+      descontoCentavos: 0,
+      totalCentavos: 800,
+      taxaCentavos: 0,
+      comissaoCentavos: 0,
+      porOrigem: {
+        [D.origemAlpha.id]: { vendas: 1, itensQtd: 1, totalCentavos: 800, subtotalTabelaCentavos: 800 },
+      },
+      porPagamento: { dinheiro: { vendas: 1, itensQtd: 1, totalCentavos: 800, subtotalTabelaCentavos: 800 } },
+      porVendedor: { usuario2: { vendas: 1, itensQtd: 1, totalCentavos: 800, subtotalTabelaCentavos: 800 } },
+      semCategoria: { vendas: 1, itensQtd: 1, totalCentavos: 800, subtotalTabelaCentavos: 800 },
+      semColecao: { vendas: 1, itensQtd: 1, totalCentavos: 800, subtotalTabelaCentavos: 800 },
+    }),
     ...venda(
       'v-cancelada',
-      diasAtras(2),
+      quandoCancelada,
       {
         status: 'cancelada',
         origemId: D.origemAlpha.id,
@@ -213,10 +265,26 @@ export function vendasSinteticas(
         colecaoIds: [D.colBrisa.id],
         semCategoria: false,
         semColecao: false,
-        cancelamento: { em: diasAtras(2), porUid: 'usuario2', motivo: 'Cancelada' },
+        cancelamento: { em: quandoCancelada, porUid: 'usuario2', motivo: 'Cancelada' },
       },
       [{ produtoId: D.bottonP.id, custoCentavos: 200 }],
       200,
     ),
+    doc(`${LOJA}/Resumos/${diaCancelada}`, {
+      atualizadoEm: quandoCancelada,
+      ultimaOperacao: 'semente-cancelada',
+      schemaVersao: 2,
+      vendas: 0,
+      canceladas: 1,
+      itensQtd: 0,
+      subtotalCentavos: 0,
+      subtotalTabelaCentavos: 0,
+      descontoCentavos: 0,
+      totalCentavos: 0,
+      taxaCentavos: 0,
+      comissaoCentavos: 0,
+      semCategoria: zeroFatia,
+      semColecao: zeroFatia,
+    }),
   ];
 }

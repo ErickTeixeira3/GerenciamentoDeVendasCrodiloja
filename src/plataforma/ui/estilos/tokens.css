@@ -20,22 +20,22 @@
 
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --text-muted: #94a3b8;
+  --text-muted: #526073;
 
-  /* Azul Sky moderno para contraste e legibilidade no tema claro */
-  --primary: #0284c7;
-  --primary-hover: #0369a1;
-  --primary-light: rgba(2, 132, 199, 0.12);
+  /* Azul Sky moderno para contraste AA (>= 4.5:1) e legibilidade no tema claro */
+  --primary: #0369a1;
+  --primary-hover: #075985;
+  --primary-light: rgba(3, 105, 161, 0.12);
 
-  --accent: #6366f1;
-  --accent-hover: #4f46e5;
-  --accent-light: rgba(99, 102, 241, 0.12);
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-light: rgba(79, 70, 229, 0.12);
 
-  --danger: #ef4444;
-  --danger-light: rgba(239, 68, 68, 0.12);
+  --danger: #b91c1c;
+  --danger-light: rgba(185, 28, 28, 0.12);
 
-  --warning: #d97706;
-  --warning-light: rgba(217, 119, 6, 0.12);
+  --warning: #92400e;
+  --warning-light: rgba(146, 64, 14, 0.12);
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -59,8 +59,8 @@
   --border-strong: #374151;
 
   --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
 
   --primary: #38bdf8;
   --primary-hover: #0284c7;
@@ -70,8 +70,8 @@
   --accent-hover: #6366f1;
   --accent-light: rgba(99, 102, 241, 0.15);
 
-  --danger: #ef4444;
-  --danger-light: rgba(239, 68, 68, 0.15);
+  --danger: #f87171;
+  --danger-light: rgba(248, 113, 113, 0.15);
 
   --warning: #f59e0b;
   --warning-light: rgba(245, 158, 11, 0.15);
@@ -96,7 +96,7 @@
   --rgb-fucsia: 217 70 239;
   --rgb-violeta: 139 92 246;
   --rgb-verde: 34 197 94;
-  --rgb-verde-escuro: 22 163 74;
+  --rgb-verde-escuro: 22 101 52;
   --rgb-esmeralda: 16 185 129;
   --rgb-amarelo: 234 179 8;
   --rgb-amarelo-escuro: 202 138 4;
@@ -110,14 +110,23 @@
   --cor-sucesso-viva: rgb(var(--rgb-verde));
   --cor-alerta-viva: rgb(var(--rgb-ambar));
   --cor-perigo-viva: rgb(var(--rgb-vermelho));
-  --cor-informacao: rgb(var(--rgb-ceu));
-  --cor-colecao: rgb(var(--rgb-roxo));
+  --cor-informacao: var(--primary);
+  --cor-colecao: #7e22ce;
   --cor-colecao-alternativa: rgb(var(--rgb-fucsia));
   --texto-sobre-primaria: rgb(var(--rgb-branco));
   --fundo-do-modal: rgb(var(--rgb-preto) / 0.75);
   /* A falha que impede o app de abrir (F5-T08; antes fixa em `ambienteAtual.js`) */
   --cor-falha-fatal: rgb(var(--rgb-vermelho-escuro));
+}
 
+:root[data-theme='dark'] {
+  --texto-sobre-primaria: #0b0f19;
+  --cor-sucesso: #4ade80;
+  --cor-informacao: #38bdf8;
+  --cor-colecao: #c084fc;
+}
+
+:root {
   /* As cores das formas de pagamento (F5-T06.d; D-53): `FORMAS_V1` aponta para elas */
   --cor-forma-pix: rgb(var(--rgb-ceu-medio));
   --cor-forma-dinheiro: rgb(var(--rgb-ambar));

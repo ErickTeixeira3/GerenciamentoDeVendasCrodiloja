@@ -2,9 +2,11 @@
 // por categoria, cada um com o título, a quantidade e a grade de cards. Sem produto nenhum, o convite para o cadastro;
 // com produtos, mas nenhum no filtro, o aviso. A lista é quem rola, e os eventos dela escondem o cabeçalho.
 import { Tag } from 'lucide-react';
+import { useMemo } from 'react';
 
 import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import { t } from '@plataforma/i18n/t';
+import { ListaVirtualizada } from '@plataforma/ui/componentes/ListaVirtualizada';
 import type { GrupoDoPdv, ProdutoDoPdv } from './catalogoDoPdv';
 import { produtoDoCard } from './catalogoDoPdv';
 import { CardDoProduto } from './CardDoProduto';
@@ -34,6 +36,15 @@ export function GradeDoCatalogo({
   aoVerFoto,
   aoIrParaProdutos,
 }: Props) {
+  const gruposComCards = useMemo(
+    () =>
+      grupos.map((grupo) => ({
+        ...grupo,
+        cards: grupo.produtos.map((produto) => ({ produto, card: produtoDoCard(produto, regra) })),
+      })),
+    [grupos, regra],
+  );
+
   return (
     <div className={css.lista} {...eventos}>
       {semProdutos ? (
@@ -51,11 +62,11 @@ export function GradeDoCatalogo({
             </button>
           </div>
         </div>
-      ) : grupos.length === 0 ? (
+      ) : gruposComCards.length === 0 ? (
         <div className={css.semResultado}>{t('pdv.catalogo.semResultado')}</div>
       ) : (
         <div>
-          {grupos.map((grupo) => (
+          {gruposComCards.map((grupo) => (
             <section key={grupo.id} className={css.grupo} aria-label={grupo.nome}>
               <div className={css.cabecalhoDoGrupo}>
                 <div className={css.marcaDoGrupo} />
@@ -66,24 +77,24 @@ export function GradeDoCatalogo({
                   })}
                 </span>
               </div>
-              <div className={css.grade}>
-                {grupo.produtos.map((produto) => {
-                  const card = produtoDoCard(produto, regra);
-                  return (
-                    <CardDoProduto
-                      key={produto.id}
-                      produto={card}
-                      quantidade={quantidades.get(produto.id) ?? 0}
-                      aoAdicionar={() => aoAdicionar(produto)}
-                      aoRemoverUm={() => aoRemoverUm(produto.id)}
-                      aoVerFoto={() =>
-                        (card.foto || produto.documento['temFoto'] === true) &&
-                        aoVerFoto({ id: produto.id, url: card.foto ?? '', nome: card.nome })
-                      }
-                    />
-                  );
-                })}
-              </div>
+              <ListaVirtualizada
+                itens={grupo.cards}
+                alturaEstimada={180}
+                className={css.grade}
+                renderizarItem={({ produto, card }) => (
+                  <CardDoProduto
+                    key={produto.id}
+                    produto={card}
+                    quantidade={quantidades.get(produto.id) ?? 0}
+                    aoAdicionar={() => aoAdicionar(produto)}
+                    aoRemoverUm={() => aoRemoverUm(produto.id)}
+                    aoVerFoto={() =>
+                      (card.foto || produto.documento['temFoto'] === true) &&
+                      aoVerFoto({ id: produto.id, url: card.foto ?? '', nome: card.nome })
+                    }
+                  />
+                )}
+              />
             </section>
           ))}
         </div>

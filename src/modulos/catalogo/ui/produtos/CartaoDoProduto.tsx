@@ -1,6 +1,7 @@
 // O cartão do produto na lista (F5-T05.b; antes `ProdutosManager.jsx` 755-983; PROD-*): categoria, coleção, situação,
 // lucro, foto (ampliada ao toque), nome, estoque, preços, a chave de ativar e os botões de editar e excluir.
 import { Edit3, Image as ImageIcon, Layers, Trash2 } from 'lucide-react';
+import { memo } from 'react';
 
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
@@ -23,7 +24,7 @@ export interface PropsDoCartao {
 const lucroDe = (p: ProdutoDaTela) =>
   p.preco > 0 && p.precoCusto > 0 ? (((p.preco - p.precoCusto) / p.preco) * 100).toFixed(0) : null;
 
-export function CartaoDoProduto({
+export const CartaoDoProduto = memo(function CartaoDoProduto({
   produto: p,
   categoria,
   colecao,
@@ -66,7 +67,7 @@ export function CartaoDoProduto({
               onClick={() => aoAmpliarFoto({ id: p.id, url: p.fotoUrl, nome: p.nome })}
             >
               {p.fotoUrl ? (
-                <img src={p.fotoUrl} alt={p.nome} loading="lazy" />
+                <img src={p.fotoUrl} alt={p.nome} loading="lazy" decoding="async" />
               ) : (
                 <ImageIcon size={18} className={css.semFoto} aria-hidden="true" />
               )}
@@ -127,4 +128,4 @@ export function CartaoDoProduto({
       </div>
     </div>
   );
-}
+});

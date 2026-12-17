@@ -1,5 +1,5 @@
-// O que a tela do histórico de vendas recebe da sessão (F5-T04.a, F7-T04, F7-T06; D-72, D-75; plano §4.8):
-// listas reativas, origem escolhida, leitor histórico versionado para edição v2, permissão `custo.ver` e casos de uso.
+// O que a tela do histórico de vendas recebe da sessão (F5-T04.a, F7-T04, F7-T06, F9-T02; D-72, D-75; plano §4.8):
+// listas reativas, paginação por cursor, indicadores via resumos, origem escolhida, leitor histórico v2 e casos de uso.
 import { createContext, useContext } from 'react';
 
 import type { ConfigDePagamentos } from '@modulos/pagamentos/publico/dominio';
@@ -7,15 +7,17 @@ import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import type { Promocao } from '@modulos/promocoes/publico/dominio';
 import type { Result } from '@plataforma/dominio/erros';
 import type { ListaDeTelaV1, ObjetoDeTelaV1, StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import type { FonteDeHistoricoPaginado } from '../../aplicacao/consultaHistorico';
+import type { FonteDeIndicadoresDeVendas } from '../../aplicacao/relatoriosPortas';
 import type { DocumentoDaVendaV1 } from '../../aplicacao/vendasV2';
 import type { ProdutoParaEdicaoV2 } from '../../dominio/edicao/edicaoV2';
 
 /** O caso de uso `vendas.editar` da sessão. */
 export type EditarVenda = (vendaId: string, venda: DocumentoDaVendaV1) => Promise<Result<void>>;
 
-/** As listas da sessão. */
+/** As listas da sessão (`vendas` é opcional desde a F9-T02, substituída por `fontePaginada`). */
 export type ListasDoHistorico = {
-  readonly vendas: StoreDeColecao<ListaDeTelaV1>;
+  readonly vendas?: StoreDeColecao<ListaDeTelaV1>;
   readonly origens: StoreDeColecao<ListaDeTelaV1>;
   readonly produtos: StoreDeColecao<ListaDeTelaV1>;
   readonly categorias: StoreDeColecao<ListaDeTelaV1>;
@@ -51,6 +53,17 @@ export interface DependenciasDoHistorico {
   readonly veCusto?: boolean;
   /** Leitor das definições da época e depósito da origem para edição v2 (F7-T04). */
   readonly edicaoV2?: FonteDeEdicaoV2;
+  /** Consulta paginada por cursor de `Vendas` (F9-T02). */
+  readonly fontePaginada?: FonteDeHistoricoPaginado;
+  /** KPIs calculados via `Resumos` (F9-T02). */
+  readonly fonteIndicadores?: FonteDeIndicadoresDeVendas;
+  /** Listener leve sobre `Resumos` do período para atualizar página e KPIs após alterações (F9-T02). */
+  readonly observarMudancas?: (
+    inicio: string,
+    fim: string,
+    aoMudar: () => void,
+    aoFalhar: (erro: unknown) => void,
+  ) => () => void;
 }
 
 export const ContextoDoHistorico = createContext<DependenciasDoHistorico | null>(null);

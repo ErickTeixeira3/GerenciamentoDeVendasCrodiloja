@@ -25,3 +25,51 @@
   font-weight: 600;
   text-align: center;
 }
+
+.bannerInfo,
+.bannerErro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-4);
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.bannerInfo {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.bannerErro {
+  background: var(--danger-light);
+  color: var(--danger);
+}
+
+.acoesBanner {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+.botaoBanner,
+.botaoBannerSecundario {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.botaoBanner {
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+}
+
+.botaoBannerSecundario {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}

@@ -14,6 +14,7 @@ import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTel
 import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
 import { listaComExcluidosV1 } from '@plataforma/infra/v1';
 import { CUSTOS_DAS_VENDAS, VENDAS } from '../colecoes';
+import { criarFonteDeHistoricoPaginadoV2 } from './consultaVendasV2';
 import {
   cancelarVendaV2,
   editarVendaV2,
@@ -379,8 +380,15 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
     );
   }
 
+  const consultaPaginada = criarFonteDeHistoricoPaginadoV2({
+    leitor: ctx.leitor,
+    chaveCustosDosProdutos: opcoes.colecoes.custosDosProdutos,
+    veCusto,
+  });
+
   return {
     vendas: { ouvirParaTelaV1 },
+    consultaPaginada,
     casosDeUso: {
       registrar,
       editar,

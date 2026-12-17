@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import { versaoDoBuild } from './scripts/build/versao.mjs'
 import { configuracaoDoEmulador } from './scripts/emu/portas.mjs'
 import { lerAmbiente, motivoParaBloquear } from './src/plataforma/config/ambiente.js'
@@ -26,7 +27,20 @@ export default defineConfig(({ command, mode }) => {
   if (motivo) throw new Error(motivo)
 
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      VitePWA({
+        registerType: 'prompt',
+        manifest: false,
+        injectRegister: false,
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+          navigateFallback: '/index.html',
+          cleanupOutdatedCaches: true,
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        },
+      }),
+    ],
     // F4-T04 (DoD-16, D-79): blocos estáveis para o React e o Firebase (mudam pouco e ficam no cache do navegador
     // entre releases), o Firestore separado do Auth (o login não o baixa) e o manifesto, que o `check:bundle` lê
     // para medir a abertura e cada seção (`.size-limit.mjs`). O Hosting não publica o manifesto (`**/.*`).

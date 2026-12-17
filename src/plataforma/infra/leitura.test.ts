@@ -166,4 +166,59 @@ describe('leitor em memória', () => {
     );
     expect(achadas.map((d) => d.id)).toEqual(['v3']);
   });
+
+  it('suporta __name__, array-contains, array-contains-any, in, contarColecao, ouvirColecaoComFiltros e paginação', async () => {
+    const { banco, ctx } = criarContextoTeste();
+    banco.semear(`${VENDAS}/2026-12-01`, { status: 'ativa', categorias: ['c1', 'c2'], em: 1 });
+    banco.semear(`${VENDAS}/2026-12-02`, { status: 'ativa', categorias: ['c2'], em: 2 });
+    banco.semear(`${VENDAS}/2026-12-03`, { status: 'cancelada', categorias: ['c1'], em: 3 });
+
+    const porId = await ctx.leitor.consultarColecao('loja/Vendas', [
+      { campo: '__name__', op: '>=', valor: '2026-12-01' },
+      { campo: '__name__', op: '<=', valor: '2026-12-02' },
+    ]);
+    expect(porId.map((d) => d.id)).toEqual(['2026-12-01', '2026-12-02']);
+
+    expect(
+      await ctx.leitor.contarColecao('loja/Vendas', [
+        { campo: 'status', op: '==', valor: 'ativa' },
+        { campo: 'categorias', op: 'array-contains-any', valor: ['c1', 'c3'] },
+      ]),
+    ).toBe(1);
+    expect(
+      await ctx.leitor.contarColecao('loja/Vendas', [{ campo: 'categorias', op: 'array-contains', valor: 'c2' }]),
+    ).toBe(2);
+    expect(
+      await ctx.leitor.contarColecao('loja/Vendas', [{ campo: 'status', op: 'in', valor: ['ativa', 'cancelada'] }]),
+    ).toBe(3);
+
+    const p1 = await ctx.leitor.consultarColecaoPaginada('loja/Vendas', {
+      filtros: [{ campo: 'status', op: '==', valor: 'ativa' }],
+      ordem: { campo: 'em', direcao: 'desc' },
+      limite: 1,
+    });
+    expect(p1.documentos.map((d) => d.id)).toEqual(['2026-12-02']);
+    expect(p1.temMais).toBe(true);
+
+    const p2 = await ctx.leitor.consultarColecaoPaginada('loja/Vendas', {
+      filtros: [{ campo: 'status', op: '==', valor: 'ativa' }],
+      ordem: { campo: 'em', direcao: 'desc' },
+      limite: 1,
+      cursor: p1.proximoCursor,
+    });
+    expect(p2.documentos.map((d) => d.id)).toEqual(['2026-12-01']);
+    expect(p2.temMais).toBe(false);
+
+    const filtrados: string[][] = [];
+    const parar = ctx.leitor.ouvirColecaoComFiltros(
+      'loja/Vendas',
+      [{ campo: 'status', op: '==', valor: 'ativa' }],
+      { campo: 'em', direcao: 'asc' },
+      (docs) => filtrados.push(docs.map((d) => d.id)),
+      () => undefined,
+    );
+    await aguardarAvisos();
+    expect(filtrados[0]).toEqual(['2026-12-01', '2026-12-02']);
+    parar();
+  });
 });

@@ -1,5 +1,6 @@
-// A foto do produto em WebP, convertida no navegador (F5-T05; antes `services/storageService.js`): o DataURL vai direto
-// no documento do produto, como hoje (D-82). Sem o Firebase.
+// A foto do produto em WebP (ou JPEG quando o navegador não suporta WebP, ex. Safari/iOS), convertida no navegador
+// (F5-T05, F9-T06; antes `services/storageService.js`): o DataURL vai direto no documento do produto, como hoje (D-82).
+// Sem o Firebase.
 export interface FotoConvertida {
   readonly dataUrl: string;
   readonly bytes: number;
@@ -8,12 +9,45 @@ export interface FotoConvertida {
 }
 
 const EXTENSOES = /\.(jpe?g|png|webp|gif|bmp|heic)$/i;
+const QUALIDADES_REDUCAO = [0.72, 0.6, 0.48, 0.38] as const;
+const MAX_REDUCOES_DIMENSAO = 10;
 
 export const tamanhoLegivel = (bytes: number): string =>
   bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 
-/** Reduz a imagem ao maior lado `dimensaoMaxima` e a grava em WebP com a `qualidade` (0 a 1). */
-export function converterParaWebp(arquivo: File, dimensaoMaxima = 400, qualidade = 0.8): Promise<FotoConvertida> {
+function bytesDeDataUrl(dataUrl: string): number {
+  const idx = dataUrl.indexOf(',');
+  const base64 = idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl;
+  const preenchimento = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((base64.length * 3) / 4) - preenchimento);
+}
+
+function desenhar(
+  tela: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  largura: number,
+  altura: number,
+  fundoBranco: boolean,
+): void {
+  if (tela.width !== largura) tela.width = largura;
+  if (tela.height !== altura) tela.height = altura;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  if (fundoBranco) {
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, largura, altura);
+  }
+  ctx.drawImage(img, 0, 0, largura, altura);
+}
+
+/** Reduz a imagem ao maior lado `dimensaoMaxima` e a grava em WebP (ou JPEG no Safari) respeitando `limiteBytes`. */
+export function converterParaWebp(
+  arquivo: File,
+  dimensaoMaxima = 400,
+  qualidade = 0.8,
+  limiteBytes?: number,
+): Promise<FotoConvertida> {
   return new Promise((resolver, rejeitar) => {
     if (!arquivo.type.startsWith('image/') && !EXTENSOES.test(arquivo.name)) {
       rejeitar(new Error('Arquivo inválido.'));
@@ -26,35 +60,55 @@ export function converterParaWebp(arquivo: File, dimensaoMaxima = 400, qualidade
       img.onerror = () => rejeitar(new Error('Erro ao processar imagem.'));
       img.onload = () => {
         let { width: largura, height: altura } = img;
+        if (largura < 1 || altura < 1) {
+          rejeitar(new Error('Erro ao processar imagem.'));
+          return;
+        }
         if (largura > dimensaoMaxima || altura > dimensaoMaxima) {
           if (largura > altura) {
-            altura = Math.round((altura * dimensaoMaxima) / largura);
+            altura = Math.max(1, Math.round((altura * dimensaoMaxima) / largura));
             largura = dimensaoMaxima;
           } else {
-            largura = Math.round((largura * dimensaoMaxima) / altura);
+            largura = Math.max(1, Math.round((largura * dimensaoMaxima) / altura));
             altura = dimensaoMaxima;
           }
         }
         const tela = document.createElement('canvas');
-        tela.width = largura;
-        tela.height = altura;
         const ctx = tela.getContext('2d');
         if (!ctx) {
           rejeitar(new Error('Erro no canvas.'));
           return;
         }
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, largura, altura);
-        const dataUrl = tela.toDataURL('image/webp', qualidade);
-        tela.toBlob(
-          (blob) => {
-            const bytes = blob ? blob.size : Math.round((dataUrl.length * 3) / 4);
-            resolver({ dataUrl, bytes, tamanho: tamanhoLegivel(bytes) });
-          },
-          'image/webp',
-          qualidade,
-        );
+        desenhar(tela, ctx, img, largura, altura, false);
+        let formato: 'image/webp' | 'image/jpeg' = 'image/webp';
+        let dataUrl = tela.toDataURL(formato, qualidade);
+        if (!dataUrl.startsWith('data:image/webp')) {
+          formato = 'image/jpeg';
+          desenhar(tela, ctx, img, largura, altura, true);
+          dataUrl = tela.toDataURL(formato, qualidade);
+        }
+        let bytes = bytesDeDataUrl(dataUrl);
+        let qualidadeAtual = qualidade;
+        if (limiteBytes !== undefined && bytes > limiteBytes) {
+          for (const q of QUALIDADES_REDUCAO) {
+            if (q >= qualidade) continue;
+            qualidadeAtual = q;
+            dataUrl = tela.toDataURL(formato, qualidadeAtual);
+            bytes = bytesDeDataUrl(dataUrl);
+            if (bytes <= limiteBytes) break;
+          }
+          for (let i = 0; i < MAX_REDUCOES_DIMENSAO && bytes > limiteBytes; i++) {
+            const novaLargura = Math.max(1, Math.round(largura * 0.8));
+            const novaAltura = Math.max(1, Math.round(altura * 0.8));
+            if (novaLargura === largura && novaAltura === altura) break;
+            largura = novaLargura;
+            altura = novaAltura;
+            desenhar(tela, ctx, img, largura, altura, formato === 'image/jpeg');
+            dataUrl = tela.toDataURL(formato, qualidadeAtual);
+            bytes = bytesDeDataUrl(dataUrl);
+          }
+        }
+        resolver({ dataUrl, bytes, tamanho: tamanhoLegivel(bytes) });
       };
       img.src = String(leitor.result);
     };

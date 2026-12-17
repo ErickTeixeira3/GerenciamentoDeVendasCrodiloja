@@ -1964,38 +1964,54 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
 ### F9. Desempenho, offline, PWA e acessibilidade
 
 - **F9-T01 · Sincronização incremental** do catálogo e das configurações (§4.6).
+  - **Ficha.** Depende da F6. Altera `src/plataforma/infra/leitura.ts` (+ `leituraConsultas.ts`), `src/plataforma/infra/repositorioDeTelaV2.ts`, `src/app/composicao.ts` e `src/app/colecoesDaSessao.test.ts`; cria `src/plataforma/infra/sync/sincronizacaoIncremental.ts` (+ `.test.ts`). IDs: §4.6, DoD-17, §10. Aceite: carga quente lê do cache, abre listener delta `atualizadoEm > ultimaSync - 5min`, confere contagem com `count()` e ressincroniza se divergir; M8 preservado.
+  - Status: concluída (R-0166).
 - **F9-T02 · Vendas.**
   - Lista paginada por cursor.
   - KPIs pelos resumos diários (D-68). Com filtro de origem, de categoria ou de coleção, as somas vêm dos mapas do resumo (`porOrigem`, `porCategoria`, `porColecao`), e a quantidade de vendas, de um `count()` com `array-contains-any`. Com filtros combinados, por agregação ou por cálculo local sobre as vendas do período, conforme uma medição antes da implementação.
   - Usa os índices do §5.4, publicados na F6-T06.
   - Registro de relatórios (E-14). A porta dos KPIs fica em vendas, e a implementação, em relatórios, que os mostra pelo slot `vendas.historico.kpis` (D-73).
+  - **Ficha.** Depende da F9-T01. Altera `src/modulos/vendas/` (`aplicacao/`, `infra/`, `modulo.ui.ts`, `ui/historico/`), `src/modulos/relatorios/` (`dominio/`, `infra/`, `ui/`, `modulo.ui.ts`, `publico/`), `src/app/{colecoesDaSessao.ts,composicao.ts,modulos.ui.ts,layout/AppShell.tsx,layout/telasDasSecoes.ts}`, `tests/e2e/suporte/dadosVendas.ts` e `tests/extensao/`. IDs: D-68, D-73, E-14, DoD-17, DoD-27, VENHIS-*. Aceite: histórico paginado com cursor e "Carregar mais", listener irrestrito de `Vendas` removido da sessão, KPIs via `Resumos` no slot `vendas.historico.kpis` e E2E de vendas verde.
+  - Status: concluída (R-0167).
 - **F9-T03 · Ranking de categorias do PDV** sem baixar o histórico, a partir do `porCategoria` dos resumos diários (D-68), pela mesma porta da F9-T02.
+  - **Ficha.** Depende da F9-T02. Altera `src/modulos/relatorios/` (`FonteDeRankingDeCategorias` com cache diário na sessão), `src/modulos/vendas/ui/pdv/{dependencias.ts,TelaDoPdv.tsx,PainelDoCatalogo.tsx,catalogoDoPdv.ts}` e `src/app/layout/AppShell.tsx`. IDs: D-68, §10, PDVCAT-03, PDVCAT-04. Aceite: PDV ordena categorias pelo `porCategoria` dos resumos dos últimos 180 dias com cache diário (0 leituras nas aberturas seguintes do dia), sem listener da coleção `Vendas`.
+  - Status: concluída (R-0168).
 - **F9-T04 · PWA.**
   - Manifest e service worker: o app abre sem rede.
   - Aviso de nova versão.
   - Fonte Inter local.
   - `theme-color` acompanhando o tema.
   - Lighthouse com pelo menos 90 em Desempenho, Acessibilidade e Boas práticas (DoD-19).
+  - **Ficha.** Altera `vite.config.js`, `index.html`, `firebase.json`, `public/tema-inicial.js`, `src/app/{main.tsx,providers/TemaProvider.tsx,layout/AppShell.tsx}`, `src/plataforma/ui/estilos/temas.ts` e `tests/unidade/cabecalhosDeSeguranca.test.ts`; cria `public/{manifest.webmanifest,pwa-192.png,pwa-512.png}` e `src/app/pwa.ts` (+ `.test.ts`). IDs: D-19, DoD-16, DoD-19, E-22. Aceite: build gera `sw.js` e `manifest.webmanifest`, fonte Inter empacotada localmente (`@fontsource/inter`), CSP sem Google Fonts e com `worker-src 'self'`, `theme-color` segue o tema e Lighthouse ≥ 90 em Desempenho, Acessibilidade e Boas práticas.
+  - Status: concluída (R-0169).
 - **F9-T05 · Experiência offline.**
   - Indicador de conexão.
   - Contador de vendas pendentes.
   - Alerta quando o servidor rejeitar algo.
   - Aviso quando o relógio do aparelho estiver errado (mais de 5 minutos de diferença do servidor), porque a data da venda e o resumo do dia vêm dele.
+  - **Ficha.** Altera `src/plataforma/dominio/datas.ts`, `src/app/providers/{conexao.ts,ConexaoProvider.tsx}`, `src/app/{composicao.ts,layout/Navbar.tsx,layout/AppShell.tsx}`, `src/modulos/vendas/ui/pdv/{dependencias.ts,TelaDoPdv.tsx,useFinalizarVenda.ts,VendaRegistradaModal.tsx}`, `src/plataforma/i18n/catalogo.pt-BR.ts` e `tests/e2e/pdvSemRede.spec.ts`; cria `src/plataforma/infra/sync/desvioDeRelogio.ts` (+ `.test.ts`) e `src/modulos/vendas/ui/vendasPendentes.ts` (+ `.test.ts`). IDs: DoD-18, RSK-06, §4.6, PDVVEN-22, SHELL-31. Aceite: E2E offline comprova indicador sem conexão, contador de pendentes, sincronização sem duplicidade ao reconectar, aviso de relógio desajustado (> 5 min) e alerta/restauração quando o servidor rejeita lote.
+  - Status: concluída (R-0170).
 - **F9-T06 · Render.**
   - Seletores memoizados.
   - Virtualização para listas acima de cerca de 300 itens.
   - Miniaturas no lugar das fotos.
   - Fotos em WebP também no Safari, sem o PNG grande (item da lista "baixa").
+  - **Ficha.** Altera `src/plataforma/ui/imagem/converterParaWebp.ts` (+ `.test.ts`), `src/modulos/catalogo/infra/fotoV2.ts` (+ `.test.ts`), `src/modulos/catalogo/ui/produtos/{useProdutoForm.ts,CartaoDoProduto.tsx,AbaDeProdutos.tsx}`, `src/modulos/catalogo/ui/filtros/GruposDeProdutos.tsx`, `src/modulos/estoque/ui/estoque/{AbaDeEstoque.tsx,LinhaDeEstoque.tsx}`, `src/modulos/vendas/ui/pdv/{GradeDoCatalogo.tsx,CardDoProduto.tsx}`, `src/modulos/vendas/ui/historico/{TelaDoHistorico.tsx,CartaoDaVenda.tsx}` e `src/app/layout/AppShell.tsx`; cria `src/plataforma/ui/componentes/ListaVirtualizada.tsx` (+ `.module.css`, `.test.tsx`). IDs: Lista "baixa", PDVCAT-13, PROD-10. Aceite: fallback JPEG no Safari sem PNG grande e respeito a `limiteBytes`, virtualização ativa com ≥ 300 itens, `React.memo`/seletores memoizados e miniaturas `lazy`.
+  - Status: concluída (R-0171).
 - **F9-T07 · Acessibilidade (WCAG 2.2 AA).**
   - Foco, rótulos e papéis.
   - Contraste.
   - Zoom liberado, com `touch-action: manipulation` para não atrapalhar o PDV.
   - Estado não comunicado só por cor.
   - axe no CI e teste com leitor de tela.
+  - **Ficha.** Altera `index.html`, `src/plataforma/ui/estilos/{base.css,tokens.css}`, `src/app/layout/{AppShell.tsx,Navbar.tsx}` e componentes dos módulos com falhas de contraste/rótulo/foco; cria `tests/unidade/acessibilidade.test.tsx` (rodando no `verify`/CI) e `tests/e2e/acessibilidade.spec.ts`. IDs: DoD-20, P-4. Aceite: zoom liberado com `touch-action: manipulation`, foco visível, contraste AA, `axe` com 0 violações sérias/críticas no CI e no E2E (claro/escuro) e navegação por teclado.
+  - Status: concluída (R-0172).
 - **F9-T08 · Monitor de cota.**
   - `npm run ops:cota` lê o uso diário no Cloud Monitoring (somente leitura).
   - Agendamento opcional no Windows, com sua autorização.
   - Comprova a DoD-17 pelo custo por operação medido na homologação × as premissas do §10, e pelo `ops:cota` numa feira. Acompanha também o armazenamento (§10).
+  - **Ficha.** Altera `scripts/ops/lib/leitura.mjs` e `package.json`; cria `scripts/ops/lib/cotaCalculo.mjs`, `scripts/ops/cota.mjs` e `scripts/ops/cota.test.ts`. IDs: DoD-17, §10, RSK-01. Aceite: `ops:cota` somente leitura funciona com Cloud Monitoring/Firestore, projeção §10 ≤ 40% da cota do Spark e testes com rede bloqueada verdes.
+  - Status: concluída (R-0173).
 - **Release R8 e UAT (Você).**
 
 ### F10. Contração e encerramento

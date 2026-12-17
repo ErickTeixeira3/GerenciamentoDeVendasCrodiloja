@@ -54,7 +54,7 @@
 }
 
 .iconeColecao {
-  color: rgb(var(--rgb-roxo));
+  color: var(--cor-colecao);
 }
 
 .iconeProduto {
@@ -159,8 +159,8 @@
 }
 
 .desconto {
-  background: rgb(var(--rgb-amarelo) / 0.12);
-  color: rgb(var(--rgb-amarelo-escuro));
+  background: var(--warning-light);
+  color: var(--warning);
 }
 
 .sobrescritas {
@@ -199,7 +199,7 @@
 }
 
 .precoColecao {
-  color: rgb(var(--rgb-roxo));
+  color: var(--cor-colecao);
 }
 
 .outros {

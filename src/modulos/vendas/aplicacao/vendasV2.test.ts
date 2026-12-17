@@ -36,11 +36,14 @@ function criarAmbiente() {
     {
       leitor: {
         ouvirColecao: () => () => undefined,
+        ouvirColecaoComFiltros: () => () => undefined,
         ouvirDocumento: () => () => undefined,
         lerDoCache: async () => null,
         lerDocumento: async () => null,
         lerVersaoVigente: async () => null,
         consultarColecao: async () => [],
+        consultarColecaoPaginada: async () => ({ documentos: [], proximoCursor: null, temMais: false }),
+        contarColecao: async () => 0,
         lerColecaoDoCache: async () => [],
       },
       geradorDeId: gerador,
