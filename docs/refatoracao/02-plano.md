@@ -1905,7 +1905,7 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
   - Confirmação para venda de R$ 0.
   - Acentos nos rótulos.
   - Status: concluída (R-0151).
-- **Release R6 e UAT (Você).**
+- **Release R6 e UAT (Você).** Publicada em produção em 2026-12-17 junto com a R7 (R-0165); UAT nos tablets pendente.
 
 ### F8. Segurança completa, equipe e novas empresas
 
@@ -1930,7 +1930,7 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
 - **F8-T07 · Revisão final das contas.**
   - Excluir a conta desconhecida `fir…` (D-38), com confirmação.
   - Política de senha, se o plano permitir.
-  - Status: concluída localmente / aguarda confirmação §6 para excluir `fir…` em produção (R-0156; `scripts/admin/plataforma.mjs`).
+  - Status: concluída (R-0156 em script; exclusão de `fir…` em produção executada em R-0165). Auth no Spark sem `passwordPolicyConfig` gerenciado; validação aplicada no app.
 - **F8-T08 · Erros do app.** Coleção global `ErrosApp`, com id determinístico (§5.1) e criação limitada, e tela de diagnóstico para o admin da plataforma.
   - Status: concluída (R-0157).
 - **F8-T09 · Criar empresa e loja.**
@@ -1959,7 +1959,7 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
   - O aceite fica em `Usuarios/{uid}.aceites`, com a versão do documento, e o app pede de novo quando a versão muda.
   - Os textos são seus (de preferência revisados por um advogado); a IA prepara o mecanismo.
   - Status: concluída (R-0158).
-- **Release R7.** (aguarda autorização explícita para commit e deploy).
+- **Release R7.** Publicada em produção em 2026-12-17 (commit `41ef97b`, R-0165); resta ativação manual do App Check no console (F8-T04) e UAT nos tablets.
 
 ### F9. Desempenho, offline, PWA e acessibilidade
 

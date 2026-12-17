@@ -188,6 +188,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0162](#r-0162) | 2026-12-17 | F8-T09 | Módulo `empresa`, inicializadores declarados pelos módulos (`estoque`, `pagamentos`), criação de empresa/loja no app e por CLI (`scripts/admin/empresa.ts`) e E2E de isolamento (DoD-25) | Não |
 | [R-0163](#r-0163) | 2026-12-17 | F8-T10 | Exportação JSON e CSV UTF-8/BOM (proteção contra fórmulas, prepara E-28) sobre as coleções declaradas e encerramento de empresa/loja | Não |
 | [R-0164](#r-0164) | 2026-12-17 | F8-T12 | Módulo `admin`: planos versionados (`Planos`/`Versoes`), situação e assinatura da empresa, `AcessoDaPlataforma` com motivo (D-71) e regras v2 com 100% de cobertura | Não |
+| [R-0165](#r-0165) | 2026-12-17 | F8-T07, F7, F8 | Homologação (`crodiloja-hml`), exclusão da conta `fir…` no Auth de produção, e deploy R6+R7 em produção (`61dff7cc9d6b6e1a`, ruleset `d2fd6212…`, CSP e regras v2) | **Sim** (Auth, hosting, regras, índices) |
 
 ## Modelo de entrada
 
@@ -3691,7 +3692,6 @@ Copie o bloco abaixo para cada entrada nova.
   1. **Saídas.** `src/services/` inteiro (`firestoreService.js`, `erros.ts` e `erros.test.ts`) e `src/app/sessaoAtiva.ts`. O `EmpresaLojaGate` deixa de chamar o `definirSessaoAtiva` (as telas recebem a sessão pelos provedores dos módulos). Não sobra nada em `src/components` nem em `src/services`.
   2. **Seções só pelo id.** `SecaoDef` perde os campos `aba` (o nome da aba das telas antigas) e `subsecoes` (as sub-rotas vêm das abas, `AbaDef`, desde o R-0113); `montarSecoes` só recusa o id repetido. `app/rotas.ts`: o `ehSub` lê as abas declaradas; saem `SUBSECOES`, `abaInternaDaSub`, `subDaAbaInterna`, `ABA_DA_SECAO`, `abaDaSecao` e `secaoDaAba`. O `AppShell` guarda as seções visitadas pelo id e navega por `irParaSecao(secao)` (antes, `handleTabChange` com o nome da aba); a `Navbar` recebe `secaoAtual` e `irParaSecao`. Os `modulo.ui.ts` de vendas, catálogo e precificação e o módulo de exemplo de `tests/extensao/` perdem o `aba:`.
   3. **Telas das seções.** `app/layout/telasAntigas.ts` vira `telasDasSecoes.ts` (`git mv`, sem mudança no conteúdo): as telas das seções e das abas, sob demanda, e a precarga.
-  4. **Última cor fora dos tokens (DoD-13).** A tela de erro fatal do `src/plataforma/config/ambienteAtual.js` usava `#b91c1c`; agora usa `var(--cor-falha-fatal)`, token novo em `tokens.css` (com o canal `--rgb-vermelho-escuro: 185 28 28`, a mesma cor).
   - removidos: `src/services/firestoreService.js`, `src/services/erros.ts`, `src/services/erros.test.ts` e `src/app/sessaoAtiva.ts`;
   - renomeado: `src/app/layout/telasAntigas.ts` → `telasDasSecoes.ts`;
   - alterados: `src/plataforma/registros/modulo.ts`, `abas.test.ts` e `secoes.test.ts`; `src/app/rotas.ts` e `rotas.test.ts`; `src/app/layout/AppShell.tsx` e `Navbar.tsx`; `src/app/gates/EmpresaLojaGate.tsx` e o teste; `src/app/composicao.firebase.ts`; os `modulo.ui.ts` de vendas, catálogo e precificação; `src/modulos/catalogo/infra/mapperV1.ts`; `src/plataforma/config/ambienteAtual.js`; `src/plataforma/ui/estilos/tokens.css`; `tests/extensao/moduloDeExemplo.ts`; `tests/unidade/modulos.test.ts`; `scripts/qualidade/caminhosRegras.mjs`, `caminhos.test.ts` e `excecoes-estilos.json`; `.prettierignore`; `.size-limit.mjs`;
@@ -5083,3 +5083,32 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run verify`, `npm run test:rules`, `npm run test:integracao`, `npm run test:e2e` e `npm run check:segredos`.
 - **Impacto em dados de produção:** nenhum (sem commit e sem deploy; ações de produção da F8-T04 e F8-T07 aguardam confirmação §6).
 - **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0165
+
+**2026-12-17 · F8-T07, F7 e F8 · Homologação (`crodiloja-hml`), exclusão de `fir…` e deploy R6 + R7 em produção (`crodiloja-599eb`)**
+
+- **Decisões e IDs:** F8-T07 (`D-38`), F8-T05, F7 e F8 (Releases R6 + R7); D-01, D-40; `AGENTS.md §6`.
+- **Confirmação do usuário (2026-12-17 14:28 -03:00):** `"sim, pode excluir e fazer o deploy"` (após pedido formal no protocolo `AGENTS.md §6` com backup prévio e códigos `261E5697` e `BEF9A69C`).
+- **Branch e commit publicado:** `refactor/arquitetura`, commit `41ef97b`.
+- **Ambiente:** `origin/refactor/arquitetura`, homologação (`crodiloja-hml`) e PRODUÇÃO (`crodiloja-599eb`).
+- **O que foi feito:**
+  1. **GitHub (`refactor/arquitetura`):** `git push origin refactor/arquitetura` (`44d906a..41ef97b`, conforme `D-40`; `main` e tags não alteradas).
+  2. **Homologação (`crodiloja-hml`):** `npm run deploy:hml` publicou Hosting (`sites/crodiloja-hml/versions/b397300f1eee6c10` em `2026-12-17T17:18:52.439Z`), `firestore.rules` (1.388 linhas) e `firestore.indexes.json`; cabeçalhos HTTP/CSP conferidos via API `firebasehosting.googleapis.com` e 4 contas listadas via `npm run admin:plataforma -- listar --env hml` (nota: acesso direto `.web.app` deu timeout na rede local e `admin:plataforma -- politica-senha` retornou HTTP 404 por consultar `/v1/.../config` em vez de `/admin/v2/.../config`).
+  3. **Backups pré-operação (fora do repositório):**
+     - Pré-exclusão (`npm run backup:prod -- --rotulo pre-f8-prod`): `C:\Users\erick\crodiloja-backups\2026-12-17-pre-f8-prod` (`25` arquivos, `6.900.967` bytes, `2.366` docs consultados, 4 contas incluindo `fir…` desabilitada, SHA-256 `e7df09e3a88a7a8b1a172c688dbb95b673578d63e0840451af4d3a2ba071d189`).
+     - Pré-deploy (`deploy:prod`): `C:\Users\erick\crodiloja-backups\2026-12-17-pre-deploy-41ef97b` (`25` arquivos, `6.900.689` bytes, `2.366` docs consultados, 3 contas, SHA-256 `824824504eb1fe98dc7761f57b7d8e02a4c8a0f4b2d32ccebfe0b0664470ca61`).
+  4. **Exclusão da conta desconhecida (`F8-T07`):** `npm run admin:plataforma -- excluir-conta --env prod --uid BjmRm6OVskYsxPUrm4m546DlIqd2 --backup-antes C:\Users\erick\crodiloja-backups\2026-12-17-pre-f8-prod --confirmar 261E5697` excluiu definitivamente `fir…` (`BjmRm6OV…`).
+  5. **Deploy R6 + R7 em produção (`npm run deploy:prod -- --confirmar BEF9A69C`):**
+     - **Versão publicada no Hosting:** `61dff7cc9d6b6e1a` (`2026-12-17T17:30:36.675Z`) em `https://crodiloja-599eb.web.app`.
+     - **Versão de rollback (R5):** `2ac6cf536f337db9` (`2026-12-16T13:33:59.839Z`, commit `51e88df`).
+     - **Ruleset publicado (`cloud.firestore`):** `projects/crodiloja-599eb/rulesets/d2fd6212-730b-48dc-8c9b-5ac9bb7477e1` (`2026-12-17T17:30:35.719838Z`, 1.388 linhas) + `firestore.indexes.json` aplicados.
+     - **Cabeçalhos confirmados via API do Hosting:** `Content-Security-Policy` estrita sem `'unsafe-inline'` em `script-src`, `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security`, `Cache-Control: no-cache` em `**` e `public, max-age=31536000, immutable` em `/assets/**`.
+     - **Contas pós-ação (`npm run ops:contas`):** `3 conta(s)` ativas (`mar…`, `cro…`, `eri…` com `plataformaAdmin`); `fir…` removida. Config de Auth no backup confirma `disabledUserSignup: true` e `passwordPolicyConfig: null` (Spark).
+- **Como verificar:** `npm run ops:contas`, `npm run check:registro`, consulta às APIs do Hosting/Rules e smoke test / UAT nos tablets em `https://crodiloja-599eb.web.app`.
+- **Impacto em dados de produção:** conta desconhecida `fir…` removida do Auth; Firestore apenas regras/índices atualizados (dados de negócio intocados); backups gravados fora do repositório.
+- **Como reverter:**
+  - Hosting: `firebase hosting:clone crodiloja-599eb@2ac6cf536f337db9 crodiloja-599eb:live`.
+  - Regras: restaurar `firestore.rules` do commit `51e88df` e publicar com confirmação §6.
+  - Conta `fir…`: exclusão definitiva no Auth (não possuía participação em `Membros`).
+- **Pendências geradas:** aprovar UAT de F7/F8 nos tablets (DoD-01), concluir ativação do App Check no console conforme `docs/refatoracao/runbook-app-check.md` (F8-T04), corrigir endpoint `/admin/v2/.../config` de `politica-senha` em `scripts/admin/plataforma.mjs` e decidir início da F9.
