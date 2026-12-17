@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+
+import { COLECAO_DE_ERROS } from '../../modulo.dados';
+import { chaveDaColecao, criarRegistroDeColecoes } from '../../registros/colecoes';
+import { criarArmazenamentoEmMemoria } from '../adaptadores';
+import { criarAutenticacaoEmMemoria } from '../auth/memoria';
+import { criarFonteEmMemoria } from '../fonteDeDados';
+import { criarBancoEmMemoria } from '../unidadeDeTrabalho/memoria';
+import { criarRepositorioDeErrosApp } from './repositorio';
+
+const CHAVE = chaveDaColecao(COLECAO_DE_ERROS);
+
+function montar(logado = true) {
+  const agora = new Date('2026-12-17T14:00:00Z');
+  const relogio = { agora: () => agora };
+  const banco = criarBancoEmMemoria(relogio);
+  const colecoes = criarRegistroDeColecoes([COLECAO_DE_ERROS]);
+  const fonte = criarFonteEmMemoria(banco, colecoes);
+  const autenticacao = criarAutenticacaoEmMemoria([], logado ? { uid: 'u1', email: 'u1@teste.local' } : null);
+  const armazenamento = criarArmazenamentoEmMemoria();
+  const repo = criarRepositorioDeErrosApp({
+    colecao: CHAVE,
+    leitor: fonte.leitorGlobal(),
+    unidadeDeTrabalho: fonte.unidadeGlobal(),
+    autenticacao,
+    relogio,
+    armazenamento,
+    appVersao: '0.0.0+abc',
+  });
+  return { banco, repo, armazenamento };
+}
+
+describe('criarRepositorioDeErrosApp (F8-T08)', () => {
+  it('grava erro com id determinístico, deduplica reenvios e lista para o diagnóstico', async () => {
+    const { banco, repo } = montar(true);
+    const criarErro = () => new Error('Falha no PDV');
+    await repo.registrar(criarErro(), { rota: '/pdv', empresaId: 'crodiloja', lojaId: 'principal' });
+    await repo.registrar(criarErro(), { rota: '/pdv', empresaId: 'crodiloja', lojaId: 'principal' });
+
+    const caminhos = banco.caminhos();
+    expect(caminhos).toHaveLength(1);
+    expect(caminhos[0]).toMatch(/^ErrosApp\/u1-2026-12-17-[0-9a-f]{8}$/);
+
+    const listados = await repo.listar(10);
+    expect(listados.ok).toBe(true);
+    const itens = listados.ok ? listados.valor : [];
+    expect(itens).toHaveLength(1);
+    expect(itens[0]?.mensagem).toBe('Falha no PDV');
+    expect(itens[0]?.appVersao).toBe('0.0.0+abc');
+  });
+
+  it('não grava nada quando não há conta logada', async () => {
+    const { banco, repo } = montar(false);
+    await repo.registrar(new Error('Anonimo'), { rota: '/login' });
+    expect(banco.caminhos()).toHaveLength(0);
+  });
+});

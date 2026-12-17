@@ -85,10 +85,10 @@ export const lerDaSessao = (page: Page, area: string, nome: string): Promise<unk
 
 /** Faz o login com a conta de teste e espera o app autenticado. */
 /** Abre o app e envia o login, sem esperar nada depois. */
-export async function preencherLogin(page: Page) {
+export async function preencherLogin(page: Page, email = CONTA.email, senha = SENHA_DO_EMULADOR) {
   await page.goto('/');
-  await page.getByPlaceholder('seu.email@exemplo.com').fill(CONTA.email);
-  await page.locator('input[type="password"]').fill(SENHA_DO_EMULADOR);
+  await page.getByPlaceholder('seu.email@exemplo.com').fill(email);
+  await page.locator('input[type="password"]').fill(senha);
   await page.getByRole('button', { name: /Entrar no Sistema/ }).click();
 }
 
@@ -109,7 +109,10 @@ export async function abrirPdv(page: Page, produtoVisivel = 'Botton Grande Azul'
 
 export const seletorDeOrigem = (page: Page) => page.locator('span:text-is("Origem:") + select');
 
-export async function irPara(page: Page, aba: 'PDV' | 'Vendas' | 'Produtos' | 'Regras de Preço') {
+export async function irPara(
+  page: Page,
+  aba: 'PDV' | 'Vendas' | 'Produtos' | 'Regras de Preço' | 'Equipe' | 'Empresa' | 'Plataforma',
+) {
   await page.getByRole('button', { name: aba, exact: true }).click();
 }
 

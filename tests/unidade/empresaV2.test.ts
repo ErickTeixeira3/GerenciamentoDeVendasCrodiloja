@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+
+import { COLECOES_DECLARADAS, MODULOS_DE_DADOS } from '@app/modulos';
+import { criarCriadorDeEmpresaV2, criarRepositorioDaEmpresaV2 } from '@modulos/empresa/publico/infra';
+import { SEM_LIMITES } from '@plataforma/aplicacao/limites';
+import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
+import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
+import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
+import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
+import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
+import {
+  COLECAO_DE_AUDITORIA,
+  COLECAO_DE_EMPRESAS,
+  COLECAO_DE_LOJAS,
+  COLECAO_DE_MEMBROS,
+  COLECAO_DOS_ALERTAS,
+  COLECAO_DO_USO_ATUAL,
+  COLECAO_DO_USO_DO_MES,
+} from '@plataforma/modulo.dados';
+import { chaveDaColecao, criarRegistroDeColecoes } from '@plataforma/registros/colecoes';
+import { criarInicializadores } from '@plataforma/registros/inicializadores';
+
+const CHAVES = {
+  empresas: chaveDaColecao(COLECAO_DE_EMPRESAS),
+  lojas: chaveDaColecao(COLECAO_DE_LOJAS),
+  membros: chaveDaColecao(COLECAO_DE_MEMBROS),
+  usoAtual: chaveDaColecao(COLECAO_DO_USO_ATUAL),
+  usoDoMes: chaveDaColecao(COLECAO_DO_USO_DO_MES),
+  alertas: chaveDaColecao(COLECAO_DOS_ALERTAS),
+  auditoria: chaveDaColecao(COLECAO_DE_AUDITORIA),
+};
+
+describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, F8-T10)', () => {
+  it('cria empresa completa com inicializadores, cria segunda loja, encerra e exporta JSON/CSV', async () => {
+    const agora = new Date('2026-12-17T14:00:00Z');
+    const relogio = { agora: () => agora };
+    const banco = criarBancoEmMemoria(relogio);
+    const fonte = criarFonteEmMemoria(banco, criarRegistroDeColecoes(COLECOES_DECLARADAS));
+    let seq = 0;
+    const geradorDeId = { novoId: () => `id-${++seq}` };
+
+    const inicializadores = criarInicializadores();
+    for (const m of MODULOS_DE_DADOS) {
+      for (const [idx, init] of (m.inicializadores ?? []).entries()) {
+        inicializadores.registrar(`${m.id}.${init.escopo}.${idx}`, init);
+      }
+    }
+    inicializadores.congelar();
+
+    const criarContador = (fusoHorario: string) =>
+      criarContadorDeUsoV2({
+        usoAtual: criarContadoresV2(CHAVES.usoAtual),
+        usoDoMes: criarContadoresV2(CHAVES.usoDoMes),
+        fusoHorario,
+      });
+
+    const criador = criarCriadorDeEmpresaV2({
+      fonteDeDados: fonte,
+      geradorDeId,
+      relogio,
+      uid: () => 'u-admin',
+      appVersao: '0.0.0+test',
+      chaves: CHAVES,
+      inicializadores,
+      criarContadorDeUso: criarContador,
+    });
+
+    const criada = await criador.criarEmpresa(
+      {
+        empresaId: 'nova-emp',
+        nome: 'Nova Empresa',
+        titularUid: 'u-titular',
+        titularNome: 'Maria',
+        nomeDaLoja: 'Loja Matriz',
+      },
+      'interno',
+      PLANO_INTERNO,
+      1,
+    );
+    expect(criada).toEqual({ ok: true, valor: { empresaId: 'nova-emp', lojaId: 'principal' } });
+    expect(banco.ler('Empresas/nova-emp')?.['nome']).toBe('Nova Empresa');
+    expect(banco.ler('Empresas/nova-emp/Uso/atual')).toMatchObject({ lojas: 1, membros: 1, depositos: 1 });
+    expect(banco.ler('Empresas/nova-emp/Depositos/principal')?.['nome']).toBe('Principal');
+    expect(banco.ler('Empresas/nova-emp/Estoques/principal')?.['lojaIds']).toEqual(['principal']);
+    expect(banco.ler('Empresas/nova-emp/Lojas/principal/Configuracoes/estoque')?.['depositoPadraoId']).toBe(
+      'principal',
+    );
+    expect(banco.ler('Empresas/nova-emp/Lojas/principal/Configuracoes/formasPagamento')?.['metodos']).toBeDefined();
+
+    const sessao = fonte.abrirSessao({ empresaId: 'nova-emp', lojaId: 'principal' });
+    const repo = criarRepositorioDaEmpresaV2(
+      {
+        leitor: sessao.leitor,
+        unidadeDeTrabalho: sessao.unidadeDeTrabalho,
+        geradorDeId,
+        relogio,
+        uid: () => 'u-titular',
+        appVersao: '0.0.0+test',
+        auditoria: CHAVES.auditoria,
+        empresaId: 'nova-emp',
+        lojaId: 'principal',
+        contadorDeUso: criarContador('America/Sao_Paulo'),
+        limites: SEM_LIMITES,
+      },
+      {
+        fonteDeDados: fonte,
+        chaves: CHAVES,
+        declaracoes: COLECOES_DECLARADAS,
+        inicializadores,
+        fusoHorario: 'America/Sao_Paulo',
+      },
+    );
+
+    const carregada = await repo.carregar();
+    expect(carregada.ok).toBe(true);
+    const dadosCarregados = carregada.ok ? carregada.valor : null;
+    expect(dadosCarregados?.lojas).toHaveLength(1);
+    expect(dadosCarregados?.uso.lojas).toBe(1);
+
+    expect((await repo.encerrarLoja('principal')).ok).toBe(false);
+
+    const filial = await repo.criarLoja({ lojaId: 'filial', nome: 'Filial 2' });
+    expect(filial.ok).toBe(true);
+    expect(banco.ler('Empresas/nova-emp/Uso/atual')?.['lojas']).toBe(2);
+    expect(banco.ler('Empresas/nova-emp/Lojas/filial/Configuracoes/formasPagamento')).not.toBeNull();
+
+    expect((await repo.encerrarLoja('filial')).ok).toBe(true);
+    expect(banco.ler('Empresas/nova-emp/Uso/atual')?.['lojas']).toBe(1);
+
+    const json = await repo.exportarJson('empresa');
+    expect(json.ok).toBe(true);
+    const planilhas = await repo.exportarPlanilhas('loja');
+    expect(planilhas.ok).toBe(true);
+    expect((planilhas.ok ? planilhas.valor : []).length).toBeGreaterThan(0);
+
+    // Gerente de loja com acesso restrito à própria loja não falha ao carregar TelaDaEmpresa
+    const leitorRestrito = {
+      ...sessao.leitor,
+      consultarColecao: async (colecao: string, filtros: Parameters<typeof sessao.leitor.consultarColecao>[1]) => {
+        if (colecao === CHAVES.lojas) throw new Error('permission-denied');
+        return sessao.leitor.consultarColecao(colecao, filtros);
+      },
+    };
+    const repoRestrito = criarRepositorioDaEmpresaV2(
+      {
+        leitor: leitorRestrito,
+        unidadeDeTrabalho: sessao.unidadeDeTrabalho,
+        geradorDeId,
+        relogio,
+        uid: () => 'u-ger-loja',
+        appVersao: '0.0.0+test',
+        auditoria: CHAVES.auditoria,
+        empresaId: 'nova-emp',
+        lojaId: 'principal',
+        contadorDeUso: criarContador('America/Sao_Paulo'),
+        limites: SEM_LIMITES,
+      },
+      {
+        fonteDeDados: fonte,
+        chaves: CHAVES,
+        declaracoes: COLECOES_DECLARADAS,
+        inicializadores,
+        fusoHorario: 'America/Sao_Paulo',
+      },
+    );
+    const carregadoRestrito = await repoRestrito.carregar();
+    expect(carregadoRestrito.ok).toBe(true);
+    expect(carregadoRestrito.ok ? carregadoRestrito.valor.lojas.map((l) => l.id) : []).toEqual(['principal']);
+
+    // Nova empresa com lojaId customizado também vincula Configuracoes/estoque ao depósito `principal`
+    const empCustom = await criador.criarEmpresa(
+      {
+        empresaId: 'emp-custom',
+        nome: 'Custom',
+        titularUid: 'u-titular-2',
+        titularNome: 'João',
+        lojaId: 'matriz',
+        nomeDaLoja: 'Matriz',
+      },
+      'interno',
+      PLANO_INTERNO,
+      1,
+    );
+    expect(empCustom).toEqual({ ok: true, valor: { empresaId: 'emp-custom', lojaId: 'matriz' } });
+    expect(banco.ler('Empresas/emp-custom/Lojas/matriz/Configuracoes/estoque')?.['depositoPadraoId']).toBe('principal');
+  });
+});

@@ -20,4 +20,8 @@ export interface Autenticacao {
   sair(): Promise<Result<void>>;
   /** Claim `plataformaAdmin` da conta logada (D-57, D-70). */
   ehAdminPlataforma(): Promise<boolean>;
+  /** Envia e-mail gratuito de redefinição de senha pelo Firebase Auth (F8-T11; D-48). */
+  enviarRedefinicaoDeSenha?(email: string): Promise<Result<void>>;
+  /** Cria conta com e-mail e senha (fluxo Spark de aceite de convite, F8-T11). */
+  criarConta?(email: string, senha: string): Promise<Result<ContaLogada>>;
 }

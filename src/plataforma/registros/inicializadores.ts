@@ -9,6 +9,8 @@ export interface ContextoDeInicializacao {
   readonly empresaId: string;
   /** Presente no escopo `loja`. */
   readonly lojaId?: string;
+  /** Verdadeiro na criação da 1ª loja de uma empresa nova (liga ao depósito inicial). */
+  readonly primeiraLoja?: boolean;
 }
 
 /** Um documento a criar: o módulo dono, a coleção que ele declarou, o id e os dados. */
@@ -17,6 +19,13 @@ export interface DocumentoInicial {
   readonly colecao: string;
   readonly id: string;
   readonly dados: Readonly<Record<string, unknown>>;
+  /** Metadados v2 opcionais para a gravação pela `UnidadeDeTrabalho` (F8-T09; D-73, D-74). */
+  readonly entidade?: string;
+  readonly versionada?: boolean;
+  readonly porDocumento?: boolean;
+  readonly contadorDoPlano?: 'lojas' | 'produtos' | 'depositos' | 'membros' | 'fotos';
+  /** `contador` = sem metadados de entidade editável (usa `ultimaOperacao` da entidade anterior do mesmo módulo). */
+  readonly tipoDoc?: 'entidade' | 'contador';
 }
 
 export interface Inicializador {

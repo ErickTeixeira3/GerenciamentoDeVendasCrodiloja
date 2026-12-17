@@ -84,7 +84,7 @@ Executados pelo usuário nos tablets, na homologação. Cada passo precisa da su
 | SHELL-23 | Campos vazios: "Por favor, preencha o e-mail e a senha." | E2E: `shell.spec.ts` › mensagens de erro do login; unidade: `TelaDeLogin.test.tsx` (F5-T02.d, R-0106) |
 | SHELL-24 | Mensagens de erro: | E2E: `shell.spec.ts` › mensagens de erro do login<br>unidade: `src/plataforma/infra/auth/autenticacao.test.ts` › mensagemDoLogin |
 | SHELL-25 | Mostrar/ocultar senha. Botão "Entrando..." com opacidade 0,7. | unidade: `TelaDeLogin.test.tsx` (mostrar e ocultar, "Entrando..." travado; F5-T02.d, R-0106); UAT-12 (passo a aprovar) |
-| SHELL-26 | Não existe recuperação de senha nem cadastro. | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login |
+| SHELL-26 | Sem cadastro público no login; "Esqueci minha senha" disponível via Firebase Auth (D-41, D-48, F8-T11, R-0160). | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login; `fase8.spec.ts`<br>Unidade: `src/modulos/equipe/ui/TelaDeLogin.test.tsx` |
 | SHELL-27 | A versão do app (v<versão>+<SHA>, com .mod em build não commitado) aparece no rodapé… | E2E: `shell.spec.ts` › index.html: idioma, título e versão no login<br>`shell.spec.ts` › abas e versão na barra |
 | SHELL-28 | Um erro de render numa seção fica nela: aviso com "Tentar de novo"; barra e outras seções seguem… | unidade: `src/app/gates/ErrorBoundary.test.tsx` (F4-T03.c) |
 | SHELL-29 | Com rede e versão do app menor que Sistema/app.versaoMinimaApp: "Atualização necessária" e "Atualizar agora"… | unidade: `src/app/gates/VersionGate.test.tsx` e `src/plataforma/aplicacao/sistema.test.ts` (F4-T03.d) |

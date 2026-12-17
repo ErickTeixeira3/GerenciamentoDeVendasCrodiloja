@@ -15,6 +15,7 @@ export const UI_DE_PAGAMENTOS: ModuloUiDef<ComponentType<{ size?: number }>> = {
       ordem: 30,
       rotulo: 'precos.aba.pagamentos',
       icone: CreditCard,
+      acoesQualquer: ['pagamento.configurar'],
       carregarTela: () => import('./ui/formas/AbaDeFormas').then((m) => ({ default: m.AbaDeFormas })),
     },
   ],

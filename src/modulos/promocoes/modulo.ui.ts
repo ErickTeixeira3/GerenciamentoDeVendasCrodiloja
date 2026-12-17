@@ -16,6 +16,7 @@ export const UI_DAS_PROMOCOES: ModuloUiDef<ComponentType<{ size?: number }>> = {
       rotulo: 'precos.aba.promocoes',
       icone: Sparkles,
       contagem: 'promocoes',
+      acoesQualquer: ['promocao.editar'],
       carregarTela: () => import('./ui/promocoes/AbaDePromocoes').then((m) => ({ default: m.AbaDePromocoes })),
     },
   ],

@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  COLECAO_DE_AUDITORIA,
+  COLECAO_DE_CONVITES,
+  COLECAO_DE_LOJAS,
+  COLECAO_DE_MEMBROS,
+  COLECAO_DO_USO_ATUAL,
+  COLECAO_DO_USO_DO_MES,
+} from '@plataforma/modulo.dados';
+import { chaveDaColecao, criarRegistroDeColecoes } from '@plataforma/registros/colecoes';
+import { SEM_LIMITES } from '@plataforma/aplicacao/limites';
+import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
+import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
+import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
+import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
+
+import { criarAceiteDeConvitePublico, criarRepositorioDeEquipeV2 } from './repositoriosV2';
+
+const CHAVES = {
+  membros: chaveDaColecao(COLECAO_DE_MEMBROS),
+  convites: chaveDaColecao(COLECAO_DE_CONVITES),
+  lojas: chaveDaColecao(COLECAO_DE_LOJAS),
+};
+const AUDITORIA = chaveDaColecao(COLECAO_DE_AUDITORIA);
+const USO_ATUAL = chaveDaColecao(COLECAO_DO_USO_ATUAL);
+const USO_MES = chaveDaColecao(COLECAO_DO_USO_DO_MES);
+
+describe('equipe/infra/repositoriosV2 (F8-T01 e F8-T11)', () => {
+  it('cria, edita, desativa membro atualizando Uso/atual e permite fluxo completo de convite', async () => {
+    const agora = new Date('2026-12-17T14:00:00Z');
+    const relogio = { agora: () => agora };
+    const banco = criarBancoEmMemoria(relogio);
+    banco.semear('Empresas/emp-1/Uso/atual', { lojas: 1, produtos: 0, depositos: 1, membros: 1, fotos: 0 });
+    const colecoes = criarRegistroDeColecoes([
+      COLECAO_DE_MEMBROS,
+      COLECAO_DE_CONVITES,
+      COLECAO_DE_LOJAS,
+      COLECAO_DE_AUDITORIA,
+      COLECAO_DO_USO_ATUAL,
+      COLECAO_DO_USO_DO_MES,
+    ]);
+    const fonte = criarFonteEmMemoria(banco, colecoes);
+    const sessao = fonte.abrirSessao({ empresaId: 'emp-1', lojaId: 'principal' });
+    let seq = 0;
+    const geradorDeId = { novoId: () => `id-${++seq}` };
+    const contadorDeUso = criarContadorDeUsoV2({
+      usoAtual: criarContadoresV2(USO_ATUAL),
+      usoDoMes: criarContadoresV2(USO_MES),
+      fusoHorario: 'America/Sao_Paulo',
+    });
+
+    const repo = criarRepositorioDeEquipeV2(
+      {
+        leitor: sessao.leitor,
+        unidadeDeTrabalho: sessao.unidadeDeTrabalho,
+        geradorDeId,
+        relogio,
+        uid: () => 'u-titular',
+        appVersao: '0.0.0+test',
+        auditoria: AUDITORIA,
+        empresaId: 'emp-1',
+        lojaId: 'principal',
+        contadorDeUso,
+        limites: SEM_LIMITES,
+      },
+      CHAVES,
+    );
+
+    const r1 = await repo.salvarMembro({
+      uid: 'u-vend',
+      nome: 'Carlos',
+      papelEmpresa: null,
+      lojas: { principal: 'vendedor' },
+      ativo: true,
+    });
+    expect(r1.ok).toBe(true);
+    expect(banco.ler('Empresas/emp-1/Uso/atual')?.['membros']).toBe(2);
+
+    const listados = await repo.listarMembros();
+    expect(listados.ok).toBe(true);
+    expect(listados.ok ? listados.valor : []).toHaveLength(1);
+
+    // Desativar devolve 1 unidade de membros
+    const r2 = await repo.salvarMembro(
+      { uid: 'u-vend', nome: 'Carlos', papelEmpresa: null, lojas: { principal: 'vendedor' }, ativo: false },
+      listados.ok ? listados.valor[0] : null,
+    );
+    expect(r2.ok).toBe(true);
+    expect(banco.ler('Empresas/emp-1/Uso/atual')?.['membros']).toBe(1);
+
+    // Criar e aceitar convite
+    const conv = await repo.criarConvite({
+      email: 'convidado@teste.local',
+      papelEmpresa: null,
+      lojas: { principal: 'vendedor' },
+    });
+    expect(conv.ok).toBe(true);
+    if (!conv.ok) return;
+
+    const publico = criarAceiteDeConvitePublico({
+      abrirEmpresa: (empresaId) => {
+        const s = fonte.abrirSessao({ empresaId, lojaId: 'principal' });
+        return { leitor: s.leitor, unidadeDeTrabalho: s.unidadeDeTrabalho, contadorDeUso };
+      },
+      gravacao: { geradorDeId, uid: () => 'u-novo', appVersao: '0.0.0+test', auditoria: AUDITORIA },
+      relogio,
+      chaves: { membros: CHAVES.membros, convites: CHAVES.convites },
+    });
+
+    const lido = await publico.lerConvite('emp-1', conv.valor.id);
+    expect(lido.ok && lido.valor?.email).toBe('convidado@teste.local');
+
+    const aceito = await publico.aceitarConvite(
+      'emp-1',
+      conv.valor,
+      { uid: 'u-novo', email: 'convidado@teste.local' },
+      'Novo Vendedor',
+    );
+    expect(aceito.ok).toBe(true);
+    expect(banco.ler(`Empresas/emp-1/Convites/${conv.valor.id}`)?.['situacao']).toBe('aceito');
+    expect(banco.ler('Empresas/emp-1/Membros/u-novo')?.['ativo']).toBe(true);
+    expect(banco.ler('Empresas/emp-1/Uso/atual')?.['membros']).toBe(2);
+    expect(banco.ler('Empresas/emp-1/Auditoria/Membro-u-novo-1')?.['alteracoes']).toEqual({ conviteId: conv.valor.id });
+  });
+
+  it('listarLojas faz fallback para a loja atual quando a consulta da coleção de lojas é negada (gerente de loja)', async () => {
+    const agora = new Date('2026-12-17T14:00:00Z');
+    const relogio = { agora: () => agora };
+    const banco = criarBancoEmMemoria(relogio);
+    banco.semear('Empresas/emp-1/Lojas/filial', { nome: 'Filial Centro', situacao: 'ativa', excluido: false });
+    const colecoes = criarRegistroDeColecoes([
+      COLECAO_DE_MEMBROS,
+      COLECAO_DE_CONVITES,
+      COLECAO_DE_LOJAS,
+      COLECAO_DE_AUDITORIA,
+      COLECAO_DO_USO_ATUAL,
+      COLECAO_DO_USO_DO_MES,
+    ]);
+    const fonte = criarFonteEmMemoria(banco, colecoes);
+    const sessao = fonte.abrirSessao({ empresaId: 'emp-1', lojaId: 'filial' });
+    const leitorRestrito = {
+      ...sessao.leitor,
+      consultarColecao: async (colecao: string, filtros: Parameters<typeof sessao.leitor.consultarColecao>[1]) => {
+        if (colecao === CHAVES.lojas) throw new Error('permission-denied');
+        return sessao.leitor.consultarColecao(colecao, filtros);
+      },
+    };
+    const contadorDeUso = criarContadorDeUsoV2({
+      usoAtual: criarContadoresV2(USO_ATUAL),
+      usoDoMes: criarContadoresV2(USO_MES),
+      fusoHorario: 'America/Sao_Paulo',
+    });
+
+    const repo = criarRepositorioDeEquipeV2(
+      {
+        leitor: leitorRestrito,
+        unidadeDeTrabalho: sessao.unidadeDeTrabalho,
+        geradorDeId: { novoId: () => 'id-1' },
+        relogio,
+        uid: () => 'u-ger-loja',
+        appVersao: '0.0.0+test',
+        auditoria: AUDITORIA,
+        empresaId: 'emp-1',
+        lojaId: 'filial',
+        contadorDeUso,
+        limites: SEM_LIMITES,
+      },
+      CHAVES,
+    );
+
+    const lojas = await repo.listarLojas();
+    expect(lojas).toEqual({ ok: true, valor: [{ id: 'filial', nome: 'Filial Centro', situacao: 'ativa' }] });
+  });
+});

@@ -40,6 +40,7 @@ jobs:
       - run: node scripts/qualidade/ci-passo.mjs npm ci
       - run: node scripts/qualidade/ci-passo.mjs npm run verify
       - run: node scripts/qualidade/ci-passo.mjs npm run check:registro
+      - run: node scripts/qualidade/ci-passo.mjs npm run check:segredos -- --historico
 
   regras:
     runs-on: ubuntu-latest

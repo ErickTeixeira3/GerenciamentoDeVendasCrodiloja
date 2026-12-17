@@ -114,9 +114,9 @@ export const caminhos = (empresaId = A, lojaId = L1) =>
 export const ler = (uid: string | null, caminho: string) => getDoc(doc(banco(uid), caminho));
 
 /** O Firestore de uma conta (o admin ganha a claim `plataformaAdmin`); `null` = sem login. */
-export function banco(uid: string | null): Firestore {
+export function banco(uid: string | null, extraClaims: Record<string, unknown> = {}): Firestore {
   if (uid === null) return ambiente.unauthenticatedContext().firestore() as unknown as Firestore;
-  const claims = uid === ADMIN ? { plataformaAdmin: true } : {};
+  const claims = { ...(uid === ADMIN ? { plataformaAdmin: true } : {}), ...extraClaims };
   return ambiente.authenticatedContext(uid, claims).firestore() as unknown as Firestore;
 }
 

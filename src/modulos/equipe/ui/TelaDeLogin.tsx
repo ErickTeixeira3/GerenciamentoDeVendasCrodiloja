@@ -14,6 +14,7 @@ import css from './TelaDeLogin.module.css';
 
 interface Props {
   readonly entrar: (email: string, senha: string) => Promise<Result<ContaLogada>>;
+  readonly enviarRedefinicaoDeSenha?: ((email: string) => Promise<Result<void>>) | undefined;
   /** O rótulo da versão do app (SHELL-27). */
   readonly versao: string;
   readonly tema: 'light' | 'dark';
@@ -22,12 +23,40 @@ interface Props {
   readonly marca: { readonly nome: string; readonly descricao: string; readonly logo: string };
 }
 
-export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleTheme, marca }: Props) {
+export function TelaDeLogin({
+  entrar,
+  enviarRedefinicaoDeSenha,
+  versao,
+  tema: theme,
+  alternarTema: toggleTheme,
+  marca,
+}: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+
+  const handleReset = async () => {
+    if (!enviarRedefinicaoDeSenha) return;
+    const limpo = email.trim();
+    if (!limpo) {
+      setErrorMsg(t('login.esqueciInformeEmail'));
+      setInfoMsg('');
+      return;
+    }
+    setLoading(true);
+    setErrorMsg('');
+    setInfoMsg('');
+    try {
+      const r = await enviarRedefinicaoDeSenha(limpo);
+      if (r.ok) setInfoMsg(t('login.redefinicaoEnviada', { email: limpo }));
+      else setErrorMsg(mensagemDoLogin(r.erro));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
@@ -72,12 +101,17 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
           <p className={css.descricao}>{marca.descricao}</p>
         </div>
 
-        {/* Mensagem de Erro */}
+        {/* Mensagem de Erro / Info */}
         {errorMsg && (
           <div role="alert" className={css.erro}>
             <AlertCircle size={16} className={css.erroIcone} />
             <span>{errorMsg}</span>
           </div>
+        )}
+        {infoMsg && (
+          <output className={css.aviso}>
+            <span>{infoMsg}</span>
+          </output>
         )}
 
         {/* Formulário de Login */}
@@ -137,6 +171,11 @@ export function TelaDeLogin({ entrar, versao, tema: theme, alternarTema: toggleT
               </>
             )}
           </button>
+          {enviarRedefinicaoDeSenha && (
+            <button type="button" disabled={loading} onClick={() => void handleReset()} className={css.esqueci}>
+              {t('login.esqueciSenha')}
+            </button>
+          )}
         </form>
         <p className="versao-do-app versao-do-app--login">{versao}</p>
       </div>

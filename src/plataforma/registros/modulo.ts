@@ -4,6 +4,7 @@
 // `modulo.ui.ts`, D-72); aqui está o contrato comum que as duas compartilham, conferido na montagem.
 import type { IdentidadeDoEvento } from '../dominio/eventos';
 import type { DeclaracaoDeColecao } from './colecoes';
+import type { Inicializador } from './inicializadores';
 import { criarPontosDeSlot, type Contribuicao, type PontosDeSlot } from './slots';
 
 export interface ModuloDef {
@@ -25,6 +26,8 @@ export interface ModuloDadosDef extends ModuloDef {
   readonly eventos?: readonly IdentidadeDoEvento[];
   /** Ações do módulo (F4-T08.c, D-47): id → grupo de permissão de `plataforma/acesso`; ausente = nenhuma. */
   readonly acoes?: Readonly<Record<string, { readonly grupo: string; readonly exigeSegundoFator?: boolean }>>;
+  /** Inicializadores de empresa e loja declarados pelo módulo (F8-T09; D-73). */
+  readonly inicializadores?: readonly Inicializador[];
 }
 
 /**
@@ -87,6 +90,10 @@ export interface SecaoDef<Componente = unknown> {
   /** Posição no menu (menor primeiro); a 1ª seção é a inicial. */
   readonly ordem: number;
   readonly icone: Componente;
+  /** Ações aceitas para exibir/acessar esta seção (qualquer uma basta; ausente = todos, F8-T03). */
+  readonly acoesQualquer?: readonly string[];
+  /** Se `true`, visível apenas ao admin da plataforma (F8-T12). */
+  readonly soAdmin?: boolean;
   /** A tela, que lê a sessão sozinha; ausente = `carregarTela`. As sub-rotas da seção são as abas (`AbaDef`). */
   readonly Tela?: Componente;
   /**
@@ -113,6 +120,8 @@ export interface AbaDef<Componente = unknown> {
   readonly icone?: Componente;
   /** A coleção da sessão cujo tamanho aparece no rótulo ("Produtos (12)"); ausente = sem contagem. */
   readonly contagem?: string;
+  /** Ações aceitas para exibir/acessar esta aba (qualquer uma basta; ausente = todos, F8-T03). */
+  readonly acoesQualquer?: readonly string[];
   /** A tela da aba, carregada sob demanda; lê a sessão sozinha. */
   readonly carregarTela: () => Promise<{ readonly default: Componente }>;
 }

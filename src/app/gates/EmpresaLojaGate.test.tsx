@@ -114,4 +114,36 @@ describe('EmpresaLojaGate (F4-T06.a)', () => {
     await screen.findByText('sessão em e1/l1 de u1');
     expect(vezes).toBe(2);
   });
+
+  it('ao navegar para uma empresa/loja recém-criada fora do cache, recarrega lojasDaConta e entra nela', async () => {
+    const { app, armazenamento } = montar();
+    let comNova = false;
+    const dinamico: Pick<ComposicaoDoApp, 'lojasDaConta' | 'entrarNaLoja'> = {
+      lojasDaConta: async (conta) => {
+        const base = await app.lojasDaConta(conta);
+        if (!base.ok || !comNova) return base;
+        return {
+          ok: true,
+          valor: [...base.valor, { empresaId: 'e2', lojaId: 'principal' }],
+        };
+      },
+      entrarNaLoja: app.entrarNaLoja,
+    };
+
+    comNova = true;
+    // Simula a lista inicialmente sem e2 (como antes da criação) e depois contendo e2
+    let chamadas = 0;
+    const appComRecarga: Pick<ComposicaoDoApp, 'lojasDaConta' | 'entrarNaLoja'> = {
+      lojasDaConta: async (conta) => {
+        chamadas += 1;
+        comNova = chamadas >= 2;
+        return dinamico.lojasDaConta(conta);
+      },
+      entrarNaLoja: app.entrarNaLoja,
+    };
+
+    renderizar(appComRecarga, armazenamento, '/e/e2/l/principal/pdv');
+    await screen.findByText('sessão em e2/principal de u1');
+    expect(chamadas).toBe(2);
+  });
 });

@@ -27,7 +27,7 @@ import {
   type Transacao,
   type UnidadeDeTrabalho,
 } from '../../aplicacao/unidadeDeTrabalho';
-import type { Caminhos } from '../../tenancy/caminhos';
+import type { CaminhosDeLeitura } from '../../tenancy/caminhos';
 import { erroDoFirebase } from '../firebase/erros';
 
 /** Troca os valores especiais pelos do SDK, em qualquer profundidade. */
@@ -46,7 +46,7 @@ export function paraFirestore(valor: unknown, referencia: (alvo: Alvo) => Docume
 
 const traduzir = (causa: unknown): ErroApp => (ehErroApp(causa) ? causa : erroDoFirebase(causa));
 
-export function criarUnidadeDeTrabalhoFirestore(db: Firestore, caminhos: Caminhos): UnidadeDeTrabalho {
+export function criarUnidadeDeTrabalhoFirestore(db: Firestore, caminhos: CaminhosDeLeitura): UnidadeDeTrabalho {
   const referencia = (alvo: Alvo): DocumentReference =>
     doc(
       db,

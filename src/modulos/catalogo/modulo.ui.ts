@@ -15,6 +15,7 @@ export const UI_DO_CATALOGO: ModuloUiDef<ComponentType<{ size?: number }>, Compo
       rotulo: 'shell.aba.produtos',
       ordem: 30,
       icone: Package,
+      acoesQualquer: ['catalogo.editar', 'estoque.ajustar'],
       carregarTela: () => import('./ui/TelaDeProdutos').then((m) => ({ default: m.TelaDeProdutos })),
     },
   ],
@@ -33,6 +34,7 @@ export const UI_DO_CATALOGO: ModuloUiDef<ComponentType<{ size?: number }>, Compo
       ordem: 30,
       rotulo: 'catalogo.aba.categorias',
       contagem: 'categorias',
+      acoesQualquer: ['catalogo.editar'],
       carregarTela: () => import('./ui/taxonomia/AbaDeCategorias'),
     },
     {
@@ -41,6 +43,7 @@ export const UI_DO_CATALOGO: ModuloUiDef<ComponentType<{ size?: number }>, Compo
       ordem: 40,
       rotulo: 'catalogo.aba.colecoes',
       contagem: 'colecoes',
+      acoesQualquer: ['catalogo.editar'],
       carregarTela: () => import('./ui/taxonomia/AbaDeColecoes'),
     },
   ],

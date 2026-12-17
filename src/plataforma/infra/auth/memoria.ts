@@ -12,6 +12,7 @@ export function criarAutenticacaoEmMemoria(
   contas: readonly ContaDeTeste[],
   inicial: (ContaLogada & { readonly admin?: boolean }) | null = null,
 ): Autenticacao {
+  const lista = [...contas];
   let atual: (ContaLogada & { readonly admin?: boolean }) | null = inicial;
   const ouvintes = new Set<(conta: ContaLogada | null) => void>();
   const mudar = (conta: (ContaLogada & { readonly admin?: boolean }) | null) => {
@@ -26,7 +27,7 @@ export function criarAutenticacaoEmMemoria(
       return () => ouvintes.delete(aoMudar);
     },
     entrar(email, senha) {
-      const conta = contas.find((c) => c.email === email && c.senha === senha);
+      const conta = lista.find((c) => c.email === email && c.senha === senha);
       if (!conta) return Promise.resolve(falha(erroApp('login.credenciaisInvalidas')));
       mudar(conta);
       return Promise.resolve(sucesso({ uid: conta.uid, email: conta.email }));
@@ -37,6 +38,19 @@ export function criarAutenticacaoEmMemoria(
     },
     ehAdminPlataforma() {
       return Promise.resolve(atual?.admin === true);
+    },
+    enviarRedefinicaoDeSenha(email) {
+      if (!email.includes('@')) return Promise.resolve(falha(erroApp('login.emailInvalido')));
+      return Promise.resolve(sucesso(undefined));
+    },
+    criarConta(email, senha) {
+      if (!email.includes('@')) return Promise.resolve(falha(erroApp('login.emailInvalido')));
+      if (senha.length < 6) return Promise.resolve(falha(erroApp('login.senhaFraca')));
+      if (lista.some((c) => c.email === email)) return Promise.resolve(falha(erroApp('login.emailEmUso')));
+      const nova: ContaDeTeste = { uid: `mem-${lista.length + 1}`, email, senha };
+      lista.push(nova);
+      mudar(nova);
+      return Promise.resolve(sucesso({ uid: nova.uid, email: nova.email }));
     },
   };
 }

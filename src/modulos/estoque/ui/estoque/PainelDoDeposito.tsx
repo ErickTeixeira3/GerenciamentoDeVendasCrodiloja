@@ -19,7 +19,7 @@ export function SeletorDeDeposito({
   readonly depositos: readonly DepositoDaTela[];
   readonly depositoId: string;
   readonly aoEscolher: (id: string) => void;
-  readonly aoGerenciar: () => void;
+  readonly aoGerenciar?: (() => void) | undefined;
 }) {
   const id = useId();
   return (
@@ -44,10 +44,12 @@ export function SeletorDeDeposito({
           </div>
         </div>
       </div>
-      <button type="button" onClick={aoGerenciar} className={css.gerenciar}>
-        <Warehouse size={15} className={css.corPrimaria} aria-hidden="true" />{' '}
-        {t('estoque.deposito.gerenciar', { n: depositos.length })}
-      </button>
+      {aoGerenciar && (
+        <button type="button" onClick={aoGerenciar} className={css.gerenciar}>
+          <Warehouse size={15} className={css.corPrimaria} aria-hidden="true" />{' '}
+          {t('estoque.deposito.gerenciar', { n: depositos.length })}
+        </button>
+      )}
     </div>
   );
 }

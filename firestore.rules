@@ -8,7 +8,9 @@ rules_version = '2';
 // e 20 por lote):
 //   /Sistema/{id} [read]: 0
 //   /Planos/{id} [read]: 0
+//   /Planos/{id} [create, update]: 1
 //   /Planos/{id}/Versoes/{v} [read]: 0
+//   /Planos/{id}/Versoes/{v} [create]: 1
 //   /Migracoes/{id} [read, write]: 0
 //   /Usuarios/{uid} [read]: 0
 //   /Usuarios/{uid} [create, update]: 0
@@ -21,8 +23,10 @@ rules_version = '2';
 //   /Empresas/{e}/Lojas/{l} [create, update]: 5
 //   /{caminho=**}/Membros/{uid} [read]: 0
 //   /Empresas/{e}/Membros/{uid} [read]: 2
-//   /Empresas/{e}/Membros/{uid} [create, update]: 5
+//   /Empresas/{e}/Membros/{uid} [create, update]: 7
 //   /Empresas/{e}/Convites/{id} [read]: 2
+//   /Empresas/{e}/Convites/{id} [create]: 3
+//   /Empresas/{e}/Convites/{id} [update]: 5
 //   /Empresas/{e}/Uso/atual [read]: 2
 //   /Empresas/{e}/Uso/atual [create]: 0
 //   /Empresas/{e}/Uso/atual [update]: 4
@@ -30,8 +34,9 @@ rules_version = '2';
 //   /Empresas/{e}/Uso/{mes} [create]: 2
 //   /Empresas/{e}/Uso/{mes} [update]: 2
 //   /Empresas/{e}/Auditoria/{id} [read]: 2
-//   /Empresas/{e}/Auditoria/{id} [create]: 3
+//   /Empresas/{e}/Auditoria/{id} [create]: 5
 //   /Empresas/{e}/Configuracoes/alertas [read]: 2
+//   /Empresas/{e}/Configuracoes/alertas [create]: 1
 //   /Empresas/{e}/Categorias/{id} [read]: 2
 //   /Empresas/{e}/Categorias/{id} [create, update]: 3
 //   /Empresas/{e}/Colecoes/{id} [read]: 2
@@ -296,8 +301,8 @@ service cloud.firestore {
 
     // ======================= Auditoria: conferências dos módulos (registro gerado) =======================
     // Um módulo registra a conferência da auditoria de uma entidade com `function auditoriaDe<Entidade>(e, a)`.
-    function temConferenciaDaAuditoria(entidade) { return entidade in ['Venda']; }
-    function conferenciaDaAuditoria(e, a) { return a.entidade == 'Venda' ? auditoriaDeVenda(e, a) : false; }
+    function temConferenciaDaAuditoria(entidade) { return entidade in ['Membro', 'Convite', 'Venda']; }
+    function conferenciaDaAuditoria(e, a) { return a.entidade == 'Membro' ? auditoriaDeMembro(e, a) : a.entidade == 'Convite' ? auditoriaDeConvite(e, a) : a.entidade == 'Venda' ? auditoriaDeVenda(e, a) : false; }
 
     // ======================= Estrutura (gerada dos esquemas; scripts/rules/estrutura.ts) =======================
 
@@ -339,6 +344,27 @@ service cloud.firestore {
         && d.nome.size() <= 200
         && d.nomeBusca is string
         && d.nomeBusca.size() <= 200;
+    }
+
+    function esquemaEmpresaConfiguracoesAlertas(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'validade'])
+        && d.keys().size() == 10
+        && d.schemaVersao == 2
+        && d.validade is map
+        && d.validade.keys().hasOnly(['ativo', 'diasAntecedencia'])
+        && d.validade.keys().size() == 2;
+    }
+
+    function esquemaEmpresaConvites(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'email', 'papelEmpresa', 'lojas', 'situacao', 'expiraEm'])
+        && d.keys().size() == 14
+        && d.schemaVersao == 2
+        && d.email is string
+        && d.email.size() <= 320
+        && (d.papelEmpresa == null || d.papelEmpresa in ['titular', 'gerente'])
+        && d.lojas is map
+        && d.situacao in ['pendente', 'aceito', 'expirado', 'cancelado']
+        && d.expiraEm is timestamp;
     }
 
     function esquemaEmpresaDepositos(d) {
@@ -593,6 +619,40 @@ service cloud.firestore {
         && d.contexto is map;
     }
 
+    function esquemaGlobalPlanos(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'publico', 'limites', 'recursos', 'testeDias', 'ordem'])
+        && d.keys().size() == 15
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.publico is bool
+        && d.limites is map
+        && d.limites.keys().hasOnly(['lojas', 'produtos', 'depositos', 'membros', 'fotos', 'vendasMes'])
+        && d.limites.keys().size() == 6
+        && d.recursos is map
+        && d.testeDias is int
+        && d.testeDias >= 0
+        && d.ordem is int
+        && d.ordem >= 0;
+    }
+
+    function esquemaVersaoGlobalPlanos(d) {
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'publico', 'limites', 'recursos', 'testeDias', 'ordem', 'vigenteDesde'])
+        && d.keys().size() == 16
+        && d.schemaVersao == 2
+        && d.nome is string
+        && d.nome.size() <= 200
+        && d.publico is bool
+        && d.limites is map
+        && d.limites.keys().hasOnly(['lojas', 'produtos', 'depositos', 'membros', 'fotos', 'vendasMes'])
+        && d.limites.keys().size() == 6
+        && d.recursos is map
+        && d.testeDias is int
+        && d.testeDias >= 0
+        && d.ordem is int
+        && d.ordem >= 0;
+    }
+
     function esquemaGlobalUsuarios(d) {
       return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'ultimoContexto', 'preferencias', 'aceites'])
         && d.keys().size() == 13
@@ -785,9 +845,14 @@ service cloud.firestore {
     }
     match /Planos/{id} {
       allow read: if logado();
+      allow create, update: if ehAdmin() && esquemaGlobalPlanos(request.resource.data)
+        && criacaoOuEdicao(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/Planos/$(id)/Versoes/$(request.resource.data.versao)); // [acesso]
     }
     match /Planos/{id}/Versoes/{v} {
       allow read: if logado();
+      allow create: if ehAdmin() && esquemaVersaoGlobalPlanos(request.resource.data)
+        && versaoGravada(request.resource.data, v, getAfter(/databases/$(database)/documents/Planos/$(id)).data); // [acesso]
     }
     // Migracoes: fora do alcance do cliente (plano §6.2).
     match /Migracoes/{id} {
@@ -855,15 +920,30 @@ service cloud.firestore {
         && request.resource.data.uid == uid && permissoesCoerentes(request.resource.data) && membroGravado(e, uid);
     }
     function leitorDaEquipe(m, emp) {
-      return leNaEmpresa(m, emp) && (temGrupoEmpresa(m, 'equipe.empresa') || temGrupoEmpresa(m, 'equipe.lojas'));
+      return leNaEmpresa(m, emp) && (temGrupoEmpresa(m, 'equipe.empresa') || temGrupoEmpresa(m, 'equipe.lojas')
+        || temGrupoEmAlgumaLoja(m, 'equipe.vendedores'));
     }
     function contaMembro(d) { return d.ativo == true && d.excluido == false; }
     function membroGravado(e, uid) {
       let d = request.resource.data;
       let a = resource == null ? d : resource.data;
       let emp = empresaDe(e);
-      return (ehAdmin() || gestorDoMembro(membroDe(e), emp, uid, d, a))
+      return (ehAdmin()
+          || (resource == null && uid == request.auth.uid && aceiteDeConviteDoMembro(e, uid, d, emp))
+          || gestorDoMembro(membroDe(e), emp, uid, d, a))
         && usoConfere(e, 'membros', deltaDoUso(resource != null && contaMembro(a), contaMembro(d)), emp.assinatura);
+    }
+    function aceiteDeConviteDoMembro(e, uid, d, emp) {
+      let aud = auditoriaDaEscrita(e, 'Membro', uid, 1);
+      let cid = aud.alteracoes.conviteId;
+      let convAntes = get(docNaEmpresa(e, 'Convites', cid)).data; // [acesso]
+      let convDepois = getAfter(docNaEmpresa(e, 'Convites', cid)).data; // [acesso]
+      return empresaGravavel(emp) && 'email' in request.auth.token
+        && convAntes.excluido == false && convAntes.situacao == 'pendente' && convAntes.expiraEm > request.time
+        && convAntes.email == request.auth.token.email.lower()
+        && convDepois.situacao == 'aceito'
+        && d.papelEmpresa == convAntes.papelEmpresa && d.lojas == convAntes.lojas
+        && d.ativo == true && d.excluido == false;
     }
     function gestorDoMembro(m, emp, uid, d, a) {
       return gravaNaEmpresa(m, emp) && uid != request.auth.uid
@@ -878,9 +958,48 @@ service cloud.firestore {
         && lojaGravavel(emp, ls[0]) && temGrupoLoja(m, 'equipe.vendedores', ls[0]);
     }
 
-    // ——— Convites (F8-T11): só leitura pela equipe até o fluxo existir ———
+    // ——— Convites (F8-T11; D-48): quem administra a equipe cria e cancela; o convidado lê e aceita com o membro no lote ———
     match /Empresas/{e}/Convites/{id} {
-      allow read: if ehAdmin() || leitorDaEquipe(membroDe(e), empresaDe(e));
+      allow read: if ehAdmin() || leitorDoConvite(e, resource.data);
+      allow create: if esquemaEmpresaConvites(request.resource.data) && escritaNaEmpresa(e, id, 'Convite')
+        && request.resource.data.situacao == 'pendente'
+        && (ehAdmin() || gestorDoConvite(membroDe(e), empresaDe(e), request.resource.data));
+      allow update: if esquemaEmpresaConvites(request.resource.data) && escritaNaEmpresa(e, id, 'Convite')
+        && (ehAdmin() || aceitarConvite(e, request.resource.data, resource.data)
+          || cancelarConvite(membroDe(e), empresaDe(e), request.resource.data, resource.data));
+    }
+    function leitorDoConvite(e, conv) {
+      let emp = empresaDe(e);
+      return (logado() && 'email' in request.auth.token && conv.email == request.auth.token.email.lower()
+          && empresaLegivel(emp))
+        || leitorDaEquipe(membroDe(e), emp);
+    }
+    function gestorDoConvite(m, emp, d) {
+      return gravaNaEmpresa(m, emp)
+        && (temGrupoEmpresa(m, 'equipe.empresa')
+          || (d.papelEmpresa == null
+            && (temGrupoEmpresa(m, 'equipe.lojas') || vendedorDaPropriaLoja(m, emp, d, d))));
+    }
+    function cancelarConvite(m, emp, d, a) {
+      return gestorDoConvite(m, emp, a) && a.situacao == 'pendente' && d.situacao == 'cancelado'
+        && soMudou(d, a, ['situacao']);
+    }
+    function aceitarConvite(e, d, a) {
+      let membroRef = docNaEmpresa(e, 'Membros', request.auth.uid);
+      return a.situacao == 'pendente' && d.situacao == 'aceito'
+        && a.expiraEm > request.time && soMudou(d, a, ['situacao'])
+        && 'email' in request.auth.token && request.auth.token.email.lower() == a.email
+        && empresaGravavel(empresaDe(e))
+        && !exists(membroRef) // [acesso]
+        && getAfter(membroRef).data.atualizadoEm == request.time; // [acesso]
+    }
+    function auditoriaDeMembro(e, a) {
+      let membro = getAfter(docNaEmpresa(e, 'Membros', a.entidadeId)).data; // [acesso]
+      return a.lojaId == null && membro.versao == a.versao && membro.atualizadoEm == request.time;
+    }
+    function auditoriaDeConvite(e, a) {
+      let convite = getAfter(docNaEmpresa(e, 'Convites', a.entidadeId)).data; // [acesso]
+      return a.lojaId == null && convite.versao == a.versao && convite.atualizadoEm == request.time;
     }
 
     // ——— Uso (D-59): contadores do plano, lidos por quem vê o plano ———
@@ -954,9 +1073,11 @@ service cloud.firestore {
       return gravaNaEmpresa(m, emp) && (l == null || (lojaGravavel(emp, l) && temAcessoALoja(m, l)));
     }
 
-    // ——— Configuracoes/alertas (D-61): desligado até o aviso existir; os membros leem ———
+    // ——— Configuracoes/alertas (D-61): desligado até o aviso existir; os membros leem; admin cria com a empresa (F8-T09) ———
     match /Empresas/{e}/Configuracoes/alertas {
       allow read: if leitorDaEmpresa(e);
+      allow create: if ehAdmin() && esquemaEmpresaConfiguracoesAlertas(request.resource.data)
+        && escritaNaEmpresa(e, 'alertas', 'ConfiguracoesAlertas');
     }
 
     // ======================= Catálogo (src/modulos/catalogo/regras.rules) =======================

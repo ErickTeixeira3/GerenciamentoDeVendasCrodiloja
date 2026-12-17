@@ -46,13 +46,18 @@ export function emuladorDaInstancia(env = process.env) {
     },
     /** Cria uma conta com o UID indicado. */
     async criarConta(
-      /** @type {{ uid: string, email: string, desabilitada?: boolean }} */ conta,
+      /** @type {{ uid: string, email: string, desabilitada?: boolean, claims?: Record<string, unknown> }} */ conta,
       /** @type {string} */ senha,
     ) {
       const base = `${auth}/identitytoolkit.googleapis.com/v1/projects/${projeto}`;
       await chamar('POST', `${base}/accounts`, { localId: conta.uid, email: conta.email, password: senha });
-      if (conta.desabilitada)
-        await chamar('POST', `${base}/accounts:update`, { localId: conta.uid, disableUser: true });
+      if (conta.desabilitada || conta.claims) {
+        await chamar('POST', `${base}/accounts:update`, {
+          localId: conta.uid,
+          ...(conta.desabilitada ? { disableUser: true } : {}),
+          ...(conta.claims ? { customAttributes: JSON.stringify(conta.claims) } : {}),
+        });
+      }
     },
     /** Grava documentos `{ caminho, fields }` em lotes atômicos. */
     async gravar(/** @type {{ caminho: string, fields: Record<string, unknown> }[]} */ docs) {

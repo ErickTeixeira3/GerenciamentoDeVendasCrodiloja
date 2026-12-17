@@ -1,0 +1,276 @@
+// Tela de gestão da equipe e convites (F8-T01, F8-T11; D-57, D-48).
+import { Copy, MailPlus, UserPlus } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+
+import { mensagemDoErro } from '@plataforma/i18n/erros';
+import { t } from '@plataforma/i18n/t';
+import { toast } from '@plataforma/ui/avisos/toast';
+import { useSessao } from '@plataforma/ui/sessao/useSessao';
+
+import {
+  caminhoDoConvite,
+  conviteEstaPendente,
+  podeGerirConvite,
+  situacaoEfetivaDoConvite,
+  type ConviteDaEquipe,
+  type EntradaDeConvite,
+} from '../aplicacao/convites';
+import type { LojaDaEquipe } from '../aplicacao/equipe';
+import {
+  escopoDeGestaoDaEquipe,
+  podeGerirMembro,
+  validarInvariantesDaEquipe,
+  type EntradaDeMembro,
+  type MembroDaEquipe,
+} from '../aplicacao/membros';
+import { ConviteFormModal } from './ConviteFormModal';
+import { useDependenciasDaEquipe } from './dependencias';
+import { MembroFormModal } from './MembroFormModal';
+import css from './TelaDeEquipe.module.css';
+
+export function TelaDeEquipe() {
+  const { repositorio } = useDependenciasDaEquipe();
+  const sessao = useSessao((s) => s);
+  const escopo = escopoDeGestaoDaEquipe(sessao.ator, sessao.contexto.lojaId, sessao.acoes);
+
+  const [aba, setAba] = useState<'membros' | 'convites'>('membros');
+  const [membros, setMembros] = useState<readonly MembroDaEquipe[]>([]);
+  const [lojas, setLojas] = useState<readonly LojaDaEquipe[]>([]);
+  const [convites, setConvites] = useState<readonly ConviteDaEquipe[]>([]);
+  const [agora, setAgora] = useState(() => new Date());
+  const [carregando, setCarregando] = useState(true);
+  const [modalMembro, setModalMembro] = useState<{ aberto: boolean; alvo: MembroDaEquipe | null }>({
+    aberto: false,
+    alvo: null,
+  });
+  const [modalConvite, setModalConvite] = useState(false);
+
+  const recarregar = useCallback(async () => {
+    setCarregando(true);
+    try {
+      const [m, l, c] = await Promise.all([
+        repositorio.listarMembros(),
+        repositorio.listarLojas(),
+        repositorio.listarConvites(),
+      ]);
+      if (m.ok) setMembros(m.valor);
+      if (l.ok) setLojas(l.valor);
+      if (c.ok) setConvites(c.valor);
+      setAgora(new Date());
+    } finally {
+      setCarregando(false);
+    }
+  }, [repositorio]);
+
+  useEffect(() => {
+    let ativo = true;
+    void Promise.all([repositorio.listarMembros(), repositorio.listarLojas(), repositorio.listarConvites()]).then(
+      ([m, l, c]) => {
+        if (!ativo) return;
+        if (m.ok) setMembros(m.valor);
+        if (l.ok) setLojas(l.valor);
+        if (c.ok) setConvites(c.valor);
+        setAgora(new Date());
+        setCarregando(false);
+      },
+    );
+    return () => {
+      ativo = false;
+    };
+  }, [repositorio]);
+
+  const lojasAtivas = lojas.filter((l) => l.situacao === 'ativa').map((l) => l.id);
+
+  const salvarMembro = async (entrada: EntradaDeMembro, anterior: MembroDaEquipe | null): Promise<boolean> => {
+    const valid = validarInvariantesDaEquipe(membros, lojasAtivas, entrada, sessao.conta.uid, sessao.ator.admin);
+    if (!valid.valido && valid.erro) {
+      toast.error(t(`equipe.erro.${valid.erro}`));
+      return false;
+    }
+    const r = await repositorio.salvarMembro(entrada, anterior);
+    if (!r.ok) {
+      toast.error(mensagemDoErro(r.erro));
+      return false;
+    }
+    toast.success(t('equipe.salvo'));
+    await recarregar();
+    return true;
+  };
+
+  const criarConvite = async (entrada: EntradaDeConvite): Promise<boolean> => {
+    const r = await repositorio.criarConvite(entrada);
+    if (!r.ok) {
+      toast.error(mensagemDoErro(r.erro));
+      return false;
+    }
+    toast.success(t('equipe.conviteCriado'));
+    await recarregar();
+    return true;
+  };
+
+  const copiarLink = async (convite: ConviteDaEquipe) => {
+    const origem = typeof window !== 'undefined' && window.location ? window.location.origin : '';
+    const url = `${origem}${caminhoDoConvite(convite.empresaId, convite.id)}`;
+    await navigator.clipboard?.writeText(url).catch(() => undefined);
+    toast.success(t('equipe.linkCopiado'));
+  };
+
+  const cancelarConvite = async (convite: ConviteDaEquipe) => {
+    const r = await repositorio.cancelarConvite(convite);
+    if (!r.ok) {
+      toast.error(mensagemDoErro(r.erro));
+      return;
+    }
+    toast.success(t('equipe.conviteCancelado'));
+    await recarregar();
+  };
+
+  const podeEditarAlgo = escopo !== 'nenhum' && !sessao.soLeitura;
+
+  return (
+    <div className={css.pagina}>
+      <div className={css.topo}>
+        <h1 className={css.titulo}>{t('equipe.titulo')}</h1>
+        {podeEditarAlgo && (
+          <div className={css.acoes}>
+            <button type="button" onClick={() => setModalConvite(true)} className={css.secundario}>
+              <MailPlus size={15} />
+              <span>{t('equipe.novoConvite')}</span>
+            </button>
+            <button type="button" onClick={() => setModalMembro({ aberto: true, alvo: null })} className={css.primario}>
+              <UserPlus size={15} />
+              <span>{t('equipe.novoMembro')}</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className={css.abas}>
+        <button type="button" aria-pressed={aba === 'membros'} onClick={() => setAba('membros')} className={css.aba}>
+          {t('equipe.aba.membros')} ({membros.length})
+        </button>
+        <button type="button" aria-pressed={aba === 'convites'} onClick={() => setAba('convites')} className={css.aba}>
+          {t('equipe.aba.convites')} ({convites.length})
+        </button>
+      </div>
+
+      {!carregando && aba === 'membros' && (
+        <div className={css.lista}>
+          {membros.length === 0 ? (
+            <div className={css.vazio}>{t('equipe.vazia')}</div>
+          ) : (
+            membros.map((m) => {
+              const gerenciavel =
+                podeEditarAlgo &&
+                podeGerirMembro(sessao.ator, sessao.conta.uid, m, sessao.contexto.lojaId, sessao.acoes);
+              return (
+                <div key={m.uid} className={css.cartao}>
+                  <div className={css.info}>
+                    <span className={css.nome}>{m.nome || m.uid}</span>
+                    <div className={css.meta}>
+                      <span className={`${css.badge} ${m.ativo ? '' : css.badgeInativo}`}>
+                        {m.ativo ? t('equipe.status.ativo') : t('equipe.status.inativo')}
+                      </span>
+                      {m.papelEmpresa && (
+                        <span className={css.badge}>
+                          {m.papelEmpresa === 'titular' ? t('equipe.papel.titular') : t('equipe.papel.gerenteEmpresa')}
+                        </span>
+                      )}
+                      {Object.entries(m.lojas).map(([lid, papel]) => (
+                        <span key={lid} className={css.badge}>
+                          {lojas.find((l) => l.id === lid)?.nome ?? lid}:{' '}
+                          {papel === 'gerente' ? t('equipe.papel.gerenteLoja') : t('equipe.papel.vendedor')}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  {gerenciavel && (
+                    <div className={css.acoes}>
+                      <button
+                        type="button"
+                        onClick={() => setModalMembro({ aberto: true, alvo: m })}
+                        className={css.secundario}
+                      >
+                        {t('equipe.editar')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void salvarMembro({ ...m, ativo: !m.ativo }, m)}
+                        className={m.ativo ? css.perigo : css.secundario}
+                      >
+                        {m.ativo ? t('equipe.desativar') : t('equipe.reativar')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {!carregando && aba === 'convites' && (
+        <div className={css.lista}>
+          {convites.length === 0 ? (
+            <div className={css.vazio}>{t('equipe.convitesVazios')}</div>
+          ) : (
+            convites.map((c) => {
+              const pendente = conviteEstaPendente(c, agora);
+              const podeCancelar =
+                podeEditarAlgo && podeGerirConvite(sessao.ator, sessao.contexto.lojaId, c, sessao.acoes);
+              return (
+                <div key={c.id} className={css.cartao}>
+                  <div className={css.info}>
+                    <span className={css.nome}>{c.email}</span>
+                    <div className={css.meta}>
+                      <span className={css.badge}>{situacaoEfetivaDoConvite(c, agora)}</span>
+                      <span>{c.expiraEm.toLocaleDateString('pt-BR')}</span>
+                    </div>
+                  </div>
+                  {pendente && (
+                    <div className={css.acoes}>
+                      <button type="button" onClick={() => void copiarLink(c)} className={css.secundario}>
+                        <Copy size={14} />
+                        <span>{t('equipe.copiarLink')}</span>
+                      </button>
+                      {podeCancelar && (
+                        <button type="button" onClick={() => void cancelarConvite(c)} className={css.perigo}>
+                          {t('equipe.cancelarConvite')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {modalMembro.aberto && (
+        <MembroFormModal
+          aberto
+          aoFechar={() => setModalMembro({ aberto: false, alvo: null })}
+          membro={modalMembro.alvo}
+          lojas={lojas}
+          lojaAtualId={sessao.contexto.lojaId}
+          escopo={escopo}
+          aoSalvar={(entrada) => salvarMembro(entrada, modalMembro.alvo)}
+        />
+      )}
+
+      {modalConvite && (
+        <ConviteFormModal
+          aberto
+          aoFechar={() => setModalConvite(false)}
+          lojas={lojas}
+          lojaAtualId={sessao.contexto.lojaId}
+          escopo={escopo}
+          aoCriar={criarConvite}
+        />
+      )}
+    </div>
+  );
+}
+
+export default TelaDeEquipe;

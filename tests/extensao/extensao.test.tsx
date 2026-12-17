@@ -62,7 +62,16 @@ function appComExemplo(recebidos: string[]) {
 describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => {
   it('rota e menu: a seção do exemplo entra depois das de hoje, com a tela dele', () => {
     const secoes = montarSecoes([...MODULOS_DE_UI, UI_DO_EXEMPLO]);
-    expect(secoes.map((s) => s.id)).toEqual(['pdv', 'vendas', 'produtos', 'precos', 'exemplo']);
+    expect(secoes.map((s) => s.id)).toEqual([
+      'pdv',
+      'vendas',
+      'produtos',
+      'precos',
+      'equipe',
+      'empresa',
+      'admin',
+      'exemplo',
+    ]);
     expect(secoes.at(-1)?.Tela).toBe(TelaDoExemplo);
   });
 

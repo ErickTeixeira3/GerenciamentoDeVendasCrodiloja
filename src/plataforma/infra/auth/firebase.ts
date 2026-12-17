@@ -1,6 +1,14 @@
 // Adaptador do Firebase Auth para a porta `Autenticacao` (F3-T05; D-72). É o único lugar do app que chama o
 // `firebase/auth` depois da inicialização (`firebase/cliente.ts`). Os erros viram `ErroApp` por `erroDoFirebase`.
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type Auth, type User } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+  type Auth,
+  type User,
+} from 'firebase/auth';
 import type { Autenticacao, ContaLogada } from '../../aplicacao/autenticacao';
 import { falha, sucesso } from '../../dominio/erros';
 import { erroDoFirebase } from '../firebase/erros';
@@ -35,6 +43,22 @@ export function criarAutenticacaoFirebase(auth: Auth): Autenticacao {
         return token.claims['plataformaAdmin'] === true;
       } catch {
         return false;
+      }
+    },
+    async enviarRedefinicaoDeSenha(email) {
+      try {
+        await sendPasswordResetEmail(auth, email);
+        return sucesso(undefined);
+      } catch (e) {
+        return falha(erroDoFirebase(e));
+      }
+    },
+    async criarConta(email, senha) {
+      try {
+        const credencial = await createUserWithEmailAndPassword(auth, email, senha);
+        return sucesso(contaDe(credencial.user));
+      } catch (e) {
+        return falha(erroDoFirebase(e));
       }
     },
   };

@@ -120,4 +120,4 @@ export const diaEmSaoPaulo = (d: Date) =>
     day: '2-digit',
   }).format(d);
 
-export type Opcoes = { semPromocoes?: boolean; semProdutos?: boolean; semVendas?: boolean };
+export type Opcoes = { semPromocoes?: boolean; semProdutos?: boolean; semVendas?: boolean; semAceiteTermos?: boolean };

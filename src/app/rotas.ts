@@ -17,6 +17,7 @@ export const CAMINHO_DA_ESCOLHA = '/escolher';
 export type RotaLida =
   | { readonly tipo: 'login' }
   | { readonly tipo: 'escolher' }
+  | { readonly tipo: 'convite'; readonly empresaId: string; readonly conviteId: string }
   | {
       readonly tipo: 'loja';
       readonly empresaId: string;
@@ -46,6 +47,9 @@ export function lerRota(caminho: string): RotaLida {
   }
   if (partes.length === 1 && partes[0] === 'login') return { tipo: 'login' };
   if (partes.length === 1 && partes[0] === 'escolher') return { tipo: 'escolher' };
+  if (partes.length === 3 && partes[0] === 'convite' && partes[1] && partes[2]) {
+    return { tipo: 'convite', empresaId: partes[1], conviteId: partes[2] };
+  }
   const [e, empresaId, l, lojaId, secao, sub] = partes;
   if (e === 'e' && l === 'l' && empresaId && lojaId) {
     const valida = secao !== undefined && ehSecao(secao) ? secao : null;

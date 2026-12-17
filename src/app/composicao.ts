@@ -9,7 +9,14 @@ import {
   ligarColecoes,
   type AvisarFalhaDeLeitura,
 } from './colecoesDaSessao';
-import { acoesDosModulos, colecoesDosModulos, eventosDosModulos, MODULOS_DE_DADOS } from './modulos';
+import {
+  acoesDosModulos,
+  colecoesDosModulos,
+  eventosDosModulos,
+  inicializadoresDosModulos,
+  MODULOS_DE_DADOS,
+} from './modulos';
+import { criarServicosDaSessaoF8, criarServicosGlobaisF8 } from './composicaoF8';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, PRODUTOS } from '@modulos/catalogo/colecoes';
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
 import { DEPOSITOS } from '@modulos/estoque/colecoes';
@@ -151,11 +158,22 @@ export function criarComposicaoDoApp(
 ) {
   const problemas = conferirModulos(modulos);
   if (problemas.length > 0) throw new Error(`Módulos com problema: ${problemas.join('; ')}`);
-  const colecoes = criarRegistroDeColecoes(colecoesDosModulos(modulos));
+  const declaracoes = colecoesDosModulos(modulos);
+  const colecoes = criarRegistroDeColecoes(declaracoes);
+  const inicializadores = inicializadoresDosModulos(modulos);
   const eventos = criarRegistroDeEventos(eventosDosModulos(modulos)).congelar();
   const acoes = acoesDosModulos(modulos);
   const extensoes = criarExtensoes(eventos, registrarExtensoes);
   const fonteDeDados = adaptadores.criarFonteDeDados(colecoes);
+  const servicosF8 = criarServicosGlobaisF8({
+    fonteDeDados,
+    autenticacao: adaptadores.autenticacao,
+    relogio: adaptadores.relogio,
+    geradorDeId: adaptadores.geradorDeId,
+    armazenamento: adaptadores.armazenamento,
+    appVersao: adaptadores.appVersao,
+    inicializadores,
+  });
   const participacoes =
     adaptadores.participacoes ??
     criarParticipacoesV2(fonteDeDados.leitorDeParticipacoes({ membros: MEMBROS, empresas: EMPRESAS }), () =>
@@ -240,6 +258,12 @@ export function criarComposicaoDoApp(
         console.error(`Assinante "${assinante}" falhou em ${evento.tipo}:`, erro),
     });
 
+    const sessaoF8 = criarServicosDaSessaoF8(ctxV2, {
+      fonteDeDados,
+      declaracoes,
+      inicializadores,
+      fusoHorario,
+    });
     const repositorios = {
       ...catalogo,
       depositos: estoque.depositos,
@@ -248,6 +272,7 @@ export function criarComposicaoDoApp(
       ...promocoes,
       ...pagamentos,
       vendas: vendas.vendas,
+      ...sessaoF8,
     };
     const casosDeUso = { estoque: estoque.casosDeUso, vendas: vendas.casosDeUso };
     const stores = criarColecoesDaSessao();
@@ -281,6 +306,10 @@ export function criarComposicaoDoApp(
     adaptadores,
     abrirSessao,
     sistema: criarRepositorioDoSistema(leitorGlobal, chaveDaColecao(COLECAO_DO_SISTEMA), DOCUMENTO_DO_APP),
+    errosApp: servicosF8.errosApp,
+    usuario: servicosF8.usuario,
+    admin: servicosF8.admin,
+    convitePublico: servicosF8.convitePublico,
     async lojasDaConta(conta: ContaLogada): Promise<Result<readonly LojaAcessivel[]>> {
       const r = await participacoes.daConta(conta.uid);
       return r.ok ? sucesso(lojasAcessiveis(r.valor)) : r;

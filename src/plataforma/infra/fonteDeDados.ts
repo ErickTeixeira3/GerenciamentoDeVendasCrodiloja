@@ -38,6 +38,8 @@ export interface FonteDeDados {
   abrirSessao(contexto: ContextoDeTenancy): DadosDaSessao;
   /** Leitor só das coleções globais e do grupo `Membros` (F4-T06.a, F6-T02.f). */
   leitorGlobal(): Leitor;
+  /** Unidade de Trabalho só para coleções globais (F8: `Usuarios`, `ErrosApp`, `Planos`). */
+  unidadeGlobal(): UnidadeDeTrabalho;
   /** Participações v2 (F6-T02.b2): membros pelo `collectionGroup` e leitura de `Empresas`. */
   leitorDeParticipacoes(chaves: ChavesDasParticipacoes): LeituraDasParticipacoesV2;
   /** Grava `Usuarios/{uid}.ultimoContexto` silenciosamente (sem bloquear offline). */
@@ -60,6 +62,7 @@ export function criarFonteFirestore(
       };
     },
     leitorGlobal: () => criarLeitorFirestore(db, globais),
+    unidadeGlobal: () => criarUnidadeDeTrabalhoFirestore(db, globais),
     leitorDeParticipacoes: (chaves) => criarLeituraDasParticipacoesFirestore(db, globais, chaves),
     async salvarUltimoContexto(chaveUsuarios, uid, contexto) {
       try {
@@ -109,6 +112,7 @@ export function criarFonteEmMemoria(
       };
     },
     leitorGlobal: () => criarLeitorEmMemoria(banco, globais),
+    unidadeGlobal: () => criarUnidadeDeTrabalhoEmMemoria(banco, globais),
     leitorDeParticipacoes: (chaves) => criarLeituraDasParticipacoesEmMemoria(banco, globais, chaves),
     async salvarUltimoContexto(chaveUsuarios, uid, contexto) {
       const caminho = globais.documento(chaveUsuarios, uid);

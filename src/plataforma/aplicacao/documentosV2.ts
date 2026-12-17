@@ -26,6 +26,8 @@ export interface AutoriaV2 {
   readonly estoqueDelta?: readonly EstoqueDelta[] | null;
   /** O dia da operação no fuso da loja (`AAAA-MM-DD`), nas que contam no resumo e no uso do mês; senão, `null`. */
   readonly dia?: string | null;
+  /** Metadados opcionais da criação na auditoria (ex.: `conviteId` no aceite de convite, F8-T11). */
+  readonly alteracoesIniciais?: Dados | null;
 }
 
 /** O que uma escrita de entidade gravou: a nova versão e o id da auditoria (a `ultimaOperacao` dos contadores). */

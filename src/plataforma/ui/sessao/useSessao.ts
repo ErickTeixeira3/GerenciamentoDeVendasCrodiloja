@@ -19,3 +19,19 @@ export function useSessao<T>(seletor: (estado: EstadoDaSessao) => T): T {
 export const usePode = (acaoId: string): boolean => useSessao(podeNaSessao(acaoId));
 
 export const useRecurso = (recurso: string): boolean => useSessao(temRecursoNaSessao(recurso));
+
+/**
+ * Leitura de permissão tolerante à ausência de `ProvedorDaSessao` (testes isolados de tela):
+ * quando a sessão está montada (todo o app), confere `podeNaSessao(acaoId)` (e, em escrita, `!soLeitura`).
+ */
+export function usePodeOpcional(acaoId: string, exigirEscrita = false, padraoSemSessao = true): boolean {
+  const store = useContext(ContextoDaStoreDaSessao);
+  const valor = useStore(
+    store ?? ({ getState: () => null, subscribe: () => () => undefined } as unknown as StoreDaSessao),
+    (estado) => {
+      if (!estado) return padraoSemSessao;
+      return podeNaSessao(acaoId)(estado) && (!exigirEscrita || !estado.soLeitura);
+    },
+  );
+  return valor;
+}

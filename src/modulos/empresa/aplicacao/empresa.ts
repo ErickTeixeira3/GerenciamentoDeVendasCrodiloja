@@ -1,0 +1,28 @@
+// Portas do módulo de empresa e lojas (F8-T09, F8-T10, F8-T12).
+import type { PlanoDef } from '@plataforma/assinatura/assinatura';
+import type { Result } from '@plataforma/dominio/erros';
+
+import type { EmpresaResumo, EntradaDeNovaEmpresa, EntradaDeNovaLoja, LojaResumo, UsoDaEmpresa } from './empresaRegras';
+import type { ExportadorDePlanilha } from './planilhas';
+
+export interface DadosDaEmpresaParaTela {
+  readonly empresa: EmpresaResumo;
+  readonly lojas: readonly LojaResumo[];
+  readonly uso: UsoDaEmpresa;
+}
+
+export interface RepositorioDaEmpresa extends ExportadorDePlanilha {
+  carregar(): Promise<Result<DadosDaEmpresaParaTela>>;
+  criarLoja(entrada: EntradaDeNovaLoja): Promise<Result<LojaResumo>>;
+  encerrarLoja(lojaId: string): Promise<Result<void>>;
+}
+
+export interface CriadorDeEmpresa {
+  /** Mesmo caso de uso para script, painel do admin e futuro cadastro sozinho (E-17). */
+  criarEmpresa(
+    entrada: EntradaDeNovaEmpresa,
+    planoId: string,
+    plano: PlanoDef,
+    planoVersao: number,
+  ): Promise<Result<{ empresaId: string; lojaId: string }>>;
+}

@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { composicaoDoApp, prepararConta } from './composicao.firebase';
 import { EmpresaLojaGate } from './gates/EmpresaLojaGate';
 import { TelaDeFalha } from './gates/TelasDoGate';
+import { TermosGate } from './gates/TermosGate';
 import { VersionGate } from './gates/VersionGate';
 import { AppShell } from './layout/AppShell';
 import { TelaDeCarregamento } from './layout/TelaDeCarregamento';
@@ -74,9 +75,23 @@ function ContaNoAparelho({
   return children;
 }
 
-/** A conta com o aparelho pronto: a versão mínima e o gate da loja. */
+/** A conta com o aparelho pronto: versão mínima, aceite de termos (F8-T13), captura de erros (F8-T08) e loja. */
 function Conta({ user }: { user: ContaLogada }) {
   const app = composicaoDoApp();
+
+  useEffect(() => {
+    const aoErro = (e: ErrorEvent) =>
+      void app.errosApp.registrar(e.error ?? e.message, { contexto: { tipo: 'window.error' } });
+    const aoRejeicao = (e: PromiseRejectionEvent) =>
+      void app.errosApp.registrar(e.reason, { contexto: { tipo: 'unhandledrejection' } });
+    window.addEventListener('error', aoErro);
+    window.addEventListener('unhandledrejection', aoRejeicao);
+    return () => {
+      window.removeEventListener('error', aoErro);
+      window.removeEventListener('unhandledrejection', aoRejeicao);
+    };
+  }, [app]);
+
   return (
     <VersionGate sistema={app.sistema} versaoDoApp={VERSAO_GRAVADA}>
       <EmpresaLojaGate
@@ -86,9 +101,16 @@ function Conta({ user }: { user: ContaLogada }) {
         sair={() => void sairComAviso()}
       >
         {(sessao, onde) => (
-          <ProvedorDaSessao store={sessao.sessao}>
-            <AppShell sessao={sessao} onde={onde} user={user} />
-          </ProvedorDaSessao>
+          <TermosGate
+            uid={user.uid}
+            usuario={app.usuario}
+            relogio={app.adaptadores.relogio}
+            sair={() => void sairComAviso()}
+          >
+            <ProvedorDaSessao store={sessao.sessao}>
+              <AppShell sessao={sessao} onde={onde} user={user} admin={app.admin} errosApp={app.errosApp} />
+            </ProvedorDaSessao>
+          </TermosGate>
         )}
       </EmpresaLojaGate>
     </VersionGate>

@@ -35,8 +35,10 @@ export function EmpresaLojaGate({ conta, app, armazenamento, sair, children }: P
   const rota = lerRota(useLocation().pathname);
   const navegar = useNavigate();
   const [tentativa, setTentativa] = useState(0);
-  const [lojas, setLojas] = useState<{ readonly uid: string; readonly lojas: Lojas }>({
+  const [recarregadoPara, setRecarregadoPara] = useState<string | null>(null);
+  const [lojas, setLojas] = useState<{ readonly uid: string; readonly tentativa: number; readonly lojas: Lojas }>({
     uid: conta.uid,
+    tentativa: 0,
     lojas: { estado: 'carregando' },
   });
   const [aberta, setAberta] = useState<{ readonly chave: string; readonly sessao: ComposicaoDaSessao } | null>(null);
@@ -48,15 +50,30 @@ export function EmpresaLojaGate({ conta, app, armazenamento, sair, children }: P
     app.lojasDaConta(conta).then(
       (r) =>
         valendo &&
-        setLojas({ uid: conta.uid, lojas: r.ok ? { estado: 'pronto', lojas: r.valor } : { estado: 'falha' } }),
-      () => valendo && setLojas({ uid: conta.uid, lojas: { estado: 'falha' } }),
+        setLojas({
+          uid: conta.uid,
+          tentativa,
+          lojas: r.ok ? { estado: 'pronto', lojas: r.valor } : { estado: 'falha' },
+        }),
+      () => valendo && setLojas({ uid: conta.uid, tentativa, lojas: { estado: 'falha' } }),
     );
     return () => {
       valendo = false;
     };
   }, [app, conta, tentativa]);
 
-  const daConta: Lojas = lojas.uid === conta.uid ? lojas.lojas : { estado: 'carregando' };
+  const daConta: Lojas =
+    lojas.uid === conta.uid && lojas.tentativa === tentativa ? lojas.lojas : { estado: 'carregando' };
+  const destinoAusente =
+    daConta.estado === 'pronto' &&
+    rota.tipo === 'loja' &&
+    !daConta.lojas.some((l) => l.empresaId === rota.empresaId && l.lojaId === rota.lojaId)
+      ? `${conta.uid}/${rota.empresaId}/${rota.lojaId}`
+      : null;
+  if (destinoAusente && recarregadoPara !== destinoAusente) {
+    setRecarregadoPara(destinoAusente);
+    setTentativa((n) => n + 1);
+  }
   const entrada =
     daConta.estado === 'pronto' ? decidirEntrada(daConta.lojas, rota, lerLojaLembrada(armazenamento, conta.uid)) : null;
   const alvo = entrada?.tipo === 'entrar' ? entrada.loja : null;

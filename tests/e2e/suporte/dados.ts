@@ -124,6 +124,18 @@ export function documentos(agora = new Date(), op: Opcoes = {}): Documento[] {
       permissoes: { empresa: PERMISSOES_TITULAR, lojas: {} },
       ativo: true,
     }),
+    doc(`Usuarios/${CONTA.uid}`, {
+      ...meta,
+      nome: CONTA.email,
+      ultimoContexto: { empresaId: 'crodiloja', lojaId: LOJA_ID },
+      preferencias: {},
+      aceites: op.semAceiteTermos
+        ? []
+        : [
+            { documento: 'termos_uso', versao: '1.0', em: criadoEm },
+            { documento: 'politica_privacidade', versao: '1.0', em: criadoEm },
+          ],
+    }),
     doc(`${EMPRESA}/Configuracoes/alertas`, { ...meta, validade: { ativo: false, diasAntecedencia: 30 } }),
     doc(`${EMPRESA}/Uso/atual`, {
       atualizadoEm: criadoEm,

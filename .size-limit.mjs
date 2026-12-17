@@ -13,24 +13,28 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
-  abertura: 131.5,
-  depoisDoLogin: 222,
+  abertura: 135,
+  depoisDoLogin: 234.5,
   secoes: {
+    'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
     'src/modulos/vendas/ui/historico/TelaDoHistorico.tsx': 16,
     'src/modulos/catalogo/ui/TelaDeProdutos.tsx': 1,
-    'src/modulos/catalogo/ui/produtos/AbaDeProdutos.tsx': 12.5,
+    'src/modulos/catalogo/ui/produtos/AbaDeProdutos.tsx': 13,
     'src/modulos/catalogo/ui/taxonomia/AbaDeCategorias.tsx': 4.5,
     'src/modulos/catalogo/ui/taxonomia/AbaDeColecoes.tsx': 4.5,
-    'src/modulos/estoque/ui/estoque/AbaDeEstoque.tsx': 19,
+    'src/modulos/estoque/ui/estoque/AbaDeEstoque.tsx': 19.5,
     'src/modulos/estoque/ui/slots/SlotEstoqueDoCard.tsx': 1.5,
     'src/modulos/estoque/ui/slots/SlotDefinirEstoque.tsx': 9,
     'src/modulos/precificacao/ui/precos/TelaDePrecos.tsx': 1.5,
     'src/modulos/precificacao/ui/precos/AbaDeOrigens.tsx': 10.5,
     'src/modulos/promocoes/ui/promocoes/AbaDePromocoes.tsx': 8,
     'src/modulos/pagamentos/ui/formas/AbaDeFormas.tsx': 4.5,
+    'src/modulos/equipe/ui/TelaDeEquipe.tsx': 4.5,
+    'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
+    'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 418,
+  todos: 443.5,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

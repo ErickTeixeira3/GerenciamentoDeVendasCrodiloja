@@ -20,7 +20,7 @@ import {
   type Transacao,
   type UnidadeDeTrabalho,
 } from '../../aplicacao/unidadeDeTrabalho';
-import type { Caminhos } from '../../tenancy/caminhos';
+import type { CaminhosDeLeitura } from '../../tenancy/caminhos';
 
 type Documento = Record<string, unknown>;
 
@@ -165,7 +165,7 @@ function aplicar(
   return sucesso(undefined);
 }
 
-export function criarUnidadeDeTrabalhoEmMemoria(banco: BancoEmMemoria, caminhos: Caminhos): UnidadeDeTrabalho {
+export function criarUnidadeDeTrabalhoEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDeLeitura): UnidadeDeTrabalho {
   const caminhoDe = (alvo: Alvo) =>
     alvo.versao === undefined
       ? caminhos.documento(alvo.colecao, alvo.id)

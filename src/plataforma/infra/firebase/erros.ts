@@ -20,6 +20,9 @@ const CODIGOS: Readonly<Record<string, string>> = {
   'auth/user-disabled': 'login.contaDesativada',
   'auth/too-many-requests': 'login.muitasTentativas',
   'auth/network-request-failed': 'rede.indisponivel',
+  'auth/email-already-in-use': 'login.emailEmUso',
+  'auth/weak-password': 'login.senhaFraca',
+  'auth/operation-not-allowed': 'login.cadastroDesativado',
 };
 
 function codigoDaCausa(causa: unknown): string | undefined {

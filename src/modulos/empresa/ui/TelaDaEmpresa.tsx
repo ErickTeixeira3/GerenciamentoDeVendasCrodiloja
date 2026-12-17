@@ -1,0 +1,285 @@
+// Tela de Empresa: assinatura e uso (F8-T12), gestão de lojas (F8-T09) e exportação JSON/CSV (F8-T10).
+import { Download, Plus } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+
+import { mensagemDoErro } from '@plataforma/i18n/erros';
+import { t } from '@plataforma/i18n/t';
+import { toast } from '@plataforma/ui/avisos/toast';
+import { Modal } from '@plataforma/ui/componentes/Modal';
+import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
+import { usePode, useSessao } from '@plataforma/ui/sessao/useSessao';
+
+import type { DadosDaEmpresaParaTela } from '../aplicacao/empresa';
+import { podeEncerrarLoja } from '../aplicacao/empresaRegras';
+import { exportarParaJson, type EscopoDaExportacao } from '../dominio/exportacao';
+import { useDependenciasDaEmpresa } from './dependencias';
+import css from './TelaDaEmpresa.module.css';
+
+function baixarArquivo(nome: string, conteudo: string, tipo: string): void {
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+  const blob = new Blob([conteudo], { type: tipo });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nome;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function TelaDaEmpresa() {
+  const { repositorio } = useDependenciasDaEmpresa();
+  const soLeitura = useSessao((s) => s.soLeitura);
+  const veAssinatura = usePode('assinatura.ver');
+  const criaLoja = usePode('loja.criar') && !soLeitura;
+  const encerraLoja = usePode('loja.encerrar') && !soLeitura;
+  const exportaEmpresa = usePode('auditoria.exportarEmpresa');
+  const exportaLoja = usePode('auditoria.exportarLoja');
+
+  const [dados, setDados] = useState<DadosDaEmpresaParaTela | null>(null);
+  const [modalLoja, setModalLoja] = useState(false);
+  const [nomeLoja, setNomeLoja] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  const recarregar = useCallback(async () => {
+    const r = await repositorio.carregar();
+    if (r.ok) setDados(r.valor);
+  }, [repositorio]);
+
+  useEffect(() => {
+    let ativo = true;
+    void repositorio.carregar().then((r) => {
+      if (ativo && r.ok) setDados(r.valor);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [repositorio]);
+
+  const criarLoja = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!nomeLoja.trim()) return;
+    setOcupado(true);
+    try {
+      const r = await repositorio.criarLoja({ nome: nomeLoja.trim() });
+      if (!r.ok) {
+        toast.error(mensagemDoErro(r.erro));
+        return;
+      }
+      toast.success(t('empresa.lojaCriada', { nome: r.valor.nome }));
+      setNomeLoja('');
+      setModalLoja(false);
+      await recarregar();
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const encerrar = async (lojaId: string, nome: string) => {
+    const ok = await confirmDialog({
+      title: t('empresa.encerrarConfirmarTitulo'),
+      message: t('empresa.encerrarConfirmarMensagem', { nome }),
+      confirmText: t('empresa.encerrarLoja'),
+      cancelText: t('equipe.cancelar'),
+      danger: true,
+    });
+    if (!ok) return;
+    const r = await repositorio.encerrarLoja(lojaId);
+    if (!r.ok) {
+      toast.error(mensagemDoErro(r.erro));
+      return;
+    }
+    toast.success(t('empresa.lojaEncerrada'));
+    await recarregar();
+  };
+
+  const exportar = async (escopo: EscopoDaExportacao, formato: 'json' | 'csv') => {
+    setOcupado(true);
+    try {
+      if (formato === 'json') {
+        const r = await repositorio.exportarJson(escopo);
+        if (!r.ok) {
+          toast.error(mensagemDoErro(r.erro));
+          return;
+        }
+        baixarArquivo(
+          `${r.valor.empresaId}-${escopo}.json`,
+          exportarParaJson(r.valor),
+          'application/json;charset=utf-8',
+        );
+      } else {
+        const r = await repositorio.exportarPlanilhas(escopo);
+        if (!r.ok) {
+          toast.error(mensagemDoErro(r.erro));
+          return;
+        }
+        for (const p of r.valor) baixarArquivo(p.nomeArquivo, p.csv, 'text/csv;charset=utf-8');
+      }
+      toast.success(t('empresa.exportado'));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const formatarLimite = (usado: number, limite: number | null | undefined) =>
+    limite === null || limite === undefined ? `${usado} / ${t('empresa.uso.ilimitado')}` : `${usado} / ${limite}`;
+
+  return (
+    <div className={css.pagina}>
+      <div className={css.topo}>
+        <h1 className={css.titulo}>{dados?.empresa.nome ?? t('empresa.titulo')}</h1>
+      </div>
+
+      {dados && veAssinatura && (
+        <section className={css.bloco}>
+          <div className={css.blocoTopo}>
+            <h2 className={css.subtitulo}>{t('empresa.assinatura')}</h2>
+            <span className={css.badge}>
+              {dados.empresa.assinatura.planoId} · {t(`empresa.situacao.${dados.empresa.situacao}`)}
+            </span>
+          </div>
+          <div className={css.gradeUso}>
+            <div className={css.cartaoUso}>
+              <span className={css.rotuloUso}>{t('empresa.uso.lojas')}</span>
+              <strong className={css.valorUso}>
+                {formatarLimite(dados.uso.lojas, dados.empresa.assinatura.limites.lojas)}
+              </strong>
+            </div>
+            <div className={css.cartaoUso}>
+              <span className={css.rotuloUso}>{t('empresa.uso.produtos')}</span>
+              <strong className={css.valorUso}>
+                {formatarLimite(dados.uso.produtos, dados.empresa.assinatura.limites.produtos)}
+              </strong>
+            </div>
+            <div className={css.cartaoUso}>
+              <span className={css.rotuloUso}>{t('empresa.uso.depositos')}</span>
+              <strong className={css.valorUso}>
+                {formatarLimite(dados.uso.depositos, dados.empresa.assinatura.limites.depositos)}
+              </strong>
+            </div>
+            <div className={css.cartaoUso}>
+              <span className={css.rotuloUso}>{t('empresa.uso.membros')}</span>
+              <strong className={css.valorUso}>
+                {formatarLimite(dados.uso.membros, dados.empresa.assinatura.limites.membros)}
+              </strong>
+            </div>
+            <div className={css.cartaoUso}>
+              <span className={css.rotuloUso}>{t('empresa.uso.fotos')}</span>
+              <strong className={css.valorUso}>
+                {formatarLimite(dados.uso.fotos, dados.empresa.assinatura.limites.fotos)}
+              </strong>
+            </div>
+            <div className={css.cartaoUso}>
+              <span className={css.rotuloUso}>{t('empresa.uso.vendasMes', { mes: dados.uso.mesReferencia })}</span>
+              <strong className={css.valorUso}>
+                {formatarLimite(dados.uso.vendasMes, dados.empresa.assinatura.limites.vendasMes)}
+              </strong>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {dados && (
+        <section className={css.bloco}>
+          <div className={css.blocoTopo}>
+            <h2 className={css.subtitulo}>{t('empresa.lojas')}</h2>
+            {criaLoja && (
+              <button type="button" onClick={() => setModalLoja(true)} className={css.primario}>
+                <Plus size={15} />
+                <span>{t('empresa.novaLoja')}</span>
+              </button>
+            )}
+          </div>
+          <div className={css.lista}>
+            {dados.lojas.map((l) => (
+              <div key={l.id} className={css.linha}>
+                <div>
+                  <strong>{l.nome}</strong>{' '}
+                  <span className={`${css.badge} ${l.situacao === 'encerrada' ? css.badgeEncerrada : ''}`}>
+                    {t(`empresa.situacao.${l.situacao}`)}
+                  </span>
+                </div>
+                {encerraLoja && podeEncerrarLoja(dados.empresa.situacaoLojas, l.id) && (
+                  <button type="button" onClick={() => void encerrar(l.id, l.nome)} className={css.perigo}>
+                    {t('empresa.encerrarLoja')}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(exportaEmpresa || exportaLoja) && (
+        <section className={css.bloco}>
+          <h2 className={css.subtitulo}>{t('empresa.exportacao')}</h2>
+          <div className={css.acoes}>
+            {exportaEmpresa && (
+              <>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => void exportar('empresa', 'json')}
+                  className={css.secundario}
+                >
+                  <Download size={14} />
+                  <span>{t('empresa.exportarEmpresaJson')}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => void exportar('empresa', 'csv')}
+                  className={css.secundario}
+                >
+                  <Download size={14} />
+                  <span>{t('empresa.exportarEmpresaCsv')}</span>
+                </button>
+              </>
+            )}
+            {exportaLoja && (
+              <>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => void exportar('loja', 'json')}
+                  className={css.secundario}
+                >
+                  <Download size={14} />
+                  <span>{t('empresa.exportarLojaJson')}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => void exportar('loja', 'csv')}
+                  className={css.secundario}
+                >
+                  <Download size={14} />
+                  <span>{t('empresa.exportarLojaCsv')}</span>
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+
+      <Modal aberto={modalLoja} aoFechar={() => setModalLoja(false)} rotulo={t('empresa.novaLoja')}>
+        <form onSubmit={(e) => void criarLoja(e)} className={css.formulario}>
+          <h2 className={css.subtitulo}>{t('empresa.novaLoja')}</h2>
+          <label className={css.campo}>
+            <span className={css.rotuloUso}>{t('empresa.campo.nomeLoja')}</span>
+            <input value={nomeLoja} onChange={(e) => setNomeLoja(e.target.value)} required className={css.entrada} />
+          </label>
+          <div className={css.acoes}>
+            <button type="button" onClick={() => setModalLoja(false)} className={css.secundario}>
+              {t('equipe.cancelar')}
+            </button>
+            <button type="submit" disabled={ocupado} className={css.primario}>
+              {t('empresa.criarLoja')}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
+export default TelaDaEmpresa;

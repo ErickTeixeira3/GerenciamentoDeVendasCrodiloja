@@ -90,4 +90,24 @@ describe('AbaDeFormas', () => {
     expect(avisos).toEqual(['Percentuais de taxa ou desconto não podem ultrapassar 100%!']);
     expect(dependencias.salvar).not.toHaveBeenCalled();
   });
+
+  it('mantém salvar desabilitado antes do 1º snapshot para não sobrescrever com padrões vazios', async () => {
+    const formas = criarStoreDeColecao<ConfigDeTelaV1>({});
+    dependencias = { formas, salvar: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))) };
+    render(
+      <ProvedorDePagamentos valor={dependencias}>
+        <AbaDeFormas />
+      </ProvedorDePagamentos>,
+    );
+    const botao = screen.getByRole('button', { name: /Salvar Configurações/ }) as HTMLButtonElement;
+    expect(botao.disabled).toBe(true);
+    await act(async () => void fireEvent.click(botao));
+    expect(dependencias.salvar).not.toHaveBeenCalled();
+    act(() => formas.receber({ pix: { desconto: { ativo: true, tipo: 'pct', valor: 10 } } }));
+    expect(botao.disabled).toBe(false);
+    await act(async () => void fireEvent.click(botao));
+    expect(dependencias.salvar).toHaveBeenCalledWith(
+      expect.objectContaining({ pix: expect.objectContaining({ desconto: { ativo: true, tipo: 'pct', valor: 10 } }) }),
+    );
+  });
 });

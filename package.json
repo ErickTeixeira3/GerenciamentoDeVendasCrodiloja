@@ -50,7 +50,9 @@
     "audit:invariantes": "node scripts/modelo/executar.mjs scripts/audit/auditar.ts invariantes",
     "audit:recalcular": "node scripts/modelo/executar.mjs scripts/audit/auditar.ts recalcular",
     "hml:configurar": "node scripts/ops/hml.mjs configurar",
-    "hml:contas": "node scripts/ops/hml.mjs contas"
+    "hml:contas": "node scripts/ops/hml.mjs contas",
+    "admin:plataforma": "node scripts/admin/plataforma.mjs",
+    "admin:empresa": "node scripts/modelo/executar.mjs scripts/admin/empresa.ts"
   },
   "dependencies": {
     "firebase": "^13.0.0",

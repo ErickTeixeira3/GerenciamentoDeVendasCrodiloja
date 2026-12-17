@@ -17,12 +17,14 @@ import { VERSAO_DO_APP } from '@plataforma/config/versao';
 import { t } from '@plataforma/i18n/t';
 import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 
-const ABAS = SECOES_DECLARADAS.map((s) => ({ secao: s.id, rotulo: t(s.rotulo), Icone: s.icone }));
+const TODAS_ABAS = SECOES_DECLARADAS.map((s) => ({ secao: s.id, rotulo: t(s.rotulo), Icone: s.icone }));
 
 interface Props {
   /** O id da seção aberta (o trecho da URL). */
   readonly secaoAtual: string;
   readonly irParaSecao: (secao: string) => void;
+  /** IDs das seções permitidas para o usuário atual (F8-T03); ausente = todas. */
+  readonly secoesVisiveis?: readonly string[];
   readonly events: ListaDeTelaV1;
   readonly currentEventId: string;
   readonly setCurrentEventId: (id: string) => void;
@@ -34,6 +36,7 @@ interface Props {
 export function Navbar({
   secaoAtual,
   irParaSecao,
+  secoesVisiveis,
   events,
   currentEventId,
   setCurrentEventId,
@@ -42,6 +45,7 @@ export function Navbar({
   isHeaderHidden = false,
 }: Props) {
   const { tema: theme, alternar: toggleTheme } = useTema();
+  const abas = secoesVisiveis ? TODAS_ABAS.filter((a) => secoesVisiveis.includes(a.secao)) : TODAS_ABAS;
 
   const handleLogout = async () => {
     const confirmed = await confirmDialog({
@@ -82,7 +86,7 @@ export function Navbar({
       {/* Navegação entre Abas e Ações */}
       <div className={css.acoes}>
         <nav className={css.abas}>
-          {ABAS.map(({ secao, rotulo, Icone }) => (
+          {abas.map(({ secao, rotulo, Icone }) => (
             <button
               key={secao}
               type="button"

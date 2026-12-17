@@ -1,6 +1,7 @@
 // O catálogo de textos em pt-BR (F4-T07.a; D-67, E-23). As chaves têm um prefixo por área: `erro.` para os códigos
 // de erro (antes em `erros.ts`, com os mesmos textos). Cada tela da F5 traz os próprios textos para cá. Um texto pode
 // ter parâmetros entre chaves (`{nome}`), que o `t()` preenche.
+import { TEXTOS_FASE_8 } from './textos/fase8.pt-BR';
 import { TEXTOS_DE_PRECOS } from './textos/precos.pt-BR';
 import { TEXTOS_DE_PRODUTOS } from './textos/produtos.pt-BR';
 
@@ -272,4 +273,5 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'vendas.cancelar.feito': 'Venda cancelada e estoque estornado com sucesso!',
   'vendas.cancelar.erro': 'Erro ao cancelar venda: {mensagem}',
   ...TEXTOS_DE_PRECOS,
+  ...TEXTOS_FASE_8,
 };

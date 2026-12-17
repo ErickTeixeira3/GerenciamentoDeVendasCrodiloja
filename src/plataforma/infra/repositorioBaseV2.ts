@@ -141,7 +141,7 @@ export function criarEntidadesV2(colecao: string, ctx: ContextoDaGravacaoV2, opc
       escritas.criar(alvo(id), documento);
       if (opcoes.versionada)
         escritas.criar({ ...alvo(id), versao: 1 }, { ...documento, vigenteDesde: horaDoServidor() });
-      return { id, versao: 1, auditoriaId: auditar(escritas, id, 1, autoria, null) };
+      return { id, versao: 1, auditoriaId: auditar(escritas, id, 1, autoria, autoria.alteracoesIniciais ?? null) };
     },
     editar,
     excluir: (escritas, id, anterior, autoria) =>

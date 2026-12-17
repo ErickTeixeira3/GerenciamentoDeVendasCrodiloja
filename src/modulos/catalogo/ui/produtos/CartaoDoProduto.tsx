@@ -5,6 +5,7 @@ import { Edit3, Image as ImageIcon, Layers, Trash2 } from 'lucide-react';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
 import { Slot } from '@plataforma/ui/layout/Slots';
+import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import type { ProdutoDaTela } from './produtoDaTela';
 import css from './CartaoDoProduto.module.css';
 
@@ -31,9 +32,11 @@ export function CartaoDoProduto({
   aoExcluir,
   aoAmpliarFoto,
 }: PropsDoCartao) {
+  const veCusto = usePodeOpcional('custo.ver');
+  const podeEditar = usePodeOpcional('catalogo.editar', true);
   const inativo = !p.ativo;
   const negativo = p.estoque < 0;
-  const lucro = lucroDe(p);
+  const lucro = veCusto ? lucroDe(p) : null;
   return (
     <div
       className={`${css.cartao} ${negativo ? css.negativo : inativo ? css.inativo : ''} ${inativo ? css.apagado : ''}`}
@@ -84,34 +87,43 @@ export function CartaoDoProduto({
           <div className={css.rotuloDoPreco}>{t('catalogo.produto.precoVenda')}</div>
           <div className={css.preco}>{formatarReaisV1(p.preco)}</div>
         </div>
-        <div>
-          <div className={css.rotuloDoPreco}>{t('catalogo.produto.custo')}</div>
-          <div className={css.custo}>{formatarReaisV1(p.precoCusto)}</div>
-        </div>
-        <div className={css.acoes}>
-          <button
-            type="button"
-            onClick={() => aoAlternar(p)}
-            title={t(inativo ? 'catalogo.produto.ativar' : 'catalogo.produto.inativar')}
-            aria-label={t(inativo ? 'catalogo.produto.ativar' : 'catalogo.produto.inativar')}
-            className={css.chave}
-          >
-            <span className={`${css.trilho} ${inativo ? '' : css.trilhoLigado}`}>
-              <span className={`${css.botaoDaChave} ${inativo ? '' : css.botaoLigado}`} />
-            </span>
-          </button>
-          <button type="button" onClick={() => aoEditar(p)} title={t('catalogo.produto.editar')} className={css.editar}>
-            <Edit3 size={15} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => aoExcluir(p)}
-            title={t('catalogo.produto.excluir')}
-            className={css.excluir}
-          >
-            <Trash2 size={15} aria-hidden="true" />
-          </button>
-        </div>
+        {veCusto && (
+          <div>
+            <div className={css.rotuloDoPreco}>{t('catalogo.produto.custo')}</div>
+            <div className={css.custo}>{formatarReaisV1(p.precoCusto)}</div>
+          </div>
+        )}
+        {podeEditar && (
+          <div className={css.acoes}>
+            <button
+              type="button"
+              onClick={() => aoAlternar(p)}
+              title={t(inativo ? 'catalogo.produto.ativar' : 'catalogo.produto.inativar')}
+              aria-label={t(inativo ? 'catalogo.produto.ativar' : 'catalogo.produto.inativar')}
+              className={css.chave}
+            >
+              <span className={`${css.trilho} ${inativo ? '' : css.trilhoLigado}`}>
+                <span className={`${css.botaoDaChave} ${inativo ? '' : css.botaoLigado}`} />
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => aoEditar(p)}
+              title={t('catalogo.produto.editar')}
+              className={css.editar}
+            >
+              <Edit3 size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => aoExcluir(p)}
+              title={t('catalogo.produto.excluir')}
+              className={css.excluir}
+            >
+              <Trash2 size={15} aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

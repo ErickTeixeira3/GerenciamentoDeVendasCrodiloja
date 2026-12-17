@@ -10,6 +10,8 @@ import css from './Gates.module.css';
 interface Props {
   /** Nome da seção, para o aviso e o console. */
   readonly secao: string;
+  /** Callback opcional para enviar o erro ao diagnóstico (`ErrosApp`, F8-T08). */
+  readonly aoCapturar?: (erro: Error, info: ErrorInfo) => void;
   readonly children: ReactNode;
 }
 
@@ -26,6 +28,7 @@ export class ErrorBoundary extends Component<Props, Estado> {
 
   override componentDidCatch(erro: Error, info: ErrorInfo) {
     console.error(`Erro na seção ${this.props.secao}:`, erro, info.componentStack);
+    this.props.aoCapturar?.(erro, info);
   }
 
   override render() {

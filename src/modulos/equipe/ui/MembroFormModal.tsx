@@ -1,0 +1,113 @@
+import { useState, type FormEvent } from 'react';
+
+import type { PapelDaEmpresa, PapelDaLoja } from '@plataforma/acesso/acesso';
+import { t } from '@plataforma/i18n/t';
+import { Modal } from '@plataforma/ui/componentes/Modal';
+
+import type { LojaDaEquipe } from '../aplicacao/equipe';
+import type { EntradaDeMembro, EscopoDeGestao, MembroDaEquipe } from '../aplicacao/membros';
+import css from './TelaDeEquipe.module.css';
+
+interface Props {
+  readonly aberto: boolean;
+  readonly aoFechar: () => void;
+  readonly membro: MembroDaEquipe | null;
+  readonly lojas: readonly LojaDaEquipe[];
+  readonly lojaAtualId: string;
+  readonly escopo: EscopoDeGestao;
+  readonly aoSalvar: (entrada: EntradaDeMembro) => Promise<boolean>;
+}
+
+export function MembroFormModal({ aberto, aoFechar, membro, lojas, lojaAtualId, escopo, aoSalvar }: Props) {
+  const [uid, setUid] = useState(membro?.uid ?? '');
+  const [nome, setNome] = useState(membro?.nome ?? '');
+  const [papelEmpresa, setPapelEmpresa] = useState<PapelDaEmpresa | ''>(membro?.papelEmpresa ?? '');
+  const [papeisLoja, setPapeisLoja] = useState<Record<string, PapelDaLoja | ''>>(() => {
+    if (membro) return { ...membro.lojas };
+    return escopo === 'vendedores' ? { [lojaAtualId]: 'vendedor' } : {};
+  });
+  const [salvando, setSalvando] = useState(false);
+
+  const lojasVisiveis = escopo === 'vendedores' ? lojas.filter((l) => l.id === lojaAtualId) : lojas;
+
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    setSalvando(true);
+    try {
+      const lojasLimpo: Record<string, PapelDaLoja> = {};
+      for (const [id, papel] of Object.entries(papeisLoja)) {
+        if (papel === 'gerente' || papel === 'vendedor') lojasLimpo[id] = papel;
+      }
+      const ok = await aoSalvar({
+        uid: (membro?.uid ?? uid).trim(),
+        nome: nome.trim(),
+        papelEmpresa: escopo === 'empresa' && papelEmpresa ? papelEmpresa : null,
+        lojas: lojasLimpo,
+        ativo: membro ? membro.ativo : true,
+      });
+      if (ok) aoFechar();
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <Modal aberto={aberto} aoFechar={aoFechar} rotulo={membro ? t('equipe.editar') : t('equipe.novoMembro')}>
+      <div className={css.cartao}>
+        <form onSubmit={(e) => void enviar(e)} className={css.formulario}>
+          <h2 className={css.titulo}>{membro ? t('equipe.editar') : t('equipe.novoMembro')}</h2>
+          {!membro && (
+            <label className={css.campo}>
+              <span className={css.rotulo}>{t('equipe.campo.uid')}</span>
+              <input value={uid} onChange={(e) => setUid(e.target.value)} required className={css.entrada} />
+            </label>
+          )}
+          <label className={css.campo}>
+            <span className={css.rotulo}>{t('equipe.campo.nome')}</span>
+            <input value={nome} onChange={(e) => setNome(e.target.value)} required className={css.entrada} />
+          </label>
+          {escopo === 'empresa' && (
+            <label className={css.campo}>
+              <span className={css.rotulo}>{t('equipe.campo.papelEmpresa')}</span>
+              <select
+                value={papelEmpresa}
+                onChange={(e) => setPapelEmpresa(e.target.value as PapelDaEmpresa | '')}
+                className={css.entrada}
+              >
+                <option value="">{t('equipe.papel.nenhum')}</option>
+                <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
+                <option value="titular">{t('equipe.papel.titular')}</option>
+              </select>
+            </label>
+          )}
+          <div className={css.campo}>
+            <span className={css.rotulo}>{t('equipe.campo.lojas')}</span>
+            {lojasVisiveis.map((loja) => (
+              <div key={loja.id} className={css.linhaLoja}>
+                <span>{loja.nome}</span>
+                <select
+                  aria-label={loja.nome}
+                  value={papeisLoja[loja.id] ?? ''}
+                  onChange={(e) => setPapeisLoja({ ...papeisLoja, [loja.id]: e.target.value as PapelDaLoja | '' })}
+                  className={css.entrada}
+                >
+                  <option value="">—</option>
+                  {escopo !== 'vendedores' && <option value="gerente">{t('equipe.papel.gerenteLoja')}</option>}
+                  <option value="vendedor">{t('equipe.papel.vendedor')}</option>
+                </select>
+              </div>
+            ))}
+          </div>
+          <div className={css.rodape}>
+            <button type="button" onClick={aoFechar} className={css.secundario}>
+              {t('equipe.cancelar')}
+            </button>
+            <button type="submit" disabled={salvando} className={css.primario}>
+              {t('equipe.salvar')}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Modal>
+  );
+}

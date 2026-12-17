@@ -162,6 +162,30 @@
   opacity: 0.7;
 }
 
+.aviso {
+  display: block;
+  margin-bottom: var(--espaco-8);
+  padding: var(--espaco-5) var(--espaco-7);
+  border: 1px solid var(--cor-sucesso);
+  border-radius: var(--radius-md);
+  background: rgb(var(--rgb-verde) / 0.12);
+  color: var(--cor-sucesso);
+  font-size: 13px;
+}
+
+.esqueci {
+  align-self: center;
+  padding: var(--espaco-2) var(--espaco-4);
+  background: transparent;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.esqueci:hover {
+  text-decoration: underline;
+}
+
 @keyframes aparecer {
   from {
     opacity: 0;

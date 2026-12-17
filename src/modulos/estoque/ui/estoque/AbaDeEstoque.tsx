@@ -8,6 +8,7 @@ import { t } from '@plataforma/i18n/t';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { useEstadoDaAba } from '@plataforma/ui/layout/abas';
 import { AcaoDaAba } from '@plataforma/ui/layout/ProvedorDasAbas';
+import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import { GruposDeProdutos, type ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { Eixo } from '@modulos/catalogo/publico/dominio';
 import { DepositosModal } from '../depositos/DepositosModal';
@@ -25,6 +26,11 @@ const SEM_DADOS = Object.freeze({ produtos: [], categorias: [], colecoes: [], de
 
 export default function AbaDeEstoque() {
   const { listas, depositoSelecionado, acoes } = useDependenciasDoEstoque();
+  const podeRepor = usePodeOpcional('estoque.repor', true);
+  const podeTransferir = usePodeOpcional('estoque.transferir', true);
+  const podeEditarDeposito = usePodeOpcional('deposito.editar', true);
+  const podeConfigurarEstoque = usePodeOpcional('estoque.configurar', true);
+  const podeGerirDepositos = podeEditarDeposito || podeConfigurarEstoque;
   const dados = useValores(listas, SEM_DADOS);
   const { depositoId } = useValores({ depositoId: depositoSelecionado }, { depositoId: 'all' });
   const e = useEstoque({ ...dados, depositoId, acoes });
@@ -45,24 +51,28 @@ export default function AbaDeEstoque() {
 
   return (
     <div className={css.aba}>
-      <AcaoDaAba>
-        <div className={css.acoesDoTopo}>
-          {e.depositos.length >= 2 && acoes.transferir && (
-            <button type="button" onClick={() => setTransferindo(true)} className={css.transferir}>
-              <ArrowLeftRight size={16} aria-hidden="true" /> {t('estoque.transferencia.abrir')}
-            </button>
-          )}
-          <button type="button" onClick={() => setRepondo(true)} className={css.repor}>
-            <TrendingUp size={16} aria-hidden="true" /> {t('estoque.reposicao.abrir')}
-          </button>
-        </div>
-      </AcaoDaAba>
+      {(podeTransferir || podeRepor) && (
+        <AcaoDaAba>
+          <div className={css.acoesDoTopo}>
+            {podeTransferir && e.depositos.length >= 2 && acoes.transferir && (
+              <button type="button" onClick={() => setTransferindo(true)} className={css.transferir}>
+                <ArrowLeftRight size={16} aria-hidden="true" /> {t('estoque.transferencia.abrir')}
+              </button>
+            )}
+            {podeRepor && (
+              <button type="button" onClick={() => setRepondo(true)} className={css.repor}>
+                <TrendingUp size={16} aria-hidden="true" /> {t('estoque.reposicao.abrir')}
+              </button>
+            )}
+          </div>
+        </AcaoDaAba>
+      )}
 
       <SeletorDeDeposito
         depositos={e.depositos}
         depositoId={depositoId}
         aoEscolher={(id) => depositoSelecionado.escolher(id)}
-        aoGerenciar={() => setGerenciando(true)}
+        aoGerenciar={podeGerirDepositos ? () => setGerenciando(true) : undefined}
       />
       <IndicadoresDoEstoque indicadores={e.indicadores} />
       <FiltrosDoEstoque estoque={e} />

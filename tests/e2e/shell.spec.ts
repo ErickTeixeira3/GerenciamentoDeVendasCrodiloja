@@ -8,7 +8,9 @@ test('index.html: idioma, título e versão no login @SHELL-14 @SHELL-27 @SHELL-
   await expect(page).toHaveTitle('Crodiloja - PDV de Vendas');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
   await expect(page.locator('.versao-do-app--login')).toHaveText(/^v\d+\.\d+\.\d+\+[0-9a-f]{7}(\.mod)?$/);
-  await expect(page.getByText(/esqueci|cadastr/i)).toHaveCount(0);
+  // F8-T11 (D-41, D-48): "Esqueci minha senha" entrou no login; cadastro público continua fora da tela.
+  await expect(page.getByRole('button', { name: 'Esqueci minha senha' })).toBeVisible();
+  await expect(page.getByText(/cadastr/i)).toHaveCount(0);
 });
 
 test('mensagens de erro do login @SHELL-23 @SHELL-24', async ({ page }) => {

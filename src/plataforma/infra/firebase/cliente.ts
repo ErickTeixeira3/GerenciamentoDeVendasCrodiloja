@@ -17,12 +17,13 @@ if (import.meta.env.VITE_USAR_EMULADOR === 'true') {
   connectAuthEmulator(auth, `http://${host}:${portaAuth}`, { disableWarnings: true });
 }
 
-// App Check (F8-T04): preparado e desligado. Liga quando o .env do modo tiver `VITE_APP_CHECK_CHAVE_SITE` (chave do
-// reCAPTCHA Enterprise). Com a variável vazia, a condição vira `false` e o build nem inclui o código do App Check.
-// A F8-T04 decide o modo de monitoramento e o token de debug do emulador e dos E2E.
+import { configurarAppCheck } from './appCheck';
+
+// App Check (F8-T04): provedor reCAPTCHA Enterprise com suporte a token de debug para emulador e E2E.
+// Com `VITE_APP_CHECK_CHAVE_SITE` vazia, a condição fica desligada e o SDK não entra no build.
 if (import.meta.env.VITE_APP_CHECK_CHAVE_SITE) {
-  const chave = import.meta.env.VITE_APP_CHECK_CHAVE_SITE;
-  void import('firebase/app-check').then(({ initializeAppCheck, ReCaptchaEnterpriseProvider }) =>
-    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(chave), isTokenAutoRefreshEnabled: true }),
-  );
+  configurarAppCheck(app, {
+    VITE_APP_CHECK_CHAVE_SITE: import.meta.env.VITE_APP_CHECK_CHAVE_SITE,
+    VITE_APP_CHECK_DEBUG_TOKEN: import.meta.env.VITE_APP_CHECK_DEBUG_TOKEN,
+  });
 }

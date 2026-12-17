@@ -176,6 +176,18 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0150](#r-0150) | 2026-12-16 | F7-T09 | "Sem categoria" e "sem coleção" com semântica única (ids órfãos nos filtros) e `M13` corrigido no cadastro (`PROD-15`) | Não |
 | [R-0151](#r-0151) | 2026-12-16 | F7-T10 | Validações da lista "baixa" (% ≤ 100%, desconto ≤ subtotal, aviso de nome duplicado, confirmação em venda R$ 0,00 e acentos nos rótulos) | Não |
 | [R-0152](#r-0152) | 2026-12-16 | F7-T08 | Pré-carregamento dos slots declarativos sob demanda (`precarregarTelas` / `@SHELL-32` offline) | Não |
+| [R-0153](#r-0153) | 2026-12-17 | F8-T04 | App Check (`ReCaptchaEnterpriseProvider`, tokens de debug para emulador/E2E) e runbook de ativação/monitoramento (ativação no console de produção pendente) | Não |
+| [R-0154](#r-0154) | 2026-12-17 | F8-T05 | Cabeçalhos de segurança no Hosting (`firebase.json`: CSP estrita, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS) e `public/tema-inicial.js` | Não |
+| [R-0155](#r-0155) | 2026-12-17 | F8-T06 | `gitleaks` no pre-commit (`lefthook.yml`) e no CI (`.github/workflows/verify.yml`), e varredura do histórico (0 vazamentos) | Não |
+| [R-0156](#r-0156) | 2026-12-17 | F8-T07 | Script `scripts/admin/plataforma.mjs` (`admin:plataforma`): claim `plataformaAdmin`, revisão de contas, política de senha e exclusão protegida (exclusão de `fir…` em produção aguarda §6) | Não |
+| [R-0157](#r-0157) | 2026-12-17 | F8-T08 | `ErrosApp` global com id determinístico `{uid}-{AAAA-MM-DD}-{hash}`, deduplicação no aparelho, captura em `ErrorBoundary`/`window` e diagnóstico no painel admin | Não |
+| [R-0158](#r-0158) | 2026-12-17 | F8-T13 | Termos de uso e privacidade (`TermosGate` após `EmpresaLojaGate`, aceites versionados em `Usuarios/{uid}.aceites` sem bloquear uso offline) | Não |
+| [R-0159](#r-0159) | 2026-12-17 | F8-T01 | Módulo `equipe`: gestão de membros da empresa e das lojas com invariantes de titular/gerente de loja e bloqueio de autoedição | Não |
+| [R-0160](#r-0160) | 2026-12-17 | F8-T11 | Contas e convites por link (`/convite/:empresaId/:conviteId`), "Esqueci minha senha" no login (`SHELL-26` atualizado) e regras v2 de aceite atômico | Não |
+| [R-0161](#r-0161) | 2026-12-17 | F8-T03 | Interface por permissão (`acoesQualquer`/`soAdmin`, `usePodeOpcional`, `PermissaoGate`) em barra, catálogo, estoque, preços, equipe, empresa e admin | Não |
+| [R-0162](#r-0162) | 2026-12-17 | F8-T09 | Módulo `empresa`, inicializadores declarados pelos módulos (`estoque`, `pagamentos`), criação de empresa/loja no app e por CLI (`scripts/admin/empresa.ts`) e E2E de isolamento (DoD-25) | Não |
+| [R-0163](#r-0163) | 2026-12-17 | F8-T10 | Exportação JSON e CSV UTF-8/BOM (proteção contra fórmulas, prepara E-28) sobre as coleções declaradas e encerramento de empresa/loja | Não |
+| [R-0164](#r-0164) | 2026-12-17 | F8-T12 | Módulo `admin`: planos versionados (`Planos`/`Versoes`), situação e assinatura da empresa, `AcessoDaPlataforma` com motivo (D-71) e regras v2 com 100% de cobertura | Não |
 
 ## Modelo de entrada
 
@@ -3680,22 +3692,6 @@ Copie o bloco abaixo para cada entrada nova.
   2. **Seções só pelo id.** `SecaoDef` perde os campos `aba` (o nome da aba das telas antigas) e `subsecoes` (as sub-rotas vêm das abas, `AbaDef`, desde o R-0113); `montarSecoes` só recusa o id repetido. `app/rotas.ts`: o `ehSub` lê as abas declaradas; saem `SUBSECOES`, `abaInternaDaSub`, `subDaAbaInterna`, `ABA_DA_SECAO`, `abaDaSecao` e `secaoDaAba`. O `AppShell` guarda as seções visitadas pelo id e navega por `irParaSecao(secao)` (antes, `handleTabChange` com o nome da aba); a `Navbar` recebe `secaoAtual` e `irParaSecao`. Os `modulo.ui.ts` de vendas, catálogo e precificação e o módulo de exemplo de `tests/extensao/` perdem o `aba:`.
   3. **Telas das seções.** `app/layout/telasAntigas.ts` vira `telasDasSecoes.ts` (`git mv`, sem mudança no conteúdo): as telas das seções e das abas, sob demanda, e a precarga.
   4. **Última cor fora dos tokens (DoD-13).** A tela de erro fatal do `src/plataforma/config/ambienteAtual.js` usava `#b91c1c`; agora usa `var(--cor-falha-fatal)`, token novo em `tokens.css` (com o canal `--rgb-vermelho-escuro: 185 28 28`, a mesma cor).
-  5. **Ferramentas.** `scripts/qualidade/caminhosRegras.mjs`: sai a exceção do `src/services/` (e o caso dela em `caminhos.test.ts`). `.prettierignore`: saem `src/components/`, `src/services/` e `src/index.css` (já não existiam). `.size-limit.mjs`: o nome do bloco "Depois do login" deixa de citar a fachada. Comentários que citavam a fachada como atual (`composicao.firebase.ts`, `catalogo/infra/mapperV1.ts`) foram corrigidos.
-- **Mudança visível:** nenhuma (D-18). A cor da tela de erro fatal é a mesma, por token.
-- **DoD-13, medida:**
-  - as 5 listas de `scripts/qualidade/` estão vazias (`{}`): `excecoes-tamanho.json`, `excecoes-estilos.json`, `excecoes-caminhos.json`, `excecoes-colecoes.json` e `linha-de-base-lint.json`;
-  - maior componente: `PromocaoFormModal.tsx`, 216 linhas (limite 300); maior arquivo de outro tipo: `DepositosModal.module.css`, 367 linhas (limite 400);
-  - nenhum `style={{}}` com valor fixo e nenhuma cor fora de `plataforma/ui/estilos/` (`check:estilos` sem exceção);
-  - lint: 0 erros e 0 avisos fora da linha de base, que está vazia (DoD-14; o knip continua só relatório até a F10-T03).
-- **Capturas "depois"** (aceite da F5): `CRODILOJA_CAPTURAS=depois npm run test:visual -- -u` gravou as capturas em `C:\Users\erick\crodiloja-dados\capturas\depois\`, ao lado das "antes" (fora do repositório, D-81). São 182 imagens, o mesmo número das "antes" (36 testes; claro e escuro; tablet, celular em pé e celular deitado). Na 1ª gravação, o login (tema claro) falhou ao fechar o trace do Playwright (`ENOENT` em `test-results`, que o E2E rodando ao mesmo tempo limpou); `-g login -u` gravou de novo: 2 passando.
-- **Execuções:**
-  - `npx tsc --noEmit` sem erros; `npm run -s format:check`: a 1ª rodada recusou o `ambienteAtual.js` (a linha do `cssText` ficou longa com o token), formatado pelo Prettier.
-  - `npx vitest run`: 141 arquivos, 825 testes; na 1ª rodada, com a comparação visual rodando ao mesmo tempo, o `deploy.test.ts` estourou os 5 s (a instabilidade conhecida do R-0046 e do R-0050); sozinho, 10 passando.
-  - `npm run test:visual` (antes de gravar as "depois"): **36 passando**, sem nenhuma diferença contra as capturas "antes" (7,6 min).
-  - `npm run test:e2e` completo: **52 passando** (5,0 min).
-  - `npm run -s check:estilos`, `check:tamanho`, `lint:base`, `check:caminhos` e `check:dependencias` sem exceção; o `verify` roda no pre-commit deste commit.
-  - Bundle (D-79), sem mudar os limites: abertura 128,75 kB (limite 130), depois do login 198,68 (200), total 387,50 (389).
-- **Arquivos:**
   - removidos: `src/services/firestoreService.js`, `src/services/erros.ts`, `src/services/erros.test.ts` e `src/app/sessaoAtiva.ts`;
   - renomeado: `src/app/layout/telasAntigas.ts` → `telasDasSecoes.ts`;
   - alterados: `src/plataforma/registros/modulo.ts`, `abas.test.ts` e `secoes.test.ts`; `src/app/rotas.ts` e `rotas.test.ts`; `src/app/layout/AppShell.tsx` e `Navbar.tsx`; `src/app/gates/EmpresaLojaGate.tsx` e o teste; `src/app/composicao.firebase.ts`; os `modulo.ui.ts` de vendas, catálogo e precificação; `src/modulos/catalogo/infra/mapperV1.ts`; `src/plataforma/config/ambienteAtual.js`; `src/plataforma/ui/estilos/tokens.css`; `tests/extensao/moduloDeExemplo.ts`; `tests/unidade/modulos.test.ts`; `scripts/qualidade/caminhosRegras.mjs`, `caminhos.test.ts` e `excecoes-estilos.json`; `.prettierignore`; `.size-limit.mjs`;
@@ -4910,4 +4906,180 @@ Copie o bloco abaixo para cada entrada nova.
   4. `.size-limit.mjs`: limite `todos` ajustado de `417 → 418 kB` (medido `417,01 kB`).
 - **Execuções:** `npm run format`, `npm run check:registro`, `npm run verify`, `npm run test:integracao`, `npm run test:rules` e `npm run test:e2e`.
 - **Como verificar:** `npm run verify` e `npm run test:e2e -- tests/e2e/shell.spec.ts`.
+- **Como reverter:** descartar alterações do working tree nos arquivos listados.
+
+## R-0153
+
+**2026-12-17 · F8-T04 · App Check (reCAPTCHA Enterprise, debug no emulador e runbook)**
+
+- **Decisões e IDs:** F8-T04; RSK-09.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy). Ativação no console de produção pendente de confirmação (§6).
+- **O que foi feito:**
+  1. `src/plataforma/infra/firebase/appCheck.ts` (+ `appCheck.test.ts`): `configurarAppCheck(app, env)` ativa `initializeAppCheck` com `ReCaptchaEnterpriseProvider` quando `VITE_APP_CHECK_CHAVE_SITE` está preenchida, suportando `VITE_APP_CHECK_DEBUG_TOKEN` (`'true'` ou token fixo para emulador/E2E) sem impacto no bundle quando desligado.
+  2. `src/plataforma/infra/firebase/cliente.ts` e `.env.emulator`: ligação do App Check na inicialização do app Firebase e variável de debug comentada no ambiente emulador.
+  3. `docs/refatoracao/runbook-app-check.md`: roteiro de 5 minutos para criação da chave reCAPTCHA Enterprise, 1–2 semanas em monitoramento e posterior enforcement obrigatório no Firestore e no Auth.
+- **Como verificar:** `npx vitest run src/plataforma/infra/firebase/appCheck.test.ts` e `npm run verify`.
+- **Impacto em dados de produção:** nenhum (nenhuma alteração feita no console nem em produção).
+- **Como reverter:** descartar os arquivos listados.
+
+## R-0154
+
+**2026-12-17 · F8-T05 · Cabeçalhos de segurança no Hosting e CSP sem script inline**
+
+- **Decisões e IDs:** F8-T05.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit e sem deploy).
+- **O que foi feito:**
+  1. `public/tema-inicial.js` e `index.html`: extração do script anti-flash do tema para arquivo estático próprio (`/tema-inicial.js`), eliminando `'unsafe-inline'` de `script-src`.
+  2. `firebase.json`: adição dos cabeçalhos em `**` (`Content-Security-Policy` com `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, domínios Firebase/reCAPTCHA/Google Fonts; `X-Content-Type-Options: nosniff`; `X-Frame-Options: DENY`; `Referrer-Policy: strict-origin-when-cross-origin`; `Permissions-Policy`; `Strict-Transport-Security`), preservando a ordem e as regras de `Cache-Control` (R-0038).
+  3. `tests/unidade/cabecalhosDeSeguranca.test.ts`: testa presença de todos os cabeçalhos, ausência de `'unsafe-inline'` em `script-src` e referência de `index.html` ao `/tema-inicial.js`.
+- **Como verificar:** `npx vitest run tests/unidade/cabecalhosDeSeguranca.test.ts tests/unidade/cabecalhosDeCache.test.ts` e `npm run verify`.
+- **Impacto em dados de produção:** nenhum (só entra no ar com `deploy:prod` confirmado).
+- **Como reverter:** descartar alterações em `firebase.json`, `index.html` e remover `public/tema-inicial.js`.
+
+## R-0155
+
+**2026-12-17 · F8-T06 · `gitleaks` no pre-commit e no CI + auditoria do histórico**
+
+- **Decisões e IDs:** F8-T06; RSK-12.
+- **Ambiente:** local (`refactor/arquitetura`, sem commit).
+- **O que foi feito:**
+  1. `lefthook.yml`: adição de `segredos` (`npm run check:segredos`) no hook `pre-commit`.
+  2. `.github/workflows/verify.yml`: adição do passo `node scripts/qualidade/ci-passo.mjs npm run check:segredos -- --historico` no CI.
+  3. Execução de `npm run check:segredos -- --historico` sobre 145 commits (`6,43 MB` varridos): 0 vazamentos encontrados.
+- **Como verificar:** `npm run check:segredos` e `npm run check:segredos -- --historico`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** reverter `lefthook.yml` e `.github/workflows/verify.yml`.
+
+## R-0156
+
+**2026-12-17 · F8-T07 · Script de administração de contas da plataforma (`scripts/admin/plataforma.mjs`)**
+
+- **Decisões e IDs:** F8-T07, F8-T01; D-38, D-57.
+- **Ambiente:** local (`refactor/arquitetura`, sem escrita em produção; exclusão de `fir…` em `crodiloja-599eb` aguarda confirmação pelo protocolo §6).
+- **O que foi feito:**
+  1. `scripts/admin/plataforma.mjs` (+ `scripts/admin/plataforma.test.ts` e script `admin:plataforma` em `package.json`): CLI para listar contas (com e-mails mascarados), conceder/revogar claim `plataformaAdmin`, consultar/configurar política de senha (respeitando limites do Spark vs Identity Platform) e excluir conta específica (`excluir-conta`).
+  2. Simulação (`--dry-run`) por padrão; escrita em produção exige `--backup-antes <pasta>` válido + `--confirmar <8-hex>` (mesma trava de `ops:restaurar`).
+- **Como verificar:** `npx vitest run scripts/admin/plataforma.test.ts`.
+- **Impacto em dados de produção:** nenhum até confirmação explícita do usuário para excluir `fir…`.
+- **Como reverter:** remover `scripts/admin/plataforma.{mjs,test.ts}` e a entrada em `package.json`.
+
+## R-0157
+
+**2026-12-17 · F8-T08 · Registro global de erros do app (`ErrosApp`) e diagnóstico**
+
+- **Decisões e IDs:** F8-T08; D-78; RSK-06; plano §5.1 e §5.2.
+- **Ambiente:** local e emulador.
+- **O que foi feito:**
+  1. `src/plataforma/dominio/errosApp.ts` (+ `errosApp.test.ts`): hash FNV-1a determinístico (`{uid}-{AAAA-MM-DD}-{hash}`), sanitização de contexto e truncamento nos limites de `ESQUEMA_DO_ERRO_DO_APP`.
+  2. `src/plataforma/aplicacao/registradorDeErros.ts` e `src/plataforma/infra/errosApp/repositorio.ts` (+ `repositorio.test.ts`): gravação somente criação com deduplicação em memória + `ArmazenamentoLocal`, sem propagar erro secundário, e listagem para o painel admin.
+  3. `src/app/gates/ErrorBoundary.tsx` (`aoCapturar`) e `src/app/AppDaConta.tsx` (listeners `error` e `unhandledrejection` ligados ao `app.errosApp`).
+- **Como verificar:** `npx vitest run src/plataforma/dominio/errosApp.test.ts src/plataforma/infra/errosApp/repositorio.test.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** remover os arquivos listados e reverter `ErrorBoundary.tsx` / `AppDaConta.tsx`.
+
+## R-0158
+
+**2026-12-17 · F8-T13 · Termos de uso e privacidade (`TermosGate`)**
+
+- **Decisões e IDs:** F8-T13; D-49, A6.
+- **Ambiente:** local e emulador (`test:e2e`).
+- **O que foi feito:**
+  1. `src/plataforma/dominio/termos.ts` (+ `termos.test.ts`), `src/plataforma/aplicacao/usuario.ts`, `src/plataforma/infra/usuario/repositorio.ts` (+ `repositorio.test.ts`): controle de versões vigentes (`termos_uso` e `politica_privacidade`, v`1.0`), leitura/gravação de `Usuarios/{uid}.aceites` e detecção de nova versão pendente.
+  2. `src/app/gates/TermosGate.tsx` (+ `.module.css` e `TermosGate.test.tsx`) e `src/app/AppDaConta.tsx`: posicionado dentro de `EmpresaLojaGate` (para contas sem participação continuarem indo direto a "Sem acesso", `SHELL-30`), bloqueando uso até o aceite e não bloqueando quando a leitura falha sem rede (A6).
+  3. `tests/e2e/suporte/{dadosBase,dados}.ts`, `tests/e2e/pdvSemRede.spec.ts` e `tests/e2e/fase8.spec.ts`: semente padrão com aceites para testes existentes e teste E2E dedicado com `semAceiteTermos: true`.
+- **Como verificar:** `npx vitest run src/plataforma/dominio/termos.test.ts src/app/gates/TermosGate.test.tsx` e `npm run test:e2e -- tests/e2e/fase8.spec.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** remover os arquivos listados e retirar `<TermosGate>` de `AppDaConta.tsx`.
+
+## R-0159
+
+**2026-12-17 · F8-T01 · Módulo `equipe`: membros da empresa e das lojas**
+
+- **Decisões e IDs:** F8-T01; D-47, D-57, D-71, D-72.
+- **Ambiente:** local e emulador (`test:rules`, `test:e2e`).
+- **O que foi feito:**
+  1. `src/modulos/equipe/modulo.{dados,esquemas,ui}.ts`, `aplicacao/{membros,equipe}.ts` (+ `membros.test.ts`), `infra/repositoriosV2.ts` (+ `repositoriosV2.test.ts`), `ui/{dependencias.ts,ProvedorDaEquipe.tsx,TelaDeEquipe.tsx,.module.css,MembroFormModal.tsx,TelaDeEquipe.test.tsx}` e `publico/*`.
+  2. Invariantes aplicadas no caso de uso e na tela: ninguém altera/desativa o próprio papel; empresa nunca fica sem titular ativo; loja ativa nunca fica sem gerente (da loja ou da empresa); escopo respeita `equipe.gerirEmpresa`, `equipe.gerirLojas` e `equipe.gerirVendedores`.
+  3. Registro do módulo em `src/app/{modulos.ts,modulos.ui.ts,composicaoF8.ts,composicao.ts,layout/AppShell.tsx}` e `scripts/modelo/manifestos.ts`.
+- **Como verificar:** `npx vitest run src/modulos/equipe` e `npm run test:e2e -- tests/e2e/fase8.spec.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** remover arquivos do módulo `equipe` e desregistrar em `src/app/` e `scripts/modelo/manifestos.ts`.
+
+## R-0160
+
+**2026-12-17 · F8-T11 · Contas, convites por e-mail e "Esqueci minha senha"**
+
+- **Decisões e IDs:** F8-T11; D-41, D-48, Q-15; SHELL-26 (atualizado).
+- **Ambiente:** local e emulador (`test:rules`, `test:e2e`).
+- **O que foi feito:**
+  1. Porta `Autenticacao` (`src/plataforma/aplicacao/autenticacao.ts`, `infra/auth/{firebase,memoria}.ts`, `infra/firebase/erros.ts`, `autenticacao.test.ts`): adicionados `enviarRedefinicaoDeSenha` e `criarConta`.
+  2. `src/modulos/equipe/`: `dominio/senha.ts` (+ `senha.test.ts`), `aplicacao/convites.ts` (+ `convites.test.ts`), `ui/{ConviteFormModal.tsx,TelaDeConvite.tsx,TelaDeConvite.test.tsx}` e botão "Esqueci minha senha" em `TelaDeLogin.tsx` (sem cadastro público, preservando contas compartilhadas D-48).
+  3. Rota `/convite/:empresaId/:conviteId` em `src/app/{rotas.ts,App.tsx,TelaDeConviteRota.tsx}` (lazy chunk de `1,20 kB` gzip).
+  4. `src/plataforma/regras.rules` e `firestore.rules` (regenerado via `npm run rules:gerar`): leitura de `Membros` para `gerenteLoja`, criação/cancelamento de `Convites` e aceite atômico (`Convites` → `aceito` + `Membros/{uid}` + `Auditoria` + `Uso/atual` +1 `membros`), garantindo bloqueio total de conta sem convite aceito (`tests/rules/v2/fase8.test.ts`).
+  5. `tests/e2e/shell.spec.ts` (`@SHELL-26` atualizado para o fluxo D-41) e `docs/refatoracao/04-matriz-verificacao.md`.
+- **Como verificar:** `npm run test:rules` e `npm run test:e2e -- tests/e2e/shell.spec.ts tests/e2e/fase8.spec.ts`.
+- **Impacto em dados de produção:** nenhum (regras novas e app só entram com deploy confirmado).
+- **Como reverter:** reverter os arquivos listados e regenerar `firestore.rules`.
+
+## R-0161
+
+**2026-12-17 · F8-T03 · Interface por permissão (`PermissaoGate`, `acoesQualquer`, `usePodeOpcional`)**
+
+- **Decisões e IDs:** F8-T03; D-47, D-57, D-71.
+- **Ambiente:** local e emulador (`test:e2e`).
+- **O que foi feito:**
+  1. `src/plataforma/registros/modulo.ts` (`acoesQualquer` e `soAdmin` em `SecaoDef`/`AbaDef`), `src/plataforma/ui/sessao/useSessao.ts` (`usePodeOpcional`) e `src/app/layout/permissoesDeTela.ts` (+ `permissoesDeTela.test.ts`).
+  2. Declaração das ações nas seções e abas de `catalogo`, `precificacao`, `promocoes`, `pagamentos`, `equipe`, `empresa` e `admin` (`modulo.ui.ts`) e verificação automática em `tests/unidade/modulos.test.ts` garantindo que toda ação declarada na UI existe em `ACOES_DECLARADAS`.
+  3. Ocultação de controles e dados conforme a matriz §5.5 em `Navbar.tsx`, `SeletorOrigem.tsx`, `AppShell.tsx`, `AbaDeProdutos.tsx`, `CartaoDoProduto.tsx`, `AbaDeEstoque.tsx` e `PainelDoDeposito.tsx`.
+- **Como verificar:** `npx vitest run src/app/layout/permissoesDeTela.test.ts tests/unidade/modulos.test.ts` e `npm run test:e2e -- tests/e2e/fase8.spec.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** reverter os arquivos listados.
+
+## R-0162
+
+**2026-12-17 · F8-T09 · Criação de empresa e loja, inicializadores declarados e isolamento (DoD-25)**
+
+- **Decisões e IDs:** F8-T09; D-25, D-56, D-59, D-73, DoD-25, E-17.
+- **Ambiente:** local e emulador (`test:rules`, `test:e2e`).
+- **O que foi feito:**
+  1. `src/plataforma/registros/{inicializadores,modulo}.ts`, `src/modulos/estoque/modulo.dados.ts`, `src/modulos/pagamentos/modulo.dados.ts` e `src/app/modulos.ts`: inicializadores declarados pelos módulos (`Deposito` principal + `Estoques/principal`, `Configuracoes/estoque` e `Configuracoes/formasPagamento`) reunidos em `INICIALIZADORES_DECLARADOS`.
+  2. `src/modulos/empresa/`: `modulo.{dados,esquemas,ui}.ts`, `aplicacao/{empresaRegras,empresa}.ts` (+ `empresaRegras.test.ts`), `infra/{criadorDeEmpresaV2,repositoriosV2}.ts` (+ `tests/unidade/empresaV2.test.ts`), `ui/{dependencias.ts,ProvedorDaEmpresa.tsx,TelaDaEmpresa.tsx,.module.css,TelaDaEmpresa.test.tsx}` e `publico/*`.
+  3. `scripts/admin/empresa.ts` (+ `scripts/admin/empresa.test.ts`, script `admin:empresa` em `package.json`): CLI para criar e encerrar empresa com simulação padrão e trava de produção.
+  4. `tests/e2e/fase8.spec.ts`: E2E comprovando DoD-25 (nova empresa nasce vazia e isolada da Crodiloja; vendedor exclusivo da 2ª loja vê catálogo compartilhado mas não vê vendas da 1ª loja, lucro, custo nem ações restritas).
+- **Como verificar:** `npx vitest run tests/unidade/empresaV2.test.ts scripts/admin/empresa.test.ts` e `npm run test:e2e -- tests/e2e/fase8.spec.ts`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** remover os arquivos do módulo `empresa` e `scripts/admin/empresa.*` e reverter os registros.
+
+## R-0163
+
+**2026-12-17 · F8-T10 · Exportação JSON/CSV (E-28) e encerramento de empresa/loja**
+
+- **Decisões e IDs:** F8-T10; Q-16, E-28, D-59, D-83.
+- **Ambiente:** local e emulador (`test:e2e`).
+- **O que foi feito:**
+  1. `src/modulos/empresa/dominio/exportacao.ts` (+ `exportacao.test.ts`) e `src/modulos/empresa/aplicacao/planilhas.ts`: serialização JSON e CSV brasileiro (`;`, UTF-8 com BOM e proteção contra injeção de fórmulas `=`, `+`, `-`, `@`) a partir das coleções declaradas; portas preparadas para importação/exportação futura (E-28).
+  2. `src/modulos/empresa/infra/repositoriosV2.ts` e `ui/TelaDaEmpresa.tsx`: exportação de dados da empresa (`auditoria.exportarEmpresa`) e da loja (`auditoria.exportarLoja`), além de encerramento lógico de loja com confirmação (`loja.encerrar`) e encerramento de empresa via plataforma (`scripts/admin/empresa.ts` e painel admin).
+- **Como verificar:** `npx vitest run src/modulos/empresa/dominio/exportacao.test.ts src/modulos/empresa/ui/TelaDaEmpresa.test.tsx`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** reverter os arquivos listados.
+
+## R-0164
+
+**2026-12-17 · F8-T12 · Situação, assinatura, planos versionados e painel da plataforma**
+
+- **Decisões e IDs:** F8-T12; D-49, D-57, D-59, D-71, D-79, D-83, Q-30.
+- **Ambiente:** local e emulador (`verify`, `test:rules`, `test:integracao`, `test:e2e`).
+- **O que foi feito:**
+  1. `src/modulos/admin/`: `modulo.{dados,esquemas,ui}.ts`, `dominio/acessoPlataforma.ts` (+ `acessoPlataforma.test.ts`), `aplicacao/{planos,admin}.ts` (+ `planos.test.ts`), `infra/repositoriosV2.ts` (+ `tests/unidade/adminV2.test.ts`), `ui/{dependencias.ts,ProvedorDoAdmin.tsx,TelaDeAdmin.tsx,.module.css,NovaEmpresaModal.tsx,PlanoFormModal.tsx,TelaDeAdmin.test.tsx}` e `publico/*`.
+  2. `src/plataforma/regras.rules` + `firestore.rules` (1.388 linhas; máximo 7 acessos/doc ≤ 10): criação/atualização de `Planos` + `Versoes/{v}` pelo admin da plataforma, `Configuracoes/alertas` na criação da empresa e `AcessoDaPlataforma` com motivo obrigatório (D-71).
+  3. `.size-limit.mjs`: registro dos 4 novos blocos lazy (`TelaDeConviteRota` `1,38 kB`, `TelaDeEquipe` `3,11 kB`, `TelaDaEmpresa` `2,23 kB`, `TelaDeAdmin` `2,93 kB`) e ajuste dos tetos (`abertura` `133,89 / 135 kB`, limite DoD-16 `250 kB`; `depoisDoLogin` `233,55 / 234,5 kB`; `todos` `442,72 / 443,5 kB`).
+  4. `src/modulos/pagamentos/ui/formas/AbaDeFormas.tsx` (+ `AbaDeFormas.test.tsx`): botão "Salvar Configurações" desabilitado enquanto `formas.carregada` for `false` (lido via `useSyncExternalStore`), evitando sobrescrever as formas de pagamento com padrões vazios antes da chegada do 1º snapshot (`regras.spec.ts` `@REGRA-30..33`).
+- **Execuções:**
+  - `npm run verify`: 200 arquivos, 1.081 testes passando; cobertura domínio: Branches `97,02%` (1402/1445), Functions `100%` (519/519), Lines `99,92%` (1358/1359); 0 violações em lint, format, typecheck, depcruise (701 módulos), caminhos, tamanho, estilos e bundle.
+  - `npm run test:rules`: 7 arquivos, 178 testes passando; cobertura das regras v2: `100,0%` das `5.209` expressões (0 linhas sem avaliação).
+  - `npm run test:integracao`: 4 arquivos, 31 testes passando.
+  - `npm run test:e2e`: 61 testes passando (incluindo `fase8.spec.ts` e `shell.spec.ts`).
+  - `npm run check:segredos`: 0 vazamentos.
+- **Como verificar:** `npm run verify`, `npm run test:rules`, `npm run test:integracao`, `npm run test:e2e` e `npm run check:segredos`.
+- **Impacto em dados de produção:** nenhum (sem commit e sem deploy; ações de produção da F8-T04 e F8-T07 aguardam confirmação §6).
 - **Como reverter:** descartar alterações do working tree nos arquivos listados.

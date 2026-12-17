@@ -13,6 +13,8 @@ const sdk = vi.hoisted(() => ({
   onAuthStateChanged: vi.fn<FuncaoDoSdk>(),
   signInWithEmailAndPassword: vi.fn<FuncaoDoSdk>(),
   signOut: vi.fn<FuncaoDoSdk>(),
+  sendPasswordResetEmail: vi.fn<FuncaoDoSdk>(),
+  createUserWithEmailAndPassword: vi.fn<FuncaoDoSdk>(),
 }));
 vi.mock('firebase/auth', () => sdk);
 
@@ -86,6 +88,25 @@ describe('criarAutenticacaoFirebase', () => {
       },
     });
     expect(await autenticacao.ehAdminPlataforma()).toBe(false);
+  });
+
+  it('enviarRedefinicaoDeSenha e criarConta delegam ao SDK e traduzem erros (F8-T11)', async () => {
+    const auth = {} as Auth;
+    const autenticacao = criarAutenticacaoFirebase(auth);
+    sdk.sendPasswordResetEmail.mockResolvedValueOnce(undefined);
+    expect(await autenticacao.enviarRedefinicaoDeSenha?.('u1@teste.local')).toEqual({ ok: true, valor: undefined });
+    sdk.sendPasswordResetEmail.mockRejectedValueOnce(erroFirebase('auth/invalid-email'));
+    const falhaReset = await autenticacao.enviarRedefinicaoDeSenha?.('x');
+    expect(falhaReset && !falhaReset.ok ? falhaReset.erro.codigo : null).toBe('login.emailInvalido');
+
+    sdk.createUserWithEmailAndPassword.mockResolvedValueOnce({ user: USUARIO });
+    expect(await autenticacao.criarConta?.('u1@teste.local', 'Senha123')).toEqual({
+      ok: true,
+      valor: { uid: 'u1', email: 'u1@teste.local' },
+    });
+    sdk.createUserWithEmailAndPassword.mockRejectedValueOnce(erroFirebase('auth/email-already-in-use'));
+    const falhaCriar = await autenticacao.criarConta?.('u1@teste.local', 'Senha123');
+    expect(falhaCriar && !falhaCriar.ok ? falhaCriar.erro.codigo : null).toBe('login.emailEmUso');
   });
 });
 

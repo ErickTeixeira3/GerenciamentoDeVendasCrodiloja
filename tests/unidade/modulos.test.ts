@@ -5,7 +5,7 @@ import { conferirColecoes } from '@plataforma/registros/colecoes';
 import { conferirModulos } from '@plataforma/registros/modulo';
 import { criarRegistroDeColecoes } from '@plataforma/registros/colecoes';
 import { criarCaminhos } from '@plataforma/tenancy/caminhos';
-import { COLECOES_DECLARADAS, MODULOS_DE_DADOS } from '@app/modulos';
+import { ACOES_DECLARADAS, COLECOES_DECLARADAS, MODULOS_DE_DADOS } from '@app/modulos';
 import grafo from '../../scripts/qualidade/grafo.cjs';
 
 const GRAFO: Record<string, string[]> = grafo.GRAFO;
@@ -88,14 +88,27 @@ describe('módulos de dados (app/modulos.ts)', () => {
 
 describe('partes de interface dos módulos (app/modulos.ui.ts, F4-T08.b)', () => {
   it('cada uma tem a parte de dados do mesmo módulo; as seções de hoje, na ordem do menu de antes', async () => {
-    const { MODULOS_DE_UI, SECOES_DECLARADAS } = await import('@app/modulos.ui');
+    const { ABAS_DECLARADAS, MODULOS_DE_UI, SECOES_DECLARADAS } = await import('@app/modulos.ui');
     const dados = new Set(MODULOS_DE_DADOS.map((m) => m.id));
     for (const m of MODULOS_DE_UI) expect(dados.has(m.id)).toBe(true);
+    for (const secao of SECOES_DECLARADAS) {
+      for (const acao of secao.acoesQualquer ?? [])
+        expect(ACOES_DECLARADAS.tem(acao), `seção ${secao.id}: ${acao}`).toBe(true);
+    }
+    for (const abas of ABAS_DECLARADAS.values()) {
+      for (const aba of abas) {
+        for (const acao of aba.acoesQualquer ?? [])
+          expect(ACOES_DECLARADAS.tem(acao), `aba ${aba.sub}: ${acao}`).toBe(true);
+      }
+    }
     expect(SECOES_DECLARADAS.map((s) => [s.id, s.rotulo])).toEqual([
       ['pdv', 'shell.aba.pdv'],
       ['vendas', 'shell.aba.vendas'],
       ['produtos', 'shell.aba.produtos'],
       ['precos', 'shell.aba.regras'],
+      ['equipe', 'shell.aba.equipe'],
+      ['empresa', 'shell.aba.empresa'],
+      ['admin', 'shell.aba.admin'],
     ]);
   });
 });

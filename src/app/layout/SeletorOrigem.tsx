@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 
 import { t } from '@plataforma/i18n/t';
 import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 
 import css from './SeletorOrigem.module.css';
 
@@ -19,6 +20,7 @@ interface Props {
 const nomeDe = (origem: ListaDeTelaV1[number]) => (typeof origem['nome'] === 'string' ? origem['nome'] : '');
 
 export function SeletorOrigem({ origens, origemAtual, escolher, abrirOrigens }: Props) {
+  const podeGerirOrigens = usePodeOpcional('origem.editar', true);
   const ordenadas = useMemo(
     () => [...origens].sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt-BR', { sensitivity: 'base' })),
     [origens],
@@ -37,15 +39,17 @@ export function SeletorOrigem({ origens, origemAtual, escolher, abrirOrigens }: 
             </option>
           ))}
         </select>
-      ) : (
+      ) : podeGerirOrigens ? (
         <button type="button" onClick={abrirOrigens} className={css.criar}>
           {t('shell.origem.criarPrimeira')}
         </button>
-      )}
+      ) : null}
 
-      <button type="button" onClick={abrirOrigens} title={t('shell.origem.adicionar')} className={css.adicionar}>
-        <Plus size={14} />
-      </button>
+      {podeGerirOrigens && (
+        <button type="button" onClick={abrirOrigens} title={t('shell.origem.adicionar')} className={css.adicionar}>
+          <Plus size={14} />
+        </button>
+      )}
     </div>
   );
 }

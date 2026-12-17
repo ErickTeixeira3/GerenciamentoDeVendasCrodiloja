@@ -70,6 +70,16 @@ test.describe('sem rede', () => {
         permissoes: { empresa: PERMISSOES_TITULAR, lojas: {} },
         ativo: true,
       }),
+      doc(`Usuarios/${titular.uid}`, {
+        ...metaSemente(agora),
+        nome: titular.email,
+        ultimoContexto: null,
+        preferencias: {},
+        aceites: [
+          { documento: 'termos_uso', versao: '1.0', em: agora },
+          { documento: 'politica_privacidade', versao: '1.0', em: agora },
+        ],
+      }),
       doc(`${EMPRESA}/Uso/atual`, {
         atualizadoEm: agora,
         ultimaOperacao: 'semente-membro2',

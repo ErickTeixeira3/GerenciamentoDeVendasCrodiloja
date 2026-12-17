@@ -15,7 +15,11 @@ import { caminhoDaSecao, lerRota, SECAO_INICIAL, type Secao } from '../rotas';
 import { ErrorBoundary } from '../gates/ErrorBoundary';
 import { SECOES_DECLARADAS, SLOTS_DECLARADOS } from '../modulos.ui';
 import { Navbar } from './Navbar';
+import { ProvedorDoAdmin } from '@modulos/admin/publico/ui';
+import type { RepositorioDoAdmin } from '@modulos/admin/publico/aplicacao';
 import { ProvedorDoCatalogo } from '@modulos/catalogo/publico/ui';
+import { ProvedorDaEmpresa } from '@modulos/empresa/publico/ui';
+import { ProvedorDaEquipe } from '@modulos/equipe/publico/ui';
 import { ProvedorDoEstoque } from '@modulos/estoque/publico/ui';
 import { depositosDaTelaV1, OrigensModal, origensDaTelaV1 } from '@modulos/origens/publico/ui';
 import {
@@ -25,6 +29,7 @@ import {
   type DependenciasDoPdv,
 } from '@modulos/vendas/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
+import type { RegistradorDeErros } from '@plataforma/aplicacao/registradorDeErros';
 import { t } from '@plataforma/i18n/t';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
 import { podeNaSessao } from '@plataforma/ui/sessao/store';
@@ -37,6 +42,7 @@ import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 import { ProvedorDeSlots } from '@plataforma/ui/layout/Slots';
 
 import { dependenciasDePrecos } from './dependenciasDePrecos';
+import { podeVerAba, podeVerSecao } from './permissoesDeTela';
 import { ProvedoresDePrecos } from './ProvedoresDePrecos';
 import { abasDaSecao, precarregarTelas, telaDoModulo } from './telasDasSecoes';
 import { useDependenciasDeProdutos } from './dependenciasDeProdutos';
@@ -62,9 +68,11 @@ interface Props {
   readonly sessao: ComposicaoDaSessao;
   readonly onde: EmpresaELoja;
   readonly user: ContaLogada;
+  readonly admin?: RepositorioDoAdmin;
+  readonly errosApp?: RegistradorDeErros;
 }
 
-export function AppShell({ sessao, onde, user }: Props) {
+export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
   const rota = lerRota(useLocation().pathname);
   const navegar = useNavigate();
   const secaoAtual: Secao = rota.tipo === 'loja' && rota.secao ? rota.secao : SECAO_INICIAL;
@@ -106,8 +114,27 @@ export function AppShell({ sessao, onde, user }: Props) {
     definirCabecalhoOculto: setIsHeaderHidden,
     irParaSecao,
   };
-  const avisosDaSituacao = useStore(sessao.sessao, (s) => s.avisos);
-  const veCusto = useStore(sessao.sessao, podeNaSessao('custo.ver'));
+  const estadoSessao = useStore(sessao.sessao, (s) => s);
+  const avisosDaSituacao = estadoSessao.avisos;
+  const veCusto = podeNaSessao('custo.ver')(estadoSessao);
+  const secoesPermitidas = useMemo(
+    () => SECOES_DECLARADAS.filter((s) => podeVerSecao(s, estadoSessao)),
+    [estadoSessao],
+  );
+  const secoesVisiveisIds = useMemo(() => secoesPermitidas.map((s) => s.id), [secoesPermitidas]);
+  const dependenciasDaEquipe = useMemo(() => ({ repositorio: sessao.repositorios.equipe }), [sessao]);
+  const dependenciasDaEmpresa = useMemo(() => ({ repositorio: sessao.repositorios.empresa }), [sessao]);
+  const dependenciasDoAdmin = useMemo(
+    () =>
+      admin
+        ? {
+            repositorio: admin,
+            navegarParaEmpresa: (empresaId: string, lojaId: string) =>
+              void navegar(caminhoDaSecao({ empresaId, lojaId }, SECAO_INICIAL)),
+          }
+        : null,
+    [admin, navegar],
+  );
   const dependenciasDoPdv = useMemo<DependenciasDoPdv>(
     () => ({
       listas: sessao.colecoes,
@@ -139,7 +166,7 @@ export function AppShell({ sessao, onde, user }: Props) {
     return Array.isArray(valor) ? valor.length : undefined;
   };
   const abasDe = (secao: Secao): AbasDaSecao | null => {
-    const abas = abasDaSecao(secao, tamanhoDaColecao);
+    const abas = abasDaSecao(secao, tamanhoDaColecao, (a) => podeVerAba(a, estadoSessao));
     const primeira = abas[0];
     if (!primeira) return null;
     const pedida = subs[secao];
@@ -148,6 +175,10 @@ export function AppShell({ sessao, onde, user }: Props) {
       ativa: pedida && abas.some((a) => a.sub === pedida) ? pedida : primeira.sub,
       irPara: (sub) => navegar(caminhoDaSecao(onde, secao, sub)),
     };
+  };
+
+  const registrarErroDeSecao = (secao: string) => (erro: Error) => {
+    void errosApp?.registrar(erro, { empresaId: onde.empresaId, lojaId: onde.lojaId, contexto: { secao } });
   };
 
   const origensDoModal = useMemo(() => origensDaTelaV1(events), [events]);
@@ -159,6 +190,7 @@ export function AppShell({ sessao, onde, user }: Props) {
       <Navbar
         secaoAtual={secaoAtual}
         irParaSecao={irParaSecao}
+        secoesVisiveis={secoesVisiveisIds}
         events={events}
         currentEventId={currentEventId}
         setCurrentEventId={setCurrentEventId}
@@ -180,24 +212,39 @@ export function AppShell({ sessao, onde, user }: Props) {
               <ProvedoresDePrecos valor={dependenciasDosPrecos}>
                 <ProvedorDoCatalogo valor={dependenciasDeProdutos.catalogo}>
                   <ProvedorDoEstoque valor={dependenciasDeProdutos.estoque}>
-                    <ProvedorDeSlots valor={SLOTS_DECLARADOS}>
-                      {SECOES_DECLARADAS.map((s) => {
-                        const Tela = s.Tela ?? telaDoModulo(s.id);
-                        const abas = abasDe(s.id);
-                        const tela = Tela ? <Tela /> : null;
-                        return (
-                          visitadas.includes(s.id) && (
-                            <Activity key={s.id} mode={modo(s.id)}>
-                              <ErrorBoundary secao={t(s.rotulo)}>
-                                <Suspense fallback={<TelaDeCarregamento />}>
-                                  {abas ? <ProvedorDasAbas valor={abas}>{tela}</ProvedorDasAbas> : tela}
-                                </Suspense>
-                              </ErrorBoundary>
-                            </Activity>
-                          )
-                        );
-                      })}
-                    </ProvedorDeSlots>
+                    <ProvedorDaEquipe valor={dependenciasDaEquipe}>
+                      <ProvedorDaEmpresa valor={dependenciasDaEmpresa}>
+                        <ProvedorDeSlots valor={SLOTS_DECLARADOS}>
+                          {secoesPermitidas.map((s) => {
+                            const Tela = s.Tela ?? telaDoModulo(s.id);
+                            const abas = abasDe(s.id);
+                            const telaBase = Tela ? <Tela /> : null;
+                            const tela =
+                              s.id === 'admin' && dependenciasDoAdmin ? (
+                                <ProvedorDoAdmin valor={dependenciasDoAdmin}>{telaBase}</ProvedorDoAdmin>
+                              ) : (
+                                telaBase
+                              );
+                            return (
+                              visitadas.includes(s.id) && (
+                                <Activity key={s.id} mode={modo(s.id)}>
+                                  <ErrorBoundary secao={t(s.rotulo)} aoCapturar={registrarErroDeSecao(s.id)}>
+                                    <Suspense fallback={<TelaDeCarregamento />}>
+                                      {abas ? <ProvedorDasAbas valor={abas}>{tela}</ProvedorDasAbas> : tela}
+                                    </Suspense>
+                                  </ErrorBoundary>
+                                </Activity>
+                              )
+                            );
+                          })}
+                          {!secoesVisiveisIds.includes(secaoAtual) && (
+                            <div role="alert" className={css.avisoSituacao}>
+                              {t('shell.semPermissao')}
+                            </div>
+                          )}
+                        </ProvedorDeSlots>
+                      </ProvedorDaEmpresa>
+                    </ProvedorDaEquipe>
                   </ProvedorDoEstoque>
                 </ProvedorDoCatalogo>
               </ProvedoresDePrecos>

@@ -6,10 +6,56 @@ import {
   COLECAO_DE_ESTOQUES,
   COLECAO_DE_LOTES,
   COLECAO_DE_MOVIMENTOS,
+  CONFIGURACAO_DO_ESTOQUE,
+  DEPOSITOS,
   DOCUMENTO_DO_ESTOQUE,
+  ESTOQUES,
 } from './colecoes';
 import { EVENTOS_DO_ESTOQUE } from './dominio/eventos';
+import type { Inicializador } from '@plataforma/registros/inicializadores';
 import type { ModuloDadosDef } from '@plataforma/registros/modulo';
+
+const INICIALIZADORES_DO_ESTOQUE: readonly Inicializador[] = [
+  {
+    modulo: 'estoque',
+    escopo: 'empresa',
+    criar: (ctx) => {
+      const lojas = ctx.lojaId ? [ctx.lojaId] : [];
+      return [
+        {
+          modulo: 'estoque',
+          colecao: DEPOSITOS,
+          id: 'principal',
+          entidade: 'Deposito',
+          contadorDoPlano: 'depositos',
+          dados: { nome: 'Principal', descricao: '', lojaIds: lojas },
+        },
+        {
+          modulo: 'estoque',
+          colecao: ESTOQUES,
+          id: 'principal',
+          tipoDoc: 'contador',
+          entidade: 'Deposito',
+          dados: { porVariante: {}, porLote: {}, lojaIds: lojas },
+        },
+      ];
+    },
+  },
+  {
+    modulo: 'estoque',
+    escopo: 'loja',
+    criar: (ctx) => [
+      {
+        modulo: 'estoque',
+        colecao: CONFIGURACAO_DO_ESTOQUE,
+        id: ctx.lojaId ?? 'principal',
+        entidade: 'ConfiguracaoEstoque',
+        porDocumento: true,
+        dados: { depositoPadraoId: ctx.primeiraLoja || ctx.lojaId === 'principal' ? 'principal' : null },
+      },
+    ],
+  },
+];
 
 export const DADOS_DO_ESTOQUE: ModuloDadosDef = {
   id: 'estoque',
@@ -26,4 +72,5 @@ export const DADOS_DO_ESTOQUE: ModuloDadosDef = {
     // O depósito padrão da loja (Configuracoes/estoque, F6-T06.b): quem configura a loja.
     'estoque.configurar': { grupo: 'loja.configurar' },
   },
+  inicializadores: INICIALIZADORES_DO_ESTOQUE,
 };

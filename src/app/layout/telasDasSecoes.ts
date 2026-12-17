@@ -4,6 +4,7 @@
 // (F5-T05.a), que leem a sessão sozinhas; as telas antigas saíram.
 import { lazy } from 'react';
 
+import type { AbaDef } from '@plataforma/registros/modulo';
 import type { AbaDaSecao } from '@plataforma/ui/layout/abas';
 import { t } from '@plataforma/i18n/t';
 
@@ -27,8 +28,12 @@ const TELAS_DAS_ABAS = new Map(
 );
 
 /** As abas da seção para a tela dela, com o rótulo no idioma da loja e a contagem pela coleção que cada uma pede. */
-export function abasDaSecao(secao: string, tamanhoDaColecao: (colecao: string) => number | undefined): AbaDaSecao[] {
-  return (ABAS_DECLARADAS.get(secao) ?? []).map((a) => ({
+export function abasDaSecao(
+  secao: string,
+  tamanhoDaColecao: (colecao: string) => number | undefined,
+  permitida: (a: AbaDef<ComponenteDaSecao>) => boolean = () => true,
+): AbaDaSecao[] {
+  return (ABAS_DECLARADAS.get(secao) ?? []).filter(permitida).map((a) => ({
     sub: a.sub,
     rotulo: t(a.rotulo),
     icone: a.icone,

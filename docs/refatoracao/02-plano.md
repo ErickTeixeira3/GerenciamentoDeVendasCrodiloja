@@ -1913,41 +1913,53 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
   - Telas para quem administra a equipe: membros da empresa e de cada loja, troca de papel e desativação, conforme a matriz do §5.5.
   - Ninguém muda o próprio papel; a empresa nunca fica sem titular, e nenhuma loja fica sem quem a administre.
   - Script `scripts/admin/plataforma.mjs` para a claim `plataformaAdmin`.
+  - Status: concluída (R-0159, R-0156).
 - **F8-T02 · Regras v2 com papéis em produção.**
   - Status: cancelada (R-0007). Absorvida pela F6-T06, porque o isolamento entre lojas depende dos papéis desde a virada.
 - **F8-T03 · Interface por permissão.** `PermissaoGate` (D-47); ações e dados escondidos conforme a matriz do §5.5.
+  - Status: concluída (R-0161).
 - **F8-T04 · App Check.**
   - Provedor reCAPTCHA. A IA cria a chave pela API; se não houver API no Spark, você cria seguindo um roteiro de 5 minutos.
   - De 1 a 2 semanas em modo de monitoramento, depois aplicação obrigatória no Firestore e no Auth.
   - Tokens de debug para emulador e E2E.
+  - Status: concluída localmente / aguarda ativação no console de produção com confirmação §6 (R-0153; `docs/refatoracao/runbook-app-check.md`).
 - **F8-T05 · Cabeçalhos de segurança no Hosting.** CSP, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` e HSTS.
+  - Status: concluída (R-0154).
 - **F8-T06 · gitleaks** no pre-commit e no CI, e revisão do histórico do git. O gitleaks já roda à mão desde a F0-T09 (`npm run check:segredos`). A primeira varredura do histórico, em 19 commits, não achou nada (R-0018).
+  - Status: concluída (R-0155; varredura em 145 commits com 0 vazamentos).
 - **F8-T07 · Revisão final das contas.**
   - Excluir a conta desconhecida `fir…` (D-38), com confirmação.
   - Política de senha, se o plano permitir.
+  - Status: concluída localmente / aguarda confirmação §6 para excluir `fir…` em produção (R-0156; `scripts/admin/plataforma.mjs`).
 - **F8-T08 · Erros do app.** Coleção global `ErrosApp`, com id determinístico (§5.1) e criação limitada, e tela de diagnóstico para o admin da plataforma.
+  - Status: concluída (R-0157).
 - **F8-T09 · Criar empresa e loja.**
   - Primeiro por script, depois por uma tela do admin da plataforma. O titular cria lojas novas na própria empresa, dentro do limite do plano.
   - Criar empresa grava a empresa (com o plano e os contadores de uso), a primeira loja e o titular, e cada módulo cria os próprios dados iniciais pelo registro de inicializadores (D-73), como o depósito padrão e a configuração de estoque. É o mesmo caso de uso do cadastro sozinho futuro (E-17).
   - Aceite: E2E em que a empresa nova começa vazia, funciona de ponta a ponta e não vê nada da Crodiloja. Numa segunda loja da mesma empresa, um vendedor vê o catálogo, mas não as vendas da primeira loja (DoD-25).
+  - Status: concluída (R-0162).
 - **F8-T10 · Exportar e encerrar empresa ou loja,** conforme a Q-16. Prepara a importação e a exportação de planilhas (E-28).
   - O titular exporta os dados da empresa, e o gerente os da loja (JSON e planilha), pelas mesmas coleções declaradas que o backup usa.
   - O encerramento é feito pela plataforma, com backup e confirmação.
+  - Status: concluída (R-0163).
 - **F8-T11 · Contas e convites** (D-41), conforme a Q-15.
   - Quem administra a equipe convida pelo e-mail, com o papel na empresa ou nas lojas (§5.5); a pessoa cria a senha pelo link.
   - "Esqueci minha senha" usa o e-mail do próprio Firebase, que é gratuito.
   - Contas compartilhadas continuam aceitas (D-48).
   - No Spark, o convite exige religar o cadastro. Uma conta sem convite aceito não vê nada, e as regras e um teste garantem isso.
   - No Blaze, uma função cria a conta, e o cadastro público continua desligado.
+  - Status: concluída (R-0160).
 - **F8-T12 · Situação e assinatura da empresa** (D-49, D-59).
   - Empresa suspensa fica só leitura; empresa encerrada, só o admin vê; loja encerrada fica só leitura.
   - Os recursos e limites do plano valem para a empresa toda, e o titular vê o uso.
   - Telas do admin para os planos (os níveis da Q-30) e para mudar a situação e o plano de cada empresa.
   - O acesso do admin da plataforma a uma empresa de cliente grava um evento `AcessoDaPlataforma` na auditoria dela, com o motivo informado (D-71).
+  - Status: concluída (R-0164).
 - **F8-T13 · Termos de uso e privacidade** (D-49).
   - O aceite fica em `Usuarios/{uid}.aceites`, com a versão do documento, e o app pede de novo quando a versão muda.
   - Os textos são seus (de preferência revisados por um advogado); a IA prepara o mecanismo.
-- **Release R7.**
+  - Status: concluída (R-0158).
+- **Release R7.** (aguarda autorização explícita para commit e deploy).
 
 ### F9. Desempenho, offline, PWA e acessibilidade
 

@@ -9,9 +9,14 @@
     }
     match /Planos/{id} {
       allow read: if logado();
+      allow create, update: if ehAdmin() && esquemaGlobalPlanos(request.resource.data)
+        && criacaoOuEdicao(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/Planos/$(id)/Versoes/$(request.resource.data.versao)); // [acesso]
     }
     match /Planos/{id}/Versoes/{v} {
       allow read: if logado();
+      allow create: if ehAdmin() && esquemaVersaoGlobalPlanos(request.resource.data)
+        && versaoGravada(request.resource.data, v, getAfter(/databases/$(database)/documents/Planos/$(id)).data); // [acesso]
     }
     // Migracoes: fora do alcance do cliente (plano §6.2).
     match /Migracoes/{id} {
@@ -79,15 +84,30 @@
         && request.resource.data.uid == uid && permissoesCoerentes(request.resource.data) && membroGravado(e, uid);
     }
     function leitorDaEquipe(m, emp) {
-      return leNaEmpresa(m, emp) && (pode(m, 'equipe.gerirEmpresa', null) || pode(m, 'equipe.gerirLojas', null));
+      return leNaEmpresa(m, emp) && (pode(m, 'equipe.gerirEmpresa', null) || pode(m, 'equipe.gerirLojas', null)
+        || podeEmAlgumaLoja(m, 'equipe.gerirVendedores'));
     }
     function contaMembro(d) { return d.ativo == true && d.excluido == false; }
     function membroGravado(e, uid) {
       let d = request.resource.data;
       let a = resource == null ? d : resource.data;
       let emp = empresaDe(e);
-      return (ehAdmin() || gestorDoMembro(membroDe(e), emp, uid, d, a))
+      return (ehAdmin()
+          || (resource == null && uid == request.auth.uid && aceiteDeConviteDoMembro(e, uid, d, emp))
+          || gestorDoMembro(membroDe(e), emp, uid, d, a))
         && usoConfere(e, 'membros', deltaDoUso(resource != null && contaMembro(a), contaMembro(d)), emp.assinatura);
+    }
+    function aceiteDeConviteDoMembro(e, uid, d, emp) {
+      let aud = auditoriaDaEscrita(e, 'Membro', uid, 1);
+      let cid = aud.alteracoes.conviteId;
+      let convAntes = get(docNaEmpresa(e, 'Convites', cid)).data; // [acesso]
+      let convDepois = getAfter(docNaEmpresa(e, 'Convites', cid)).data; // [acesso]
+      return empresaGravavel(emp) && 'email' in request.auth.token
+        && convAntes.excluido == false && convAntes.situacao == 'pendente' && convAntes.expiraEm > request.time
+        && convAntes.email == request.auth.token.email.lower()
+        && convDepois.situacao == 'aceito'
+        && d.papelEmpresa == convAntes.papelEmpresa && d.lojas == convAntes.lojas
+        && d.ativo == true && d.excluido == false;
     }
     function gestorDoMembro(m, emp, uid, d, a) {
       return gravaNaEmpresa(m, emp) && uid != request.auth.uid
@@ -102,9 +122,48 @@
         && lojaGravavel(emp, ls[0]) && pode(m, 'equipe.gerirVendedores', ls[0]);
     }
 
-    // ——— Convites (F8-T11): só leitura pela equipe até o fluxo existir ———
+    // ——— Convites (F8-T11; D-48): quem administra a equipe cria e cancela; o convidado lê e aceita com o membro no lote ———
     match /Empresas/{e}/Convites/{id} {
-      allow read: if ehAdmin() || leitorDaEquipe(membroDe(e), empresaDe(e));
+      allow read: if ehAdmin() || leitorDoConvite(e, resource.data);
+      allow create: if esquemaEmpresaConvites(request.resource.data) && escritaNaEmpresa(e, id, 'Convite')
+        && request.resource.data.situacao == 'pendente'
+        && (ehAdmin() || gestorDoConvite(membroDe(e), empresaDe(e), request.resource.data));
+      allow update: if esquemaEmpresaConvites(request.resource.data) && escritaNaEmpresa(e, id, 'Convite')
+        && (ehAdmin() || aceitarConvite(e, request.resource.data, resource.data)
+          || cancelarConvite(membroDe(e), empresaDe(e), request.resource.data, resource.data));
+    }
+    function leitorDoConvite(e, conv) {
+      let emp = empresaDe(e);
+      return (logado() && 'email' in request.auth.token && conv.email == request.auth.token.email.lower()
+          && empresaLegivel(emp))
+        || leitorDaEquipe(membroDe(e), emp);
+    }
+    function gestorDoConvite(m, emp, d) {
+      return gravaNaEmpresa(m, emp)
+        && (pode(m, 'equipe.gerirEmpresa', null)
+          || (d.papelEmpresa == null
+            && (pode(m, 'equipe.gerirLojas', null) || vendedorDaPropriaLoja(m, emp, d, d))));
+    }
+    function cancelarConvite(m, emp, d, a) {
+      return gestorDoConvite(m, emp, a) && a.situacao == 'pendente' && d.situacao == 'cancelado'
+        && soMudou(d, a, ['situacao']);
+    }
+    function aceitarConvite(e, d, a) {
+      let membroRef = docNaEmpresa(e, 'Membros', request.auth.uid);
+      return a.situacao == 'pendente' && d.situacao == 'aceito'
+        && a.expiraEm > request.time && soMudou(d, a, ['situacao'])
+        && 'email' in request.auth.token && request.auth.token.email.lower() == a.email
+        && empresaGravavel(empresaDe(e))
+        && !exists(membroRef) // [acesso]
+        && getAfter(membroRef).data.atualizadoEm == request.time; // [acesso]
+    }
+    function auditoriaDeMembro(e, a) {
+      let membro = getAfter(docNaEmpresa(e, 'Membros', a.entidadeId)).data; // [acesso]
+      return a.lojaId == null && membro.versao == a.versao && membro.atualizadoEm == request.time;
+    }
+    function auditoriaDeConvite(e, a) {
+      let convite = getAfter(docNaEmpresa(e, 'Convites', a.entidadeId)).data; // [acesso]
+      return a.lojaId == null && convite.versao == a.versao && convite.atualizadoEm == request.time;
     }
 
     // ——— Uso (D-59): contadores do plano, lidos por quem vê o plano ———
@@ -178,7 +237,9 @@
       return gravaNaEmpresa(m, emp) && (l == null || (lojaGravavel(emp, l) && temAcessoALoja(m, l)));
     }
 
-    // ——— Configuracoes/alertas (D-61): desligado até o aviso existir; os membros leem ———
+    // ——— Configuracoes/alertas (D-61): desligado até o aviso existir; os membros leem; admin cria com a empresa (F8-T09) ———
     match /Empresas/{e}/Configuracoes/alertas {
       allow read: if leitorDaEmpresa(e);
+      allow create: if ehAdmin() && esquemaEmpresaConfiguracoesAlertas(request.resource.data)
+        && escritaNaEmpresa(e, 'alertas', 'ConfiguracoesAlertas');
     }

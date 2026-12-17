@@ -1,0 +1,100 @@
+.moldura {
+  max-width: 560px;
+  margin: var(--espaco-16) auto;
+  padding: var(--espaco-10);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-7);
+}
+
+.titulo {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.documento {
+  padding: var(--espaco-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+}
+
+.cabecalhoDoc {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-4);
+}
+
+.nomeDoc {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.versao {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.textoDoc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.aceite {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.erro {
+  padding: var(--espaco-5);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-light);
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.acoes {
+  display: flex;
+  gap: var(--espaco-4);
+  justify-content: flex-end;
+}
+
+.primario {
+  padding: var(--espaco-5) var(--espaco-8);
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--texto-sobre-primaria);
+  font-weight: 700;
+}
+
+.primario:disabled {
+  opacity: 0.6;
+}
+
+.secundario {
+  padding: var(--espaco-5) var(--espaco-7);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  font-weight: 600;
+}
