@@ -9,12 +9,13 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
 
 /**
  * Limites em kB com gzip (medidos no R-0099; a abertura, depois do login, o total e as abas de Produtos e de Regras de
- * Preço, no R-0114 e no R-0115; `depoisDoLogin` e `todos` atualizados na F6-T02.f, R-0137, pelos repositórios e esquemas v2);
+ * Preço, no R-0114 e no R-0115; `depoisDoLogin` e `todos` atualizados na F6-T02.f, R-0137, pelos repositórios e esquemas v2,
+ * e na F8-T04, R-0175, pela ativação do App Check via reCAPTCHA Enterprise);
  * as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 136.5,
-  depoisDoLogin: 242.5,
+  depoisDoLogin: 247.5,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
@@ -35,7 +36,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 455,
+  todos: 460.5,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

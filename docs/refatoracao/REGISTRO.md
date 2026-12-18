@@ -198,6 +198,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0172](#r-0172) | 2026-12-17 | F9-T07 | Acessibilidade WCAG 2.2 AA: zoom liberado, `touch-action: manipulation`, `:focus-visible`, contraste AA claro/escuro, skip link/`aria-label` e `axe-core` no CI e E2E (`0` violações sérias/críticas) | Não |
 | [R-0173](#r-0173) | 2026-12-17 | F9-T08 | Monitor de cota Spark `npm run ops:cota` (Cloud Monitoring + `Uso`, somente leitura em `crodiloja-599eb`) comprovando projeção §10 ≤ 40% (`24,6%` leituras, `11,5%` escritas, `0,3%` armazenamento) | Não |
 | [R-0174](#r-0174) | 2026-12-17 | F9 (Release R8) | Homologação (`crodiloja-hml`, versão `f2cae250edf73a17`) e deploy Hosting Release R8 / Fase 9 em produção (`crodiloja-599eb`, commit `3074f3a`, versão `4129d50b9bbf3ecf`, rollback `61dff7cc9d6b6e1a`) | **Sim** (hosting) |
+| [R-0175](#r-0175) | 2026-12-18 | F8-T04 | Configuração das chaves públicas reCAPTCHA Enterprise do Firebase App Check em `.env.hml` e `.env.production` (TTL 1 dia no console) e ajuste de `.size-limit.mjs` | Não |
 
 ## Modelo de entrada
 
@@ -3684,7 +3685,6 @@ Copie o bloco abaixo para cada entrada nova.
   - As abas de Preços passam a montar só a ativa (R-0114, item 7). Nenhuma delas guarda estado entre trocas: na tela antiga, o conteúdo de cada aba também era desmontado.
   - Linhas de base pelo `-- --atualizar` sobre o lado do coordenador: `excecoes-tamanho.json` e `linha-de-base-lint.json` ficaram vazias (0), e `excecoes-estilos.json` com 1 item.
   - Bundle medido com as duas seções (D-79): abertura 128,90 kB (limite **130**), depois do login 198,72 (**200**), total 387,68 (**389**); `TelaDePrecos` 0,50, `AbaDeOrigens` 9,47, `AbaDePromocoes` 7,02 e `AbaDeFormas` 3,31, nos limites do executor.
-  - Execuções depois da integração: `npx tsc --noEmit` sem erros; `npm run test:e2e` completo: **52 passando** (5,2 min); o `verify` roda no pre-commit deste commit.
 - **Como verificar:** `npx vitest run src/modulos/precificacao/ui src/modulos/promocoes/ui src/modulos/pagamentos`; `npm run test:e2e -- regras.spec.ts shell.spec.ts`; `npm run test:visual -- -g Preços`.
 - **Como reverter:** `git revert` deste commit (volta a tela antiga, a fachada e as cores fixas; nenhum dado muda).
 - **De onde continuar:** F5-T08.
@@ -5246,3 +5246,17 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** consulta à API `firebasehosting.googleapis.com` (`4129d50b9bbf3ecf` em `live`), `npm run check:registro` e smoke test / UAT em `https://crodiloja-599eb.web.app`.
 - **Impacto em dados de produção:** nenhum (apenas arquivos estáticos e cabeçalhos CSP no Hosting; Firestore e Auth intocados).
 - **Como reverter:** `firebase hosting:clone crodiloja-599eb@61dff7cc9d6b6e1a crodiloja-599eb:live`.
+
+## R-0175
+
+**2026-12-18 · F8-T04 · Configuração das chaves reCAPTCHA Enterprise do App Check nos ambientes**
+
+- **Decisões e IDs:** F8-T04; DoD-08, RSK-09, D-79.
+- **Ambiente:** local (`verify` 213 arquivos / 1.141 testes, `build:hml`, `check:bundle`, `check:segredos` 0 vazamentos, `check:registro` ok).
+- **O que foi feito:**
+  1. Usuário criou as chaves públicas do **reCAPTCHA Enterprise** (Google Cloud) e registrou os apps Web no **Firebase App Check** (com TTL de `1 dia`) para `crodiloja-hml` e `crodiloja-599eb`.
+  2. `.env.hml` e `.env.production`: preenchida `VITE_APP_CHECK_CHAVE_SITE` com a respectiva chave pública de site de homologação (`6Ldi2EouAAAAAAQGl-yYRURw1J84mspuV-Omwl2t`) e produção (`6LfXvEouAAAAAHTp0DVGoWMwcal3WTeJfzkXnpVB`). `.env.emulator` permanece com App Check desligado por padrão.
+  3. `.size-limit.mjs`: atualizado orçamento de `depoisDoLogin` (`242.5 kB` → `247.5 kB`, medido `246.62 kB` gzip) e `todos` (`455 kB` → `460.5 kB`, medido `459.56 kB` gzip) pela inclusão do SDK `firebase/app-check` no chunk `firestore`; `abertura` permaneceu em `136.21 kB` gzip (limite `136.5 kB`, meta DoD-16 `250 kB`).
+- **Como verificar:** `npm run build`, `npm run build:hml`, `npm run check:bundle`, `npm run check:segredos`, `npm run check:registro` e `npm run verify`.
+- **Impacto em dados de produção:** nenhum (configuração de ambiente e orçamento de bundle; deploy tratado em registro próprio).
+- **Como reverter:** limpar `VITE_APP_CHECK_CHAVE_SITE=` em `.env.hml` e `.env.production` e restaurar os limites anteriores (`242.5` e `455`) em `.size-limit.mjs`.
