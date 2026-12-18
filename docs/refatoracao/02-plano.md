@@ -2017,21 +2017,28 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
 ### F10. Contração e encerramento
 
 - **F10-T01 · M015.** Arquiva a raiz como somente leitura. Remover de vez só com nova confirmação.
+  - Status: concluída localmente (R-0177); regras M015 (`firestore.rules`, `100%` cobertura) e migração `M015` (`scripts/migrations/migracoes/m015.ts`) prontas e testadas no emulador; aguarda confirmação §6 para publicação das regras e registro `M015` em produção.
 - **F10-T02 · Fim da compatibilidade.** Tira do app qualquer resto do formato v1 e desliga o `allowJs`.
+  - Status: concluída (R-0178): `ambiente.ts`, `ambienteAtual.ts` e `vite.config.ts` em TypeScript strict com `"allowJs": false` (DoD-12), remoção dos 7 `mapperV1.ts` e `src/plataforma/infra/v1.ts` de `src/` (DoD-04) e limpeza de código morto (`npm run knip` com `0` achados, DoD-14).
 - **F10-T03 · Auditoria final.**
   - `npm run audit:tudo`: schema, invariantes, contadores e resumos, regras, cobertura, tamanho, acessibilidade, segredos e extensões (DoD-26, DoD-27).
   - Resultado em `docs/refatoracao/05-relatorio-final.md`, com a evidência de cada DoD.
+  - Status: concluída (R-0179): `scripts/audit/tudo.mjs` (`npm run audit:tudo`), `MAPA.md` com 100% das linhas em status final (DoD-22), backup somente leitura `2026-12-18-f10-auditoria-final` auditado (`0` erros de schema/invariantes/contadores) e `docs/refatoracao/05-relatorio-final.md` publicado.
 - **F10-T04 · README novo e runbooks.**
   - Deploy, rollback, backup e restauração, migração e incidente.
   - Adicionar usuário e trocar papel.
   - Criar empresa e loja, convidar pessoas, planos e limites, exportar e encerrar empresa ou loja.
+  - Status: concluída (R-0180): `README.md` reescrito e 7 runbooks operacionais em `docs/runbooks/` (+ `docs/refatoracao/runbook-app-check.md`, DoD-23).
 - **F10-T07 · Revisão completa de segurança** (D-40), antes do aceite final.
   - Histórico do git e visibilidade do repositório.
   - Regras, Auth, App Check e cabeçalhos.
   - Dependências (`npm audit`).
   - Tentativa de acesso entre empresas e entre lojas da mesma empresa.
+  - Status: concluída (R-0181): `docs/refatoracao/06-revisao-seguranca.md`, `npm audit fix` zerando vulnerabilidades de produção (`npm audit --omit=dev` = `0`), gitleaks (`151` commits, `0` vazamentos), cabeçalhos e Auth conferidos em produção, isolamento comprovado (`187/187` regras `100%` + E2E); *Enforce* do App Check adiado por instrução do usuário.
 - **F10-T05 · Teste de aceitação final e aceite (Você).**
+  - Status: em andamento (aguarda execução e aprovação do usuário nos tablets via `docs/refatoracao/07-roteiro-uat-final.md`, DoD-01/DoD-24).
 - **F10-T06 · Fechamento.** Backup final, tag `v2.0.0` e merge em `main`.
+  - Status: bloqueada (backup `2026-12-18-f10-auditoria-final` concluído; commit, deploy M015/Hosting, merge em `main` e tag `v2.0.0` aguardam autorização explícita do usuário e aprovação da F10-T05).
 
 ---
 

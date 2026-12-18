@@ -312,7 +312,7 @@ async function aplicar(a: Aplicacao): Promise<number> {
       falha = `O lote ${i + 1} de ${lotes.length} foi recusado (HTTP ${r.status} ${r.json?.error?.status ?? ''}); lotes gravados antes dele: ${i}.`;
       break;
     }
-    lote.forEach((w, n) => {
+    lote.forEach((w: { update: { name: string } }, n: number) => {
       const updateTime = r.json?.writeResults?.[n]?.updateTime as string | undefined;
       if (!updateTime) return;
       if (w.update.name === escritaDoRegistro.update.name) {

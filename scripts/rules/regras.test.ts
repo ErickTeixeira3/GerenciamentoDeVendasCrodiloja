@@ -163,10 +163,11 @@ describe('montagem', () => {
   ].join('\n');
 
   it('monta sem problemas o caso certo, com a permissão trocada pelo grupo', () => {
-    const m = montarRegras(minima(certo));
+    const m = montarRegras(minima(certo, { arquivoRaiz: ['Produtos'] }));
     expect(m.problemas).toEqual([]);
     expect(m.texto).toContain("temGrupoEmpresa(m, 'catalogo.editar')");
     expect(m.texto).toContain('match /Empresas/{e}/Reservas/{documento=**}');
+    expect(m.texto).toContain('match /Produtos/{documento=**}');
     expect(m.texto).toContain('function esquemaVersaoEmpresaCoisas(d)');
   });
 

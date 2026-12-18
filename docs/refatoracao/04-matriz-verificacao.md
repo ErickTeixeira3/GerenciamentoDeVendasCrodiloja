@@ -25,7 +25,7 @@ Cada hotfix da F1 inverte o teste do seu bug: o teste passa a exigir o comportam
 | M7 (trocar de aba perde carrinho, filtros e formulários) | `pdv.spec.ts` › o carrinho sobrevive à troca de aba e ao recarregamento; `shell.spec.ts` › [M7 corrigido] trocar de seção não perde o filtro digitado em Produtos | F4-T01.d e F4-T02.b: testes novos (R-0077, R-0079) |
 | M15 (origem e depósito salvos sem validação) | `shell.spec.ts` › [M15 corrigido] origem salva … e `produtos.spec.ts` › [M15 corrigido] depósito salvo …; unidade: `src/plataforma/ui/dados/selecao.test.ts` e `src/app/composicao.test.ts` | F4-T01.b: teste novo (R-0076) |
 | M9 (ReferenceError em "Limpar filtros") | `produtos.spec.ts` › [M9 corrigido] … | F1-T05: invertido (R-0037) |
-| M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [BUG M13] | F7-T09 |
+| M13 (1ª categoria e coleção pré-selecionadas) | `produtos.spec.ts` › cadastrar … [M13 corrigido]; unidade: `useProdutoForm.test.ts` | F7-T09: invertido (R-0150) |
 | M8 (erro de listener vira lista vazia em silêncio) | `shell.spec.ts` › [M8 corrigido] … e `src/app/colecoesDaSessao.test.ts` (unidade; até o R-0074, `src/services/firestoreService.test.ts`) | F1-T08: teste novo (R-0033) |
 | M20 (dois `confirmDialog` seguidos deixam o 1º pendente) | unidade: `src/plataforma/ui/componentes/ConfirmDialog.test.tsx` (até o R-0102, `src/components/Common/ConfirmModal.test.tsx`) › [M20 corrigido] … e `src/plataforma/ui/confirmacao/fila.test.ts` | F4-T03.a: teste novo (R-0082) |
 | M21 ("Carregar Produtos de Teste") | `regras.spec.ts` › [M21 corrigido] … | F1-T02: invertido (R-0031) |

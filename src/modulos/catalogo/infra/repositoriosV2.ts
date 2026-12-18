@@ -16,7 +16,7 @@ import {
   type ContextoDoRepositorioV2,
 } from '@plataforma/infra/repositorioDeTelaV2';
 import type { AoMudarTelaV1 } from '@plataforma/infra/telaV1';
-import { compararNomeV1, listaComExcluidosV1 } from '@plataforma/infra/v1';
+import { compararPorNome, listaComExcluidos } from '@plataforma/infra/listasDeTela';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, FOTOS_DOS_PRODUTOS, PRODUTOS } from '../colecoes';
 import type { Produto } from '../dominio/entidades';
 import { criarRepositorioDeClassificacaoV2 } from './classificacaoV2';
@@ -94,10 +94,10 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
       if (produtos === null || custosLidos === null || saldos === null) return;
       const [mapa, porDeposito] = [custosLidos, saldos];
       aoMudar(
-        listaComExcluidosV1(
+        listaComExcluidos(
           produtos
             .map((d) => produtoParaTelaV2(d.id, d.dados, mapa.get(d.id) ?? null, porDeposito))
-            .sort(compararNomeV1),
+            .sort(compararPorNome),
         ),
       );
     };

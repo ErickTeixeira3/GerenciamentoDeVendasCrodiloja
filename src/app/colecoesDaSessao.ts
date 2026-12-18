@@ -99,8 +99,6 @@ export function criarSelecoesDaSessao(
   };
 }
 
-export type SelecoesDaSessao = ReturnType<typeof criarSelecoesDaSessao>;
-
 /**
  * Só os tamanhos das listas de `ColecoesDaSessao` (F9-T06): evita re-renderizar o `AppShell` quando muda
  * um item dentro de uma coleção cuja contagem das abas continua a mesma.

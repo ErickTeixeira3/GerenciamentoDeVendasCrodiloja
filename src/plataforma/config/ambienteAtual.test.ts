@@ -16,7 +16,7 @@ async function importarCom(variaveis: Record<string, string>, desenvolvimento: b
   vi.resetModules();
   for (const [nome, valor] of Object.entries(variaveis)) vi.stubEnv(nome, valor);
   vi.stubEnv('DEV', desenvolvimento);
-  return import('./ambienteAtual.js');
+  return import('./ambienteAtual');
 }
 
 beforeEach(() => {

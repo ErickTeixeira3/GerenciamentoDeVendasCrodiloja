@@ -98,5 +98,3 @@ export function useReposicao(
     gravando: gravar.executando,
   };
 }
-
-export type Reposicao = ReturnType<typeof useReposicao>;

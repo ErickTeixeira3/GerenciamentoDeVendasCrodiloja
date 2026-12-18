@@ -2,11 +2,28 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/app/main.tsx",
-    "vite.config.js",
+    "src/modulos/*/publico/*/index.ts",
+    "public/tema-inicial.js",
     "vitest.rules.config.ts",
+    "vitest.integracao.config.ts",
+    "vitest.migracoes.config.ts",
+    "playwright.visual.config.ts",
     "tests/rules/**/*.test.ts",
+    "tests/rules/v2/cobertura.global.ts",
+    "tests/integracao/**/*.test.ts",
+    "tests/migracoes/**/*.test.ts",
+    "tests/visual/**/*.spec.ts",
+    "tests/golden/**/*.test.ts",
     "tests/suporte/sem-rede.mjs",
-    "scripts/deploy/predeploy.mjs"
+    "scripts/deploy/predeploy.mjs",
+    "scripts/migrations/migrar.ts",
+    "scripts/migrations/reverter-corte.ts",
+    "scripts/audit/auditar.ts",
+    "scripts/admin/empresa.ts"
   ],
+  "ignoreExportsUsedInFile": true,
+  "rules": {
+    "duplicates": "off"
+  },
   "vite": false
 }

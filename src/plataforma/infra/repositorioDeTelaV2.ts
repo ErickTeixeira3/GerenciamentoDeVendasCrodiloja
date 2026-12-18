@@ -161,5 +161,3 @@ export function criarRepositorioDeTelaV2(
     },
   };
 }
-
-export type RepositorioDeTelaV2 = ReturnType<typeof criarRepositorioDeTelaV2>;

@@ -204,5 +204,3 @@ export function TelaDeConvite({ empresaId, conviteId, conta, autenticacao, aceit
     </div>
   );
 }
-
-export default TelaDeConvite;

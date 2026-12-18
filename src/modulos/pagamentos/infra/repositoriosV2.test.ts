@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { criarContextoV2EmMemoria, DA_EMPRESA, DA_LOJA, erroDoEsquema } from '../../../../tests/suporte/contextoV2';
 import { DOCUMENTO_DAS_FORMAS, FORMAS_DE_PAGAMENTO } from '../colecoes';
 import { ESQUEMAS_DE_PAGAMENTOS } from '../modulo.esquemas';
-import { formasPadraoParaTelaV1 } from './mapperV1';
-import { criarRepositoriosDePagamentosV2 } from './repositoriosV2';
+import { criarRepositoriosDePagamentosV2, formasPadraoParaTela } from './repositoriosV2';
 
 const CAMINHO = `${DA_LOJA}/Configuracoes/formasPagamento`;
 const desligado = { ativo: false, tipo: 'pct', valor: 0 };
@@ -32,7 +31,7 @@ describe('formas de pagamento v2', () => {
   it('sem documento, a tela recebe o padrão de hoje; salvar cria a versão 1 e depois edita', async () => {
     preparado = preparar();
     const { banco, repos } = preparado;
-    expect(await configDaTela()).toEqual(formasPadraoParaTelaV1());
+    expect(await configDaTela()).toEqual(formasPadraoParaTela());
 
     const config = {
       pix: { taxa: desligado, desconto: { ativo: true, tipo: 'pct', valor: 5 } },

@@ -85,6 +85,24 @@ describe.skipIf(!temSemente)('aceite das migrações com a semente, no emulador'
     expect(recalculo.saida).toContain('0 contador(es) diferente(s)');
   });
 
+  it('M015: aplica e verifica o arquivamento da raiz v1, é idempotente e desfaz', () => {
+    const r = migrar('--migracoes', 'M015', '--apply', '--verify');
+    exigirSucesso(r);
+    expect(totalDe(r.saida)).toBe(1);
+    expect(r.saida).toContain('Verificação: ok.');
+    expect(r.saida).toContain('- invariantes: 0 erro(s)');
+    const segunda = migrar('--migracoes', 'M015', '--verify');
+    exigirSucesso(segunda);
+    expect(totalDe(segunda.saida)).toBe(0);
+    expect(segunda.saida).toContain('Verificação: ok.');
+    const pastaM015 = /Arquivo de desfazer: (.+)[\\/]desfazer\.json/.exec(r.saida)?.[1] ?? '';
+    expect(pastaM015).not.toBe('');
+    const simDesfazer = migrar('--desfazer', pastaM015);
+    exigirSucesso(simDesfazer);
+    const desfeito = migrar('--desfazer', pastaM015, '--confirmar', codigoDe(simDesfazer.saida));
+    exigirSucesso(desfeito);
+  });
+
   it('desfaz a execução: simula, confirma, e a empresa volta a não existir', () => {
     const simulado = migrar('--desfazer', pastaDaExecucao);
     exigirSucesso(simulado);

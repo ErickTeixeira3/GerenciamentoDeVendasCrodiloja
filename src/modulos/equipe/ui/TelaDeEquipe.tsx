@@ -272,5 +272,3 @@ export function TelaDeEquipe() {
     </div>
   );
 }
-
-export default TelaDeEquipe;

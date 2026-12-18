@@ -58,7 +58,7 @@ describe('montarSemente', () => {
   });
 
   it('mantém os ids, as coleções e as contagens', () => {
-    expect(semente.documentos.map((d) => d.caminho)).toEqual(['Produtos/p1', 'Vendas/v1']);
+    expect(semente.documentos.map((d: { caminho: string }) => d.caminho)).toEqual(['Produtos/p1', 'Vendas/v1']);
     expect(semente.contagens).toEqual({ Produtos: 1, Vendas: 1 });
   });
 

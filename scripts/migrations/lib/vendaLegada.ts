@@ -13,12 +13,7 @@ import { ATOR_DA_MIGRACAO, ehInstante, idDeReferencia, metadadosMigrados, textoV
 import type { ContextoDaMigracao, DocDaRaiz } from './contexto';
 import type { Documento, Instante } from './valores';
 
-export {
-  alocarPeloMaiorResto,
-  chaveDoAjuste,
-  TIPO_LEGADO,
-  reaisParaCentavos as reais,
-} from '@modulos/vendas/infra/vendaDaTelaV1';
+export { reaisParaCentavos as reais } from '@modulos/vendas/infra/vendaDaTelaV1';
 
 export interface Referencias extends ReferenciasDaTela {
   readonly depositos: ReadonlyMap<string, string>;

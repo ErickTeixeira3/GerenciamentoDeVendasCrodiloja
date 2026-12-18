@@ -15,7 +15,7 @@ import {
   type ContextoDoRepositorioV2,
 } from '@plataforma/infra/repositorioDeTelaV2';
 import type { AoMudarTelaV1 } from '@plataforma/infra/telaV1';
-import { listaComExcluidosV1 } from '@plataforma/infra/v1';
+import { listaComExcluidos, type RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { definirDepositoPadraoV2, escreverDepositoPadraoV2 } from '../aplicacao/depositoPadraoV2';
 import {
   ajustarEstoqueV2,
@@ -36,7 +36,20 @@ import {
   type TransferenciaDeEstoque,
 } from '../aplicacao/transferenciaV2';
 import { CONFIGURACAO_DO_ESTOQUE, DEPOSITOS, ESTOQUES, MOVIMENTOS_DE_ESTOQUE } from '../colecoes';
-import { compararDepositosV1, depositoParaTelaV1 } from './mapperV1';
+
+const depositoParaTela = (id: string, dados: RegistroDeTela): Record<string, unknown> & { readonly id: string } => ({
+  id,
+  ...dados,
+  nome: (typeof dados['nome'] === 'string' && dados['nome']) || 'Depósito sem nome',
+  descricao: typeof dados['descricao'] === 'string' ? dados['descricao'] : '',
+  padrao: Boolean(dados['padrao']),
+});
+
+const compararDepositos = (a: RegistroDeTela, b: RegistroDeTela): number => {
+  if (a['padrao'] && !b['padrao']) return -1;
+  if (!a['padrao'] && b['padrao']) return 1;
+  return String(a['nome'] || '').localeCompare(String(b['nome'] || ''), 'pt-BR', { sensitivity: 'base' });
+};
 
 /** O depósito como as telas enviam: o nome (texto) ou `{ nome, descricao, padrao }`. */
 export type DepositoDaTelaV1 =
@@ -114,11 +127,11 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2) {
         if (docs === null || config === undefined) return;
         const padraoId = config?.['depositoPadraoId'] ?? null;
         aoMudar(
-          listaComExcluidosV1(
+          listaComExcluidos(
             docs
               .filter((d) => daLoja(d.dados, ctx.lojaId))
-              .map((d) => depositoParaTelaV1(d.id, { ...d.dados, padrao: d.id === padraoId }))
-              .sort(compararDepositosV1),
+              .map((d) => depositoParaTela(d.id, { ...d.dados, padrao: d.id === padraoId }))
+              .sort(compararDepositos),
           ),
         );
       };

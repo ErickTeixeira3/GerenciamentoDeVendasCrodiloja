@@ -32,7 +32,7 @@ describe('configuracaoDoEmulador', () => {
     const copia = structuredClone(EMULADORES);
     const { deslocamento, emuladores } = configuracaoDoEmulador({ CRODILOJA_EMU_INSTANCIA: '3' }, EMULADORES);
     expect(deslocamento).toBe(30);
-    expect(portasDe(emuladores)).toEqual(portasDe(EMULADORES).map((porta) => porta + 30));
+    expect(portasDe(emuladores)).toEqual(portasDe(EMULADORES).map((porta: number) => porta + 30));
     expect(EMULADORES).toEqual(copia);
   });
 

@@ -7,14 +7,20 @@ import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { sucesso } from '@plataforma/dominio/erros';
 import type { AoFalhar } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
-import type { DocumentoV1 } from '@plataforma/infra/v1';
+import type { RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { FORMAS_DE_PAGAMENTO } from '../colecoes';
 import {
   configDePagamentosDeDocumentoV2,
   configDePagamentosDeLegado,
   type AjusteDaForma,
 } from '../dominio/configuracao';
-import { formasPadraoParaTelaV1 } from './mapperV1';
+
+export const formasPadraoParaTela = (): Record<string, { ativo: boolean; tipo: string; valor: number }> => ({
+  pix: { ativo: false, tipo: 'pct', valor: 0 },
+  dinheiro: { ativo: false, tipo: 'pct', valor: 0 },
+  debito: { ativo: false, tipo: 'pct', valor: 0 },
+  credito: { ativo: false, tipo: 'pct', valor: 0 },
+});
 
 const ajusteAtivavel = (a: AjusteDaForma): Dados => {
   const ajuste: Ajuste = a.ajuste;
@@ -29,8 +35,8 @@ const ajusteDaTela = (a: unknown) => {
 };
 
 /** `metodos` v2 → o documento que a tela recebe hoje. */
-function formasParaTelaV1(dados: Dados | null): DocumentoV1 {
-  if (!dados) return formasPadraoParaTelaV1();
+function formasParaTelaV1(dados: Dados | null): RegistroDeTela {
+  if (!dados) return formasPadraoParaTela();
   const metodos = (dados['metodos'] ?? {}) as Readonly<Record<string, Dados>>;
   return Object.fromEntries(
     Object.entries(metodos).map(([forma, m]) => [
@@ -51,13 +57,13 @@ export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2) {
   const ID = ctx.lojaId;
   return {
     formas: {
-      ouvirParaTelaV1: (aoMudar: (config: DocumentoV1) => void, aoFalhar: AoFalhar) =>
+      ouvirParaTelaV1: (aoMudar: (config: RegistroDeTela) => void, aoFalhar: AoFalhar) =>
         ctx.leitor.ouvirDocumento(
           { colecao: FORMAS_DE_PAGAMENTO },
           (dados) => aoMudar(formasParaTelaV1(dados)),
           aoFalhar,
         ),
-      async salvar(config: DocumentoV1 | null | undefined) {
+      async salvar(config: RegistroDeTela | null | undefined) {
         const anterior = await base.lerDoCache(ID);
         const habilitado = (forma: string) => {
           const m = (anterior?.['metodos'] as Readonly<Record<string, Dados>> | undefined)?.[forma];

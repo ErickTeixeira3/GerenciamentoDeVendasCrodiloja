@@ -1,14 +1,12 @@
-// Configuração do ambiente em uso (F0-T04). Vem de `import.meta.env`, carregado pelo modo do Vite:
-// `.env.production` (build normal), `.env.emulator` (`npm run dev`) e `.env.hml` (homologação).
+// Configuração do ambiente em uso (F0-T04; convertido para TS strict na F10-T02). Vem de `import.meta.env`, carregado
+// pelo modo do Vite: `.env.production` (build normal), `.env.emulator` (`npm run dev`) e `.env.hml` (homologação).
 // Se a configuração for proibida, mostra o motivo na tela e interrompe o app antes do Firebase.
-import { lerAmbiente, motivoParaBloquear } from './ambiente.js';
+import { lerAmbiente, motivoParaBloquear, type Ambiente } from './ambiente';
 
 /**
  * Mostra uma falha que impede o app de abrir e interrompe a execução.
- * @param {string} mensagem
- * @returns {never}
  */
-export function falhaFatal(mensagem) {
+export function falhaFatal(mensagem: string): never {
   const raiz = typeof document === 'undefined' ? null : document.getElementById('root');
   if (raiz) {
     const aviso = document.createElement('pre');
@@ -21,12 +19,11 @@ export function falhaFatal(mensagem) {
   throw new Error(mensagem);
 }
 
-/** @type {import('./ambiente.js').Ambiente} */
-let configuracao;
+let configuracao: Ambiente;
 try {
   configuracao = lerAmbiente(import.meta.env);
 } catch (erro) {
-  falhaFatal(erro.message);
+  falhaFatal(erro instanceof Error ? erro.message : String(erro));
 }
 const motivo = motivoParaBloquear({
   ambiente: configuracao,
@@ -35,4 +32,4 @@ const motivo = motivoParaBloquear({
 });
 if (motivo) falhaFatal(motivo);
 
-export const ambiente = Object.freeze(configuracao);
+export const ambiente: Readonly<Ambiente> = Object.freeze(configuracao);

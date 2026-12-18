@@ -27,7 +27,6 @@ import {
   PRODUTOS,
 } from '@modulos/catalogo/colecoes';
 import { ESQUEMAS_DO_CATALOGO } from '@modulos/catalogo/modulo.esquemas';
-import { produtoParaTelaV1 } from '@modulos/catalogo/infra/mapperV1';
 import { criarRepositoriosDoCatalogoV2, type OpcoesDoCatalogoV2 } from '@modulos/catalogo/infra/repositoriosV2';
 
 const WEBP_1X1 = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
@@ -153,18 +152,20 @@ describe('catálogo v2: produtos', () => {
     const removido = ok(await catalogo.produtos.criar({ ...formulario, nome: 'Antigo', fotoUrl: '', estoque: 0 }));
     ok(await catalogo.produtos.excluir(removido.id));
     const lista = await telaDosProdutos(catalogo);
-    const v1 = produtoParaTelaV1(id, {
-      nome: 'Camiseta Ação',
-      preco: 12.5,
-      precoCusto: 4,
-      categoria: 'c1',
-      colecao: 'col1',
-      ativo: true,
-      fotoUrl: WEBP_1X1,
-      estoque: 5,
-      estoquePorDeposito: { [deposito]: 5 },
-    });
-    expect(lista.map(daTela)).toEqual([daTela(v1)]);
+    expect(lista.map(daTela)).toEqual([
+      {
+        id,
+        nome: 'Camiseta Ação',
+        preco: 12.5,
+        precoCusto: 4,
+        categoriaId: 'c1',
+        colecaoId: 'col1',
+        ativo: true,
+        fotoUrl: WEBP_1X1,
+        estoque: 5,
+        estoquePorDeposito: { [deposito]: 5 },
+      },
+    ]);
     expect((lista as unknown as { allWithDeleted: unknown[] }).allWithDeleted).toHaveLength(2);
 
     const outros = await preparar({}, { veCusto: false });

@@ -12,7 +12,7 @@ import type { AoFalhar, DocumentoLido } from '@plataforma/infra/leitura';
 import { criarEntidadesV2 } from '@plataforma/infra/repositorioBaseV2';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
-import { listaComExcluidosV1 } from '@plataforma/infra/v1';
+import { listaComExcluidos } from '@plataforma/infra/listasDeTela';
 import { CUSTOS_DAS_VENDAS, VENDAS } from '../colecoes';
 import { criarFonteDeHistoricoPaginadoV2 } from './consultaVendasV2';
 import {
@@ -163,7 +163,7 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
       if (vendasDocs === null || custosVendas === null || custosProdutos === null) return;
       const [cv, cp] = [custosVendas, custosProdutos];
       aoMudar(
-        listaComExcluidosV1(
+        listaComExcluidos(
           vendasDocs.map((d): ObjetoDaTelaV1 => {
             const em = instanteGravado(d.dados['registradaEm']) ?? undefined;
             const custoDaVenda = cv.get(d.id);

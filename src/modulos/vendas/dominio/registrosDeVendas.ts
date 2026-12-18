@@ -48,8 +48,6 @@ export function criarMotoresV2(): Registro<MotorDeCheckout> {
     .registrar(VERSAO_CHECKOUT_V2, { versao: VERSAO_CHECKOUT_V2, calcular: calcularCheckoutV2 });
 }
 
-export const criarMotoresV1 = criarMotoresV2;
-
 export const MOTORES = criarMotoresV2().congelar();
 
 /** O motor da venda; venda sem `versaoMotor` (as antigas) usa o `checkout@1`. */

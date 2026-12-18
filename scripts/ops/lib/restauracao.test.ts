@@ -21,7 +21,13 @@ describe('planejar', () => {
   const plano = planejar(doBackup, noDestino);
 
   it('mantém o igual, sobrescreve o diferente e cria o que falta', () => {
-    expect(plano.operacoes.map((o) => [o.caminho, o.acao, o.updateTime])).toEqual([
+    expect(
+      plano.operacoes.map((o: { caminho: string; acao: string; updateTime?: string }) => [
+        o.caminho,
+        o.acao,
+        o.updateTime,
+      ]),
+    ).toEqual([
       ['Produtos/a', 'igual', 't1'],
       ['Produtos/b', 'sobrescrever', 't2'],
       ['Produtos/c', 'criar', undefined],
@@ -30,7 +36,7 @@ describe('planejar', () => {
 
   it('nunca apaga: o que só existe no destino só aparece no relatório', () => {
     expect(plano.soNoDestino).toEqual(['Produtos/x']);
-    expect(escritasDoPlano(plano, P).map((e) => e.update.name)).not.toContain(
+    expect(escritasDoPlano(plano, P).map((e: { update: { name: string } }) => e.update.name)).not.toContain(
       `projects/${P}/databases/(default)/documents/Produtos/x`,
     );
   });
@@ -96,7 +102,7 @@ describe('codigoDeConfirmacao', () => {
 
 describe('emLotes', () => {
   it('divide 1.201 escritas em 500, 500 e 201', () => {
-    expect(emLotes(Array(1201).fill(0), 500).map((lote) => lote.length)).toEqual([500, 500, 201]);
+    expect(emLotes(Array(1201).fill(0), 500).map((lote: unknown[]) => lote.length)).toEqual([500, 500, 201]);
   });
 
   it('particiona a lista: mesma ordem, nenhum lote vazio ou acima do limite, só o último menor', () => {
@@ -105,7 +111,7 @@ describe('emLotes', () => {
         const lotes = emLotes(lista, tamanho);
         expect(lotes.flat()).toEqual(lista);
         expect(lotes).toHaveLength(Math.ceil(lista.length / tamanho));
-        lotes.forEach((lote, i) => {
+        lotes.forEach((lote: number[], i: number) => {
           expect(lote.length).toBeGreaterThan(0);
           expect(lote.length).toBe(i < lotes.length - 1 ? tamanho : lote.length);
           expect(lote.length).toBeLessThanOrEqual(tamanho);
@@ -140,8 +146,8 @@ describe('plano × lista fechada de escrita', () => {
         );
         const plano = planejar(backup, destino);
         const escritas = escritasDoPlano(plano, P);
-        const permitidos = new Set(escritas.map((e) => e.update.name));
-        expect(escritas).toHaveLength(plano.operacoes.filter((o) => o.acao !== 'igual').length);
+        const permitidos = new Set(escritas.map((e: { update: { name: string } }) => e.update.name));
+        expect(escritas).toHaveLength(plano.operacoes.filter((o: { acao: string }) => o.acao !== 'igual').length);
         for (const lote of emLotes(escritas, LIMITE_DO_LOTE)) {
           const corpo = { writes: lote };
           const raiz = raizDaApi(P);

@@ -82,9 +82,3 @@ export function contarAcessos(texto: string): AcessosDaRegra[] {
   }
   return regras;
 }
-
-/** Os acessos de uma função (para somar o lote de uma operação). */
-export function acessosDaFuncao(texto: string, nome: string): number {
-  const funcoes = funcoesDasRegras(texto);
-  return acessosDaExpressao(`${nome}()`, funcoes).size;
-}

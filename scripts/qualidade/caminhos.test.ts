@@ -49,12 +49,12 @@ describe('regras', () => {
 
   it('nome sozinho só conta na camada de dados; caminho conta em qualquer lugar', () => {
     const texto = "a('Vendas'); b(\"Eventos/x\"); c(`Empresas/${e}/Lojas/${l}`); d('Vendas de hoje');";
-    expect(nomesDeColecao(texto, nomes, true).map((a) => a.trecho)).toEqual([
+    expect(nomesDeColecao(texto, nomes, true).map((a: { trecho: string }) => a.trecho)).toEqual([
       "'Vendas'",
       '"Eventos/x"',
       '`Empresas/${e}/Lojas/${l}`',
     ]);
-    expect(nomesDeColecao(texto, nomes, false).map((a) => a.trecho)).toEqual([
+    expect(nomesDeColecao(texto, nomes, false).map((a: { trecho: string }) => a.trecho)).toEqual([
       '"Eventos/x"',
       '`Empresas/${e}/Lojas/${l}`',
     ]);

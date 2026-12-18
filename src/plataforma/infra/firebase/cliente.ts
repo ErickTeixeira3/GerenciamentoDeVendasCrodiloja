@@ -3,7 +3,7 @@
 // A configuração vem do .env do modo em uso (F0-T04), já conferida pelas travas de `ambienteAtual.js`.
 import { initializeApp } from 'firebase/app';
 import { browserLocalPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth } from 'firebase/auth';
-import { ambiente } from '../../config/ambienteAtual.js';
+import { ambiente } from '../../config/ambienteAtual';
 
 export const app = initializeApp(ambiente.firebase);
 

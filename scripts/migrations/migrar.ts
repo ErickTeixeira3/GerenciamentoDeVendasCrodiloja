@@ -30,7 +30,7 @@ import { fotoDoProdutoV1, prepararFotos, type FotosPreparadas } from './lib/foto
 import { abrirGeradorNoChromium } from './lib/miniaturaNoChromium';
 import { colecoesDaRaiz, raizDaSemente, raizDoAmbiente, raizDoBackup } from './lib/origem';
 import { instante } from './lib/valores';
-import { MIGRACOES, migracaoPorId } from './migracoes/index';
+import { MIGRACOES, TODAS_AS_MIGRACOES, migracaoPorId } from './migracoes/index';
 
 const AMBIENTES: readonly Ambiente[] = ['emulator', 'hml', 'prod'];
 const PROJETO_PRODUCAO = 'crodiloja-599eb';
@@ -92,7 +92,7 @@ async function migrar(argumentos: string[]): Promise<number> {
   if (op.desfazer && (op.apply || op.verify || op.migracoes))
     recusar('--desfazer não se combina com --apply, --verify nem --migracoes.');
   const migracoes = op.migracoes
-    ? MIGRACOES.filter((m) =>
+    ? TODAS_AS_MIGRACOES.filter((m) =>
         op
           .migracoes!.split(',')
           .map((s) => migracaoPorId(s.trim().toUpperCase()).id)

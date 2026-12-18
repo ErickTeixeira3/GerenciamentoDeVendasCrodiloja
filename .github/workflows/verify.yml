@@ -39,6 +39,7 @@ jobs:
       - run: npm install -g npm@11.6.1
       - run: node scripts/qualidade/ci-passo.mjs npm ci
       - run: node scripts/qualidade/ci-passo.mjs npm run verify
+      - run: node scripts/qualidade/ci-passo.mjs npm run knip
       - run: node scripts/qualidade/ci-passo.mjs npm run check:registro
       - run: node scripts/qualidade/ci-passo.mjs npm run check:segredos -- --historico
 

@@ -60,7 +60,5 @@ export function inicializadoresDosModulos(modulos: readonly ModuloDadosDef[]): R
 }
 
 export const COLECOES_DECLARADAS = colecoesDosModulos(MODULOS_DE_DADOS);
-export const EVENTOS_DECLARADOS = eventosDosModulos(MODULOS_DE_DADOS);
 /** A sessão pergunta "pode?" por este registro. */
 export const ACOES_DECLARADAS = acoesDosModulos(MODULOS_DE_DADOS);
-export const INICIALIZADORES_DECLARADOS = inicializadoresDosModulos(MODULOS_DE_DADOS);

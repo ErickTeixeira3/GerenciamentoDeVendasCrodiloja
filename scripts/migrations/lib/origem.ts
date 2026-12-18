@@ -38,7 +38,13 @@ export function raizDaSemente(pasta: string): DadosDaRaiz {
   const fim = manifesto.origem?.fim ?? manifesto.geradaEm;
   return {
     colecoes: agrupar(documentos as { caminho: string; fields?: CamposRest }[]),
-    contas: contas.map((c) => ({ uid: c.uid, email: c.email, nome: null, desabilitada: c.desabilitada, claims: {} })),
+    contas: contas.map((c: { uid: string; email: string; desabilitada: boolean }) => ({
+      uid: c.uid,
+      email: c.email,
+      nome: null,
+      desabilitada: c.desabilitada,
+      claims: {},
+    })),
     lidaEm: instante(String(fim)),
     descricao: `semente ${pasta} (manifesto ${String(manifesto.sha256?.['firestore.json'] ?? '').slice(0, 12)})`,
   };
@@ -48,7 +54,7 @@ export function raizDaSemente(pasta: string): DadosDaRaiz {
 export function raizDoBackup(pasta: string): DadosDaRaiz {
   const backup = abrirBackup(pasta);
   const docs: { caminho: string; fields?: CamposRest }[] = [];
-  for (const colecao of backup.colecoes.filter((c) => !c.includes('/'))) {
+  for (const colecao of (backup.colecoes as string[]).filter((c) => !c.includes('/'))) {
     for (const d of backup.documentos(colecao) as { name: string; fields?: CamposRest }[])
       docs.push({ caminho: caminhoRelativo(d.name), ...(d.fields ? { fields: d.fields } : {}) });
   }

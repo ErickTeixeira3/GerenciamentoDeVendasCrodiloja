@@ -105,7 +105,3 @@ export function ordenarDocumentos(
     return sinal * compararValores(va, vb);
   });
 }
-
-export function casaFiltroDados(dados: Dados, f: FiltroDeLeitura): boolean {
-  return casaFiltroDocumento({ id: '', dados }, f);
-}

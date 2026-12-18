@@ -89,6 +89,15 @@ rules_version = '2';
 //   /Empresas/{e}/Papeis/{documento=**} [read, write]: 0
 //   /Empresas/{e}/Inventarios/{documento=**} [read, write]: 0
 //   /Empresas/{e}/Lojas/{l}/Caixas/{documento=**} [read, write]: 0
+//   /Categorias/{documento=**} [read]: 0
+//   /Colecoes/{documento=**} [read]: 0
+//   /Configuracoes/{documento=**} [read]: 0
+//   /Depositos/{documento=**} [read]: 0
+//   /Eventos/{documento=**} [read]: 0
+//   /Produtos/{documento=**} [read]: 0
+//   /Promocoes/{documento=**} [read]: 0
+//   /RegrasPreco/{documento=**} [read]: 0
+//   /Vendas/{documento=**} [read]: 0
 //
 // Ações sem regra própria (conferidas só no app ou sem coleção ainda): auditoria.exportarEmpresa, auditoria.exportarLoja, estoque.definir, estoque.repor, estoque.transferir, loja.encerrar, loja.tema, venda.cancelar, venda.descontoManual, venda.desligarDesconto.
 service cloud.firestore {
@@ -1383,6 +1392,44 @@ service cloud.firestore {
 
     match /Empresas/{e}/Lojas/{l}/Caixas/{documento=**} {
       allow read, write: if false;
+    }
+
+    // ======================= Arquivo v1 na raiz (M015, F10-T01): somente leitura para o admin da plataforma =======================
+
+    match /Categorias/{documento=**} {
+      allow read: if ehAdmin();
+    }
+
+    match /Colecoes/{documento=**} {
+      allow read: if ehAdmin();
+    }
+
+    match /Configuracoes/{documento=**} {
+      allow read: if ehAdmin();
+    }
+
+    match /Depositos/{documento=**} {
+      allow read: if ehAdmin();
+    }
+
+    match /Eventos/{documento=**} {
+      allow read: if ehAdmin();
+    }
+
+    match /Produtos/{documento=**} {
+      allow read: if ehAdmin();
+    }
+
+    match /Promocoes/{documento=**} {
+      allow read: if ehAdmin();
+    }
+
+    match /RegrasPreco/{documento=**} {
+      allow read: if ehAdmin();
+    }
+
+    match /Vendas/{documento=**} {
+      allow read: if ehAdmin();
     }
   }
 }

@@ -70,7 +70,6 @@ import { criarParticipacoesV2 } from '@plataforma/infra/participacoes/v2';
 import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import { criarRepositorioDoSistema } from '@plataforma/infra/sistema/repositorio';
-import { autorV1 } from '@plataforma/infra/v1';
 import {
   COLECAO_DE_AUDITORIA,
   COLECAO_DE_EMPRESAS,
@@ -252,7 +251,7 @@ export function criarComposicaoDoApp(
         promocoes: PROMOCOES,
         formas: FORMAS_DE_PAGAMENTO,
       },
-      autorNome: () => autorV1(adaptadores.autenticacao.contaAtual() ?? conta).email,
+      autorNome: () => (adaptadores.autenticacao.contaAtual() ?? conta).email || 'sistema',
       fusoHorario,
       veCusto,
       contribuidores,
@@ -371,5 +370,3 @@ export function criarComposicaoDoApp(
 
 export type ComposicaoDoApp = ReturnType<typeof criarComposicaoDoApp>;
 export type ComposicaoDaSessao = ReturnType<ComposicaoDoApp['abrirSessao']>;
-export type Repositorios = ComposicaoDaSessao['repositorios'];
-export type CasosDeUso = ComposicaoDaSessao['casosDeUso'];

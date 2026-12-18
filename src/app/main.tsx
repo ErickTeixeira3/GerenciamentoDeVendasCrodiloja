@@ -11,8 +11,8 @@ import '@plataforma/ui/estilos/tokens.css';
 import '@plataforma/ui/estilos/base.css';
 import { iniciarPwa } from './pwa';
 import { Rotas } from './router';
-import { verificarEmulador } from '@plataforma/config/ambiente.js';
-import { ambiente, falhaFatal } from '@plataforma/config/ambienteAtual.js';
+import { verificarEmulador } from '@plataforma/config/ambiente';
+import { ambiente, falhaFatal } from '@plataforma/config/ambienteAtual';
 
 void iniciarPwa();
 

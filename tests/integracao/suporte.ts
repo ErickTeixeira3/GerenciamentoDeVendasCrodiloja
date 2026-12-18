@@ -21,7 +21,7 @@ import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
 import { CONTEXTO_CRODILOJA, criarFonteFirestore } from '@plataforma/infra/fonteDeDados';
 import { configuracaoDoEmulador } from '../../scripts/emu/portas.mjs';
 import { emuladorDaInstancia } from '../../scripts/seed/lib/carga.mjs';
-import { campos, tipar } from '../e2e/suporte/dados';
+import { campos } from '../e2e/suporte/dados';
 
 export const CONTA = Object.freeze({ uid: 'Lul5uQB8UNNxoDjoSF8DfjFKvUE3', email: 'equipe@teste.local' });
 export const APP_VERSAO = '0.0.0+integracao';
@@ -176,8 +176,6 @@ export async function limparEmulador(): Promise<void> {
     },
   ]);
 }
-
-export { tipar };
 
 /** Espera o primeiro aviso de um listener que satisfaça a condição. */
 export function esperarAviso<T>(

@@ -7,16 +7,22 @@ import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import type { AoFalhar, DocumentoLido } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
-import { listaComExcluidosV1, type DocumentoV1 } from '@plataforma/infra/v1';
+import { listaComExcluidos, type RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { PROMOCOES } from '../colecoes';
 import { promocaoDeDocumentoV2, promocaoDeLegado } from '../dominio/legado';
-import { compararPromocoesV1 } from './mapperV1';
+
+const compararPromocoes = (a: RegistroDeTela, b: RegistroDeTela): number => {
+  const ativaA = a['ativo'] !== false ? 1 : 0;
+  const ativaB = b['ativo'] !== false ? 1 : 0;
+  if (ativaA !== ativaB) return ativaB - ativaA;
+  return String(a['nome'] || '').localeCompare(String(b['nome'] || ''), 'pt-BR', { sensitivity: 'base' });
+};
 
 const ajusteV2 = (a: Ajuste): Dados =>
   a.modo === 'percentual' ? { modo: 'percentual', bp: a.bp } : { modo: 'valor', centavos: a.centavos };
 
 /** A promoção da tela → os campos v2 (sem `ordem`, que só a criação dá). */
-function camposDaPromocao(p: DocumentoV1): Dados {
+function camposDaPromocao(p: RegistroDeTela): Dados {
   const promo = promocaoDeLegado({ ...p, id: '' });
   return {
     nome: promo.nome.trim() || 'Promoção sem nome',
@@ -49,14 +55,14 @@ export function criarRepositoriosDePromocoesV2(ctx: ContextoDoRepositorioV2) {
     promocoes: {
       ouvirParaTelaV1: (aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar) =>
         base.ouvirDocumentos(
-          (docs) => aoMudar(listaComExcluidosV1(docs.map(promocaoParaTelaV1).sort(compararPromocoesV1))),
+          (docs) => aoMudar(listaComExcluidos(docs.map(promocaoParaTelaV1).sort(compararPromocoes))),
           aoFalhar,
         ),
       // A ordem de aplicação na tela continua a de hoje (ativas, depois o nome); `ordem` guarda a de criação, como a
       // M010 faz com as antigas (0, 1, 2…): uma nova recebe a hora em milissegundos, que fica depois de todas.
-      criar: (p: DocumentoV1) =>
+      criar: (p: RegistroDeTela) =>
         base.criar({ ...camposDaPromocao(p), ordem: ctx.relogio.agora().getTime() }, { acao: 'criar' }),
-      atualizar: (id: string, p: DocumentoV1) => base.atualizar(id, camposDaPromocao(p), { acao: 'editar' }),
+      atualizar: (id: string, p: RegistroDeTela) => base.atualizar(id, camposDaPromocao(p), { acao: 'editar' }),
       alternarAtivo: (id: string, ativoAtual: unknown) =>
         base.atualizar(id, { ativo: !ativoAtual }, { acao: 'editar' }),
       excluir: (id: string) => base.excluir(id, { acao: 'excluir' }, undefined, { ativo: false }),

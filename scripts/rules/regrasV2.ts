@@ -15,6 +15,18 @@ export const ARQUIVO_DAS_REGRAS_V2 = 'firestore.rules';
 export const TETO_DO_ESTOQUE = TETO_DO_ESTOQUE_DELTA;
 /** Lojas com papel próprio por membro. */
 export const TETO_DE_LOJAS_DO_MEMBRO = 10;
+/** Coleções da raiz (v1) mantidas em arquivo somente leitura para o admin da plataforma (M015, F10-T01). */
+export const COLECOES_ARQUIVO_RAIZ_V1 = [
+  'Categorias',
+  'Colecoes',
+  'Configuracoes',
+  'Depositos',
+  'Eventos',
+  'Produtos',
+  'Promocoes',
+  'RegrasPreco',
+  'Vendas',
+] as const;
 
 const ler = (raiz: string, arquivo: string) => fs.readFileSync(path.join(raiz, arquivo), 'utf8').replace(/\r\n/g, '\n');
 
@@ -39,5 +51,6 @@ export function montarRegrasV2(raiz: string, opcoes: { tetoDoEstoque?: number } 
     fragmentos: fragmentosDoApp(raiz),
     tetoDoEstoque: opcoes.tetoDoEstoque ?? TETO_DO_ESTOQUE,
     tetoDeLojasDoMembro: TETO_DE_LOJAS_DO_MEMBRO,
+    arquivoRaiz: COLECOES_ARQUIVO_RAIZ_V1,
   });
 }

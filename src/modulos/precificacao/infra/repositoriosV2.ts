@@ -8,7 +8,7 @@ import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import type { AoFalhar, DocumentoLido } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
-import { listaComExcluidosV1, nomeV1, type DocumentoV1 } from '@plataforma/infra/v1';
+import { listaComExcluidos, type RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { REGRAS_DE_PRECO } from '../colecoes';
 import { regraDeDocumentoV2, regraDeLegado } from '../dominio/legado';
 
@@ -28,7 +28,7 @@ const emReais = (mapa: unknown): Record<string, number> =>
   );
 
 /** A regra da tela (reais, `{ tipo, valor }`) → os campos v2. */
-function camposDaRegra(regra: DocumentoV1): Dados {
+function camposDaRegra(regra: RegistroDeTela): Dados {
   const r = regraDeLegado(regra);
   const nome = String(regra['nomeRegra'] || '').trim() || `Regra - ${String(regra['origemNome'] || r.origemId)}`;
   return {
@@ -80,7 +80,7 @@ export function criarRepositoriosDaPrecificacaoV2(
         const avisar = () => {
           if (regras && nomes) {
             const n = nomes;
-            aoMudar(listaComExcluidosV1(regras.map((d) => regraParaTelaV1(d, n))));
+            aoMudar(listaComExcluidos(regras.map((d) => regraParaTelaV1(d, n))));
           }
         };
         const pararRegras = base.ouvirDocumentos((docs) => {
@@ -91,7 +91,7 @@ export function criarRepositoriosDaPrecificacaoV2(
           origens,
           null,
           (docs) => {
-            nomes = new Map(docs.map((d) => [d.id, nomeV1(d.dados, '')]));
+            nomes = new Map(docs.map((d) => [d.id, typeof d.dados['nome'] === 'string' ? d.dados['nome'] : '']));
             avisar();
           },
           aoFalhar,
@@ -102,9 +102,9 @@ export function criarRepositoriosDaPrecificacaoV2(
         };
       },
       /** O id é o da origem (M4): uma segunda regra da mesma origem é recusada pelo banco. */
-      criar: (regra: DocumentoV1) =>
+      criar: (regra: RegistroDeTela) =>
         base.criar(camposDaRegra(regra), { acao: 'criar' }, { id: regraDeLegado(regra).origemId }),
-      atualizar: (id: string, regra: DocumentoV1) => base.atualizar(id, camposDaRegra(regra), { acao: 'editar' }),
+      atualizar: (id: string, regra: RegistroDeTela) => base.atualizar(id, camposDaRegra(regra), { acao: 'editar' }),
       alternarAtivo: (id: string, ativoAtual: unknown) =>
         base.atualizar(id, { ativo: !ativoAtual }, { acao: 'editar' }),
       excluir: (id: string) => base.excluir(id, { acao: 'excluir' }, undefined, { ativo: false }),

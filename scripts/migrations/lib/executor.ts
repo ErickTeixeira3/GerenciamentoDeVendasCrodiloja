@@ -88,8 +88,11 @@ export async function executarMigracoes(e: Execucao): Promise<number> {
 
   // 2. Estado do destino e plano.
   const prefixo = ctx.v2.documento('global/Empresas', empresaId);
-  const inicio = inicioDaLeitura(gerados.keys(), empresaId, prefixo);
-  const lerDestino = () => lerArvore(destino.ler, destino.raiz, { documentos: inicio });
+  const colecoesExtras = e.verificar ? [ctx.v2.colecao('global/Usuarios')] : [];
+  const inicio = inicioDaLeitura(gerados.keys(), empresaId, prefixo).filter(
+    (d) => !colecoesExtras.some((c) => d.startsWith(`${c}/`)),
+  );
+  const lerDestino = () => lerArvore(destino.ler, destino.raiz, { documentos: inicio, colecoes: colecoesExtras });
   const antes = await lerDestino();
   const operacoes = planejarMigracao(gerados, { docs: antes.docs, atualizacoes: antes.atualizacoes });
   const plano = planoDeRestauracao(operacoes);
@@ -181,7 +184,7 @@ export async function executarMigracoes(e: Execucao): Promise<number> {
       }); lotes gravados antes dele: ${i}.`;
       break;
     }
-    lote.forEach((w, n) => {
+    lote.forEach((w: { update: { name: string } }, n: number) => {
       const o = porNome.get(w.update.name);
       const updateTime = r.json?.writeResults?.[n]?.updateTime as string | undefined;
       if (!o || !updateTime) return;

@@ -34,6 +34,8 @@ export interface EntradaDaMontagem {
   readonly tetoDoEstoque: number;
   /** Quantas lojas com papel próprio um membro pode ter (a conferência das permissões é desenrolada). */
   readonly tetoDeLojasDoMembro: number;
+  /** Coleções da raiz v1 arquivadas como somente leitura para o admin da plataforma (M015, F10-T01). */
+  readonly arquivoRaiz?: readonly string[];
 }
 
 export interface Montagem {
@@ -295,6 +297,9 @@ export function montarRegras(entrada: EntradaDaMontagem): Montagem {
       const caminho = d.escopo === 'loja' ? `Empresas/{e}/Lojas/{l}/${d.nome}` : `Empresas/{e}/${d.nome}`;
       return `    match /${caminho}/{documento=**} {\n      allow read, write: if false;\n    }`;
     });
+  const arquivadasNaRaiz = (entrada.arquivoRaiz ?? []).map(
+    (colecao) => `    match /${colecao}/{documento=**} {\n      allow read: if ehAdmin();\n    }`,
+  );
 
   const partes = [
     trocar(entrada.comuns, 'scripts/rules/comuns.rules'),
@@ -306,6 +311,12 @@ export function montarRegras(entrada: EntradaDaMontagem): Montagem {
     ...entrada.fragmentos.map((f) => trocar(f.texto, f.arquivo)),
     '    // ======================= Coleções reservadas (§2.6): negam tudo até o recurso existir =======================',
     ...reservadas,
+    ...(arquivadasNaRaiz.length > 0
+      ? [
+          '    // ======================= Arquivo v1 na raiz (M015, F10-T01): somente leitura para o admin da plataforma =======================',
+          ...arquivadasNaRaiz,
+        ]
+      : []),
   ];
   const corpo = partes.map((p) => p.trimEnd()).join('\n\n');
 

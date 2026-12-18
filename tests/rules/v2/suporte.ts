@@ -12,7 +12,6 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   doc,
-  type DocumentReference,
   type Firestore,
   getDoc,
   increment,
@@ -376,8 +375,6 @@ export function gravarEntidade(o: EscritaDeEntidade): Promise<void> {
   escreverEntidade(lote, db, o);
   return lote.commit();
 }
-
-export const ref = (db: Firestore, caminho: string): DocumentReference => doc(db, caminho);
 
 /** Confere o resultado e diz qual papel falhou. */
 export async function conferir(quem: string, permitido: boolean, tentativa: Promise<unknown>): Promise<void> {

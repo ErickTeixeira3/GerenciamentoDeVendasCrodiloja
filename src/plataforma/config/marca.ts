@@ -4,5 +4,3 @@ export const MARCA = Object.freeze({
   descricao: 'Sistema de gerenciamento de vendas',
   logo: '/logoCrodiloja.svg',
 });
-
-export type Marca = typeof MARCA;

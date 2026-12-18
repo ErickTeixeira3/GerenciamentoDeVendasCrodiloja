@@ -9,8 +9,6 @@ import { ehIdDeDocumento } from '../../dominio/ids';
 /** A versão do formato dos documentos v2 (D-64). Cada coleção sobe a sua quando mudar. */
 export const SCHEMA_VERSAO_V2 = 2;
 
-export type EsquemaDeDocumento = z.ZodMiniType;
-
 /** Id de documento (texto sem `/`, nem `.`/`..`, até 1.500 bytes). */
 export const ID = z.string().check(z.refine((v) => ehIdDeDocumento(v), 'id de documento inválido'));
 export const UID = ID;

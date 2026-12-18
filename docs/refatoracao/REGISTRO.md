@@ -200,6 +200,11 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0174](#r-0174) | 2026-12-17 | F9 (Release R8) | Homologação (`crodiloja-hml`, versão `f2cae250edf73a17`) e deploy Hosting Release R8 / Fase 9 em produção (`crodiloja-599eb`, commit `3074f3a`, versão `4129d50b9bbf3ecf`, rollback `61dff7cc9d6b6e1a`) | **Sim** (hosting) |
 | [R-0175](#r-0175) | 2026-12-18 | F8-T04 | Configuração das chaves públicas reCAPTCHA Enterprise do Firebase App Check em `.env.hml` e `.env.production` (TTL 1 dia no console) e ajuste de `.size-limit.mjs` | Não |
 | [R-0176](#r-0176) | 2026-12-18 | F8-T04 | Homologação (`crodiloja-hml`, versão `a659f4fdbc54663d`) e deploy Hosting com App Check em monitoramento em produção (`crodiloja-599eb`, commit `723c917`, versão `f8bf8f0fb5156a01`, rollback `4129d50b9bbf3ecf`) | **Sim** (hosting) |
+| [R-0177](#r-0177) | 2026-12-18 | F10-T01 | M015: arquivo somente leitura das 9 coleções da raiz v1 para `ehAdmin()` em `firestore.rules` (100% cobertura, 187 testes) e migração `M015` sem exclusão (deploy em prod aguarda §6) | Não |
+| [R-0178](#r-0178) | 2026-12-18 | F10-T02 | Fim da compatibilidade v1 no app e `allowJs: false` (DoD-04, DoD-12, DoD-14): `ambiente.ts`, `ambienteAtual.ts`, `vite.config.ts`, remoção dos 7 `mapperV1.ts` e `plataforma/infra/v1.ts` e `knip` com 0 código morto | Não |
+| [R-0179](#r-0179) | 2026-12-18 | F10-T03, F10-T05 | Auditoria final (`npm run audit:tudo`), backup somente leitura `2026-12-18-f10-auditoria-final` (`0` erros de schema/invariantes/contadores), `MAPA.md` 100% final (DoD-22), `05-relatorio-final.md` e roteiro UAT `07-roteiro-uat-final.md` | Leitura (backup) |
+| [R-0180](#r-0180) | 2026-12-18 | F10-T04 | README v2 reescrito e 7 runbooks operacionais em `docs/runbooks/` (DoD-23) | Não |
+| [R-0181](#r-0181) | 2026-12-18 | F10-T07 | Revisão completa de segurança (D-40): `06-revisao-seguranca.md`, `npm audit fix` (`0` vulnerabilidades de produção), gitleaks (`151` commits, `0` vazamentos), cabeçalhos e Auth conferidos; App Check *Enforce* adiado pelo usuário | Leitura |
 
 ## Modelo de entrada
 
@@ -5281,3 +5286,76 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** consulta à API `firebasehosting.googleapis.com` (`f8bf8f0fb5156a01` em `live`), `npm run check:registro` e acompanhamento das métricas do App Check em `https://console.firebase.google.com/project/crodiloja-599eb/appcheck/products` durante 1–2 semanas antes de ativar *Enforce*.
 - **Impacto em dados de produção:** nenhum (apenas arquivos estáticos no Hosting; Firestore e Auth intocados).
 - **Como reverter:** `firebase hosting:clone crodiloja-599eb@4129d50b9bbf3ecf crodiloja-599eb:live`.
+
+## R-0177
+
+**2026-12-18 · F10-T01 · M015: arquivo somente leitura da raiz v1 nas regras e migração `M015`**
+
+- **Decisões e IDs:** F10-T01, M015; D-42, DoD-04, DoD-06.
+- **Ambiente:** local e emulador (`npm run rules:gerar`, `npm run test:rules`).
+- **O que foi feito:**
+  1. `scripts/rules/montar.ts` e `scripts/rules/regrasV2.ts`: adicionada a geração da seção de arquivo v1 na raiz (`COLECOES_ARQUIVO_RAIZ_V1`: `Categorias`, `Colecoes`, `Configuracoes`, `Depositos`, `Eventos`, `Produtos`, `Promocoes`, `RegrasPreco`, `Vendas`) com `allow read: if ehAdmin();` e negação total de escrita/exclusão. `firestore.rules` regerado (`1.436` linhas).
+  2. `tests/rules/v2/isolamento.test.ts` e `scripts/rules/regras.test.ts`: testes de leitura exclusiva por `ADMIN`, negação de leitura a todos os demais papéis/anônimo e negação de escrita/exclusão inclusive para `ADMIN`. `npm run test:rules`: `7` arquivos, `187` testes aprovados, `100,0%` das `5.218` expressões.
+  3. `scripts/migrations/migracoes/m015.ts`, `index.ts`, `migrar.ts`, `lib/executor.ts`, `migracoes.test.ts` e `tests/migracoes/aceite.test.ts`: criada a migração `M015` (executável via `--migracoes M015`), que registra `Auditoria/Migracao-M015-1` com o inventário congelado sem apagar nenhum documento da raiz; `executor.ts` passou a ler `global/Usuarios` quando `--verify` é ativado para que execuções parciais (como `--migracoes M015 --apply --verify`) validem todas as invariantes sem falso negativo, coberto no emulador em `tests/migracoes/aceite.test.ts`.
+- **Por quê:** cumprir F10-T01 / DoD-04 (usuário liberou toda a Fase 10 deixando apenas o *Enforce* do App Check para depois).
+- **Como verificar:** `npm run rules:gerar`, `npx vitest run scripts/rules/regras.test.ts scripts/migrations/migracoes/migracoes.test.ts` e `npm run test:rules`.
+- **Impacto em dados de produção:** nenhum (alteração ainda local; publicação de `firestore.rules` e execução da `M015` em `crodiloja-599eb` aguardam confirmação §6).
+- **Como reverter:** remover `arquivoRaiz` de `regrasV2.ts`/`montar.ts`, regerar `firestore.rules` e remover `scripts/migrations/migracoes/m015.ts`.
+
+## R-0178
+
+**2026-12-18 · F10-T02 · Fim da compatibilidade v1 no app, TypeScript strict (`allowJs: false`) e limpeza de código morto (`knip`)**
+
+- **Decisões e IDs:** F10-T02; DoD-04, DoD-12, DoD-14.
+- **Ambiente:** local e emulador (`verify`, `knip`, `test:integracao`, `test:e2e`).
+- **O que foi feito:**
+  1. **TypeScript strict (`allowJs: false`, DoD-12):** convertidos `src/plataforma/config/ambiente.js` → `ambiente.ts`, `ambienteAtual.js` → `ambienteAtual.ts` e `vite.config.js` → `vite.config.ts`. Desligado `"allowJs": false` em `tsconfig.json` (zero arquivos `.js`/`.jsx` em `src/`); criadas declarações de scripts Node e referências literais v1 em `scripts/modulos-node.d.ts` (sem `*.js` genérico) e tipados parâmetros implícitos em testes/scripts.
+  2. **Remoção de mappers v1 de `src/` (DoD-04):** criado `src/plataforma/infra/listasDeTela.ts` (+ `.test.ts`) com auxiliares puros v2 (`listaComExcluidos`, `compararPorNome`), migrados os 7 `repositoriosV2.ts` + `classificacaoV2.ts` + `composicao.ts` e removidos todos os 7 `src/modulos/*/infra/mapperV1.ts` (+ `.test.ts`), `src/plataforma/infra/v1.ts` (+ `.test.ts`), o alias obsoleto `CONTEXTO_DA_RAIZ` e `tests/unidade/normalizacoesV1.test.ts` / `tests/referencia/v1/normalizacoes.js`. `checkout@1` permanece no domínio para leitura/edição de vendas legadas (D-75).
+  3. **Código morto (DoD-14):** ajustado `knip.json` com os entry points reais do projeto, removido o arquivo morto `src/modulos/vendas/ui/stores.ts` (`criarStoresDeVendas`, sem uso desde a F9-T02) e exports duplicados/não utilizados (`export default` em `TelaDeAdmin`, `TelaDaEmpresa`, `TelaDeConvite`, `TelaDeEquipe`, `criarMotoresV1`), alterado `npm run knip` para falhar com código de saída ≠ 0 (`0` achados) e incluído `npm run knip` no CI (`.github/workflows/verify.yml`). Em `tsconfig.json` / `vite.config.ts`, ativado `allowImportingTsExtensions` com extensão `.ts` para eliminar aviso do Vite 8 (`configLoader: 'native'`).
+- **Como verificar:** `npm run typecheck`, `npm run knip` e `npm run verify`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** restaurar os arquivos removidos e `"allowJs": true` a partir do commit anterior (`6c08042`).
+
+## R-0179
+
+**2026-12-18 · F10-T03, F10-T05 · Auditoria final (`npm run audit:tudo`), `MAPA.md` 100% final, relatório DoD e roteiro UAT**
+
+- **Decisões e IDs:** F10-T03, F10-T05; DoD-01 a DoD-28 (DoD-22).
+- **Ambiente:** local, emulador e **leitura** em produção (`backup:prod`, `ops:cota`).
+- **O que foi feito:**
+  1. Criado `scripts/audit/tudo.mjs` (+ `scripts/audit/tudo.test.ts`) e registrado `npm run audit:tudo` em `package.json`, orquestrando `audit:schema`, `audit:invariantes`, `audit:recalcular`, `verify`, `knip`, `check:registro`, `check:segredos -- --historico`, `test:rules`, `test:integracao` e `--com-e2e` opcional.
+  2. Tirado backup completo somente leitura de produção: `C:\Users\erick\crodiloja-backups\2026-12-18-f10-auditoria-final` (`25` arquivos, `6.922.476` bytes, `2.366` docs, SHA-256 `2dd10e989d3c57ef6e891f04d9400def821cfdee3f8e152b7b250ac9d97b18b5`). Auditorias offline sobre ele: `audit:schema` (`1.930` docs v2, `0` erros), `audit:invariantes` (`0` erros, `0` avisos), `audit:recalcular` (`0` contadores diferentes).
+  3. Atualizadas 100% das linhas de `docs/refatoracao/MAPA.md` para status final (`0` linhas `planejado`/`em andamento`, DoD-22) e atualizada referência de `M13` em `04-matriz-verificacao.md`.
+  4. Consolidados `docs/refatoracao/05-relatorio-final.md` (evidência de cada DoD-01 a DoD-28) e `docs/refatoracao/07-roteiro-uat-final.md` (roteiro prático para aceite nos tablets).
+  5. Suítes completas executadas de ponta a ponta após todas as mudanças da Fase 10: `npm run audit:tudo` (`9/9` aprovados), `verify` (`206` arquivos / `1.125` testes / `97,13%` branches / abertura `138,69 kB` gzip), `knip` (`0`), `test:rules` (`187/187`, `100,0%`), `test:integracao` (`31/31`), `test:migracoes` (`12/12`, incluindo `M015 --apply --verify`), `test:e2e` (`65/65`), `ops:cota` (`24,6%` leituras / `11,5%` escritas / `0,3%` armazenamento → ATENDE).
+- **Como verificar:** `npm run audit:tudo -- --backup "C:\Users\erick\crodiloja-backups\2026-12-18-f10-auditoria-final"` e `npm run test:e2e`.
+- **Impacto em dados de produção:** nenhum (apenas leitura).
+- **Como reverter:** remover `scripts/audit/tudo.*`, `05-relatorio-final.md` e `07-roteiro-uat-final.md`.
+
+## R-0180
+
+**2026-12-18 · F10-T04 · README v2 e runbooks operacionais**
+
+- **Decisões e IDs:** F10-T04; DoD-23.
+- **Ambiente:** local (documentação).
+- **O que foi feito:**
+  1. `README.md` reescrito refletindo a arquitetura modular v2, multiempresa/multi-loja, PWA offline, fluxo de desenvolvimento no emulador, tabela completa de comandos e links para os runbooks.
+  2. Criados os runbooks operacionais em `docs/runbooks/`: `README.md` (índice), `deploy-e-rollback.md`, `backup-e-restauracao.md`, `migracao.md`, `incidente.md`, `usuarios-e-papeis.md` e `empresas-lojas-planos.md`, vinculados ao `docs/refatoracao/runbook-app-check.md`.
+- **Como verificar:** leitura de `README.md` e `docs/runbooks/*`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** restaurar `README.md` anterior e remover `docs/runbooks/`.
+
+## R-0181
+
+**2026-12-18 · F10-T07 · Revisão completa de segurança (D-40) e remediação de dependências**
+
+- **Decisões e IDs:** F10-T07; D-40, DoD-06, DoD-07, DoD-08, DoD-09, DoD-25, D-79.
+- **Ambiente:** local, emulador e **leitura** em produção (`ops:contas`, `HEAD https://crodiloja-599eb.web.app/`).
+- **O que foi feito:**
+  1. `npm audit fix` (não disruptivo em `package-lock.json`): reduziu vulnerabilidades totais de `39` (`22 moderate, 14 high, 3 critical`) para `17` (`16 moderate, 1 high, 0 critical`) e zerou 100% das vulnerabilidades em dependências de produção (`npm audit --omit=dev` → **`0` vulnerabilidades**; `firebase` atualizado para `13.5.0` e `vite` corrigido).
+  2. `.size-limit.mjs`: ajustados os orçamentos após o patch de segurança do Firebase 13.5.0 (D-79): `abertura` `136.5` → `140 kB` (medido `138,69 kB` gzip; meta DoD-16 `250 kB`), `depoisDoLogin` `247.5` → `249 kB` (medido `247,85 kB`) e `todos` `460.5` → `464 kB` (medido `462,84 kB`).
+  3. Verificações consolidadas em `docs/refatoracao/06-revisao-seguranca.md`: gitleaks (`151` commits, `0` vazamentos), parecer sobre visibilidade do repositório (D-40), `ops:contas` (`3` contas ativas, `fir…` removida), cabeçalhos de segurança conferidos ao vivo no Hosting de produção, isolamento comprovado (`187/187` regras `100%` + E2E) e App Check em monitoramento (com *Enforce* adiado pelo usuário).
+  4. **Pendências de autorização do usuário:** mudanças da Fase 10 ainda não commitadas nem publicadas (aguardam autorização de commit, aprovação UAT `F10-T05`, confirmação §6 para publicar regras M015 + Hosting em produção e decisão sobre merge `main` / tag `v2.0.0` / visibilidade do repositório).
+- **Como verificar:** `npm audit --omit=dev`, `npm run check:segredos -- --historico`, `npm run ops:contas`, `npm run test:rules` e `npm run verify`.
+- **Impacto em dados de produção:** nenhum (apenas leitura).
+- **Como reverter:** restaurar `package-lock.json` e `.size-limit.mjs` a partir de `6c08042` e remover `docs/refatoracao/06-revisao-seguranca.md`.

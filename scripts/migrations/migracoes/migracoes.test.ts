@@ -196,4 +196,20 @@ describe('cada migração', () => {
     expect(doc(`${E}/Uso/2026-11`)['vendas']).toBe(3);
     expect(doc(`${L}/Resumos/2026-11-05`)).toMatchObject({ vendas: 1, totalCentavos: 5000 });
   });
+
+  it('M015: registra arquivamento somente leitura da raiz sem excluir nenhum documento', async () => {
+    const ctx = await contexto();
+    const r = migracaoPorId('M015').gerar(ctx);
+    expect(r.documentos).toHaveLength(1);
+    const auditoria = r.documentos[0]!;
+    expect(auditoria.caminho).toBe(`${E}/Auditoria/Migracao-M015-1`);
+    expect(validarDocumentoV2(auditoria.caminho, auditoria.dados)).toEqual([]);
+    expect(auditoria.dados).toMatchObject({
+      entidade: 'Migracao',
+      entidadeId: 'M015',
+      acao: 'ARQUIVO_RAIZ',
+      origem: 'migracao',
+    });
+    expect(r.avisos[0]).toContain('arquivo somente leitura');
+  });
 });

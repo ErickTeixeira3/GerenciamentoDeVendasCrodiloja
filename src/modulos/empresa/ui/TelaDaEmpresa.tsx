@@ -281,5 +281,3 @@ export function TelaDaEmpresa() {
     </div>
   );
 }
-
-export default TelaDaEmpresa;

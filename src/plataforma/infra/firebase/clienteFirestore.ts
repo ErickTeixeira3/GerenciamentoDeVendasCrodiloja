@@ -9,7 +9,7 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore';
-import { ambiente } from '../../config/ambienteAtual.js';
+import { ambiente } from '../../config/ambienteAtual';
 import { app } from './cliente';
 
 // Offline primeiro (D-20, A6): os dados ficam no IndexedDB do aparelho, compartilhados entre as abas, e as escritas

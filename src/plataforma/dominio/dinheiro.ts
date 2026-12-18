@@ -15,8 +15,6 @@ export type Bp = number & { readonly [marcaBp]: true };
 export type Ajuste =
   { readonly modo: 'percentual'; readonly bp: Bp } | { readonly modo: 'valor'; readonly centavos: Centavos };
 
-export const BP_CEM_POR_CENTO = 10_000 as Bp;
-
 function exigirInteiro(n: number, tipo: string): void {
   if (!Number.isSafeInteger(n)) throw new RangeError(`${tipo} precisa ser um inteiro seguro; recebido ${n}`);
 }

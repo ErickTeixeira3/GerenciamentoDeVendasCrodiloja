@@ -66,14 +66,16 @@ const ajusteDoInput = (tipo: unknown, valor: unknown): Ajuste =>
 
 describe.skipIf(pasta === null)('golden master: checkout@1 nas vendas da semente (F2-T09)', () => {
   it('recalcula cada venda e só aceita diferenças explicadas', () => {
-    const { documentos } = abrirSemente(pasta as string);
-    const da = (colecao: string) =>
+    const { documentos } = abrirSemente(pasta as string) as {
+      documentos: { caminho: string; fields?: Record<string, unknown> }[];
+    };
+    const da = (colecao: string): Doc[] =>
       documentos
         .filter((d) => d.caminho.startsWith(`${colecao}/`))
-        .map((d): Doc => ({ id: d.caminho.split('/')[1] as string, ...campos(d.fields) }));
+        .map((d): Doc => ({ id: d.caminho.split('/')[1] as string, ...campos(d.fields ?? {}) }));
     const vendas = da('Vendas');
-    const regras = new Map(da('RegrasPreco').map((r) => [r.id, regraDeLegado(r)]));
-    const produtos = new Map(da('Produtos').map((p) => [p.id, itemPrecificavelDeProdutoV1(p)]));
+    const regras = new Map(da('RegrasPreco').map((r) => [String(r.id), regraDeLegado(r)]));
+    const produtos = new Map(da('Produtos').map((p) => [String(p.id), itemPrecificavelDeProdutoV1(p)]));
     const promocoes = da('Promocoes').map(promocaoDeLegado);
 
     const diferencas: Diferenca[] = [];

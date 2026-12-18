@@ -1,9 +1,11 @@
-// Regras do ambiente do app (F0-T04). Funções puras, sem `import.meta.env`, para poderem ser testadas.
-// Quem aplica as regras à configuração real é `ambienteAtual.js`.
+// Regras do ambiente do app (F0-T04; convertido para TS strict na F10-T02). Funções puras, sem `import.meta.env`,
+// para poderem ser testadas. Quem aplica as regras à configuração real é `ambienteAtual.ts`.
 
 export const PROJETO_PRODUCAO = 'crodiloja-599eb';
 
-const OBRIGATORIAS = [
+type ChaveObrigatoriaFirebase = 'apiKey' | 'authDomain' | 'projectId' | 'storageBucket' | 'messagingSenderId' | 'appId';
+
+const OBRIGATORIAS: readonly (readonly [ChaveObrigatoriaFirebase, string])[] = [
   ['apiKey', 'VITE_FIREBASE_API_KEY'],
   ['authDomain', 'VITE_FIREBASE_AUTH_DOMAIN'],
   ['projectId', 'VITE_FIREBASE_PROJECT_ID'],
@@ -12,35 +14,54 @@ const OBRIGATORIAS = [
   ['appId', 'VITE_FIREBASE_APP_ID'],
 ];
 
-/**
- * @typedef {{ apiKey: string, authDomain: string, projectId: string, storageBucket: string,
- *   messagingSenderId: string, appId: string, measurementId?: string }} ConfiguracaoFirebase
- * @typedef {{ host: string, portaFirestore: number, portaAuth: number }} Emulador
- * @typedef {{ modo: string, usarEmulador: boolean, emulador: Emulador, firebase: ConfiguracaoFirebase }} Ambiente
- */
+export interface ConfiguracaoFirebase {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  appId: string;
+  measurementId?: string;
+}
+
+export interface Emulador {
+  readonly host: string;
+  readonly portaFirestore: number;
+  readonly portaAuth: number;
+}
+
+export interface Ambiente {
+  readonly modo: string;
+  readonly usarEmulador: boolean;
+  readonly emulador: Emulador;
+  readonly firebase: ConfiguracaoFirebase;
+}
+
+export type VariaveisDeAmbiente = Readonly<Record<string, string | boolean | undefined>>;
 
 /**
  * Monta a configuração a partir das variáveis do Vite (`.env.<modo>`).
  * Lança erro com o nome da variável que falta.
- * @param {Record<string, string | boolean | undefined>} env
- * @returns {Ambiente}
  */
-export function lerAmbiente(env) {
-  const firebase = {};
+export function lerAmbiente(env: VariaveisDeAmbiente): Ambiente {
+  const modo = String(env['MODE'] ?? '');
+  const firebase = {} as ConfiguracaoFirebase;
   for (const [chave, variavel] of OBRIGATORIAS) {
-    if (!env[variavel]) {
-      throw new Error(`Configuração ausente: ${variavel} no modo "${env.MODE}". Confira o arquivo .env.${env.MODE}.`);
+    const valor = env[variavel];
+    if (!valor || typeof valor !== 'string') {
+      throw new Error(`Configuração ausente: ${variavel} no modo "${modo}". Confira o arquivo .env.${modo}.`);
     }
-    firebase[chave] = env[variavel];
+    firebase[chave] = valor;
   }
-  if (env.VITE_FIREBASE_MEASUREMENT_ID) firebase.measurementId = env.VITE_FIREBASE_MEASUREMENT_ID;
+  const measurementId = env['VITE_FIREBASE_MEASUREMENT_ID'];
+  if (typeof measurementId === 'string' && measurementId) firebase.measurementId = measurementId;
   return {
-    modo: env.MODE,
-    usarEmulador: env.VITE_USAR_EMULADOR === 'true',
+    modo,
+    usarEmulador: env['VITE_USAR_EMULADOR'] === 'true',
     emulador: {
-      host: env.VITE_EMULADOR_HOST || '127.0.0.1',
-      portaFirestore: Number(env.VITE_EMULADOR_PORTA_FIRESTORE || 8180),
-      portaAuth: Number(env.VITE_EMULADOR_PORTA_AUTH || 9099),
+      host: String(env['VITE_EMULADOR_HOST'] || '127.0.0.1'),
+      portaFirestore: Number(env['VITE_EMULADOR_PORTA_FIRESTORE'] || 8180),
+      portaAuth: Number(env['VITE_EMULADOR_PORTA_AUTH'] || 9099),
     },
     firebase,
   };
@@ -48,10 +69,8 @@ export function lerAmbiente(env) {
 
 /**
  * Endereço da própria máquina ou da rede local (onde a versão de produção nunca deve rodar).
- * @param {string} hostname
- * @returns {boolean}
  */
-export function enderecoLocal(hostname) {
+export function enderecoLocal(hostname: string): boolean {
   return (
     ['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]'].includes(hostname) ||
     hostname.startsWith('10.') ||
@@ -66,10 +85,16 @@ export function enderecoLocal(hostname) {
  * - o servidor de desenvolvimento nunca usa a produção;
  * - a configuração de produção só roda fora da máquina e da rede local (o domínio publicado);
  * - o emulador só aceita projetos `demo-…`, que não existem na nuvem.
- * @param {{ ambiente: Ambiente, desenvolvimento: boolean, hostname: string }} p
- * @returns {string | null}
  */
-export function motivoParaBloquear({ ambiente, desenvolvimento, hostname }) {
+export function motivoParaBloquear({
+  ambiente,
+  desenvolvimento,
+  hostname,
+}: {
+  readonly ambiente: Ambiente;
+  readonly desenvolvimento: boolean;
+  readonly hostname: string;
+}): string | null {
   const producao = ambiente.firebase.projectId === PROJETO_PRODUCAO;
   if (producao && desenvolvimento) {
     return 'O servidor local (dev ou preview) não pode usar o projeto de produção. Use "npm run dev", que aponta para o emulador.';
@@ -85,12 +110,9 @@ export function motivoParaBloquear({ ambiente, desenvolvimento, hostname }) {
 
 /**
  * Confere se o emulador do Firestore e o do Auth respondem. Rejeita com uma mensagem clara.
- * @param {Emulador} emulador
- * @param {typeof fetch} [buscar]
- * @returns {Promise<void>}
  */
-export async function verificarEmulador(emulador, buscar = fetch) {
-  const alvos = [
+export async function verificarEmulador(emulador: Emulador, buscar: typeof fetch = fetch): Promise<void> {
+  const alvos: readonly (readonly [string, number])[] = [
     ['Firestore', emulador.portaFirestore],
     ['Auth', emulador.portaAuth],
   ];

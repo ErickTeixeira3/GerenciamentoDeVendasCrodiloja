@@ -23,8 +23,6 @@ import { criarUnidadeDeTrabalhoEmMemoria, type BancoEmMemoria } from './unidadeD
 
 /** O contexto padrão da Crodiloja (F6: `Empresas/crodiloja/Lojas/principal`). */
 export const CONTEXTO_CRODILOJA: ContextoDeTenancy = Object.freeze({ empresaId: 'crodiloja', lojaId: 'principal' });
-/** @deprecated Alias mantido para compatibilidade temporária de testes. */
-export const CONTEXTO_DA_RAIZ = CONTEXTO_CRODILOJA;
 
 export const LAYOUT_EMPRESAS: LayoutDeCaminhos = Object.freeze({ tipo: 'empresas' });
 

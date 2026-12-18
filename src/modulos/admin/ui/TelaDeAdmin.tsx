@@ -282,5 +282,3 @@ export function TelaDeAdmin() {
     </div>
   );
 }
-
-export default TelaDeAdmin;

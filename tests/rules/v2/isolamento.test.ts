@@ -4,7 +4,7 @@
 // inativo e, nas coleções da loja, o vendedor de outra loja da mesma empresa. As reservadas negam até o titular e o
 // admin. Uma coleção nova entra aqui sozinha, pelas declarações.
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
 import { COLECOES_DECLARADAS } from '@app/modulos';
@@ -152,4 +152,42 @@ describe('isolamento: fora das empresas', () => {
     await assertSucceeds(ler(VENDEDOR_B, `Empresas/emp-b/Membros/${VENDEDOR_B}`));
     await assertFails(ler(VENDEDOR_B, `Empresas/emp-a/Membros/${TITULAR}`));
   });
+});
+
+const RAIZ_ARQUIVADA_V1 = [
+  'Categorias',
+  'Colecoes',
+  'Configuracoes',
+  'Depositos',
+  'Eventos',
+  'Produtos',
+  'Promocoes',
+  'RegrasPreco',
+  'Vendas',
+] as const;
+
+describe('arquivo v1 na raiz (M015, F10-T01)', () => {
+  beforeAll(async () => {
+    const docs: Record<string, Record<string, unknown>> = {};
+    for (const colecao of RAIZ_ARQUIVADA_V1) {
+      docs[`${colecao}/legado-1`] = { nome: 'Legado' };
+    }
+    await semear(docs);
+  });
+
+  for (const colecao of RAIZ_ARQUIVADA_V1) {
+    it(`${colecao}: só o admin da plataforma lê; ninguém escreve ou apaga`, async () => {
+      const caminho = `${colecao}/legado-1`;
+      await assertSucceeds(ler(ADMIN, caminho));
+      await assertFails(ler(TITULAR, caminho));
+      await assertFails(ler(TITULAR_B, caminho));
+      await assertFails(ler(VENDEDOR_B, caminho));
+      await assertFails(ler(SEM_EMPRESA, caminho));
+      await assertFails(ler(INATIVO, caminho));
+      await assertFails(ler(null, caminho));
+      await assertFails(setDoc(doc(banco(ADMIN), caminho), { nome: 'Alterado' }));
+      await assertFails(setDoc(doc(banco(TITULAR), caminho), { nome: 'Alterado' }));
+      await assertFails(deleteDoc(doc(banco(ADMIN), caminho)));
+    });
+  }
 });

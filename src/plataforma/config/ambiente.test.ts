@@ -1,6 +1,6 @@
 // Travas de ambiente (F0-T04, R-0015), antes conferidas por script avulso (F0-T09).
 import { describe, expect, it, vi } from 'vitest';
-import { enderecoLocal, lerAmbiente, motivoParaBloquear, PROJETO_PRODUCAO, verificarEmulador } from './ambiente.js';
+import { enderecoLocal, lerAmbiente, motivoParaBloquear, PROJETO_PRODUCAO, verificarEmulador } from './ambiente';
 
 const ENV_PRODUCAO = {
   MODE: 'production',
