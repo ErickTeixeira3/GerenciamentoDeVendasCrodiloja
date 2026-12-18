@@ -2017,7 +2017,7 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
 ### F10. Contração e encerramento
 
 - **F10-T01 · M015.** Arquiva a raiz como somente leitura. Remover de vez só com nova confirmação.
-  - Status: concluída localmente (R-0177); regras M015 (`firestore.rules`, `100%` cobertura) e migração `M015` (`scripts/migrations/migracoes/m015.ts`) prontas e testadas no emulador; aguarda confirmação §6 para publicação das regras e registro `M015` em produção.
+  - Status: concluída (R-0177, R-0182); regras M015 (`firestore.rules`, `100%` cobertura) publicadas e migração `M015` aplicada e verificada em `crodiloja-hml` e em produção (`crodiloja-599eb`, `0` erros de esquema/invariantes).
 - **F10-T02 · Fim da compatibilidade.** Tira do app qualquer resto do formato v1 e desliga o `allowJs`.
   - Status: concluída (R-0178): `ambiente.ts`, `ambienteAtual.ts` e `vite.config.ts` em TypeScript strict com `"allowJs": false` (DoD-12), remoção dos 7 `mapperV1.ts` e `src/plataforma/infra/v1.ts` de `src/` (DoD-04) e limpeza de código morto (`npm run knip` com `0` achados, DoD-14).
 - **F10-T03 · Auditoria final.**
@@ -2038,7 +2038,7 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
 - **F10-T05 · Teste de aceitação final e aceite (Você).**
   - Status: em andamento (aguarda execução e aprovação do usuário nos tablets via `docs/refatoracao/07-roteiro-uat-final.md`, DoD-01/DoD-24).
 - **F10-T06 · Fechamento.** Backup final, tag `v2.0.0` e merge em `main`.
-  - Status: bloqueada (backup `2026-12-18-f10-auditoria-final` concluído; commit, deploy M015/Hosting, merge em `main` e tag `v2.0.0` aguardam autorização explícita do usuário e aprovação da F10-T05).
+  - Status: concluída (R-0182): deploy final em produção (`83bc6f2d60ebfa03` + ruleset `6bc268d9-bf33-46d9-845d-a9901bedb313`), backup final `2026-12-18-final-v2-0-0`, merge local em `main` e tags `prod-20261218-2` e `v2.0.0` (push de `main`/tags aguarda pedido explícito conforme D-40; *Enforce* do App Check adiado pelo usuário).
 
 ---
 

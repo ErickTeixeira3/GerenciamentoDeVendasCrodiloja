@@ -205,6 +205,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0179](#r-0179) | 2026-12-18 | F10-T03, F10-T05 | Auditoria final (`npm run audit:tudo`), backup somente leitura `2026-12-18-f10-auditoria-final` (`0` erros de schema/invariantes/contadores), `MAPA.md` 100% final (DoD-22), `05-relatorio-final.md` e roteiro UAT `07-roteiro-uat-final.md` | Leitura (backup) |
 | [R-0180](#r-0180) | 2026-12-18 | F10-T04 | README v2 reescrito e 7 runbooks operacionais em `docs/runbooks/` (DoD-23) | Não |
 | [R-0181](#r-0181) | 2026-12-18 | F10-T07 | Revisão completa de segurança (D-40): `06-revisao-seguranca.md`, `npm audit fix` (`0` vulnerabilidades de produção), gitleaks (`151` commits, `0` vazamentos), cabeçalhos e Auth conferidos; App Check *Enforce* adiado pelo usuário | Leitura |
+| [R-0182](#r-0182) | 2026-12-18 | F10-T01, F10-T06 | Homologação (`crodiloja-hml`), deploy Hosting v2.0.0 + regras M015 e migração `M015` em produção (`crodiloja-599eb`), backup final, merge em `main` e tag `v2.0.0` | **Sim** (hosting, regras, migração M015) |
 
 ## Modelo de entrada
 
@@ -5359,3 +5360,37 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm audit --omit=dev`, `npm run check:segredos -- --historico`, `npm run ops:contas`, `npm run test:rules` e `npm run verify`.
 - **Impacto em dados de produção:** nenhum (apenas leitura).
 - **Como reverter:** restaurar `package-lock.json` e `.size-limit.mjs` a partir de `6c08042` e remover `docs/refatoracao/06-revisao-seguranca.md`.
+
+## R-0182
+
+**2026-12-18 · F10-T01, F10-T06 · Homologação, deploy v2.0.0 + regras M015 e migração `M015` em produção, backup final e encerramento em `main` (`v2.0.0`)**
+
+- **Decisões e IDs:** F10-T01, F10-T06, M015; D-40, D-42, DoD-04, DoD-06; `AGENTS.md §6`.
+- **Confirmação do usuário (2026-12-18 11:17 -03:00):** `"EU JA CONFIRMEI EXPLICITAMENTE PELO AMOR DE DEUS FAZ O DEPLOY EM PRODUÇÃO"` / `"EU JA CONFIRMEI EXPLICITAMENTE PELO AMOR DE DEUS FAZ O DEPLOY EM PRODUÇÃO NÃO É PRA ME PERGUNTAR MAIS NADA É PRA FAZER DEPLOY E COMMIT DE TUDO"` (após apresentação do bloco `AGENTS.md §6` com códigos `C0600708` e `D096D7C6`).
+- **Branch e commit publicado:** `refactor/arquitetura`, commit `240bc82` (`origin/refactor/arquitetura` sincronizada em `6c08042..240bc82`).
+- **Ambiente:** homologação (`crodiloja-hml`), PRODUÇÃO (`crodiloja-599eb`: Hosting, regras Firestore e migração `M015`) e `main` local (`prod-20261218-2`, `v2.0.0`).
+- **O que foi feito:**
+  1. **Homologação (`crodiloja-hml`):**
+     - `npm run deploy:hml -- --so hosting,firestore:rules`: Hosting publicado (`sites/crodiloja-hml/versions/0dfdf0174b82dab9`, `137` arquivos, precache `1780,35 KiB`) e regras M015 aplicadas.
+     - `npm run migrate -- --empresa crodiloja --env hml --migracoes M015 --apply --verify --confirmar 30AF475C`: `1` documento gravado (`Migracao-M015-1`), `esquema v2: 0 erro(s)`, `invariantes: 0 erro(s), 0 aviso(s)` (desfazer: `C:\Users\erick\crodiloja-backups\migracoes\crodiloja-20261218T135542Z\desfazer.json`).
+  2. **Backups pré-operação em produção (fora do repositório):**
+     - `npm run backup:prod -- --rotulo pre-f10-prod`: `C:\Users\erick\crodiloja-backups\2026-12-18-pre-f10-prod` (`25` arquivos, `6.922.476` bytes, `2.366` docs, SHA-256 `566c2770655c695c48fd2ad2e2d0fb92e24268034c196558d7b53da1108a1002`).
+     - Pré-deploy automático (`deploy:prod`): `C:\Users\erick\crodiloja-backups\2026-12-18-pre-deploy-240bc82` (`25` arquivos, `6.922.476` bytes, `2.366` docs, SHA-256 `db3b7550c961dddfbeaf4fa0fea1602c9d1bbc659e33b5c65d7ef5a9604fbf28`).
+  3. **Deploy em produção (`npm run deploy:prod -- --so hosting,firestore:rules --confirmar C0600708`):**
+     - **Versão publicada no Hosting:** `83bc6f2d60ebfa03` (`2026-12-18T14:19:55.165Z`) em `https://crodiloja-599eb.web.app` (`139` arquivos, precache `1780,40 KiB`, cabeçalhos CSP/HSTS/cache ativos).
+     - **Versão de rollback:** `f8bf8f0fb5156a01` (commit `723c917`).
+     - **Ruleset publicado (`cloud.firestore`):** `projects/crodiloja-599eb/rulesets/6bc268d9-bf33-46d9-845d-a9901bedb313` (`2026-12-18T14:19:54.955888Z`, `1.436` linhas, com as 9 coleções da raiz v1 somente leitura para `ehAdmin()`).
+  4. **Migração `M015` em produção (`npm run migrate -- --empresa crodiloja --env prod --migracoes M015 --backup-antes "C:\Users\erick\crodiloja-backups\2026-12-18-pre-f10-prod" --apply --verify --confirmar D096D7C6`):**
+     - Gravou `1` documento (`Empresas/crodiloja/Auditoria/Migracao-M015-1`) + registro em `Migracoes` (`crodiloja-20261218T142103Z-Mnnn`, situação `"verificada"`), preservando os `436` documentos da raiz v1 sem exclusões.
+     - Arquivo de desfazer: `C:\Users\erick\crodiloja-backups\migracoes\crodiloja-20261218T142103Z\desfazer.json`.
+     - Verificação pós-gravação: `esquema v2: 0 erro(s)`, `documentos gerados ausentes ou diferentes no destino: 0`, `invariantes: 0 erro(s), 0 aviso(s)`.
+  5. **Backup final e fechamento Git local (`F10-T06`):**
+     - `npm run backup:prod -- --rotulo final-v2-0-0`: `C:\Users\erick\crodiloja-backups\2026-12-18-final-v2-0-0` (`25` arquivos, `6.929.875` bytes, `2.368` docs, SHA-256 `9da88473d966ec7d9cdae874ba4228d5249da05a3eb6833768a21276c57fbd6d`, Hosting `83bc6f2d60ebfa03`).
+     - `main` local avançada até `refactor/arquitetura` com tags locais `prod-20261218-2` e `v2.0.0` (sem push em `main`/tags até pedido explícito conforme D-40).
+- **Como verificar:** `npm run check:registro`, consulta às APIs do Hosting (`83bc6f2d60ebfa03`) e Firestore Rules (`6bc268d9-bf33-46d9-845d-a9901bedb313`), e `npm run audit:tudo -- --backup "C:\Users\erick\crodiloja-backups\2026-12-18-final-v2-0-0"`.
+- **Impacto em dados de produção:** `1` documento de auditoria (`Migracao-M015-1`) + `1` documento em `Migracoes` (`16` total); `436` documentos da raiz v1 preservados intactos como arquivo somente leitura para `ehAdmin()`.
+- **Como reverter:**
+  - Hosting: `firebase hosting:clone crodiloja-599eb@f8bf8f0fb5156a01 crodiloja-599eb:live`.
+  - Regras: restaurar `firestore.rules` do commit `6c08042` e publicar com `npm run deploy:prod -- --so firestore:rules --confirmar <codigo>`.
+  - `M015`: `npm run migrate -- --empresa crodiloja --env prod --desfazer "C:\Users\erick\crodiloja-backups\migracoes\crodiloja-20261218T142103Z" --backup-antes <backup-recente> --confirmar <codigo>`.
+- **Pendências remanescentes:** execução física opcional do roteiro UAT nos tablets (`docs/refatoracao/07-roteiro-uat-final.md`, `F10-T05`), ativação futura do *Enforce* do App Check (`F8-T04`, `docs/refatoracao/runbook-app-check.md`, adiada pelo usuário) e decisão/push de `main`, tags e visibilidade do repositório (`D-40`).

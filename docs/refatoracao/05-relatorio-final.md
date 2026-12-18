@@ -33,7 +33,7 @@
 | **DoD-01** Checklist (210 itens) | **Parcial (aguarda UAT)** | 210 itens mapeados em [04-matriz-verificacao.md](04-matriz-verificacao.md) (`0` pendentes; `91` em E2E `65/65` verdes; `114` nos passos `UAT-01`–`UAT-12` em [07-roteiro-uat-final.md](07-roteiro-uat-final.md) aguardando aprovação do usuário nos tablets) |
 | **DoD-02** 100% docs v2 (`audit:schema`) | **Cumprido** | `1.930` documentos v2 conferidos em produção (`2026-12-18-f10-auditoria-final`), `0` erros |
 | **DoD-03** Invariantes §5.3 (`audit:invariantes`) | **Cumprido** | `0` erros e `0` avisos sobre o backup de produção (`2026-12-18-f10-auditoria-final`) |
-| **DoD-04** Fim do v1 no app + M015 | **Cumprido (aguarda deploy de regras M015 em prod)** | Todos os 7 `mapperV1.ts` e `src/plataforma/infra/v1.ts` removidos de `src/` (R-0178); `M015` implementada em `scripts/migrations/migracoes/m015.ts` e regras somente leitura na raiz geradas em `firestore.rules` (R-0177, `100%` cobertura). Publicação das regras M015 em produção aguarda confirmação §6 |
+| **DoD-04** Fim do v1 no app + M015 | **Cumprido** | Todos os 7 `mapperV1.ts` e `src/plataforma/infra/v1.ts` removidos de `src/` (R-0178); regras M015 (`firestore.rules`, `100%` cobertura) publicadas em `crodiloja-hml` e `crodiloja-599eb`, e migração `M015` aplicada e verificada com `0` erros em produção (R-0177, R-0182) |
 | **DoD-05** Backup e restauração ensaiados | **Cumprido** | `npm run backup:prod` e `npm run ops:restaurar` ensaiados no emulador (R-0017, R-0139) e em homologação (R-0025); backup final `2026-12-18-f10-auditoria-final` conferido por SHA-256 |
 | **DoD-06** Regras v2 completas e 100% cobertas | **Cumprido** | `firestore.rules` gerado (`1.436` linhas), nega por padrão, sem `delete`, `test:rules` `187/187` com **`100,0%` das `5.218` expressões** |
 | **DoD-07** Contas e membros ativos | **Cumprido** | `npm run ops:contas` confirma exatamente 3 contas (`mar…`, `cro…`, `eri…`), cadastro público desligado (R-0006), conta desconhecida `fir…` excluída (R-0165) |
@@ -63,7 +63,6 @@
 
 ## 3. Pendências Finais de Decisão / Ação do Usuário
 
-1. **UAT final nos tablets (`F10-T05`, DoD-01 e DoD-24):** executar [07-roteiro-uat-final.md](07-roteiro-uat-final.md) e aprovar.
-2. **Commit e deploy final da Fase 10 (`F10-T01` regras M015 + Hosting v2.0.0):** aguarda autorização explícita para commit e confirmação `AGENTS.md §6` para publicar regras M015 e Hosting em `crodiloja-599eb`.
-3. **Fechamento Git (`F10-T06`):** após aprovação do UAT e deploy, avançar `main`, criar tag `v2.0.0` e decidir visibilidade do repositório (D-40, [06-revisao-seguranca.md](06-revisao-seguranca.md)).
-4. **App Check Enforce (`F8-T04`, DoD-08):** adiado pelo usuário até completar 1–2 semanas de monitoramento sem bloqueios no Firebase Console.
+1. **UAT final nos tablets (`F10-T05`, DoD-01 e DoD-24):** executar [07-roteiro-uat-final.md](07-roteiro-uat-final.md) em `https://crodiloja-599eb.web.app` e marcar o parecer de aceite.
+2. **Push de `main`/tags e visibilidade do repositório (`D-40`):** deploy final v2.0.0 (`83bc6f2d60ebfa03`), regras M015, migração `M015`, backup final `2026-12-18-final-v2-0-0`, merge local em `main` e tag `v2.0.0` já foram concluídos (R-0182); resta apenas decidir sobre `git push origin main --tags` e visibilidade pública/privada em [06-revisao-seguranca.md](06-revisao-seguranca.md).
+3. **App Check Enforce (`F8-T04`, DoD-08):** adiado pelo usuário até completar 1–2 semanas de monitoramento sem bloqueios no Firebase Console ([runbook-app-check.md](runbook-app-check.md)).
