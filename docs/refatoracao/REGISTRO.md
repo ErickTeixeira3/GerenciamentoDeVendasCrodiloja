@@ -199,6 +199,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0173](#r-0173) | 2026-12-17 | F9-T08 | Monitor de cota Spark `npm run ops:cota` (Cloud Monitoring + `Uso`, somente leitura em `crodiloja-599eb`) comprovando projeção §10 ≤ 40% (`24,6%` leituras, `11,5%` escritas, `0,3%` armazenamento) | Não |
 | [R-0174](#r-0174) | 2026-12-17 | F9 (Release R8) | Homologação (`crodiloja-hml`, versão `f2cae250edf73a17`) e deploy Hosting Release R8 / Fase 9 em produção (`crodiloja-599eb`, commit `3074f3a`, versão `4129d50b9bbf3ecf`, rollback `61dff7cc9d6b6e1a`) | **Sim** (hosting) |
 | [R-0175](#r-0175) | 2026-12-18 | F8-T04 | Configuração das chaves públicas reCAPTCHA Enterprise do Firebase App Check em `.env.hml` e `.env.production` (TTL 1 dia no console) e ajuste de `.size-limit.mjs` | Não |
+| [R-0176](#r-0176) | 2026-12-18 | F8-T04 | Homologação (`crodiloja-hml`, versão `a659f4fdbc54663d`) e deploy Hosting com App Check em monitoramento em produção (`crodiloja-599eb`, commit `723c917`, versão `f8bf8f0fb5156a01`, rollback `4129d50b9bbf3ecf`) | **Sim** (hosting) |
 
 ## Modelo de entrada
 
@@ -3684,7 +3685,6 @@ Copie o bloco abaixo para cada entrada nova.
   - Conflitos com o R-0114, resolvidos com os dois lados: `app/modulos.ui.ts` (as partes de estoque, promoções e pagamentos), `catalogo.pt-BR.ts` (os dois arquivos de textos), `firestoreService.js` (sobram só o `restoreDeletedDocument`, sem uso, e o `mensagemParaTela`), `tests/e2e/shell.spec.ts` (a regex com a `TelaDeProdutos` e a `TelaDePrecos`) e `.size-limit.mjs` (as partes das duas seções). No `AppShell`, os provedores de Preços, do catálogo e do estoque em volta das seções; sem nenhuma tela antiga, saíram a `telaAntiga`, o `abaInterna` e as variáveis das listas que só elas usavam; em `telasAntigas.ts`, as cargas das telas antigas.
   - As abas de Preços passam a montar só a ativa (R-0114, item 7). Nenhuma delas guarda estado entre trocas: na tela antiga, o conteúdo de cada aba também era desmontado.
   - Linhas de base pelo `-- --atualizar` sobre o lado do coordenador: `excecoes-tamanho.json` e `linha-de-base-lint.json` ficaram vazias (0), e `excecoes-estilos.json` com 1 item.
-  - Bundle medido com as duas seções (D-79): abertura 128,90 kB (limite **130**), depois do login 198,72 (**200**), total 387,68 (**389**); `TelaDePrecos` 0,50, `AbaDeOrigens` 9,47, `AbaDePromocoes` 7,02 e `AbaDeFormas` 3,31, nos limites do executor.
 - **Como verificar:** `npx vitest run src/modulos/precificacao/ui src/modulos/promocoes/ui src/modulos/pagamentos`; `npm run test:e2e -- regras.spec.ts shell.spec.ts`; `npm run test:visual -- -g Preços`.
 - **Como reverter:** `git revert` deste commit (volta a tela antiga, a fachada e as cores fixas; nenhum dado muda).
 - **De onde continuar:** F5-T08.
@@ -5260,3 +5260,24 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run build`, `npm run build:hml`, `npm run check:bundle`, `npm run check:segredos`, `npm run check:registro` e `npm run verify`.
 - **Impacto em dados de produção:** nenhum (configuração de ambiente e orçamento de bundle; deploy tratado em registro próprio).
 - **Como reverter:** limpar `VITE_APP_CHECK_CHAVE_SITE=` em `.env.hml` e `.env.production` e restaurar os limites anteriores (`242.5` e `455`) em `.size-limit.mjs`.
+
+## R-0176
+
+**2026-12-18 · F8-T04 · Homologação (`crodiloja-hml`) e deploy Hosting com App Check em produção (`crodiloja-599eb`)**
+
+- **Decisões e IDs:** F8-T04 (`R-0175`); DoD-08, RSK-09, D-40; `AGENTS.md §6`.
+- **Confirmação do usuário (2026-12-18 09:16 e 09:22 -03:00):** `"sim faça o commit do que precisar ser commitado e deploy em hosting e produção"` / `"QUE SACO CARA JA MANDEI FAZER A PORRA DO DEPLOY EM PRODUÇÃO"` (código `A7812E02`).
+- **Branch e commit publicado:** `refactor/arquitetura`, commit `723c917`.
+- **Ambiente:** `origin/refactor/arquitetura`, homologação (`crodiloja-hml`) e PRODUÇÃO (`crodiloja-599eb`, Hosting apenas).
+- **O que foi feito:**
+  1. **Commit e push:** `723c917` enviado para `origin/refactor/arquitetura` (`7df25ff..723c917`, conforme `D-40`).
+  2. **Homologação (`crodiloja-hml`):** `npm run deploy:hml -- --so hosting` publicou Hosting (`a659f4fdbc54663d` em `2026-12-18T12:21:24.131Z`) em `https://crodiloja-hml.web.app` (`137` arquivos, `1778,66 KiB` precache).
+  3. **Backups pré-operação (fora do repositório):**
+     - `npm run backup:prod -- --rotulo pre-app-check-prod`: `C:\Users\erick\crodiloja-backups\2026-12-18-pre-app-check-prod` (`25` arquivos, `6.921.104` bytes, `2.366` docs, SHA-256 `f345a044e9782d43c8be8c84bee9809608de6b51fe61b09a8ed174759a8b4754`).
+     - Pré-deploy (`deploy:prod`): `C:\Users\erick\crodiloja-backups\2026-12-18-pre-deploy-723c917` (`25` arquivos, `6.921.104` bytes, `2.366` docs, SHA-256 `70dc84845bf94086365578bc649d75233dd501a1cbb0a5aafa5d0a589c34811f`).
+  4. **Deploy em produção (`npm run deploy:prod -- --so hosting --confirmar A7812E02`):**
+     - **Versão publicada no Hosting:** `f8bf8f0fb5156a01` (`2026-12-18T12:23:58.495Z`) em `https://crodiloja-599eb.web.app` (`137` arquivos, `1778,71 KiB` precache, `X-Firebase-AppCheck` ativo em modo de monitoramento com TTL 1 dia).
+     - **Versão de rollback (R8):** `4129d50b9bbf3ecf` (`2026-12-17T20:09:14.130Z`, commit `3074f3a`).
+- **Como verificar:** consulta à API `firebasehosting.googleapis.com` (`f8bf8f0fb5156a01` em `live`), `npm run check:registro` e acompanhamento das métricas do App Check em `https://console.firebase.google.com/project/crodiloja-599eb/appcheck/products` durante 1–2 semanas antes de ativar *Enforce*.
+- **Impacto em dados de produção:** nenhum (apenas arquivos estáticos no Hosting; Firestore e Auth intocados).
+- **Como reverter:** `firebase hosting:clone crodiloja-599eb@4129d50b9bbf3ecf crodiloja-599eb:live`.
