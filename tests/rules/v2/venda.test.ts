@@ -51,6 +51,10 @@ describe('registrar a venda', () => {
     );
   });
 
+  it('F11-T02 (D-88): a venda de 11 pares, acima do teto antigo (10), passa', async () => {
+    await conferir('11 pares', true, vender(VENDEDOR, { vendaId: 'v11', itens: carrinho(11) }));
+  });
+
   it('o lote grava o saldo, o resumo e o uso com os valores certos', async () => {
     await conferir('venda', true, vender(VENDEDOR, { itens: carrinho(3) }));
     const resumo = await ler(VENDEDOR, `Empresas/${A}/Lojas/${L1}/Resumos/${DIA}`);

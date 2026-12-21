@@ -221,6 +221,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0195](#r-0195) | 2026-12-21 | F11-T05 | Sincronização incremental: a carga quente mostra o cache do aparelho (`ouvirColecaoNoCache`), confere a contagem com o delta em dia (`ouvirFiltrosComSincronia`) e registra os erros no `ErrosApp` (AF-06) | Não |
 | [R-0196](#r-0196) | 2026-12-21 | F11-T07.c | Foto concorrente: a foto muda só pelo formulário, e a `versao` que ele abriu recusa a gravação desatualizada com `concorrencia.conflito` (AF-10) | Não |
 | [R-0197](#r-0197) | 2026-12-21 | F11-T07.b | Criar empresa e loja: o script roda o caso de uso do app em memória e grava num commit só; no app, a criação é retomável sem duplicar nem contar de novo (AF-09) | Não |
+| [R-0198](#r-0198) | 2026-12-21 | F11-T02 | Teto do `estoqueDelta` medido no emulador contra o limite de expressões das regras (17 por depósito) e elevado de 10 para 15; a venda, a edição e o cancelamento de 11 pares passam (AF-02, D-88) | Não |
 
 ## Modelo de entrada
 
@@ -6169,3 +6170,84 @@ Copie o bloco abaixo para cada entrada nova.
   - **ids:** a empresa tem o id do formulário; a loja, o da tentativa guardada na tela. Fechar a tela (ou recarregar a página) perde a tentativa: a loja pela metade fica na lista, sem configurações, e só um `criarLoja` com o mesmo id a termina. Não há botão para isso na tela; fica como sugestão, fora da ficha.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F11-T02 e, depois dela, a T07.a (exclusão de depósito).
+
+## R-0198
+
+**2026-12-21 · F11-T02 · Teto de estoque por lote: medido contra o limite de expressões das regras, sobe de 10 para 15 (AF-02, D-88)**
+
+- **Decisões e IDs:** F11-T02; AF-02; D-88 (resposta à Q-32), pela opção (a); RSK-24; plano §4.6 e §5.5; PDVVEN-26, VENEDI-13 e VENHIS-12.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0198)` na mensagem. Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:rules`, do `test:integracao` e do `test:e2e`. A produção não foi acessada: só o backup local `C:\Users\erick\crodiloja-backups\2026-12-18-final-v2-0-0`, lido sem rede e sem imprimir nenhum dado além de contagens.
+- **Como o defeito foi reproduzido:** os dois testes de integração novos, em `tests/integracao/correcoesF11Estoque.test.ts`, falharam com as regras de antes, com o teto em 10:
+  - a venda de 11 pares produto × depósito: o `noServidor` voltou `{ ok: false }`;
+  - a edição que muda de depósito uma venda de 7 pares, que grava 14 entradas: `{ ok: false }`.
+- **A medição pedida pela D-88:**
+  1. **A maior venda real**, no backup de produção de 2026-12-18:
+     - 198 vendas v2, no máximo 7 pares variante × depósito, sempre 1 depósito. Por pares: 118 vendas com 1 par, 37 com 2, 21 com 3, 10 com 4, 5 com 5, 2 com 6, 2 com 7 e 3 sem estoque;
+     - a raiz v1 (197 vendas) também tem no máximo 7 linhas;
+     - auditorias: o maior `estoqueDelta` gravado tem 3 entradas na venda, 1 na edição e 2 no cancelamento;
+     - os depósitos têm 96, 27 e 0 variantes com saldo.
+
+     O pior caso real é a edição que muda de depósito a venda de 7 pares: 14 entradas.
+  2. **O limite de expressões.** O emulador aplica o limite de 1.000 expressões por documento: o lote que passa dele é negado (`permission-denied`). A medida foi feita com as regras geradas por `montarRegrasV2(raiz, { tetoDoEstoque })`, procurando a maior venda (1 depósito) aceita:
+
+     | Conferência desenrolada até | Maior venda aceita |
+     |---|---|
+     | 10 | 10 |
+     | 15 | 15 |
+     | 20 | 17 |
+     | 30 | 16 |
+     | 50 | 15 |
+     | 100 | 11 |
+
+     O desenrolar custa: cada bloco além do fim ainda gasta comparações.
+  3. **Qual documento chega ao limite** (desenrolar até 60):
+     - só a conferência do depósito (a da auditoria trocada por `ed.size() >= 1`): 15 entradas;
+     - só a da auditoria (a do depósito trocada por `true`): 20;
+     - nenhuma das duas: 60, as 60 variantes da semente.
+
+     Quem limita é o `Estoques/{depósito}`, que confere todas as variantes da operação numa avaliação só.
+  4. **Os acessos (RSK-24)** não dependem do número de entradas e não mudaram: 17 no pior caso estático (venda 4, estoque 4, resumo 2, uso 2, auditoria 5) e 3 de 20 no emulador, pelo `acessos.test.ts`.
+- **Decisão pela D-88:** a medição comporta a maior venda real com folga: 7 pares, ou 14 na edição, contra 17 entradas por depósito. Por isso o teto sobe, para 15, o maior múltiplo do bloco (5) abaixo de 17. A opção (b), mais de uma auditoria no mesmo lote, não aumentaria o que um depósito comporta: o depósito confere todas as variantes dele de uma vez, qualquer que seja o número de auditorias. Por isso ela não foi aplicada.
+- **O que foi feito:**
+  1. **`src/plataforma/infra/esquemas/plataforma.ts`:** `TETO_DO_ESTOQUE_DELTA` passa de 10 para 15. O comentário registra a medida e por que a divisão em auditorias não ajuda.
+  2. **`firestore.rules`**, gerado por `npm run rules:gerar` (1.440 linhas, eram 1.438): `estoqueDeltaValido` e `deltaDoEstoqueConfere` vão até 15, com o terceiro bloco (`…, 10)`).
+  3. **`src/modulos/estoque/aplicacao/estoqueV2.ts` e `transferenciaV2.ts`:** só os comentários, que diziam "= 10". A reposição continua em lotes de 10 variantes e a transferência em lotes de 5, dentro do teto.
+  4. **`src/modulos/vendas/aplicacao/vendasV2.ts`: sem mudança.** Com a opção (a), a venda, a edição e o cancelamento seguem iguais, e a D-88 exclui impedir no PDV a venda acima do teto.
+  5. **Documentos:**
+     - plano: status da F11-T02 e RSK-24;
+     - matriz: PDVVEN-26, VENEDI-13 e VENHIS-12;
+     - MAPA: a linha "Regras do Firestore";
+     - `tests/rules/v2/loteDaVenda.ts`: o comentário da maior venda real, confirmada no backup.
+- **Mudança visível:**
+  - a venda, a edição ou o cancelamento de 11 a 15 pares, que o servidor recusava depois de gravados no aparelho, agora são aceitos;
+  - acima de 15 pares, o servidor recusa o lote, como antes acima de 10. A F11-T03 mostra o alerta, guarda o rascunho e grava em `ErrosApp`.
+
+  A base é o AF-02 e a D-88.
+- **Testes:**
+  - **integração, `tests/integracao/correcoesF11Estoque.test.ts`** (arquivo novo, para as correções de estoque da F11; a T07.a vem para cá):
+    - a venda de 11 pares aceita, com os saldos a 19 e 11 entradas na auditoria;
+    - a edição para 2 unidades de cada, com os saldos a 18;
+    - o cancelamento, que devolve tudo, com a venda na versão 3;
+    - a edição que muda de depósito a venda de 7 pares: 14 entradas, `d1` de volta a 20 e `d2` com −1 em cada;
+  - **regras:**
+    - `tests/rules/v2/tetoDoEstoque.test.ts` (novo): gera as regras com o desenrolar até o teto + 5, acha a maior venda aceita e exige que ela passe do teto, e que o teto comporte 2 × a maior venda real. Medido agora: "teto 15; com o desenrolar até 20, o emulador aceita até 17 entradas num depósito";
+    - `tests/rules/v2/venda.test.ts`: caso novo, a venda de 11 pares passa. Ele cobre o bloco parcial novo, de 11 a 14 entradas. Os casos "no teto" e "acima do teto" já usavam a constante: agora 15 passa e 16 é negado;
+  - **rodadas:**
+    - `npm run test:integracao -- tests/integracao/correcoesF11Estoque.test.ts`: com o teto 10, 2 falhando; com o 15, 2 passando;
+    - `CRODILOJA_REGRAS_COBERTURA_MINIMA=100 npm run test:rules -- --silent=false`: 9 arquivos, 194 testes passando, 100,0% das 5.245 expressões;
+    - `npx vitest run scripts/rules src/modulos/estoque src/plataforma/infra/esquemas`: 11 arquivos, 67 testes;
+    - `npm run rules:gerar -- --conferir`: em dia;
+    - `npm run test:integracao`: 6 arquivos, 40 testes passando;
+    - `npm run test:e2e -- tests/e2e/pdvSemRede.spec.ts tests/e2e/pdv.spec.ts`: 17 passando, incluindo a venda sem rede (aceite da ficha).
+- **Como verificar:**
+  - `npm run test:rules -- --silent=false`, que mostra a medida;
+  - `npm run test:integracao -- tests/integracao/correcoesF11Estoque.test.ts`;
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum agora. As regras novas saem na R9 (F11-T10), com o protocolo do AGENTS.md §6. O app publicado (v2.0.0) grava no máximo o que já cabia. Com as regras novas, ele passa a ter aceitas as operações de 11 a 15 pares.
+- **Riscos e pontos de atenção:**
+  - **medida do emulador:** a produção pode contar as expressões de outro jeito. Contra isso, a maior venda real (7 pares, 14 na edição) fica bem abaixo do teto, e o teto fica abaixo da medida (17);
+  - **mudanças futuras nas regras do estoque** podem baixar a folga. O `tetoDoEstoque.test.ts` falha se o teto deixar de caber;
+  - **acima de 15 pares:** a recusa continua. Para impedir no PDV ou dividir a venda, é preciso perguntar de novo ao usuário (D-88).
+- **Como reverter:** `git revert` do commit e `npm run rules:gerar`. Se as regras já tiverem sido publicadas, publicar de novo as anteriores pelo runbook de deploy e rollback.
+- **Pendências geradas:** F11-T07.a (exclusão de depósito). Com 96 variantes num depósito, ela não cabe num lote com uma auditoria de até 15 entradas. A T07.a decide a forma, dentro da ficha (lote ou transação).

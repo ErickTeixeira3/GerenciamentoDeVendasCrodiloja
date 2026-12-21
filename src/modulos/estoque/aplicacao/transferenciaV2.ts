@@ -1,6 +1,6 @@
 // Transferência entre depósitos v2 (F7-T07; A3): grava pares TRANSFERENCIA_SAIDA / TRANSFERENCIA_ENTRADA na
 // auditoria `Reposicao`, em lotes de até `ITENS_POR_LOTE_DA_TRANSFERENCIA_V2` (5) variantes para caber no
-// `TETO_DO_ESTOQUE_DELTA = 10` das regras do Firestore (2 movimentos por item).
+// `TETO_DO_ESTOQUE_DELTA` das regras do Firestore (2 movimentos por item).
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import {
   escreverOperacaoDeEstoque,
@@ -34,7 +34,7 @@ export interface MovimentoDeEstoqueDto {
   readonly em: Date | null;
 }
 
-/** Máximo de itens por lote (2 deltas por item ≤ teto `TETO_DO_ESTOQUE_DELTA = 10`). */
+/** Máximo de itens por lote (2 deltas por item, dentro do teto `TETO_DO_ESTOQUE_DELTA`). */
 export const ITENS_POR_LOTE_DA_TRANSFERENCIA_V2 = 5;
 
 export const DEPOSITOS_IGUAIS = 'estoque.depositosIguais';

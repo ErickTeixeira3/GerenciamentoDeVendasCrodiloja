@@ -270,7 +270,7 @@ service cloud.firestore {
     }
 
     // ======================= Estoque: conferência do `estoqueDelta` (gerada; sem laço nas regras) =======================
-    // Até 10 entradas no `estoqueDelta` da operação (o teto do esquema, `TETO_DO_ESTOQUE_DELTA`); acima disso, o lote é negado.
+    // Até 15 entradas no `estoqueDelta` da operação (o teto do esquema, `TETO_DO_ESTOQUE_DELTA`); acima disso, o lote é negado.
     // O limite de 1.000 expressões vale por documento, e cada entrada custa dezenas: a auditoria confere o lote nulo
     // (os lotes ficam para quando o recurso existir, D-61) e o delta inteiro diferente de zero; cada depósito confere
     // o saldo das suas (um id que não é texto erra no `get` e nega o lote). A forma completa fica com o `audit:schema`.
@@ -283,9 +283,10 @@ service cloud.firestore {
     }
     function estoqueDeltaValido(ed) {
       let n = ed.size();
-      return n >= 1 && n <= 10
+      return n >= 1 && n <= 15
         && blocoDoDeltaValido(ed, n, 0)
         && blocoDoDeltaValido(ed, n, 5)
+        && blocoDoDeltaValido(ed, n, 10)
         ;
     }
     // No depósito, numa passada só: cada entrada vale 1 (deste depósito, com o saldo novo igual ao antigo mais o
@@ -303,9 +304,10 @@ service cloud.firestore {
     }
     function deltaDoEstoqueConfere(novo, antes, ed, dep) {
       let n = ed.size();
-      return n <= 10 && novo.diff(antes).affectedKeys().size() == 0
+      return n <= 15 && novo.diff(antes).affectedKeys().size() == 0
         + blocoDoEstoque(novo, antes, ed, n, dep, 0)
         + blocoDoEstoque(novo, antes, ed, n, dep, 5)
+        + blocoDoEstoque(novo, antes, ed, n, dep, 10)
         ;
     }
 

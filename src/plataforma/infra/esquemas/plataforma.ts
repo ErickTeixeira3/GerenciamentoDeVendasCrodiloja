@@ -165,12 +165,14 @@ export const ESQUEMA_DO_USO_DO_MES = contador({ vendas: NAO_NEGATIVO });
 export const ORIGENS_DA_AUDITORIA = ['app', 'script', 'migracao'] as const;
 
 /**
- * Entradas no `estoqueDelta` de uma operação (F6-T06.b): as regras conferem cada uma sem laço, e o limite de 1.000
- * expressões por documento deixa uns 14 por depósito; 10 deixa folga (a maior venda real tem 7 variantes). Acima
- * disso, as regras negam o lote: a reposição se divide em operações de até 10 itens, e a venda, em duas. O app
- * ainda não confere o teto (F6-T02.f).
+ * Entradas no `estoqueDelta` de uma operação (F6-T06.b; F11-T02, D-88): as regras conferem cada uma sem laço, e o
+ * limite de 1.000 expressões por documento é medido no emulador (`tests/rules/v2/tetoDoEstoque.test.ts`). Quem chega
+ * nele é o `Estoques/{depósito}`, que confere todas as variantes da operação: uns 17 por depósito, com a conferência
+ * desenrolada até 20. A maior venda real tem 7 pares (14 na edição que muda de depósito), e 15 deixa folga. Acima do
+ * teto, as regras negam o lote (dividir em mais auditorias não ajuda: o depósito confere todas numa avaliação só). A
+ * reposição se divide em operações de até 10 itens, e a transferência, de até 5.
  */
-export const TETO_DO_ESTOQUE_DELTA = 10;
+export const TETO_DO_ESTOQUE_DELTA = 15;
 
 /** Diferença de estoque de uma operação (D-43, D-61): por variante, depósito e lote. */
 export const ESTOQUE_DELTA = z.array(

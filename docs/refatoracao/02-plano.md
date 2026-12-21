@@ -2142,7 +2142,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - a venda, a edição e o cancelamento acima do teto seguem a D-88, com teste de integração;
       - o E2E de venda sem rede continua passando;
       - o pior caso de acessos das regras é medido e registrado (RSK-24).
-  - Status: planejada.
+  - Status: concluída (R-0198, AF-02; D-88 pela opção (a)). Medido no emulador, que aplica o limite de 1.000 expressões por documento: quem chega nele é o `Estoques/{depósito}`, que confere todas as variantes da operação numa avaliação só (só a conferência do depósito: 15 entradas com o desenrolar até 60; só a da auditoria: 20). Com o desenrolar até 20, um depósito confere 17. A maior venda real tem 7 pares (14 na edição que muda de depósito), e o teto subiu de 10 para 15. A opção (b) não aumentaria o que um depósito comporta. Acessos: 17 no pior caso estático, 3 no emulador, sem mudança. Acima de 15 pares, o servidor recusa o lote, como antes acima de 10 (alerta, rascunho e `ErrosApp`, F11-T03); impedir no PDV depende de nova pergunta (D-88).
 - **F11-T03 · Vendas pendentes** (AF-03, F9-T05, DoD-18).
   - **Ficha.**
     - **Altera:** `src/modulos/vendas/ui/pdv/useFinalizarVenda.ts` e o que guarda as vendas pendentes.
@@ -2197,7 +2197,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Aceite:**
     - teste de integração com uma falha simulada no meio de cada operação, sem estado parcial;
     - teste de concorrência com dois aparelhos (`test:integracao`).
-  - Status: em andamento. T07.c concluída (R-0196, AF-10). T07.b concluída (R-0197, AF-09): o script roda o caso de uso do app num banco em memória e grava num commit só; no app, as regras pedem um lote por contador do plano, e a criação ficou retomável (cada passo pula o documento que já existe; a tela repete a loja com o mesmo id). A T07.a vem depois da F11-T02: com o teto de 10 entradas por auditoria (`TETO_DO_ESTOQUE_DELTA`) e um contador `Estoques/{depósito}` por lote, um depósito com mais de 10 variantes não se zera nem se transfere num lote só, e a D-88 decide como o teto muda nas regras.
+  - Status: em andamento. T07.c concluída (R-0196, AF-10). T07.b concluída (R-0197, AF-09): o script roda o caso de uso do app num banco em memória e grava num commit só; no app, as regras pedem um lote por contador do plano, e a criação ficou retomável (cada passo pula o documento que já existe; a tela repete a loja com o mesmo id). A T07.a vem depois da F11-T02: com o teto de entradas por auditoria (`TETO_DO_ESTOQUE_DELTA`, 15 desde o R-0198) e um contador `Estoques/{depósito}` por lote, um depósito com mais variantes que o teto não se zera nem se transfere num lote só.
 - **F11-T08 · Recarga só quando necessária** (AF-11).
   - **Ficha.**
     - **Altera:** `src/app/layout/AppShell.tsx` (`precarregarTelas`) e `src/app/recarga.ts`.
@@ -2590,7 +2590,7 @@ A meta da DoD-17 é usar no máximo 40% da cota. No pico, uma loja do porte da C
 | RSK-21 | Vários agentes ao mesmo tempo geram conflitos no registro, nos arquivos ou no emulador | Protocolo do AGENTS.md §9: um coordenador, worktrees, arquivos exclusivos, emuladores separados e registros numerados na integração (D-77) |
 | RSK-22 | Os dados reais mudam entre a semente, a contagem e a janela | Semente de ensaio posterior à R4, `--dry-run` na véspera e M008 com o que foi registrado depois da contagem (§6.4, D-75) |
 | RSK-23 | Tirar o formato de tela v1 (F13) muda o comportamento sem querer | Um módulo por subtarefa (D-81); E2E, `test:visual`, `test:golden` e caracterização intactos; homologação e UAT antes da R11 |
-| RSK-24 | As correções de regras (F11-T01, F11-T02 e F12) estouram o limite de 20 acessos por lote (hoje 17 no pior caso) | Medir antes de cada mudança, com o maior lote real; o cabeçalho gerado do `firestore.rules` mostra o pior caso; o que não couber vira decisão registrada |
+| RSK-24 | As correções de regras (F11-T01, F11-T02 e F12) estouram o limite de 20 acessos por lote (hoje 17 no pior caso) | Medir antes de cada mudança, com o maior lote real; o cabeçalho gerado do `firestore.rules` mostra o pior caso; o que não couber vira decisão registrada. **F11-T02 (R-0198):** o teto do `estoqueDelta` não muda os acessos (17 estáticos, 3 no emulador); o limite que o teto encontra é o de expressões por documento, medido por `tests/rules/v2/tetoDoEstoque.test.ts` (17 entradas num depósito, contra o teto de 15) |
 | RSK-25 | Corrigir na F11 e na F12 um código que a F13 reescreve gera retrabalho | As correções ficam no domínio, no caso de uso e nas regras, com o teste no nível mais baixo possível; a F13 preserva esses testes como caracterização |
 
 ---

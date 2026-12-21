@@ -14,7 +14,10 @@ import {
 import { documentoValido } from './documentos';
 import { A, auditoria, DEP1, L1 } from './suporte';
 
-/** A maior venda real da semente `r4-20261214`: 7 linhas, 7 produtos, 7 unidades, 1 depósito (R-0121). */
+/**
+ * A maior venda real da semente `r4-20261214`: 7 linhas, 7 produtos, 7 unidades, 1 depósito (R-0121). Confirmada no
+ * backup `2026-12-18-final-v2-0-0`: 198 vendas v2, no máximo 7 pares variante × depósito, sempre 1 depósito (R-0198).
+ */
 export const ITENS_DA_MAIOR_VENDA = 7;
 
 export interface ItemSintetico {

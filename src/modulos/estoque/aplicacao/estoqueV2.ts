@@ -38,7 +38,7 @@ export interface ItemDaReposicao {
   readonly hasExplicitDepositStock?: boolean | null;
 }
 
-/** Máximo de variantes por lote de reposição v2 (alinhado ao `TETO_DO_ESTOQUE_DELTA = 10` das regras, F6-T06.b). */
+/** Máximo de variantes por lote de reposição v2 (cabe no `TETO_DO_ESTOQUE_DELTA` das regras, F6-T06.b e F11-T02). */
 export const ITENS_POR_LOTE_DA_REPOSICAO_V2 = 10;
 
 /** Sem depósito escolhido e sem depósito padrão na loja: não há onde guardar o estoque. */
