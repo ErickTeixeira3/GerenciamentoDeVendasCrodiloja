@@ -213,6 +213,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0187](#r-0187) | 2026-12-21 | F11-T04.a | Edição de venda antiga: desconto limitado ao subtotal e ajustes gravados preservados, encolhidos na proporção quando limitados (AF-04) | Não |
 | [R-0188](#r-0188) | 2026-12-21 | F11-T01 | Teste de integração antigo do depósito invertido: a restauração vale pela D-87 (a R-0185 não rodou a suíte inteira) | Não |
 | [R-0189](#r-0189) | 2026-12-21 | F11-T04.b | Edição de venda na tela: ajustes gravados, desconto manual, erros do contexto travam o Salvar, nomes do item novo, observação até 2.000, `contextoPreco` da origem nova e prévia do estoque com a conta v2 (AF-04, AF-05) | Não |
+| [R-0190](#r-0190) | 2026-12-21 | F11-T06.a | Um só cálculo do "sem regra": `semRegra.ts` no histórico e nos resumos (`semRegraCentavos`, `schemaVersao` 3), regras, teste diferencial e fatia completa na venda de R$ 0 (AF-07, AF-38) | Não |
 
 ## Modelo de entrada
 
@@ -5721,3 +5722,114 @@ Copie o bloco abaixo para cada entrada nova.
   - o Salvar espera o contexto carregar. Sem rede, a edição já não salva (é uma transação, que exige conexão: cabeçalho de `src/modulos/vendas/aplicacao/vendasV2.ts`), e agora o botão fica travado com o erro, em vez de falhar ao salvar.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0190
+
+**2026-12-21 · F11-T06.a · Um só cálculo do "sem regra": conta única, `semRegraCentavos` nos resumos (`schemaVersao` 3) e fatia completa na venda de R$ 0 (AF-07, AF-38)**
+
+- **Decisões e IDs:** AF-07 corrigido no código (os resumos já gravados mudam no recálculo, F11-T06.b e R9) e AF-38 fechado; D-13, D-18, D-64, D-68; F7-T06 (R-0146) e F9-T02 (R-0167); item VENHIS-05; RSK-18.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0190)` na mensagem. Sem push.
+- **Ambiente:**
+  - local e emulador (só durante os testes, no `test:rules`, `test:integracao`, `test:migracoes` e `test:e2e`, e o `npm run emu` da instância 0, aberto e encerrado pelo PID com `emu:parar`);
+  - leitura local do backup `C:\Users\erick\crodiloja-backups\2026-12-18-final-v2-0-0`, sem ler a produção (D-78).
+  - Nenhum acesso à produção nem à homologação.
+- **Qual conta vale (ficha: "a do v1"):**
+  - a do `VendasList.jsx` do v1 (`getSaleOriginRuleDifference`, `git show e08771e:src/components/Vendas/VendasList.jsx`) é `valorTotal + Σ(original − praticado)`;
+  - o `tests/referencia/v1/` não tem cópia dessa função;
+  - o cálculo local (`historicoV2.ts`) já seguia essa conta, sobre o retrato gravado (D-13), com a correção da F7-T06: nunca risca preço quando a regra foi mais cara que a tabela;
+  - os resumos somavam o preço de tabela bruto (`subtotalTabelaCentavos`), que ignora o desconto: esse era o caminho divergente (AF-07).
+
+  Ficou a conta do v1, nos dois caminhos.
+- **O que foi feito:**
+  1. **Conta única:** `src/modulos/vendas/dominio/semRegra.ts` (novo, exportado pelo `publico/dominio` de vendas):
+     - `semRegraDaVenda(total, linhas)` dá `total + Σ(tabela − praticado)` quando alguma linha ficou mais barata e o resultado passa do total; senão, o próprio total;
+     - `semRegraDaLinha` dá o total da linha mais a diferença positiva da regra.
+  2. **Histórico (`historicoV2.ts`):**
+     - `diferencaGravadaDaVenda` e os KPIs usam as duas funções: sem filtro de categoria ou coleção, a da venda; com filtro, a da linha;
+     - o número não muda: a linha antes fazia `max(total, tabela − desconto)`, que é a mesma conta quando `total = praticado − desconto`;
+     - `totaisPorItem` passou a devolver só os totais;
+     - o import `subtrair` saiu.
+  3. **Resumos (`resumoDoDia.ts`):**
+     - campo novo `semRegraCentavos`, nos totais e nas fatias;
+     - nos totais e nas fatias da venda inteira (origem, edição, forma e vendedor), o "sem regra" é o `semRegraDaVenda`; nas de categoria e coleção, a soma do `semRegraDaLinha` dos itens delas;
+     - `VendaParaResumo.itens` ganhou `subtotalCentavos`. A venda v2 já o tem, e o `vendaParaResumo` de `scripts/audit/lib/contadores.ts` passou a mapeá-lo;
+     - o `subtotalTabelaCentavos` continua, com o significado de antes (tabela vezes quantidade);
+     - **AF-38:** `semZeros` manda a fatia que muda inteira, zeros incluídos. A primeira venda de R$ 0 de uma categoria no dia cria `{ vendas: 1, itensQtd: 1, totalCentavos: 0, … }`. Antes, a fatia ia sem `totalCentavos` e sem `subtotalTabelaCentavos`, fora do esquema estrito.
+  4. **Leitura (`agregacaoResumos.ts`):**
+     - `agregarResumosPorEstrategia` soma o `semRegraCentavos`, e não mais o `subtotalTabelaCentavos`;
+     - upcaster (D-64): num resumo sem o campo (`schemaVersao` 2), o "sem regra" de cada fatia e dos totais vale o próprio total (nenhuma diferença), e o histórico não mostra valor riscado até o recálculo.
+  5. **Formato (D-64; plano §5, "Campo novo"; AGENTS §2.15):**
+     - os resumos sobem para a `schemaVersao` 3 (`SCHEMA_VERSAO_DO_RESUMO` em `src/modulos/relatorios/colecoes.ts`, reexportado por `infra/esquemas.ts`);
+     - `ESQUEMA_DO_RESUMO` aceita as versões 2 e 3, com `semRegraCentavos` opcional;
+     - `criarContadoresV2(colecao, schemaVersao)` ganhou a versão (padrão 2), e `src/app/composicao.ts` cria o contador dos resumos na 3;
+     - o `audit:recalcular` (`recalculo.ts`: `DiferencaDoContador.schemaVersao`) e a M016 gravam os resumos na 3, e os outros contadores na 2.
+  6. **Por que o campo aceita negativo:**
+     - na primeira versão desta tarefa, o campo era `NAO_NEGATIVO`. O teste de regras mostrou que um `semRegraCentavos` negativo é negado;
+     - um resumo gravado antes deste app não tem o campo. A edição ou o cancelamento de uma venda contada nele tira o "sem regra" da venda de zero, e o lote inteiro seria negado: o cancelamento falharia;
+     - o caso E2E "cancelar estorna o estoque…" faz exatamente isso: cancela uma venda contada num resumo da versão 2;
+     - por isso o campo é `CENTAVOS` (inteiro, pode ficar negativo). Um contador derivado não barra a venda; o `audit:invariantes` acusa a diferença, e o `audit:recalcular` corrige. Com isso, a publicação do app não depende do recálculo;
+     - precedente: `Estoques.porVariante` (`INTEIRO`).
+  7. **Regras:** `npm run rules:gerar` (1.438 linhas). Em `esquemaLojaResumos`:
+     - `semRegraCentavos` entra nas chaves permitidas;
+     - versões 2 ou 3;
+     - `(!('semRegraCentavos' in d) || d.semRegraCentavos is int)`;
+     - `semCategoria` e `semColecao` com as 4 chaves obrigatórias e a quinta opcional. Antes, era `size() == 4`.
+
+     As regras de hoje, na produção, recusam a quinta chave: elas vão antes do app (expand), como o `deploy:prod` já faz.
+  8. **Bundle:**
+     - na primeira tentativa de commit, o `check:bundle` do pre-commit acusou o total em 472,21 kB, 7,21 kB acima do limite de 465;
+     - a causa: a constante estava em `infra/esquemas.ts`, e a importação pelo `composicao.ts` levava os esquemas (o zod) para o pacote do app. A troca do import do `resumoDoDia.ts` pelo arquivo direto não mudou nada (472,11);
+     - com a constante em `colecoes.ts`, sem zod e já importado pela composição, o total ficou em 464,48 kB (abertura 138,77 de 140; depois do login 248,66 de 249). Nenhum limite mudou.
+  9. **Documentos:**
+     - `03-modelo-dados-v2.md`: os resumos e o tamanho do maior resumo, invariante 10. A conta do Firestore deu 329.510 bytes (≈ 322 KB) com o campo, contra 266.710 sem ele; o limite é 900 KB;
+     - plano §5.2 (a tabela dos contadores) e status da F11-T06: em andamento.
+- **Testes:**
+  - **diferencial (aceite)**, novo, `tests/unidade/diferencial/semRegra.test.ts`:
+    - o fast-check gera até 12 vendas v2 por caso, em 500 casos: regra mais barata, regra mais cara, sem regra, brinde de R$ 0, desconto de 0 a 100%, itens sem categoria ou coleção, canceladas e 3 dias;
+    - o resumo sai dos incrementos do contribuidor (`diferencaDoResumo`, com o cancelamento depois do registro) e é lido pelo `resumoDeDados`;
+    - o cálculo local recebe as vendas ativas pelo `enriquecerVendaParaHistorico` e pelo `filtrarVendasGravadas`;
+    - em 6 filtros (sem filtro, por origem, 1 e 2 categorias, 1 e 2 coleções), faturamento, "sem regra", itens e pedidos são iguais. Os pedidos ficam de fora quando há mais de um id, porque vêm do `count()`;
+    - com o `agregarResumosPorEstrategia` somando o `subtotalTabelaCentavos` de antes, o teste falha no primeiro contraexemplo: 1 venda sem regra, com 50% de desconto, dá "sem regra" 2 pelos resumos e 1 pelo cálculo local (AF-07);
+  - novos:
+    - `semRegra.test.ts`, 4 casos;
+    - em `resumoDoDia.test.ts`, regra mais cara e venda de R$ 0 (AF-38);
+    - em `agregacaoResumos.test.ts`, o resumo da versão 2;
+    - em `esquemas.test.ts`, a versão 2 aceita, o negativo aceito e o documento criado pela venda de R$ 0 dentro do esquema;
+    - em `scripts/audit/lib/auditoria.test.ts`, o resumo da versão 2 é diferença, e o recálculo grava a versão 3 com o campo;
+    - nas regras, em `tests/rules/v2/venda.test.ts`: o lote nas versões 3 e 2 é aceito; `semRegraCentavos` fracionário é negado; negativo é aceito;
+  - ajustados ao formato novo:
+    - as expectativas de `resumoDoDia.test.ts`, com o `semRegraCentavos` e o `subtotalCentavos` dos itens;
+    - os resumos de exemplo de `agregacaoResumos.test.ts`, agora na versão 3, com `subtotalTabelaCentavos` 9999 para provar que não entra;
+    - a fatia de `tests/extensao/expansoes.test.ts`;
+    - o maior resumo de `tests/unidade/esquemas.test.ts`;
+    - o `incrementoDoResumo` das regras (`tests/rules/v2/loteDaVenda.ts`), na versão 3 por padrão;
+    - a expectativa do resumo em `tests/integracao/casosDeUso.test.ts`: `schemaVersao: 3` e `semRegraCentavos: 2500`, gravados pelo app no emulador, pelas regras novas.
+- **Medição no backup de 2026-12-18 (local, só contagens):**
+  - `audit:schema` dá ok;
+  - `audit:invariantes` dá 7 erros, os 7 resumos, e o resto passa;
+  - `audit:recalcular` (simulação) dá 7 contadores diferentes. Nos 7, a única diferença é o `semRegraCentavos` que falta;
+  - em 5 dos 7 dias, o resumo dava "sem regra" acima do faturamento só pelo desconto, sem regra de preço: o valor riscado falso do AF-07. 46 fatias de origem, categoria e coleção mudam;
+  - aplicado o recálculo ao instantâneo, em memória (rascunho fora do repositório): `audit:invariantes` com 0 erros e 0 avisos, `audit:schema` com 0 erros e 0 diferenças restantes.
+- **Como verificar:**
+  - `npx vitest run src/modulos/relatorios src/modulos/vendas tests/unidade/diferencial tests/unidade/esquemas.test.ts tests/extensao scripts/audit scripts/migrations src/plataforma/infra` → 72 arquivos, 391 testes passando;
+  - `npm run test:rules` → 192 testes, 100,0% das 5.234 expressões;
+  - `npm run test:integracao` → 5 arquivos, 33 testes;
+  - `npm run test:migracoes` → 12 testes;
+  - `npm run test:e2e -- tests/e2e/vendas.spec.ts` → 9 passando; `-- tests/e2e/pdv.spec.ts tests/e2e/pdvSemRede.spec.ts` → 16 passando;
+  - `npm run rules:gerar -- --conferir` → em dia;
+  - `npm run audit:recalcular -- --backup <backup>` → os resumos sem o campo aparecem como diferença;
+  - `npm run check:bundle` → todos os blocos 464,48 de 465 kB;
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:**
+  - nenhum agora. Vai com a R9 (F11-T10): regras e app;
+  - depois da publicação, as vendas novas, editadas ou canceladas já gravam o "sem regra" nos resumos;
+  - os resumos gravados antes ficam com o campo faltando ou parcial até o recálculo. Nesse meio-tempo, o histórico não mostra o valor riscado nos dias sem o campo, e não mostra mais o valor falso;
+  - o recálculo na produção (`audit:recalcular` gravando, F11-T06.b) vai pelo protocolo do AGENTS §6;
+  - no backup de 2026-12-18 eram 7 documentos. O número final sai do backup da própria R9.
+- **Riscos e pontos de atenção:**
+  - um aparelho com o app anterior (offline, por exemplo) continua somando os resumos sem o "sem regra" até atualizar. Por isso, depois da R9, vale rodar o `audit:invariantes` de novo sobre um backup e repetir o recálculo se aparecer diferença;
+  - o campo pode ficar negativo só na transição; o leitor limita a soma do período a 0.
+- **Como reverter:**
+  - `git revert` do commit;
+  - depois de publicado, publicar a versão anterior do Hosting. Os resumos na versão 3 continuam aceitos pelas regras desta versão; voltar às regras anteriores exige antes regravar os resumos sem o campo (o recálculo do commit anterior).
+- **Pendências geradas:** F11-T06.b (o `audit:recalcular` gravando na homologação e na produção, com simulação, backup antes e código de confirmação) e o passo do recálculo na F11-T10.

@@ -52,6 +52,8 @@ export interface OpcoesDoLote {
   readonly incrementoDoUso?: number;
   readonly deltaNoEstoque?: (item: ItemSintetico) => number;
   readonly sem?: readonly DocumentoDoLote[];
+  /** A `schemaVersao` do resumo: 3, a do app (F11-T06); 2, a do app anterior, sem `semRegraCentavos`. */
+  readonly formatoDoResumo?: 2 | 3;
   /** Negativos: escritas a mais no mesmo lote. */
   readonly extras?: (lote: WriteBatch, db: Firestore) => void;
 }
@@ -119,14 +121,23 @@ export function vendaV2(o: {
 
 /**
  * O incremento do resumo do dia, como o contribuidor (F6-T10.b, R-0128) grava: os campos fixos sempre, e só as
- * chaves dos mapas `por*` que mudam (nunca um mapa vazio, que por `merge` apagaria as chaves).
+ * chaves dos mapas `por*` que mudam (nunca um mapa vazio, que por `merge` apagaria as chaves). No formato 3
+ * (F11-T06), também o "sem regra" (`semRegraCentavos`), nos totais e nas fatias.
  */
-export function incrementoDoResumo(vendas: number, itensQtd: number, total: number, ultimaOperacao: string) {
+export function incrementoDoResumo(
+  vendas: number,
+  itensQtd: number,
+  total: number,
+  ultimaOperacao: string,
+  formato: 2 | 3 = 3,
+) {
+  const semRegra = formato === 3 ? { semRegraCentavos: increment(total) } : {};
   const fatia = {
     vendas: increment(vendas),
     itensQtd: increment(itensQtd),
     totalCentavos: increment(total),
     subtotalTabelaCentavos: increment(total),
+    ...semRegra,
   };
   return {
     vendas: increment(vendas),
@@ -134,6 +145,7 @@ export function incrementoDoResumo(vendas: number, itensQtd: number, total: numb
     itensQtd: increment(itensQtd),
     subtotalCentavos: increment(total),
     subtotalTabelaCentavos: increment(total),
+    ...semRegra,
     descontoCentavos: increment(0),
     totalCentavos: increment(total),
     taxaCentavos: increment(0),
@@ -144,7 +156,7 @@ export function incrementoDoResumo(vendas: number, itensQtd: number, total: numb
     semColecao: fatia,
     atualizadoEm: serverTimestamp(),
     ultimaOperacao,
-    schemaVersao: 2,
+    schemaVersao: formato,
   };
 }
 
@@ -178,9 +190,13 @@ export function escreverLoteDaVenda(lote: WriteBatch, db: Firestore, o: OpcoesDo
     lote.update(doc(db, `${empresa}/Estoques/${depositoId}`), { ...porVariante, ...contador });
   }
   if (!fora.has('resumo')) {
-    lote.set(doc(db, `${loja}/Resumos/${o.diaDoResumo ?? dia}`), incrementoDoResumo(1, itensQtd, total, operacao), {
-      merge: true,
-    });
+    lote.set(
+      doc(db, `${loja}/Resumos/${o.diaDoResumo ?? dia}`),
+      incrementoDoResumo(1, itensQtd, total, operacao, o.formatoDoResumo),
+      {
+        merge: true,
+      },
+    );
   }
   if (!fora.has('uso')) {
     lote.set(
@@ -244,6 +260,8 @@ export interface OpcoesDaAlteracao {
   /** O incremento em `vendas` no resumo do dia (padrão: 0 na edição, −1 no cancelamento); `null` = sem resumo. */
   readonly vendasNoResumo?: number | null;
   readonly diaDoResumo?: string;
+  /** F11-T06: o incremento em `semRegraCentavos` no resumo do dia. */
+  readonly semRegraNoResumo?: number;
   /** A devolução ao estoque no cancelamento (variante → delta). */
   readonly devolucao?: Record<string, number>;
 }
@@ -271,7 +289,13 @@ export function gravarAlteracaoDaVenda(db: Firestore, o: OpcoesDaAlteracao): Pro
   if (vendasNoResumo !== null) {
     lote.set(
       doc(db, `${loja}/Resumos/${o.diaDoResumo ?? dia}`),
-      { vendas: increment(vendasNoResumo), atualizadoEm: serverTimestamp(), ultimaOperacao: operacao, schemaVersao: 2 },
+      {
+        vendas: increment(vendasNoResumo),
+        ...(o.semRegraNoResumo === undefined ? {} : { semRegraCentavos: increment(o.semRegraNoResumo) }),
+        atualizadoEm: serverTimestamp(),
+        ultimaOperacao: operacao,
+        schemaVersao: 2,
+      },
       { merge: true },
     );
   }

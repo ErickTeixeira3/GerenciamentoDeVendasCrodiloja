@@ -147,9 +147,12 @@ describe('registrarVenda (v2)', () => {
       vendas: 1,
       ultimaOperacao: `Venda-${id}-1`,
     });
+    // F11-T06: o resumo sai na schemaVersao 3, com o "sem regra" (sem regra de preço na venda, é o próprio total).
     expect(await a.ler(`${LOJA}/Resumos/${dia}`)).toMatchObject({
       vendas: 1,
       totalCentavos: 2500,
+      semRegraCentavos: 2500,
+      schemaVersao: 3,
       ultimaOperacao: `Venda-${id}-1`,
     });
   });

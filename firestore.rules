@@ -751,9 +751,9 @@ service cloud.firestore {
     }
 
     function esquemaLojaResumos(d) {
-      return d.keys().hasOnly(['atualizadoEm', 'ultimaOperacao', 'schemaVersao', 'vendas', 'canceladas', 'itensQtd', 'subtotalCentavos', 'subtotalTabelaCentavos', 'descontoCentavos', 'totalCentavos', 'taxaCentavos', 'comissaoCentavos', 'porOrigem', 'porEdicao', 'porPagamento', 'porCategoria', 'porColecao', 'porVendedor', 'semCategoria', 'semColecao'])
+      return d.keys().hasOnly(['atualizadoEm', 'ultimaOperacao', 'schemaVersao', 'vendas', 'canceladas', 'itensQtd', 'subtotalCentavos', 'subtotalTabelaCentavos', 'semRegraCentavos', 'descontoCentavos', 'totalCentavos', 'taxaCentavos', 'comissaoCentavos', 'porOrigem', 'porEdicao', 'porPagamento', 'porCategoria', 'porColecao', 'porVendedor', 'semCategoria', 'semColecao'])
         && d.keys().hasAll(['atualizadoEm', 'ultimaOperacao', 'schemaVersao', 'vendas', 'canceladas', 'itensQtd', 'subtotalCentavos', 'subtotalTabelaCentavos', 'descontoCentavos', 'totalCentavos', 'taxaCentavos', 'comissaoCentavos', 'semCategoria', 'semColecao'])
-        && d.schemaVersao == 2
+        && ((d.schemaVersao == 2) || (d.schemaVersao == 3))
         && d.vendas is int
         && d.vendas >= 0
         && d.canceladas is int
@@ -764,6 +764,7 @@ service cloud.firestore {
         && d.subtotalCentavos >= 0
         && d.subtotalTabelaCentavos is int
         && d.subtotalTabelaCentavos >= 0
+        && (!('semRegraCentavos' in d) || d.semRegraCentavos is int)
         && d.descontoCentavos is int
         && d.descontoCentavos >= 0
         && d.totalCentavos is int
@@ -779,11 +780,11 @@ service cloud.firestore {
         && (!('porColecao' in d) || d.porColecao is map)
         && (!('porVendedor' in d) || d.porVendedor is map)
         && d.semCategoria is map
-        && d.semCategoria.keys().hasOnly(['vendas', 'itensQtd', 'totalCentavos', 'subtotalTabelaCentavos'])
-        && d.semCategoria.keys().size() == 4
+        && d.semCategoria.keys().hasOnly(['vendas', 'itensQtd', 'totalCentavos', 'subtotalTabelaCentavos', 'semRegraCentavos'])
+        && d.semCategoria.keys().hasAll(['vendas', 'itensQtd', 'totalCentavos', 'subtotalTabelaCentavos'])
         && d.semColecao is map
-        && d.semColecao.keys().hasOnly(['vendas', 'itensQtd', 'totalCentavos', 'subtotalTabelaCentavos'])
-        && d.semColecao.keys().size() == 4;
+        && d.semColecao.keys().hasOnly(['vendas', 'itensQtd', 'totalCentavos', 'subtotalTabelaCentavos', 'semRegraCentavos'])
+        && d.semColecao.keys().hasAll(['vendas', 'itensQtd', 'totalCentavos', 'subtotalTabelaCentavos']);
     }
 
     function esquemaLojaVendas(d) {

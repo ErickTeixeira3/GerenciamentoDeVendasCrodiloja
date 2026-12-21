@@ -84,6 +84,7 @@ function vendaParaResumo(v: Documento, registradaEm: Date): VendaParaResumo {
       colecaoId: typeof i['colecaoId'] === 'string' ? i['colecaoId'] : null,
       quantidade: n(i['quantidade']),
       precoTabelaCentavos: n(i['precoTabelaCentavos']),
+      subtotalCentavos: n(i['subtotalCentavos']),
       totalCentavos: n(i['totalCentavos']),
     })),
     subtotalCentavos: n(v['subtotalCentavos']),

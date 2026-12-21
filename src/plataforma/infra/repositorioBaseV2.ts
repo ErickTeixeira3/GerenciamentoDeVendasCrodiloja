@@ -176,7 +176,8 @@ const comoIncrementos = (deltas: DeltasDoContador): Dados =>
     ]),
   );
 
-export function criarContadoresV2(colecao: string): ContadoresV2 {
+/** `schemaVersao`: a do formato da coleção, quando ela já passou da gravada por padrão (os resumos, F11-T06). */
+export function criarContadoresV2(colecao: string, schemaVersao: number = SCHEMA_VERSAO_GRAVADA): ContadoresV2 {
   return {
     incrementar(escritas, id, deltas, ultimaOperacao, extras = {}) {
       escritas.mesclar(id === undefined ? { colecao } : { colecao, id }, {
@@ -184,7 +185,7 @@ export function criarContadoresV2(colecao: string): ContadoresV2 {
         ...comoIncrementos(deltas),
         atualizadoEm: horaDoServidor(),
         ultimaOperacao,
-        schemaVersao: SCHEMA_VERSAO_GRAVADA,
+        schemaVersao,
       });
     },
   };

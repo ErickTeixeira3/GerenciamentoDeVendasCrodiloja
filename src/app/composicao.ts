@@ -30,7 +30,7 @@ import { criarRepositoriosDaPrecificacaoV2 } from '@modulos/precificacao/publico
 import { ORIGENS } from '@modulos/origens/colecoes';
 import { PROMOCOES } from '@modulos/promocoes/colecoes';
 import { criarRepositoriosDePromocoesV2 } from '@modulos/promocoes/publico/infra';
-import { RESUMOS } from '@modulos/relatorios/colecoes';
+import { RESUMOS, SCHEMA_VERSAO_DO_RESUMO } from '@modulos/relatorios/colecoes';
 import { criarContribuidorDoResumo, criarServicosDeRelatorios } from '@modulos/relatorios/publico/aplicacao';
 import { criarRepositorioDeResumosV2 } from '@modulos/relatorios/publico/infra';
 import {
@@ -241,7 +241,10 @@ export function criarComposicaoDoApp(
     if (comRelatorios && !contribuidores.entradas().some(([k]) => k === 'relatorios.resumoDoDia')) {
       contribuidores.registrar(
         'relatorios.resumoDoDia',
-        criarContribuidorDoResumo({ resumos: criarContadoresV2(RESUMOS), fusoHorario }),
+        criarContribuidorDoResumo({
+          resumos: criarContadoresV2(RESUMOS, SCHEMA_VERSAO_DO_RESUMO),
+          fusoHorario,
+        }),
       );
     }
     contribuidores.congelar();

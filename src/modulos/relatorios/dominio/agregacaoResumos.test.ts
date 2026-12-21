@@ -11,21 +11,23 @@ import {
   ticketMedioDe,
 } from './agregacaoResumos';
 
+// `schemaVersao` 3 (F11-T06): o "sem regra" gravado; o subtotal de tabela (sem o desconto) não entra na conta (AF-07).
 const DIA_1 = resumoDeDados({
   vendas: 2,
   itensQtd: 5,
   totalCentavos: 4300,
-  subtotalTabelaCentavos: 4800,
+  subtotalTabelaCentavos: 9999,
+  semRegraCentavos: 4800,
   porOrigem: {
-    o1: { vendas: 1, itensQtd: 3, totalCentavos: 2300, subtotalTabelaCentavos: 2300 },
-    o2: { vendas: 1, itensQtd: 2, totalCentavos: 2000, subtotalTabelaCentavos: 2500 },
+    o1: { vendas: 1, itensQtd: 3, totalCentavos: 2300, subtotalTabelaCentavos: 9999, semRegraCentavos: 2300 },
+    o2: { vendas: 1, itensQtd: 2, totalCentavos: 2000, subtotalTabelaCentavos: 9999, semRegraCentavos: 2500 },
   },
   porCategoria: {
-    c1: { vendas: 2, itensQtd: 4, totalCentavos: 4000, subtotalTabelaCentavos: 4500 },
-    c2: { vendas: 1, itensQtd: 1, totalCentavos: 300, subtotalTabelaCentavos: 300 },
+    c1: { vendas: 2, itensQtd: 4, totalCentavos: 4000, subtotalTabelaCentavos: 9999, semRegraCentavos: 4500 },
+    c2: { vendas: 1, itensQtd: 1, totalCentavos: 300, subtotalTabelaCentavos: 9999, semRegraCentavos: 300 },
   },
   porColecao: {
-    k1: { vendas: 1, itensQtd: 2, totalCentavos: 2000, subtotalTabelaCentavos: 2000 },
+    k1: { vendas: 1, itensQtd: 2, totalCentavos: 2000, subtotalTabelaCentavos: 9999, semRegraCentavos: 2000 },
   },
 });
 
@@ -34,9 +36,10 @@ const DIA_2 = resumoDeDados({
   itensQtd: 1,
   totalCentavos: 1000,
   subtotalTabelaCentavos: 1000,
+  semRegraCentavos: 1000,
   porCategoria: {
-    c1: { vendas: 1, itensQtd: 1, totalCentavos: 1000, subtotalTabelaCentavos: 1000 },
-    c3: { vendas: 1, itensQtd: 0, totalCentavos: 0, subtotalTabelaCentavos: 0 },
+    c1: { vendas: 1, itensQtd: 1, totalCentavos: 1000, subtotalTabelaCentavos: 1000, semRegraCentavos: 1000 },
+    c3: { vendas: 1, itensQtd: 0, totalCentavos: 0, subtotalTabelaCentavos: 0, semRegraCentavos: 0 },
   },
 });
 
@@ -132,6 +135,26 @@ describe('agregacaoResumos (F9-T02, F9-T03)', () => {
     });
     expect(ticketMedioDe(centavos(5300), 3)).toBe(1767);
     expect(ticketMedioDe(centavos(0), 0)).toBe(0);
+  });
+
+  it('resumo de schemaVersao 2, sem semRegraCentavos (antes do recálculo): o "sem regra" é o total (D-64)', () => {
+    const v2 = resumoDeDados({
+      vendas: 1,
+      itensQtd: 2,
+      totalCentavos: 1800,
+      subtotalTabelaCentavos: 2500,
+      porOrigem: { o1: { vendas: 1, itensQtd: 2, totalCentavos: 1800, subtotalTabelaCentavos: 2500 } },
+      semCategoria: { vendas: 1, itensQtd: 2, totalCentavos: 1800, subtotalTabelaCentavos: 2500 },
+    });
+    expect(v2.semRegraCentavos).toBe(1800);
+    expect(v2.porOrigem['o1']?.semRegraCentavos).toBe(1800);
+    expect(v2.semCategoria.semRegraCentavos).toBe(1800);
+    expect(agregarResumosPorEstrategia([v2, DIA_2], { modo: 'resumoTotal', precisaCountServidor: false })).toEqual({
+      faturamentoCentavos: 2800,
+      semRegraCentavos: 2800,
+      pedidos: 2,
+      itens: 3,
+    });
   });
 
   it('normaliza dados parciais/inválidos e calcula ranking de categorias', () => {

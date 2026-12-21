@@ -1,5 +1,6 @@
 // Resumo do dia (F6-T10.b; D-68, M11): o quanto a venda soma, a cancelada só em `canceladas`, as fatias de categoria
-// e coleção só com os próprios itens, o dia no fuso da loja e a diferença da edição e do cancelamento.
+// e coleção só com os próprios itens, o dia no fuso da loja e a diferença da edição e do cancelamento. F11-T06: o
+// "sem regra" pela conta do histórico (AF-07) e a fatia completa na primeira venda de R$ 0 (AF-38).
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -20,11 +21,13 @@ const item = (
   quantidade: number,
   tabela: number,
   total: number,
+  praticado = total,
 ): VendaParaResumo['itens'][number] => ({
   categoriaId,
   colecaoId,
   quantidade,
   precoTabelaCentavos: tabela,
+  subtotalCentavos: praticado,
   totalCentavos: total,
 });
 
@@ -35,7 +38,8 @@ const VENDA: VendaParaResumo = {
   origemId: 'feira',
   edicaoId: null,
   pagamentos: [{ forma: 'pix' }],
-  itens: [item('blusas', 'verao', 2, 5000, 7000), item(null, null, 1, 3000, 2700)],
+  // A regra baixou as blusas de 2 × 50,00 para 2 × 37,50; o desconto de 8,00 fica 5,00 nelas e 3,00 no outro item.
+  itens: [item('blusas', 'verao', 2, 5000, 7000, 7500), item(null, null, 1, 3000, 2700, 3000)],
   subtotalCentavos: 10500,
   descontoCentavos: 800,
   totalCentavos: 9700,
@@ -69,23 +73,40 @@ describe('resumo do dia', () => {
       itensQtd: 3,
       subtotalCentavos: 10500,
       subtotalTabelaCentavos: 13000,
+      // 97,00 + (100,00 − 75,00) da regra; o desconto não entra (AF-07).
+      semRegraCentavos: 12200,
       descontoCentavos: 800,
       totalCentavos: 9700,
       taxaCentavos: 100,
       comissaoCentavos: 970,
     });
-    const daVenda = { vendas: 1, itensQtd: 3, totalCentavos: 9700, subtotalTabelaCentavos: 13000 };
+    const daVenda = {
+      vendas: 1,
+      itensQtd: 3,
+      totalCentavos: 9700,
+      subtotalTabelaCentavos: 13000,
+      semRegraCentavos: 12200,
+    };
     expect(r.porOrigem).toEqual({ feira: daVenda });
     expect(r.porPagamento).toEqual({ pix: daVenda });
     expect(r.porVendedor).toEqual({ u1: daVenda });
     expect(r.porEdicao).toEqual({});
-    expect(r.porCategoria).toEqual({
-      blusas: { vendas: 1, itensQtd: 2, totalCentavos: 7000, subtotalTabelaCentavos: 10000 },
+    const blusas = {
+      vendas: 1,
+      itensQtd: 2,
+      totalCentavos: 7000,
+      subtotalTabelaCentavos: 10000,
+      semRegraCentavos: 9500,
+    };
+    expect(r.porCategoria).toEqual({ blusas });
+    expect(r.porColecao).toEqual({ verao: blusas });
+    expect(r.semCategoria).toEqual({
+      vendas: 1,
+      itensQtd: 1,
+      totalCentavos: 2700,
+      subtotalTabelaCentavos: 3000,
+      semRegraCentavos: 2700,
     });
-    expect(r.porColecao).toEqual({
-      verao: { vendas: 1, itensQtd: 2, totalCentavos: 7000, subtotalTabelaCentavos: 10000 },
-    });
-    expect(r.semCategoria).toEqual({ vendas: 1, itensQtd: 1, totalCentavos: 2700, subtotalTabelaCentavos: 3000 });
     expect(r.semColecao).toEqual(r.semCategoria);
   });
 
@@ -161,6 +182,7 @@ describe('resumo do dia', () => {
       itensQtd: 0,
       totalCentavos: 0,
       subtotalTabelaCentavos: 0,
+      semRegraCentavos: 0,
     });
   });
 
@@ -168,5 +190,35 @@ describe('resumo do dia', () => {
     expect(diferencaDoResumo(VENDA, { ...VENDA }, FUSO)).toEqual([]);
     const outroDia = { ...VENDA, registradaEm: new Date('2026-12-16T15:00:00Z') };
     expect(diferencaDoResumo(VENDA, outroDia, FUSO).map((d) => d.dia)).toEqual(['2026-12-15', '2026-12-16']);
+  });
+
+  it('regra mais cara que a tabela não vira "sem regra" (F7-T06): na venda e na linha, vale o total', () => {
+    const r = somarVendaNoResumo(resumoVazio(), {
+      ...VENDA,
+      itens: [item('blusas', null, 1, 4000, 5000, 5000)],
+      subtotalCentavos: 5000,
+      descontoCentavos: 0,
+      totalCentavos: 5000,
+      itensQtd: 1,
+    });
+    expect(r.semRegraCentavos).toBe(5000);
+    expect(r.porCategoria['blusas']?.semRegraCentavos).toBe(5000);
+  });
+
+  it('a primeira venda de R$ 0 de uma categoria no dia grava a fatia completa, com totalCentavos: 0 (AF-38)', () => {
+    const brinde: VendaParaResumo = {
+      ...VENDA,
+      itens: [item('brindes', 'verao', 1, 0, 0)],
+      subtotalCentavos: 0,
+      descontoCentavos: 0,
+      totalCentavos: 0,
+      taxaCentavos: 0,
+      comissaoCentavos: 0,
+      itensQtd: 1,
+    };
+    const [d] = diferencaDoResumo(null, brinde, FUSO);
+    const zerada = { totalCentavos: 0, subtotalTabelaCentavos: 0, semRegraCentavos: 0 };
+    expect(d?.deltas['porCategoria']).toEqual({ brindes: { vendas: 1, itensQtd: 1, ...zerada } });
+    expect(d?.deltas['porOrigem']).toEqual({ feira: { vendas: 1, itensQtd: 1, ...zerada } });
   });
 });

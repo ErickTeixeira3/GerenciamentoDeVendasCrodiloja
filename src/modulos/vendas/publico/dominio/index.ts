@@ -17,3 +17,4 @@ export * from '../../dominio/vendaV2';
 export * from '../../dominio/estoqueDaVendaV2';
 export * from '../../dominio/eventos';
 export * from '../../dominio/eventosV2';
+export * from '../../dominio/semRegra';

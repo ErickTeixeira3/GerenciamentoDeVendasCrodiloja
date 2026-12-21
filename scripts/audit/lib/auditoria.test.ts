@@ -127,6 +127,43 @@ describe('recálculo', () => {
   });
 });
 
+describe('resumo de schemaVersao 2, sem o "sem regra" (F11-T06)', () => {
+  it('é diferença da soma das vendas, e o recálculo grava o "sem regra" na schemaVersao 3', async () => {
+    const estado = migrado();
+    const caminho = `${L}/Resumos/2026-11-05`;
+    const atual = estado.get(caminho)!;
+    expect(atual['schemaVersao']).toBe(3);
+    const semRegra = (f: unknown) => {
+      const { semRegraCentavos: _s, ...resto } = f as Documento;
+      return resto;
+    };
+    const { semRegraCentavos: _total, ...v2 } = atual;
+    for (const m of ['porOrigem', 'porPagamento', 'porCategoria', 'porColecao', 'porVendedor', 'porEdicao'])
+      if (v2[m]) v2[m] = Object.fromEntries(Object.entries(v2[m] as Documento).map(([k, f]) => [k, semRegra(f)]));
+    estado.set(caminho, {
+      ...v2,
+      schemaVersao: 2,
+      semCategoria: semRegra(v2['semCategoria']),
+      semColecao: semRegra(v2['semColecao']),
+    });
+    expect(auditarEsquemas(estado, 'crodiloja').erros).toEqual([]);
+    expect(auditarInvariantes(estado, 'crodiloja').erros).toEqual([`${caminho}: ≠ soma das vendas do dia.`]);
+    const difs = diferencasDoRecalculo(estado, 'crodiloja');
+    expect(difs.map((d) => [d.caminho, d.schemaVersao])).toEqual([[caminho, 3]]);
+    const lotes: unknown[][] = [];
+    await aplicarRecalculo(
+      { projeto: 'demo-x', gravar: async (w) => (lotes.push(w), { status: 200, json: {} }) },
+      new Map([[caminho, 't1']]),
+      difs,
+      new Date('2026-12-21T10:00:00Z'),
+    );
+    const [[escrita]] = lotes as [[{ update: { fields: Record<string, unknown> } }]];
+    const campos = escrita.update.fields;
+    expect(campos['schemaVersao']).toEqual({ integerValue: '3' });
+    expect(campos).toHaveProperty('semRegraCentavos');
+  });
+});
+
 describe('tamanho (invariante 10)', () => {
   it('conta texto, número, instante, lista, mapa e referência', () => {
     expect(tamanhoNoFirestore('A/b', { x: 'ab' })).toBe(20 + 5 + 32);

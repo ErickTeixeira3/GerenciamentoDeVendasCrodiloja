@@ -355,16 +355,17 @@ O efeito das vendas fica na própria venda e na auditoria dela.
 
 O módulo nasce na F6-T01.b só com os dados. As telas vêm na F7.
 
-**`Lojas/{l}/Resumos/{AAAA-MM-DD}`** · contador · incremento nos lotes de venda, edição e cancelamento (D-68); sem custo
+**`Lojas/{l}/Resumos/{AAAA-MM-DD}`** · contador · incremento nos lotes de venda, edição e cancelamento (D-68); sem custo · `schemaVersao` 3 (a 2, sem `semRegraCentavos`, continua aceita até o recálculo; F11-T06, R-0190)
 
 | Campo | Tipo |
 |---|---|
 | `vendas`, `canceladas`, `itensQtd` | inteiro ≥ 0 |
-| `subtotalCentavos`, `subtotalTabelaCentavos` (VENHIS-05), `descontoCentavos`, `totalCentavos`, `taxaCentavos`, `comissaoCentavos` | centavos ≥ 0 |
+| `subtotalCentavos`, `subtotalTabelaCentavos` (pelo preço de tabela, sem o desconto), `descontoCentavos`, `totalCentavos`, `taxaCentavos`, `comissaoCentavos` | centavos ≥ 0 |
+| `semRegraCentavos` (VENHIS-05: o "faturamento sem regra", pela conta do histórico, `semRegra.ts` de vendas) | centavos, opcional; pode ficar negativo na transição (a edição ou o cancelamento de uma venda contada num resumo da `schemaVersao` 2), até o `audit:recalcular` |
 | `porOrigem`, `porEdicao`, `porPagamento`, `porCategoria`, `porColecao`, `porVendedor` | `{ id: fatia }` |
 | `semCategoria`, `semColecao` | fatia (M11: os itens sem categoria ou sem coleção) |
 
-Fatia: `{ vendas, itensQtd, totalCentavos, subtotalTabelaCentavos }`, todos inteiros ≥ 0.
+Fatia: `{ vendas, itensQtd, totalCentavos, subtotalTabelaCentavos, semRegraCentavos? }`, inteiros ≥ 0 (o `semRegraCentavos` como no total). A fatia que muda vai inteira, zeros incluídos (AF-38). Nos totais e nas fatias da venda inteira (origem, edição, forma, vendedor), o "sem regra" é o da venda (`semRegraDaVenda`); nas de categoria e coleção, a soma das linhas (`semRegraDaLinha`). Lido de um resumo sem o campo, vale o total (nenhuma diferença).
 
 ## 4. Tamanho dos documentos (invariante 10)
 
@@ -373,7 +374,7 @@ Nenhum documento passa de 900 KB; o limite do Firestore é 1 MiB. O teste `tests
 | Documento | Cenário medido | Tamanho (KiB, pela conta do Firestore) |
 |---|---|---|
 | `Estoques/{depositoId}` | 20.000 variantes e 5.000 lotes, ids de 20 caracteres | ≈ 811 KB, o mais perto do limite (cerca de 29 bytes por variante e 50 por lote) |
-| `Resumos/{dia}` | 1.000 categorias, 1.000 coleções, 200 origens, 200 edições, 100 vendedores, 10 formas | ≈ 260 KB (cerca de 106 bytes por entrada) |
+| `Resumos/{dia}` | 1.000 categorias, 1.000 coleções, 200 origens, 200 edições, 100 vendedores, 10 formas | ≈ 322 KB na `schemaVersao` 3 (cerca de 131 bytes por entrada; eram ≈ 260 KB sem o `semRegraCentavos`, R-0190) |
 | `Vendas/{id}` | 300 linhas, com nomes de 200 caracteres | ≈ 393 KB |
 | `Produtos/{id}` | 500 variantes e a miniatura no limite | ≈ 120 KB |
 

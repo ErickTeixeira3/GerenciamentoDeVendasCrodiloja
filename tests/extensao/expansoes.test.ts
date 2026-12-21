@@ -361,7 +361,7 @@ describe('F6-T09.b · encaixes pelos casos de uso v2', () => {
     expect(achados.erros).toEqual([]);
     const resumo = banco.ler('Empresas/emp1/Lojas/loja1/Resumos/2026-12-15') as Record<string, unknown>;
     expect(resumo['porEdicao']).toEqual({
-      'ed-2026': { vendas: 1, itensQtd: 1, totalCentavos: 5000, subtotalTabelaCentavos: 5000 },
+      'ed-2026': { vendas: 1, itensQtd: 1, totalCentavos: 5000, subtotalTabelaCentavos: 5000, semRegraCentavos: 5000 },
     });
   });
 

@@ -45,14 +45,23 @@ describe('tamanho dos maiores documentos (invariante 10: até 900 KB)', () => {
   });
 
   it('Resumos/{dia}: 1.000 categorias, 1.000 coleções, 200 origens, 200 edições, 100 vendedores e 10 formas', () => {
-    const fatia = { vendas: 9_999, itensQtd: 99_999, totalCentavos: 999_999_999, subtotalTabelaCentavos: 999_999_999 };
+    // A schemaVersao 3 (F11-T06), com o "sem regra" em cada fatia: o maior formato.
+    const fatia = {
+      vendas: 9_999,
+      itensQtd: 99_999,
+      totalCentavos: 999_999_999,
+      subtotalTabelaCentavos: 999_999_999,
+      semRegraCentavos: 999_999_999,
+    };
     const resumo = {
       ...CONTADOR_NEUTRO,
+      schemaVersao: 3,
       vendas: 9_999,
       canceladas: 99,
       itensQtd: 99_999,
       subtotalCentavos: 1,
       subtotalTabelaCentavos: 1,
+      semRegraCentavos: 1,
       descontoCentavos: 1,
       totalCentavos: 1,
       taxaCentavos: 1,

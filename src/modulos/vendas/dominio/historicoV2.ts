@@ -9,13 +9,13 @@ import {
   centavosDeReais,
   multiplicar,
   somar,
-  subtrair,
   ZERO,
   type Centavos,
 } from '@plataforma/dominio/dinheiro';
 import { casaComFiltroV1, SEM_CATEGORIA, SEM_COLECAO } from '@modulos/catalogo/publico/dominio';
 import { calcularCustoTotal, calcularLucro } from './checkout/lucro';
 import { TODAS_AS_ORIGENS, type FiltroDeVendasV1 } from './filtroDeVendasV1';
+import { semRegraDaLinha, semRegraDaVenda } from './semRegra';
 
 export interface ItemDoHistorico {
   readonly produtoId?: string;
@@ -175,27 +175,25 @@ export function diferencaGravadaDoItem(item: ItemDoHistorico): DiferencaGravadaD
   };
 }
 
+/** As linhas da venda como a conta do "sem regra" as lê (`semRegra.ts`, F11-T06). */
+const linhasParaSemRegra = (venda: VendaDoHistorico) =>
+  (venda.itens ?? []).map((item) => {
+    const d = diferencaGravadaDoItem(item);
+    return { tabelaCentavos: d.subtotalOriginalCentavos, praticadoCentavos: d.subtotalPraticadoCentavos };
+  });
+
 /**
  * Total "sem regra" da venda pela tabela gravada: `total + Σ(tabela − praticado)`. Só marca `temDiferenca` quando o
- * valor de tabela supera o total vendido (nunca risca preço quando a regra foi mais cara que a tabela).
+ * valor de tabela supera o total vendido (nunca risca preço quando a regra foi mais cara que a tabela). A decisão é a
+ * de `semRegraDaVenda`, a mesma dos resumos do dia (F11-T06, AF-07).
  */
 export function diferencaGravadaDaVenda(venda: VendaDoHistorico): DiferencaGravadaDaVenda {
-  const itens = venda.itens ?? [];
-  let original = ZERO;
-  let praticado = ZERO;
-  let algumItemMaisBarato = false;
-  for (const item of itens) {
-    const d = diferencaGravadaDoItem(item);
-    original = somar(original, d.subtotalOriginalCentavos);
-    praticado = somar(praticado, d.subtotalPraticadoCentavos);
-    if (d.temDiferenca) algumItemMaisBarato = true;
-  }
+  const linhas = linhasParaSemRegra(venda);
   const total = valorEmCentavos(venda.totalCentavos, venda.valorTotal);
-  const semRegra = Math.max(0, total + (original - praticado));
-  const totalSemRegraCentavos = centavos(semRegra);
+  const diferenca = linhas.reduce((t, l) => t + l.tabelaCentavos - l.praticadoCentavos, 0);
   return {
-    temDiferenca: algumItemMaisBarato && totalSemRegraCentavos > total,
-    totalSemRegraCentavos,
+    temDiferenca: semRegraDaVenda(total, linhas) > total,
+    totalSemRegraCentavos: centavos(Math.max(0, total + diferenca)),
   };
 }
 
@@ -205,19 +203,14 @@ function pesosParaAlocacao(itens: readonly ItemDoHistorico[], totais: readonly C
   return itens.map(() => centavos(1));
 }
 
-function totaisPorItem(venda: VendaDoHistorico): {
-  readonly descontos: readonly Centavos[];
-  readonly totais: readonly Centavos[];
-} {
+/** O total de cada linha, depois do desconto: o gravado, ou o desconto da venda alocado pelo maior resto. */
+function totaisPorItem(venda: VendaDoHistorico): readonly Centavos[] {
   const itens = venda.itens ?? [];
   const todosTemTotais =
     itens.length > 0 &&
     itens.every((i) => typeof i.totalCentavos === 'number' && typeof i.descontoAlocadoCentavos === 'number');
   if (todosTemTotais) {
-    return {
-      descontos: itens.map((i) => centavos(Math.round(i.descontoAlocadoCentavos as number))),
-      totais: itens.map((i) => centavos(Math.round(i.totalCentavos as number))),
-    };
+    return itens.map((i) => centavos(Math.round(i.totalCentavos as number)));
   }
   const subtotais = itens.map(subtotalPraticadoDoItem);
   const descontoVenda =
@@ -230,8 +223,7 @@ function totaisPorItem(venda: VendaDoHistorico): {
           ),
         );
   const descontos = alocarPeloMaiorResto(descontoVenda, subtotais).map(centavos);
-  const totais = subtotais.map((s, idx) => centavos(Math.max(0, s - (descontos[idx] ?? 0))));
-  return { descontos, totais };
+  return subtotais.map((s, idx) => centavos(Math.max(0, s - (descontos[idx] ?? 0))));
 }
 
 /**
@@ -258,9 +250,8 @@ export function calcularIndicadoresDoHistorico(
 
     if (!porItem) {
       const total = valorEmCentavos(venda.totalCentavos, venda.valorTotal);
-      const diff = diferencaGravadaDaVenda(venda);
       faturamentoCentavos = somar(faturamentoCentavos, total);
-      semRegraCentavos = somar(semRegraCentavos, diff.temDiferenca ? diff.totalSemRegraCentavos : total);
+      semRegraCentavos = somar(semRegraCentavos, centavos(semRegraDaVenda(total, linhasParaSemRegra(venda))));
       taxaTotalCentavos = somar(taxaTotalCentavos, taxaVenda);
       comissaoTotalCentavos = somar(comissaoTotalCentavos, comissaoVenda);
       itensQtd += itens.reduce((s, i) => s + (Number(i.quantidade) || 0), 0);
@@ -278,7 +269,7 @@ export function calcularIndicadoresDoHistorico(
       continue;
     }
 
-    const { descontos, totais } = totaisPorItem(venda);
+    const totais = totaisPorItem(venda);
     const pesos = pesosParaAlocacao(itens, totais);
     const taxasAlocadas = alocarPeloMaiorResto(taxaVenda, pesos);
     const comissoesAlocadas = alocarPeloMaiorResto(comissaoVenda, pesos);
@@ -287,14 +278,13 @@ export function calcularIndicadoresDoHistorico(
       if (!itemCasaComFiltro(item, filtro)) return;
       const qtd = Number(item.quantidade) || 0;
       const itemTotal = totais[idx] ?? ZERO;
-      const itemTabela = multiplicar(tabelaDoItem(item), qtd);
-      const itemDesconto = descontos[idx] ?? ZERO;
-      const itemSemRegra = centavos(Math.max(0, subtrair(itemTabela, itemDesconto)));
+      const linha = {
+        tabelaCentavos: multiplicar(tabelaDoItem(item), qtd),
+        praticadoCentavos: subtotalPraticadoDoItem(item),
+        totalCentavos: itemTotal,
+      };
       faturamentoCentavos = somar(faturamentoCentavos, itemTotal);
-      semRegraCentavos = somar(
-        semRegraCentavos,
-        Math.max(itemTotal, itemSemRegra) === itemSemRegra ? itemSemRegra : itemTotal,
-      );
+      semRegraCentavos = somar(semRegraCentavos, centavos(semRegraDaLinha(linha)));
       taxaTotalCentavos = somar(taxaTotalCentavos, centavos(taxasAlocadas[idx] ?? 0));
       comissaoTotalCentavos = somar(comissaoTotalCentavos, centavos(comissoesAlocadas[idx] ?? 0));
       itensQtd += qtd;

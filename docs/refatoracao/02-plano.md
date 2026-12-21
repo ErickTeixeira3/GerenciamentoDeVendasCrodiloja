@@ -973,7 +973,7 @@ As permissões são por ação (D-47), e o admin da plataforma pode tudo em qual
 | `RegrasPreco/{origemId}` | `nome`, `ativo`, `comissao` (Ajuste ou `null`), `descontoPadrao` (Ajuste ou `null`, automático), `precosPorCategoriaCentavos`, `precosPorColecaoCentavos`, `precosPorProdutoCentavos` + `Versoes/{n}` | gerente da loja | O id igual ao da origem garante uma regra por origem (M4) |
 | `Vendas` | Ver abaixo | todos os papéis da loja criam, editam e cancelam (D-46) | Exclusão é sempre cancelamento |
 | `VendasCustos/{vendaId}` | `itens: [{ produtoId, varianteId, custoUnitarioCentavos }]`, `custoCentavos` | só a migração | **Leitura: só quem vê custo.** Guarda o custo gravado nas 118 vendas antigas (D-13) sem mostrá-lo ao vendedor |
-| `Resumos/{AAAA-MM-DD}` | `vendas`, `canceladas`, `itensQtd`, `subtotalCentavos`, `subtotalTabelaCentavos` (pelo preço de tabela: o "faturamento sem regra", VENHIS-05), `descontoCentavos`, `totalCentavos`, `taxaCentavos`, `comissaoCentavos` e os mapas `porOrigem`, `porEdicao`, `porPagamento`, `porCategoria`, `porColecao` e `porVendedor`, cada entrada com `vendas`, `itensQtd`, `totalCentavos` e `subtotalTabelaCentavos`. Nos mapas de categoria e coleção entram só os itens daquela categoria ou coleção (M11); os itens sem uma ou outra ficam em `semCategoria` e `semColecao` | por incremento, nos lotes de venda, edição e cancelamento | D-68. Sem custo, porque o vendedor grava. O `audit:invariantes` confere com as vendas, e um script recalcula |
+| `Resumos/{AAAA-MM-DD}` | `vendas`, `canceladas`, `itensQtd`, `subtotalCentavos`, `subtotalTabelaCentavos` (pelo preço de tabela, sem o desconto), `semRegraCentavos` (o "faturamento sem regra", VENHIS-05, pela conta do histórico; `schemaVersao` 3, F11-T06, R-0190), `descontoCentavos`, `totalCentavos`, `taxaCentavos`, `comissaoCentavos` e os mapas `porOrigem`, `porEdicao`, `porPagamento`, `porCategoria`, `porColecao` e `porVendedor`, cada entrada com `vendas`, `itensQtd`, `totalCentavos`, `subtotalTabelaCentavos` e `semRegraCentavos`. Nos mapas de categoria e coleção entram só os itens daquela categoria ou coleção (M11); os itens sem uma ou outra ficam em `semCategoria` e `semColecao` | por incremento, nos lotes de venda, edição e cancelamento | D-68. Sem custo, porque o vendedor grava. O `audit:invariantes` confere com as vendas, e um script recalcula |
 | Reservada | `Caixas` (E-05) | — | Idem às reservadas da empresa |
 
 **Venda v2 (`Empresas/{empresaId}/Lojas/{lojaId}/Vendas/{id}`)**
@@ -2188,7 +2188,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **Aceite:**
       - teste diferencial entre os dois caminhos, com as vendas sintéticas;
       - `audit:invariantes` sem diferença.
-  - Status: planejada.
+  - Status: em andamento (R-0190: a conta única em `semRegra.ts`, os resumos com `semRegraCentavos` na `schemaVersao` 3, as regras e o teste diferencial; fecha o AF-38. Falta o T06.b: o `audit:recalcular` gravar na homologação e na produção, com simulação e as travas do AGENTS §6).
 - **F11-T07 · Atomicidade e concorrência** (AF-08, AF-09, AF-10).
   - **Ficha.** Três subtarefas:
     - **T07.a · Exclusão de depósito** (`useDepositos.ts` e `src/modulos/estoque/infra/repositoriosV2.ts`): desligar as origens, transferir ou zerar o estoque e excluir o depósito viram uma operação só, num lote ou numa transação (§4.4), sem deixar `depositoPadraoId` vazio.

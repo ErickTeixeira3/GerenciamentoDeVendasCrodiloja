@@ -5,3 +5,11 @@ import { chaveDaColecao, declararColecao } from '@plataforma/registros/colecoes'
 /** `Resumos/{AAAA-MM-DD}`: o contador do dia da loja (D-68), por incremento nos lotes de venda. */
 export const COLECAO_DE_RESUMOS = declararColecao('loja', 'Resumos', { dono: 'relatorios' });
 export const RESUMOS = chaveDaColecao(COLECAO_DE_RESUMOS);
+
+/**
+ * A versão do formato que o app grava nos resumos (D-64, plano §5 "Campo novo"): a 3 traz `semRegraCentavos` nos
+ * totais e nas fatias (F11-T06, AF-07). A 2, sem ele, continua aceita até o recálculo (`audit:recalcular`), e o
+ * leitor (`agregacaoResumos.ts`) a converte. Mora aqui, e não em `infra/esquemas.ts`, para quem grava não carregar
+ * os esquemas (o zod) no pacote do app.
+ */
+export const SCHEMA_VERSAO_DO_RESUMO = 3;

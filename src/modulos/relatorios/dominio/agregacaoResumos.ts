@@ -26,14 +26,23 @@ export interface ResumoAgregado {
 
 const numeroSeguro = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
+/**
+ * O "sem regra" gravado, ou, no resumo de `schemaVersao` 2, que não o tem (antes do recálculo da F11-T06), o próprio
+ * total: sem a informação, nenhuma diferença (o histórico não mostra o valor riscado). Upcaster (D-64).
+ */
+const semRegraDe = (r: Readonly<Record<string, unknown>>, totalCentavos: number): number =>
+  typeof r['semRegraCentavos'] === 'number' ? numeroSeguro(r['semRegraCentavos']) : totalCentavos;
+
 function fatiaDeDados(v: unknown): FatiaDoResumo {
   if (typeof v !== 'object' || v === null) return fatiaVazia();
   const r = v as Readonly<Record<string, unknown>>;
+  const totalCentavos = numeroSeguro(r['totalCentavos']);
   return {
     vendas: numeroSeguro(r['vendas']),
     itensQtd: numeroSeguro(r['itensQtd']),
-    totalCentavos: numeroSeguro(r['totalCentavos']),
+    totalCentavos,
     subtotalTabelaCentavos: numeroSeguro(r['subtotalTabelaCentavos']),
+    semRegraCentavos: semRegraDe(r, totalCentavos),
   };
 }
 
@@ -47,6 +56,7 @@ function mapaDeFatias(v: unknown): Record<string, FatiaDoResumo> {
 /** Converte um documento bruto de `Resumos/{dia}` para `ResumoDoDia` com padrões seguros. */
 export function resumoDeDados(dados: Readonly<Record<string, unknown>>): ResumoDoDia {
   const base = resumoVazio();
+  const totalCentavos = numeroSeguro(dados['totalCentavos']);
   return {
     ...base,
     vendas: numeroSeguro(dados['vendas']),
@@ -54,8 +64,9 @@ export function resumoDeDados(dados: Readonly<Record<string, unknown>>): ResumoD
     itensQtd: numeroSeguro(dados['itensQtd']),
     subtotalCentavos: numeroSeguro(dados['subtotalCentavos']),
     subtotalTabelaCentavos: numeroSeguro(dados['subtotalTabelaCentavos']),
+    semRegraCentavos: semRegraDe(dados, totalCentavos),
     descontoCentavos: numeroSeguro(dados['descontoCentavos']),
-    totalCentavos: numeroSeguro(dados['totalCentavos']),
+    totalCentavos,
     taxaCentavos: numeroSeguro(dados['taxaCentavos']),
     comissaoCentavos: numeroSeguro(dados['comissaoCentavos']),
     porOrigem: mapaDeFatias(dados['porOrigem']),
@@ -100,20 +111,23 @@ export function escolherEstrategiaDeIndicadores(filtro: FiltroParaResumos): Estr
   };
 }
 
-/** Soma faturamento, subtotal de tabela, pedidos e itens dos resumos do período conforme a estratégia. */
+/**
+ * Soma faturamento, "sem regra", pedidos e itens dos resumos do período conforme a estratégia. O "sem regra" é o
+ * gravado pela conta do histórico (`semRegraCentavos`, F11-T06, AF-07), e não o subtotal de tabela.
+ */
 export function agregarResumosPorEstrategia(
   resumos: readonly ResumoDoDia[],
   estrategia: Exclude<EstrategiaDeIndicadores, { readonly modo: 'local' }>,
 ): ResumoAgregado {
   let faturamento = 0;
-  let tabela = 0;
+  let semRegra = 0;
   let pedidos = 0;
   let itens = 0;
 
   for (const r of resumos) {
     if (estrategia.modo === 'resumoTotal') {
       faturamento += r.totalCentavos;
-      tabela += r.subtotalTabelaCentavos;
+      semRegra += r.semRegraCentavos;
       pedidos += r.vendas;
       itens += r.itensQtd;
       continue;
@@ -122,7 +136,7 @@ export function agregarResumosPorEstrategia(
       const f = r.porOrigem[estrategia.origemId];
       if (!f) continue;
       faturamento += f.totalCentavos;
-      tabela += f.subtotalTabelaCentavos;
+      semRegra += f.semRegraCentavos;
       pedidos += f.vendas;
       itens += f.itensQtd;
       continue;
@@ -132,7 +146,7 @@ export function agregarResumosPorEstrategia(
       const f = mapa[id];
       if (!f) continue;
       faturamento += f.totalCentavos;
-      tabela += f.subtotalTabelaCentavos;
+      semRegra += f.semRegraCentavos;
       pedidos += f.vendas;
       itens += f.itensQtd;
     }
@@ -140,7 +154,7 @@ export function agregarResumosPorEstrategia(
 
   return {
     faturamentoCentavos: centavos(Math.max(0, Math.round(faturamento))),
-    semRegraCentavos: centavos(Math.max(0, Math.round(tabela))),
+    semRegraCentavos: centavos(Math.max(0, Math.round(semRegra))),
     pedidos: Math.max(0, pedidos),
     itens: Math.max(0, itens),
   };

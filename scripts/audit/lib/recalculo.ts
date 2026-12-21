@@ -1,6 +1,8 @@
 // `audit:recalcular` (F6-T04; plano §5.3, itens 2 e 7; D-59, D-68): compara `Estoques`, `Uso` e `Resumos` gravados
 // com o recálculo (`contadores.ts`) e, só no emulador, grava os valores recalculados. Um contador gravado sem nada que o
-// justifique (dia sem vendas, mês sem vendas) volta ao valor vazio, sem apagar o documento.
+// justifique (dia sem vendas, mês sem vendas) volta ao valor vazio, sem apagar o documento. Cada contador é gravado na
+// `schemaVersao` atual da coleção: os resumos na 3 (F11-T06, `semRegraCentavos`), os outros na 2.
+import { SCHEMA_VERSAO_DO_RESUMO } from '@modulos/relatorios/infra/esquemas';
 import { SCHEMA_VERSAO_V2 } from '@plataforma/infra/esquemas/base';
 import { caminhosDaEmpresa } from '../../modelo/caminhosV2';
 import { validarDocumentoV2 } from '../../modelo/validacao';
@@ -26,10 +28,13 @@ export interface DiferencaDoContador {
   readonly atual: Documento | undefined;
   /** Os campos recalculados, sem os de controle do contador. */
   readonly esperado: Documento;
+  /** A versão do formato em que o recálculo grava o documento. */
+  readonly schemaVersao: number;
 }
 
 export function diferencasDoRecalculo(instantaneo: Instantaneo, empresaId: string): DiferencaDoContador[] {
   const esperados = new Map<string, Documento>();
+  const resumos = new Set<string>();
   const { v2 } = caminhosDaEmpresa(empresaId, 'x');
   for (const [id, saldo] of calcularEstoques(instantaneo, empresaId))
     esperados.set(v2.documento('empresa/Estoques', id), saldo);
@@ -42,21 +47,28 @@ export function diferencasDoRecalculo(instantaneo: Instantaneo, empresaId: strin
   for (const loja of lojasDaEmpresa(instantaneo, empresaId)) {
     const daLoja = caminhosDaEmpresa(empresaId, loja.id).v2;
     const dias = calcularResumos(instantaneo, empresaId, loja);
-    for (const g of filhos(instantaneo, daLoja.colecao('loja/Resumos')))
+    for (const g of filhos(instantaneo, daLoja.colecao('loja/Resumos'))) {
+      resumos.add(g.caminho);
       if (!dias.has(g.id)) esperados.set(g.caminho, resumoVazio());
-    for (const [dia, resumo] of dias) esperados.set(daLoja.documento('loja/Resumos', dia), resumo);
+    }
+    for (const [dia, resumo] of dias) {
+      const caminho = daLoja.documento('loja/Resumos', dia);
+      resumos.add(caminho);
+      esperados.set(caminho, resumo);
+    }
   }
   const diferencas: DiferencaDoContador[] = [];
-  const resumos = new Set<string>();
-  for (const loja of lojasDaEmpresa(instantaneo, empresaId))
-    for (const g of filhos(instantaneo, caminhosDaEmpresa(empresaId, loja.id).v2.colecao('loja/Resumos')))
-      resumos.add(g.caminho);
   for (const [caminho, esperado] of [...esperados].sort(([a], [b]) => a.localeCompare(b))) {
     const atual = instantaneo.get(caminho);
     // Num resumo, mapa ausente vale vazio e fatia zerada vale ausente (o contribuidor do lote, F6-T10.b).
     const comparar = (d: Documento) => (resumos.has(caminho) ? resumoComparavel(d) : d);
     if (!atual || !mesmoDocumento(comparar(semControle(atual)), comparar(esperado)))
-      diferencas.push({ caminho, atual, esperado });
+      diferencas.push({
+        caminho,
+        atual,
+        esperado,
+        schemaVersao: resumos.has(caminho) ? SCHEMA_VERSAO_DO_RESUMO : SCHEMA_VERSAO_V2,
+      });
   }
   return diferencas;
 }
@@ -82,7 +94,7 @@ export async function aplicarRecalculo(
     const dados: Documento = {
       atualizadoEm: em,
       ultimaOperacao: operacao,
-      schemaVersao: SCHEMA_VERSAO_V2,
+      schemaVersao: d.schemaVersao,
       ...d.esperado,
     };
     const problemas = validarDocumentoV2(d.caminho, dados);

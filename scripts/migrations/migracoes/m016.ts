@@ -1,5 +1,7 @@
 // M016 (F6-T04; plano §6.3; D-59, D-68, D-74): `Uso/atual`, `Uso/{AAAA-MM}` e `Resumos/{AAAA-MM-DD}` calculados dos
-// dados migrados (o resultado da M001 à M014, na ordem), pelo mesmo recálculo do `audit:invariantes`.
+// dados migrados (o resultado da M001 à M014, na ordem), pelo mesmo recálculo do `audit:invariantes`. Os resumos saem
+// na `schemaVersao` atual deles (3, com `semRegraCentavos`: F11-T06), como o recálculo os grava.
+import { SCHEMA_VERSAO_DO_RESUMO } from '@modulos/relatorios/infra/esquemas';
 import { SCHEMA_VERSAO_V2 } from '@plataforma/infra/esquemas/base';
 import { caminhosDaEmpresa } from '../../modelo/caminhosV2';
 import { calcularResumos, calcularUsoAtual, calcularUsoDosMeses, lojasDaEmpresa } from '../../audit/lib/contadores';
@@ -25,10 +27,10 @@ export function criarM016(anteriores: () => readonly Migracao[]): Migracao {
     gerar(ctx) {
       const estado = estadoMigrado(ctx, anteriores());
       const { empresaId } = ctx.empresa;
-      const contador = (dados: Documento): Documento => ({
+      const contador = (dados: Documento, schemaVersao = SCHEMA_VERSAO_V2): Documento => ({
         atualizadoEm: ctx.raiz.lidaEm,
         ultimaOperacao: OPERACAO_DOS_CONTADORES,
-        schemaVersao: SCHEMA_VERSAO_V2,
+        schemaVersao,
         ...dados,
       });
       const documentos: DocV2[] = [
@@ -41,7 +43,7 @@ export function criarM016(anteriores: () => readonly Migracao[]): Migracao {
         for (const [dia, resumo] of calcularResumos(estado, empresaId, loja)) {
           dias++;
           const caminho = caminhosDaEmpresa(empresaId, loja.id).v2.documento('loja/Resumos', dia);
-          documentos.push({ caminho, dados: contador(resumo) });
+          documentos.push({ caminho, dados: contador(resumo, SCHEMA_VERSAO_DO_RESUMO) });
         }
       }
       documentos.push(

@@ -57,6 +57,13 @@ describe('registrar a venda', () => {
     expect(resumo.data()?.['vendas']).toBe(1);
   });
 
+  it('F11-T06: o resumo na schemaVersao 3, com o "sem regra", e o do app anterior (2, sem ele) são aceitos', async () => {
+    await conferir('formato 3', true, vender(VENDEDOR, { vendaId: 'v3', formatoDoResumo: 3 }));
+    const resumo = await ler(VENDEDOR, `Empresas/${A}/Lojas/${L1}/Resumos/${DIA}`);
+    expect(resumo.data()).toMatchObject({ schemaVersao: 3, semRegraCentavos: expect.any(Number) });
+    await conferir('formato 2', true, vender(VENDEDOR, { vendaId: 'v2', formatoDoResumo: 2 }));
+  });
+
   it('brecha 1: o uso de outro mês, citando a mesma venda, é negado', async () => {
     await conferir('outro mês', false, vender(VENDEDOR, { mesDoUso: '2001-01' }));
     await conferir('somar 2', false, vender(VENDEDOR, { incrementoDoUso: 2 }));
@@ -137,6 +144,11 @@ describe('editar e cancelar a venda', () => {
       false,
       alterar(VENDEDOR, { versaoAntes: 2, cancelar: true, devolucao: { 'var-1': 1 } }),
     );
+  });
+
+  it('F11-T06: o "sem regra" do resumo é inteiro, e negativo não barra a edição (transição antes do recálculo)', async () => {
+    await conferir('fração', false, alterar(VENDEDOR, { semRegraNoResumo: 0.5 }));
+    await conferir('negativo', true, alterar(VENDEDOR, { semRegraNoResumo: -1 }));
   });
 
   it('cancelar: o resumo não desce 2', async () => {
