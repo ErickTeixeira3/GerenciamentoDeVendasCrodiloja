@@ -216,6 +216,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0190](#r-0190) | 2026-12-21 | F11-T06.a | Um só cálculo do "sem regra": `semRegra.ts` no histórico e nos resumos (`semRegraCentavos`, `schemaVersao` 3), regras, teste diferencial e fatia completa na venda de R$ 0 (AF-07, AF-38) | Não |
 | [R-0191](#r-0191) | 2026-12-21 | F11-T06.b | `audit:recalcular -- --env hml\|prod`: simulação, código de confirmação e, na produção, o plano tirado do `--backup-antes` (RSK-18); F11-T06 concluída | Não |
 | [R-0192](#r-0192) | 2026-12-21 | F11-T08 | Pré-carregamento das telas em segundo plano sem recarga da página (`cargaSobDemanda`); a tela aberta continua recarregando uma vez por versão (AF-11) | Não |
+| [R-0193](#r-0193) | 2026-12-21 | F11-T08 | Caso E2E do SHELL-32 invertido: o pré-carregamento que falha não recarrega, e a seção aberta recarrega uma vez (o `test:e2e` não tinha rodado antes da R-0192) | Não |
 
 ## Modelo de entrada
 
@@ -5916,3 +5917,27 @@ Copie o bloco abaixo para cada entrada nova.
   - a recarga continua valendo para a tela aberta, uma vez por versão (SHELL-32).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0193
+
+**2026-12-21 · F11-T08 · Caso E2E do SHELL-32 invertido: a recarga vem ao abrir a seção, e não logo depois do login (AF-11)**
+
+- **Decisões e IDs:** F11-T08 (R-0192); AF-11; SHELL-32; AGENTS.md §2.8 (mudança em fluxo de uso: rodar o `test:e2e`) e §3.8 (registrar o que falhou).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0193)` na mensagem. Sem push.
+- **Ambiente:** local, com o emulador próprio do `test:e2e`. Nenhum acesso à produção nem à homologação.
+- **O que falhou:**
+  - o commit da R-0192 (`5c974ac`) saiu com o `verify` verde, mas sem o `test:e2e`, que a mudança de fluxo pedia (AGENTS §2.8);
+  - na rodada seguinte (`shell.spec.ts` e `pdv.spec.ts`), o caso "[F4-T04] uma seção que falha ao carregar (deploy novo) recarrega a página uma vez @SHELL-32" falhou: esperava 2 cargas da página e houve 1;
+  - o caso caracterizava justamente o AF-11: com o bloco do Histórico falhando, esperava a recarga logo depois do login, vinda do pré-carregamento, antes de a pessoa abrir a seção.
+- **O que foi feito:** o caso foi invertido, como nos hotfixes da F1. O nome continua o mesmo. Agora:
+  1. depois do login, o pré-carregamento do bloco falha (`falhas > 0`); 1,5 s depois, a página continua com 1 carga e sem a chave `crodiloja_recarga_por_carga`;
+  2. abrir "Vendas" recarrega a página uma vez (2 cargas). Depois da recarga, o bloco é servido, o "Histórico de Vendas" aparece e a chave tem a versão.
+  - Documentos: o plano (status da F11-T08), a matriz (SHELL-32) e o MAPA (a linha 180-281 de `src/App.jsx`).
+- **Testes:**
+  - `npm run test:e2e -- tests/e2e/shell.spec.ts` → 17 passando;
+  - com o `telasDasSecoes.ts` de antes da R-0192 (`5c974ac~1`), o caso invertido falha ("Expected: 1, Received: 2": a página recarregou logo depois do login). Com o de agora, passa.
+- **Como verificar:** `npm run test:e2e -- tests/e2e/shell.spec.ts -g SHELL-32`.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** a espera fixa de 1,5 s segue o que já fazem `regras.spec.ts` e `vendas.spec.ts`: é o jeito de mostrar que a recarga não veio.
+- **Como reverter:** `git revert` do commit (o caso volta a esperar a recarga depois do login e falha com a R-0192).
+- **Pendências geradas:** nenhuma. As tarefas seguintes da F11 rodam o `test:e2e` das specs afetadas antes do commit, e a F11-T10 roda o `test:e2e` completo.

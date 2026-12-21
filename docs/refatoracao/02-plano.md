@@ -2204,7 +2204,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **Aceite**, com um teste de unidade para cada caso:
       - uma falha ao pré-carregar uma tela em segundo plano não recarrega a página;
       - a recarga continua valendo quando a pessoa abre uma tela que não carrega depois de um deploy.
-  - Status: concluída (R-0192).
+  - Status: concluída (R-0192, R-0193).
 - **F11-T09 · Versão do app** (AF-13, D-44, D-86).
   - **Ficha.**
     - **Altera:** o `package.json` (versão da release), o que grava `appVersao` e, se precisar, o `VersionGate`.

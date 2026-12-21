@@ -260,13 +260,18 @@ test('[F4-T04] uma seção que falha ao carregar (deploy novo) recarrega a pági
   });
   let cargas = 0;
   page.on('load', () => (cargas += 1));
-  // Só o login: a recarga pode vir logo depois dele, e o `entrar` lê a sessão na página.
+  // Só o login (o `entrar` lê a sessão na página). F11-T08 (AF-11): depois dele, o pré-carregamento da seção falha em
+  // segundo plano e não recarrega a página; antes, a recarga vinha logo depois do login, no meio do uso.
   await preencherLogin(page);
-  await expect.poll(() => cargas, { timeout: 15_000 }).toBe(2);
   await expect(page.getByRole('button', { name: 'Vendas', exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => falhas, { timeout: 15_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(1500);
+  expect(cargas).toBe(1);
+  expect(await page.evaluate(() => sessionStorage.getItem('crodiloja_recarga_por_carga'))).toBeNull();
+  // Abrir a seção que não carrega recarrega a página uma vez; depois da recarga, o bloco carrega.
   await irPara(page, 'Vendas');
-  await expect(page.getByText('Histórico de Vendas')).toBeVisible();
-  expect(falhas).toBeGreaterThan(0);
+  await expect.poll(() => cargas, { timeout: 15_000 }).toBe(2);
+  await expect(page.getByText('Histórico de Vendas')).toBeVisible({ timeout: 15_000 });
   expect(servidos).toBeGreaterThan(0);
   expect(await page.evaluate(() => sessionStorage.getItem('crodiloja_recarga_por_carga'))).toMatch(/^\d+\.\d+\.\d+/);
 });
