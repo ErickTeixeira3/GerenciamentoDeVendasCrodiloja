@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { CHAVE_DA_RECARGA, comRecarga, type AmbienteDaRecarga } from './recarga';
+import { CHAVE_DA_RECARGA, cargaSobDemanda, comRecarga, type AmbienteDaRecarga } from './recarga';
 
 function ambiente(online = true, versao = '1.0.0+abc1234') {
   const guardado = new Map<string, string>();
@@ -49,5 +49,27 @@ describe('carga sob demanda com uma recarga (F4-T04)', () => {
     const amb = ambiente(false);
     await expect(comRecarga(falhou, amb)()).rejects.toThrow('dynamically imported');
     expect(amb.recarregar).not.toHaveBeenCalled();
+  });
+});
+
+describe('pré-carregamento em segundo plano (F11-T08, AF-11)', () => {
+  it('uma falha ao pré-carregar uma tela em segundo plano não recarrega a página', async () => {
+    const amb = ambiente();
+    const carregar = vi.fn<() => Promise<never>>(falhou);
+    cargaSobDemanda(carregar, amb).precarregar();
+    await vi.waitFor(() => expect(carregar).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(amb.recarregar).not.toHaveBeenCalled();
+    expect(amb.guardado.has(CHAVE_DA_RECARGA)).toBe(false);
+  });
+
+  it('a recarga continua valendo quando a pessoa abre uma tela que não carrega depois de um deploy', async () => {
+    const amb = ambiente();
+    const carga = cargaSobDemanda(falhou, amb);
+    carga.precarregar();
+    const resultado = await Promise.race([carga.abrir(), Promise.resolve('pendente')]);
+    expect(resultado).toBe('pendente');
+    expect(amb.recarregar).toHaveBeenCalledOnce();
+    expect(amb.guardado.get(CHAVE_DA_RECARGA)).toBe(amb.versao);
   });
 });

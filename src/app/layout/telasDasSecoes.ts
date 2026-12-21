@@ -1,7 +1,8 @@
 // As telas das seções carregadas sob demanda (F4-T04): cada uma num bloco (`React.lazy`), com uma recarga se a carga
 // falhar depois de um deploy (`recarga.ts`); `precarregarTelas` as baixa logo depois do login, para as seções abrirem
-// mesmo sem rede. Desde a F5-T06, todas são telas dos módulos, pela `carregarTela` da seção (F5-T03.b2) ou da aba
-// (F5-T05.a), que leem a sessão sozinhas; as telas antigas saíram.
+// mesmo sem rede, sem a recarga: uma falha em segundo plano não recarrega a página no meio do uso (F11-T08, AF-11).
+// Desde a F5-T06, todas são telas dos módulos, pela `carregarTela` da seção (F5-T03.b2) ou da aba (F5-T05.a), que
+// leem a sessão sozinhas; as telas antigas saíram.
 import { lazy } from 'react';
 
 import type { AbaDef } from '@plataforma/registros/modulo';
@@ -9,21 +10,21 @@ import type { AbaDaSecao } from '@plataforma/ui/layout/abas';
 import { t } from '@plataforma/i18n/t';
 
 import { ABAS_DECLARADAS, MODULOS_DE_UI, SECOES_DECLARADAS, type ComponenteDaSecao } from '../modulos.ui';
-import { comRecarga } from '../recarga';
+import { cargaSobDemanda } from '../recarga';
 
 const TELAS_DOS_MODULOS = new Map(
   SECOES_DECLARADAS.flatMap((s) => {
     if (!s.carregarTela) return [];
-    const carga = comRecarga(s.carregarTela);
-    return [[s.id, { carga, Tela: lazy<ComponenteDaSecao>(carga) }] as const];
+    const carga = cargaSobDemanda(s.carregarTela);
+    return [[s.id, { carga, Tela: lazy<ComponenteDaSecao>(carga.abrir) }] as const];
   }),
 );
 
 // As telas das abas (F5-T05.a), do mesmo jeito: cada uma num bloco, com a recarga.
 const TELAS_DAS_ABAS = new Map(
   [...ABAS_DECLARADAS.values()].flat().map((a) => {
-    const carga = comRecarga(a.carregarTela);
-    return [`${a.secao}/${a.sub}`, { carga, Tela: lazy<ComponenteDaSecao>(carga) }] as const;
+    const carga = cargaSobDemanda(a.carregarTela);
+    return [`${a.secao}/${a.sub}`, { carga, Tela: lazy<ComponenteDaSecao>(carga.abrir) }] as const;
   }),
 );
 
@@ -46,12 +47,14 @@ export function abasDaSecao(
 export const telaDoModulo = (secao: string): ComponenteDaSecao | undefined => TELAS_DOS_MODULOS.get(secao)?.Tela;
 
 const CARGAS_DE_SLOTS = MODULOS_DE_UI.flatMap((m) => m.contribuicoesDeSlot ?? []).flatMap((c) =>
-  c.precarregar ? [comRecarga(c.precarregar)] : [],
+  c.precarregar ? [cargaSobDemanda(c.precarregar)] : [],
 );
 
-/** Baixa as telas das seções e dos slots antes de serem abertos (depois do login), para abrirem sem rede. */
+/**
+ * Baixa as telas das seções e dos slots antes de serem abertos (depois do login), para abrirem sem rede. Em segundo
+ * plano: uma falha não recarrega a página (AF-11); a tela que falhou tenta de novo, com a recarga, quando for aberta.
+ */
 export function precarregarTelas(): void {
-  for (const { carga } of [...TELAS_DOS_MODULOS.values(), ...TELAS_DAS_ABAS.values()])
-    void carga().catch(() => undefined);
-  for (const carga of CARGAS_DE_SLOTS) void carga().catch(() => undefined);
+  for (const { carga } of [...TELAS_DOS_MODULOS.values(), ...TELAS_DAS_ABAS.values()]) carga.precarregar();
+  for (const carga of CARGAS_DE_SLOTS) carga.precarregar();
 }

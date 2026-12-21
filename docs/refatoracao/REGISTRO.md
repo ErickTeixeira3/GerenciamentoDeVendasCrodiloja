@@ -215,6 +215,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0189](#r-0189) | 2026-12-21 | F11-T04.b | Edição de venda na tela: ajustes gravados, desconto manual, erros do contexto travam o Salvar, nomes do item novo, observação até 2.000, `contextoPreco` da origem nova e prévia do estoque com a conta v2 (AF-04, AF-05) | Não |
 | [R-0190](#r-0190) | 2026-12-21 | F11-T06.a | Um só cálculo do "sem regra": `semRegra.ts` no histórico e nos resumos (`semRegraCentavos`, `schemaVersao` 3), regras, teste diferencial e fatia completa na venda de R$ 0 (AF-07, AF-38) | Não |
 | [R-0191](#r-0191) | 2026-12-21 | F11-T06.b | `audit:recalcular -- --env hml\|prod`: simulação, código de confirmação e, na produção, o plano tirado do `--backup-antes` (RSK-18); F11-T06 concluída | Não |
+| [R-0192](#r-0192) | 2026-12-21 | F11-T08 | Pré-carregamento das telas em segundo plano sem recarga da página (`cargaSobDemanda`); a tela aberta continua recarregando uma vez por versão (AF-11) | Não |
 
 ## Modelo de entrada
 
@@ -5880,3 +5881,38 @@ Copie o bloco abaixo para cada entrada nova.
   - um aparelho que ainda não atualizou continua somando os resumos sem o "sem regra". O `audit:invariantes` sobre um backup posterior mostra isso, e o recálculo pode ser repetido. A outra saída é a `versaoMinimaApp` (D-86), a decidir na F11-T10.
 - **Como reverter:** `git revert` do commit. O script não grava nada sem `--apply --confirmar`.
 - **Pendências geradas:** o recálculo na homologação e na produção, na F11-T10.
+
+## R-0192
+
+**2026-12-21 · F11-T08 · Pré-carregamento das telas em segundo plano sem recarga da página (AF-11)**
+
+- **Decisões e IDs:** F11-T08 concluída; AF-11; plano §4.6 e D-20 (o PDV funciona sem rede); F4-T04 (R-0099, a recarga uma vez por versão); SHELL-32.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0192)` na mensagem. Sem push.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **Divergência da ficha:** a ficha (e o AF-11) apontam o `precarregarTelas` em `src/app/layout/AppShell.tsx`. O `AppShell` só chama a função; ela está em `src/app/layout/telasDasSecoes.ts`, que foi o arquivo alterado. O `AppShell.tsx` não mudou.
+- **O que foi feito:**
+  1. **`src/app/recarga.ts`:** novo `cargaSobDemanda(carregar, ambiente?)`, com a interface `CargaSobDemanda<T>`:
+     - `abrir` é o `comRecarga` de antes: a tela que a pessoa abre e que não carrega, com rede, recarrega a página uma vez por versão;
+     - `precarregar` baixa a parte sem a recarga e sem erro. Se falhar, a parte é baixada de novo quando for aberta, pelo `abrir`.
+  2. **`src/app/layout/telasDasSecoes.ts`:** as telas das seções, das abas e dos slots vêm de `cargaSobDemanda`. O `React.lazy` usa o `abrir`, e o `precarregarTelas` usa o `precarregar`. Antes, o pré-carregamento usava a mesma carga com a recarga: uma falha passageira logo depois do login recarregava a página, mesmo no meio de uma venda.
+  3. **Documentos:**
+     - plano: F11-T08 concluída;
+     - matriz: SHELL-32 ganhou os testes novos;
+     - MAPA: a linha 180-281 de `src/App.jsx`.
+- **Testes:**
+  - `src/app/recarga.test.ts`, novo bloco "pré-carregamento em segundo plano (F11-T08, AF-11)", 2 casos:
+    - a falha ao pré-carregar não recarrega nem marca a versão na aba;
+    - depois de uma falha no pré-carregamento, abrir a tela recarrega uma vez e marca a versão;
+  - novo `src/app/layout/telasDasSecoes.test.tsx` (jsdom), 2 casos, com as telas declaradas falhando (`vi.mock('../modulos.ui')`) e o `location.reload` substituído:
+    - o `precarregarTelas` não recarrega a página nem grava a chave da recarga no `sessionStorage`;
+    - abrir a tela de vendas (`telaDoModulo('vendas')`, dentro de um `Suspense`) recarrega uma vez;
+  - o primeiro caso do `telasDasSecoes.test.tsx` falha com o `telasDasSecoes.ts` do commit anterior (o pré-carregamento recarregava) e passa com o novo.
+- **Como verificar:**
+  - `npx vitest run src/app/recarga.test.ts src/app/layout/telasDasSecoes.test.tsx` → 8 testes passando;
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum. Sai com a R9 (F11-T10).
+- **Riscos e pontos de atenção:**
+  - uma tela cujo pré-carregamento falhou é baixada de novo ao ser aberta. Sem rede, ela mostra o aviso da seção com "Tentar de novo", como antes;
+  - a recarga continua valendo para a tela aberta, uma vez por versão (SHELL-32).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
