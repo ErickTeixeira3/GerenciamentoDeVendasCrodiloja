@@ -210,6 +210,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0184](#r-0184) | 2026-12-21 | F0-T00 | Plano: Q-32 a Q-38 respondidas pelo usuário (todas pela recomendação), decisões D-88 a D-94 e tarefas desbloqueadas | Não |
 | [R-0185](#r-0185) | 2026-12-21 | F11-T01 | Recriar depois de excluir: `edicao` aceita a restauração (D-87), regra de preço recriada sobre a excluída e foto reanexada (AF-01) | Não |
 | [R-0186](#r-0186) | 2026-12-21 | F11-T03 | Vendas pendentes: valor em centavos e conferência das herdadas depois de recarregar, com E2E da recusa e do recarregamento (AF-03) | Não |
+| [R-0187](#r-0187) | 2026-12-21 | F11-T04.a | Edição de venda antiga: desconto limitado ao subtotal e ajustes gravados preservados, encolhidos na proporção quando limitados (AF-04) | Não |
 
 ## Modelo de entrada
 
@@ -5592,3 +5593,32 @@ Copie o bloco abaixo para cada entrada nova.
   - `src/app/composicao.ts` está com 392 linhas (limite 400 do `check:tamanho`).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0187
+
+**2026-12-21 · F11-T04.a · Edição de venda antiga: desconto limitado ao subtotal e ajustes gravados preservados (AF-04)**
+
+- **Decisões e IDs:** AF-04 (parte do domínio); F7-T04 (R-0147); plano §5.7, S-04, D-15, D-75; itens VENEDI-08 e VENEDI-12.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0187)` na mensagem. Sem push.
+- **Ambiente:** local. Nenhum acesso à produção nem à homologação.
+- **O que foi feito** (`src/modulos/vendas/dominio/edicao/edicaoV2Legado.ts`, `calcularModoLegado`):
+  1. **Desconto limitado ao subtotal.** Antes, o desconto gravado (ou o manual em valor) passava inteiro, mesmo depois de remover itens: com subtotal R$ 2,00 e desconto R$ 3,00, o total ficava em 0 (`naoNegativo`), e `subtotal − desconto = total` deixava de fechar. Agora o desconto é `min(desconto pedido, subtotal)`.
+  2. **Ajustes gravados** (`ajustesOriginaisLimitados`, nova, interna ao arquivo): sem desconto manual, os `ajustesOriginais` continuam como estão, em cópia. Se o desconto foi limitado, o `valorCentavos` de cada ajuste encolhe na proporção, pelo maior resto (`alocarPeloMaiorResto`), e a soma passa a ser o desconto limitado. Os outros campos (tipo, `refId`, nome, `config` e `baseCentavos`) não mudam, como já fazia a edição v1 ao manter o desconto (`manteveDesconto` em `repositoriosV2.ts`).
+  3. O desconto manual em valor acima do subtotal também é limitado; o ajuste `MANUAL` grava o valor limitado.
+- **Divergência registrada:** a auditoria dizia que `calcularModoLegado` não recebe os ajustes (linha 317 grava `[]`). O domínio já recebia `ajustesOriginais` desde a F7-T04 e os copiava; quem nunca os passa é o hook `useEditarVenda.ts`, o que fica para a F11-T04.b. O que faltava no domínio era o limite.
+- **Testes** (novo arquivo `src/modulos/vendas/dominio/edicao/edicaoV2Legado.test.ts`, porque o `edicaoV2.test.ts` está com 398 linhas): 4 casos de uma venda antiga de R$ 18,00 com R$ 3,00 em dois ajustes (promoção R$ 2,00 e forma R$ 1,00):
+  - sem remover itens: os ajustes saem iguais aos gravados;
+  - removendo o item de R$ 16,00: subtotal R$ 2,00, desconto R$ 2,00, total 0, ajustes 133 e 67 centavos;
+  - removendo o item de R$ 2,00: o desconto ainda cabe, e nada muda;
+  - desconto manual de R$ 5,00 num subtotal de R$ 2,00: fica em R$ 2,00.
+
+  Todos conferem que `subtotal − desconto = total` e que os ajustes e o desconto alocado nos itens somam o desconto. Antes da correção, os 2 casos que limitam falham ("expected … to match object { subtotalCentavos: 200, … }").
+- **Arquivos:**
+  - alterados: `src/modulos/vendas/dominio/edicao/edicaoV2Legado.ts`;
+  - novos: `src/modulos/vendas/dominio/edicao/edicaoV2Legado.test.ts`;
+  - documentação: plano (status da F11-T04), MAPA (subtotal, total e prévia da edição), matriz (VENEDI-08 e VENEDI-12) e este registro.
+- **Como verificar:** `npx vitest run src/modulos/vendas/dominio/edicao` → 3 arquivos, 16 testes passando; `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum agora. Vai com a R9 (F11-T10).
+- **Riscos e pontos de atenção:** a proporção é a do valor gravado de cada ajuste, não a da cascata original. É a regra mais simples que fecha a soma sem inventar uma nova ordem de aplicação para uma venda antiga.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F11-T04.b (tela), já planejada.

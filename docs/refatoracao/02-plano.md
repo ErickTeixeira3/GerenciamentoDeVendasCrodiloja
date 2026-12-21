@@ -2168,7 +2168,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - um teste que falhava antes para cada item;
     - os E2E da edição passando;
     - o VENEDI-09 corrigido na matriz.
-  - Status: planejada.
+  - Status: em andamento. T04.a concluída (R-0187: desconto limitado ao subtotal e ajustes gravados preservados, encolhidos na proporção quando o desconto é limitado; o domínio já recebia os `ajustesOriginais`, e quem não os passa é o hook, na T04.b).
 - **F11-T05 · Sincronização incremental** (AF-06, F9-T01).
   - **Ficha.**
     - **Altera:** `src/plataforma/infra/sync/sincronizacaoIncremental.ts`.

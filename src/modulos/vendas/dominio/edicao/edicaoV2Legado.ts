@@ -7,6 +7,7 @@ import {
   alocarPeloMaiorResto,
   centavos,
   centavosDeReais,
+  minimo,
   multiplicar,
   naoNegativo,
   somar,
@@ -275,15 +276,31 @@ export const paraAjustesDaTela = (ajustes: readonly AjusteDaVendaV2[]): AjusteCa
     desligado: false,
   }));
 
+/**
+ * Os ajustes gravados da venda, mantidos como estão (F11-T04, AF-04). Se o desconto foi limitado ao subtotal, os
+ * valores encolhem na proporção de cada um, pelo maior resto, e passam a somar o desconto limitado.
+ */
+function ajustesOriginaisLimitados(
+  originais: readonly AjusteDaVendaV2[],
+  descontoCentavos: Centavos,
+): AjusteDaVendaV2[] {
+  const valores = originais.map((a) => a.valorCentavos);
+  if (valores.reduce((t, v) => t + v, 0) <= descontoCentavos) return originais.map((a) => ({ ...a }));
+  const limitados = alocarPeloMaiorResto(descontoCentavos, valores);
+  return originais.map((a, i) => ({ ...a, valorCentavos: limitados[i] ?? 0 }));
+}
+
 export function calcularModoLegado(entrada: EntradaDaEdicaoV2): ResultadoDaEdicaoV2 {
   const subtotais = entrada.itens.map((i) => multiplicar(i.precoUnitarioCentavos, i.quantidade));
   const subtotalCentavos = somar(...subtotais);
   const manual = entrada.descontoManual;
-  const descontoCentavos = entrada.descontoEditadoManualmente
+  const descontoPedido = entrada.descontoEditadoManualmente
     ? manual
       ? valorDoAjuste(subtotalCentavos, manual)
       : ZERO
     : entrada.descontoOriginalCentavos;
+  // F11-T04 (AF-04): o desconto nunca passa do subtotal, para `subtotal − desconto = total` fechar ao remover itens.
+  const descontoCentavos = naoNegativo(minimo(descontoPedido, subtotalCentavos));
   const alocados = alocarPeloMaiorResto(descontoCentavos, subtotais).map(centavos);
   const totalCentavos = naoNegativo(subtrair(subtotalCentavos, descontoCentavos));
 
@@ -314,7 +331,7 @@ export function calcularModoLegado(entrada: EntradaDaEdicaoV2): ResultadoDaEdica
           },
         ]
       : []
-    : [...(entrada.ajustesOriginais ?? [])];
+    : ajustesOriginaisLimitados(entrada.ajustesOriginais ?? [], descontoCentavos);
 
   const itens: ItemDaVendaV2[] = entrada.itens.map((item, idx) => {
     const sub = subtotais[idx] ?? ZERO;
