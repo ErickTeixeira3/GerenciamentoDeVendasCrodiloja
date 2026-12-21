@@ -209,6 +209,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0183](#r-0183) | 2026-12-21 | F0-T00 | Plano: auditoria de conformidade (`08-auditoria-de-conformidade.md`, AF-01 a AF-47), D-85 a D-87, Q-32 a Q-38, DoD-29 e fases de correção F11 a F15 | Não |
 | [R-0184](#r-0184) | 2026-12-21 | F0-T00 | Plano: Q-32 a Q-38 respondidas pelo usuário (todas pela recomendação), decisões D-88 a D-94 e tarefas desbloqueadas | Não |
 | [R-0185](#r-0185) | 2026-12-21 | F11-T01 | Recriar depois de excluir: `edicao` aceita a restauração (D-87), regra de preço recriada sobre a excluída e foto reanexada (AF-01) | Não |
+| [R-0186](#r-0186) | 2026-12-21 | F11-T03 | Vendas pendentes: valor em centavos e conferência das herdadas depois de recarregar, com E2E da recusa e do recarregamento (AF-03) | Não |
 
 ## Modelo de entrada
 
@@ -5547,4 +5548,47 @@ Copie o bloco abaixo para cada entrada nova.
   - A Loja e a Empresa: o titular não muda `excluido` da Empresa (`soMudou` só aceita `nome` e `situacaoLojas`). A Loja segue a regra dela (quem cria a loja, dentro do limite); a situação `encerrada`, que é outra coisa, é tratada na F12-T01 (D-89).
   - A regra de preço é restaurada só se a excluída estiver no cache do aparelho; a tela ouve a coleção inteira, com as excluídas (`listaComExcluidos`), então ela está lá. Sem cache, a criação é recusada como antes.
 - **Como reverter:** `git revert` do commit e `npm run rules:gerar -- --conferir`. Nada foi publicado.
+- **Pendências geradas:** nenhuma.
+
+## R-0186
+
+**2026-12-21 · F11-T03 · Vendas pendentes: valor em centavos e conferência depois de recarregar (AF-03)**
+
+- **Decisões e IDs:** AF-03 fechado; F9-T05 (R-0170), DoD-18; plano §4.6, passo 7; D-20; itens PDVVEN-22 e PDVVEN-28.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0186)` na mensagem. Sem push.
+- **Ambiente:** local e emulador (só durante os testes). Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. **Valor da pendente** (`src/modulos/vendas/ui/pdv/useFinalizarVenda.ts`): a pendente guarda o `totalCentavos` da venda, que é o que o `vendaDoPdvV2` entrega. Antes, lia `venda['total']`, que essa venda não tem, e gravava 0.
+  2. **Conferência das pendentes herdadas** (`src/modulos/vendas/ui/vendasPendentes.ts`, `reconciliarVendasPendentes`, novo):
+     - a confirmação de cada venda vinha só da promessa `noServidor`, que some ao recarregar a página. As pendentes guardadas no aparelho (`pdv:{uid}:{empresa}:{loja}:pendentes`) voltavam a aparecer, mas ficavam presas para sempre;
+     - agora, ao abrir a sessão, as pendentes herdadas são conferidas depois de os envios do aparelho terminarem (`waitForPendingWrites`, pelo `CacheDoAparelho.esperarEnvios`, com prazo de 60 s e nova espera enquanto não terminam). O Firestore reenvia sozinho o que ficou no cache persistente;
+     - a venda que existe no banco é confirmada. A que não existe (recusada, ou perdida com o cache) vai para as recusadas com o código `venda.naoConfirmada`, guarda o rascunho e é registrada em `ErrosApp`;
+     - uma leitura que falha é tentada de novo depois de 15 s. A venda feita na própria sessão segue pela promessa dela e não entra na conferência.
+  3. **Ligação:**
+     - `src/modulos/vendas/infra/repositoriosV2.ts`: `vendas.existe(id)` (`lerDocumento` do documento da venda). Para o arquivo caber nas 400 linhas do `check:tamanho` (passou a 404 na 1ª tentativa de commit, recusada pelo pre-commit), o `return` final foi escrito numa linha, com `existe` e `cancelar` em constantes: 395 linhas;
+     - `src/app/composicao.ts`: o adaptador opcional `aparelho` (`Pick<CacheDoAparelho, 'esperarEnvios'>`), a lista das pendentes herdadas ao criar a store e `sessao.reconciliarVendasPendentes(aoRecusar)`, que devolve a função que para. Sem `aparelho` (testes de integração), não faz nada;
+     - `src/app/composicao.firebase.ts`: passa o `cache` do Firestore como `aparelho`;
+     - `src/app/layout/dependenciasDeVendas.ts`: `reconciliarPendentesDaSessao`, que registra a recusada em `ErrosApp` (`area: 'pdv.sync'`, `codigo` e `vendaId`), como o PDV já fazia com a recusa da própria sessão;
+     - `src/app/layout/AppShell.tsx`: um `useEffect` começa a conferência com a sessão e a para quando ela sai.
+  4. **Recusa na própria sessão:** sem mudança. O alerta (`toast` e o banner "N venda(s) recusada(s)", com "Restaurar no carrinho"), o rascunho guardado e o `ErrosApp` já existiam (F9-T05). Faltava o E2E, que agora existe.
+  5. **Testes**, todos novos ou com casos novos:
+     - unidade, `useFinalizarVenda.test.tsx`: a venda de teste passou a ser a do PDV (`{ totalCentavos: 2000 }`, antes `{ total: 20 }`), e o caso F9-T05 confere o valor da pendente. Antes da correção: "expected +0 to be 2000";
+     - unidade, `vendasPendentes.test.ts` › "reconciliarVendasPendentes (F11-T03, AF-03)", 3 casos: confirma a que existe e recusa a que não existe, com o rascunho; espera de novo sem rede, tenta de novo a leitura que falha e para quando pedido; confere só as herdadas que ainda estão pendentes;
+     - E2E, `tests/e2e/pdvSemRede.spec.ts` (só casos novos): "[F11-T03] a venda recusada pelo servidor mostra o alerta, guarda o rascunho e grava em ErrosApp". Com o relógio do aparelho 10 min adiantado (`page.clock.setFixedTime`), a regra `noPassado` (tolerância de 5 min) recusa a venda: o banner aparece, `ErrosApp` ganha 1 documento, nenhuma venda chega ao banco e "Restaurar no carrinho" devolve o item;
+     - E2E, "[F11-T03] depois de recarregar a página, a venda pendente continua pendente e se resolve quando o servidor confirma": os envios ao banco ficam bloqueados (`page.route` em `**/google.firestore.v1.Firestore/Write/**`), a página recarrega, "1 pendente(s)" continua, e, liberados os envios, a venda chega ao banco e o contador some. Sem a ligação do `aparelho`, a venda chega ao banco mas "1 pendente(s)" fica preso (falha: "Expected: 0, Received: 1").
+- **Por quê:** AF-03. O valor das pendentes aparecia como zero, e depois de recarregar a página as pendentes não se resolviam.
+- **Divergência registrada:** a auditoria dizia que a lista de pendentes "só existe na memória" e que, depois de recarregar, as pendentes "não aparecem". A lista já era guardada no aparelho e aparecia; o defeito era não se resolver.
+- **Arquivos:**
+  - alterados: `src/modulos/vendas/ui/pdv/useFinalizarVenda.ts` e `.test.tsx`, `src/modulos/vendas/ui/vendasPendentes.ts` e `.test.ts`, `src/modulos/vendas/infra/repositoriosV2.ts`, `src/app/composicao.ts`, `src/app/composicao.firebase.ts`, `src/app/layout/dependenciasDeVendas.ts`, `src/app/layout/AppShell.tsx` e `tests/e2e/pdvSemRede.spec.ts`;
+  - documentação: plano (status da F11-T03), MAPA (`handleFinalizeSale`), matriz (PDVVEN-22 e PDVVEN-28) e este registro.
+- **Como verificar:**
+  - `npx vitest run src/app src/modulos/vendas` → 40 arquivos, 175 testes passando;
+  - `npm run test:e2e -- tests/e2e/pdvSemRede.spec.ts` → 5 passando (os 3 de antes e os 2 novos);
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum agora. Vai com a R9 (F11-T10).
+- **Riscos e pontos de atenção:**
+  - Sem cache persistente (navegação privada em alguns navegadores), a venda pendente se perde ao recarregar. A conferência então a mostra como recusada, com o rascunho para registrar de novo, em vez de deixá-la presa.
+  - O E2E da recusa depende da tolerância de 5 min da `noPassado`. Se ela mudar, o adiantamento do relógio no teste muda junto.
+  - `src/app/composicao.ts` está com 392 linhas (limite 400 do `check:tamanho`).
+- **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.

@@ -38,9 +38,14 @@ import {
   type ContribuidorDoLoteDeVendaV2,
 } from '@modulos/vendas/publico/aplicacao';
 import { criarRepositoriosDeVendasV2 } from '@modulos/vendas/publico/infra';
-import { criarCarrinhoDaSessao, criarStoreDeVendasPendentes } from '@modulos/vendas/publico/ui';
+import {
+  criarCarrinhoDaSessao,
+  criarStoreDeVendasPendentes,
+  reconciliarVendasPendentes,
+} from '@modulos/vendas/publico/ui';
 import type { Ator } from '@plataforma/acesso/acesso';
 import { criarArmazenamentoDaSessao, type ArmazenamentoLocal } from '@plataforma/aplicacao/armazenamentoLocal';
+import type { CacheDoAparelho } from '@plataforma/aplicacao/aparelho';
 import type { Autenticacao, ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import {
   ATOR_SEM_ACESSO,
@@ -97,6 +102,8 @@ export interface AdaptadoresDoApp {
   readonly appVersao: string;
   /** Opcional: quando ausente, usa `criarParticipacoesV2` sobre a fonte de dados. */
   readonly participacoes?: FonteDeParticipacoes;
+  /** Os envios do aparelho (F11-T03); sem ele, as vendas pendentes herdadas não são conferidas. */
+  readonly aparelho?: Pick<CacheDoAparelho, 'esperarEnvios'>;
 }
 
 /** A empresa e a loja em que a conta entra (a conta vem à parte). */
@@ -286,6 +293,9 @@ export function criarComposicaoDoApp(
       ...sessaoF8,
     };
     const casosDeUso = { estoque: estoque.casosDeUso, vendas: vendas.casosDeUso };
+    const vendasPendentes = criarStoreDeVendasPendentes(armazenamento);
+    const herdadas = vendasPendentes.getState().pendentes.map((p) => p.id);
+    const { aparelho } = adaptadores;
     const stores = criarColecoesDaSessao();
     return {
       repositorios,
@@ -305,7 +315,17 @@ export function criarComposicaoDoApp(
       }),
       colecoes: stores,
       carrinho: criarCarrinhoDaSessao(armazenamento),
-      vendasPendentes: criarStoreDeVendasPendentes(armazenamento),
+      vendasPendentes,
+      /** Confere as vendas pendentes herdadas do aparelho (F11-T03); devolve a função que para. */
+      reconciliarVendasPendentes: (aoRecusar: (vendaId: string) => void): (() => void) =>
+        aparelho
+          ? reconciliarVendasPendentes(
+              vendasPendentes,
+              herdadas,
+              { esperarEnvios: (prazoMs) => aparelho.esperarEnvios(prazoMs), existe: vendas.vendas.existe },
+              aoRecusar,
+            )
+          : () => undefined,
       selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, stores),
       rascunhos: { origens: criarRascunhoDasOrigens() },
       ligarColecoes: (avisar: AvisarFalhaDeLeitura) => ligarColecoes(stores, repositorios, avisar),

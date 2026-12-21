@@ -107,6 +107,48 @@ test.describe('sem rede', () => {
     expect(await novas()).toHaveLength(1);
   });
 
+  test('[F11-T03] a venda recusada pelo servidor mostra o alerta, guarda o rascunho e grava em ErrosApp @PDVVEN-22 @PDVVEN-28', async ({
+    page,
+    banco,
+  }) => {
+    await abrirPdv(page);
+    // O relógio do aparelho 10 minutos adiantado: a regra `noPassado` (até 5 min) recusa a venda no servidor.
+    await page.clock.setFixedTime(new Date(Date.now() + 10 * 60_000));
+    await adicionar(page, D.chaveiro.nome);
+    await carrinho(page).getByTitle('Finalizar Venda').click();
+    await expect(page.getByText('Venda Registrada!')).toBeVisible();
+    await page.getByRole('button', { name: /Nova Venda/ }).click();
+    await expect(page.getByText('1 venda(s) recusada(s)')).toBeVisible({ timeout: 20_000 });
+    await expect.poll(async () => (await banco.colecao('ErrosApp')).length, { timeout: 20_000 }).toBe(1);
+    const novas = async () => (await banco.colecao(`${LOJA}/Vendas`)).filter((v) => !v.id.startsWith('v-'));
+    expect(await novas()).toHaveLength(0);
+    await expect(carrinho(page).getByText(D.chaveiro.nome)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Restaurar no carrinho' }).click();
+    await expect(carrinho(page).getByText(D.chaveiro.nome)).toBeVisible();
+    await expect(page.getByText('1 venda(s) recusada(s)')).toHaveCount(0);
+  });
+
+  test('[F11-T03] depois de recarregar a página, a venda pendente continua pendente e se resolve quando o servidor confirma @PDVVEN-22', async ({
+    page,
+    banco,
+  }) => {
+    await abrirPdv(page);
+    // Só os envios ao banco ficam bloqueados: as leituras seguem, e a página recarrega normalmente.
+    const ENVIOS = '**/google.firestore.v1.Firestore/Write/**';
+    await page.route(ENVIOS, (rota) => rota.abort());
+    await adicionar(page, D.chaveiro.nome);
+    await carrinho(page).getByTitle('Finalizar Venda').click();
+    await expect(page.getByText('Venda Registrada!')).toBeVisible();
+    await expect(page.getByText('1 pendente(s)')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('1 pendente(s)')).toBeVisible();
+    const novas = async () => (await banco.colecao(`${LOJA}/Vendas`)).filter((v) => !v.id.startsWith('v-'));
+    expect(await novas()).toHaveLength(0);
+    await page.unroute(ENVIOS);
+    await expect.poll(async () => (await novas()).length, { timeout: 60_000 }).toBe(1);
+    await expect(page.getByText('1 pendente(s)')).toHaveCount(0, { timeout: 60_000 });
+  });
+
   test('[F9-T05] exibe alerta quando o relógio do aparelho diverge mais de 5 minutos do servidor @SHELL-31', async ({
     page,
   }) => {

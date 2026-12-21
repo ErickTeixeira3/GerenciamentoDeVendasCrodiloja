@@ -2151,7 +2151,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - depois de recarregar a página, as vendas ainda não confirmadas voltam a aparecer como pendentes e se resolvem quando o servidor confirma;
       - uma venda recusada pelo servidor mostra o alerta, guarda o rascunho e grava em `ErrosApp` (§4.6, passo 7), com um E2E novo da recusa;
       - o E2E de venda sem rede continua passando.
-  - Status: planejada.
+  - Status: concluída (R-0186; fecha o AF-03). A fila já era guardada no aparelho; faltavam o valor e a conferência das herdadas depois de recarregar.
 - **F11-T04 · Edição de venda** (AF-04, AF-05, F7-T04, VENEDI-09).
   - **Ficha.** Duas subtarefas:
     - **T04.a · Domínio.**

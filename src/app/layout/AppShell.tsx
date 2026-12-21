@@ -40,7 +40,11 @@ import { ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 import { ProvedorDeSlots } from '@plataforma/ui/layout/Slots';
 
-import { dependenciasDePdvDaSessao, dependenciasDoHistoricoDaSessao } from './dependenciasDeVendas';
+import {
+  dependenciasDePdvDaSessao,
+  dependenciasDoHistoricoDaSessao,
+  reconciliarPendentesDaSessao,
+} from './dependenciasDeVendas';
 import { dependenciasDePrecos } from './dependenciasDePrecos';
 import { podeVerAba, podeVerSecao } from './permissoesDeTela';
 import { ProvedoresDePrecos } from './ProvedoresDePrecos';
@@ -91,6 +95,10 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
 
   // Depois do login, as telas das seções são baixadas antes de abertas, para abrirem sem rede (F4-T04).
   useEffect(() => precarregarTelas(), []);
+  useEffect(
+    () => reconciliarPendentesDaSessao(sessao, onde.empresaId, onde.lojaId, errosApp),
+    [sessao, onde.empresaId, onde.lojaId, errosApp],
+  );
 
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);

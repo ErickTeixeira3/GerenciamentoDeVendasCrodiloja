@@ -3,7 +3,7 @@
 // mudar itens, desconto nem forma) e um 2º toque em "Finalizar" é ignorado. Gravada, sai do carrinho só o que foi
 // vendido (`descartarVendaEnviada`) e a observação, que foi com a venda; antes, o carrinho inteiro era limpo e um
 // item posto durante a gravação sumia.
-import { centavosDeReais } from '@plataforma/dominio/dinheiro';
+import { centavos, ZERO } from '@plataforma/dominio/dinheiro';
 import type { ErroApp, Result } from '@plataforma/dominio/erros';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
@@ -45,11 +45,12 @@ export function useFinalizarVenda(
       return null;
     }
     const rascunhoEnviado = { ...estadoInicial, itens: enviados };
-    const totalBruto = typeof venda['total'] === 'number' ? venda['total'] : 0;
+    // A venda do PDV (`vendaDoPdvV2`) leva o total em centavos (AF-03: antes, lia `total`, que ela não tem, e dava 0).
+    const total = venda['totalCentavos'];
     vendasPendentes?.adicionarPendente({
       id: r.valor.id,
       rascunho: rascunhoEnviado,
-      totalCentavos: centavosDeReais(totalBruto),
+      totalCentavos: Number.isInteger(total) ? centavos(total as number) : ZERO,
       criadaEmMs: agoraMs(),
     });
     void r.valor.noServidor.then((s) => {

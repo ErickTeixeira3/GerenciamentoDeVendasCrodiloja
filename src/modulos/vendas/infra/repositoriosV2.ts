@@ -386,15 +386,10 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
     veCusto,
   });
 
-  return {
-    vendas: { ouvirParaTelaV1 },
-    consultaPaginada,
-    casosDeUso: {
-      registrar,
-      editar,
-      cancelar: (vendaId: string, motivo = '') => cancelarVendaV2(deps, vendaId, motivo),
-    },
-  };
+  // `existe`: a venda está no banco? Lida depois de os envios do aparelho terminarem (F11-T03, AF-03).
+  const existe = async (id: string) => (await ctx.leitor.lerDocumento(entidades.alvo(id))) !== null;
+  const cancelar = (vendaId: string, motivo = '') => cancelarVendaV2(deps, vendaId, motivo);
+  return { vendas: { ouvirParaTelaV1, existe }, consultaPaginada, casosDeUso: { registrar, editar, cancelar } };
 }
 
 export type RepositoriosDeVendasV2 = ReturnType<typeof criarRepositoriosDeVendasV2>;

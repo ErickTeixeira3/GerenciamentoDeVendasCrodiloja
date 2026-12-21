@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { criarArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
 import { criarCarrinhoDaSessao, DESCONTO_MANUAL_ZERADO, type RascunhoDoCarrinho } from './carrinho';
-import { criarStoreDeVendasPendentes, restaurarRascunhoNoCarrinho } from './vendasPendentes';
+import {
+  criarStoreDeVendasPendentes,
+  reconciliarVendasPendentes,
+  restaurarRascunhoNoCarrinho,
+  VENDA_NAO_CONFIRMADA,
+} from './vendasPendentes';
 
 const rascunhoBase: RascunhoDoCarrinho = {
   versao: 2,
@@ -71,5 +76,79 @@ describe('vendasPendentes (F9-T05)', () => {
 
     recarregada.removerRejeitada('v2');
     expect(recarregada.getState().rejeitadas).toEqual([]);
+  });
+});
+
+describe('reconciliarVendasPendentes (F11-T03, AF-03)', () => {
+  const escopo = { uid: 'u1', empresaId: 'emp1', lojaId: 'l1' };
+  /** As pendentes de antes de recarregar a página: a store nova lê do mesmo armazenamento. */
+  function depoisDeRecarregar(ids: readonly string[]) {
+    const memoria = criarArmazenamentoEmMemoria();
+    const antes = criarStoreDeVendasPendentes(criarArmazenamentoDaSessao(memoria, escopo));
+    for (const id of ids)
+      antes.adicionarPendente({ id, rascunho: rascunhoBase, totalCentavos: centavos(2000), criadaEmMs: 1 });
+    return criarStoreDeVendasPendentes(criarArmazenamentoDaSessao(memoria, escopo));
+  }
+  const ate = (condicao: () => boolean) => vi.waitFor(() => expect(condicao()).toBe(true));
+
+  it('depois dos envios, confirma a que existe no banco e recusa a que não existe, guardando o rascunho', async () => {
+    const store = depoisDeRecarregar(['v-ok', 'v-recusada']);
+    expect(store.getState().pendentes.map((p) => p.id)).toEqual(['v-ok', 'v-recusada']);
+    const recusadas: string[] = [];
+    const existe = vi.fn<(id: string) => Promise<boolean>>(async (id) => id === 'v-ok');
+    reconciliarVendasPendentes(store, ['v-ok', 'v-recusada'], { esperarEnvios: async () => true, existe }, (id) =>
+      recusadas.push(id),
+    );
+    await ate(() => store.getState().pendentes.length === 0);
+    expect(store.getState().rejeitadas).toMatchObject([
+      { id: 'v-recusada', codigoErro: VENDA_NAO_CONFIRMADA, rascunho: rascunhoBase, totalCentavos: 2000 },
+    ]);
+    expect(recusadas).toEqual(['v-recusada']);
+    expect(existe).toHaveBeenCalledTimes(2);
+  });
+
+  it('sem rede, espera os envios de novo; a leitura que falha é tentada outra vez; parar encerra', async () => {
+    const store = depoisDeRecarregar(['v1']);
+    const envios = [false, false, true, true];
+    const esperarEnvios = vi.fn<() => Promise<boolean>>(async () => envios.shift() ?? true);
+    let leituras = 0;
+    const existe = vi.fn<() => Promise<boolean>>(async () => {
+      leituras += 1;
+      if (leituras === 1) throw new Error('sem rede');
+      return true;
+    });
+    const esperar = vi.fn<() => Promise<void>>(async () => undefined);
+    reconciliarVendasPendentes(store, ['v1'], { esperarEnvios, existe }, () => undefined, { esperar });
+    await ate(() => store.getState().pendentes.length === 0);
+    expect(esperarEnvios).toHaveBeenCalledTimes(4);
+    expect(esperar).toHaveBeenCalledTimes(1);
+    expect(store.getState().rejeitadas).toEqual([]);
+
+    const outra = depoisDeRecarregar(['v2']);
+    const parar = reconciliarVendasPendentes(
+      outra,
+      ['v2'],
+      { esperarEnvios: async () => true, existe: async () => false },
+      () => undefined,
+    );
+    parar();
+    await Promise.resolve();
+    expect(outra.getState().pendentes).toHaveLength(1);
+  });
+
+  it('só confere as herdadas que ainda estão pendentes (a venda desta sessão segue pela própria promessa)', async () => {
+    const store = depoisDeRecarregar(['herdada']);
+    store.adicionarPendente({ id: 'nova', rascunho: rascunhoBase, totalCentavos: centavos(1), criadaEmMs: 2 });
+    const existe = vi.fn<(id: string) => Promise<boolean>>(async () => true);
+    reconciliarVendasPendentes(
+      store,
+      ['herdada', 'ja-resolvida'],
+      { esperarEnvios: async () => true, existe },
+      () => undefined,
+    );
+    await ate(() => !store.getState().pendentes.some((p) => p.id === 'herdada'));
+    expect(store.getState().pendentes.map((p) => p.id)).toEqual(['nova']);
+    expect(existe).toHaveBeenCalledWith('herdada');
+    expect(existe).toHaveBeenCalledTimes(1);
   });
 });

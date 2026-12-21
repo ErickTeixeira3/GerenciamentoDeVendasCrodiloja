@@ -39,6 +39,7 @@ export function composicaoDoApp(): ComposicaoDoApp {
     armazenamento,
     autenticacao: autenticacao(),
     appVersao: VERSAO_GRAVADA,
+    aparelho: cache,
   });
   return composicao;
 }

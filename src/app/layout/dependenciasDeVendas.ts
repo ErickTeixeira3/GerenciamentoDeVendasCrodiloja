@@ -1,5 +1,5 @@
 // Montagem das dependências de PDV e Histórico para os provedores no shell (F9-T02..T06).
-import type { DependenciasDoHistorico, DependenciasDoPdv } from '@modulos/vendas/publico/ui';
+import { VENDA_NAO_CONFIRMADA, type DependenciasDoHistorico, type DependenciasDoPdv } from '@modulos/vendas/publico/ui';
 import type { RegistradorDeErros } from '@plataforma/aplicacao/registradorDeErros';
 import type { ComposicaoDaSessao, EmpresaELoja } from '../composicao';
 import { fonteDaEdicaoV2 } from './edicaoDeVenda';
@@ -30,6 +30,25 @@ export function dependenciasDePdvDaSessao(
         }
       : {}),
   };
+}
+
+/**
+ * Confere as vendas pendentes herdadas do aparelho (F11-T03; plano §4.6, passo 7): a que não chegou ao banco vai
+ * para as recusadas (o banner mostra e restaura o rascunho) e é registrada em `ErrosApp`. Devolve a função que para.
+ */
+export function reconciliarPendentesDaSessao(
+  sessao: ComposicaoDaSessao,
+  empresaId: string,
+  lojaId: string,
+  errosApp?: RegistradorDeErros,
+): () => void {
+  return sessao.reconciliarVendasPendentes((vendaId) => {
+    void errosApp?.registrar(new Error(VENDA_NAO_CONFIRMADA), {
+      empresaId,
+      lojaId,
+      contexto: { area: 'pdv.sync', codigo: VENDA_NAO_CONFIRMADA, vendaId },
+    });
+  });
 }
 
 export function dependenciasDoHistoricoDaSessao(sessao: ComposicaoDaSessao, veCusto: boolean): DependenciasDoHistorico {

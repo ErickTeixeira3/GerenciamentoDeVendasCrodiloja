@@ -24,7 +24,8 @@ const botton: ProdutoDoCarrinho = {
   colecaoId: null,
 };
 const adesivo: ProdutoDoCarrinho = { ...botton, produtoId: 'p2', nome: 'Adesivo' };
-const VENDA = { total: 20 };
+/** A venda como o PDV a envia (`vendaDoPdvV2`): o total em centavos. */
+const VENDA = { totalCentavos: 2000 };
 
 let carrinho: StoreDoCarrinho;
 let sucessos: string[];
@@ -143,6 +144,8 @@ describe('useFinalizarVenda', () => {
     await act(async () => expect(await result.current.finalizar(VENDA)).toBe('v-off'));
     expect(vendasPendentes.getState().pendentes).toHaveLength(1);
     expect(vendasPendentes.getState().pendentes[0]?.rascunho.itens).toHaveLength(1);
+    // F11-T03 (AF-03): o valor da pendente é o `totalCentavos` da venda (antes, 0).
+    expect(vendasPendentes.getState().pendentes[0]?.totalCentavos).toBe(2000);
 
     await act(async () => {
       resolverServidor(falha(erroApp('acesso.negado', { causa: 'regra-servidor' })));

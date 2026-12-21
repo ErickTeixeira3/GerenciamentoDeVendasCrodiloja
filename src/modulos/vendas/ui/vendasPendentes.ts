@@ -120,3 +120,74 @@ export function restaurarRascunhoNoCarrinho(
   carrinho.alterar('descontoManual', rascunho.descontoManual);
   carrinho.alterar('descontosDesligados', rascunho.descontosDesligados);
 }
+
+// ——— Reconciliação depois de recarregar (F11-T03; AF-03, DoD-18; plano §4.6, passo 7) ———
+// A confirmação de cada venda vem da promessa `noServidor`, que some ao recarregar a página: as pendentes guardadas no
+// aparelho ficavam presas. Ao abrir a sessão, as herdadas são conferidas depois de os envios do aparelho terminarem
+// (o Firestore reenvia sozinho o que ficou no cache): a venda que existe no banco foi confirmada; a que não existe foi
+// recusada (ou se perdeu com o cache) e vai para as recusadas, com o rascunho guardado e o erro registrado.
+
+/** O código da venda que não chegou ao banco depois de recarregar. */
+export const VENDA_NAO_CONFIRMADA = 'venda.naoConfirmada';
+
+export interface ConferenciaDasPendentes {
+  /** Espera os envios pendentes do aparelho; `false` se não terminaram no prazo (sem rede, por exemplo). */
+  readonly esperarEnvios: (prazoMs: number) => Promise<boolean>;
+  /** A venda existe no banco? Chamada só depois de os envios terminarem. */
+  readonly existe: (id: string) => Promise<boolean>;
+}
+
+export interface OpcoesDaReconciliacao {
+  readonly prazoMs?: number;
+  /** Pausa entre as tentativas quando a leitura falha. */
+  readonly esperar?: (ms: number) => Promise<void>;
+}
+
+const PRAZO_DA_CONFERENCIA_MS = 60_000;
+const PAUSA_ENTRE_TENTATIVAS_MS = 15_000;
+const esperarMs = (ms: number) => new Promise<void>((resolver) => setTimeout(resolver, ms));
+
+/**
+ * Confere as pendentes `herdadas` (as que vieram do aparelho ao abrir a sessão), até resolver todas; `aoRecusar`
+ * recebe cada recusada. Devolve a função que para a conferência (a sessão fechou).
+ */
+export function reconciliarVendasPendentes(
+  store: StoreDeVendasPendentes,
+  herdadas: readonly string[],
+  conferencia: ConferenciaDasPendentes,
+  aoRecusar: (id: string) => void,
+  opcoes: OpcoesDaReconciliacao = {},
+): () => void {
+  const { prazoMs = PRAZO_DA_CONFERENCIA_MS, esperar = esperarMs } = opcoes;
+  let ativa = true;
+  const aConferir = new Set(herdadas);
+  const pendente = (id: string) => store.getState().pendentes.some((p) => p.id === id);
+
+  const conferir = async (id: string) => {
+    const existe = pendente(id) ? await conferencia.existe(id) : null;
+    if (!ativa) return;
+    aConferir.delete(id);
+    if (existe === null || !pendente(id)) return;
+    if (existe) {
+      store.confirmarPendente(id);
+      return;
+    }
+    store.rejeitarPendente(id, VENDA_NAO_CONFIRMADA);
+    aoRecusar(id);
+  };
+
+  const rodar = async () => {
+    while (ativa && aConferir.size > 0) {
+      if (!(await conferencia.esperarEnvios(prazoMs)) || !ativa) continue;
+      try {
+        for (const id of aConferir) if (ativa) await conferir(id);
+      } catch {
+        if (ativa) await esperar(PAUSA_ENTRE_TENTATIVAS_MS);
+      }
+    }
+  };
+  void rodar();
+  return () => {
+    ativa = false;
+  };
+}
