@@ -219,6 +219,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0193](#r-0193) | 2026-12-21 | F11-T08 | Caso E2E do SHELL-32 invertido: o pré-carregamento que falha não recarrega, e a seção aberta recarrega uma vez (o `test:e2e` não tinha rodado antes da R-0192) | Não |
 | [R-0194](#r-0194) | 2026-12-21 | F11-T09 | Versão do app: `package.json` em `2.0.1` (D-86), mostrada e gravada como `appVersao`; testes do build, do `VersionGate` e E2E; AGENTS §7 e runbook de deploy | Não |
 | [R-0195](#r-0195) | 2026-12-21 | F11-T05 | Sincronização incremental: a carga quente mostra o cache do aparelho (`ouvirColecaoNoCache`), confere a contagem com o delta em dia (`ouvirFiltrosComSincronia`) e registra os erros no `ErrosApp` (AF-06) | Não |
+| [R-0196](#r-0196) | 2026-12-21 | F11-T07.c | Foto concorrente: a foto muda só pelo formulário, e a `versao` que ele abriu recusa a gravação desatualizada com `concorrencia.conflito` (AF-10) | Não |
 
 ## Modelo de entrada
 
@@ -6044,3 +6045,49 @@ Copie o bloco abaixo para cada entrada nova.
   - **`includeMetadataChanges`:** o delta avisa também quando só os metadados mudam. A função só confere a contagem uma vez e grava a marca quando há documentos.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0196
+
+**2026-12-21 · F11-T07.c · Foto concorrente: a foto muda só pelo formulário, e a versão que ele abriu recusa a gravação desatualizada (AF-10)**
+
+- **Decisões e IDs:** F11-T07 (subtarefa c); AF-10; plano §4.4 (concorrência otimista pela `versao`); PROD-14 e PROD-17.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0196)` na mensagem. Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao` e do `test:e2e`. Nenhum acesso à produção nem à homologação.
+- **Ordem das subtarefas:** a T07.c veio primeiro. A T07.a (exclusão de depósito atômica) fica para depois da F11-T02:
+  - cada atualização de `Estoques/{depósito}` tem de bater com uma auditoria nova do lote, e cada auditoria leva no máximo 10 entradas (`TETO_DO_ESTOQUE_DELTA`);
+  - por isso, um depósito com mais de 10 variantes com saldo não se zera nem se transfere num lote só;
+  - a D-88 (F11-T02) decide como o teto muda nas regras.
+- **Como o defeito foi reproduzido:** o teste de integração novo (abaixo) falhou com o código anterior: "expected { ok: true, valor: undefined } to match object { ok: false, … }". O aparelho A abriu o formulário sem foto, o B pôs a foto, e o A salvou só o nome. A edição do A foi aceita: a foto difere da miniatura do cache ('' contra a do B), o que contou como foto mudada. Com isso, o A tirou a foto do B e a versão foi calculada sobre a do B.
+- **O que foi feito:**
+  1. **`src/modulos/catalogo/infra/produtoV2.ts` (`produtoParaTelaV2`):** a tela recebe também a `versao` do produto. É um campo novo do formato de tela, e a tela não o mostra.
+  2. **`src/modulos/catalogo/infra/repositoriosV2.ts` (`produtos.atualizar`)**, que agora usa o `anterior`, o produto como o formulário o abriu (`produto.doc`, que o `useProdutoForm` já passava e era ignorado):
+     - **a foto** mudou se o formulário a mudou (`fotoUrl` diferente da do `anterior`), e não se ela difere da miniatura de agora no cache. Sem `anterior`, a comparação com o cache continua como antes;
+     - **a versão:** se o produto no cache, ou, na transação da foto, no servidor, tem outra `versao` que a do `anterior`, a edição é recusada com `concorrencia.conflito` (`versaoEsperada` e `versaoAtual` nos detalhes), sem gravar nada. A tela mostra "Os dados mudaram em outro aparelho. Confira e tente de novo." (`erro.concorrencia.conflito`);
+     - **sem versão:** um `anterior` sem `versao` (de quem chama sem ele) não confere a versão, como antes.
+  3. **Documentos:**
+     - plano: o status da F11-T07 e a ordem das subtarefas;
+     - matriz: PROD-14 e PROD-17;
+     - MAPA: a linha 468-544 (`updateProduct`).
+- **Mudança visível:** salvar o formulário de um produto que outro aparelho gravou depois de o formulário abrir agora mostra o erro de conflito, em vez de gravar por cima. A base é o AF-10 e o §4.4.
+- **Testes:**
+  - **integração, `tests/integracao/correcoesF11.test.ts`**, novo bloco "F11-T07.c", com dois aparelhos:
+    - o formulário do A, aberto antes da foto do B, recebe `concorrencia.conflito`;
+    - o produto fica na versão 2, com a foto e a miniatura do B, e a `FotosProdutos/p1` não é excluída;
+    - o `Uso/atual.fotos` fica em 1;
+  - **unidade, `tests/unidade/catalogoV2.test.ts`**, caso novo:
+    - a tela leva `versao: 1`;
+    - o formulário desatualizado recebe o conflito (esperada 1, atual 2), sem gravar;
+    - com o formulário em dia, a edição grava, e a foto não mudada continua na versão 1;
+  - **rodadas:**
+    - `npm run test:integracao -- tests/integracao/correcoesF11.test.ts`: 5 passando;
+    - `npx vitest run src/modulos/catalogo tests/unidade/catalogoV2.test.ts tests/unidade/catalogoFotosV2.test.ts`: 18 + 11 passando;
+    - `npm run test:e2e -- tests/e2e/produtos.spec.ts`: 10 passando.
+- **Como verificar:**
+  - `npm run test:integracao -- tests/integracao/correcoesF11.test.ts`;
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum. Sai com a R9 (F11-T10).
+- **Riscos e pontos de atenção:**
+  - **cache atrasado:** se a gravação do outro aparelho ainda não chegou ao cache, a edição sem foto sai do cache com a versão + 1, a mesma que o outro já gravou, e as regras a recusam no servidor (a versão tem de ser a gravada + 1);
+  - **sem rede:** fica a recusa do servidor quando a rede voltar, como nas outras edições.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** T07.b (criar empresa e loja) e, depois da F11-T02, T07.a (exclusão de depósito).

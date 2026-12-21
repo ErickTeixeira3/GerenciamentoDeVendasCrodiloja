@@ -92,6 +92,8 @@ export function produtoParaTelaV2(
     estoque: Object.values(estoquePorDeposito).reduce((t, n) => t + n, 0),
     estoquePorDeposito,
     excluido: dados['excluido'] === true,
+    // A versão que a tela viu (F11-T07.c, AF-10): a edição a confere, e uma gravação desatualizada é recusada.
+    versao: typeof dados['versao'] === 'number' ? dados['versao'] : null,
   };
 }
 

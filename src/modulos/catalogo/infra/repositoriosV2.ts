@@ -185,16 +185,31 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
    * Edição: o produto (versão nova), o custo (só se mudou, acrescentando ao histórico) e a foto (só se mudou). O estoque
    * não é alterado aqui (F7-T08, A4): ajustes absolutos ficam no fluxo próprio de estoque ("Definir estoque"). Com a
    * foto trocada, a edição roda em transação: o documento da foto não fica no cache e a versão dele vem do servidor.
+   * F11-T07.c (AF-10): `anterior` é o produto como o formulário o abriu. A foto mudou se o formulário a mudou (e não se
+   * difere da miniatura de agora), e o produto que outro aparelho gravou depois disso recusa a edição
+   * (`concorrencia.conflito`, §4.4).
    */
   async function atualizar(
     id: string,
     p: ProdutoDoFormularioV2,
-    _anterior: Readonly<Record<string, unknown>> | null = null,
+    anterior: Readonly<Record<string, unknown>> | null = null,
   ): Promise<Result<void>> {
     const doCache = await base.lerDoCache(id);
     if (!doCache) return falha(erroApp(DOCUMENTO_INEXISTENTE, { detalhes: { colecao: PRODUTOS, id } }));
+    const versaoAberta = typeof anterior?.['versao'] === 'number' ? anterior['versao'] : null;
+    const desatualizado = (atual: Dados): Result<void> | null =>
+      versaoAberta !== null && atual['versao'] !== versaoAberta
+        ? falha(
+            erroApp('concorrencia.conflito', {
+              detalhes: { colecao: PRODUTOS, id, versaoEsperada: versaoAberta, versaoAtual: atual['versao'] ?? null },
+            }),
+          )
+        : null;
+    const conflitoNoCache = desatualizado(doCache);
+    if (conflitoNoCache) return conflitoNoCache;
     const foto = p.fotoUrl || '';
-    const fotoMudou = foto !== textoOu(doCache['miniatura'], '');
+    const fotoNoFormulario = anterior ? textoOu(anterior['fotoUrl'], '') : textoOu(doCache['miniatura'], '');
+    const fotoMudou = foto !== fotoNoFormulario;
     let medidas: MedidasDaFoto | null = null;
     if (fotoMudou && foto) {
       const m = medirFotoV2(foto);
@@ -252,6 +267,8 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
     return ctx.unidadeDeTrabalho.emTransacao(async (t) => {
       const produto = await t.ler(base.alvo(id));
       if (!produto) return falha(erroApp(DOCUMENTO_INEXISTENTE, { detalhes: { colecao: PRODUTOS, id } }));
+      const conflitoNoServidor = desatualizado(produto);
+      if (conflitoNoServidor) return conflitoNoServidor;
       const fotoAnterior = await t.ler(fotos.alvo(id));
       if (medidas && (!fotoAnterior || fotoAnterior['excluido'] === true)) {
         const limite = await ctx.limites.conferir('fotos');

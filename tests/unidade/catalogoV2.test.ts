@@ -211,6 +211,27 @@ describe('catálogo v2: produtos', () => {
     expect(errosDoBanco(banco)).toEqual([]);
   });
 
+  // F11-T07.c (AF-10): o formulário guarda a versão que abriu; o que outro aparelho gravou depois recusa a edição.
+  it('edição de um formulário desatualizado: concorrencia.conflito, sem gravar; a foto muda só pelo formulário', async () => {
+    const { banco, catalogo } = await preparar();
+    const { id } = ok(await catalogo.produtos.criar(formulario));
+    const [aberto] = await telaDosProdutos(catalogo);
+    expect(aberto).toMatchObject({ versao: 1, fotoUrl: WEBP_1X1 });
+    ok(await catalogo.produtos.atualizar(id, { ...formulario, nome: 'Outro aparelho' }, aberto ?? null));
+    const desatualizada = await catalogo.produtos.atualizar(id, { ...formulario, nome: 'Velho' }, aberto ?? null);
+    expect(desatualizada).toMatchObject({
+      ok: false,
+      erro: { codigo: 'concorrencia.conflito', detalhes: { versaoEsperada: 1, versaoAtual: 2 } },
+    });
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ nome: 'Outro aparelho', versao: 2 });
+
+    // Com o formulário em dia, a edição grava, e a foto que ele não mudou fica como estava.
+    const [emDia] = await telaDosProdutos(catalogo);
+    ok(await catalogo.produtos.atualizar(id, { ...formulario, nome: 'Novo', fotoUrl: WEBP_1X1 }, emDia ?? null));
+    expect(banco.ler(`${DA_EMPRESA}/FotosProdutos/${id}`)).toMatchObject({ versao: 1, excluido: false });
+    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ nome: 'Novo', versao: 3 });
+  });
+
   it('troca e remove a foto (em transação), contando o uso; a foto grande fica sem miniatura', async () => {
     const { banco, catalogo } = await preparar();
     const { id } = ok(await catalogo.produtos.criar({ ...formulario, fotoUrl: '' }));

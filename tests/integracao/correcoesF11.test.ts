@@ -217,3 +217,51 @@ describe('F11-T05 · sincronização incremental com as gravações do próprio 
     }
   });
 });
+
+describe('F11-T07.c · foto concorrente (AF-10)', () => {
+  const formulario = (nome: string, fotoUrl: string) => ({
+    nome,
+    preco: 5,
+    precoCusto: 0,
+    categoriaId: '',
+    colecaoId: '',
+    ativo: true,
+    fotoUrl,
+    estoque: 0,
+  });
+
+  it('o formulário aberto antes de outro aparelho trocar a foto não grava por cima: conflito, e a foto fica', async () => {
+    await a.semear(`${EMPRESA}/Produtos/p1`, produtoV2('p1', 'Botton', 500));
+    await a.semear(`${EMPRESA}/Uso/atual`, usoAtual({ produtos: 1 }));
+    const aparelhoA = criarAparelho();
+    const aparelhoB = criarAparelho();
+    try {
+      const produtosA = aparelhoA.sessao.repositorios.produtos;
+      const produtosB = aparelhoB.sessao.repositorios.produtos;
+      // O formulário do aparelho A abre com o produto como estava: sem foto, na versão 1.
+      const lista = await esperarAviso(produtosA.ouvirParaTelaV1, (l) => l.some((p) => p['id'] === 'p1'));
+      const aberto = lista.find((p) => p['id'] === 'p1');
+      if (!aberto) throw new Error('p1');
+      await esperarAviso(produtosB.ouvirParaTelaV1, (l) => l.some((p) => p['id'] === 'p1'));
+
+      // O aparelho B põe a foto; o cache do A recebe a troca.
+      expect(await produtosB.atualizar('p1', formulario('Botton', WEBP_1X1))).toEqual({ ok: true, valor: undefined });
+      await esperarAviso(produtosA.ouvirParaTelaV1, (l) => l.some((p) => p['id'] === 'p1' && p['temFoto'] === true));
+
+      // O A salva só o nome, com o formulário de antes (sem foto).
+      const salvo = await produtosA.atualizar('p1', formulario('Botton grande', ''), aberto);
+      expect(salvo).toMatchObject({ ok: false, erro: { codigo: 'concorrencia.conflito' } });
+      expect(await a.ler(`${EMPRESA}/Produtos/p1`)).toMatchObject({
+        nome: 'Botton',
+        versao: 2,
+        temFoto: true,
+        miniatura: WEBP_1X1,
+      });
+      expect(await a.ler(`${EMPRESA}/FotosProdutos/p1`)).toMatchObject({ dataUrl: WEBP_1X1, excluido: false });
+      expect(await a.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ fotos: 1 });
+    } finally {
+      await aparelhoA.encerrar();
+      await aparelhoB.encerrar();
+    }
+  });
+});
