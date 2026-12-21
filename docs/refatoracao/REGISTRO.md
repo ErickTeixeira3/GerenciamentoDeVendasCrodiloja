@@ -218,6 +218,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0192](#r-0192) | 2026-12-21 | F11-T08 | Pré-carregamento das telas em segundo plano sem recarga da página (`cargaSobDemanda`); a tela aberta continua recarregando uma vez por versão (AF-11) | Não |
 | [R-0193](#r-0193) | 2026-12-21 | F11-T08 | Caso E2E do SHELL-32 invertido: o pré-carregamento que falha não recarrega, e a seção aberta recarrega uma vez (o `test:e2e` não tinha rodado antes da R-0192) | Não |
 | [R-0194](#r-0194) | 2026-12-21 | F11-T09 | Versão do app: `package.json` em `2.0.1` (D-86), mostrada e gravada como `appVersao`; testes do build, do `VersionGate` e E2E; AGENTS §7 e runbook de deploy | Não |
+| [R-0195](#r-0195) | 2026-12-21 | F11-T05 | Sincronização incremental: a carga quente mostra o cache do aparelho (`ouvirColecaoNoCache`), confere a contagem com o delta em dia (`ouvirFiltrosComSincronia`) e registra os erros no `ErrosApp` (AF-06) | Não |
 
 ## Modelo de entrada
 
@@ -5985,3 +5986,61 @@ Copie o bloco abaixo para cada entrada nova.
   - na F11-T10, essa mudança fica de lado (`git stash`) só durante o deploy e volta logo depois, sem ser commitada.
 - **Como reverter:** `git revert` do commit (a versão volta a `0.0.0`).
 - **Pendências geradas:** na F11-T10, a tag local `v2.0.1` no commit publicado e a decisão do `versaoMinimaApp`.
+
+## R-0195
+
+**2026-12-21 · F11-T05 · Sincronização incremental: a carga quente mostra o cache do aparelho, confere a contagem com o delta em dia e registra os erros (AF-06)**
+
+- **Decisões e IDs:** F11-T05 concluída; AF-06; F9-T01 (R-0166); plano §4.6 (o texto da sincronização incremental foi atualizado); D-20; DoD-17; M8 (o erro de listener continua indo para o `aoFalhar`); SHELL-03.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0195)` na mensagem. Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao` e do `test:e2e`. Nenhum acesso à produção nem à homologação.
+- **Divergência da ficha:** a ficha lista só `sincronizacaoIncremental.ts`. A correção precisou de dois métodos novos na porta `Leitor` (`src/plataforma/infra/leitura.ts`), porque a porta não tinha como ouvir só o cache nem como dizer se um resultado já está em dia com o servidor. Também foi preciso ligar o `ErrosApp` em `repositorioDeTelaV2.ts` e em `src/app/composicao.ts` (uma linha).
+- **Como o defeito foi reproduzido (a ficha manda começar pelo teste):**
+  - o teste de integração novo (abaixo) falhou com o código anterior: "expected [ 'Feira', 'Loja' ] to deeply equal [ 'Bazar', 'Feira', 'Loja' ]";
+  - na carga quente, sem rede, a tela aberta não mostrou a origem criada no aparelho. As gravações do aparelho têm o horário do servidor pendente e não casam com o `atualizadoEm > desde` do delta no cache.
+- **O que foi feito:**
+  1. **`Leitor` (`src/plataforma/infra/leitura.ts`), dois métodos novos**, no Firestore e em memória:
+     - `ouvirColecaoNoCache(chave, aoMudar, aoFalhar)`: `onSnapshot` com `{ source: 'cache' }`. Não lê nada no servidor. Avisa na hora das gravações do próprio aparelho, também as pendentes, e do que os outros listeners trazem do servidor para o cache. Em memória, é a coleção do banco;
+     - `ouvirFiltrosComSincronia(chave, filtros, aoMudar(documentos, sincronizado), aoFalhar)`: `onSnapshot` com `{ includeMetadataChanges: true }`, e `sincronizado` é `!snap.metadata.fromCache`. Em memória, `sincronizado` é sempre `true`.
+  2. **`ouvirColecaoIncremental` (`src/plataforma/infra/sync/sincronizacaoIncremental.ts`):** a carga fria não mudou. Na carga quente:
+     - **a lista** sai do `ouvirColecaoNoCache`, ordenada como antes (`ordenarDocumentos`). O `mapa`, que só recebia acréscimos, saiu. Criar, editar e excluir no aparelho aparecem na hora, sem rede, e um documento que sai do cache sai da lista;
+     - **o delta** (`atualizadoEm > ultimaSync − 5 min`) continua sendo a leitura no servidor, agora pelo `ouvirFiltrosComSincronia`. Ele só traz as mudanças para o cache e avança a marca (`ultimaSyncMs`), que nunca volta;
+     - **a contagem** (`count()`, 1 leitura) é conferida uma vez, quando o delta fica em dia com o servidor. Ela é comparada com o que está no cache naquele momento. Um documento novo de outro aparelho, trazido pelo delta, não faz reler a coleção. Só uma divergência que continua faz a releitura completa (`consultarColecao(chave, [])`, sem `orderBy`, que deixaria de fora quem não tem o campo), e a releitura atualiza o cache e a marca;
+     - **os erros** da contagem e da releitura, antes engolidos por `.catch(() => undefined)`, vão para a opção nova `registrarErro`, sem parar a tela. Os erros dos listeners continuam no `aoFalhar` (M8);
+     - **parar** encerra os dois listeners, e uma conferência em andamento não relê nem grava depois disso.
+  3. **`repositorioDeTelaV2.ts`:** o `ContextoDoRepositorioV2` ganhou `errosApp?: RegistradorDeErros`. O `registrarErro` da sincronização chama `errosApp.registrar(erro, { empresaId, lojaId, contexto: { tipo: 'sync.incremental', colecao } })`.
+  4. **`src/app/composicao.ts`:** o contexto dos repositórios da sessão recebe o `servicosF8.errosApp` (396 linhas, abaixo de 400).
+  5. **Documentos:**
+     - plano: §4.6 (sincronização incremental) e F11-T05 concluída;
+     - matriz: SHELL-03;
+     - MAPA: as linhas 92-123 de `src/App.jsx`.
+- **Testes:**
+  - **integração, `tests/integracao/correcoesF11.test.ts`**, novo bloco "F11-T05", 2 casos, cada um com um aparelho novo (cache e marca próprios):
+    - **sem rede:** a tela aberta na carga quente mostra na hora a criação ("Bazar"), a edição ("Feira de Natal") e a exclusão (sai "Loja"). Com a rede de volta, as três gravações são confirmadas, e a origem editada e a excluída ficam com `versao` 2;
+    - **outro aparelho:** o que ele cria e edita chega à tela aberta pelo delta e pelo cache;
+  - **unidade, `src/plataforma/infra/sync/sincronizacaoIncremental.test.ts`**: a carga fria ficou como estava, e os casos da carga quente foram reescritos para o desenho novo (8 casos):
+    - a lista do cache, com a margem do delta;
+    - as gravações pendentes e o documento que sai do cache;
+    - a contagem uma vez só, depois do delta em dia;
+    - sem releitura quando o delta trouxe o documento novo;
+    - a releitura com a marca;
+    - os erros no `registrarErro`;
+    - o erro de listener no `aoFalhar` e o `parar`;
+    - a conferência depois do `parar`;
+  - **unidade, `src/modulos/origens/infra/repositoriosV2.test.ts`**, caso novo: na carga quente, o erro da contagem vai para o `ErrosApp`, com a empresa, a loja e a coleção, e o `aoFalhar` não é chamado;
+  - **o falso da porta** em `src/modulos/vendas/aplicacao/vendasV2.test.ts` ganhou os dois métodos;
+  - **rodadas:**
+    - `npm run test:integracao`: 35 passando (eram 33);
+    - `npx vitest run src/plataforma/infra/sync/ src/modulos/origens/infra/repositoriosV2.test.ts`: 16 passando;
+    - `npm run test:e2e` inteiro: 69 passando, em 7,2 min (inclui os 2 casos da F11-T09).
+- **Como verificar:**
+  - `npm run test:integracao -- tests/integracao/correcoesF11.test.ts`;
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum. Sai com a R9 (F11-T10).
+- **Riscos e pontos de atenção:**
+  - **leituras:** a lista não gera leituras no servidor. O delta e a contagem são as mesmas leituras de antes, e a releitura completa só acontece quando a contagem continua diferente. Nas aberturas comuns, ela deixa de acontecer (DoD-17);
+  - **gravação pendente:** se uma criação do aparelho ainda não chegou ao servidor quando a contagem é conferida, a contagem difere, e a coleção é relida uma vez. O custo é de uma carga fria, sem efeito na tela;
+  - **exclusão definitiva:** um documento excluído definitivamente no servidor fora do delta (o app não faz isso, AGENTS §2.10) continua no cache. A contagem difere, e a releitura pode se repetir a cada abertura. É o mesmo custo de antes da correção, quando a contagem também divergia;
+  - **`includeMetadataChanges`:** o delta avisa também quando só os metadados mudam. A função só confere a contagem uma vez e grava a marca quando há documentos.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.

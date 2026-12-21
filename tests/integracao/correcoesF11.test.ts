@@ -129,3 +129,91 @@ describe('F11-T01 · recriar depois de excluir (AF-01, D-87)', () => {
     expect(await a.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ fotos: 1 });
   });
 });
+
+describe('F11-T05 · sincronização incremental com as gravações do próprio aparelho (AF-06)', () => {
+  type Origem = Readonly<Record<string, unknown>>;
+  const nomes = (lista: readonly Origem[] = []) => lista.map((o) => String(o['nome'])).sort();
+
+  /** Espera a lista da tela satisfazer a condição, com um prazo para o defeito falhar logo, e não no tempo do teste. */
+  function esperarLista(b: Aparelho, condicao: (l: readonly Origem[]) => boolean, ms = 4000) {
+    return new Promise<readonly Origem[]>((resolver, rejeitar) => {
+      let ultima: readonly Origem[] = [];
+      const parar = b.sessao.repositorios.origens.ouvirParaTelaV1(
+        (l) => {
+          ultima = l;
+          if (!condicao(l)) return;
+          clearTimeout(prazo);
+          queueMicrotask(parar);
+          resolver(l);
+        },
+        (erro) => rejeitar(erro instanceof Error ? erro : new Error(String(erro))),
+      );
+      const prazo = setTimeout(() => {
+        parar();
+        rejeitar(new Error(`A lista não mudou como esperado; a última foi ${JSON.stringify(nomes(ultima))}`));
+      }, ms);
+    });
+  }
+
+  it('sem rede, o que o aparelho cria, edita e exclui aparece na hora na carga quente', async () => {
+    await a.semear(`${LOJA}/Origens/o1`, { ...metaV2(), nome: 'Feira', nomeBusca: 'feira', depositoId: null });
+    await a.semear(`${LOJA}/Origens/o2`, { ...metaV2(), nome: 'Loja', nomeBusca: 'loja', depositoId: null });
+    const b = criarAparelho();
+    try {
+      // A carga fria grava a marca da sincronização; a tela aberta depois disso é a carga quente.
+      await esperarLista(b, (l) => l.length === 2);
+      const origens = b.sessao.repositorios.origens;
+      const tela: (readonly Origem[])[] = [];
+      const parar = origens.ouvirParaTelaV1(
+        (l) => tela.push(l),
+        () => undefined,
+      );
+      await expect.poll(() => tela.at(-1)?.length ?? 0).toBe(2);
+
+      await b.semRede();
+      const naTela = () => nomes(tela.at(-1));
+      const criacao = origens.criar('Bazar');
+      await expect.poll(naTela, { timeout: 4000 }).toEqual(['Bazar', 'Feira', 'Loja']);
+      const edicao = origens.atualizar('o1', 'Feira de Natal');
+      await expect.poll(naTela, { timeout: 4000 }).toEqual(['Bazar', 'Feira de Natal', 'Loja']);
+      const exclusao = origens.excluir('o2');
+      await expect.poll(naTela, { timeout: 4000 }).toEqual(['Bazar', 'Feira de Natal']);
+
+      await b.comRede();
+      expect(await criacao).toMatchObject({ ok: true });
+      expect(await edicao).toEqual({ ok: true, valor: undefined });
+      expect(await exclusao).toEqual({ ok: true, valor: undefined });
+      expect(await a.ler(`${LOJA}/Origens/o1`)).toMatchObject({ nome: 'Feira de Natal', versao: 2 });
+      expect(await a.ler(`${LOJA}/Origens/o2`)).toMatchObject({ excluido: true, versao: 2 });
+      parar();
+    } finally {
+      await b.encerrar();
+    }
+  });
+
+  it('na carga quente, o que outro aparelho grava chega pelo delta à tela aberta', async () => {
+    await a.semear(`${LOJA}/Origens/o1`, { ...metaV2(), nome: 'Feira', nomeBusca: 'feira', depositoId: null });
+    const b = criarAparelho();
+    const outro = criarAparelho();
+    try {
+      await esperarLista(b, (l) => l.length === 1);
+      await esperarLista(outro, (l) => l.length === 1);
+      const tela: (readonly Origem[])[] = [];
+      const parar = b.sessao.repositorios.origens.ouvirParaTelaV1(
+        (l) => tela.push(l),
+        () => undefined,
+      );
+      await expect.poll(() => nomes(tela.at(-1))).toEqual(['Feira']);
+      expect(await outro.sessao.repositorios.origens.criar('Bazar')).toMatchObject({ ok: true });
+      expect(await outro.sessao.repositorios.origens.atualizar('o1', 'Feira 2')).toEqual({
+        ok: true,
+        valor: undefined,
+      });
+      await expect.poll(() => nomes(tela.at(-1)), { timeout: 4000 }).toEqual(['Bazar', 'Feira 2']);
+      parar();
+    } finally {
+      await b.encerrar();
+      await outro.encerrar();
+    }
+  });
+});

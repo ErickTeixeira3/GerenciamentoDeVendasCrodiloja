@@ -1,7 +1,11 @@
-// Sincronização incremental de catálogo e configurações sobre cache persistente (F9-T01; plano §4.6 e §10, DoD-17):
+// Sincronização incremental de catálogo e configurações sobre cache persistente (F9-T01, F11-T05; plano §4.6 e §10,
+// DoD-17):
 // - Carga fria (sem marca local): ouve a coleção inteira e registra `ultimaSyncMs`.
-// - Carga quente: emite o cache persistente na hora (0 leituras), abre listener delta (`atualizadoEm > ultimaSync − 5min`)
-//   e confere a contagem com `count()` (1 leitura); se divergir, ressincroniza a coleção inteira.
+// - Carga quente: a lista vem do cache do aparelho (`ouvirColecaoNoCache`, 0 leituras). Ela mostra na hora o que o
+//   próprio aparelho cria, edita ou exclui, também sem rede, e o que o delta traz do servidor para o cache (AF-06). O
+//   delta (`atualizadoEm > ultimaSync − 5min`) é a leitura no servidor. Quando ele fica em dia com o servidor, a contagem
+//   é conferida com `count()` (1 leitura): só se o cache ainda divergir, a coleção inteira é relida, o que também
+//   atualiza o cache. Os erros dessa conferência vão para o `ErrosApp` (`registrarErro`), sem parar a tela.
 import type { ArmazenamentoDaSessao } from '../../aplicacao/armazenamentoLocal';
 import type { Relogio } from '../../aplicacao/portas';
 import { dataDoInstante } from '../../dominio/datas';
@@ -46,6 +50,8 @@ export interface OpcoesSyncIncremental {
   readonly chave: string;
   readonly ordem?: OrdemDaLeitura | null;
   readonly margemMs?: number;
+  /** Erro da conferência da contagem ou da releitura, que não para a tela (F11-T05): vai para o `ErrosApp`. */
+  readonly registrarErro?: (erro: unknown) => void;
 }
 
 export function ouvirColecaoIncremental(
@@ -53,7 +59,7 @@ export function ouvirColecaoIncremental(
   aoMudar: (documentos: readonly DocumentoLido[]) => void,
   aoFalhar: AoFalhar,
 ): () => void {
-  const { leitor, armazenamento, relogio, chave, ordem = null, margemMs = MARGEM_SYNC_MS } = opcoes;
+  const { leitor, armazenamento, relogio, chave, ordem = null, margemMs = MARGEM_SYNC_MS, registrarErro } = opcoes;
   const nome = nomeChaveSync(chave);
   const salvo = armazenamento.lerJson(AREA_SYNC, nome, ehRegistroDeSync);
 
@@ -72,51 +78,57 @@ export function ouvirColecaoIncremental(
 
   let ativo = true;
   let ultimaConhecida = salvo.ultimaSyncMs;
-  const mapa = new Map<string, DocumentoLido>();
-  const emitir = () => {
-    if (!ativo) return;
-    aoMudar(ordenarDocumentos([...mapa.values()], ordem));
-  };
+  let noAparelho: number | null = null;
+  let conferida = false;
+  const gravarMarca = (ms: number) => armazenamento.gravarJson(AREA_SYNC, nome, { ultimaSyncMs: ms });
 
-  const cachePromessa = leitor
-    .lerColecaoDoCache(chave)
-    .then((doCache) => {
-      if (!ativo) return;
-      for (const d of doCache) if (!mapa.has(d.id)) mapa.set(d.id, d);
-      emitir();
-    })
-    .catch(() => undefined);
-
-  const desde = new Date(Math.max(0, salvo.ultimaSyncMs - margemMs));
-  const cancelarDelta = leitor.ouvirColecaoComFiltros(
+  const pararCache = leitor.ouvirColecaoNoCache(
     chave,
-    [{ campo: 'atualizadoEm', op: '>', valor: desde }],
-    null,
-    (alterados) => {
-      if (!ativo || alterados.length === 0) return;
-      for (const d of alterados) mapa.set(d.id, d);
-      ultimaConhecida = maiorAtualizadoEm(alterados, Math.max(ultimaConhecida, relogio.agora().getTime()));
-      armazenamento.gravarJson(AREA_SYNC, nome, { ultimaSyncMs: ultimaConhecida });
-      emitir();
+    (documentos) => {
+      if (!ativo) return;
+      noAparelho = documentos.length;
+      aoMudar(ordenarDocumentos(documentos, ordem));
     },
     aoFalhar,
   );
 
-  void Promise.all([cachePromessa, leitor.contarColecao(chave)])
-    .then(async ([, totalServidor]) => {
-      if (!ativo || totalServidor === mapa.size) return;
-      const todos = await leitor.consultarColecao(chave, [], ordem);
+  // Com o delta em dia com o servidor, o cache tem o que mudou desde a última marca: a contagem só diverge se faltar
+  // algo mais antigo (outra carga, um aparelho que ficou muito tempo fora), e só então a coleção é relida.
+  async function conferirContagem(): Promise<void> {
+    try {
+      const totalNoServidor = await leitor.contarColecao(chave);
+      if (!ativo || totalNoServidor === noAparelho) return;
+      // Sem ordem: a lista sai do cache, e um `orderBy` deixaria de fora quem não tem o campo.
+      const todos = await leitor.consultarColecao(chave, []);
       if (!ativo) return;
-      mapa.clear();
-      for (const d of todos) mapa.set(d.id, d);
-      emitir();
-      const ms = maiorAtualizadoEm(todos, relogio.agora().getTime());
-      armazenamento.gravarJson(AREA_SYNC, nome, { ultimaSyncMs: ms });
-    })
-    .catch(() => undefined);
+      ultimaConhecida = maiorAtualizadoEm(todos, relogio.agora().getTime());
+      gravarMarca(ultimaConhecida);
+    } catch (erro) {
+      registrarErro?.(erro);
+    }
+  }
+
+  const desde = new Date(Math.max(0, salvo.ultimaSyncMs - margemMs));
+  const pararDelta = leitor.ouvirFiltrosComSincronia(
+    chave,
+    [{ campo: 'atualizadoEm', op: '>', valor: desde }],
+    (alterados, sincronizado) => {
+      if (!ativo) return;
+      if (alterados.length > 0) {
+        ultimaConhecida = Math.max(ultimaConhecida, maiorAtualizadoEm(alterados, ultimaConhecida));
+        gravarMarca(ultimaConhecida);
+      }
+      if (sincronizado && !conferida) {
+        conferida = true;
+        void conferirContagem();
+      }
+    },
+    aoFalhar,
+  );
 
   return () => {
     ativo = false;
-    cancelarDelta();
+    pararCache();
+    pararDelta();
   };
 }

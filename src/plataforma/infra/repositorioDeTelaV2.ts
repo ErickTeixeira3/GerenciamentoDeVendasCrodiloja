@@ -9,6 +9,7 @@ import type { ArmazenamentoDaSessao } from '../aplicacao/armazenamentoLocal';
 import type { AutoriaV2, EntidadesV2, GravacaoV2 } from '../aplicacao/documentosV2';
 import type { ContadorDeUso, Relogio } from '../aplicacao/portas';
 import type { LimitesDoPlano } from '../aplicacao/limites';
+import type { RegistradorDeErros } from '../aplicacao/registradorDeErros';
 import {
   horaDoServidor,
   type Dados,
@@ -37,6 +38,8 @@ export interface ContextoDoRepositorioV2 extends ContextoDaGravacaoV2 {
   readonly limites: LimitesDoPlano;
   /** Armazenamento da sessão para marca de sincronização incremental (F9-T01). */
   readonly armazenamento?: ArmazenamentoDaSessao;
+  /** Os erros que não param a tela, como os da conferência da sincronização incremental (F11-T05, AF-06). */
+  readonly errosApp?: RegistradorDeErros;
 }
 
 /** O documento sumiu do cache (ou nunca chegou): a tela mostra "não encontrado". */
@@ -92,6 +95,12 @@ export function criarRepositorioDeTelaV2(
             relogio: ctx.relogio,
             chave: colecao,
             ordem,
+            registrarErro: (erro) =>
+              void ctx.errosApp?.registrar(erro, {
+                empresaId: ctx.empresaId,
+                lojaId: ctx.lojaId,
+                contexto: { tipo: 'sync.incremental', colecao },
+              }),
           },
           aoMudar,
           aoFalhar,

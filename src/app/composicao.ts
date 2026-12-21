@@ -226,6 +226,7 @@ export function criarComposicaoDoApp(
       contadorDeUso,
       limites,
       armazenamento,
+      errosApp: servicosF8.errosApp,
     };
 
     const veCusto = podeNaLoja(ator, 'custo.ver', onde.lojaId, acoes);

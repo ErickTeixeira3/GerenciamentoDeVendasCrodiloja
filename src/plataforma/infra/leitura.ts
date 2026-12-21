@@ -1,5 +1,6 @@
-// Leitura dos dados da sessão (F3-T03, F7-T04, F7-T07, F9-T01, F9-T02; D-72, D-75): ouvir coleções/filtros, ler
-// versões históricas (`Versoes/{n}` ou `vigenteDesde <= em`), consultar com paginação/contagem e ler do cache.
+// Leitura dos dados da sessão (F3-T03, F7-T04, F7-T07, F9-T01, F9-T02, F11-T05; D-72, D-75): ouvir coleções/filtros
+// (também só no cache, ou sabendo se o resultado está em dia com o servidor), ler versões históricas (`Versoes/{n}` ou
+// `vigenteDesde <= em`), consultar com paginação/contagem e ler do cache.
 import {
   collection,
   doc,
@@ -50,6 +51,25 @@ export interface Leitor {
     filtros: readonly FiltroDeLeitura[],
     ordem: OrdemDaLeitura | null,
     aoMudar: (documentos: readonly DocumentoLido[]) => void,
+    aoFalhar: AoFalhar,
+  ): () => void;
+  /**
+   * Ouve a coleção só no cache do aparelho, sem ir à rede (F11-T05, AF-06): na hora, as gravações do próprio aparelho
+   * (também as pendentes, sem rede) e o que os outros listeners trazem do servidor para o cache.
+   */
+  ouvirColecaoNoCache(
+    chave: string,
+    aoMudar: (documentos: readonly DocumentoLido[]) => void,
+    aoFalhar: AoFalhar,
+  ): () => void;
+  /**
+   * Como `ouvirColecaoComFiltros`, dizendo também se o resultado já está em dia com o servidor (`sincronizado`), e não
+   * só com o cache (F11-T05): um aviso a mais quando só isso muda.
+   */
+  ouvirFiltrosComSincronia(
+    chave: string,
+    filtros: readonly FiltroDeLeitura[],
+    aoMudar: (documentos: readonly DocumentoLido[], sincronizado: boolean) => void,
     aoFalhar: AoFalhar,
   ): () => void;
   ouvirDocumento(alvo: Alvo, aoMudar: (dados: Dados | null) => void, aoFalhar: AoFalhar): () => void;
@@ -163,6 +183,28 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
+    ouvirColecaoNoCache(chave, aoMudar, aoFalhar) {
+      return onSnapshot(
+        collection(db, caminhos.colecao(chave)),
+        { source: 'cache' },
+        (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: d.data() }))),
+        (causa) => aoFalhar(erroDoFirebase(causa)),
+      );
+    },
+    ouvirFiltrosComSincronia(chave, filtros, aoMudar, aoFalhar) {
+      const restricoes = montarRestricoesFirestore(filtros, null);
+      const ref = collection(db, caminhos.colecao(chave));
+      return onSnapshot(
+        restricoes.length > 0 ? query(ref, ...restricoes) : ref,
+        { includeMetadataChanges: true },
+        (snap) =>
+          aoMudar(
+            snap.docs.map((d) => ({ id: d.id, dados: d.data() })),
+            !snap.metadata.fromCache,
+          ),
+        (causa) => aoFalhar(erroDoFirebase(causa)),
+      );
+    },
     ouvirDocumento(alvo, aoMudar, aoFalhar) {
       return onSnapshot(
         referencia(alvo),
@@ -267,6 +309,9 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
     ouvirColecao: (chave, ordem, aoMudar) => ouvir(() => aoMudar(ordenarDocumentos(daColecao(chave), ordem))),
     ouvirColecaoComFiltros: (chave, filtros, ordem, aoMudar) =>
       ouvir(() => aoMudar(filtrarEOrdenar(chave, filtros, ordem))),
+    ouvirColecaoNoCache: (chave, aoMudar) => ouvir(() => aoMudar(daColecao(chave))),
+    ouvirFiltrosComSincronia: (chave, filtros, aoMudar) =>
+      ouvir(() => aoMudar(filtrarEOrdenar(chave, filtros, null), true)),
     ouvirDocumento(alvo, aoMudar) {
       const caminho = caminhoDoAlvo(caminhos, alvo);
       return ouvir(() => aoMudar(banco.ler(caminho)));

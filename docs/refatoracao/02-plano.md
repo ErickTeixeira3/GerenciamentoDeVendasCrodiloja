@@ -744,12 +744,12 @@ As versões exatas são as estáveis no momento da instalação e ficam anotadas
 4. A exclusão lógica devolve 1 ao contador; restaurar consome de novo.
 5. Se o plano tiver limite para aquele cadastro, o app exige conexão para salvar, para que um cadastro não seja recusado depois. Sem limite, como no plano `interno` da Crodiloja, nada muda.
 
-**Sincronização incremental (F9-T01)**
+**Sincronização incremental (F9-T01, F11-T05)**
 
 - **Catálogo e configurações:**
-  1. Lê do cache persistente.
-  2. Escuta só `where('atualizadoEm', '>', ultimaSync − margem)`.
-  3. Confere a contagem com `count()` (1 leitura). Se divergir, faz uma ressincronização completa.
+  1. A lista vem do cache persistente, ouvido só no aparelho. O que o próprio aparelho cria, edita ou exclui aparece na hora, também sem rede (F11-T05, AF-06).
+  2. No servidor, escuta só `where('atualizadoEm', '>', ultimaSync − margem)`. Essas mudanças chegam ao cache e, por ele, à lista.
+  3. Quando esse delta fica em dia com o servidor, confere a contagem com `count()` (1 leitura). Se divergir, relê a coleção inteira, o que também atualiza o cache. Os erros dessa conferência vão para o `ErrosApp`, sem parar a tela.
 - **Vendas:** lista por período, paginada. Os KPIs vêm dos resumos diários (D-68) e, com filtro, de agregações (F9-T02).
 
 **Versão mínima**
@@ -2178,7 +2178,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - um documento excluído sai da lista;
       - a contagem é conferida depois de as mudanças chegarem, e não há releitura completa quando só faltava aplicar as mudanças;
       - os erros vão para `ErrosApp`.
-  - Status: planejada.
+  - Status: concluída (R-0195).
 - **F11-T06 · Um só cálculo do "sem regra"** (AF-07, AF-38, D-68).
   - **Ficha.**
     - **Altera:** `src/modulos/relatorios/dominio/resumoDoDia.ts` e `src/modulos/vendas/dominio/historicoV2.ts`, que passam a usar a mesma função do domínio.

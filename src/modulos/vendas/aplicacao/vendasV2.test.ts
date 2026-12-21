@@ -37,6 +37,8 @@ function criarAmbiente() {
       leitor: {
         ouvirColecao: () => () => undefined,
         ouvirColecaoComFiltros: () => () => undefined,
+        ouvirColecaoNoCache: () => () => undefined,
+        ouvirFiltrosComSincronia: () => () => undefined,
         ouvirDocumento: () => () => undefined,
         lerDoCache: async () => null,
         lerDocumento: async () => null,

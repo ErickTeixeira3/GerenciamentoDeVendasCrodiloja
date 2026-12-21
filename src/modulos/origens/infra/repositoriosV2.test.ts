@@ -1,5 +1,11 @@
 // Repositório v2 das origens (F6-T02.d): o mesmo formato de tela do v1, gravando documentos v2 com auditoria.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+import { criarArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
+import type { RegistradorDeErros } from '@plataforma/aplicacao/registradorDeErros';
+import { erroApp } from '@plataforma/dominio/erros';
+import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
+import type { Leitor } from '@plataforma/infra/leitura';
 
 import {
   criarContextoV2EmMemoria,
@@ -72,5 +78,30 @@ describe('origens v2', () => {
       erro: { codigo: 'documento.inexistente' },
     });
     expect(banco.caminhos()).toEqual([]);
+  });
+
+  // F11-T05 (AF-06): na carga quente, o erro da conferência da contagem não para a tela e vai para o `ErrosApp`.
+  it('carga quente: o erro da conferência da contagem vai para o ErrosApp, com a coleção, e a tela segue', async () => {
+    const { ctx } = criarContextoV2EmMemoria([COLECAO_DE_ORIGENS]);
+    const armazenamento = criarArmazenamentoDaSessao(criarArmazenamentoEmMemoria(), {
+      uid: 'u1',
+      empresaId: ctx.empresaId,
+      lojaId: ctx.lojaId,
+    });
+    armazenamento.gravarJson('sync', ORIGENS.replace(/[^a-zA-Z0-9_-]/g, '_'), { ultimaSyncMs: 1 });
+    const semContagem = erroApp('rede.indisponivel');
+    const leitor: Leitor = { ...ctx.leitor, contarColecao: () => Promise.reject(semContagem) };
+    const registrar = vi.fn<RegistradorDeErros['registrar']>(() => Promise.resolve());
+    const repos = criarRepositoriosDeOrigensV2({ ...ctx, leitor, armazenamento, errosApp: { registrar } });
+    const aoFalhar = vi.fn<(erro: unknown) => void>();
+    const parar = repos.origens.ouvirParaTelaV1(() => undefined, aoFalhar);
+    await vi.waitFor(() => expect(registrar).toHaveBeenCalledOnce());
+    expect(registrar).toHaveBeenCalledWith(semContagem, {
+      empresaId: ctx.empresaId,
+      lojaId: ctx.lojaId,
+      contexto: { tipo: 'sync.incremental', colecao: ORIGENS },
+    });
+    expect(aoFalhar).not.toHaveBeenCalled();
+    parar();
   });
 });
