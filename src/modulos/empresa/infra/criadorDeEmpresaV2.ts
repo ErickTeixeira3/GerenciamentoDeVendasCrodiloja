@@ -1,6 +1,11 @@
 // Caso de uso / adaptador de criação de empresa e aplicação dos inicializadores de módulo (F8-T09; D-73, E-17).
+// F11-T07.b (AF-09): é a criação única, do app (painel do admin e tela da empresa) e do `scripts/admin/empresa.ts`,
+// que a roda em memória e grava o resultado num commit só. No app, as regras pedem um lote por contador do plano
+// (`Uso/atual`) e a loja ativa antes das configurações dela; por isso a criação é retomável: cada passo confere se o
+// documento dele já existe e, se existe, é pulado. Repetir a criação depois de uma falha termina o que faltou, sem
+// duplicar nada nem contar de novo.
 import type { ContadorDeUso, GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
-import { horaDoServidor, type Lote } from '@plataforma/aplicacao/unidadeDeTrabalho';
+import { horaDoServidor, type Alvo, type Dados, type Lote } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
 import { ehIdDeDocumento } from '@plataforma/dominio/ids';
 import type { DadosDaSessao, FonteDeDados } from '@plataforma/infra/fonteDeDados';
@@ -39,7 +44,22 @@ export interface ChavesDaEmpresa {
   readonly auditoria: string;
 }
 
-/** Aplica documentos iniciais de um escopo em lotes respeitando `Uso/atual` (1 contador por lote nas regras v2). */
+/**
+ * O documento como está no servidor (sem rede, no cache); `null` se não existe ou não deu para ler. Na leitura que
+ * falha, o passo é tentado: se o documento existir, a criação é recusada, sem duplicar.
+ */
+export const lerSeExiste = (sessao: Pick<DadosDaSessao, 'leitor'>, alvo: Alvo): Promise<Dados | null> =>
+  sessao.leitor.lerDocumento(alvo).catch(() => null);
+
+const alvoDoInicial = (item: DocumentoInicial): Alvo =>
+  item.porDocumento === true && item.tipoDoc !== 'contador'
+    ? { colecao: item.colecao }
+    : { colecao: item.colecao, id: item.id };
+
+/**
+ * Aplica documentos iniciais de um escopo em lotes respeitando `Uso/atual` (1 contador por lote nas regras v2). O lote
+ * cujo primeiro documento já existe foi gravado numa tentativa anterior e é pulado (F11-T07.b).
+ */
 export async function aplicarInicializadores(
   docs: readonly DocumentoInicial[],
   escopo: EscopoDeInicializacao,
@@ -67,6 +87,8 @@ export async function aplicarInicializadores(
   if (grupo.length > 0) lotes.push(grupo);
 
   for (const itens of lotes) {
+    const primeiro = itens[0];
+    if (primeiro && (await lerSeExiste(sessao, alvoDoInicial(primeiro)))) continue;
     const res = await gravarEConfirmar(sessao.unidadeDeTrabalho, (lote: Lote) => {
       for (const item of itens) {
         if (item.tipoDoc === 'contador') {
@@ -115,6 +137,8 @@ export function criarCriadorDeEmpresaV2(deps: {
   readonly relogio: Relogio;
   readonly uid: () => string;
   readonly appVersao: string;
+  /** Quem grava a auditoria: o app (padrão) ou o `scripts/admin/empresa.ts` (F11-T07.b). */
+  readonly origem?: 'app' | 'script';
   readonly chaves: ChavesDaEmpresa;
   readonly inicializadores: Registro<Inicializador>;
   readonly criarContadorDeUso: (fusoHorario: string) => ContadorDeUso;
@@ -142,6 +166,7 @@ export function criarCriadorDeEmpresaV2(deps: {
         uid: deps.uid,
         appVersao: deps.appVersao,
         auditoria: chaves.auditoria,
+        ...(deps.origem ? { origem: deps.origem } : {}),
       };
       const contadorDeUso = deps.criarContadorDeUso(entrada.fusoHorario ?? FUSO_BRASIL_PADRAO);
 
@@ -163,29 +188,36 @@ export function criarCriadorDeEmpresaV2(deps: {
         lojaId: null,
       });
 
-      const l1 = await gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
-        const gravEmp = empresaEnt.criar(
-          lote,
-          dadosEmpresa,
-          { acao: 'criar', evento: 'EmpresaCriada', resumo: `Empresa ${dadosEmpresa.nome}` },
-          empresaId,
-        );
-        lote.criar(
-          { colecao: chaves.usoAtual },
-          {
-            ...montarUsoInicial(),
-            atualizadoEm: horaDoServidor(),
-            ultimaOperacao: gravEmp.auditoriaId,
-            schemaVersao: SCHEMA_VERSAO_GRAVADA,
-          },
-        );
-        alertasEnt.criar(
-          lote,
-          { validade: { ativo: false, diasAntecedencia: DIAS_ALERTA_VALIDADE_PADRAO } },
-          { acao: 'criar', evento: null, resumo: 'Alertas inicializados' },
-          'alertas',
-        );
-      });
+      // Retomada: a empresa que já existe é a mesma criação só se tiver o mesmo titular.
+      const existente = await lerSeExiste(sessao, { colecao: chaves.empresas, id: empresaId });
+      if (existente && existente['titularUid'] !== entrada.titularUid.trim()) {
+        return falha(erroApp('dados.invalidos', { detalhes: { motivo: 'empresaExistente', empresaId } }));
+      }
+      const l1 = existente
+        ? sucesso(undefined)
+        : await gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
+            const gravEmp = empresaEnt.criar(
+              lote,
+              dadosEmpresa,
+              { acao: 'criar', evento: 'EmpresaCriada', resumo: `Empresa ${dadosEmpresa.nome}` },
+              empresaId,
+            );
+            lote.criar(
+              { colecao: chaves.usoAtual },
+              {
+                ...montarUsoInicial(),
+                atualizadoEm: horaDoServidor(),
+                ultimaOperacao: gravEmp.auditoriaId,
+                schemaVersao: SCHEMA_VERSAO_GRAVADA,
+              },
+            );
+            alertasEnt.criar(
+              lote,
+              { validade: { ativo: false, diasAntecedencia: DIAS_ALERTA_VALIDADE_PADRAO } },
+              { acao: 'criar', evento: null, resumo: 'Alertas inicializados' },
+              'alertas',
+            );
+          });
       if (!l1.ok) return l1;
 
       const dadosLoja = montarDadosNovaLoja({
@@ -193,34 +225,38 @@ export function criarCriadorDeEmpresaV2(deps: {
         nome: entrada.nomeDaLoja,
         ...(entrada.fusoHorario ? { fusoHorario: entrada.fusoHorario } : {}),
       });
-      const l2 = await gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
-        const gravLoja = lojasEnt.criar(
-          lote,
-          dadosLoja,
-          { acao: 'criar', evento: 'LojaCriada', resumo: `Loja ${dadosLoja.nome}` },
-          lojaId,
-        );
-        contadorDeUso.contar(lote, { recurso: 'lojas', quantidade: 1, em: agora, operacao: gravLoja.auditoriaId });
-      });
+      const l2 = (await lerSeExiste(sessao, { colecao: chaves.lojas, id: lojaId }))
+        ? sucesso(undefined)
+        : await gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
+            const gravLoja = lojasEnt.criar(
+              lote,
+              dadosLoja,
+              { acao: 'criar', evento: 'LojaCriada', resumo: `Loja ${dadosLoja.nome}` },
+              lojaId,
+            );
+            contadorDeUso.contar(lote, { recurso: 'lojas', quantidade: 1, em: agora, operacao: gravLoja.auditoriaId });
+          });
       if (!l2.ok) return l2;
 
       const perms = resolverPermissoes('titular', {});
-      const l3 = await gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
-        const gravTit = membrosEnt.criar(
-          lote,
-          {
-            uid: entrada.titularUid.trim(),
-            nome: entrada.titularNome.trim().slice(0, 200),
-            papelEmpresa: 'titular',
-            lojas: {},
-            permissoes: { empresa: [...perms.empresa], lojas: {} },
-            ativo: true,
-          },
-          { acao: 'criar', evento: 'MembroCriado', resumo: `Titular ${entrada.titularNome}` },
-          entrada.titularUid.trim(),
-        );
-        contadorDeUso.contar(lote, { recurso: 'membros', quantidade: 1, em: agora, operacao: gravTit.auditoriaId });
-      });
+      const l3 = (await lerSeExiste(sessao, { colecao: chaves.membros, id: entrada.titularUid.trim() }))
+        ? sucesso(undefined)
+        : await gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
+            const gravTit = membrosEnt.criar(
+              lote,
+              {
+                uid: entrada.titularUid.trim(),
+                nome: entrada.titularNome.trim().slice(0, 200),
+                papelEmpresa: 'titular',
+                lojas: {},
+                permissoes: { empresa: [...perms.empresa], lojas: {} },
+                ativo: true,
+              },
+              { acao: 'criar', evento: 'MembroCriado', resumo: `Titular ${entrada.titularNome}` },
+              entrada.titularUid.trim(),
+            );
+            contadorDeUso.contar(lote, { recurso: 'membros', quantidade: 1, em: agora, operacao: gravTit.auditoriaId });
+          });
       if (!l3.ok) return l3;
 
       const ctxInit: ContextoDeInicializacao = { empresaId, lojaId, primeiraLoja: true };

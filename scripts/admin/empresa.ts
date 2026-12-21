@@ -9,23 +9,39 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 import { COLECOES_DECLARADAS, MODULOS_DE_DADOS } from '@app/modulos';
-import { resolverPermissoes } from '@plataforma/acesso/acesso';
 import { PLANO_INTERNO, type PlanoDef } from '@plataforma/assinatura/assinatura';
 import { ehIdDeDocumento } from '@plataforma/dominio/ids';
+import { criarCriadorDeEmpresaV2 } from '@modulos/empresa/publico/infra';
+import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
+import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
+import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
+import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 import {
-  DIAS_ALERTA_VALIDADE_PADRAO,
-  montarDadosNovaEmpresa,
-  montarDadosNovaLoja,
-  montarUsoInicial,
-} from '@modulos/empresa/publico/aplicacao';
-import { criarRegistroDeColecoes } from '@plataforma/registros/colecoes';
-import { criarInicializadores, documentosIniciais } from '@plataforma/registros/inicializadores';
-import { criarCaminhos } from '@plataforma/tenancy/caminhos';
+  COLECAO_DE_AUDITORIA,
+  COLECAO_DE_EMPRESAS,
+  COLECAO_DE_LOJAS,
+  COLECAO_DE_MEMBROS,
+  COLECAO_DOS_ALERTAS,
+  COLECAO_DO_USO_ATUAL,
+  COLECAO_DO_USO_DO_MES,
+} from '@plataforma/modulo.dados';
+import { chaveDaColecao, criarRegistroDeColecoes } from '@plataforma/registros/colecoes';
+import { criarInicializadores } from '@plataforma/registros/inicializadores';
 
 import { abrirDestinoNoEmulador, abrirDestinoNaHomologacao, abrirDestinoNaProducao } from '../ops/lib/destinos.mjs';
 import { nomeNoProjeto } from '../ops/lib/documentos.mjs';
 import { RAIZ_DO_REPOSITORIO } from '../ops/lib/pastas.mjs';
 import { conferirBackupAntes } from '../ops/lib/travaDaProducao.mjs';
+
+const CHAVES_DA_EMPRESA = {
+  empresas: chaveDaColecao(COLECAO_DE_EMPRESAS),
+  lojas: chaveDaColecao(COLECAO_DE_LOJAS),
+  membros: chaveDaColecao(COLECAO_DE_MEMBROS),
+  usoAtual: chaveDaColecao(COLECAO_DO_USO_ATUAL),
+  usoDoMes: chaveDaColecao(COLECAO_DO_USO_DO_MES),
+  alertas: chaveDaColecao(COLECAO_DOS_ALERTAS),
+  auditoria: chaveDaColecao(COLECAO_DE_AUDITORIA),
+};
 
 export interface ParametrosEmpresaScript {
   readonly acao: string;
@@ -100,141 +116,48 @@ export function documentoParaRest(dados: Record<string, unknown>): Record<string
   return fields;
 }
 
-/** Gera todos os documentos v2 iniciais de uma empresa nova usando os inicializadores dos módulos (D-73). */
-export function planejarCriacaoDeEmpresa(
+/**
+ * Os documentos v2 iniciais de uma empresa nova. F11-T07.b (AF-09): é a mesma criação do app
+ * (`criarCriadorDeEmpresaV2`, com os inicializadores dos módulos, D-73), rodada num banco em memória; o resultado é
+ * gravado num commit só, com `exists: false` em cada documento: ou a empresa inteira é criada, ou nada.
+ */
+export async function planejarCriacaoDeEmpresa(
   params: Pick<ParametrosEmpresaScript, 'empresaId' | 'nome' | 'titularUid' | 'titularNome' | 'lojaId' | 'nomeDaLoja'>,
   plano: PlanoDef = PLANO_INTERNO,
   agora = new Date(),
   autorUid = 'script-admin',
-): { readonly caminho: string; readonly dados: Record<string, unknown> }[] {
+): Promise<{ readonly caminho: string; readonly dados: Record<string, unknown> }[]> {
   if (!ehIdDeDocumento(params.empresaId) || !ehIdDeDocumento(params.lojaId)) {
     throw new Error('empresaId ou lojaId inválido.');
   }
-  const registro = criarRegistroDeColecoes(COLECOES_DECLARADAS);
-  const caminhos = criarCaminhos(
-    { tipo: 'empresas' },
-    { empresaId: params.empresaId, lojaId: params.lojaId },
-    registro,
-  );
-  const meta = {
-    criadoEm: agora,
-    criadoPorUid: autorUid,
-    atualizadoEm: agora,
-    atualizadoPorUid: autorUid,
-    versao: 1,
-    schemaVersao: 2,
-    excluido: false,
-    excluidoEm: null,
-    excluidoPorUid: null,
-  };
-  const { dados: empDados } = montarDadosNovaEmpresa(params, 'interno', plano, 1, agora);
-  const lojaDados = montarDadosNovaLoja({ lojaId: params.lojaId, nome: params.nomeDaLoja });
-  const perms = resolverPermissoes('titular', {});
-
+  const relogio = { agora: () => agora };
+  const banco = criarBancoEmMemoria(relogio);
   const inicializadores = criarInicializadores();
   for (const m of MODULOS_DE_DADOS) {
     for (const [i, init] of (m.inicializadores ?? []).entries())
       inicializadores.registrar(`${m.id}.${init.escopo}.${i}`, init);
   }
   inicializadores.congelar();
-  const docsEmp = documentosIniciais(inicializadores, 'empresa', {
-    empresaId: params.empresaId,
-    lojaId: params.lojaId,
-    primeiraLoja: true,
+  let sequencia = 0;
+  const criador = criarCriadorDeEmpresaV2({
+    fonteDeDados: criarFonteEmMemoria(banco, criarRegistroDeColecoes(COLECOES_DECLARADAS)),
+    geradorDeId: { novoId: () => `script-${++sequencia}` },
+    relogio,
+    uid: () => autorUid,
+    appVersao: 'script-admin',
+    origem: 'script',
+    chaves: CHAVES_DA_EMPRESA,
+    inicializadores,
+    criarContadorDeUso: (fusoHorario) =>
+      criarContadorDeUsoV2({
+        usoAtual: criarContadoresV2(CHAVES_DA_EMPRESA.usoAtual),
+        usoDoMes: criarContadoresV2(CHAVES_DA_EMPRESA.usoDoMes),
+        fusoHorario,
+      }),
   });
-  const docsLoja = documentosIniciais(inicializadores, 'loja', {
-    empresaId: params.empresaId,
-    lojaId: params.lojaId,
-    primeiraLoja: true,
-  });
-
-  const audScript = (
-    entidade: string,
-    entidadeId: string,
-    versao: number,
-    acao: string,
-    evento: string | null,
-    resumo: string,
-  ) => ({
-    caminho: caminhos.documento('empresa/Auditoria', `${entidade}-${entidadeId}-${versao}`),
-    dados: {
-      uid: autorUid,
-      em: agora,
-      schemaVersao: 2,
-      entidade,
-      entidadeId,
-      lojaId: null,
-      acao,
-      evento,
-      versao,
-      appVersao: 'script-admin',
-      origem: 'script',
-      resumo,
-      alteracoes: null,
-      estoqueDelta: null,
-      dia: null,
-    },
-  });
-
-  const depositosCriados = docsEmp.filter((d) => d.contadorDoPlano === 'depositos').length;
-  const docs: { caminho: string; dados: Record<string, unknown> }[] = [
-    { caminho: caminhos.documento('global/Empresas', params.empresaId), dados: { ...meta, ...empDados } },
-    audScript('Empresa', params.empresaId, 1, 'criar', 'EmpresaCriada', `Empresa ${empDados.nome}`),
-    {
-      caminho: caminhos.documento('empresa/Uso/atual'),
-      dados: {
-        ...montarUsoInicial(),
-        lojas: 1,
-        membros: 1,
-        depositos: depositosCriados,
-        atualizadoEm: agora,
-        ultimaOperacao: `Empresa-${params.empresaId}-1`,
-        schemaVersao: 2,
-      },
-    },
-    {
-      caminho: caminhos.documento('empresa/Configuracoes/alertas'),
-      dados: { ...meta, validade: { ativo: false, diasAntecedencia: DIAS_ALERTA_VALIDADE_PADRAO } },
-    },
-    { caminho: caminhos.documento('empresa/Lojas', params.lojaId), dados: { ...meta, ...lojaDados } },
-    {
-      caminho: caminhos.documento('empresa/Membros', params.titularUid),
-      dados: {
-        ...meta,
-        uid: params.titularUid,
-        nome: params.titularNome,
-        papelEmpresa: 'titular',
-        lojas: {},
-        permissoes: { empresa: [...perms.empresa], lojas: {} },
-        ativo: true,
-      },
-    },
-  ];
-
-  for (const item of [...docsEmp, ...docsLoja]) {
-    const caminho = item.porDocumento ? caminhos.documento(item.colecao) : caminhos.documento(item.colecao, item.id);
-    if (item.tipoDoc === 'contador') {
-      const entNome = item.entidade ?? item.modulo;
-      docs.push(audScript(entNome, item.id, 1, 'inicializar', null, `Inicialização ${item.modulo}`));
-      docs.push({
-        caminho,
-        dados: {
-          ...item.dados,
-          atualizadoEm: agora,
-          ultimaOperacao: `${entNome}-${item.id}-1`,
-          schemaVersao: 2,
-        },
-      });
-    } else {
-      const docCompleto = { ...meta, ...item.dados };
-      docs.push({ caminho, dados: docCompleto });
-      if (item.versionada) {
-        const caminhoV1 = caminhos.versao(item.colecao, item.porDocumento ? undefined : item.id, 1);
-        docs.push({ caminho: caminhoV1, dados: { ...docCompleto, vigenteDesde: agora } });
-      }
-    }
-  }
-  return docs;
+  const r = await criador.criarEmpresa(params, 'interno', plano, 1);
+  if (!r.ok) throw new Error(`Criação recusada: ${r.erro.codigo}`);
+  return banco.caminhos().map((caminho) => ({ caminho, dados: banco.ler(caminho) ?? {} }));
 }
 
 export async function executarScriptEmpresa(
@@ -281,7 +204,7 @@ export async function executarScriptEmpresa(
 
   if (params.acao === 'criar-empresa') {
     if (!params.nome || !params.titularUid) sair('Informe --nome <nome> e --titular <uid>.');
-    const docs = planejarCriacaoDeEmpresa(params);
+    const docs = await planejarCriacaoDeEmpresa(params);
     if (!params.aplicar) {
       return {
         ok: true,

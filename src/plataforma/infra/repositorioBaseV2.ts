@@ -43,6 +43,8 @@ export interface ContextoDaGravacaoV2 {
   readonly appVersao: string;
   /** Chave da coleção `Auditoria` da empresa (`empresa/Auditoria`), dada pela raiz de composição. */
   readonly auditoria: string;
+  /** Quem grava, na auditoria (padrão `app`): o script de empresas usa o mesmo caso de uso (F11-T07.b, E-17). */
+  readonly origem?: 'app' | 'script';
 }
 
 export interface OpcoesDaEntidadeV2 {
@@ -86,7 +88,7 @@ export function criarEntidadesV2(colecao: string, ctx: ContextoDaGravacaoV2, opc
         evento: autoria.evento ?? null,
         versao,
         appVersao: ctx.appVersao,
-        origem: 'app',
+        origem: ctx.origem ?? 'app',
         resumo: autoria.resumo ?? (alteracoes === null && versao > 1 ? 'alterações grandes demais' : ''),
         alteracoes,
         estoqueDelta: autoria.estoqueDelta ?? null,

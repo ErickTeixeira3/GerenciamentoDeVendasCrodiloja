@@ -2197,7 +2197,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Aceite:**
     - teste de integração com uma falha simulada no meio de cada operação, sem estado parcial;
     - teste de concorrência com dois aparelhos (`test:integracao`).
-  - Status: em andamento. T07.c concluída (R-0196, AF-10). A T07.a vem depois da F11-T02: com o teto de 10 entradas por auditoria (`TETO_DO_ESTOQUE_DELTA`) e um contador `Estoques/{depósito}` por lote, um depósito com mais de 10 variantes não se zera nem se transfere num lote só, e a D-88 decide como o teto muda nas regras.
+  - Status: em andamento. T07.c concluída (R-0196, AF-10). T07.b concluída (R-0197, AF-09): o script roda o caso de uso do app num banco em memória e grava num commit só; no app, as regras pedem um lote por contador do plano, e a criação ficou retomável (cada passo pula o documento que já existe; a tela repete a loja com o mesmo id). A T07.a vem depois da F11-T02: com o teto de 10 entradas por auditoria (`TETO_DO_ESTOQUE_DELTA`) e um contador `Estoques/{depósito}` por lote, um depósito com mais de 10 variantes não se zera nem se transfere num lote só, e a D-88 decide como o teto muda nas regras.
 - **F11-T08 · Recarga só quando necessária** (AF-11).
   - **Ficha.**
     - **Altera:** `src/app/layout/AppShell.tsx` (`precarregarTelas`) e `src/app/recarga.ts`.

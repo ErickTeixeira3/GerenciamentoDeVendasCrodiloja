@@ -1,6 +1,10 @@
 // Correções da Fase 11 no emulador, com `firestore.rules` v2 (D-85): cada caso reproduz um achado da auditoria
 // (`08-auditoria-de-conformidade.md`) que falhava antes da correção. Dados sintéticos.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
+import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
+import { erroApp, falha } from '@plataforma/dominio/erros';
+import type { FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import { EMPRESA, LOJA, criarAparelho, esperarAviso, limparEmulador, metaV2, type Aparelho } from './suporte';
 
 let a: Aparelho;
@@ -262,6 +266,115 @@ describe('F11-T07.c · foto concorrente (AF-10)', () => {
     } finally {
       await aparelhoA.encerrar();
       await aparelhoB.encerrar();
+    }
+  });
+});
+
+/**
+ * A fonte cujo n-ésimo lote enviado falha sem chegar ao servidor: a gravação para no meio, como quando a rede cai ou o
+ * app fecha entre dois lotes.
+ */
+function falharNoLote(n: number) {
+  let enviados = 0;
+  return (fonte: FonteDeDados): FonteDeDados =>
+    new Proxy(fonte, {
+      get(alvo, prop, receptor) {
+        if (prop !== 'abrirSessao') return Reflect.get(alvo, prop, receptor);
+        return (contexto: Parameters<FonteDeDados['abrirSessao']>[0]) => {
+          const sessao = alvo.abrirSessao(contexto);
+          const uow = sessao.unidadeDeTrabalho;
+          const unidadeDeTrabalho: UnidadeDeTrabalho = {
+            lote: () =>
+              new Proxy(uow.lote(), {
+                get(lote, p, r) {
+                  if (p !== 'enviar') return Reflect.get(lote, p, r);
+                  return () => {
+                    enviados += 1;
+                    return enviados === n ? falha(erroApp('rede.indisponivel')) : lote.enviar();
+                  };
+                },
+              }),
+            emTransacao: (executar) => uow.emTransacao(executar),
+          };
+          return { ...sessao, unidadeDeTrabalho };
+        };
+      },
+    });
+}
+
+describe('F11-T07.b · criação de empresa e de loja retomável (AF-09)', () => {
+  const ENTRADA = {
+    empresaId: 'nova-emp',
+    nome: 'Nova Empresa',
+    titularUid: 'u-titular',
+    titularNome: 'Maria',
+    nomeDaLoja: 'Matriz',
+  };
+
+  it('a empresa que parou no meio termina na nova tentativa, sem duplicar nem contar de novo', async () => {
+    const admin = criarAparelho(undefined, { admin: true, envolverFonte: falharNoLote(3) });
+    try {
+      const criador = admin.app.admin.criadorDeEmpresa;
+      expect((await criador.criarEmpresa(ENTRADA, 'interno', PLANO_INTERNO, 1)).ok).toBe(false);
+      // Parou no 3º lote: a empresa e a loja existem; o titular e as configurações, não.
+      expect(await admin.ler('Empresas/nova-emp')).toMatchObject({ titularUid: 'u-titular' });
+      expect(await admin.ler('Empresas/nova-emp/Lojas/principal')).toMatchObject({ nome: 'Matriz' });
+      expect(await admin.ler('Empresas/nova-emp/Membros/u-titular')).toBeNull();
+      expect(await admin.ler('Empresas/nova-emp/Uso/atual')).toMatchObject({ lojas: 1, membros: 0, depositos: 0 });
+
+      expect(await criador.criarEmpresa(ENTRADA, 'interno', PLANO_INTERNO, 1)).toEqual({
+        ok: true,
+        valor: { empresaId: 'nova-emp', lojaId: 'principal' },
+      });
+      expect(await admin.ler('Empresas/nova-emp')).toMatchObject({ versao: 1 });
+      expect(await admin.ler('Empresas/nova-emp/Uso/atual')).toMatchObject({ lojas: 1, membros: 1, depositos: 1 });
+      expect(await admin.ler('Empresas/nova-emp/Membros/u-titular')).toMatchObject({ papelEmpresa: 'titular' });
+      for (const caminho of [
+        'Configuracoes/alertas',
+        'Depositos/principal',
+        'Estoques/principal',
+        'Lojas/principal/Configuracoes/estoque',
+        'Lojas/principal/Configuracoes/formasPagamento',
+        'Lojas/principal/Configuracoes/formasPagamento/Versoes/1',
+        'Auditoria/Membro-u-titular-1',
+      ]) {
+        expect(await admin.ler(`Empresas/nova-emp/${caminho}`)).not.toBeNull();
+      }
+
+      // O mesmo id com outro titular não é a mesma criação: recusa, sem tocar na empresa.
+      expect(
+        await criador.criarEmpresa({ ...ENTRADA, titularUid: 'outra-conta' }, 'interno', PLANO_INTERNO, 1),
+      ).toMatchObject({
+        ok: false,
+        erro: { codigo: 'dados.invalidos', detalhes: { motivo: 'empresaExistente' } },
+      });
+      expect(await admin.ler('Empresas/nova-emp')).toMatchObject({ titularUid: 'u-titular', versao: 1 });
+    } finally {
+      await admin.encerrar();
+    }
+  });
+
+  it('a loja que parou no meio termina na nova tentativa com o mesmo id, sem contar de novo', async () => {
+    const b = criarAparelho(undefined, { envolverFonte: falharNoLote(2) });
+    try {
+      const empresa = b.sessao.repositorios.empresa;
+      const lojaId = empresa.novoIdDeLoja();
+      expect((await empresa.criarLoja({ nome: 'Filial Sul', lojaId })).ok).toBe(false);
+      // Parou no 2º lote: a loja existe e foi contada; as configurações dela, não.
+      expect(await b.ler(`${EMPRESA}/Lojas/${lojaId}`)).toMatchObject({ nome: 'Filial Sul' });
+      expect(await b.ler(`${EMPRESA}/Lojas/${lojaId}/Configuracoes/estoque`)).toBeNull();
+      expect(await b.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ lojas: 2 });
+
+      expect(await empresa.criarLoja({ nome: 'Filial Sul', lojaId })).toMatchObject({
+        ok: true,
+        valor: { id: lojaId, nome: 'Filial Sul', versao: 1 },
+      });
+      expect(await b.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ lojas: 2 });
+      expect(await b.ler(EMPRESA)).toMatchObject({ situacaoLojas: { principal: 'ativa', [lojaId]: 'ativa' } });
+      expect(await b.ler(`${EMPRESA}/Lojas/${lojaId}/Configuracoes/estoque`)).toMatchObject({ versao: 1 });
+      expect(await b.ler(`${EMPRESA}/Lojas/${lojaId}/Configuracoes/formasPagamento`)).toMatchObject({ versao: 1 });
+    } finally {
+      await b.encerrar();
     }
   });
 });

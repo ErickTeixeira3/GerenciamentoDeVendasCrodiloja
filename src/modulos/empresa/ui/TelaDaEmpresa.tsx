@@ -38,6 +38,8 @@ export function TelaDaEmpresa() {
   const [dados, setDados] = useState<DadosDaEmpresaParaTela | null>(null);
   const [modalLoja, setModalLoja] = useState(false);
   const [nomeLoja, setNomeLoja] = useState('');
+  // A loja de uma tentativa que falhou (F11-T07.b, AF-09): com o mesmo nome, a nova tentativa termina a mesma loja.
+  const [tentativa, setTentativa] = useState<{ readonly nome: string; readonly lojaId: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   const recarregar = useCallback(async () => {
@@ -59,12 +61,16 @@ export function TelaDaEmpresa() {
     e.preventDefault();
     if (!nomeLoja.trim()) return;
     setOcupado(true);
+    const nome = nomeLoja.trim();
+    const lojaId = tentativa?.nome === nome ? tentativa.lojaId : repositorio.novoIdDeLoja();
     try {
-      const r = await repositorio.criarLoja({ nome: nomeLoja.trim() });
+      const r = await repositorio.criarLoja({ nome, lojaId });
       if (!r.ok) {
+        setTentativa({ nome, lojaId });
         toast.error(mensagemDoErro(r.erro));
         return;
       }
+      setTentativa(null);
       toast.success(t('empresa.lojaCriada', { nome: r.valor.nome }));
       setNomeLoja('');
       setModalLoja(false);

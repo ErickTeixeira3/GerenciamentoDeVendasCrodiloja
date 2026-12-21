@@ -220,6 +220,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0194](#r-0194) | 2026-12-21 | F11-T09 | Versão do app: `package.json` em `2.0.1` (D-86), mostrada e gravada como `appVersao`; testes do build, do `VersionGate` e E2E; AGENTS §7 e runbook de deploy | Não |
 | [R-0195](#r-0195) | 2026-12-21 | F11-T05 | Sincronização incremental: a carga quente mostra o cache do aparelho (`ouvirColecaoNoCache`), confere a contagem com o delta em dia (`ouvirFiltrosComSincronia`) e registra os erros no `ErrosApp` (AF-06) | Não |
 | [R-0196](#r-0196) | 2026-12-21 | F11-T07.c | Foto concorrente: a foto muda só pelo formulário, e a `versao` que ele abriu recusa a gravação desatualizada com `concorrencia.conflito` (AF-10) | Não |
+| [R-0197](#r-0197) | 2026-12-21 | F11-T07.b | Criar empresa e loja: o script roda o caso de uso do app em memória e grava num commit só; no app, a criação é retomável sem duplicar nem contar de novo (AF-09) | Não |
 
 ## Modelo de entrada
 
@@ -6091,3 +6092,80 @@ Copie o bloco abaixo para cada entrada nova.
   - **sem rede:** fica a recusa do servidor quando a rede voltar, como nas outras edições.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** T07.b (criar empresa e loja) e, depois da F11-T02, T07.a (exclusão de depósito).
+
+## R-0197
+
+**2026-12-21 · F11-T07.b · Criar empresa e loja: uma criação só, do app e do script, retomável sem duplicar (AF-09)**
+
+- **Decisões e IDs:** F11-T07 (subtarefa b); AF-09; E-17 e F8-T09 (uma criação de empresa só); plano §4.4 (Unidade de Trabalho).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0197)` na mensagem. Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao` e do `test:e2e`. Nenhum acesso à produção nem à homologação.
+- **Por que não um lote só no app:** as regras v2 não deixam a criação caber num lote:
+  - `empresaDe(e)` lê a empresa com `get()`, que vê o estado de antes do lote: a loja e o membro só passam com a empresa já gravada;
+  - o `Uso/atual` aceita um incremento de contador por lote (lojas, membros, depósitos).
+
+  Mudar isso pede regras novas, fora da ficha. Por isso a ficha foi cumprida pela outra opção dela: **retomável sem duplicar**. O script, que grava pela API REST com a credencial de administração, grava num commit só.
+- **Como o defeito foi reproduzido:** os dois testes de integração novos (abaixo) falharam com o código anterior. A criação para no 3º lote (a empresa) ou no 2º (a loja), e a nova tentativa volta `{ ok: false }`: o 1º lote é repetido, e a empresa ou a loja, que já existem, são recusadas. A empresa ficava sem titular nem configurações, e a loja sem configurações. Na tela, a nova tentativa criava outra loja, com outro id, e contava `Uso/atual.lojas` de novo.
+- **O que foi feito:**
+  1. **`src/modulos/empresa/infra/criadorDeEmpresaV2.ts`:**
+     - `lerSeExiste(sessao, alvo)` (exportada): o documento, ou `null` se não existe ou a leitura falha. Com `null`, o passo é tentado, e as regras recusam o que já existe;
+     - `criarEmpresa`: cada lote (empresa com `Uso/atual` e alertas; loja; titular) é pulado se o documento dele já existe. A empresa que já existe com **outro** titular é recusada com `dados.invalidos` (`motivo: 'empresaExistente'`), sem gravar nada;
+     - `aplicarInicializadores`: o lote cujo primeiro documento já existe é pulado;
+     - `deps.origem` (opcional): passa para a auditoria.
+  2. **`src/plataforma/infra/repositorioBaseV2.ts`:** `ContextoDaGravacaoV2.origem?: 'app' | 'script'`, gravado na auditoria (`origem`, padrão `app`, como antes).
+  3. **`src/modulos/empresa/infra/repositoriosV2.ts`:**
+     - `criarSoALoja`: o lote da loja (loja, `situacaoLojas` da empresa e `Uso/atual.lojas`), que antes ficava no meio do `criarLoja`;
+     - `criarLoja`: com um `lojaId` de uma loja que já existe, o 1º lote é pulado e só os inicializadores que faltam são gravados. A loja volta como está no documento (`lojaDeDoc`: nome, fuso, situação e versão);
+     - `novoIdDeLoja()`: o id de uma loja nova, que a tela guarda.
+  4. **`src/modulos/empresa/aplicacao/empresa.ts`:** a porta `RepositorioDaEmpresa` ganha `novoIdDeLoja(): string`.
+  5. **`src/modulos/empresa/ui/TelaDaEmpresa.tsx`:**
+     - a tela guarda a tentativa que falhou (`{ nome, lojaId }`);
+     - com o mesmo nome, "Criar loja" repete o mesmo `lojaId`; com outro nome, pede um id novo;
+     - o sucesso limpa a tentativa.
+  6. **`scripts/admin/empresa.ts`:**
+     - `planejarCriacaoDeEmpresa` (agora `async`) deixou de ter uma montagem própria dos documentos. Ela roda o `criarCriadorDeEmpresaV2` do app num banco em memória (`criarBancoEmMemoria` + `criarFonteEmMemoria`, com os inicializadores dos módulos), com `uid` e `appVersao` `script-admin` e `origem: 'script'`, e devolve os documentos do banco;
+     - o `executarScriptEmpresa` grava como antes: um commit REST só, com `currentDocument: { exists: false }` em cada documento.
+  7. **`.size-limit.mjs`:** o limite `depoisDoLogin` passa de 249 para 250 kB. A medida passou para 249,03 kB (+0,28 kB, os passos retomáveis no `criadorDeEmpresaV2` e no `repositoriosV2` da empresa, que vão no bloco de depois do login pela composição do admin). A folga de 0,97 kB fica dentro da regra do arquivo (até 1,5 kB, só com registro). A abertura (138,8 de 140 kB, DoD-16) e o total (464,94 de 465 kB) não mudaram de limite.
+  8. **Documentos:**
+     - plano: o status da F11-T07;
+     - MAPA: uma linha nova "(não existe) · Criar empresa e loja";
+     - runbook `docs/runbooks/empresas-lojas-planos.md` §1 e §2: repetir com o mesmo id e titular, ou o mesmo nome da loja, e o commit único do script;
+     - matriz: sem mudança. Nenhum item do checklist cobre a criação de empresa (é função nova da F8), e o `fase8.spec.ts` segue cobrindo o fluxo.
+- **Comparação do script, antes e depois:** gerei os documentos para a mesma empresa, com o código antigo e com o novo, e comparei campo a campo.
+  - Os 12 documentos de antes saem iguais.
+  - O `Uso/atual.ultimaOperacao` passa de `Empresa-nova-emp-1` para `Deposito-principal-1`, a última operação que contou, como no app.
+  - Saem 5 auditorias a mais, que o app já gravava e o script não: `Loja-principal-1`, `Membro-u-tit-1`, `ConfiguracoesAlertas-alertas-1`, `ConfiguracaoEstoque-principal-1` e `FormasPagamento-principal-1`.
+  - Total: 17 documentos, num commit só (limite de 500).
+- **Mudança visível:**
+  - repetir "Criar loja" com o mesmo nome depois de uma falha termina a mesma loja, em vez de criar outra;
+  - repetir a criação de empresa com o mesmo id e titular termina a mesma empresa;
+  - o script grava as auditorias de cada entidade.
+
+  A base é o AF-09 e a E-17.
+- **Testes:**
+  - **integração, `tests/integracao/correcoesF11.test.ts`, novo bloco "F11-T07.b".** O `falharNoLote(n)` envolve a fonte de dados para que o n-ésimo lote enviado falhe sem chegar ao servidor;
+  - **integração, `tests/integracao/suporte.ts`:** o `criarAparelho` ganha `opcoes.admin` (a claim `plataformaAdmin` no token) e `opcoes.envolverFonte`;
+    - **empresa, com uma conta admin:** a 1ª tentativa para no 3º lote, e a empresa e a loja ficam sem titular, com `Uso/atual` em `lojas: 1, membros: 0, depositos: 0`. A 2ª termina: `lojas: 1, membros: 1, depositos: 1`, a empresa na versão 1, o titular, o depósito, o `Estoques/principal`, as configurações e a auditoria do membro. O mesmo id com outro titular é recusado (`empresaExistente`), e a empresa fica intacta;
+    - **loja, com o titular:** a 1ª tentativa para no 2º lote, e a loja fica contada (`lojas: 2`), sem configurações. A 2ª, com o mesmo id, termina: `lojas` continua 2, o `situacaoLojas` tem a loja, e as configurações estão na versão 1;
+  - **unidade:**
+    - `tests/unidade/empresaV2.test.ts`: repetir a empresa completa não grava nada nem conta de novo; o outro titular é recusado; a loja repetida volta como está (encerrada, versão 2), sem contar; `novoIdDeLoja` usa o gerador;
+    - `src/modulos/empresa/ui/TelaDaEmpresa.test.tsx`: a tentativa com o mesmo nome repete o `lojaId`, e outro nome pede um novo;
+    - `scripts/admin/empresa.test.ts`: as 7 auditorias com `origem: 'script'`; um commit só, de 17 documentos, todos com `exists: false`; o id inválido é recusado;
+  - **E2E:** `tests/e2e/fase8.spec.ts` só passou a esperar o `planejarCriacaoDeEmpresa`, que agora é assíncrono. Nenhum caso mudou;
+  - **rodadas:**
+    - `npm run test:integracao`: 38 passando (5 arquivos);
+    - os dois casos novos com o código anterior (só os testes no lugar): 2 falhando, como descrito acima;
+    - `npx vitest run tests/unidade/empresaV2.test.ts scripts/admin/empresa.test.ts src/modulos/empresa`: 12 passando;
+    - `npm run test:e2e -- tests/e2e/fase8.spec.ts`: na 1ª rodada, 4 passando e 1 falhando. O caso dos termos (F8-T13), o primeiro da rodada, não viu o título em 5 s depois do login: é a lentidão conhecida do emulador no início (R-0035, R-0037), sem relação com esta mudança. Na 2ª rodada, 5 passando;
+    - `lint:base`, `check:tamanho`, `check:dependencias` e Prettier: ok;
+    - **1º `verify` do pre-commit: falhou só no `check:bundle`** (depois do login, 249,03 kB contra 249: 25 B acima). Todo o resto passou. Corrigido com o limite acima, antes do commit.
+- **Como verificar:**
+  - `npm run test:integracao -- tests/integracao/correcoesF11.test.ts -t "F11-T07.b"`;
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum. Sai com a R9 (F11-T10). As regras não mudaram.
+- **Riscos e pontos de atenção:**
+  - **retomada sem rede:** `lerSeExiste` lê do cache. Se a 1ª tentativa ficou pendente no aparelho, a 2ª vê os documentos e pula os passos, e o envio pendente sobe quando a rede voltar;
+  - **leitura que falha:** com uma leitura recusada, o passo é tentado, e a regra recusa o documento que já existe. É uma falha, não uma duplicação;
+  - **ids:** a empresa tem o id do formulário; a loja, o da tentativa guardada na tela. Fechar a tela (ou recarregar a página) perde a tentativa: a loja pela metade fica na lista, sem configurações, e só um `criarLoja` com o mesmo id a termina. Não há botão para isso na tela; fica como sugestão, fora da ficha.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F11-T02 e, depois dela, a T07.a (exclusão de depósito).

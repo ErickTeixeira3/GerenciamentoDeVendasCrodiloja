@@ -8,8 +8,10 @@ Uma empresa nasce com seu documento `Empresas/{empresaId}` (com cópia resolvida
 1. Entrar com conta que possua claim `plataformaAdmin: true`.
 2. Abrir a seção **Admin → Nova Empresa**.
 3. Informar ID (opcional), nome da empresa, nome da primeira loja, UID do titular e plano (`interno`, etc.).
+4. Se a criação falhar no meio (por exemplo, a rede cai), repita com o **mesmo ID e o mesmo titular**: o app termina só o que faltou, sem duplicar nem contar de novo (F11-T07.b). O mesmo ID com outro titular é recusado.
 
 ### Via CLI (`admin:empresa`)
+O script roda a mesma criação do app num banco em memória e grava o resultado num commit só, com cada documento exigindo que ainda não exista: ou a empresa inteira é criada, ou nada (F11-T07.b). A simulação mostra quantos documentos serão gravados.
 ```bash
 # Simulação (padrão; cria no plano interno — outro plano pode ser ajustado depois em Admin → Empresas)
 npm run admin:empresa -- criar-empresa --env <emulator|hml|prod> --empresa <id> --nome "<Nome>" --loja-id principal --loja "<Nome da Loja>" --titular <UID> --titular-nome "<Nome do Titular>"
@@ -25,7 +27,7 @@ npm run admin:empresa -- criar-empresa --env prod --empresa <id> --nome "<Nome>"
 
 > **Lembrete Blaze (D-50):** antes de operar com mais de uma loja ativa em produção, migrar o projeto Firebase do plano Spark para o Blaze (com alerta de orçamento configurado).
 
-- **Via app:** o `titular` (ou `admin` da plataforma) abre a seção **Empresa → Nova Loja** (sujeito ao limite `limites.lojas` do plano). O app cria a loja, atualiza `Empresas/{e}.situacaoLojas` e `Uso/atual.lojas` e executa os inicializadores da loja no mesmo fluxo.
+- **Via app:** o `titular` (ou `admin` da plataforma) abre a seção **Empresa → Nova Loja** (sujeito ao limite `limites.lojas` do plano). O app cria a loja, atualiza `Empresas/{e}.situacaoLojas` e `Uso/atual.lojas` e executa os inicializadores da loja no mesmo fluxo. Se falhar no meio, tocar de novo em **Criar loja** com o mesmo nome termina a mesma loja, sem criar outra nem contar de novo (F11-T07.b).
 
 ## 3. Planos, limites e situação da empresa (D-59, D-83)
 

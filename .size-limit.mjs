@@ -12,12 +12,13 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * Preço, no R-0114 e no R-0115; `depoisDoLogin` e `todos` atualizados na F6-T02.f, R-0137, pelos repositórios e esquemas v2,
  * na F8-T04, R-0175, pela ativação do App Check via reCAPTCHA Enterprise, e na F10-T07 pela atualização de segurança
  * do SDK Firebase 13.x via `npm audit fix`; `todos` na F11-T04.b, R-0189, pela edição de venda: prévia do estoque v2,
- * erros do contexto e `contextoPreco` da origem nova);
+ * erros do contexto e `contextoPreco` da origem nova; `depoisDoLogin` na F11-T07.b, R-0197, pela criação retomável de
+ * empresa e loja: `lerSeExiste`, `criarSoALoja` e os passos pulados, medido em 249,03 kB);
  * as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 140,
-  depoisDoLogin: 249,
+  depoisDoLogin: 250,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,

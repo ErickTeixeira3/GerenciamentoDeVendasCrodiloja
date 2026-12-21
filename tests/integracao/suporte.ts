@@ -18,7 +18,7 @@ import { resolverPermissoes, type Ator } from '@plataforma/acesso/acesso';
 import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
 import { criarArmazenamentoEmMemoria, criarGeradorAleatorio, RELOGIO_DO_SISTEMA } from '@plataforma/infra/adaptadores';
 import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
-import { CONTEXTO_CRODILOJA, criarFonteFirestore } from '@plataforma/infra/fonteDeDados';
+import { CONTEXTO_CRODILOJA, criarFonteFirestore, type FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import { configuracaoDoEmulador } from '../../scripts/emu/portas.mjs';
 import { emuladorDaInstancia } from '../../scripts/seed/lib/carga.mjs';
 import { campos } from '../e2e/suporte/dados';
@@ -48,17 +48,27 @@ export interface Aparelho {
 
 let aparelhos = 0;
 
+export interface OpcoesDoAparelho {
+  /** A conta tem a claim `plataformaAdmin` (cria empresas; F11-T07.b). */
+  readonly admin?: boolean;
+  /** Troca a fonte de dados do app, por exemplo para simular uma falha no meio de uma gravação (F11-T07.b). */
+  readonly envolverFonte?: (fonte: FonteDeDados) => FonteDeDados;
+}
+
 /**
  * Um aparelho novo. Com `porta`, o cliente aponta para uma porta sem servidor: é a falta de rede para as transações,
  * que o `disableNetwork` do SDK não bloqueia.
  */
-export function criarAparelho(porta: number = port): Aparelho {
+export function criarAparelho(porta: number = port, opcoes: OpcoesDoAparelho = {}): Aparelho {
   aparelhos += 1;
   const app = initializeApp({ projectId: projeto, apiKey: 'chave-do-emulador' }, `aparelho-${aparelhos}`);
   const db = initializeFirestore(app, { localCache: memoryLocalCache() });
-  connectFirestoreEmulator(db, host, porta, { mockUserToken: { sub: CONTA.uid, email: CONTA.email } });
+  connectFirestoreEmulator(db, host, porta, {
+    mockUserToken: { sub: CONTA.uid, email: CONTA.email, ...(opcoes.admin ? { plataformaAdmin: true } : {}) },
+  });
+  const envolver = opcoes.envolverFonte ?? ((fonte: FonteDeDados) => fonte);
   const composicao = criarComposicaoDoApp({
-    criarFonteDeDados: (colecoes) => criarFonteFirestore(db, colecoes),
+    criarFonteDeDados: (colecoes) => envolver(criarFonteFirestore(db, colecoes)),
     relogio: RELOGIO_DO_SISTEMA,
     geradorDeId: criarGeradorAleatorio(),
     armazenamento: criarArmazenamentoEmMemoria(),

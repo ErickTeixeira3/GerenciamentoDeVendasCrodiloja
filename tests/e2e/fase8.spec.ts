@@ -66,17 +66,19 @@ test('DoD-25 e F8-T03: nova empresa começa vazia e isolada; vendedor da 2ª loj
   // 1) Nova empresa criada pelo planejador do script (F8-T09) com titular próprio
   const titularNova = { uid: 'uid-titular-nova-emp', email: 'nova@teste.local' };
   await banco.emulador.criarConta(titularNova, SENHA_DO_EMULADOR);
-  const docsNova = planejarCriacaoDeEmpresa(
-    {
-      empresaId: 'empresa-nova',
-      nome: 'Empresa Nova',
-      titularUid: titularNova.uid,
-      titularNome: 'Titular Nova',
-      lojaId: 'principal',
-      nomeDaLoja: 'Loja Matriz',
-    },
-    undefined,
-    agora,
+  const docsNova = (
+    await planejarCriacaoDeEmpresa(
+      {
+        empresaId: 'empresa-nova',
+        nome: 'Empresa Nova',
+        titularUid: titularNova.uid,
+        titularNome: 'Titular Nova',
+        lojaId: 'principal',
+        nomeDaLoja: 'Loja Matriz',
+      },
+      undefined,
+      agora,
+    )
   ).map((d) => ({ caminho: d.caminho, fields: documentoParaRest(d.dados) }));
 
   await banco.emulador.gravar([

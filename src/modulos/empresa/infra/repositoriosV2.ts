@@ -33,7 +33,7 @@ import {
   type EscopoDaExportacao,
   type PacoteDeExportacao,
 } from '../dominio/exportacao';
-import { aplicarInicializadores, type ChavesDaEmpresa } from './criadorDeEmpresaV2';
+import { aplicarInicializadores, lerSeExiste, type ChavesDaEmpresa } from './criadorDeEmpresaV2';
 
 export function empresaDeDoc(id: string, d: Dados): EmpresaResumo {
   const a = (d['assinatura'] ?? {}) as Dados;
@@ -84,6 +84,41 @@ export function criarRepositorioDaEmpresaV2(
   const lojasEnt = criarEntidadesV2(chaves.lojas, ctx, { entidade: 'Loja', versionada: false, lojaId: null });
   const lerEmpresaDoc = () => ctx.leitor.lerDocumento({ colecao: chaves.empresas, id: ctx.empresaId });
 
+  /** O primeiro passo da loja nova: a loja, a situação dela na empresa e o uso (+1), num lote. */
+  async function criarSoALoja(lojaId: string, dadosLoja: ReturnType<typeof montarDadosNovaLoja>) {
+    if (ctx.limites) {
+      const lim = await ctx.limites.conferir('lojas', 1);
+      if (!lim.ok) return lim;
+    }
+    const empDoc = await lerEmpresaDoc().catch(() => null);
+    if (!empDoc) return falha(erroApp('documento.inexistente'));
+    const situacaoLojas = {
+      ...(empDoc['situacaoLojas'] as Record<string, string> | undefined),
+      [lojaId]: 'ativa',
+    };
+    return gravarEConfirmar(ctx.unidadeDeTrabalho, (lote) => {
+      const gravLoja = lojasEnt.criar(
+        lote,
+        dadosLoja,
+        { acao: 'criar', evento: 'LojaCriada', resumo: `Loja ${dadosLoja.nome}` },
+        lojaId,
+      );
+      empresaEnt.editar(
+        lote,
+        ctx.empresaId,
+        empDoc,
+        { situacaoLojas },
+        { acao: 'criar_loja', evento: 'LojaCriada', resumo: `Loja ${dadosLoja.nome} adicionada` },
+      );
+      ctx.contadorDeUso.contar(lote, {
+        recurso: 'lojas',
+        quantidade: 1,
+        em: ctx.relogio.agora(),
+        operacao: gravLoja.auditoriaId,
+      });
+    });
+  }
+
   return {
     async carregar() {
       const empDoc = await lerEmpresaDoc().catch(() => null);
@@ -122,44 +157,24 @@ export function criarRepositorioDaEmpresaV2(
       return sucesso(saida);
     },
 
+    /** O id da loja nova, que a tela guarda para repetir a mesma criação depois de uma falha (F11-T07.b). */
+    novoIdDeLoja: () => ctx.geradorDeId.novoId(),
+
+    /**
+     * Cria a loja (com a situação na empresa e o uso, num lote) e as configurações dela (os inicializadores). Retomável
+     * (F11-T07.b, AF-09): com o `lojaId` de uma tentativa que falhou no meio, a loja que já existe não é criada nem
+     * contada de novo, e só o que faltou é gravado.
+     */
     async criarLoja(entrada: EntradaDeNovaLoja) {
       if (!entrada.nome.trim()) return falha(erroApp('dados.invalidos'));
-      if (ctx.limites) {
-        const lim = await ctx.limites.conferir('lojas', 1);
-        if (!lim.ok) return lim;
-      }
-      const empDoc = await lerEmpresaDoc().catch(() => null);
-      if (!empDoc) return falha(erroApp('documento.inexistente'));
       const lojaId = entrada.lojaId?.trim() || ctx.geradorDeId.novoId();
       if (!ehIdDeDocumento(lojaId)) return falha(erroApp('dados.invalidos'));
+      const jaCriada = entrada.lojaId ? await lerSeExiste(ctx, { colecao: chaves.lojas, id: lojaId }) : null;
       const dadosLoja = montarDadosNovaLoja(entrada);
-      const situacaoLojas = {
-        ...(empDoc['situacaoLojas'] as Record<string, string> | undefined),
-        [lojaId]: 'ativa',
-      };
-
-      const res = await gravarEConfirmar(ctx.unidadeDeTrabalho, (lote) => {
-        const gravLoja = lojasEnt.criar(
-          lote,
-          dadosLoja,
-          { acao: 'criar', evento: 'LojaCriada', resumo: `Loja ${dadosLoja.nome}` },
-          lojaId,
-        );
-        empresaEnt.editar(
-          lote,
-          ctx.empresaId,
-          empDoc,
-          { situacaoLojas },
-          { acao: 'criar_loja', evento: 'LojaCriada', resumo: `Loja ${dadosLoja.nome} adicionada` },
-        );
-        ctx.contadorDeUso.contar(lote, {
-          recurso: 'lojas',
-          quantidade: 1,
-          em: ctx.relogio.agora(),
-          operacao: gravLoja.auditoriaId,
-        });
-      });
-      if (!res.ok) return res;
+      if (!jaCriada) {
+        const criada = await criarSoALoja(lojaId, dadosLoja);
+        if (!criada.ok) return criada;
+      }
 
       const sessaoLoja = deps.fonteDeDados.abrirSessao({ empresaId: ctx.empresaId, lojaId });
       const docsLoja = documentosIniciais(deps.inicializadores, 'loja', { empresaId: ctx.empresaId, lojaId });
@@ -174,6 +189,8 @@ export function criarRepositorioDaEmpresaV2(
       );
       if (!init.ok) return init;
 
+      // A loja que já existia volta como está (nome, fuso, situação e versão do documento).
+      if (jaCriada) return sucesso(lojaDeDoc(lojaId, jaCriada));
       return sucesso({
         id: lojaId,
         nome: dadosLoja.nome,

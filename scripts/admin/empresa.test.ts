@@ -33,8 +33,8 @@ describe('scripts/admin/empresa.ts (F8-T09 e F8-T10)', () => {
     expect(() => interpretarArgsEmpresa(['criar-empresa', '--env', 'invalido'])).toThrow(/Ambiente inválido/);
   });
 
-  it('planeja todos os documentos v2 iniciais usando os inicializadores dos módulos (D-73)', () => {
-    const docs = planejarCriacaoDeEmpresa(
+  it('planeja todos os documentos v2 iniciais usando os inicializadores dos módulos (D-73)', async () => {
+    const docs = await planejarCriacaoDeEmpresa(
       {
         empresaId: 'nova-emp',
         nome: 'Nova Empresa',
@@ -62,9 +62,15 @@ describe('scripts/admin/empresa.ts (F8-T09 e F8-T10)', () => {
     expect(uso).toMatchObject({ lojas: 1, membros: 1, depositos: 1 });
     expect(caminhos).toContain('Empresas/nova-emp/Auditoria/Empresa-nova-emp-1');
     expect(caminhos).toContain('Empresas/nova-emp/Auditoria/Deposito-principal-1');
+    // F11-T07.b (AF-09): a mesma criação do app, com a auditoria de cada entidade, marcada como do script.
+    expect(caminhos).toContain('Empresas/nova-emp/Auditoria/Loja-principal-1');
+    expect(caminhos).toContain('Empresas/nova-emp/Auditoria/Membro-u-tit-1');
+    const auditorias = docs.filter((d) => d.caminho.startsWith('Empresas/nova-emp/Auditoria/'));
+    expect(auditorias).toHaveLength(7);
+    for (const a of auditorias) expect(a.dados).toMatchObject({ origem: 'script', appVersao: 'script-admin' });
 
     // 1ª loja com id customizado também liga ao depósito inicial `principal`
-    const docsCustom = planejarCriacaoDeEmpresa(
+    const docsCustom = await planejarCriacaoDeEmpresa(
       {
         empresaId: 'emp-custom',
         nome: 'Custom',
@@ -80,6 +86,42 @@ describe('scripts/admin/empresa.ts (F8-T09 e F8-T10)', () => {
       (d) => d.caminho === 'Empresas/emp-custom/Lojas/matriz-sp/Configuracoes/estoque',
     );
     expect(cfgEstoque?.dados).toMatchObject({ depositoPadraoId: 'principal' });
+  });
+
+  it('cria a empresa num commit só, com cada documento exigindo que não exista (F11-T07.b, AF-09)', async () => {
+    const gravacoes: { writes: readonly { currentDocument: unknown }[]; permitidos: Set<string> }[] = [];
+    const destinoFake = {
+      projeto: 'demo-crodiloja',
+      descricao: 'emulador',
+      gravar: async (writes: readonly { currentDocument: unknown }[], permitidos: Set<string>) => {
+        gravacoes.push({ writes, permitidos });
+        return { status: 200, json: {} };
+      },
+    };
+    const args = ['criar-empresa', '--empresa', 'nova-emp', '--nome', 'Nova', '--titular', 'u-tit'];
+    const sim = await executarScriptEmpresa(args, { destino: destinoFake as never });
+    expect(sim).toMatchObject({ simulado: true, documentos: 17 });
+    expect(gravacoes).toHaveLength(0);
+
+    const r = await executarScriptEmpresa([...args, '--aplicar'], { destino: destinoFake as never });
+    expect(r).toMatchObject({ simulado: false, documentos: 17 });
+    expect(gravacoes).toHaveLength(1);
+    expect(gravacoes[0]!.writes).toHaveLength(17);
+    expect(gravacoes[0]!.permitidos.size).toBe(17);
+    for (const w of gravacoes[0]!.writes) expect(w.currentDocument).toEqual({ exists: false });
+  });
+
+  it('recusa empresaId inválido antes de planejar', async () => {
+    await expect(
+      planejarCriacaoDeEmpresa({
+        empresaId: 'a/b',
+        nome: 'X',
+        titularUid: 'u',
+        titularNome: 'U',
+        lojaId: 'principal',
+        nomeDaLoja: 'P',
+      }),
+    ).rejects.toThrow(/inválido/);
   });
 
   it('gera código de confirmação determinístico para produção e encerra empresa com versão e auditoria', async () => {

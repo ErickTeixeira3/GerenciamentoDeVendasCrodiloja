@@ -13,6 +13,8 @@ export interface DadosDaEmpresaParaTela {
 
 export interface RepositorioDaEmpresa extends ExportadorDePlanilha {
   carregar(): Promise<Result<DadosDaEmpresaParaTela>>;
+  /** O id para uma loja nova; com ele, repetir `criarLoja` depois de uma falha termina a mesma loja (F11-T07.b). */
+  novoIdDeLoja(): string;
   criarLoja(entrada: EntradaDeNovaLoja): Promise<Result<LojaResumo>>;
   encerrarLoja(lojaId: string): Promise<Result<void>>;
 }

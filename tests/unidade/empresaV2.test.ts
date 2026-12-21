@@ -183,5 +183,36 @@ describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, 
     );
     expect(empCustom).toEqual({ ok: true, valor: { empresaId: 'emp-custom', lojaId: 'matriz' } });
     expect(banco.ler('Empresas/emp-custom/Lojas/matriz/Configuracoes/estoque')?.['depositoPadraoId']).toBe('principal');
+
+    // F11-T07.b (AF-09): repetir a criação é retomá-la. Com tudo já gravado, nada muda e nada é contado de novo.
+    const docsAntes = banco.caminhos().length;
+    const entradaNova = { empresaId: 'nova-emp', nome: 'Nova Empresa', titularUid: 'u-titular', titularNome: 'Maria' };
+    expect(
+      await criador.criarEmpresa({ ...entradaNova, nomeDaLoja: 'Loja Matriz' }, 'interno', PLANO_INTERNO, 1),
+    ).toEqual({
+      ok: true,
+      valor: { empresaId: 'nova-emp', lojaId: 'principal' },
+    });
+    expect(banco.caminhos()).toHaveLength(docsAntes);
+    expect(banco.ler('Empresas/nova-emp/Uso/atual')).toMatchObject({ lojas: 1, membros: 1, depositos: 1 });
+    // O mesmo id com outro titular é outra empresa: recusa.
+    const outra = await criador.criarEmpresa(
+      { ...entradaNova, titularUid: 'u-outro', nomeDaLoja: 'X' },
+      'interno',
+      PLANO_INTERNO,
+      1,
+    );
+    expect(outra).toMatchObject({
+      ok: false,
+      erro: { codigo: 'dados.invalidos', detalhes: { motivo: 'empresaExistente' } },
+    });
+    // A loja repetida com o mesmo id devolve a loja como está, sem contar de novo; o id novo vem do gerador.
+    const repetida = await repo.criarLoja({ lojaId: 'filial', nome: 'Outro nome' });
+    expect(repetida).toMatchObject({
+      ok: true,
+      valor: { id: 'filial', nome: 'Filial 2', situacao: 'encerrada', versao: 2 },
+    });
+    expect(banco.ler('Empresas/nova-emp/Uso/atual')?.['lojas']).toBe(1);
+    expect(repo.novoIdDeLoja()).toMatch(/^id-\d+$/);
   });
 });
