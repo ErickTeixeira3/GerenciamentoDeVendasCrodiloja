@@ -211,6 +211,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0185](#r-0185) | 2026-12-21 | F11-T01 | Recriar depois de excluir: `edicao` aceita a restauração (D-87), regra de preço recriada sobre a excluída e foto reanexada (AF-01) | Não |
 | [R-0186](#r-0186) | 2026-12-21 | F11-T03 | Vendas pendentes: valor em centavos e conferência das herdadas depois de recarregar, com E2E da recusa e do recarregamento (AF-03) | Não |
 | [R-0187](#r-0187) | 2026-12-21 | F11-T04.a | Edição de venda antiga: desconto limitado ao subtotal e ajustes gravados preservados, encolhidos na proporção quando limitados (AF-04) | Não |
+| [R-0188](#r-0188) | 2026-12-21 | F11-T01 | Teste de integração antigo do depósito invertido: a restauração vale pela D-87 (a R-0185 não rodou a suíte inteira) | Não |
 
 ## Modelo de entrada
 
@@ -5622,3 +5623,28 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** a proporção é a do valor gravado de cada ajuste, não a da cascata original. É a regra mais simples que fecha a soma sem inventar uma nova ordem de aplicação para uma venda antiga.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F11-T04.b (tela), já planejada.
+
+## R-0188
+
+**2026-12-21 · F11-T01 · Teste de integração antigo do depósito: a restauração agora vale (D-87); falha que a R-0185 deixou passar**
+
+- **Decisões e IDs:** F11-T01 (R-0185); D-87; AF-01; AGENTS §3, item 8 (registrar o que falhou).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0188)` na mensagem. Sem push.
+- **Ambiente:** local e emulador (só durante os testes). Nenhum acesso à produção nem à homologação.
+- **O que falhou:** a R-0185 rodou só `npm run test:integracao -- tests/integracao/correcoesF11.test.ts`, e não a suíte inteira. O caso `tests/integracao/repositorios.test.ts` › "editar e excluir (lógico) atualizam versao, Auditoria e Uso/atual (regras v2 não permitem desexcluir)" esperava que `depositos.restaurar` fosse recusado pelas regras. Com a `edicao` da R-0185, a restauração passou a valer, e o caso falhava (`expected true to be false`, linha 175). O CI da `refactor/arquitetura` roda o `test:integracao` e mostraria a falha no próximo push; nada foi publicado. A falha apareceu ao rodar a suíte inteira na F11-T04.b.
+- **O que foi feito** (`tests/integracao/repositorios.test.ts`): o caso foi invertido, como os testes de caracterização dos hotfixes da F1. Agora se chama "editar, excluir (lógico) e restaurar atualizam versao, Auditoria e Uso/atual (D-87: restaurar consome de novo)" e confere que a restauração:
+  - dá certo;
+  - deixa o depósito com `excluido: false` e `versao: 4`;
+  - devolve `Uso/atual.depositos` a 1;
+  - grava a auditoria `Deposito-{id}-4` com `acao: 'restaurar'`.
+
+  O código do `depositos.restaurar` (`src/modulos/estoque/infra/repositoriosV2.ts`) não mudou: ele já conferia o limite do plano e somava o uso, como a D-87 pede. Só as regras o negavam.
+- **Aprendizado:** uma mudança de regra ou de repositório roda o `test:integracao` inteiro antes do commit (AGENTS §2, item 8), não só o arquivo novo.
+- **Arquivos:**
+  - alterados: `tests/integracao/repositorios.test.ts`;
+  - documentação: plano (status da F11-T01) e este registro. O MAPA e a matriz não mudam: nenhum trecho de código mudou de lugar, e nenhum item do checklist cita este caso.
+- **Como verificar:** `npm run test:integracao` → 5 arquivos, 33 testes passando (antes: 1 falhando); `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:** nenhum.
+- **Como reverter:** `git revert` do commit, mas o caso volta a falhar enquanto a R-0185 valer.
+- **Pendências geradas:** nenhuma.

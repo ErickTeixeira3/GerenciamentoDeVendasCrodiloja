@@ -153,7 +153,7 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
     },
   );
 
-  it('editar e excluir (lógico) atualizam versao, Auditoria e Uso/atual (regras v2 não permitem desexcluir)', async () => {
+  it('editar, excluir (lógico) e restaurar atualizam versao, Auditoria e Uso/atual (D-87: restaurar consome de novo)', async () => {
     const id = idDe(await repos().depositos.criar('Loja'));
     expect(await aparelho.ler(`${EMPRESA}/Estoques/${id}`)).toMatchObject({
       lojaIds: ['principal'],
@@ -171,8 +171,11 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
     expect(await aparelho.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ depositos: 0 });
     expect(await aparelho.ler(`${EMPRESA}/Auditoria/Deposito-${id}-3`)).toMatchObject({ acao: 'excluir', versao: 3 });
 
-    const tentativa = await repos().depositos.restaurar(id);
-    expect(tentativa.ok).toBe(false);
+    // Antes da F11-T01 (R-0185), as regras recusavam a restauração. Pela D-87, ela vale e soma o uso de novo.
+    expect((await repos().depositos.restaurar(id)).ok).toBe(true);
+    expect(await aparelho.ler(`${EMPRESA}/Depositos/${id}`)).toMatchObject({ excluido: false, versao: 4 });
+    expect(await aparelho.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ depositos: 1 });
+    expect(await aparelho.ler(`${EMPRESA}/Auditoria/Deposito-${id}-4`)).toMatchObject({ acao: 'restaurar', versao: 4 });
   });
 
   it('excluir depósito com saldo zera Estoques no emulador sob regras v2 (decisão 2a)', async () => {
