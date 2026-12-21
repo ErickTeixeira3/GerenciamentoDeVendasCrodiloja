@@ -69,7 +69,7 @@ Um achado só fecha quando essa tarefa é concluída com um teste que falhava an
 - **Onde:** `TETO_DO_ESTOQUE_DELTA` (10, em `src/plataforma/infra/esquemas/plataforma.ts`) só é respeitado na reposição e na transferência (`estoqueV2.ts`, `transferenciaV2.ts`). `registrarVendaV2` e `operarNaVenda` (edição e cancelamento), em `src/modulos/vendas/aplicacao/vendasV2.ts`, não o conferem.
 - **Contraria:** §4.6 e §5.5; pendência aberta no R-0135 e não fechada.
 - **Efeito:** uma venda com mais de 10 pares produto × depósito é recusada pelo servidor depois de gravada no aparelho.
-- **Tarefa:** F11-T02 (Q-32).
+- **Tarefa:** F11-T02 (Q-32, respondida pela D-88).
 
 **AF-03 · Vendas pendentes.**
 - **Onde:** `src/modulos/vendas/ui/pdv/useFinalizarVenda.ts`:
@@ -187,7 +187,7 @@ Um achado só fecha quando essa tarefa é concluída com um teste que falhava an
   - `lojaGravavel` (`firestore.rules:135`) lê só essa cópia.
 - **Contraria:** DoD-28 (limite de lojas) e F8-T10 (encerramento).
 - **Efeito:** chamando a API direto, o titular reativa uma loja encerrada ou marca como ativo um id sem documento de Loja, sem gastar o limite.
-- **Tarefa:** F12-T01 (Q-33).
+- **Tarefa:** F12-T01 (Q-33, respondida pela D-89).
 
 **AF-15 · Auditoria e estoque sem conferência da entidade.**
 - **Onde:**
@@ -202,7 +202,7 @@ Um achado só fecha quando essa tarefa é concluída com um teste que falhava an
 - **Onde:** as invariantes são conferidas só em `src/modulos/equipe/ui/TelaDeEquipe.tsx:85`, e não no caso de uso.
 - **Contraria:** §5.3, item 6 ("exatamente um titular ativo"); o R-0159 diz que valem no caso de uso.
 - **Efeito:** a interface deixa marcar um segundo titular, e um caminho de gravação que não passe pela tela não confere as invariantes.
-- **Tarefa:** F12-T03 (Q-37).
+- **Tarefa:** F12-T03 (Q-37, respondida pela D-93).
 
 **AF-17 · O modo "só leitura" vale só em parte da interface.**
 - **Onde:** PDV, edição, cancelamento, Preços, Promoções e Formas não consultam a situação da empresa ou da loja.
@@ -228,7 +228,7 @@ Um achado só fecha quando essa tarefa é concluída com um teste que falhava an
 - **Efeito:**
   - vendas feitas sem rede podem ir embora com o cache;
   - uma pessoa sem conta não consegue entrar pelo convite.
-- **Tarefa:** F12-T05 (Q-34).
+- **Tarefa:** F12-T05 (Q-34, respondida pela D-90).
 
 **AF-20 · O admin entra numa empresa sem registro pela URL ou pela última loja lembrada.**
 - **Onde:** só `confirmarAcesso` (`src/modulos/admin/ui/TelaDeAdmin.tsx:101-120`) grava o `AcessoDaPlataforma`.
@@ -262,7 +262,7 @@ Um achado só fecha quando essa tarefa é concluída com um teste que falhava an
 - **Onde:** `leitorDaEquipe`, nas regras de `equipe`.
 - **Contraria:** AGENTS §2.13 ("cada membro só acessa as lojas em que tem papel"). A escolha não está registrada.
 - **Efeito:** o gerente de uma loja vê nomes, papéis e convites das outras lojas.
-- **Tarefa:** F12-T07 (Q-38).
+- **Tarefa:** F12-T07 (Q-38, respondida pela D-94).
 
 ### 3.3 Faltas em relação ao plano
 
@@ -332,7 +332,7 @@ Um achado só fecha quando essa tarefa é concluída com um teste que falhava an
   - §4.4, um listener por coleção;
   - DoD-17 (o 05-relatorio-final a marca como cumprida).
 - **Efeito:** os principais usuários (titular e gerente) não ganham a economia da F9, e a meta de 40% da cota não tem medição real.
-- **Tarefa:** F14-T04 (Q-35).
+- **Tarefa:** F14-T04 (Q-35, respondida pela D-91).
 
 **AF-31 · Falha de leitura tratada como "não existe".**
 - **Onde:**
@@ -436,7 +436,7 @@ Um achado só fecha quando essa tarefa é concluída com um teste que falhava an
   - na cópia de trabalho do dia 2026-12-21, há uma alteração não commitada que apaga mais duas linhas da R-0115 (os arquivos alterados e os removidos).
 - **Contraria:** AGENTS §2.11.
 - **Efeito:** a trilha do que foi feito na F5-T06 a T09 está incompleta.
-- **Tarefa:** F15-T04 (Q-36).
+- **Tarefa:** F15-T04 (Q-36, respondida pela D-92).
 
 **AF-40 · Entradas do REGISTRO afirmam o que não aconteceu.**
 - **Onde:**
@@ -497,7 +497,7 @@ São fatos confirmados cuja leitura varia. Ficam registrados para a tarefa indic
 
 - **Adaptador em memória × Firestore.** O adaptador em memória não aplica as regras, o que é natural. A falta real é a suíte de contrato e os testes de integração dos fluxos recusados (AF-35). O limite de 500 operações por lote é conferido nos dois (`conferirTamanhoDoLote`).
 - **Regras que não exigem o lote completo.** A venda não exige `Estoques` nem `Resumos` no mesmo lote, `resumoDaOperacao` confere só a contagem, e os mapas aninhados não são verificados. O §5.5 só exige `Uso/{mês}` e a auditoria e deixa a coerência para o `audit:invariantes`, por causa do limite de acessos. O caso mais forte, `Versoes`, entrou no AF-15.
-- **O convite cria a conta antes de validar o convite.** É consequência das regras: só o e-mail convidado consegue ler o convite. A F12-T05 revê isso junto com a Q-34.
+- **O convite cria a conta antes de validar o convite.** É consequência das regras: só o e-mail convidado consegue ler o convite. A F12-T05 revê isso junto com a D-90 (Q-34).
 - **Fuso horário.** O resumo usa o fuso da loja, e o filtro usa o do aparelho. Está correto e não tem efeito com uma única localidade.
 
 ## 5. Pontos analisados e descartados

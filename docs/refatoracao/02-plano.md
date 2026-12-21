@@ -3,7 +3,7 @@
 **Data:** 2026-12-07
 **Base:** commit `e08771e`, em produção desde o registro R-0003
 **Branch de trabalho:** `refactor/arquitetura`
-**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório), R-0008 (segunda rodada de respostas e expansões futuras), R-0009 (terceira rodada: empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível), R-0010 (quarta rodada: catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja), R-0011 (revisão final antes da F0: fases, trabalho com vários agentes, camadas, contadores, virada e custo), R-0012 (descontos das vendas legadas confirmados e início da F0) e R-0183 (auditoria de conformidade de 2026-12-21 e fases de correção F11 a F15)
+**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório), R-0008 (segunda rodada de respostas e expansões futuras), R-0009 (terceira rodada: empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível), R-0010 (quarta rodada: catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja), R-0011 (revisão final antes da F0: fases, trabalho com vários agentes, camadas, contadores, virada e custo), R-0012 (descontos das vendas legadas confirmados e início da F0), R-0183 (auditoria de conformidade de 2026-12-21 e fases de correção F11 a F15) e R-0184 (Q-32 a Q-38 respondidas: D-88 a D-94)
 
 **Documentos relacionados**
 
@@ -268,6 +268,13 @@ A coluna "Origem" indica quem decidiu:
 | D-85 | **Fases de correção F11 a F15** (pedido do usuário de 2026-12-21: "com base nessa análise consolidada, quero que gere novas fases de finalização/ correção para que sejam aplicadas e levem o projeto à finalização completa da refatoração. Adicione toda essa análise e gere novas fases "relâmpago", apenas para essas correções, seguindo as mesmas regras"):<br>• a auditoria de conformidade fica em `08-auditoria-de-conformidade.md`, com os achados `AF-01` a `AF-47`;<br>• as fases F11 a F15 só corrigem esses achados. Nada fora deles entra (AGENTS §2.12); um achado novo vira `AF` novo no 08 e tarefa nova, com registro;<br>• "relâmpago": tarefas curtas, uma por commit, cada uma com um teste que falhava antes e passa depois (aceite padrão, §0.2);<br>• valem todas as regras do AGENTS: produção só pelo §6, REGISTRO e MAPA no mesmo commit e `verify` verde;<br>• a refatoração só termina com a DoD-29 | Usuário | §7 (F11 a F15), DoD-29, 08-auditoria |
 | D-86 | **A versão do app acompanha as releases** (técnica, AF-13):<br>• o `package.json` leva a versão semântica de cada release (R9 = `2.0.1`, R10 = `2.0.2`, R11 = `2.1.0`), que o build grava como `appVersao` e o app mostra;<br>• o `versaoMinimaApp` de `Sistema/app` só sobe quando uma release muda o formato gravado ou as regras de um jeito que a versão anterior não aceita, sempre pelo protocolo do AGENTS §6 | IA (técnica) | D-44, F11-T09, §9 |
 | D-87 | **Excluir tem volta** (técnica, AF-01; cumpre o §4.6, "restaurar consome de novo"):<br>• as regras aceitam a restauração de um documento excluído (`excluido: true → false`, com `versao + 1` e auditoria) por quem pode criar aquela entidade, e a restauração consome o limite do plano de novo;<br>• recriar a regra de preço de uma origem e reanexar uma foto gravam o conteúdo novo sobre o documento excluído, como uma restauração;<br>• nada é apagado de vez (AGENTS §2.10) | IA (técnica) | F11-T01, §4.6, §5.5 |
+| D-88 | **Teto de estoque por lote** (resposta à Q-32, AF-02):<br>• a F11-T02 mede, com a maior venda real, os limites de acessos e de expressões das regras;<br>• se a medição comportar essa venda com folga, o teto sobe;<br>• se não comportar, a baixa de estoque de uma venda, edição ou cancelamento acima do teto é gravada em mais de uma auditoria, no mesmo lote;<br>• impedir no PDV a venda acima do teto não entra; só com nova pergunta ao usuário | Usuário (recomendação da IA aceita) | F11-T02, §4.6, §5.5, RSK-24 |
+| D-89 | **Loja encerrada só volta pelo admin** (resposta à Q-33, AF-14):<br>• só o admin da plataforma reativa uma loja encerrada, com o acesso registrado (D-71);<br>• o titular só encerra;<br>• a cópia `situacaoLojas` em `Empresas` só muda junto com o documento da Loja correspondente, no mesmo lote, e só para uma Loja que existe | Usuário (recomendação da IA aceita) | F12-T01, F8-T10, DoD-28 |
+| D-90 | **Convite com o cadastro público desligado** (resposta à Q-34, AF-19):<br>• o cadastro público continua desligado;<br>• quem ainda não tem conta recebe uma conta criada pelo admin; o convite só liga uma conta que já existe, e a tela de convite explica isso;<br>• o `email_verified` entra no aceite do convite se as contas criadas pelo admin puderem nascer verificadas;<br>• religar o cadastro (F8-T11) só depois do *Enforce* do App Check (F8-T04), e então com o `email_verified` obrigatório no aceite | Usuário (recomendação da IA aceita) | F12-T05, F8-T04, F8-T11 |
+| D-91 | **Lucro do período sob pedido** (resposta à Q-35, AF-30):<br>• para quem vê custo, o lucro do período é calculado só quando a pessoa pede, num botão, com o período limitado;<br>• o tamanho máximo do período é proposto pela F14-T04, com a medição de custo, e confirmado com o usuário;<br>• nada novo é gravado no lote da venda, que já usa 17 dos 20 acessos das regras;<br>• é uma mudança visível: a F14-T04 atualiza o checklist e a matriz | Usuário (recomendação da IA aceita) | F14-T04, F9-T02, §10, DoD-17 |
+| D-92 | **Devolução do texto apagado do REGISTRO** (resposta à Q-36, AF-39):<br>• o texto original das entradas R-0115, R-0116 e R-0117 volta, tirado do histórico do git. É a única exceção ao AGENTS §2.11, para desfazer uma edição indevida, e uma entrada nova registra a devolução;<br>• a alteração não commitada da cópia de trabalho, que apaga duas linhas da R-0115, é descartada;<br>• as duas coisas são feitas na F15-T04, ou antes, se o usuário pedir. Até lá, nenhum commit inclui aquela alteração | Usuário (recomendação da IA aceita) | F15-T04, AGENTS §2.11 |
+| D-93 | **Titularidade transferida só pelo admin** (resposta à Q-37, AF-16):<br>• cada empresa ativa tem exatamente um titular ativo (§5.3, item 6);<br>• só o admin da plataforma transfere a titularidade, por script ou pelo painel, com registro;<br>• a transferência pelo próprio titular não entra agora; pode virar uma expansão, se o usuário pedir | Usuário (recomendação da IA aceita) | F12-T03, §5.3 |
+| D-94 | **Gerente de loja vê só a equipe das suas lojas** (resposta à Q-38, AF-24):<br>• o gerente de uma loja lê só os membros e os convites das lojas em que é gerente;<br>• o titular e o gerente da empresa continuam vendo todos;<br>• se isso não couber no limite de acessos das regras, a F12-T07 traz a medição e o usuário decide de novo | Usuário (recomendação da IA aceita) | F12-T07, AGENTS §2.13 |
 
 ### 2.2 Correção dos bugs do diagnóstico
 
@@ -381,22 +388,17 @@ Respostas do usuário em 2026-12-07 (primeira rodada) e 2026-12-08 (da segunda �
 | S-13 | Titular da Crodiloja | "s13 não, é a mar... eu não sou proprietário de nada, só admin do sistema todo, não tenho ligação com nenhuma conta" | D-70 |
 | S-04 | Descontos das vendas legadas | "é só que antes as promoções eram hardcodadas, não tinha o negocio de configurar as promoções antes. mas mantém os descontos que ele tava dando antes quando fizer a migração." | D-75 confirmada; M012 |
 | — | Início da F0 | "No mais, se estiver pronto, pode iniciar com a fase 0" | F0 em andamento (R-0012) |
+| Q-32 | Teto de estoque por lote (AF-02) | "todas as perguntas podem seguir o recomendado. nao execute nada, só registre as decisoes" (2026-12-21): opção (a), e a (b) se a medição não comportar | D-88 |
+| Q-33 | Reativar loja encerrada (AF-14) | Mesma resposta: opção (a) | D-89 |
+| Q-34 | Convite para quem não tem conta (AF-19) | Mesma resposta: (a) agora, e (b) com o *Enforce* do App Check | D-90 |
+| Q-35 | Lucro do período para quem vê custo (AF-30) | Mesma resposta: opção (b) | D-91 |
+| Q-36 | Entradas apagadas do REGISTRO (AF-39) | Mesma resposta: opção (a) | D-92 |
+| Q-37 | Transferência da titularidade (AF-16) | Mesma resposta: opção (a) | D-93 |
+| Q-38 | Equipe vista pelo gerente de loja (AF-24) | Mesma resposta: opção (a) | D-94 |
 
 ### 2.5 Perguntas em aberto
 
-As Q-29 a Q-31 e a S-13 foram respondidas em 2026-12-08 (§2.4).
-
-A auditoria de 2026-12-21 (R-0183, [08-auditoria-de-conformidade.md](08-auditoria-de-conformidade.md)) abriu as perguntas abaixo. Cada uma traz a recomendação da IA e a tarefa que espera a resposta; as outras tarefas das fases F11 a F15 não dependem delas.
-
-| ID | Pergunta | Opções | Recomendação da IA | Espera a resposta |
-|---|---|---|---|---|
-| Q-32 | Venda, edição e cancelamento com mais de 10 pares produto × depósito (AF-02). Hoje o servidor recusa a venda depois de ela ser gravada no aparelho | (a) aumentar o teto, se as regras couberem nos limites de acessos e de expressões, medido com a maior venda real;<br>(b) gravar a baixa de estoque em mais de uma auditoria, no mesmo lote;<br>(c) impedir no PDV, com aviso, a venda acima do teto e orientar a dividi-la em duas | (a), se a medição comportar a maior venda real com folga; senão, (b). A (c) muda o jeito de vender e fica como última opção | F11-T02 |
-| Q-33 | Uma loja encerrada pode voltar a ser ativa? Quem reativa? (AF-14) | (a) só o admin da plataforma, com registro (D-71); o titular só encerra;<br>(b) o titular também reativa, dentro do limite de lojas do plano | (a): encerrar é raro, e o limite e o encerramento ficam sob controle das regras. Nas duas opções, a cópia `situacaoLojas` só muda junto com o documento da Loja | F12-T01 |
-| Q-34 | Como entra uma pessoa convidada que ainda não tem conta, com o cadastro público desligado? (AF-19) | (a) o cadastro continua desligado: o admin cria a conta, e o convite só liga uma conta que já existe; a tela de convite explica isso;<br>(b) religar o cadastro (F8-T11), com o App Check obrigatório (F8-T04) e o `email_verified` exigido no aceite | (a) agora, e (b) quando o *Enforce* do App Check for ligado. Na (a), o `email_verified` entra no aceite se as contas criadas pelo admin puderem nascer verificadas; na (b), é obrigatório | F12-T05 |
-| Q-35 | Como mostrar o lucro do período, para quem vê custo, sem ler todas as vendas? (AF-30) | (a) um resumo diário de custo, lido só com `custo.ver`, gravado no lote da venda;<br>(b) o lucro calculado só sob pedido, num botão, com o período limitado;<br>(c) manter como está, e o §10 passa a contar esse custo | (b): não acrescenta escrita nem acesso ao lote da venda, que já usa 17 dos 20 acessos das regras. A (a) deixa o número sempre visível, mas disputa acessos com a F12-T02 | F14-T04 |
-| Q-36 | As entradas R-0115, R-0116 e R-0117 do REGISTRO perderam linhas em commits posteriores, e a cópia de trabalho de 2026-12-21 tem uma alteração não commitada que apaga mais linhas da R-0115. Como corrigir? (AF-39) | (a) devolver o texto original das três a partir do histórico do git, como exceção ao AGENTS §2.11 para desfazer uma edição indevida, com uma entrada nova que registra a devolução; e descartar a alteração não commitada;<br>(b) não tocar nas três e copiar o texto perdido numa entrada nova | (a): o §2.11 existe para o REGISTRO não perder nada, e devolver o texto cumpre isso. A alteração não commitada é sua: a IA não a desfaz sem o seu sim | F15-T04 |
-| Q-37 | A empresa tem exatamente um titular ativo (§5.3, item 6). Quem transfere a titularidade? (AF-16) | (a) só o admin da plataforma, por script ou pelo painel, com registro;<br>(b) o próprio titular, para outro membro, numa operação só, deixando de ser titular | (a) agora; a (b) fica como expansão, se você quiser | F12-T03 |
-| Q-38 | O gerente de uma loja pode ver a equipe inteira da empresa, inclusive as outras lojas? (AF-24) | (a) não: vê só os membros e os convites das lojas em que é gerente; o titular e o gerente da empresa continuam vendo todos;<br>(b) sim, e isso fica registrado como decisão | (a), que segue o AGENTS §2.13, se couber no limite de acessos das regras. Se não couber, a F12-T07 traz a medição e você decide | F12-T07 |
+Nenhuma. As Q-29 a Q-31 e a S-13 foram respondidas em 2026-12-08. As Q-32 a Q-38, abertas pela auditoria de conformidade (R-0183), foram respondidas em 2026-12-21: todas seguem a recomendação da IA (D-88 a D-94, R-0184). Veja o §2.4.
 
 Ficaram para depois, por decisão do usuário:
 - os níveis de assinatura, com limites, recursos e preços (Q-30 a), até a F8-T12 (§8);
@@ -1336,8 +1338,8 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
 | F8 | Ver as dependências acima | R7 publicada; App Check obrigatório; cabeçalhos ativos | T04 a T08 ∥; T11 depois da T04 e da T08 |
 | F9 | R6 | R8 e UAT; metas da DoD-16 à DoD-20 medidas | Tudo ∥ |
 | F10 | R8 e pelo menos 14 dias estáveis depois da virada | v2.0.0 e o seu aceite | (T01 ∥ T02 ∥ T04) → T03 → T07 → T05 → T06 |
-| F11 | Este plano revisto (R-0183) e o seu "pode começar" | R9 publicada; cada `AF` da fase fechado com teste | (T01 ∥ T03 ∥ T04 ∥ T06 ∥ T08 ∥ T09) → T05 → T07; T02 quando a Q-32 for respondida; T10 por último |
-| F12 | R9 | R10 publicada; `test:rules` com 100% e os casos novos de outra empresa e de outra loja negados | Regras em sequência, porque dividem o limite de acessos (RSK-24): T02 → T01 → T03 → T07. Em paralelo: T04 → T06 → T05. T08 por último. T01, T03, T05 e T07 esperam as Q-33, Q-37, Q-34 e Q-38 |
+| F11 | Este plano revisto (R-0183) e o seu "pode começar" | R9 publicada; cada `AF` da fase fechado com teste | (T01 ∥ T03 ∥ T04 ∥ T06 ∥ T08 ∥ T09) → T05 → T07; T02 segue a D-88; T10 por último |
+| F12 | R9 | R10 publicada; `test:rules` com 100% e os casos novos de outra empresa e de outra loja negados | Regras em sequência, porque dividem o limite de acessos (RSK-24): T02 → T01 → T03 → T07. Em paralelo: T04 → T06 → T05. T08 por último. T01, T03, T05 e T07 seguem as D-89, D-93, D-90 e D-94 |
 | F13 | R10 | Nenhum `telaV1`, `ParaTelaV1`, `DaTelaV1` ou `*DeLegado` em `src/`; E2E, `test:visual` e `test:golden` sem diferença não explicada; homologação atualizada | T01 → T02 → T03 → T04 → T05 → T06 → T07, um módulo por vez (D-81) |
 | F14 | F13 (a T03 e a T06 podem começar junto com ela) | DoD-17 e DoD-27 com evidência; `check:bundle` dentro dos limites (D-79); homologação atualizada | T01 → T02 → (T03 ∥ T04 ∥ T05 ∥ T06) → T07 |
 | F15 | F14 | R11 (`v2.1.0`) publicada, o seu aceite e a DoD-29 | (T01 ∥ T02 ∥ T03 ∥ T04) → T05 → T06 |
@@ -2086,7 +2088,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 - Tarefas curtas, uma por commit, cada uma com `R-nnnn` próprio. Uma tarefa grande vira subtarefas (§0.2).
 - Cada achado corrigido ganha um teste que falhava antes e passa depois, no nível mais baixo possível: domínio, caso de uso, regras ou integração. Esse teste vira caracterização para as fases seguintes (RSK-25).
 - Ao concluir, o status da tarefa cita os `AF-xx` que ela fechou.
-- Uma mudança visível só entra com base num `AF`, numa decisão `D-xx` ou numa resposta das Q-32 a Q-38 (AGENTS §2.6).
+- Uma mudança visível só entra com base num `AF` ou numa decisão `D-xx`, inclusive as D-88 a D-94, que respondem às Q-32 a Q-38 (AGENTS §2.6).
 - A produção só é tocada nas tarefas de release (F11-T10, F12-T08 e F15-T06), pelo protocolo do AGENTS §6 e com backup antes.
 - Ficam fora destas fases, e seguem como estão:
   - o *Enforce* do App Check (F8-T04);
@@ -2131,16 +2133,16 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - teste de regras: a restauração é permitida a quem pode criar e negada a um membro de outra empresa e de outra loja;
       - `rules:gerar -- --conferir` e `test:rules` com 100%.
   - Status: planejada.
-- **F11-T02 · Teto de estoque por lote na venda, na edição e no cancelamento** (AF-02, Q-32, R-0135).
+- **F11-T02 · Teto de estoque por lote na venda, na edição e no cancelamento** (AF-02, D-88, R-0135).
   - **Ficha.**
-    - **Depende de:** a resposta da Q-32.
-    - **Altera:** `src/modulos/vendas/aplicacao/vendasV2.ts` (`registrarVendaV2` e `operarNaVenda`) e, conforme a resposta, as regras de estoque e auditoria ou o PDV.
+    - **Decisão:** D-88 (resposta à Q-32).
+    - **Altera:** `src/modulos/vendas/aplicacao/vendasV2.ts` (`registrarVendaV2` e `operarNaVenda`) e as regras de estoque e auditoria (D-88).
     - **Começa por:** um teste de integração no emulador com uma venda de 11 pares produto × depósito, que hoje é recusada.
     - **Aceite:**
-      - a venda, a edição e o cancelamento acima do teto seguem a resposta da Q-32, com teste de integração;
+      - a venda, a edição e o cancelamento acima do teto seguem a D-88, com teste de integração;
       - o E2E de venda sem rede continua passando;
       - o pior caso de acessos das regras é medido e registrado (RSK-24).
-  - Status: bloqueada (espera a Q-32).
+  - Status: planejada.
 - **F11-T03 · Vendas pendentes** (AF-03, F9-T05, DoD-18).
   - **Ficha.**
     - **Altera:** `src/modulos/vendas/ui/pdv/useFinalizarVenda.ts` e o que guarda as vendas pendentes.
@@ -2223,15 +2225,15 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 
 ### F12. Regras, acesso e sessão
 
-- **F12-T01 · Situação das lojas** (AF-14, Q-33, DoD-28).
+- **F12-T01 · Situação das lojas** (AF-14, D-89, DoD-28).
   - **Ficha.**
-    - **Depende de:** a resposta da Q-33.
+    - **Decisão:** D-89 (resposta à Q-33).
     - **Altera:** `titularMudaEmpresa` (`src/plataforma/regras.rules`), as regras de `Lojas` e o caso de uso de encerrar loja.
     - **Regra:** a cópia `situacaoLojas` só muda junto com o documento da Loja correspondente, no mesmo lote, e só para um id de Loja que existe.
     - **Aceite**, em testes de regras:
-      - são negados: o titular reativar uma loja encerrada (conforme a Q-33), ativar um id sem Loja e passar do limite de lojas;
+      - são negados: o titular reativar uma loja encerrada (D-89), ativar um id sem Loja e passar do limite de lojas;
       - um membro de outra empresa e um de outra loja são negados.
-  - Status: bloqueada (espera a Q-33).
+  - Status: planejada.
 - **F12-T02 · Auditoria e estoque conferidos** (AF-15, D-74, RSK-24).
   - **Ficha.**
     - **Altera:** `temConferenciaDaAuditoria` (`src/plataforma/regras.rules`), `estoqueMovido` (`src/modulos/estoque/regras.rules`) e as regras de `Versoes`.
@@ -2242,15 +2244,15 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - o que não couber vira decisão registrada, com a medição;
       - o cabeçalho do `firestore.rules` mostra o novo pior caso.
   - Status: planejada.
-- **F12-T03 · Equipe: um titular só e invariantes no caso de uso** (AF-16, §5.3, Q-37).
+- **F12-T03 · Equipe: um titular só e invariantes no caso de uso** (AF-16, §5.3, D-93).
   - **Ficha.**
-    - **Depende de:** a resposta da Q-37.
+    - **Decisão:** D-93 (resposta à Q-37).
     - **Cria:** as invariantes da equipe em `src/modulos/equipe/aplicacao/`, numa transação. A `TelaDeEquipe.tsx` passa a só mostrar o motivo da recusa.
-    - **Interface:** não oferece um segundo titular. A transferência segue a Q-37.
+    - **Interface:** não oferece um segundo titular. A transferência é só do admin da plataforma, por script ou pelo painel, com registro (D-93).
     - **Aceite:**
       - teste do caso de uso em memória e teste de integração no emulador para cada invariante do §5.3;
       - E2E da equipe passando.
-  - Status: bloqueada (espera a Q-37).
+  - Status: planejada.
 - **F12-T04 · Só leitura em todas as telas e sessão que acompanha o membro** (AF-17, AF-18, D-47).
   - **Ficha.**
     - **Telas:** PDV, edição, cancelamento, Preços, Promoções e Formas passam a perguntar "pode fazer esta ação?" (D-47), levando em conta a situação da empresa e da loja.
@@ -2259,17 +2261,17 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - E2E com empresa suspensa e com loja encerrada em cada uma dessas telas;
       - teste de unidade da sessão com troca de papel e com desativação.
   - Status: planejada.
-- **F12-T05 · Convite** (AF-19, Q-34, RSK-20).
+- **F12-T05 · Convite** (AF-19, D-90, RSK-20).
   - **Ficha.**
-    - **Depende de:** a resposta da Q-34.
+    - **Decisão:** D-90 (resposta à Q-34).
     - **Altera:** `src/modulos/equipe/ui/TelaDeConvite.tsx` e as regras de `aceiteDeConviteDoMembro`.
     - **Saída da conta:** segue a mesma regra da troca de conta, só sem envios pendentes e pelo `prepararConta` (F4-T06).
-    - **Conforme a Q-34:** a entrada de quem não tem conta e a exigência de `email_verified` no aceite.
+    - **Conforme a D-90:** quem não tem conta recebe uma conta criada pelo admin, e a tela de convite explica isso; o `email_verified` entra no aceite se essas contas puderem nascer verificadas.
     - **Aceite:**
       - E2E do convite com envios pendentes, em que a saída é bloqueada;
-      - E2E do caminho escolhido na Q-34;
+      - E2E da entrada de quem não tem conta (D-90);
       - teste de regras do aceite.
-  - Status: bloqueada (espera a Q-34).
+  - Status: planejada.
 - **F12-T06 · Entrada na loja, acesso do admin e `Usuarios/{uid}`** (AF-12, AF-20, AF-21, D-71).
   - **Ficha.**
     - **Altera:** `entrarNaLoja` (`src/app/composicao.ts`), `src/app/gates/EmpresaLojaGate.tsx` e o repositório de `Usuarios`.
@@ -2282,16 +2284,16 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - teste de integração das duas gravações do primeiro acesso;
       - teste do gate com falha de leitura.
   - Status: planejada.
-- **F12-T07 · Ajustes de tenancy e da dependência nas regras** (AF-22, AF-23, AF-24, Q-38).
+- **F12-T07 · Ajustes de tenancy e da dependência nas regras** (AF-22, AF-23, AF-24, D-94).
   - **Ficha.**
     - **Chave do aparelho:** `crodiloja_erros_enviados` passa a levar a conta, a empresa e a loja (AGENTS §2.13).
     - **Regras de `origens`:** `src/modulos/origens/regras.rules` deixa de usar a ação declarada em `vendas` (D-72).
-    - **Equipe:** a leitura pelo gerente de uma loja segue a Q-38.
+    - **Equipe:** o gerente de uma loja lê só os membros e os convites das suas lojas (D-94).
     - **Aceite:**
       - teste da chave;
       - teste de regras da equipe com o gerente de outra loja;
       - `check:dependencias` verde.
-  - Status: planejada (o item da equipe espera a Q-38).
+  - Status: planejada.
 - **F12-T08 · Release R10 (`v2.0.2`).**
   - Roteiro do §9, com Hosting e regras, pelo AGENTS §6.
   - Status: planejada.
@@ -2366,15 +2368,15 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - E2E com um plano de teste de limite baixo;
     - sem limite (plano `interno`), nada muda.
   - Status: planejada.
-- **F14-T04 · Custo de leituras** (AF-30, Q-35, §10, DoD-17).
-  - **Depende de:** a resposta da Q-35.
-  - **Indicadores de quem vê custo:** seguem a Q-35.
+- **F14-T04 · Custo de leituras** (AF-30, D-91, §10, DoD-17).
+  - **Decisão:** D-91 (resposta à Q-35).
+  - **Lucro do período:** calculado só sob pedido, num botão, com o período limitado (D-91). A tarefa propõe o tamanho máximo do período, com a medição de custo, e o confirma com o usuário. Mudança visível: checklist e matriz atualizados.
   - **PDV:** deixa de escutar `Estoques` sem perder o que mostra hoje (D-18). Se não der, o §10 passa a contar esse listener, com decisão registrada.
   - **`ops:cota`:** troca os valores fixos pelo custo por operação medido, com a contagem de leituras por fluxo no emulador e na homologação.
   - **Aceite:**
     - relatório de custo por fluxo no REGISTRO;
     - projeção da DoD-17 refeita com os números medidos.
-  - Status: bloqueada (espera a Q-35).
+  - Status: planejada.
 - **F14-T05 · Falha de leitura com motivo** (AF-31, §4.4).
   - **Leituras:** distinguem "não existe" de "não deu para ler" (`Result`).
   - **Erros:** nenhum `catch` engole o erro sem registrar.
@@ -2438,8 +2440,8 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - axe sem violação séria ou crítica;
     - `test:visual` com as diferenças explicadas no REGISTRO.
   - Status: planejada.
-- **F15-T04 · Documentos** (AF-39, AF-40, AF-42 a AF-47, Q-36).
-  - **REGISTRO:** conforme a Q-36, mais uma entrada nova que corrige as afirmações do AF-40.
+- **F15-T04 · Documentos** (AF-39, AF-40, AF-42 a AF-47, D-92).
+  - **REGISTRO:** conforme a D-92, devolver o texto original das R-0115, R-0116 e R-0117 a partir do histórico do git e descartar a alteração não commitada que apaga linhas da R-0115; mais uma entrada nova que corrige as afirmações do AF-40.
   - **Matriz:** o resumo, os testes que não existem e o VENEDI-09.
   - **MAPA:** cada destino conferido contra a árvore de arquivos.
   - **Diagnóstico §9:** com o que mudou na F7.
@@ -2451,7 +2453,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Aceite:**
     - `check:registro` verde;
     - nenhuma citação a arquivo inexistente na matriz e no MAPA, conferida por um script ou por uma busca registrada.
-  - Status: bloqueada só no item do REGISTRO (espera a Q-36).
+  - Status: planejada.
 - **F15-T05 · Auditoria final de conformidade** (AF-41, DoD-29).
   - **Auditoria nova e independente:** confronta o plano, o REGISTRO e o código sem partir das conclusões desta.
   - **Achados:** cada `AF-xx` tem a tarefa e o teste que o fecharam, ou a decisão que o aceitou.

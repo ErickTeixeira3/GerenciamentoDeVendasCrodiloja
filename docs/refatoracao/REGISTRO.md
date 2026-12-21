@@ -207,6 +207,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0181](#r-0181) | 2026-12-18 | F10-T07 | Revisão completa de segurança (D-40): `06-revisao-seguranca.md`, `npm audit fix` (`0` vulnerabilidades de produção), gitleaks (`151` commits, `0` vazamentos), cabeçalhos e Auth conferidos; App Check *Enforce* adiado pelo usuário | Leitura |
 | [R-0182](#r-0182) | 2026-12-18 | F10-T01, F10-T06 | Homologação (`crodiloja-hml`), deploy Hosting v2.0.0 + regras M015 e migração `M015` em produção (`crodiloja-599eb`), backup final, merge em `main` e tag `v2.0.0` | **Sim** (hosting, regras, migração M015) |
 | [R-0183](#r-0183) | 2026-12-21 | F0-T00 | Plano: auditoria de conformidade (`08-auditoria-de-conformidade.md`, AF-01 a AF-47), D-85 a D-87, Q-32 a Q-38, DoD-29 e fases de correção F11 a F15 | Não |
+| [R-0184](#r-0184) | 2026-12-21 | F0-T00 | Plano: Q-32 a Q-38 respondidas pelo usuário (todas pela recomendação), decisões D-88 a D-94 e tarefas desbloqueadas | Não |
 
 ## Modelo de entrada
 
@@ -5462,3 +5463,44 @@ Copie o bloco abaixo para cada entrada nova.
 - **Pendências geradas:**
   - respostas às Q-32 a Q-38;
   - o "pode começar" da F11.
+
+## R-0184
+
+**2026-12-21 · F0-T00 · Respostas às Q-32 a Q-38: decisões D-88 a D-94 (plano)**
+
+- **Decisões e IDs:** Q-32 a Q-38 respondidas; D-88 a D-94; tarefas F11-T02, F12-T01, F12-T03, F12-T05, F12-T07, F14-T04 e F15-T04 desbloqueadas; AF-02, AF-14, AF-16, AF-19, AF-24, AF-30 e AF-39.
+- **Resposta do usuário (2026-12-21):** "todas as perguntas podem seguir o recomendado. nao execute nada, só registre as decisoes"
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0184)` na mensagem. Sem push.
+- **Ambiente:** local, só documentação. Nenhuma tarefa das F11 a F15 foi executada, como pedido.
+- **O que foi feito:**
+  1. **Plano** (`02-plano.md`), em 32 trocas de ocorrência única:
+     - cabeçalho com a R-0184;
+     - D-88 a D-94 no §2.1, cada uma com a opção recomendada no R-0183:
+       - **D-88 (Q-32):** o teto de estoque sobe se a medição com a maior venda real comportar; senão, a baixa vai em mais de uma auditoria no mesmo lote. Impedir no PDV só com nova pergunta;
+       - **D-89 (Q-33):** só o admin reativa uma loja encerrada; `situacaoLojas` só muda junto com a Loja;
+       - **D-90 (Q-34):** o cadastro público continua desligado e o admin cria a conta de quem não tem. Religar o cadastro só depois do *Enforce* do App Check, com `email_verified` obrigatório;
+       - **D-91 (Q-35):** o lucro do período é calculado só sob pedido, com período limitado. O tamanho máximo do período é confirmado com o usuário na F14-T04;
+       - **D-92 (Q-36):** devolver o texto original das R-0115, R-0116 e R-0117 e descartar a alteração não commitada, na F15-T04;
+       - **D-93 (Q-37):** um titular só, e só o admin transfere a titularidade;
+       - **D-94 (Q-38):** o gerente de uma loja vê só a equipe das suas lojas;
+     - §2.4 com as 7 respostas;
+     - §2.5 de novo como "Nenhuma";
+     - §7.0, a introdução das fases de correção e as fichas das 7 tarefas citando as decisões. As 7 tarefas passam a "planejada".
+  2. **`08-auditoria-de-conformidade.md`**, em 8 trocas: a tarefa de cada achado cita a decisão que respondeu à pergunta.
+  3. **`AGENTS.md`**, em 3 trocas:
+     - §2.11: a exceção única da D-92;
+     - §8: o item do plano e os próximos passos.
+- **Por quê:** resposta do usuário às perguntas abertas pela auditoria (R-0183).
+- **Arquivos:** `docs/refatoracao/02-plano.md`, `docs/refatoracao/08-auditoria-de-conformidade.md`, `AGENTS.md` e este registro.
+- **MAPA e matriz:** sem mudança (só documentação).
+- **Como verificar:**
+  - o script de edição exigiu ocorrência única de cada trecho, sem nenhuma falha;
+  - `grep -n "Q-3[2-8]" docs/refatoracao/02-plano.md` mostra as perguntas só nas decisões, nas respostas do §2.4, na introdução das fases e nas fichas, sempre ligadas a uma D;
+  - as 38 tarefas das F11 a F15 estão com "Status: planejada";
+  - `npm run check:registro` e `npm run verify` verdes, este também no pre-commit.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:**
+  - A alteração não commitada que apaga duas linhas da R-0115 continua na cópia de trabalho e ficou de novo fora do commit. A D-92 manda descartá-la na F15-T04, ou antes, se o usuário pedir. Até lá, nenhum commit pode incluí-la: não use `git add -A` nem `git commit -a`.
+  - A D-91 muda o que o titular e o gerente veem no histórico. A F14-T04 atualiza o checklist e a matriz.
+- **Como reverter:** `git revert` do commit (só documentação).
+- **Pendências geradas:** o "pode começar" da F11.
