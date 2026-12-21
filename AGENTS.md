@@ -194,7 +194,7 @@ Responda "confirmo" para eu executar exatamente isso.
 
 ## 7. Como investigar um bug
 
-1. **Versão do app → commit.** Pegue a versão (exibida no app a partir da F0-T14; gravada nas vendas e na auditoria a partir da F3-T07) e ache o commit com `git log`.
+1. **Versão do app → commit.** Pegue a versão (exibida no app a partir da F0-T14; gravada nas vendas e na auditoria a partir da F3-T07). Desde a F11-T09 (D-86), ela é `<release>+<SHA>`, como `2.0.1+abc1234`: o SHA é o commit (`git show abc1234`), e a release leva à tag (`git rev-list -n 1 v2.0.1`). Até a v2.0.0, a versão é sempre `0.0.0`, e só o SHA vale. Um `.mod` no fim indica um build com mudanças não commitadas, que nunca vai para a produção.
 2. **Commit → REGISTRO.** A mensagem do commit traz `(R-nnnn)`. A entrada diz o que mudou, por quê, como verificar e como reverter.
 3. **MAPA → código antigo.** Mostra onde estava o código (`git show e08771e:<arquivo>`) e para onde foi.
 4. **Checklist → comportamento esperado.** O diagnóstico §9 diz como deveria funcionar, e a matriz de verificação aponta o teste que cobre o item.

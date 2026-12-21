@@ -1,5 +1,6 @@
 // Caracterização do PDV (F0-T12): catálogo, carrinho, preço, descontos e o documento gravado no checkout.
 // Os valores esperados saem das fórmulas do diagnóstico §9.4 aplicadas aos dados de `suporte/dados.ts`.
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { CONTA, D } from './suporte/dados';
 import { EMPRESA, LOJA, abrirPdv, type Banco, expect, irPara, reais, seletorDeOrigem, test } from './suporte/app';
@@ -325,6 +326,18 @@ test('a venda grava a versão do app que a registrou @PDVVEN-25', async ({ page,
   const venda = await finalizar(page, banco);
   const versao = /^\d+\.\d+\.\d+\+[0-9a-f]{7,}(\.mod)?$/;
   expect(venda['appVersao']).toMatch(versao);
+  const aud = await banco.documento(`${EMPRESA}/Auditoria/Venda-${String(venda.id)}-1`);
+  expect(aud['appVersao']).toBe(venda['appVersao']);
+});
+
+// F11-T09 (AF-13, D-86): a versão gravada é a da release do package.json (R9 = 2.0.1), seguida do commit do build.
+test('a venda e o histórico gravam a versão da release @PDVVEN-25', async ({ page, banco }) => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+  expect(version).not.toBe('0.0.0');
+  await abrirPdv(page);
+  await adicionar(page, D.chaveiro.nome);
+  const venda = await finalizar(page, banco);
+  expect(String(venda['appVersao'])).toMatch(new RegExp(`^${version.replaceAll('.', '\\.')}\\+[0-9a-f]{7}`));
   const aud = await banco.documento(`${EMPRESA}/Auditoria/Venda-${String(venda.id)}-1`);
   expect(aud['appVersao']).toBe(venda['appVersao']);
 });

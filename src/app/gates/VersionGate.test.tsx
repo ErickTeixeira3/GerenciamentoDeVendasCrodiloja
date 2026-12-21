@@ -19,11 +19,11 @@ function sistemaFalso() {
   return { sistema, entregar: (c: ConfiguracaoDoSistema | null) => entregar(c), falhar: (e: unknown) => falhar(e) };
 }
 
-function montar(online: boolean, recarregar = vi.fn<() => void>()) {
+function montar(online: boolean, recarregar = vi.fn<() => void>(), versaoDoApp = '1.1.0+abc1234') {
   const falso = sistemaFalso();
   render(
     <ContextoDaConexao value={{ online, relogioDesajustado: false, desvioMs: 0 }}>
-      <VersionGate sistema={falso.sistema} versaoDoApp="1.1.0+abc1234" recarregar={recarregar}>
+      <VersionGate sistema={falso.sistema} versaoDoApp={versaoDoApp} recarregar={recarregar}>
         <div>app</div>
       </VersionGate>
     </ContextoDaConexao>,
@@ -56,6 +56,22 @@ describe('VersionGate (F4-T03.d)', () => {
     cleanup();
     const semRede = montar(false);
     act(() => semRede.entregar({ versaoMinimaApp: '9.0.0' }));
+    expect(screen.getByText('app')).toBeTruthy();
+  });
+
+  // F11-T09 (AF-13, D-86): com a versão da release no build (`2.0.1+<commit>`, com `.mod` no build local).
+  it('com a versão da release: a mínima maior bloqueia com "Atualizar agora"; a menor ou igual abre', () => {
+    const { entregar, recarregar } = montar(true, undefined, '2.0.1+5c974ac.mod');
+    act(() => entregar({ versaoMinimaApp: '2.0.2' }));
+    expect(screen.queryByText('app')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('(2.0.1+5c974ac.mod) é anterior à mínima (2.0.2)');
+    act(() => screen.getByText('Atualizar agora').click());
+    expect(recarregar).toHaveBeenCalledTimes(1);
+    act(() => entregar({ versaoMinimaApp: '2.0.1' }));
+    expect(screen.getByText('app')).toBeTruthy();
+    act(() => entregar({ versaoMinimaApp: '2.0.0' }));
+    expect(screen.getByText('app')).toBeTruthy();
+    act(() => entregar({ versaoMinimaApp: '1.9.9' }));
     expect(screen.getByText('app')).toBeTruthy();
   });
 

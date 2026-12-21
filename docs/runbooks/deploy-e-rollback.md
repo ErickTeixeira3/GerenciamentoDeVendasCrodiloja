@@ -34,7 +34,10 @@ Validar em `https://crodiloja-hml.web.app` (login, abertura do PDV, console sem 
 
 ## 3. Deploy em Produção (`crodiloja-599eb`)
 
-Um `firebase deploy` direto na produção é bloqueado pelo `predeploy.mjs`. Use sempre `npm run deploy:prod`:
+Um `firebase deploy` direto na produção é bloqueado pelo `predeploy.mjs`. Use sempre `npm run deploy:prod`.
+
+Antes, no commit da release, o `version` do `package.json` (e do `package-lock.json`) leva a versão da release (D-86, F11-T09): R9 = `2.0.1`, R10 = `2.0.2`, R11 = `2.1.0`. É ela que o app mostra e grava como `appVersao`.
+
 
 1. **Simulação** (gera o código de confirmação, lista alvos e versão atual de rollback sem publicar):
    ```bash
@@ -52,7 +55,8 @@ Um `firebase deploy` direto na produção é bloqueado pelo `predeploy.mjs`. Use
    ```
    O script faz um backup automático adicional (`pre-deploy-<sha>`), constrói o bundle no modo `production`, publica apenas os alvos confirmados e imprime a versão publicada e a versão anterior para rollback.
 5. **Conferência pós-deploy:**
-   - Abrir `https://crodiloja-599eb.web.app` e conferir a versão (`v<versão>+<SHA>`) no rodapé do login / barra superior.
+   - Abrir `https://crodiloja-599eb.web.app` e conferir a versão (`v<versão>+<SHA>`) no rodapé do login / barra superior. A versão é a da release, e o SHA é o do commit publicado, sem `.mod`.
+   - Criar a tag da release no repositório local, no commit publicado (`git tag v<versão> <SHA>`). Ela só vai para o `origin` com pedido explícito (D-40).
    - Se `firestore:indexes` foi publicado, aguardar todos os índices em estado `READY`.
    - Registrar a versão publicada, versão de rollback e backup no `docs/refatoracao/REGISTRO.md`.
 

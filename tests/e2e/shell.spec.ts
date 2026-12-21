@@ -1,4 +1,6 @@
 // Caracterização do shell (F0-T12): login, tema, abas, origem atual e logout.
+import { readFileSync } from 'node:fs';
+
 import { CONTA, D, LOJA as CAMINHO_LOJA, tipar } from './suporte/dados';
 import { SENHA_DO_EMULADOR } from '../../scripts/seed/lib/carga.mjs';
 import { entrar, expect, irPara, lerDaSessao, preencherLogin, seletorDeOrigem, test } from './suporte/app';
@@ -11,6 +13,16 @@ test('index.html: idioma, título e versão no login @SHELL-14 @SHELL-27 @SHELL-
   // F8-T11 (D-41, D-48): "Esqueci minha senha" entrou no login; cadastro público continua fora da tela.
   await expect(page.getByRole('button', { name: 'Esqueci minha senha' })).toBeVisible();
   await expect(page.getByText(/cadastr/i)).toHaveCount(0);
+});
+
+// F11-T09 (AF-13, D-86): a versão mostrada é a da release do package.json (R9 = 2.0.1), seguida do commit do build.
+test('a versão do login é a da release @SHELL-27', async ({ page }) => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+  expect(version).not.toBe('0.0.0');
+  await page.goto('/');
+  await expect(page.locator('.versao-do-app--login')).toHaveText(
+    new RegExp(`^v${version.replaceAll('.', '\\.')}\\+[0-9a-f]{7}(\\.mod)?$`),
+  );
 });
 
 test('mensagens de erro do login @SHELL-23 @SHELL-24', async ({ page }) => {

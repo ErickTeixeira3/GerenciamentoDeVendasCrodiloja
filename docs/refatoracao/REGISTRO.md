@@ -217,6 +217,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0191](#r-0191) | 2026-12-21 | F11-T06.b | `audit:recalcular -- --env hml\|prod`: simulação, código de confirmação e, na produção, o plano tirado do `--backup-antes` (RSK-18); F11-T06 concluída | Não |
 | [R-0192](#r-0192) | 2026-12-21 | F11-T08 | Pré-carregamento das telas em segundo plano sem recarga da página (`cargaSobDemanda`); a tela aberta continua recarregando uma vez por versão (AF-11) | Não |
 | [R-0193](#r-0193) | 2026-12-21 | F11-T08 | Caso E2E do SHELL-32 invertido: o pré-carregamento que falha não recarrega, e a seção aberta recarrega uma vez (o `test:e2e` não tinha rodado antes da R-0192) | Não |
+| [R-0194](#r-0194) | 2026-12-21 | F11-T09 | Versão do app: `package.json` em `2.0.1` (D-86), mostrada e gravada como `appVersao`; testes do build, do `VersionGate` e E2E; AGENTS §7 e runbook de deploy | Não |
 
 ## Modelo de entrada
 
@@ -5941,3 +5942,46 @@ Copie o bloco abaixo para cada entrada nova.
 - **Riscos e pontos de atenção:** a espera fixa de 1,5 s segue o que já fazem `regras.spec.ts` e `vendas.spec.ts`: é o jeito de mostrar que a recarga não veio.
 - **Como reverter:** `git revert` do commit (o caso volta a esperar a recarga depois do login e falha com a R-0192).
 - **Pendências geradas:** nenhuma. As tarefas seguintes da F11 rodam o `test:e2e` das specs afetadas antes do commit, e a F11-T10 roda o `test:e2e` completo.
+
+## R-0194
+
+**2026-12-21 · F11-T09 · Versão do app: o `package.json` leva a versão da release (`2.0.1`), que o app mostra e grava (AF-13)**
+
+- **Decisões e IDs:** F11-T09 concluída; AF-13; D-86 (R9 = `2.0.1`); D-44; F0-T14 (R-0020); F3-T07; F4-T03.d (R-0087); SHELL-27, SHELL-29 e PDVVEN-25; AGENTS.md §7, passo 1.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0194)` na mensagem. Sem push e sem tag: a tag `v2.0.1` é criada na F11-T10, só no repositório local, no commit publicado.
+- **Ambiente:** local, com o emulador próprio do `test:e2e`. Nenhuma escrita na produção nem na homologação. Leitura só do backup local `2026-12-18-final-v2-0-0`: `Sistema/app` existe na produção, com `versaoMinimaApp: null`.
+- **O que foi conferido antes:** a gravação da versão já estava ligada (F3-T07). O `VERSAO_GRAVADA` (`src/plataforma/config/versao.ts`, do `VITE_APP_VERSION` que o `vite.config.ts` monta com `scripts/build/versao.mjs`) vai:
+  - para o `appVersao` das vendas e da auditoria (`composicao.firebase.ts` → `composicao.ts` e `composicaoF8.ts`);
+  - para o `VersionGate` (`AppDaConta.tsx`);
+  - para a tela, pelo `VERSAO_DO_APP`, no login e na barra.
+
+  O defeito era só a origem: o `package.json` estava em `0.0.0`. O `VersionGate` e o `compararVersoes` não mudaram: já leem `2.0.1+<SHA>` e `2.0.1+<SHA>.mod`.
+- **O que foi feito:**
+  1. **`package.json` e `package-lock.json`:** o `version` (no lock, a raiz e o pacote `""`) passou de `0.0.0` para `2.0.1`. As dependências não mudaram; `npm ls --depth=0` ok.
+  2. **Documentos:**
+     - **`AGENTS.md` §7, passo 1:** a versão `2.0.1+abc1234` leva ao commit pelo SHA e à tag pela release. Até a v2.0.0 a versão é `0.0.0`, e só o SHA vale. O `.mod` marca um build não commitado, que o `deploy:prod` recusa;
+     - **`docs/runbooks/deploy-e-rollback.md` §3:** a versão da release vai no commit; depois do deploy, conferir a versão sem `.mod` e criar a tag local;
+     - **plano:** F11-T09 concluída;
+     - **matriz:** SHELL-27, SHELL-29 e PDVVEN-25;
+     - **MAPA:** a linha do `package.json`.
+- **Testes:**
+  - **unidade, `scripts/build/versao.test.ts`**, novo bloco "versão da release (F11-T09, D-86)", 2 casos:
+    - o `package.json` tem uma versão de release que não é `0.0.0`, e o `package-lock.json` (as duas posições) tem a mesma;
+    - o `versaoDoBuild()` começa por `<versão>+`;
+  - **unidade, `src/app/gates/VersionGate.test.tsx`**, novo caso "com a versão da release": com `2.0.1+5c974ac.mod`, a mínima `2.0.2` bloqueia, e "Atualizar agora" recarrega. As mínimas `2.0.1`, `2.0.0` e `1.9.9` abrem;
+  - **E2E, casos novos** (os existentes não mudaram):
+    - `shell.spec.ts` › "a versão do login é a da release @SHELL-27": `v2.0.1+<SHA>` no login;
+    - `pdv.spec.ts` › "a venda e o histórico gravam a versão da release @PDVVEN-25": a venda tem `appVersao` `2.0.1+<SHA>…`, e a entrada da `Auditoria` tem a mesma;
+  - **rodadas:**
+    - `npx vitest run scripts/build/versao.test.ts src/app/gates/VersionGate.test.tsx`: 8 testes passando;
+    - `npm run test:e2e -- tests/e2e/shell.spec.ts tests/e2e/pdv.spec.ts`: 28 passaram, e 1 falhou, o do SHELL-32. A falha é da R-0192 e foi corrigida na R-0193. Depois, `shell.spec.ts` passou com 17.
+- **Como verificar:**
+  - `npm run verify` verde no pre-commit;
+  - `npm run test:e2e -- tests/e2e/shell.spec.ts tests/e2e/pdv.spec.ts`;
+  - num build local, o login mostra `v2.0.1+<SHA>.mod`.
+- **Impacto em dados de produção:** nenhum agora. A partir da R9 (F11-T10), as vendas e a auditoria gravam `appVersao` `2.0.1+<SHA>`, e as de antes continuam com `0.0.0+<SHA>`. O `versaoMinimaApp` continua `null` até a F11-T10 decidir, pelo D-86 e pelo AGENTS §6, se a R9 o exige.
+- **Riscos e pontos de atenção:**
+  - o `deploy:prod` recusa a cópia de trabalho com mudanças. Hoje a cópia de trabalho tem uma mudança não commitada no `REGISTRO.md` (2 linhas da R-0115), que não vai em commit (AGENTS §2.11; D-92, F15-T04);
+  - na F11-T10, essa mudança fica de lado (`git stash`) só durante o deploy e volta logo depois, sem ser commitada.
+- **Como reverter:** `git revert` do commit (a versão volta a `0.0.0`).
+- **Pendências geradas:** na F11-T10, a tag local `v2.0.1` no commit publicado e a decisão do `versaoMinimaApp`.

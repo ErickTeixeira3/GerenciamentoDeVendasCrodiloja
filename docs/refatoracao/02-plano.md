@@ -2212,7 +2212,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - o build mostra a versão da release e a grava nas vendas e na auditoria;
       - teste do `VersionGate`: com `versaoMinimaApp` maior que a do aparelho, bloqueia e mostra "Atualizar agora"; com uma menor ou igual, abre;
       - o passo 1 do AGENTS §7 (da versão ao commit, pela tag) funciona.
-  - Status: planejada.
+  - Status: concluída (R-0194). A tag `v2.0.1` é criada, só no repositório local, no commit publicado pela F11-T10.
 - **F11-T10 · Release R9 (`v2.0.1`).**
   - Roteiro do §9:
     1. `verify`, `test:rules`, `test:integracao` e `test:e2e`;
