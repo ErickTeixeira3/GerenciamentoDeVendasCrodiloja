@@ -13,7 +13,9 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * na F8-T04, R-0175, pela ativação do App Check via reCAPTCHA Enterprise, e na F10-T07 pela atualização de segurança
  * do SDK Firebase 13.x via `npm audit fix`; `todos` na F11-T04.b, R-0189, pela edição de venda: prévia do estoque v2,
  * erros do contexto e `contextoPreco` da origem nova; `depoisDoLogin` na F11-T07.b, R-0197, pela criação retomável de
- * empresa e loja: `lerSeExiste`, `criarSoALoja` e os passos pulados, medido em 249,03 kB);
+ * empresa e loja: `lerSeExiste`, `criarSoALoja` e os passos pulados, medido em 249,03 kB; `todos` na F11-T07.a, R-0199,
+ * pela exclusão de depósito retomável: o planejamento em lotes, o padrão novo e o participante das origens, medido em
+ * 465,32 kB);
  * as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
@@ -39,7 +41,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 465,
+  todos: 466,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

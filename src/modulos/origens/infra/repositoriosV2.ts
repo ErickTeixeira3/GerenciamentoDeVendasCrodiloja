@@ -1,5 +1,8 @@
 // Repositório v2 das origens (F6-T02.d; D-34, D-84): `Lojas/{l}/Origens`, entidade editável. Grava pela base de
-// tela v2 (metadados, versão e auditoria `Origem-{id}-{n}`).
+// tela v2 (metadados, versão e auditoria `Origem-{id}-{n}`). Na exclusão de um depósito, as origens ligadas a ele são
+// desligadas no último lote da exclusão (`paraOEstoque`, F11-T07.a, D-95). O `app/` o registra como participante da
+// exclusão do estoque (D-73); a infra não importa outro módulo, e a forma é conferida no registro.
+import type { Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { nomeDeBusca } from '@plataforma/dominio/texto';
 import type { AoFalhar } from '@plataforma/infra/leitura';
 import { compararPorNome, listaComExcluidos, type RegistroDeTela } from '@plataforma/infra/listasDeTela';
@@ -16,7 +19,20 @@ const origemParaTela = (id: string, dados: RegistroDeTela): ObjetoDaTelaV1 => ({
 
 export function criarRepositoriosDeOrigensV2(ctx: ContextoDoRepositorioV2) {
   const base = criarRepositorioDeTelaV2(ORIGENS, ctx, { entidade: 'Origem', versionada: false, daLoja: true });
+  /** As origens ativas ligadas ao depósito, lidas do cache, são desligadas no último lote da exclusão dele. */
+  const paraOEstoque = {
+    async preparar(depositoId: string): Promise<(escritas: Escritas) => void> {
+      const ligadas = (await ctx.leitor.lerColecaoDoCache(ORIGENS)).filter(
+        (d) => d.dados['depositoId'] === depositoId && d.dados['excluido'] !== true,
+      );
+      return (escritas) => {
+        for (const d of ligadas)
+          base.entidades.editar(escritas, d.id, d.dados, { depositoId: null }, { acao: 'editar' });
+      };
+    },
+  };
   return {
+    paraOEstoque,
     origens: {
       ouvirParaTelaV1: (aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar) =>
         base.ouvirDocumentos(
@@ -49,4 +65,4 @@ export function criarRepositoriosDeOrigensV2(ctx: ContextoDoRepositorioV2) {
 }
 
 /** O que as telas usam das origens. */
-export type RepositoriosDeOrigensDaTela = ReturnType<typeof criarRepositoriosDeOrigensV2>;
+export type RepositoriosDeOrigensDaTela = Pick<ReturnType<typeof criarRepositoriosDeOrigensV2>, 'origens'>;

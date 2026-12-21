@@ -26,6 +26,7 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'erro.estoque.semDeposito': 'A loja não tem depósito padrão. Escolha um depósito ou defina o padrão.',
   'erro.estoque.quantidadeInvalida': 'Quantidade inválida: use um número inteiro.',
   'erro.estoque.depositosIguais': 'Escolha depósitos diferentes para a transferência.',
+  'erro.estoque.ultimoDeposito': 'A loja precisa de um depósito: crie outro antes de excluir o depósito padrão.',
   'erro.catalogo.fotoInvalida': 'Foto inválida: use uma imagem de até 300 KB.',
   'erro.catalogo.estoqueInvalido': 'Estoque inválido: use um número inteiro.',
   'erro.lote.grandeDemais': 'Operação grande demais para gravar de uma vez. Divida em partes menores.',

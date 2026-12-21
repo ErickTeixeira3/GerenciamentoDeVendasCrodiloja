@@ -2,12 +2,7 @@
 // auditoria `Reposicao`, em lotes de até `ITENS_POR_LOTE_DA_TRANSFERENCIA_V2` (5) variantes para caber no
 // `TETO_DO_ESTOQUE_DELTA` das regras do Firestore (2 movimentos por item).
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
-import {
-  escreverOperacaoDeEstoque,
-  zerarEstoqueDoDepositoV2,
-  type DependenciasDoEstoqueV2,
-  type MovimentoPlanejado,
-} from './estoqueV2';
+import { escreverOperacaoDeEstoque, type DependenciasDoEstoqueV2, type MovimentoPlanejado } from './estoqueV2';
 
 export interface ItemDaTransferencia {
   readonly produtoId: string;
@@ -102,29 +97,4 @@ export async function transferirEstoqueV2(
   }
   for (const r of await Promise.all(confirmacoes)) if (!r.ok) return r;
   return sucesso(undefined);
-}
-
-/** Ao excluir um depósito com transferência, move os saldos positivos ao destino e zera eventuais saldos negativos. */
-export async function transferirTodosDoDepositoV2(
-  deps: DependenciasDoEstoqueV2,
-  origemId: string,
-  destinoId: string,
-  saldos: Readonly<Record<string, unknown>>,
-): Promise<Result<void>> {
-  const positivos: ItemDaTransferencia[] = [];
-  const negativos: Record<string, number> = {};
-  for (const [varianteId, raw] of Object.entries(saldos)) {
-    if (typeof raw !== 'number' || !Number.isFinite(raw)) continue;
-    const qtd = Math.round(raw);
-    if (qtd > 0) positivos.push({ produtoId: varianteId, varianteId, quantidade: qtd });
-    else if (qtd < 0) negativos[varianteId] = qtd;
-  }
-  const mov = await transferirEstoqueV2(deps, {
-    origemId,
-    destinoId,
-    itens: positivos,
-    motivo: 'Transferência ao excluir depósito',
-  });
-  if (!mov.ok) return mov;
-  return zerarEstoqueDoDepositoV2(deps, origemId, negativos);
 }

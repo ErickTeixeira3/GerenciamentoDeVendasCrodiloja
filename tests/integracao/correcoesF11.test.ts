@@ -1,11 +1,17 @@
 // Correções da Fase 11 no emulador, com `firestore.rules` v2 (D-85): cada caso reproduz um achado da auditoria
 // (`08-auditoria-de-conformidade.md`) que falhava antes da correção. Dados sintéticos.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
-import { erroApp, falha } from '@plataforma/dominio/erros';
-import type { FonteDeDados } from '@plataforma/infra/fonteDeDados';
-import { EMPRESA, LOJA, criarAparelho, esperarAviso, limparEmulador, metaV2, type Aparelho } from './suporte';
+import {
+  EMPRESA,
+  LOJA,
+  controlarLotes,
+  criarAparelho,
+  esperarAviso,
+  limparEmulador,
+  metaV2,
+  type Aparelho,
+} from './suporte';
 
 let a: Aparelho;
 beforeAll(() => {
@@ -270,38 +276,6 @@ describe('F11-T07.c · foto concorrente (AF-10)', () => {
   });
 });
 
-/**
- * A fonte cujo n-ésimo lote enviado falha sem chegar ao servidor: a gravação para no meio, como quando a rede cai ou o
- * app fecha entre dois lotes.
- */
-function falharNoLote(n: number) {
-  let enviados = 0;
-  return (fonte: FonteDeDados): FonteDeDados =>
-    new Proxy(fonte, {
-      get(alvo, prop, receptor) {
-        if (prop !== 'abrirSessao') return Reflect.get(alvo, prop, receptor);
-        return (contexto: Parameters<FonteDeDados['abrirSessao']>[0]) => {
-          const sessao = alvo.abrirSessao(contexto);
-          const uow = sessao.unidadeDeTrabalho;
-          const unidadeDeTrabalho: UnidadeDeTrabalho = {
-            lote: () =>
-              new Proxy(uow.lote(), {
-                get(lote, p, r) {
-                  if (p !== 'enviar') return Reflect.get(lote, p, r);
-                  return () => {
-                    enviados += 1;
-                    return enviados === n ? falha(erroApp('rede.indisponivel')) : lote.enviar();
-                  };
-                },
-              }),
-            emTransacao: (executar) => uow.emTransacao(executar),
-          };
-          return { ...sessao, unidadeDeTrabalho };
-        };
-      },
-    });
-}
-
 describe('F11-T07.b · criação de empresa e de loja retomável (AF-09)', () => {
   const ENTRADA = {
     empresaId: 'nova-emp',
@@ -312,7 +286,7 @@ describe('F11-T07.b · criação de empresa e de loja retomável (AF-09)', () =>
   };
 
   it('a empresa que parou no meio termina na nova tentativa, sem duplicar nem contar de novo', async () => {
-    const admin = criarAparelho(undefined, { admin: true, envolverFonte: falharNoLote(3) });
+    const admin = criarAparelho(undefined, { admin: true, envolverFonte: controlarLotes(3).envolver });
     try {
       const criador = admin.app.admin.criadorDeEmpresa;
       expect((await criador.criarEmpresa(ENTRADA, 'interno', PLANO_INTERNO, 1)).ok).toBe(false);
@@ -355,7 +329,7 @@ describe('F11-T07.b · criação de empresa e de loja retomável (AF-09)', () =>
   });
 
   it('a loja que parou no meio termina na nova tentativa com o mesmo id, sem contar de novo', async () => {
-    const b = criarAparelho(undefined, { envolverFonte: falharNoLote(2) });
+    const b = criarAparelho(undefined, { envolverFonte: controlarLotes(2).envolver });
     try {
       const empresa = b.sessao.repositorios.empresa;
       const lojaId = empresa.novoIdDeLoja();

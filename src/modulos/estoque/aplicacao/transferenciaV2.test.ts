@@ -5,7 +5,7 @@ import type { ContadoresV2, RegistrosV2 } from '@plataforma/aplicacao/documentos
 import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
 import type { DependenciasDoEstoqueV2 } from './estoqueV2';
-import { DEPOSITOS_IGUAIS, transferirEstoqueV2, transferirTodosDoDepositoV2 } from './transferenciaV2';
+import { DEPOSITOS_IGUAIS, transferirEstoqueV2 } from './transferenciaV2';
 
 function criarDeps(opcoes: { falharEnvio?: boolean; falharServidor?: boolean } = {}) {
   let seq = 0;
@@ -98,23 +98,5 @@ describe('transferirEstoqueV2 (F7-T07)', () => {
       { id: 'd1', deltas: { porVariante: { p6: -6 } }, ultimaOperacao: 'Reposicao-id-2-1' },
       { id: 'd2', deltas: { porVariante: { p6: 6 } }, ultimaOperacao: 'Reposicao-id-2-1' },
     ]);
-  });
-
-  it('transferirTodosDoDepositoV2 transfere positivos e zera eventuais saldos negativos; propaga falhas', async () => {
-    const { deps, lotes } = criarDeps();
-    expect(await transferirTodosDoDepositoV2(deps, 'd1', 'd2', { p1: 4, pNeg: -2, pZero: 0, pStr: 'x' })).toEqual(
-      sucesso(undefined),
-    );
-    expect(lotes).toHaveLength(2);
-    expect(lotes[0]?.incrementos).toHaveLength(2); // d1(-4), d2(+4)
-    expect(lotes[1]?.incrementos).toEqual([
-      { id: 'd1', deltas: { porVariante: { pNeg: 2 } }, ultimaOperacao: 'Reposicao-id-2-1' },
-    ]);
-
-    const falhou = criarDeps({ falharEnvio: true });
-    expect(await transferirTodosDoDepositoV2(falhou.deps, 'd1', 'd2', { p1: 2 })).toMatchObject({
-      ok: false,
-      erro: { codigo: 'rede.indisponivel' },
-    });
   });
 });

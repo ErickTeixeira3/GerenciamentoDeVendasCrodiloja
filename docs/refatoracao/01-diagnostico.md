@@ -902,7 +902,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **TAXDEP-07** Lista com o padrão primeiro.
   - Badge "★ Depósito Principal". Botão "Tornar Padrão" (N updates). **Mudou na F3-T04 (R-0069):** um lote só, com a mesma entrada de histórico em cada depósito; se um falhar, nenhum muda (antes, podiam ficar dois padrões ou nenhum).
   - Renomear nome e descrição.
-  - Excluir: a confirmação lista as origens vinculadas; desvincula as origens e faz soft delete.
+  - Excluir: a confirmação lista as origens vinculadas; desvincula as origens e faz soft delete. **Mudou na F11-T07.a (R-0199; D-95, D-96):** a exclusão é retomável, e o último lote desliga as origens, troca o padrão, exclui o depósito e devolve o uso, juntos (uma falha no meio deixa o depósito ativo, e repetir termina). O padrão excluído passa ao destino da transferência ou, sem ela, ao primeiro dos outros depósitos ativos da loja em ordem alfabética (antes ficava vazio); sem nenhum outro, a exclusão é recusada com o aviso "A loja precisa de um depósito".
   - Chips de origens vinculadas.
   - "N unidades em estoque • N produtos" (só positivos, incluindo inativos).
 

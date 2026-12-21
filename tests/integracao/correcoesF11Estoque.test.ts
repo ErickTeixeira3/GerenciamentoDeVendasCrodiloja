@@ -1,7 +1,16 @@
 // Correções da Fase 11 no estoque, no emulador, com `firestore.rules` v2 (D-85): cada caso reproduz um achado da
 // auditoria (`08-auditoria-de-conformidade.md`) que falhava antes da correção. Dados sintéticos.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { EMPRESA, LOJA, criarAparelho, esperarAviso, limparEmulador, metaV2, type Aparelho } from './suporte';
+import {
+  EMPRESA,
+  LOJA,
+  controlarLotes,
+  criarAparelho,
+  esperarAviso,
+  limparEmulador,
+  metaV2,
+  type Aparelho,
+} from './suporte';
 
 let a: Aparelho;
 beforeAll(() => {
@@ -124,5 +133,126 @@ describe('F11-T02 · teto de estoque por lote (AF-02, D-88)', () => {
     expect(await entradasDaAuditoria(`Venda-${r.valor.id}-2`)).toBe(14);
     expect(await saldos('d1')).toEqual(todos(PRODUTOS, SALDO));
     expect(await saldos('d2')).toEqual(todos(7, -1));
+  });
+});
+
+describe('F11-T07.a · exclusão de depósito retomável (AF-08, D-95, D-96)', () => {
+  const variantes = (n: number) => Array.from({ length: n }, (_, i) => `q${i + 1}`);
+  const deVariantes = (n: number, valor: number) => Object.fromEntries(variantes(n).map((id) => [id, valor]));
+  const origem = (nome: string, depositoId: string, excluido = false) => ({
+    ...metaV2(),
+    nome,
+    nomeBusca: nome.toLowerCase(),
+    depositoId,
+    ...(excluido ? { excluido: true, excluidoEm: new Date(), excluidoPorUid: 'semente' } : {}),
+  });
+
+  /** `d3` é o padrão da loja, com `n` variantes de saldo 3 e duas origens ativas (e uma excluída) ligadas a ele. */
+  async function prepararPadrao(n: number) {
+    await a.semear(`${EMPRESA}/Depositos/d3`, { ...metaV2(), nome: 'Atacado', descricao: '', lojaIds: ['principal'] });
+    await a.semear(`${EMPRESA}/Estoques/d3`, estoque(deVariantes(n, 3)));
+    await a.semear(`${LOJA}/Configuracoes/estoque`, { ...metaV2(), depositoPadraoId: 'd3' });
+    await a.semear(`${EMPRESA}/Uso/atual`, {
+      atualizadoEm: new Date(),
+      ultimaOperacao: 'semente',
+      schemaVersao: 2,
+      lojas: 1,
+      produtos: PRODUTOS,
+      depositos: 3,
+      membros: 1,
+      fotos: 0,
+    });
+    await a.semear(`${LOJA}/Origens/o1`, origem('Feira', 'd3'));
+    await a.semear(`${LOJA}/Origens/o2`, origem('Bazar', 'd3'));
+    await a.semear(`${LOJA}/Origens/o3`, origem('Loja', 'd1'));
+    await a.semear(`${LOJA}/Origens/o4`, origem('Antiga', 'd3', true));
+    const controle = controlarLotes();
+    const b = criarAparelho(undefined, { envolverFonte: controle.envolver });
+    await Promise.all([
+      esperarAviso(b.sessao.repositorios.depositos.ouvirParaTelaV1, (l) => l.length >= 3),
+      esperarAviso(b.sessao.repositorios.origens.ouvirParaTelaV1, (l) => l.length >= 3),
+    ]);
+    return { b, controle };
+  }
+
+  /** O depósito, as origens, o padrão e o uso, como o servidor os tem. */
+  const situacao = async () => ({
+    excluido: (await a.ler(`${EMPRESA}/Depositos/d3`))?.['excluido'],
+    padrao: (await a.ler(`${LOJA}/Configuracoes/estoque`))?.['depositoPadraoId'],
+    depositos: (await a.ler(`${EMPRESA}/Uso/atual`))?.['depositos'],
+    origens: await Promise.all(
+      ['o1', 'o2', 'o3', 'o4'].map(async (o) => (await a.ler(`${LOJA}/Origens/${o}`))?.['depositoId']),
+    ),
+  });
+  const ANTES = { excluido: false, padrao: 'd3', depositos: 3, origens: ['d3', 'd3', 'd1', 'd3'] };
+
+  it('zerando 20 variantes: a falha no último lote deixa tudo ativo; repetir termina, com o padrão em outro ativo', async () => {
+    const { b, controle } = await prepararPadrao(20);
+    try {
+      controle.falharNo = controle.enviados + 2;
+      expect(await b.sessao.repositorios.depositos.excluir('d3')).toMatchObject({
+        ok: false,
+        erro: { codigo: 'rede.indisponivel' },
+      });
+      expect(await situacao()).toEqual(ANTES);
+      expect(Object.values(await saldos('d3')).filter((q) => q !== 0)).toHaveLength(5);
+
+      const antes = controle.enviados;
+      expect(await b.sessao.repositorios.depositos.excluir('d3')).toEqual({ ok: true, valor: undefined });
+      expect(controle.enviados - antes).toBe(1);
+      // O padrão vai para o primeiro outro ativo em ordem alfabética: "Feira" (d2) antes de "Loja" (d1).
+      expect(await situacao()).toEqual({
+        excluido: true,
+        padrao: 'd2',
+        depositos: 2,
+        origens: [null, null, 'd1', 'd3'],
+      });
+      expect(await saldos('d3')).toEqual(deVariantes(20, 0));
+    } finally {
+      await b.encerrar();
+    }
+  });
+
+  it('transferindo 20 variantes: a falha no meio deixa o depósito ativo; repetir transfere o resto e o padrão vai ao destino', async () => {
+    const { b, controle } = await prepararPadrao(20);
+    try {
+      controle.falharNo = controle.enviados + 2;
+      const excluir = () => b.sessao.repositorios.depositos.excluir('d3', { transferirParaId: 'd1' });
+      expect(await excluir()).toMatchObject({ ok: false, erro: { codigo: 'rede.indisponivel' } });
+      expect(await situacao()).toEqual(ANTES);
+      expect(await saldos('d1')).toEqual({ ...todos(PRODUTOS, SALDO), ...deVariantes(7, 3) });
+
+      const antes = controle.enviados;
+      expect(await excluir()).toEqual({ ok: true, valor: undefined });
+      expect(controle.enviados - antes).toBe(2);
+      expect(await situacao()).toEqual({
+        excluido: true,
+        padrao: 'd1',
+        depositos: 2,
+        origens: [null, null, 'd1', 'd3'],
+      });
+      expect(await saldos('d1')).toEqual({ ...todos(PRODUTOS, SALDO), ...deVariantes(20, 3) });
+      expect(await saldos('d3')).toEqual(deVariantes(20, 0));
+    } finally {
+      await b.encerrar();
+    }
+  });
+
+  it('até 15 variantes, um lote só com a operação, a exclusão, o padrão, o uso e as origens, aceito pelas regras', async () => {
+    const { b, controle } = await prepararPadrao(15);
+    try {
+      const antes = controle.enviados;
+      expect(await b.sessao.repositorios.depositos.excluir('d3')).toEqual({ ok: true, valor: undefined });
+      expect(controle.enviados - antes).toBe(1);
+      expect(await situacao()).toEqual({
+        excluido: true,
+        padrao: 'd2',
+        depositos: 2,
+        origens: [null, null, 'd1', 'd3'],
+      });
+      expect(await saldos('d3')).toEqual(deVariantes(15, 0));
+    } finally {
+      await b.encerrar();
+    }
   });
 });

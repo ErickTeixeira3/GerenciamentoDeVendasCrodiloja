@@ -222,6 +222,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0196](#r-0196) | 2026-12-21 | F11-T07.c | Foto concorrente: a foto muda só pelo formulário, e a `versao` que ele abriu recusa a gravação desatualizada com `concorrencia.conflito` (AF-10) | Não |
 | [R-0197](#r-0197) | 2026-12-21 | F11-T07.b | Criar empresa e loja: o script roda o caso de uso do app em memória e grava num commit só; no app, a criação é retomável sem duplicar nem contar de novo (AF-09) | Não |
 | [R-0198](#r-0198) | 2026-12-21 | F11-T02 | Teto do `estoqueDelta` medido no emulador contra o limite de expressões das regras (17 por depósito) e elevado de 10 para 15; a venda, a edição e o cancelamento de 11 pares passam (AF-02, D-88) | Não |
+| [R-0199](#r-0199) | 2026-12-21 | F11-T07.a | Exclusão de depósito retomável: o estoque sai em lotes auditados dentro do teto, e o último lote leva a exclusão, o padrão novo (outro depósito ativo, D-96), o uso e as origens desligadas; o último depósito da loja não sai (AF-08, D-95) | Não |
 
 ## Modelo de entrada
 
@@ -6251,3 +6252,86 @@ Copie o bloco abaixo para cada entrada nova.
   - **acima de 15 pares:** a recusa continua. Para impedir no PDV ou dividir a venda, é preciso perguntar de novo ao usuário (D-88).
 - **Como reverter:** `git revert` do commit e `npm run rules:gerar`. Se as regras já tiverem sido publicadas, publicar de novo as anteriores pelo runbook de deploy e rollback.
 - **Pendências geradas:** F11-T07.a (exclusão de depósito). Com 96 variantes num depósito, ela não cabe num lote com uma auditoria de até 15 entradas. A T07.a decide a forma, dentro da ficha (lote ou transação).
+
+## R-0199
+
+**2026-12-21 · F11-T07.a · Exclusão de depósito retomável: o estoque sai em lotes auditados, e o último lote leva a exclusão, o padrão novo, o uso e as origens desligadas (AF-08, D-95, D-96)**
+
+- **Decisões e IDs:** F11-T07 (subtarefa T07.a); AF-08; D-95 e D-96 (novas, respondidas pelo usuário nesta sessão, as duas pela recomendação); D-73 (o ponto de extensão é registrado pelo `app/`); decisão 2a (R-0140: sem transferência, o saldo é zerado); F11-T02 (R-0198: teto de 15 entradas por auditoria); TAXDEP-07; UAT-10.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0199)` na mensagem. Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao` e do `test:e2e`. A produção não foi acessada.
+- **A pergunta ao usuário:** a ficha pedia que desligar as origens, esvaziar o estoque e excluir o depósito fossem uma operação só, num lote ou numa transação, sem deixar `depositoPadraoId` vazio. Duas coisas não cabiam na ficha:
+  - **o lote só não comporta qualquer depósito.** As regras aceitam até 15 entradas de `estoqueDelta` por auditoria (R-0198) e um incremento por documento `Estoques/{depósito}` por lote. O maior depósito da produção tem 96 variantes com saldo;
+  - **quem vira o padrão** quando o padrão é excluído sem transferência. Antes, ficava vazio.
+
+  As respostas viraram as decisões D-95 (exclusão retomável) e D-96 (o padrão passa a outro depósito ativo), na tabela do plano §2.1.
+- **Como o defeito foi reproduzido:** os três casos novos de `tests/integracao/correcoesF11Estoque.test.ts` falharam com o código de antes. Para isso, os 6 arquivos de código foram trocados pelas versões do HEAD, e as cópias novas foram guardadas na pasta de rascunho e devolvidas depois:
+  - **zerar 20 variantes, com falha no último lote:** o código de antes zerava em lotes de 10, sem esperar o primeiro chegar ao servidor antes de devolver a falha. A leitura logo depois achou as 20 variantes com saldo, e não as 5 esperadas;
+  - **transferir 20 variantes, com falha no meio:** a transferência que já tinha saído não estava no servidor quando a falha voltou. O destino não tinha as 7 primeiras variantes;
+  - **15 variantes:** foram 3 lotes (10 + 5 + a exclusão), e não 1.
+
+  Sem transferência, o código de antes também gravava `depositoPadraoId: null` ao excluir o padrão. As origens eram desligadas pela tela, uma por uma, antes da exclusão: uma falha no meio deixava origens sem depósito e o depósito ativo.
+- **O que foi feito:**
+  1. **`src/modulos/estoque/aplicacao/exclusaoDoDeposito.ts`** (novo):
+     - **`planejarEsvaziamento(depositoId, destinoId, saldos)`:** as operações que esvaziam o depósito. Com destino, os saldos positivos vão para ele, até 7 variantes por operação (14 entradas); os negativos e, sem destino, todos os saldos são zerados, até 15 por operação. Ignora zero, `NaN` e o que não é número;
+     - **`ENTRADAS_POR_LOTE_DA_EXCLUSAO = 15`:** igual a `TETO_DO_ESTOQUE_DELTA`, conferido por teste. A camada de aplicação não importa o esquema das regras, que traria o `zod` para o bundle;
+     - **`novoPadraoAoExcluir`** (D-96): `undefined` se o excluído não é o padrão; o destino da transferência, se houver; senão, o primeiro dos outros depósitos ativos da loja em ordem alfabética (`localeCompare` em pt-BR, sem caixa nem acento, e o id no empate). Sem nenhum outro, a falha `estoque.ultimoDeposito`;
+     - **`enviarOperacoesDaExclusao`:** um lote por operação, cada um com a auditoria `Reposicao-{id}-1`, os movimentos e os incrementos (`escreverOperacaoDeEstoque`). Espera a confirmação do servidor de todos; se um envio falha, espera os que já saíram antes de devolver a falha. Assim a nova tentativa lê o saldo que de fato ficou;
+     - **o ponto de extensão `estoque.participantesDaExclusaoDoDeposito`** (`criarParticipantesDaExclusaoDoDeposito`, um `Registro`): cada participante lê o que precisa e devolve quem escreve, no último lote, o vínculo desfeito.
+  2. **`src/modulos/estoque/infra/repositoriosV2.ts`:**
+     - `criarRepositoriosDoEstoqueV2(ctx, opcoes)` recebe os participantes (`OpcoesDoEstoqueV2.participantesDaExclusao`);
+     - `depositos.excluir(id, escolha?)` lê, antes de gravar, o depósito, a configuração da loja e os outros depósitos da loja no cache do aparelho. Recusa o depósito que não existe (`documento.inexistente`) e o último depósito ativo (`estoque.ultimoDeposito`) sem gravar nada;
+     - em seguida, lê o saldo no servidor, prepara os participantes e envia todas as operações menos a última;
+     - o último lote (`base.excluir`) leva a última operação, a exclusão com a auditoria `Deposito-{id}-{n}`, o uso (−1), o padrão novo (`Configuracoes/estoque`, se o excluído era o padrão) e o que os participantes escrevem;
+     - um depósito que já foi excluído continua dando sucesso sem gravar.
+  3. **`src/modulos/origens/infra/repositoriosV2.ts`:** o participante `paraOEstoque`. Ele lê as origens do cache do aparelho e, no último lote, edita as ativas ligadas ao depósito para `depositoId: null`, com versão e auditoria `Origem-{id}-{n}` (`acao: 'editar'`, como o `definirDeposito` que a tela usava). O tipo do participante é declarado ali mesmo, pela forma: a infra de um módulo não importa outro módulo (`infra-nao-usa-outros-modulos`, que o `check:dependencias` apontou na primeira versão), e o registro no `app/` confere que ela bate com a porta do estoque. `RepositoriosDeOrigensDaTela` passa a ser só a parte `origens`.
+  4. **`src/app/composicao.ts`:** cria o registro, passa-o ao estoque e registra o participante das origens, que fica fora dos repositórios da tela, antes de `congelar()` (399 linhas, limite 400).
+  5. **`src/modulos/estoque/ui/depositos/useDepositos.ts`:** `finalizarExclusao` não desliga mais as origens uma por uma (`vincularOrigem(…, null)`). A confirmação continua listando as origens ligadas.
+  6. **Removidos**, porque a exclusão era o único uso: `zerarEstoqueDoDepositoV2` (`estoqueV2.ts`) e `transferirTodosDoDepositoV2` (`transferenciaV2.ts`), com as exportações em `publico/aplicacao/index.ts` e os testes. Os casos desses testes foram para `exclusaoDoDeposito.test.ts`. A transferência avulsa (`transferirEstoqueV2`, 5 itens por lote) e a reposição (10 por lote) não mudaram.
+  7. **`src/plataforma/i18n/catalogo.pt-BR.ts`:** `erro.estoque.ultimoDeposito`, "A loja precisa de um depósito: crie outro antes de excluir o depósito padrão.", que a tela mostra no aviso de erro da exclusão.
+  8. **`.size-limit.mjs`:** o total (`todos`) sobe de 465 para 466 kB. A primeira tentativa de commit parou no `check:bundle` do pre-commit: o total mediu 465,32 kB, contra 464,94 antes, e o depois do login, 249,43 kB, contra 249,03 (limite 250, sem mudança). O aumento vem do planejamento em lotes, do padrão novo e do participante das origens, menos as duas funções removidas. O limite fica no medido com a folga de até 1,5 kB da regra do arquivo.
+  9. **`tests/integracao/suporte.ts`:** `controlarLotes(falharNo)`, que conta os lotes que o aparelho envia e faz falhar o de número `falharNo` sem chegar ao servidor. Veio do `falharNoLote` local de `correcoesF11.test.ts` (R-0197), que passa a usá-lo.
+  10. **Documentos:**
+     - plano: D-95 e D-96 na tabela de decisões, e o status da F11-T07, que fica concluída (R-0196, R-0197 e R-0199);
+     - diagnóstico: TAXDEP-07, com "Mudou na F11-T07.a";
+     - matriz: TAXDEP-07;
+     - MAPA: a linha `handleDeleteDeposit` de `DepositosModal.jsx`;
+     - roteiro de UAT (`07-roteiro-uat-final.md`): o passo de depósitos.
+- **Mudança visível** (D-95, D-96, TAXDEP-07):
+  - o depósito padrão excluído sem transferência passa ao primeiro outro depósito ativo da loja, em ordem alfabética. Antes, ficava sem padrão;
+  - o último depósito ativo da loja não sai: o aviso de erro diz que a loja precisa de um depósito;
+  - uma falha no meio da exclusão deixa o depósito ativo, com as origens e o padrão. Repetir termina o que faltou, sem transferir de novo nem devolver o uso duas vezes;
+  - as origens ligadas ficam sem depósito no mesmo lote da exclusão. Antes, era um lote por origem, antes da exclusão.
+- **Testes:**
+  - **integração, `tests/integracao/correcoesF11Estoque.test.ts`**, bloco "F11-T07.a". `d3` é o padrão, com duas origens ativas e uma excluída ligadas a ele, num aparelho próprio que conta os lotes:
+    - zerar 20 variantes, com o último lote falhando: tudo continua como antes, com 5 variantes ainda com saldo. Repetir manda 1 lote, e o resultado é: depósito excluído, padrão `d2` ("Feira", antes de "Loja"), uso de 3 para 2, as duas origens ativas sem depósito, a excluída intacta e os 20 saldos em 0;
+    - transferir 20 variantes para `d1`, com o 2º lote falhando: o depósito continua ativo, e `d1` já tem as 7 primeiras. Repetir manda 2 lotes, o padrão vai para `d1`, e `d1` fica com as 20;
+    - 15 variantes: um lote só, aceito pelas regras, com 15 movimentos, as auditorias, os dois saldos, o depósito, o uso, a configuração e as duas origens;
+  - **unidade:**
+    - `src/modulos/estoque/aplicacao/exclusaoDoDeposito.test.ts` (novo): o teto igual ao das regras; os zeramentos em operações de 15 e as transferências de 7; o padrão novo e a recusa; o envio, com as falhas síncrona e do servidor;
+    - `src/modulos/estoque/infra/exclusaoDoDepositoV2.test.ts` (novo): um lote só até 15 variantes, com o padrão no primeiro ativo da loja (pula o excluído e o de outra loja) e o participante no mesmo lote; a falha no meio e a nova tentativa com transferência; o último depósito e o depósito inexistente, recusados sem gravar e sem preparar os participantes;
+    - `src/modulos/origens/infra/repositoriosV2.test.ts`: o participante não grava ao preparar e, no lote, desliga só as origens ativas daquele depósito, com auditoria;
+  - **E2E, `tests/e2e/produtos.spec.ts`:**
+    - o teste de F7-T07 confere também que a origem ligada ao depósito excluído fica sem depósito;
+    - caso novo, "F11-T07.a (D-96)": excluir o padrão "Loja", zerando, passa o padrão a "Feira"; excluir "Feira", que sobrou, mostra o aviso e não grava.
+
+    O caso novo leva só `@TAXDEP-07`: o `@TAXDEP-10` do teste de F7-T07 não existe no checklist. A marca antiga não foi mexida;
+  - **rodadas:**
+    - `npm run test:integracao -- tests/integracao/correcoesF11Estoque.test.ts`: 5 passando (3 do bloco novo e 2 da F11-T02); com o código de antes, 3 falhando;
+    - `npm run test:integracao`: 6 arquivos, 43 testes passando;
+    - `npx vitest run src/modulos/estoque src/modulos/origens src/app/composicao.test.ts tests/unidade`: 33 arquivos, 122 testes, antes dos testes novos do repositório; depois, `src/modulos/estoque`: 11 arquivos, 48 testes, e `src/modulos/origens`: 4 arquivos, 18 testes;
+    - `npm run test:e2e -- tests/e2e/produtos.spec.ts`: 11 passando;
+    - `npm run knip`: nenhum código morto;
+    - `npm run check:dependencias`: a primeira versão importava o tipo do participante do `publico/` do estoque na infra das origens e foi recusada; a versão final passa;
+    - `npm run test:rules`: não rodou, porque as regras não mudaram. O último lote foi conferido com as regras de verdade pelo caso de 15 variantes da integração.
+- **Como verificar:**
+  - `npm run test:integracao -- tests/integracao/correcoesF11Estoque.test.ts`;
+  - `npm run test:e2e -- tests/e2e/produtos.spec.ts`;
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum agora. Sai na R9 (F11-T10), com o protocolo do AGENTS.md §6, e as regras não mudam. Com a R9, excluir o depósito de 96 variantes da produção, zerando, leva 7 lotes: 6 de 15 e o último com 6 e a exclusão.
+- **Riscos e pontos de atenção:**
+  - **as origens e os depósitos vêm do cache do aparelho.** A tela de depósitos ouve as duas coleções, como antes (a tela já mandava a lista das origens). Uma origem que ainda não chegou ao aparelho continua ligada; repetir a exclusão não a pega, porque o depósito já saiu. O mesmo valia antes;
+  - **sem rede, a exclusão espera:** a confirmação do servidor de cada lote, como antes (`gravarEConfirmar`);
+  - **uma venda concorrente** que mexe no depósito entre a leitura do saldo e o último lote deixa a diferença dela no depósito excluído, como antes.
+- **Como reverter:** `git revert` do commit. Nada foi publicado, e as regras não mudaram.
+- **Pendências geradas:** nenhuma. Com a F11-T07 concluída, falta a F11-T10, a release R9.

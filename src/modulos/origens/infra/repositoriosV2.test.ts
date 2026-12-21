@@ -53,6 +53,36 @@ describe('origens v2', () => {
     });
   });
 
+  it('F11-T07.a: na exclusão do depósito, desliga no lote dela só as origens ativas ligadas a ele', async () => {
+    const { banco, ctx, repos } = preparar();
+    const ids: string[] = [];
+    for (const [nome, deposito] of [
+      ['A', 'd1'],
+      ['B', 'd1'],
+      ['C', 'd2'],
+      ['D', 'd1'],
+    ] as const) {
+      const r = await repos.origens.criar(nome, deposito);
+      if (!r.ok) throw new Error(r.erro.codigo);
+      ids.push(r.valor.id);
+    }
+    await repos.origens.excluir(ids[3] as string);
+    const antes = banco.caminhos().map((c) => [c, banco.ler(c)]);
+    const escrever = await repos.paraOEstoque.preparar('d1');
+    expect(banco.caminhos().map((c) => [c, banco.ler(c)])).toEqual(antes);
+    const lote = ctx.unidadeDeTrabalho.lote();
+    escrever(lote);
+    const envio = lote.enviar();
+    if (!envio.ok) throw new Error(envio.erro.codigo);
+    expect(await envio.valor.noServidor).toEqual({ ok: true, valor: undefined });
+    expect(ids.map((id) => banco.ler(`${DA_LOJA}/Origens/${id}`)?.['depositoId'])).toEqual([null, null, 'd2', 'd1']);
+    expect(banco.ler(`${DA_EMPRESA}/Auditoria/Origem-${ids[0]}-2`)).toMatchObject({
+      acao: 'editar',
+      alteracoes: { depositoId: { antes: 'd1', depois: null } },
+    });
+    expect(banco.ler(`${DA_EMPRESA}/Auditoria/Origem-${ids[2]}-2`)).toBeNull();
+  });
+
   it('a tela recebe o formato de hoje: só as ativas, ordenadas, e a lista completa à parte', async () => {
     const { repos } = preparar();
     await repos.origens.criar('Zeta');

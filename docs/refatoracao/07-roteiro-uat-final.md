@@ -27,7 +27,7 @@ Marque cada bloco como **Aprovado** ou **Reprovado** (anotando a versão `v<vers
 - [ ] **UAT-09 · Estoque, transferências e movimentos** (`EST-02..05, 09..13`)
   - Conferir "Todos" com soma real dos depósitos, ajuste rápido `±1`, "Definir X", reposição em lote, transferência entre depósitos e histórico de movimentos por produto.
 - [ ] **UAT-10 · Categorias, coleções e depósitos** (`TAXDEP-02..07`)
-  - Buscar, criar, renomear e excluir categoria/coleção; gerenciar depósitos (trocar padrão sem mover estoque — A3 corrigido; tentar excluir depósito com saldo conferindo opções transferir/zerar).
+  - Buscar, criar, renomear e excluir categoria/coleção; gerenciar depósitos (trocar padrão sem mover estoque — A3 corrigido; tentar excluir depósito com saldo conferindo opções transferir/zerar; excluir o depósito padrão: o padrão passa ao destino da transferência ou ao primeiro outro depósito ativo em ordem alfabética, as origens ligadas ficam sem depósito, e o último depósito da loja não sai — F11-T07.a, D-95 e D-96).
 - [ ] **UAT-11 · Regras de preço, promoções e pagamentos** (`REGRA-03..19, 21, 23..29, 31`, `DADOS-05`)
   - Conferir abas Origens, Promoções e Pagamentos, criação/edição com validações (% ≤ 100%, desconto ≤ subtotal), e preservação de formulário durante atualizações em tempo real (M12).
 - [ ] **UAT-12 · Shell, contas, equipe e empresa** (`SHELL-03, 13, 22, 25`)

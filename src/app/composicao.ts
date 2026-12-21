@@ -20,6 +20,7 @@ import { criarServicosDaSessaoF8, criarServicosGlobaisF8 } from './composicaoF8'
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, PRODUTOS } from '@modulos/catalogo/colecoes';
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
 import { DEPOSITOS } from '@modulos/estoque/colecoes';
+import { criarParticipantesDaExclusaoDoDeposito } from '@modulos/estoque/publico/aplicacao';
 import { criarRepositoriosDoEstoqueV2 } from '@modulos/estoque/publico/infra';
 import { criarRepositoriosDeOrigensV2 } from '@modulos/origens/publico/infra';
 import { criarRascunhoDasOrigens } from '@modulos/origens/publico/ui';
@@ -230,9 +231,11 @@ export function criarComposicaoDoApp(
     };
 
     const veCusto = podeNaLoja(ator, 'custo.ver', onde.lojaId, acoes);
-    const estoque = criarRepositoriosDoEstoqueV2(ctxV2);
+    const participantesDaExclusao = criarParticipantesDaExclusaoDoDeposito();
+    const estoque = criarRepositoriosDoEstoqueV2(ctxV2, { participantesDaExclusao });
     const catalogo = criarRepositoriosDoCatalogoV2(ctxV2, { estoque: estoque.paraOCatalogo, veCusto });
-    const origens = criarRepositoriosDeOrigensV2(ctxV2);
+    const { paraOEstoque: origensParaOEstoque, ...origens } = criarRepositoriosDeOrigensV2(ctxV2);
+    participantesDaExclusao.registrar('origens', origensParaOEstoque).congelar();
     const precificacao = criarRepositoriosDaPrecificacaoV2(ctxV2, ORIGENS);
     const promocoes = criarRepositoriosDePromocoesV2(ctxV2);
     const pagamentos = criarRepositoriosDePagamentosV2(ctxV2);

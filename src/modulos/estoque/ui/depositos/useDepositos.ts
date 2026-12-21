@@ -1,6 +1,6 @@
 // As gravações do modal de depósitos (F5-T05.e; antes `DepositosModal.jsx` 34-183; TAXDEP-07 a TAXDEP-12): criar (o
 // primeiro é sempre o padrão), a criação rápida do principal, renomear, tornar padrão (todos num lote só), excluir
-// (desfazendo antes o vínculo das origens) e ligar uma origem a um depósito.
+// (o repositório desliga as origens no último lote da exclusão, F11-T07.a) e ligar uma origem a um depósito.
 import { useState } from 'react';
 
 import { existeNomeDuplicado } from '@plataforma/dominio/texto';
@@ -109,19 +109,9 @@ export function useDepositos(
     else erro('estoque.depositos.erroPadrao', r.erro);
   };
 
-  const finalizarExclusao = async (
-    d: DepositoDaTela,
-    ligadas: readonly OrigemDoDeposito[],
-    transferirParaId?: string,
-  ) => {
+  const finalizarExclusao = async (d: DepositoDaTela, transferirParaId?: string) => {
     setEnviando(true);
     try {
-      const desligadas = await Promise.all(ligadas.map((o) => acoes.vincularOrigem(o.id, null)));
-      const falhaVinculo = desligadas.find((r) => !r.ok);
-      if (falhaVinculo && !falhaVinculo.ok) {
-        erro('estoque.depositos.erroExcluir', falhaVinculo.erro);
-        return;
-      }
       const r = await acoes.excluirDeposito(d.id, transferirParaId ? { transferirParaId } : undefined);
       if (r.ok) {
         toast.success(t('estoque.depositos.excluido', { nome: d.nome }));
@@ -150,7 +140,7 @@ export function useDepositos(
       danger: true,
     });
     if (!confirmado) return;
-    await finalizarExclusao(d, ligadas);
+    await finalizarExclusao(d);
   };
 
   const vincular = async (origem: OrigemDoDeposito, depositoId: string) => {
@@ -185,9 +175,7 @@ export function useDepositos(
     exclusaoPendente,
     cancelarExclusao: () => setExclusaoPendente(null),
     confirmarExclusao: (transferirParaId?: string) =>
-      exclusaoPendente
-        ? finalizarExclusao(exclusaoPendente.deposito, exclusaoPendente.ligadas, transferirParaId)
-        : Promise.resolve(),
+      exclusaoPendente ? finalizarExclusao(exclusaoPendente.deposito, transferirParaId) : Promise.resolve(),
     vincular,
   };
 }

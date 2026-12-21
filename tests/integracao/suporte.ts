@@ -14,7 +14,9 @@ import {
   terminate,
 } from 'firebase/firestore';
 import { criarComposicaoDoApp, type ComposicaoDaSessao, type ComposicaoDoApp } from '@app/composicao';
+import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { resolverPermissoes, type Ator } from '@plataforma/acesso/acesso';
+import { erroApp, falha } from '@plataforma/dominio/erros';
 import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
 import { criarArmazenamentoEmMemoria, criarGeradorAleatorio, RELOGIO_DO_SISTEMA } from '@plataforma/infra/adaptadores';
 import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
@@ -219,4 +221,42 @@ export function portaSemServidor(): Promise<number> {
       );
     });
   });
+}
+
+/**
+ * Conta os lotes que o aparelho envia (`envolver` vai em `envolverFonte`); o lote de número `falharNo` falha sem chegar
+ * ao servidor, como quando a rede cai ou o app fecha entre dois lotes (F11-T07).
+ */
+export function controlarLotes(falharNo = 0) {
+  const controle = {
+    enviados: 0,
+    falharNo,
+    envolver: (fonte: FonteDeDados): FonteDeDados =>
+      new Proxy(fonte, {
+        get(alvo, prop, receptor) {
+          if (prop !== 'abrirSessao') return Reflect.get(alvo, prop, receptor);
+          return (contexto: Parameters<FonteDeDados['abrirSessao']>[0]) => {
+            const sessao = alvo.abrirSessao(contexto);
+            const uow = sessao.unidadeDeTrabalho;
+            const unidadeDeTrabalho: UnidadeDeTrabalho = {
+              lote: () =>
+                new Proxy(uow.lote(), {
+                  get(lote, p, r) {
+                    if (p !== 'enviar') return Reflect.get(lote, p, r);
+                    return () => {
+                      controle.enviados += 1;
+                      return controle.enviados === controle.falharNo
+                        ? falha(erroApp('rede.indisponivel'))
+                        : lote.enviar();
+                    };
+                  },
+                }),
+              emTransacao: (executar) => uow.emTransacao(executar),
+            };
+            return { ...sessao, unidadeDeTrabalho };
+          };
+        },
+      }),
+  };
+  return controle;
 }

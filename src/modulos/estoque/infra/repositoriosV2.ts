@@ -3,6 +3,7 @@
 // `Lojas/{l}/Configuracoes/estoque` e os casos de uso v2 (`aplicacao/estoqueV2.ts`). A tela recebe os depósitos no
 // formato de hoje (`depositoParaTelaV1`), com `padrao` vindo da configuração da loja. O catálogo, abaixo do estoque,
 // recebe pelo `app/` a porta `paraOCatalogo` (os saldos para a tela e o acerto do campo de estoque do formulário).
+// A exclusão do depósito é retomável (F11-T07.a, D-95 e D-96; `aplicacao/exclusaoDoDeposito.ts`).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { dataDoInstante } from '@plataforma/dominio/datas';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
@@ -22,7 +23,6 @@ import {
   definirEstoqueV2,
   escreverOperacaoDeEstoque,
   reporEstoqueV2,
-  zerarEstoqueDoDepositoV2,
   SEM_DEPOSITO,
   type AjusteDeEstoque,
   type DefinicaoDeEstoque,
@@ -30,8 +30,14 @@ import {
   type ItemDaReposicao,
 } from '../aplicacao/estoqueV2';
 import {
+  enviarOperacoesDaExclusao,
+  escreverOperacaoDaExclusao,
+  novoPadraoAoExcluir,
+  planejarEsvaziamento,
+  type ParticipantesDaExclusaoDoDeposito,
+} from '../aplicacao/exclusaoDoDeposito';
+import {
   transferirEstoqueV2,
-  transferirTodosDoDepositoV2,
   type MovimentoDeEstoqueDto,
   type TransferenciaDeEstoque,
 } from '../aplicacao/transferenciaV2';
@@ -88,7 +94,12 @@ const saldosDe = (porVariante: unknown): Record<string, number> =>
     ),
   );
 
-export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2) {
+export interface OpcoesDoEstoqueV2 {
+  /** Quem desfaz, no último lote da exclusão, um vínculo com o depósito (as origens; o `app/` registra, D-73). */
+  readonly participantesDaExclusao?: ParticipantesDaExclusaoDoDeposito;
+}
+
+export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoes: OpcoesDoEstoqueV2 = {}) {
   const base = criarRepositorioDeTelaV2(DEPOSITOS, ctx, { entidade: 'Deposito', versionada: false, daLoja: false });
   const configuracao = criarEntidadesV2(CONFIGURACAO_DO_ESTOQUE, ctx, {
     entidade: 'ConfiguracaoEstoque',
@@ -207,23 +218,37 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2) {
       });
     },
 
-    /** Exclusão lógica: transfere (se indicado) ou zera saldos restantes (decisão 2a), ajusta padrão e devolve uso (−1). */
-    async excluir(id: string, opcoes?: { readonly transferirParaId?: string }): Promise<Result<void>> {
+    /**
+     * Exclusão lógica retomável (F11-T07.a; AF-08, D-95, D-96): transfere (se indicado) ou zera os saldos (decisão 2a)
+     * em operações auditadas, e o último lote leva a última operação, a exclusão, o padrão novo, o uso (−1) e as origens
+     * desligadas. Uma falha antes do último lote deixa o depósito ativo; repetir lê o saldo que sobrou e termina.
+     */
+    async excluir(id: string, escolha?: { readonly transferirParaId?: string }): Promise<Result<void>> {
       const anterior = await base.lerDoCache(id);
-      if (anterior?.['excluido'] === true) return sucesso(undefined);
+      if (!anterior) return falha(erroApp(DOCUMENTO_INEXISTENTE, { detalhes: { colecao: DEPOSITOS, id } }));
+      if (anterior['excluido'] === true) return sucesso(undefined);
+      const destino = escolha?.transferirParaId && escolha.transferirParaId !== id ? escolha.transferirParaId : null;
+      const config = (await ctx.leitor.lerDocumento({ colecao: CONFIGURACAO_DO_ESTOQUE })) ?? (await lerConfiguracao());
+      const outros = (await ctx.leitor.lerColecaoDoCache(DEPOSITOS))
+        .filter((d) => d.id !== id && d.dados['excluido'] !== true && daLoja(d.dados, ctx.lojaId))
+        .map((d) => ({ id: d.id, nome: typeof d.dados['nome'] === 'string' ? d.dados['nome'] : '' }));
+      const padraoAtual = typeof config?.['depositoPadraoId'] === 'string' ? config['depositoPadraoId'] : null;
+      const novoPadrao = novoPadraoAoExcluir(id, padraoAtual, destino, outros);
+      if (!novoPadrao.ok) return novoPadrao;
       const alvoEstoque = deps.alvoDoEstoque(id);
       const estoqueAtual = (await ctx.leitor.lerDocumento(alvoEstoque)) ?? (await ctx.leitor.lerDoCache(alvoEstoque));
       const porVariante = (estoqueAtual?.['porVariante'] ?? {}) as Readonly<Record<string, unknown>>;
-      const destino = opcoes?.transferirParaId && opcoes.transferirParaId !== id ? opcoes.transferirParaId : null;
-      const acertado = destino
-        ? await transferirTodosDoDepositoV2(deps, id, destino, porVariante)
-        : await zerarEstoqueDoDepositoV2(deps, id, porVariante);
-      if (!acertado.ok) return acertado;
-      const config = (await ctx.leitor.lerDocumento({ colecao: CONFIGURACAO_DO_ESTOQUE })) ?? (await lerConfiguracao());
-      const ehPadrao = config?.['depositoPadraoId'] === id;
+      const operacoes = planejarEsvaziamento(id, destino, porVariante);
+      const participantes = opcoes.participantesDaExclusao?.entradas() ?? [];
+      const desligar = await Promise.all(participantes.map(([, p]) => p.preparar(id)));
+      const antes = await enviarOperacoesDaExclusao(deps, operacoes.slice(0, -1));
+      if (!antes.ok) return antes;
+      const ultima = operacoes.at(-1);
       return base.excluir(id, { acao: 'excluir' }, (lote, gravacao) => {
+        if (ultima) escreverOperacaoDaExclusao(deps, lote, ultima);
         contar(lote, -1, gravacao.auditoriaId);
-        if (ehPadrao) escreverDepositoPadraoV2(padrao, lote, config, destino);
+        if (novoPadrao.valor !== undefined) escreverDepositoPadraoV2(padrao, lote, config, novoPadrao.valor);
+        for (const escrever of desligar) escrever(lote);
       });
     },
 

@@ -166,6 +166,35 @@ test('F7-T07: transferir entre depósitos, consultar movimentos do produto e exc
   await confirmar.getByRole('button', { name: 'Transferir unidades e excluir' }).click();
   await expect(page.getByText('Depósito "Feira" excluído.')).toBeVisible();
   await expect.poll(async () => (await banco.documento(`${EMPRESA}/Depositos/${D.depFeira}`)).excluido).toBe(true);
+  // F11-T07.a (D-95): a origem ligada ao depósito é desligada no mesmo lote da exclusão.
+  expect((await banco.documento(`${LOJA}/Origens/${D.origemAlpha.id}`)).depositoId).toBeNull();
+});
+
+test('F11-T07.a (D-96): excluir o padrão passa o padrão a outro depósito ativo; o último não sai @TAXDEP-07', async ({
+  page,
+  banco,
+}) => {
+  await abrirProdutos(page);
+  await page.getByRole('button', { name: 'Estoque', exact: true }).click();
+  await page.getByRole('button', { name: /Gerenciar Depósitos/ }).click();
+  // 1º botão de excluir: Loja, o padrão, que aparece primeiro.
+  await page.getByTitle('Excluir depósito').first().click();
+  await page
+    .getByRole('dialog', { name: 'Excluir Depósito' })
+    .getByRole('button', { name: 'Zerar saldo e excluir' })
+    .click();
+  await expect(page.getByText('Depósito "Loja" excluído.')).toBeVisible();
+  await expect
+    .poll(async () => (await banco.documento(`${LOJA}/Configuracoes/estoque`)).depositoPadraoId)
+    .toBe(D.depFeira);
+
+  await page.getByTitle('Excluir depósito').first().click();
+  await page
+    .getByRole('dialog', { name: 'Excluir Depósito' })
+    .getByRole('button', { name: 'Zerar saldo e excluir' })
+    .click();
+  await expect(page.getByText(/A loja precisa de um depósito/)).toBeVisible();
+  expect((await banco.documento(`${EMPRESA}/Depositos/${D.depFeira}`)).excluido).toBe(false);
 });
 
 test('F7-T08 (A4): editar produto não tem campo de estoque e "Definir estoque" ajusta no depósito @PROD-18 @EST-07', async ({
