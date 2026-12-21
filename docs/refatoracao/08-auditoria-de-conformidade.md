@@ -1,0 +1,560 @@
+# Auditoria de conformidade da refatoração
+
+**Data:** 2026-12-21
+**Base:** commit `515c233` (branch `refactor/arquitetura`; produção em `v2.0.0`, R-0182)
+**Registro:** R-0183
+**Fases que corrigem:** F11 a F15 do plano (§7, D-85)
+
+**Documentos relacionados**
+
+| Documento | Papel nesta auditoria |
+|---|---|
+| [02-plano.md](02-plano.md) | Referência do que devia ser feito. As fases F11 a F15 corrigem os achados daqui |
+| [REGISTRO.md](REGISTRO.md) | Referência do que foi declarado como feito |
+| [05-relatorio-final.md](05-relatorio-final.md) | Evidência dos DoD; parte dela é contestada aqui (AF-41) |
+| [04-matriz-verificacao.md](04-matriz-verificacao.md) | Ligação do checklist aos testes; parte dela é contestada aqui (AF-45) |
+
+---
+
+## 1. Como esta auditoria foi feita
+
+- **Duas análises independentes** confrontaram o plano e o REGISTRO com o código. Depois, uma **auditoria cruzada** conferiu cada ponto das duas no código, nas regras e nos documentos.
+- Ficou só o que o código confirma. Os pontos descartados estão no §5, para não serem levantados de novo.
+- **Verificações rodadas no commit-base**, todas verdes:
+  - `npm run typecheck`;
+  - `check:dependencias` (722 módulos, 0 violações);
+  - `check:caminhos`, `check:tamanho`, `check:estilos` e `lint:base`;
+  - `knip` (veja AF-34: o `knip.json` esconde parte do código morto);
+  - `npm run rules:gerar -- --conferir`.
+- **Limite.** O comportamento da sincronização sem rede (AF-06) foi deduzido do funcionamento do Firestore, sem execução. A F11-T05 começa por um teste que o reproduz.
+- **Nada foi alterado** no código, nos dados ou na produção durante a auditoria.
+
+## 2. Veredito
+
+**A refatoração não foi concluída por completo.** A estrutura do plano existe, e passam os tipos, as camadas, o lint e a conferência do gerador de regras. Mas:
+- algumas tarefas marcadas como concluídas deixaram partes sem fazer, e nenhuma entrada do REGISTRO diz isso (§3.3);
+- há defeitos com efeito real em produção (§3.1 e §3.2).
+
+Os mais graves:
+- uma regra de preço ou uma foto excluída não pode ser recriada (AF-01);
+- o titular consegue mudar a situação das lojas à vontade, contornando o limite de lojas e o encerramento (AF-14);
+- o valor das vendas pendentes aparece como zero (AF-03);
+- a edição de uma venda antiga apaga os ajustes de desconto (AF-04);
+- o que se cria ou edita sem rede não aparece no catálogo até o servidor confirmar (AF-06);
+- para quem vê custo, os indicadores do histórico leem todas as vendas do período (AF-30).
+
+## 3. Achados
+
+Cada achado `AF-xx` traz quatro campos:
+- **Onde:** o arquivo e a função ou o trecho;
+- **Contraria:** a parte do plano, a decisão ou a entrada do REGISTRO;
+- **Efeito:** o que acontece na prática;
+- **Tarefa:** a tarefa que corrige.
+
+Um achado só fecha quando essa tarefa é concluída com um teste que falhava antes, ou quando uma decisão registrada (`D-xx`) o aceita com o motivo (DoD-29).
+
+### 3.1 Correção e integridade de dados
+
+**AF-01 · Exclusão lógica sem volta.**
+- **Onde:**
+  - `edicao(d, a)` em `scripts/rules/comuns.rules` (em `firestore.rules:160-167`) exige `a.excluido == false`, e assim nenhuma gravação passa num documento excluído;
+  - regra de preço: `criar` grava com o id da origem (`{ id: origemId }`, em `src/modulos/precificacao/infra/repositoriosV2.ts:104-106`). Depois da exclusão, a origem volta a aparecer "sem regra", e criar a regra de novo vira uma atualização de documento excluído, que as regras negam;
+  - foto: reanexar uma foto removida chama `fotos.editar` com `excluido: false` (`src/modulos/catalogo/infra/repositoriosV2.ts:230-238`), e isso também é negado;
+  - `restaurar` existe nos repositórios, mas as regras sempre o negam.
+- **Contraria:** plano §4.6, passo 4 ("restaurar consome de novo"); AGENTS §2.10 (exclusão lógica no lugar da definitiva).
+- **Efeito:** dois fluxos normais da tela falham em produção.
+- **Tarefa:** F11-T01 (D-87).
+
+**AF-02 · Teto de entradas de estoque por lote ignorado.**
+- **Onde:** `TETO_DO_ESTOQUE_DELTA` (10, em `src/plataforma/infra/esquemas/plataforma.ts`) só é respeitado na reposição e na transferência (`estoqueV2.ts`, `transferenciaV2.ts`). `registrarVendaV2` e `operarNaVenda` (edição e cancelamento), em `src/modulos/vendas/aplicacao/vendasV2.ts`, não o conferem.
+- **Contraria:** §4.6 e §5.5; pendência aberta no R-0135 e não fechada.
+- **Efeito:** uma venda com mais de 10 pares produto × depósito é recusada pelo servidor depois de gravada no aparelho.
+- **Tarefa:** F11-T02 (Q-32).
+
+**AF-03 · Vendas pendentes.**
+- **Onde:** `src/modulos/vendas/ui/pdv/useFinalizarVenda.ts`:
+  - na linha 48, lê `venda['total']`, mas o objeto vem de `vendaDoPdvV2`, que só tem `totalCentavos`;
+  - nas linhas 55-64, a lista de pendentes só existe na memória.
+- **Contraria:** §4.6, passo 7 do registro de venda (a recusa do servidor vira alerta, rascunho guardado e `ErrosApp`); F9-T05 (R-0170); DoD-18.
+- **Efeito:**
+  - o valor de cada venda pendente aparece como zero;
+  - depois de recarregar a página, as pendentes não se resolvem nem aparecem;
+  - não há E2E da recusa pelo servidor.
+- **Tarefa:** F11-T03.
+
+**AF-04 · A edição de uma venda antiga apaga os ajustes.**
+- **Onde:** `calcularModoLegado`, em `src/modulos/vendas/dominio/edicao/edicaoV2Legado.ts`:
+  - o hook nunca passa `ajustesOriginais`, e a linha 317 grava `ajustes: []` com `descontoCentavos > 0`;
+  - nas linhas 282-288, o desconto original não é limitado ao subtotal.
+- **Contraria:** F7-T04 (§5.7, D-15, D-75).
+- **Efeito:** o detalhe do desconto se perde; ao remover itens, `subtotal − desconto = total` deixa de fechar.
+- **Tarefa:** F11-T04.
+
+**AF-05 · Outros defeitos da edição.**
+- **Onde:** `src/modulos/vendas/ui/historico/editar/useEditarVenda.ts`, salvo indicação:
+  - nas vendas `checkout@2` sem desconto manual, o campo de desconto abre com o desconto total (linhas 89-91);
+  - `carregarContexto` e `escolherOrigem` (linhas 111-125 e 173-185) não tratam erro e não travam o botão Salvar;
+  - `itemEditavelNovo` é chamado sem os nomes de categoria e coleção (linha 204);
+  - a observação é cortada em 1.000 caracteres (`src/modulos/vendas/infra/edicaoParaVendaV2.ts:85`), mas o esquema aceita 2.000;
+  - trocar a origem mantém o `contextoPreco` antigo, tanto no salvar quanto em `edicaoParaVendaV2.ts:77-102`;
+  - a prévia de estoque usa `diferencaDaEdicaoV1` (linha 168), mas a gravação usa a conta v2.
+- **Contraria:** F7-T04; VENEDI-09 (a matriz o dá como coberto).
+- **Efeito:**
+  - preço e desconto gravados com o contexto errado;
+  - itens novos sem nomes;
+  - texto cortado;
+  - prévia de estoque diferente do que é gravado.
+- **Tarefa:** F11-T04.
+
+**AF-06 · A sincronização incremental perde gravações do próprio aparelho.**
+- **Onde:** `src/plataforma/infra/sync/sincronizacaoIncremental.ts:89-116`:
+  - o listener de mudanças filtra `atualizadoEm > desde`. Um documento gravado localmente tem o horário do servidor ainda pendente, e não casa com o filtro no cache;
+  - o `mapa` só recebe acréscimos: nada sai quando é excluído;
+  - o `count()` é comparado antes de as mudanças chegarem;
+  - os erros caem num `.catch` silencioso.
+- **Contraria:** §4.6 (sincronização incremental); F9-T01 (R-0166); D-20.
+- **Efeito:**
+  - o que se cria, edita ou exclui sem rede só aparece quando o servidor confirma, e um item editado continua com a versão antiga;
+  - um documento novo vindo de outro aparelho faz a coleção inteira ser relida.
+- **Tarefa:** F11-T05.
+
+**AF-07 · O indicador "sem regra" muda conforme o caminho do cálculo.**
+- **Onde:**
+  - os resumos somam o preço de tabela bruto (`src/modulos/relatorios/dominio/resumoDoDia.ts:122-123`);
+  - o cálculo local usa `total + Σ(tabela − praticado)`, ou seja, já desconta o desconto (`diferencaGravadaDaVenda`, em `src/modulos/vendas/dominio/historicoV2.ts`).
+- **Contraria:** D-68 e F9-T02 (os resumos devem dar o mesmo número que o cálculo).
+- **Efeito:** o número exibido muda conforme o filtro cai num caminho ou no outro.
+- **Tarefa:** F11-T06.
+
+**AF-08 · Excluir um depósito não é atômico.**
+- **Onde:**
+  - `src/modulos/estoque/ui/depositos/useDepositos.ts:119` desliga as origens;
+  - depois, `excluir` (`src/modulos/estoque/infra/repositoriosV2.ts:207-223`) transfere ou zera o estoque em lotes próprios;
+  - só então exclui o depósito.
+- **Contraria:** §4.4, Unit of Work ("cada operação é um lote ou uma transação atômica"); F7-T07.
+- **Efeito:**
+  - uma falha no meio deixa o estado parcial;
+  - zerar e excluir o depósito padrão grava `depositoPadraoId: null`.
+- **Tarefa:** F11-T07.
+
+**AF-09 · Criar empresa ou loja grava em vários lotes, com duas implementações.**
+- **Onde:**
+  - `src/modulos/empresa/infra/criadorDeEmpresaV2.ts` grava em 4 lotes seguidos (linhas 70, 166, 196 e 208);
+  - `criarLoja` grava em 2;
+  - o app e `scripts/admin/empresa.ts` têm implementações separadas.
+- **Contraria:** E-17 e F8-T09 (uma criação de empresa só); §4.4, Unit of Work.
+- **Efeito:** uma falha no meio deixa uma empresa ou loja pela metade.
+- **Tarefa:** F11-T07.
+
+**AF-10 · Uma edição concorrente pode trocar a foto pela miniatura antiga.**
+- **Onde:** a troca de foto é detectada comparando a miniatura do formulário com a do cache (`src/modulos/catalogo/infra/repositoriosV2.ts:196-197`).
+- **Contraria:** §4.4, Optimistic Concurrency (campo `versao`).
+- **Efeito:** se outro aparelho trocar a foto enquanto o formulário está aberto, salvar grava a miniatura antiga como foto.
+- **Tarefa:** F11-T07.
+
+**AF-11 · A página pode recarregar sozinha no meio do uso.**
+- **Onde:** `precarregarTelas` (`src/app/layout/AppShell.tsx:93`) usa `comRecarga` (`src/app/recarga.ts:25-35`).
+- **Contraria:** §4.6 e D-20 (o PDV funciona sem rede): uma falha de rede em segundo plano não deveria interromper a venda.
+- **Efeito:** uma falha passageira ao baixar uma tela em segundo plano recarrega a página, uma vez por versão, mesmo no meio de uma venda.
+- **Tarefa:** F11-T08.
+
+**AF-12 · Duas gravações disputam `Usuarios/{uid}` no primeiro acesso.**
+- **Onde:**
+  - `entrarNaLoja` (`src/app/composicao.ts`) dispara `salvarUltimoContexto` sem esperar;
+  - o `TermosGate` chama `salvarAceites` logo depois;
+  - as duas leem e regravam com `versao + 1`, fora da `UnidadeDeTrabalho`, e as regras exigem exatamente +1;
+  - `ultimoContexto` só é gravado, nunca lido;
+  - o documento é montado em três lugares.
+- **Contraria:** §4.6, passo 3 da entrada (a escolha da loja "lembra a última", `Usuarios/{uid}.ultimoContexto`); §4.4, Unit of Work.
+- **Efeito:** uma das gravações é recusada. A última loja escolhida não é lembrada pela conta.
+- **Tarefa:** F12-T06.
+
+**AF-13 · A versão do app é sempre `0.0.0`.**
+- **Onde:**
+  - o `package.json` não acompanha as releases;
+  - `scripts/migrations/migracoes/m001m002.ts:47-54` só preserva o `versaoMinimaApp` que já existia.
+- **Contraria:** D-44, F4-T03.d (VersionGate) e AGENTS §7, passo 1 (versão do app → commit).
+- **Efeito:**
+  - o `VersionGate` não tem efeito;
+  - a versão gravada nas vendas e na auditoria não identifica o commit.
+- **Tarefa:** F11-T09 (D-86).
+
+### 3.2 Regras de segurança e acesso
+
+**AF-14 · O titular pode mudar livremente a situação das lojas.**
+- **Onde:**
+  - `titularMudaEmpresa` (`src/plataforma/regras.rules:51-53`) limita quais campos mudam, mas não os valores de `situacaoLojas`;
+  - `lojaGravavel` (`firestore.rules:135`) lê só essa cópia.
+- **Contraria:** DoD-28 (limite de lojas) e F8-T10 (encerramento).
+- **Efeito:** chamando a API direto, o titular reativa uma loja encerrada ou marca como ativo um id sem documento de Loja, sem gastar o limite.
+- **Tarefa:** F12-T01 (Q-33).
+
+**AF-15 · Auditoria e estoque sem conferência da entidade.**
+- **Onde:**
+  - `temConferenciaDaAuditoria` só confere `Membro`, `Convite` e `Venda` (`src/plataforma/regras.rules:233`; `firestore.rules:313`);
+  - `estoqueMovido` aceita uma operação de qualquer entidade (`src/modulos/estoque/regras.rules:41-48`);
+  - `Versoes` exige `existsAfter` só em `Planos`, não nas entidades da empresa.
+- **Contraria:** §5.5 e D-74 (cada lote confere a própria operação).
+- **Efeito:** quem pode ajustar estoque consegue mudar o saldo sem criar `MovimentosEstoque`, e o histórico do produto fica sem o registro. O `audit:invariantes` só acusaria depois.
+- **Tarefa:** F12-T02.
+
+**AF-16 · A equipe aceita mais de um titular, e as invariantes só valem na tela.**
+- **Onde:** as invariantes são conferidas só em `src/modulos/equipe/ui/TelaDeEquipe.tsx:85`, e não no caso de uso.
+- **Contraria:** §5.3, item 6 ("exatamente um titular ativo"); o R-0159 diz que valem no caso de uso.
+- **Efeito:** a interface deixa marcar um segundo titular, e um caminho de gravação que não passe pela tela não confere as invariantes.
+- **Tarefa:** F12-T03 (Q-37).
+
+**AF-17 · O modo "só leitura" vale só em parte da interface.**
+- **Onde:** PDV, edição, cancelamento, Preços, Promoções e Formas não consultam a situação da empresa ou da loja.
+- **Contraria:** F6-T02.b2 e F8-T12 (empresa suspensa ou loja encerrada: só leitura).
+- **Efeito:** as ações aparecem e falham no servidor com erro genérico, sem a explicação que as outras telas dão.
+- **Tarefa:** F12-T04.
+
+**AF-18 · A sessão não acompanha mudanças no membro.**
+- **Onde:** `atualizarAtor` (`src/plataforma/ui/sessao/store.ts:51`) não tem chamador, e nada escuta o documento do membro.
+- **Contraria:** D-47 e D-57 (permissões vêm do membro).
+- **Efeito:** trocar o papel ou desativar alguém não muda a sessão já aberta: a interface mostra o que as regras já negam.
+- **Tarefa:** F12-T04.
+
+**AF-19 · Convite.**
+- **Onde:**
+  - `src/modulos/equipe/ui/TelaDeConvite.tsx:72` sai da conta sem esperar os envios pendentes, fora do `prepararConta`;
+  - com o cadastro público desligado, a criação de conta nova pelo convite falha;
+  - `aceiteDeConviteDoMembro` não confere `email_verified`.
+- **Contraria:**
+  - F4-T06 e RSK-20 (trocar de conta só sem envios pendentes);
+  - F8-T11 (contas e convites).
+  - Sobre o `email_verified`: o risco é latente e só existe se o cadastro for religado, como prevê a F8-T11.
+- **Efeito:**
+  - vendas feitas sem rede podem ir embora com o cache;
+  - uma pessoa sem conta não consegue entrar pelo convite.
+- **Tarefa:** F12-T05 (Q-34).
+
+**AF-20 · O admin entra numa empresa sem registro pela URL ou pela última loja lembrada.**
+- **Onde:** só `confirmarAcesso` (`src/modulos/admin/ui/TelaDeAdmin.tsx:101-120`) grava o `AcessoDaPlataforma`.
+- **Contraria:** D-71 (todo acesso da plataforma a uma empresa fica registrado, com motivo).
+- **Efeito:** há acessos a dados de cliente sem trilha.
+- **Tarefa:** F12-T06.
+
+**AF-21 · Uma falha ao abrir a loja vira tela genérica, ou passa despercebida.**
+- **Onde:**
+  - `src/app/gates/EmpresaLojaGate.tsx:89` descarta `r.erro` e oferece só "tentar de novo" e "sair";
+  - `entrarNaLoja` (`src/app/composicao.ts:337`) segue em frente quando a leitura da empresa falha.
+- **Contraria:** §4.6, passo 4 da entrada (o `EmpresaLojaGate` mostra "sem acesso", "empresa suspensa" ou "recurso fora do plano"); §4.4, erros como valores.
+- **Efeito:**
+  - a pessoa não sabe o que houve;
+  - a interface entra sem limites e sem só leitura (as regras continuam barrando no servidor).
+- **Tarefa:** F12-T06.
+
+**AF-22 · Chave do aparelho sem conta, empresa e loja.**
+- **Onde:** `crodiloja_erros_enviados` (`src/plataforma/infra/errosApp/repositorio.ts:19`).
+- **Contraria:** AGENTS §2.13.
+- **Efeito:** num aparelho com mais de uma conta ou loja, o controle dos erros já enviados é compartilhado entre elas.
+- **Tarefa:** F12-T07.
+
+**AF-23 · Dependência invertida nas regras.**
+- **Onde:** `src/modulos/origens/regras.rules:5` usa a ação `edicao.editar`, que é declarada em `vendas`.
+- **Contraria:** D-72 e D-73 (`origens` não depende de `vendas`).
+- **Efeito:** mudar as ações de `vendas` quebra as regras de `origens` sem aviso do dependency-cruiser.
+- **Tarefa:** F12-T07.
+
+**AF-24 · O gerente de uma loja lê toda a equipe da empresa.**
+- **Onde:** `leitorDaEquipe`, nas regras de `equipe`.
+- **Contraria:** AGENTS §2.13 ("cada membro só acessa as lojas em que tem papel"). A escolha não está registrada.
+- **Efeito:** o gerente de uma loja vê nomes, papéis e convites das outras lojas.
+- **Tarefa:** F12-T07 (Q-38).
+
+### 3.3 Faltas em relação ao plano
+
+**AF-25 · O formato de tela v1 continua ativo.**
+- **Onde:**
+  - `ouvirParaTelaV1` em `src/app/colecoesDaSessao.ts`;
+  - `src/modulos/vendas/infra/vendaParaTelaV1.ts` e `vendaDaTelaV1.ts`;
+  - os conversores `*DeLegado` em `src/modulos/vendas/ui/pdv/useVendaDoPdv.ts`;
+  - `telaV1.ts` e `ajusteDaTelaV1`;
+  - os listeners tipados `ouvir` (`src/modulos/catalogo/infra/repositoriosV2.ts:267` e `classificacaoV2.ts:39`) não têm chamador;
+  - o sentinela `['todas']` é recriado em `promocaoParaTelaV1` (`src/modulos/promocoes/infra/repositoriosV2.ts:48`).
+- **Contraria:** D-84 (troca na F7), F10-T02 e DoD-04 (o 05-relatorio-final as marca como cumpridas); AGENTS §2.15 (sentinelas proibidos).
+- **Efeito:** dois modelos de dados ao mesmo tempo:
+  - centavos convertidos em reais e de volta;
+  - `Record<string, unknown>` e `as unknown as` em toda a interface.
+
+  Daí vêm defeitos que o compilador não pega, como o AF-03.
+- **Tarefa:** F13.
+
+**AF-26 · Não há validação de esquema nem conversão de versões.**
+- **Onde:**
+  - os mappers v2 não validam o documento lido com os esquemas (`zod/mini`);
+  - não há conversão de versões antigas (upcasters);
+  - `formatoDosDados` só é escrito (`src/modulos/empresa/aplicacao/empresaRegras.ts:124`).
+- **Contraria:**
+  - §4.4 (mappers com upcasters), §4.5 e D-64;
+  - §5.1: "o app só abre uma empresa num formato que conhece";
+  - o R-0120 afirma que os mappers importam os esquemas.
+- **Efeito:**
+  - um documento fora do esquema entra na tela sem aviso;
+  - uma mudança futura de formato não tem onde ser convertida.
+- **Tarefa:** F14-T01.
+
+**AF-27 · O carrinho não guarda o `vendaId`.**
+- **Onde:** `src/modulos/vendas/ui/carrinho.ts` não tem o campo; o id nasce em `registrarVendaV2`.
+- **Contraria:** §4.6 (o rascunho da venda nasce com o id, para que reenviar não duplique).
+- **Efeito:** se a gravação for repetida depois de uma falha, a mesma venda pode ganhar dois ids.
+- **Tarefa:** F13-T05.
+
+**AF-28 · A conferência de limites no aparelho quase nunca funciona.**
+- **Onde:** `src/plataforma/infra/limites.ts` lê `Uso/atual` só do cache, e nada carrega esse documento fora da `TelaDaEmpresa`. Na prática, o uso conta como 0.
+- **Contraria:** §4.6, passo 1 (mostrar o uso antes de salvar) e passo 5 (exigir conexão quando há limite). O REGISTRO só documenta "sem cache = 0".
+- **Efeito:** o cadastro acima do limite só é barrado no servidor, com erro genérico.
+- **Tarefa:** F14-T03.
+
+**AF-29 · Os pontos de extensão não estão montados.**
+- **Onde:**
+  - os registros ficam congelados dentro dos módulos;
+  - o `requerRecurso` não chega às seções;
+  - as fontes de alerta nunca são montadas;
+  - `PermissaoGate` e `RecursoGate` só aparecem nos testes;
+  - `src/app/layout/AppShell.tsx` conhece cada provedor de módulo;
+  - `src/app/composicaoF8.ts` fixa `lojaId: 'principal'`.
+- **Contraria:** §4.8, F2-T14, F4-T08, F8-T03 (`PermissaoGate`), D-73 e DoD-27 (o 05-relatorio-final a marca como cumprida). O R-0161 cita o `PermissaoGate`.
+- **Efeito:** uma expansão nova precisaria editar o shell e os módulos, que é o "puxadinho" que a D-62 proíbe.
+- **Tarefa:** F14-T02.
+
+**AF-30 · Custo de leituras acima do previsto.**
+- **Onde:**
+  - **indicadores com custo:** para quem vê custo, `src/modulos/relatorios/aplicacao/relatoriosV2.ts:89` chama `listarParaCalculo` sem paginação, mais uma leitura de `VendasCustos` por venda (`src/modulos/vendas/infra/consultaVendasV2.ts:85-96` e `177-182`);
+  - **PDV:** escuta `Estoques`, porque `ouvirParaTelaV1` do catálogo chama `ouvirSaldos` (`src/modulos/estoque/infra/repositoriosV2.ts:262-272`);
+  - **`Origens`:** tem dois listeners (`src/modulos/precificacao/infra/repositoriosV2.ts:90-98`);
+  - **DoD-17:** a projeção é uma conta com valores fixos (`scripts/ops/cota.mjs:212`).
+- **Contraria:**
+  - F9-T02;
+  - §10, "o PDV não escuta estoque" (premissa da projeção);
+  - §4.4, um listener por coleção;
+  - DoD-17 (o 05-relatorio-final a marca como cumprida).
+- **Efeito:** os principais usuários (titular e gerente) não ganham a economia da F9, e a meta de 40% da cota não tem medição real.
+- **Tarefa:** F14-T04 (Q-35).
+
+**AF-31 · Falha de leitura tratada como "não existe".**
+- **Onde:**
+  - o leitor não distingue "não existe" de "não deu para ler", e as leituras lançam exceção enquanto as escritas devolvem `Result`;
+  - há dezenas de `catch` que engolem o erro, por exemplo:
+    - `src/modulos/vendas/ui/historico/useHistorico.ts`;
+    - `exportarJson`, com `.catch(() => [])`.
+- **Contraria:** §4.4 (erros como `Result`, com motivo).
+- **Efeito:**
+  - o histórico vazio esconde erros;
+  - os indicadores usam só a página carregada ou ficam com os valores do filtro anterior;
+  - a exportação sai incompleta sem aviso.
+- **Tarefa:** F14-T05.
+
+**AF-32 · Expansões preparadas e peças previstas que faltam.**
+- **Onde:**
+  - **E-27:** o campo `estoqueMinimo` não existe em nenhum esquema;
+  - **E-28:** `ImportadorDePlanilha` (`src/modulos/empresa/aplicacao/planilhas.ts:12`) não tem teste;
+  - **E-06:** `editarVendaV2` recusa só o status fixo `'cancelada'` (`src/modulos/vendas/aplicacao/vendasV2.ts:222`), sem consultar o registro de status;
+  - não há consulta por edição;
+  - **D-53:** `aplicarCorDaLoja` nunca é chamado, embora o esquema tenha `marca.tema` (R-0102: "ninguém chama ainda");
+  - `src/plataforma/i18n/formatacao.ts` não tem importador;
+  - `CentralDeAvisos` (reservada, D-61), `SeletorEmpresaLoja` e `AuthProvider`, previstos no §4.2, não existem;
+  - nada lê `disponivelEm`, e a edição de promoção sempre grava `escopo.lojaIds: null` (`src/modulos/promocoes/infra/repositoriosV2.ts:36`), apagando outro valor que exista.
+- **Contraria:** §2.6, AGENTS §2.14 ("ponto de encaixe e um teste") e DoD-26.
+- **Efeito:** as expansões E-06, E-27 e E-28 viram reescrita em vez de acréscimo, e a cor da loja decidida na D-53 não aparece.
+- **Tarefa:** F14-T06. O `escopo.lojaIds` fica com a F13-T04.
+
+**AF-33 · Regras de negócio na `infra` e acoplamento entre módulos.**
+- **Onde:**
+  - `catalogo`, `pagamentos`, `precificacao` e `promocoes` não têm a camada `aplicacao/`;
+  - há regras de negócio dentro da `infra` em catálogo (por exemplo, `criar()`), precificação, promoções, pagamentos, empresa e admin;
+  - `vendas/infra` lê o formato gravado do catálogo e da precificação;
+  - o documento `Empresas` é interpretado à mão em três lugares;
+  - `src/modulos/precificacao/dominio/legado.ts` continua no domínio.
+- **Contraria:** §4.1 a §4.3 e D-72.
+- **Efeito:**
+  - mudar o formato de um módulo quebra outro;
+  - as regras de negócio ficam sem teste em memória (DoD-15).
+- **Tarefa:** F14-T07. O `legado.ts` fica com a F13-T07.
+
+**AF-34 · Código morto escondido pelo `knip.json`.**
+- **Onde:**
+  - `VendaGravada` (`src/modulos/vendas/dominio/venda.ts`);
+  - as funções de `campoDeDesconto.ts`, usadas só em testes;
+  - `INICIALIZADOR_DO_ESTOQUE`, `INICIALIZADOR_DE_PAGAMENTOS` e `resolverRegraAtivaPelaUltima`;
+  - o listener sem restrição de `Vendas`;
+  - os ramos v1 de `registrar` e `editar`, que a interface nunca aciona;
+  - `atualizarAtor`, até a F12-T04;
+  - comentários que afirmam o que o código não faz, em `PreviaDoEstoque.tsx`, `estoqueDaVendaV2.ts` e `entrada.ts`.
+- **Contraria:** DoD-14. O R-0178 omite que a mudança no `knip.json` esconde esse código.
+- **Efeito:** caminhos v1 continuam vivos e confundem quem lê.
+- **Tarefa:** F13-T07.
+
+**AF-35 · Faltam a suíte de contrato e os testes dos fluxos recusados.**
+- **Onde:**
+  - não há suíte comum aos adaptadores em memória e Firestore;
+  - a cobertura não é medida por módulo;
+  - os fluxos que as regras recusam não têm teste de integração, por exemplo:
+    - o teto de estoque;
+    - recriar depois de excluir;
+    - o limite do plano;
+    - o modo só leitura.
+- **Contraria:** DoD-15 (o 05-relatorio-final a marca como cumprida).
+- **Efeito:** os defeitos AF-01 e AF-02 passaram pelos testes de unidade.
+- **Tarefa:** F15-T01.
+
+**AF-36 · Lacunas de operação.**
+- **Onde:**
+  - `scripts/ops/backup-prod.mjs` não tem modo incremental nem `--empresa`;
+  - a exportação deixa coleções de fora (AF-31);
+  - o `audit:invariantes` não confere os saldos de um depósito excluído;
+  - o `audit:tudo` termina com sucesso sem auditar dados quando não há backup;
+  - a segunda empresa fictícia da semente foi feita à mão, e não pelo criador de empresa.
+- **Contraria:** D-78 e §10 (backups incrementais); F8-T10 (exportação); F10-T03; DoD-25.
+- **Efeito:**
+  - um backup completo gasta boa parte da cota de um dia;
+  - uma auditoria pode passar sem conferir nada.
+- **Tarefa:** F15-T02.
+
+**AF-37 · O kit de UI e a acessibilidade ficaram pela metade.**
+- **Onde:**
+  - as telas não usam os componentes do kit da F5 (modal, campos e abas) onde os duplicam;
+  - o ícone de carregamento não gira, porque a classe `animate-spin` não existe;
+  - não há prova de uso só com o teclado nem de leitor de tela em todas as telas.
+- **Contraria:** F5-T02; DoD-20 (o 05-relatorio-final a marca como cumprida). O R-0104 cita "21 testes com axe".
+- **Efeito:** a interface fica inconsistente, e a DoD-20 não tem evidência.
+- **Tarefa:** F15-T03.
+
+**AF-38 · A primeira venda de R$ 0 de uma categoria no dia grava a fatia fora do esquema.**
+- **Onde:** a fatia de `Resumos` é gravada sem `totalCentavos`. O leitor (`fatiaDeDados`) trata o campo ausente como 0, então a tela não mostra valor errado.
+- **Contraria:** o esquema estrito de `Resumos` (o `audit:schema` acusaria).
+- **Efeito:** um alarme falso na auditoria.
+- **Tarefa:** F11-T06.
+
+### 3.4 Registros e documentos
+
+**AF-39 · Entradas antigas do REGISTRO foram mutiladas.**
+- **Onde:**
+  - as entradas R-0115, R-0116 e R-0117 perderam linhas em commits posteriores;
+  - na cópia de trabalho do dia 2026-12-21, há uma alteração não commitada que apaga mais duas linhas da R-0115 (os arquivos alterados e os removidos).
+- **Contraria:** AGENTS §2.11.
+- **Efeito:** a trilha do que foi feito na F5-T06 a T09 está incompleta.
+- **Tarefa:** F15-T04 (Q-36).
+
+**AF-40 · Entradas do REGISTRO afirmam o que não aconteceu.**
+- **Onde:**
+  - **R-0120:** os mappers importariam os esquemas;
+  - **R-0137:** teria removido os mappers v1, que só saíram no R-0178;
+  - **R-0159:** as invariantes da equipe valeriam no caso de uso;
+  - **R-0156:** `plataforma.mjs` configuraria a política de senha e teria `--dry-run`;
+  - **R-0161:** cita o `PermissaoGate`, sem uso fora dos testes;
+  - **R-0104:** "21 testes com axe";
+  - **R-0178:** omite que o `knip.json` esconde código morto;
+  - **R-0181:** cita o `firebase` 13.5.0, mas é o 13.5.1.
+- **Contraria:** AGENTS §3, item 2 ("fatos exatos").
+- **Efeito:** quem investiga um bug pelo REGISTRO (AGENTS §7) parte de uma premissa falsa.
+- **Tarefa:** F15-T04, com uma entrada nova de correção, sem editar as antigas.
+
+**AF-41 · O `05-relatorio-final.md` marca como cumpridos DoD que não estão.**
+- **Onde:** DoD-04 (AF-25), DoD-15 (AF-35), DoD-17 (AF-30), DoD-20 (AF-37) e DoD-27 (AF-29).
+- **Tarefa:** F15-T05, que refaz o relatório com a evidência de cada DoD.
+
+**AF-42 · Erros factuais no plano.**
+- **Onde:**
+  - o §5.5 e o RSK-15 falam em 12 acessos no pior caso de uma venda, mas o cabeçalho gerado de `firestore.rules` dá 17;
+  - na F0-T10, a linha 1404 diz que "`(R-0115)` só vale em `agente/*`", em vez de `(R-????)`;
+  - a F0-T10 (linha 1401) diz que o E2E "usa a semente", mas ele usa os dados sintéticos de `tests/e2e/suporte/dados.ts` desde a F0-T12.
+- **Tarefa:** F15-T04.
+
+**AF-43 · O `06-revisao-seguranca.md` está desatualizado.**
+- **Onde:**
+  - a linha 32 diz "Pendente deploy" para a M015, publicada no R-0182;
+  - a linha 31 diz "maior lote 12/20", e o cabeçalho das regras dá 17.
+- **Tarefa:** F15-T04.
+
+**AF-44 · O `03-modelo-dados-v2.md` diverge do código.**
+- **Onde:**
+  - a auditoria de alertas tem nomes diferentes nas migrações e no app;
+  - os mapas dos resumos aparecem como obrigatórios.
+- **Tarefa:** F15-T04.
+
+**AF-45 · A matriz de verificação tem erros.**
+- **Onde:**
+  - o resumo soma 91 + 114 = 205 para 210 itens;
+  - 5 arquivos de teste citados não existem: `useProdutoForm.test.ts`, `firestoreService.test.ts`, `AppDaConta.test.tsx`, `registrarVenda.test.ts` e `ajustesDeEstoque.test.ts`;
+  - o VENEDI-09 é dado como coberto, mas a prévia usa a conta v1 (AF-05).
+- **Tarefa:** F15-T04.
+
+**AF-46 · O MAPA aponta destinos que não existem.**
+- **Tarefa:** F15-T04, que confere cada destino do MAPA contra a árvore de `src/` e `scripts/`.
+
+**AF-47 · O diagnóstico e o AGENTS estão desatualizados.**
+- **Onde:**
+  - o diagnóstico §9 não foi atualizado na F7;
+  - o AGENTS §5 diz que o `test:integracao` usa o layout `raiz`.
+- **Tarefa:** F15-T04.
+
+## 4. Interpretações registradas
+
+São fatos confirmados cuja leitura varia. Ficam registrados para a tarefa indicada decidir, sem virar achado por si.
+
+- **Adaptador em memória × Firestore.** O adaptador em memória não aplica as regras, o que é natural. A falta real é a suíte de contrato e os testes de integração dos fluxos recusados (AF-35). O limite de 500 operações por lote é conferido nos dois (`conferirTamanhoDoLote`).
+- **Regras que não exigem o lote completo.** A venda não exige `Estoques` nem `Resumos` no mesmo lote, `resumoDaOperacao` confere só a contagem, e os mapas aninhados não são verificados. O §5.5 só exige `Uso/{mês}` e a auditoria e deixa a coerência para o `audit:invariantes`, por causa do limite de acessos. O caso mais forte, `Versoes`, entrou no AF-15.
+- **O convite cria a conta antes de validar o convite.** É consequência das regras: só o e-mail convidado consegue ler o convite. A F12-T05 revê isso junto com a Q-34.
+- **Fuso horário.** O resumo usa o fuso da loja, e o filtro usa o do aparelho. Está correto e não tem efeito com uma única localidade.
+
+## 5. Pontos analisados e descartados
+
+Não reabra estes pontos sem um fato novo:
+
+- **`ListaVirtualizada` chamando `getComputedStyle` a cada rolagem:** falso. Roda só ao montar (`encontrarAncestralRolavel`, no efeito).
+- **Relógio adiantado estragando a marca de sincronização:** só no caso de borda de coleção vazia na primeira carga.
+- **Custo no `ProdutoFormModal` sem `custo.ver`:** com os papéis atuais, quem tem `catalogo.gerir` também tem `custo.ver`, e a edição só grava custo com `veCusto`.
+- **Margem com `toFixed` no `CartaoDoProduto`:** é formatação de porcentagem na tela, não cálculo de dinheiro.
+- **`usePodeOpcional` criando uma store por render:** só acontece fora do provider e não tem efeito prático.
+- **Gestão de depósitos aberta ao gerente:** é só interface; as regras negam a gravação.
+- **`regraDeDocumentoV2` lendo `origemNome`:** o `regraNome` não é gravado na venda v2.
+- **Versão `f8bf8f0…` do Hosting no `06-revisao-seguranca.md`:** é a versão em que o App Check foi publicado (R-0175 e R-0176), não um erro.
+- **Convite sem conferir o limite de membros:** as regras conferem no aceite (`membroGravado`); o convite não é um cadastro contado.
+- **Falta de aviso de conexão na edição e no cancelamento:** a exigência de conexão (D-20) é cumprida pela transação de `operarNaVenda`. Falta só o aviso prévio, que a F12-T04 pode dar junto com o só leitura.
+- **`ErrosApp` gravável por qualquer conta logada:** com o cadastro público desligado, só contas reais existem.
+- **`soAdmin` contra a D-47:** `admin` é a marcação da plataforma (D-57), não um papel de empresa.
+- **Junção dos repositórios por spread em `composicao.ts`:** não há colisão de nomes.
+- **`salvarMembro` somando 1 ao uso numa falha de leitura:** as regras recalculam a diferença pelo documento real; o efeito é um lote recusado, não um contador errado.
+- **Ficaram fora por impacto baixo ou por não terem sido confirmados:**
+  - recursos fixos no `PlanoFormModal`;
+  - `testeAte` sem `situacao` em `alterarPlanoEmpresa`;
+  - troca de situação sem confirmação no painel do admin (reversível pelo mesmo campo);
+  - toasts fora da rota de convite;
+  - recarga dupla no histórico.
+
+## 6. Rastreabilidade
+
+| Tarefa | Achados |
+|---|---|
+| F11-T01 | AF-01 |
+| F11-T02 | AF-02 |
+| F11-T03 | AF-03 |
+| F11-T04 | AF-04, AF-05 |
+| F11-T05 | AF-06 |
+| F11-T06 | AF-07, AF-38 |
+| F11-T07 | AF-08, AF-09, AF-10 |
+| F11-T08 | AF-11 |
+| F11-T09 | AF-13 |
+| F12-T01 | AF-14 |
+| F12-T02 | AF-15 |
+| F12-T03 | AF-16 |
+| F12-T04 | AF-17, AF-18 |
+| F12-T05 | AF-19 |
+| F12-T06 | AF-12, AF-20, AF-21 |
+| F12-T07 | AF-22, AF-23, AF-24 |
+| F13-T01 a T07 | AF-25, AF-27, AF-34; partes do AF-32 e do AF-33 |
+| F14-T01 | AF-26 |
+| F14-T02 | AF-29 |
+| F14-T03 | AF-28 |
+| F14-T04 | AF-30 |
+| F14-T05 | AF-31 |
+| F14-T06 | AF-32 |
+| F14-T07 | AF-33 |
+| F15-T01 | AF-35 |
+| F15-T02 | AF-36 |
+| F15-T03 | AF-37 |
+| F15-T04 | AF-39, AF-40, AF-42 a AF-47 |
+| F15-T05 | AF-41 e a conferência de todos (DoD-29) |

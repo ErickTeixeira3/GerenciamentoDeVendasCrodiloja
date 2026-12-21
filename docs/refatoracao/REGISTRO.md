@@ -206,6 +206,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0180](#r-0180) | 2026-12-18 | F10-T04 | README v2 reescrito e 7 runbooks operacionais em `docs/runbooks/` (DoD-23) | Não |
 | [R-0181](#r-0181) | 2026-12-18 | F10-T07 | Revisão completa de segurança (D-40): `06-revisao-seguranca.md`, `npm audit fix` (`0` vulnerabilidades de produção), gitleaks (`151` commits, `0` vazamentos), cabeçalhos e Auth conferidos; App Check *Enforce* adiado pelo usuário | Leitura |
 | [R-0182](#r-0182) | 2026-12-18 | F10-T01, F10-T06 | Homologação (`crodiloja-hml`), deploy Hosting v2.0.0 + regras M015 e migração `M015` em produção (`crodiloja-599eb`), backup final, merge em `main` e tag `v2.0.0` | **Sim** (hosting, regras, migração M015) |
+| [R-0183](#r-0183) | 2026-12-21 | F0-T00 | Plano: auditoria de conformidade (`08-auditoria-de-conformidade.md`, AF-01 a AF-47), D-85 a D-87, Q-32 a Q-38, DoD-29 e fases de correção F11 a F15 | Não |
 
 ## Modelo de entrada
 
@@ -5394,3 +5395,70 @@ Copie o bloco abaixo para cada entrada nova.
   - Regras: restaurar `firestore.rules` do commit `6c08042` e publicar com `npm run deploy:prod -- --so firestore:rules --confirmar <codigo>`.
   - `M015`: `npm run migrate -- --empresa crodiloja --env prod --desfazer "C:\Users\erick\crodiloja-backups\migracoes\crodiloja-20261218T142103Z" --backup-antes <backup-recente> --confirmar <codigo>`.
 - **Pendências remanescentes:** execução física opcional do roteiro UAT nos tablets (`docs/refatoracao/07-roteiro-uat-final.md`, `F10-T05`), ativação futura do *Enforce* do App Check (`F8-T04`, `docs/refatoracao/runbook-app-check.md`, adiada pelo usuário) e decisão/push de `main`, tags e visibilidade do repositório (`D-40`).
+
+## R-0183
+
+**2026-12-21 · F0-T00 · Auditoria de conformidade e fases de correção F11 a F15 (plano)**
+
+- **Decisões e IDs:**
+  - D-85 (pedido do usuário); D-86 e D-87 (técnicas);
+  - perguntas Q-32 a Q-38, abertas;
+  - DoD-29; riscos RSK-23 a RSK-25;
+  - achados `AF-01` a `AF-47`;
+  - fases F11 a F15, com 38 tarefas, todas planejadas ou bloqueadas por uma pergunta.
+- **Pedido do usuário (2026-12-21):** "Perfeito, com base nessa análise consolidada, quero que gere novas fases de finalização/ correção para que sejam aplicadas e levem o projeto à finalização completa da refatoração. Adicione toda essa análise e gere novas fases "relâmpago", apenas para essas correções, seguindo as mesmas regras."
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0183)` na mensagem. Sem push.
+- **Ambiente:** local. Só leitura do código, das regras e dos documentos. Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. **Auditoria.**
+     - Duas análises independentes confrontaram o plano e o REGISTRO com o código no commit `515c233`.
+     - Uma auditoria cruzada conferiu cada ponto das duas no código. Ficou só o que o código confirma: cerca de 15 pontos da segunda análise e 6 da primeira foram descartados ou ajustados.
+     - Antes, rodaram verdes:
+       - `npm run typecheck`;
+       - `check:dependencias` (722 módulos, 0 violações);
+       - `check:caminhos`, `check:tamanho`, `check:estilos` e `lint:base`;
+       - `knip`;
+       - `npm run rules:gerar -- --conferir`.
+  2. **Documento novo:** `docs/refatoracao/08-auditoria-de-conformidade.md`. Traz o veredito ("a refatoração não foi concluída por completo") e 47 achados, cada um com onde está, o que contraria, o efeito e a tarefa que corrige:
+     - 13 de correção e integridade de dados (AF-01 a AF-13);
+     - 11 de regras de segurança e acesso (AF-14 a AF-24);
+     - 14 de faltas em relação ao plano (AF-25 a AF-38);
+     - 9 de registros e documentos (AF-39 a AF-47).
+
+     Traz também as interpretações registradas, os pontos descartados (para não serem reabertos) e a rastreabilidade achado → tarefa.
+  3. **Plano** (`02-plano.md`), em 19 trocas de ocorrência única:
+     - cabeçalho e documentos relacionados;
+     - prefixo `AF-xx` no §0.1;
+     - DoD-29 e a tabela de evidências, com as DoD-04, 15, 17, 20 e 27 reabertas;
+     - D-85, D-86 (a versão do app acompanha as releases) e D-87 (excluir tem volta);
+     - §2.5 com as Q-32 a Q-38, cada uma com opções, recomendação e a tarefa que espera a resposta;
+     - §7.0 com as linhas das F11 a F15 na visão geral, nas dependências e na tabela de entrada, saída e ordem;
+     - a seção "Fases de correção F11 a F15", com a tabela do que cada fase reabre e as fichas das 38 tarefas:
+       - **F11:** correções de dados e vendas, release R9 `v2.0.1`;
+       - **F12:** regras, acesso e sessão, release R10 `v2.0.2`;
+       - **F13:** fim do formato de tela v1;
+       - **F14:** plataforma;
+       - **F15:** testes, operação, documentos e fechamento, release R11 `v2.1.0`;
+     - §8 (UAT também no fim da F15);
+     - §9 (releases R9 a R11);
+     - §10 (nota: hoje o PDV escuta `Estoques`, AF-30);
+     - §11 (RSK-23 a RSK-25).
+  4. **`AGENTS.md`**, em 3 trocas:
+     - §1: linha do documento 08;
+     - §8: o item do plano, a situação das F11 a F15 e os próximos passos.
+- **Por quê:** pedido do usuário. A auditoria mostrou partes não feitas de tarefas dadas como concluídas, defeitos com efeito em produção e erros nos documentos (D-85).
+- **Arquivos:** `docs/refatoracao/08-auditoria-de-conformidade.md` (novo), `docs/refatoracao/02-plano.md`, `AGENTS.md` e este registro.
+- **MAPA e matriz:** sem mudança, porque a entrada é só de documentação. Cada tarefa das F11 a F15 atualiza as linhas que tocar.
+- **Como verificar:**
+  - os scripts de edição exigiram ocorrência única de cada trecho, sem nenhuma falha;
+  - cada `AF-01` a `AF-47` do 08 aparece numa tarefa das F11 a F15 (o AF-43 ao AF-46 pelo intervalo "AF-42 a AF-47" da F15-T04), e toda tarefa que não é de release cita pelo menos um `AF`;
+  - `npm run check:registro` e `npm run verify` verdes, este também no pre-commit.
+- **Impacto em dados de produção:** nenhum.
+- **Riscos e pontos de atenção:**
+  - **AF-06 deduzido:** o comportamento da sincronização sem rede foi deduzido do funcionamento do Firestore, sem execução. A F11-T05 começa por um teste que o reproduz.
+  - **Alteração não commitada (AF-39):** a cópia de trabalho já tinha uma alteração não commitada no REGISTRO, que apaga duas linhas da R-0115. Ela **não** entrou neste commit e continua na cópia de trabalho, sem ser desfeita. A Q-36 pergunta o que fazer com ela.
+  - **Números de linha:** os do 08 são do commit `515c233` e mudam com as correções. Vale o nome da função ou do trecho.
+- **Como reverter:** `git revert` do commit (só documentação).
+- **Pendências geradas:**
+  - respostas às Q-32 a Q-38;
+  - o "pode começar" da F11.
