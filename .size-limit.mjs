@@ -11,7 +11,8 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * Limites em kB com gzip (medidos no R-0099; a abertura, depois do login, o total e as abas de Produtos e de Regras de
  * Preço, no R-0114 e no R-0115; `depoisDoLogin` e `todos` atualizados na F6-T02.f, R-0137, pelos repositórios e esquemas v2,
  * na F8-T04, R-0175, pela ativação do App Check via reCAPTCHA Enterprise, e na F10-T07 pela atualização de segurança
- * do SDK Firebase 13.x via `npm audit fix`);
+ * do SDK Firebase 13.x via `npm audit fix`; `todos` na F11-T04.b, R-0189, pela edição de venda: prévia do estoque v2,
+ * erros do contexto e `contextoPreco` da origem nova);
  * as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
@@ -37,7 +38,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 464,
+  todos: 465,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

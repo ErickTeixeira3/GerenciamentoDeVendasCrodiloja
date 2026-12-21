@@ -212,6 +212,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0186](#r-0186) | 2026-12-21 | F11-T03 | Vendas pendentes: valor em centavos e conferência das herdadas depois de recarregar, com E2E da recusa e do recarregamento (AF-03) | Não |
 | [R-0187](#r-0187) | 2026-12-21 | F11-T04.a | Edição de venda antiga: desconto limitado ao subtotal e ajustes gravados preservados, encolhidos na proporção quando limitados (AF-04) | Não |
 | [R-0188](#r-0188) | 2026-12-21 | F11-T01 | Teste de integração antigo do depósito invertido: a restauração vale pela D-87 (a R-0185 não rodou a suíte inteira) | Não |
+| [R-0189](#r-0189) | 2026-12-21 | F11-T04.b | Edição de venda na tela: ajustes gravados, desconto manual, erros do contexto travam o Salvar, nomes do item novo, observação até 2.000, `contextoPreco` da origem nova e prévia do estoque com a conta v2 (AF-04, AF-05) | Não |
 
 ## Modelo de entrada
 
@@ -5647,4 +5648,76 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Riscos e pontos de atenção:** nenhum.
 - **Como reverter:** `git revert` do commit, mas o caso volta a falhar enquanto a R-0185 valer.
+- **Pendências geradas:** nenhuma.
+
+## R-0189
+
+**2026-12-21 · F11-T04.b · Edição de venda na tela: ajustes gravados, desconto manual, erros do contexto, nomes, observação, `contextoPreco` e prévia v2 (AF-04, AF-05)**
+
+- **Decisões e IDs:** AF-04 (a parte da tela) e AF-05 fechados; F7-T04 (R-0147); plano §5.7; D-13, D-15, D-75; itens VENEDI-04, VENEDI-06, VENEDI-07, VENEDI-09 e VENEDI-12.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0189)` na mensagem. Sem push.
+- **Ambiente:** local e emulador (só durante os testes). Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. **Ajustes gravados (AF-04):** `useEditarVenda.ts` passa os `ajustesOriginais` da venda (`ajustesGravados`) ao `calcularEdicaoV2`. Antes, o hook não os passava, e a venda antiga editada sem mexer no desconto gravava `ajustes: []`.
+  2. **Campo de desconto (AF-05):** abre com o desconto manual da venda (`descontoInicialDoCampo`): o valor, se o manual é em valor, ou o `valorCentavos` do ajuste `MANUAL`. Sem desconto manual, abre com 0. Antes, abria com o desconto total, que inclui os automáticos. A venda antiga continua abrindo com o desconto gravado inteiro, que nela é o manual (S-04).
+  3. **Erros do contexto (AF-05):**
+     - um erro de `carregarContexto` ou de trocar a origem (`carregarRegraVigente` ou `lerDepositoDaOrigem`) aparece no modal (`role="alert"`, textos `vendas.editar.erroDoContexto` e `vendas.editar.erroDaOrigem` em `src/plataforma/i18n/textos/fase11.pt-BR.ts`) e trava o Salvar;
+     - o Salvar também fica travado enquanto o contexto e a regra da origem escolhida carregam, porque salvar antes gravaria a regra antiga;
+     - escolher a origem de novo, com sucesso, tira o erro da origem.
+
+     Antes, a promessa rejeitada ficava sem tratamento, e o Salvar gravava com o contexto vazio.
+  4. **Nomes do item novo (AF-05):** o `EditarVendaModal` recebe `nomes` (`NomesDoCatalogo`, de `nomeDaCategoria` e `nomeDaColecao` da `TelaDoHistorico`), e `itemEditavelNovo` grava `categoriaNome` e `colecaoNome`.
+  5. **Observação (AF-05):** `src/modulos/vendas/infra/edicaoParaVendaV2.ts` corta em 2.000 caracteres, o limite do esquema (`texto(2000)`). Antes cortava em 1.000.
+  6. **`contextoPreco` da origem nova (AF-05):**
+     - trocar a origem grava, no `contextoPreco`, a regra vigente da origem nova na época da venda, com a versão (`{ id, versao }`). Promoções e pagamentos ficam como estavam;
+     - sem trocar a origem, o contexto não é enviado e o gravado fica;
+     - uma venda sem contexto gravado continua sem (`vendaEditadaDaTela` em `edicaoDaTela.ts`).
+     - Para isso:
+       - a porta `FonteDeEdicaoV2.carregarRegraVigente` passou a devolver `RegraVigenteDaEdicao` (`{ regra, versao }`);
+       - o repositório da precificação ganhou `lerVigenteComVersaoEm` (`src/modulos/precificacao/infra/repositoriosV2.ts`), e `lerVigenteEm` passou a usá-lo;
+       - `src/app/layout/edicaoDeVenda.ts` liga os dois.
+     - Na infra (`edicaoV2ParaVendaV2`), se a origem trocou e a tela não mandou contexto, a regra da origem antiga sai (`regra: null`).
+  7. **Prévia do estoque (AF-05, VENEDI-09):** usa a mesma conta da gravação:
+     - `previaDaEdicaoV2` (novo, em `src/modulos/vendas/dominio/estoqueDaVendaV2.ts`) compara o `estoqueAplicado` gravado com o `estoqueAplicadoDaVendaV2` das linhas editadas no depósito de destino, por (variante, depósito), com os lotes somados. Antes, a prévia usava a `diferencaDaEdicaoV1`, por produto, sempre no depósito da venda;
+     - quando a edição mexe em dois depósitos (a origem nova tem outro), cada linha diz "(depósito da venda)" ou "(depósito da nova origem)";
+     - `vendaParaTelaV1.ts` (`enriquecerVendaParaHistorico`) passou a entregar o `estoqueAplicado` à tela;
+     - um objeto de tela sem o campo cai nas linhas gravadas;
+     - `estoqueAplicadoDaVendaV2` aceita qualquer linha com `produtoId`, `varianteId`, `quantidade` e `tipoProduto`;
+     - `lerDepositoDaOrigem` resolve o padrão da loja quando a origem não tem depósito, como a gravação faz (`depositos.lerPadrao`, novo no repositório do estoque). Com isso, a tela manda o depósito que a gravação usaria.
+  8. **Organização:** as conversões puras saíram do hook para `src/modulos/vendas/ui/historico/editar/edicaoDaTela.ts` (183 linhas), para o `useEditarVenda.ts` caber nas 400 linhas (ficou com 360).
+  9. **Bundle:** o total foi a 464,34 kB, 338 B acima do limite de 464 kB. O `todos` do `.size-limit.mjs` subiu para 465 kB, com este registro, como o arquivo pede ("só sobem com registro"). As outras partes não passaram do limite (abertura 138,77 de 140; depois do login 248,5 de 249; histórico 15,12 de 16).
+- **Testes:**
+  - novos, `EditarVendaModal.correcoes.test.tsx`, 8 casos:
+    - a venda antiga guarda os ajustes gravados;
+    - o campo abre com o desconto manual;
+    - o erro do contexto aparece e trava o Salvar;
+    - o erro da origem trava o Salvar até a origem carregar;
+    - o produto novo leva os nomes;
+    - trocar a origem troca a regra do `contextoPreco`, e sem trocar o contexto não vai;
+    - a prévia em dois depósitos;
+    - a prévia parte do `estoqueAplicado`.
+
+    Com o `useEditarVenda.ts`, o `EditarVendaModal.tsx`, o `PreviaDoEstoque.tsx` e o `vendaParaTelaV1.ts` do HEAD, os 8 falham;
+  - novos, `src/modulos/vendas/infra/edicaoParaVendaV2.test.ts`, 3 casos: observação até 2.000; contexto enviado e contexto mantido; origem trocada sem contexto. Com o `edicaoParaVendaV2.ts` do HEAD, 2 falham;
+  - caso novo em `estoqueDaVendaV2.test.ts`: `previaDaEdicaoV2` em um e em dois depósitos, fechando com a soma da `diferencaDeEstoqueV2`;
+  - `EditarVendaModal.test.tsx`: só os 2 mocks de `carregarRegraVigente` mudaram de forma (`{ regra, versao }`), pela porta nova. Nenhuma expectativa mudou.
+- **Divergência registrada:** o checklist do diagnóstico (§9, VENEDI-09) descreve a prévia da v1; como nas F5 a F7, a mudança fica anotada na matriz (`[AF-05 corrigido]`). A captura `vendas-editar-previa` do `test:visual` não muda (a prévia de um depósito tem o mesmo texto), mas o `test:visual` não foi rodado (fora do `verify` e do CI).
+- **Arquivos:**
+  - alterados:
+    - vendas: `src/modulos/vendas/ui/historico/editar/useEditarVenda.ts`, `EditarVendaModal.tsx`, `EditarVendaModal.module.css`, `PreviaDoEstoque.tsx` e `EditarVendaModal.test.tsx`, `src/modulos/vendas/ui/historico/TelaDoHistorico.tsx`, `src/modulos/vendas/ui/historico/dependencias.ts`, `src/modulos/vendas/infra/edicaoParaVendaV2.ts`, `src/modulos/vendas/infra/vendaParaTelaV1.ts`, `src/modulos/vendas/dominio/estoqueDaVendaV2.ts` e `.test.ts`;
+    - outros módulos: `src/modulos/precificacao/infra/repositoriosV2.ts` e `src/modulos/estoque/infra/repositoriosV2.ts`;
+    - app e plataforma: `src/app/layout/edicaoDeVenda.ts`, `src/plataforma/i18n/catalogo.pt-BR.ts` e `.size-limit.mjs`;
+  - novos: `src/modulos/vendas/ui/historico/editar/edicaoDaTela.ts`, `EditarVendaModal.correcoes.test.tsx`, `src/modulos/vendas/infra/edicaoParaVendaV2.test.ts` e `src/plataforma/i18n/textos/fase11.pt-BR.ts`;
+  - documentação: plano (status da F11-T04: concluída), MAPA (as 4 linhas do `EditSaleModal` tocadas), matriz (VENEDI-04, VENEDI-06, VENEDI-07, VENEDI-09 e VENEDI-12) e este registro.
+- **Como verificar:**
+  - `npx vitest run src/modulos/vendas src/app src/modulos/precificacao src/modulos/estoque` → 57 arquivos, 254 testes passando;
+  - `npm run test:e2e -- tests/e2e/vendas.spec.ts` → 9 passando, entre eles os 2 da edição (`editar: adicionar produto e observação…` e `[A9 corrigido] [M19] [S-03] editar v2…`);
+  - `npm run test:integracao` → 5 arquivos, 33 testes passando;
+  - `npm run check:bundle` → todos os blocos 464,34 de 465 kB;
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum agora. Vai com a R9 (F11-T10). As vendas editadas a partir da R9 passam a guardar os ajustes das vendas antigas e o `contextoPreco` da origem nova. As já editadas não mudam.
+- **Riscos e pontos de atenção:**
+  - a prévia usa o tipo gravado na linha (`produtoDaLinhaV2`, controlando estoque), e a gravação usa o produto do cache. Hoje todo produto controla estoque (o catálogo grava `controlaEstoque: true`) e não há kit (E-11 preparada). Quando houver, a prévia precisa receber os produtos para a baixa;
+  - o Salvar espera o contexto carregar. Sem rede, a edição já não salva (é uma transação, que exige conexão: cabeçalho de `src/modulos/vendas/aplicacao/vendasV2.ts`), e agora o botão fica travado com o erro, em vez de falhar ao salvar.
+- **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.

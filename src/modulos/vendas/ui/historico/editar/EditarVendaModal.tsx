@@ -13,7 +13,7 @@ import { DadosDaEdicao } from './DadosDaEdicao';
 import { ItensDaEdicao } from './ItensDaEdicao';
 import { PreviaDoEstoque } from './PreviaDoEstoque';
 import { TotaisDaEdicao } from './TotaisDaEdicao';
-import { useEditarVenda, type EditarVenda, type OrigemDaEdicao } from './useEditarVenda';
+import { useEditarVenda, type EditarVenda, type NomesDoCatalogo, type OrigemDaEdicao } from './useEditarVenda';
 import css from './EditarVendaModal.module.css';
 
 export interface PropsDoEditarVendaModal {
@@ -25,6 +25,8 @@ export interface PropsDoEditarVendaModal {
   readonly aoFechar: () => void;
   readonly edicaoV2?: FonteDeEdicaoV2;
   readonly veCusto?: boolean;
+  /** Os nomes de categoria e coleção, para o produto adicionado (F11-T04). */
+  readonly nomes?: NomesDoCatalogo;
 }
 
 export function EditarVendaModal({
@@ -35,9 +37,10 @@ export function EditarVendaModal({
   aoFechar,
   edicaoV2,
   veCusto = true,
+  nomes,
 }: PropsDoEditarVendaModal) {
   const titulo = useId();
-  const edicao = useEditarVenda(venda, origens, editar, aoFechar, edicaoV2, veCusto);
+  const edicao = useEditarVenda(venda, origens, editar, aoFechar, edicaoV2, veCusto, nomes);
   return (
     <Modal
       aberto
@@ -69,6 +72,12 @@ export function EditarVendaModal({
         <TotaisDaEdicao edicao={edicao} />
         <PreviaDoEstoque previa={edicao.previa} />
 
+        {edicao.erro && (
+          <div role="alert" className={css.erro}>
+            {edicao.erro}
+          </div>
+        )}
+
         <div className={css.acoes}>
           <button type="button" className={css.cancelar} onClick={aoFechar} disabled={edicao.salvando}>
             {t('vendas.editar.cancelar')}
@@ -77,7 +86,7 @@ export function EditarVendaModal({
             type="button"
             className={css.salvar}
             onClick={edicao.salvar}
-            disabled={edicao.salvando || edicao.itens.length === 0}
+            disabled={edicao.salvando || edicao.bloqueado || edicao.itens.length === 0}
           >
             <Save size={16} aria-hidden="true" />
             {t(edicao.salvando ? 'vendas.editar.salvando' : 'vendas.editar.salvar')}

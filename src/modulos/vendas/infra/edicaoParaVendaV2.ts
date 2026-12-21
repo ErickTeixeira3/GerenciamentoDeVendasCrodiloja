@@ -74,7 +74,11 @@ export function edicaoV2ParaVendaV2(
     ? { ...dadosPagamento, forma, valorCentavos: totalCentavos }
     : { forma, valorCentavos: totalCentavos, parcelas: 1, transacao: null };
 
-  const contexto = (editada['contextoPreco'] as Dados | null | undefined) ?? undefined;
+  // A origem trocou sem a tela mandar o contexto novo: a regra da origem antiga não vale mais (F11-T04, AF-05).
+  const enviado = (editada['contextoPreco'] as Dados | null | undefined) ?? undefined;
+  const contexto =
+    enviado ??
+    (destino.origemId !== atual.origemId && atual.contextoPreco ? { ...atual.contextoPreco, regra: null } : undefined);
 
   return {
     ...atual,
@@ -82,7 +86,7 @@ export function edicaoV2ParaVendaV2(
     origemNome: destino.origemNome.slice(0, 200),
     depositoId: destino.depositoId,
     depositoNome: destino.depositoNome.slice(0, 200),
-    observacoes: textoGravado(editada['observacoes']).slice(0, 1000),
+    observacoes: textoGravado(editada['observacoes']).slice(0, 2000),
     descontosDesligados: desligados,
     pagamentos: [pagamento],
     itens,

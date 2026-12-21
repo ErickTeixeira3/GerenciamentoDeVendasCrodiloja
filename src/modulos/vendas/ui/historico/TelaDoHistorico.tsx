@@ -170,6 +170,7 @@ export function TelaDoHistorico() {
           produtos={dados.produtos}
           editar={salvarEdicao}
           veCusto={veCusto}
+          nomes={{ categoria: nomeDaCategoria, colecao: nomeDaColecao }}
           {...(edicaoV2 ? { edicaoV2 } : {})}
           aoFechar={() => setEditando(null)}
         />

@@ -105,3 +105,13 @@
 .salvar:disabled {
   opacity: 0.6;
 }
+
+/* O erro ao carregar o contexto da venda ou a regra da origem escolhida (F11-T04): o Salvar fica travado. */
+.erro {
+  padding: var(--espaco-5) var(--espaco-7);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  background: var(--danger-light);
+  color: var(--danger);
+  font-size: 13px;
+}

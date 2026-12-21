@@ -2168,7 +2168,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - um teste que falhava antes para cada item;
     - os E2E da edição passando;
     - o VENEDI-09 corrigido na matriz.
-  - Status: em andamento. T04.a concluída (R-0187: desconto limitado ao subtotal e ajustes gravados preservados, encolhidos na proporção quando o desconto é limitado; o domínio já recebia os `ajustesOriginais`, e quem não os passa é o hook, na T04.b).
+  - Status: concluída (R-0187 e R-0189; fecha o AF-04 e o AF-05). T04.a (R-0187): desconto limitado ao subtotal e ajustes gravados preservados, encolhidos na proporção quando o desconto é limitado; o domínio já recebia os `ajustesOriginais`, e quem não os passava era o hook. T04.b (R-0189): o hook passa os ajustes gravados; o campo de desconto abre com o manual; erro ao carregar o contexto ou a regra da origem aparece e trava o Salvar (que também espera as leituras); itens novos com os nomes de categoria e coleção; observação até 2.000 caracteres; trocar a origem grava a regra vigente da origem nova, com a versão, no `contextoPreco` (a porta `carregarRegraVigente` passou a devolver `{ regra, versao }`); a prévia do estoque usa `previaDaEdicaoV2`, a conta da gravação, por variante e depósito.
 - **F11-T05 · Sincronização incremental** (AF-06, F9-T01).
   - **Ficha.**
     - **Altera:** `src/plataforma/infra/sync/sincronizacaoIncremental.ts`.

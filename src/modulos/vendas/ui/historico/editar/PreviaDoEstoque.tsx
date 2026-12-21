@@ -1,13 +1,14 @@
 // A prévia do estoque da edição (F5-T04.b; VENEDI-09): para cada produto, a quantidade de antes e a de depois, e quanto
-// volta ao estoque (+) ou sai dele (−). É a mesma conta da gravação (`diferencaDaEdicaoV1`).
+// volta ao estoque (+) ou sai dele (−). É a mesma conta da gravação (`previaDaEdicaoV2`, F11-T04): quando a origem
+// nova tem outro depósito, cada linha diz de qual depósito é.
 import { RotateCcw } from 'lucide-react';
 
-import type { DiferencaDeEstoqueV1 } from '@modulos/estoque/publico/dominio';
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
+import type { LinhaDaPreviaDaTela } from './edicaoDaTela';
 import css from './PreviaDoEstoque.module.css';
 
-export function PreviaDoEstoque({ previa }: { readonly previa: readonly DiferencaDeEstoqueV1[] }) {
+export function PreviaDoEstoque({ previa }: { readonly previa: readonly LinhaDaPreviaDaTela[] }) {
   return (
     <div className={css.previa}>
       <div className={css.tituloDaPrevia}>
@@ -21,9 +22,11 @@ export function PreviaDoEstoque({ previa }: { readonly previa: readonly Diferenc
           {previa.map((linha) => {
             const estorno = linha.delta > 0;
             return (
-              <div key={linha.produtoId} className={css.mudanca}>
+              <div key={linha.chave} className={css.mudanca}>
                 <span className={css.textoDaMudanca}>
                   <strong>{linha.nome}</strong>
+                  {linha.deposito === 'venda' && t('vendas.editar.noDepositoDaVenda')}
+                  {linha.deposito === 'novo' && t('vendas.editar.noDepositoNovo')}
                   {t('vendas.editar.mudanca', { antes: linha.quantidadeOriginal, depois: linha.quantidadeNova })}
                 </span>
                 <span className={classes(css.selo, estorno ? css.seloDoEstorno : css.seloDaBaixa)}>

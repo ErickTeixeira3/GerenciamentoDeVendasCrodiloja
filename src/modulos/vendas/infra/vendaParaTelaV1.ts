@@ -249,5 +249,7 @@ export function enriquecerVendaParaHistorico(id: string, v: Documento, custoDoIt
     semColecao: v['semColecao'] === true,
     contextoPreco: v['contextoPreco'] ?? null,
     pagamentos: listaGravada(v['pagamentos']),
+    // O que a venda baixou, para a prévia da edição usar a conta da gravação (F11-T04, VENEDI-09).
+    estoqueAplicado: listaGravada(v['estoqueAplicado']),
   };
 }

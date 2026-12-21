@@ -33,10 +33,17 @@ export interface ContextoHistoricoCarregado {
   readonly semContextoHistorico: boolean;
 }
 
+/** A regra da origem vigente na época da venda e o número da versão dela, para o `contextoPreco` (F11-T04, AF-05). */
+export interface RegraVigenteDaEdicao {
+  readonly regra: RegraDePreco;
+  readonly versao: number | null;
+}
+
 /** Leituras históricas (`Versoes`) e depósito atual da origem para a edição v2 (§5.7, F7-T04). */
 export interface FonteDeEdicaoV2 {
   readonly carregarContexto: (venda: ObjetoDeTelaV1) => Promise<ContextoHistoricoCarregado>;
-  readonly carregarRegraVigente: (origemId: string, em: Date) => Promise<RegraDePreco | null>;
+  readonly carregarRegraVigente: (origemId: string, em: Date) => Promise<RegraVigenteDaEdicao | null>;
+  /** O depósito da origem; sem ele, o padrão da loja, como a gravação faz (F11-T04). */
   readonly lerDepositoDaOrigem: (origemId: string) => Promise<string | null>;
   readonly carregarProdutoVigente: (produtoId: string, em: Date) => Promise<ProdutoParaEdicaoV2 | null>;
 }

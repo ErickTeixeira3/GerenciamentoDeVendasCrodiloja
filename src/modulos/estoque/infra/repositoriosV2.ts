@@ -153,6 +153,9 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2) {
       };
     },
 
+    /** O depósito padrão da loja (`Configuracoes/estoque`), o mesmo que a venda usa sem depósito (F11-T04). */
+    lerPadrao: depositoPadrao,
+
     /** Cria o depósito na loja da sessão, com o contador `Estoques/{id}` vazio e o uso (+1), no mesmo lote. */
     async criar(dados: DepositoDaTelaV1): Promise<Result<{ readonly id: string }>> {
       const nome = (typeof dados === 'string' ? dados : dados.nome || '').trim();

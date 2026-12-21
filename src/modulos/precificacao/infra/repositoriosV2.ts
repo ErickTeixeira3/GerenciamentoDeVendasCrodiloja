@@ -73,6 +73,14 @@ export function criarRepositoriosDaPrecificacaoV2(
     versionada: true,
     daLoja: true,
   });
+  /** A regra vigente e o número da versão dela, para o `contextoPreco` da venda editada (F11-T04, AF-05). */
+  const lerVigenteComVersaoEm = async (origemId: string, em: Date) => {
+    const dados = await ctx.leitor.lerVersaoVigente({ colecao: REGRAS_DE_PRECO, id: origemId }, em);
+    if (!dados) return null;
+    const versao = dados['versao'];
+    const valida = typeof versao === 'number' && Number.isInteger(versao) && versao >= 1;
+    return { regra: regraDeDocumentoV2(origemId, dados), versao: valida ? versao : null };
+  };
   return {
     regras: {
       ouvirParaTelaV1(aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar) {
@@ -124,10 +132,8 @@ export function criarRepositoriosDaPrecificacaoV2(
         return dados ? regraDeDocumentoV2(id, dados) : null;
       },
       /** Lê a versão vigente da regra da `origemId` no instante `em` (D-15, §5.7). */
-      async lerVigenteEm(origemId: string, em: Date) {
-        const dados = await ctx.leitor.lerVersaoVigente({ colecao: REGRAS_DE_PRECO, id: origemId }, em);
-        return dados ? regraDeDocumentoV2(origemId, dados) : null;
-      },
+      lerVigenteEm: async (origemId: string, em: Date) => (await lerVigenteComVersaoEm(origemId, em))?.regra ?? null,
+      lerVigenteComVersaoEm,
     },
   };
 }

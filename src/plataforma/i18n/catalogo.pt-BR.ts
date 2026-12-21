@@ -3,6 +3,7 @@
 // ter parâmetros entre chaves (`{nome}`), que o `t()` preenche.
 import { TEXTOS_FASE_9 } from './catalogoFase9';
 import { TEXTOS_FASE_8 } from './textos/fase8.pt-BR';
+import { TEXTOS_FASE_11 } from './textos/fase11.pt-BR';
 import { TEXTOS_DE_PRECOS } from './textos/precos.pt-BR';
 import { TEXTOS_DE_PRODUTOS } from './textos/produtos.pt-BR';
 
@@ -276,4 +277,5 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   ...TEXTOS_DE_PRECOS,
   ...TEXTOS_FASE_8,
   ...TEXTOS_FASE_9,
+  ...TEXTOS_FASE_11,
 };

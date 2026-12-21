@@ -5,7 +5,7 @@ import type { ProdutoParaBaixa, TipoDeProduto } from '@modulos/catalogo/publico/
 import { criarPoliticasDeLoteV1 } from '@modulos/estoque/publico/dominio';
 import { quantidade } from '@plataforma/dominio/quantidade';
 import { criarRegistro } from '@plataforma/registros/registro';
-import { diferencaDeEstoqueV2, estoqueAplicadoDaVendaV2, produtoDaLinhaV2 } from './estoqueDaVendaV2';
+import { diferencaDeEstoqueV2, estoqueAplicadoDaVendaV2, previaDaEdicaoV2, produtoDaLinhaV2 } from './estoqueDaVendaV2';
 import type { ItemDaVendaV2 } from './vendaV2';
 
 const item = (produtoId: string, quantidade: number, tipoProduto = 'simples'): ItemDaVendaV2 => ({
@@ -103,5 +103,29 @@ describe('estoqueDaVendaV2', () => {
       { varianteId: 'p1', depositoId: 'd1', loteId: null, delta: 3 },
       { varianteId: 'p2', depositoId: 'd1', loteId: null, delta: 2 },
     ]);
+  });
+  it('previaDaEdicaoV2 soma por (variante, depósito) e fecha com a diferença da gravação (F11-T04, VENEDI-09)', () => {
+    const gravado = [
+      { varianteId: 'p1', depositoId: 'd1', loteId: null, quantidade: 3 },
+      { varianteId: 'p2', depositoId: 'd1', loteId: 'l1', quantidade: 1 },
+      { varianteId: 'p2', depositoId: 'd1', loteId: 'l2', quantidade: 1 },
+    ];
+    // Mesmo depósito: p1 de 3 para 1, p2 sem mudança (os lotes somam 2), p3 novo.
+    const mesmo = estoqueAplicadoDaVendaV2([item('p1', 1), item('p2', 2), item('p3', 4)], 'd1');
+    expect(previaDaEdicaoV2(gravado, mesmo)).toEqual([
+      { varianteId: 'p1', depositoId: 'd1', quantidadeOriginal: 3, quantidadeNova: 1, delta: 2 },
+      { varianteId: 'p3', depositoId: 'd1', quantidadeOriginal: 0, quantidadeNova: 4, delta: -4 },
+    ]);
+    // Outro depósito (a origem trocou): tudo volta ao d1 e sai do d2, como a gravação faz.
+    const outro = estoqueAplicadoDaVendaV2([item('p1', 3)], 'd2');
+    const previa = previaDaEdicaoV2(gravado, outro);
+    expect(previa).toEqual([
+      { varianteId: 'p1', depositoId: 'd1', quantidadeOriginal: 3, quantidadeNova: 0, delta: 3 },
+      { varianteId: 'p2', depositoId: 'd1', quantidadeOriginal: 2, quantidadeNova: 0, delta: 2 },
+      { varianteId: 'p1', depositoId: 'd2', quantidadeOriginal: 0, quantidadeNova: 3, delta: -3 },
+    ]);
+    const soma = (ls: readonly { readonly delta: number }[]) => ls.reduce((t, l) => t + l.delta, 0);
+    expect(soma(previa)).toBe(soma(diferencaDeEstoqueV2(gravado, outro)));
+    expect(previaDaEdicaoV2(gravado, gravado)).toEqual([]);
   });
 });

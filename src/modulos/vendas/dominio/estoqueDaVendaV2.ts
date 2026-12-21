@@ -31,7 +31,7 @@ export type ContextoDeLoteDaVendaV2 = Omit<ContextoDaBaixa, 'depositoId' | 'tipo
  * sem ele, `produtoDaLinhaV2`) e, opcionalmente, pelo contexto de lotes (`lotes`, D-61/E-13).
  */
 export function estoqueAplicadoDaVendaV2(
-  itens: readonly ItemDaVendaV2[],
+  itens: readonly Pick<ItemDaVendaV2, 'produtoId' | 'varianteId' | 'quantidade' | 'tipoProduto'>[],
   depositoId: string,
   produtos: ReadonlyMap<string, ProdutoParaBaixa> = new Map(),
   tipos?: Registro<TipoDeProduto>,
@@ -69,4 +69,43 @@ export function diferencaDeEstoqueV2(
   for (const e of anterior) somar(e, 1);
   for (const e of nova) somar(e, -1);
   return [...deltas.values()].filter((d) => d.delta !== 0);
+}
+
+/** Uma linha da prévia da edição: quanto a venda gravada baixou e quanto a editada baixa, num (variante, depósito). */
+export interface LinhaDaPreviaV2 {
+  readonly varianteId: string;
+  readonly depositoId: string;
+  readonly quantidadeOriginal: number;
+  readonly quantidadeNova: number;
+  /** Positivo devolve ao estoque; negativo baixa (a soma dos `delta` que a gravação aplica). */
+  readonly delta: number;
+}
+
+/**
+ * A prévia do estoque da edição (VENEDI-09; F11-T04, AF-05): a mesma conta da gravação (`diferencaDeEstoqueV2`),
+ * por (variante, depósito), com os lotes somados. O `anterior` é o `estoqueAplicado` gravado; a `nova`, o da venda
+ * editada. Ordem: as linhas da venda gravada, depois as novas; sem as que não mudam.
+ */
+export function previaDaEdicaoV2(
+  anterior: readonly EstoqueAplicadoV2[],
+  nova: readonly EstoqueAplicadoV2[],
+): LinhaDaPreviaV2[] {
+  const linhas = new Map<string, { varianteId: string; depositoId: string; antes: number; depois: number }>();
+  const somar = (e: EstoqueAplicadoV2, lado: 'antes' | 'depois') => {
+    const chave = JSON.stringify([e.varianteId, e.depositoId]);
+    const linha = linhas.get(chave) ?? { varianteId: e.varianteId, depositoId: e.depositoId, antes: 0, depois: 0 };
+    linha[lado] += e.quantidade;
+    linhas.set(chave, linha);
+  };
+  for (const e of anterior) somar(e, 'antes');
+  for (const e of nova) somar(e, 'depois');
+  return [...linhas.values()]
+    .map((l) => ({
+      varianteId: l.varianteId,
+      depositoId: l.depositoId,
+      quantidadeOriginal: l.antes,
+      quantidadeNova: l.depois,
+      delta: l.antes - l.depois,
+    }))
+    .filter((l) => l.delta !== 0);
 }

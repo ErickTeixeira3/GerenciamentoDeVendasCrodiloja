@@ -11,7 +11,7 @@ interface RefVersionada {
 }
 
 export function fonteDaEdicaoV2(sessao: ComposicaoDaSessao): FonteDeEdicaoV2 {
-  const { regras, promocoes, formas, produtos, origens } = sessao.repositorios;
+  const { regras, promocoes, formas, produtos, origens, depositos } = sessao.repositorios;
   return {
     async carregarContexto(venda: ObjetoDeTelaV1) {
       const em = dataDoInstante(venda['registradaEm'] ?? venda['criadoEm']) ?? new Date();
@@ -60,8 +60,8 @@ export function fonteDaEdicaoV2(sessao: ComposicaoDaSessao): FonteDeEdicaoV2 {
         semContextoHistorico: false,
       };
     },
-    carregarRegraVigente: (origemId, em) => regras.lerVigenteEm(origemId, em),
-    lerDepositoDaOrigem: (origemId) => origens.lerDeposito(origemId),
+    carregarRegraVigente: (origemId, em) => regras.lerVigenteComVersaoEm(origemId, em),
+    lerDepositoDaOrigem: async (origemId) => (await origens.lerDeposito(origemId)) ?? (await depositos.lerPadrao()),
     carregarProdutoVigente: (produtoId, em) => produtos.lerVigenteEm(produtoId, em),
   };
 }
