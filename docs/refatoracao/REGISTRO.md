@@ -208,6 +208,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0182](#r-0182) | 2026-12-18 | F10-T01, F10-T06 | Homologação (`crodiloja-hml`), deploy Hosting v2.0.0 + regras M015 e migração `M015` em produção (`crodiloja-599eb`), backup final, merge em `main` e tag `v2.0.0` | **Sim** (hosting, regras, migração M015) |
 | [R-0183](#r-0183) | 2026-12-21 | F0-T00 | Plano: auditoria de conformidade (`08-auditoria-de-conformidade.md`, AF-01 a AF-47), D-85 a D-87, Q-32 a Q-38, DoD-29 e fases de correção F11 a F15 | Não |
 | [R-0184](#r-0184) | 2026-12-21 | F0-T00 | Plano: Q-32 a Q-38 respondidas pelo usuário (todas pela recomendação), decisões D-88 a D-94 e tarefas desbloqueadas | Não |
+| [R-0185](#r-0185) | 2026-12-21 | F11-T01 | Recriar depois de excluir: `edicao` aceita a restauração (D-87), regra de preço recriada sobre a excluída e foto reanexada (AF-01) | Não |
 
 ## Modelo de entrada
 
@@ -5504,3 +5505,46 @@ Copie o bloco abaixo para cada entrada nova.
   - A D-91 muda o que o titular e o gerente veem no histórico. A F14-T04 atualiza o checklist e a matriz.
 - **Como reverter:** `git revert` do commit (só documentação).
 - **Pendências geradas:** o "pode começar" da F11.
+
+## R-0185
+
+**2026-12-21 · F11-T01 · Recriar depois de excluir: as regras aceitam a restauração (AF-01, D-87)**
+
+- **Decisões e IDs:** D-87 (excluir tem volta); D-85 (fases de correção); AF-01 fechado; plano §4.6, passo 4, e §5.5; itens REGRA-06, REGRA-07 e PROD-17; AGENTS §2.10 e §2.13.
+- **Pedido do usuário (2026-12-21):** "Inicie a execução da fase 11", depois do resumo da F11 com as divergências entre o plano, a auditoria e o código.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0185)` na mensagem. Sem push.
+- **Ambiente:** local e emulador (instância 9, `demo-teste-9`, só durante os testes). Nenhum acesso à produção nem à homologação.
+- **O que foi feito:**
+  1. **Regras** (`scripts/rules/comuns.rules`, `edicao(d, a)`): saiu a exigência `a.excluido == false` do início. Agora:
+     - um documento ativo é editado como antes, e excluído com `excluidoEm` e `excluidoPorUid` da gravação;
+     - um documento excluído só pode ser gravado para voltar: `excluido: false`, com `excluidoEm` e `excluidoPorUid` nulos, versão + 1 e auditoria no lote;
+     - continua negado editar um excluído que segue excluído (`a.excluido == false` passou para o ramo da exclusão).
+
+     A restauração vale para quem pode gravar a entidade, pela regra de cada coleção, como a D-87 pede. Nos cadastros contados (produtos, fotos e depósitos), o `deltaDaExclusao()` já dava + 1 ao restaurar, e o `usoConfere` confere o limite do plano: a restauração consome o limite de novo (§4.6, passo 4).
+  2. **Vendas** (`src/modulos/vendas/regras.rules`, `vendaAlterada`): passou a exigir `antes.excluido == false`, que antes vinha do `edicao`. A venda não tem restauração (o cancelamento é pela `status`), e o comportamento dela fica igual.
+  3. **`firestore.rules`** gerado de novo (`npm run rules:gerar`: 1.437 linhas, de 1.435). Nenhuma chamada `[acesso]` nova: o pior caso de acessos não muda (RSK-24).
+  4. **Regra de preço** (`src/modulos/precificacao/infra/repositoriosV2.ts`, `regras.criar`): o id é o da origem (M4). Quando a regra daquela origem existe no cache e está excluída, `criar` grava o conteúdo novo sobre ela (`base.atualizar` com `excluido: false` e a marca da exclusão limpa, auditoria `acao: 'restaurar'`) e devolve `{ id }`. Sem regra excluída, cria como antes; uma segunda regra ativa da mesma origem continua recusada.
+  5. **Foto** (`src/modulos/catalogo/infra/repositoriosV2.ts`): **sem mudança**. Reanexar uma foto removida já gravava a restauração (`fotos.editar` com `excluido: false`, `acao: 'restaurar'`, `Uso/atual.fotos` + 1 e a conferência do limite na transação); só as regras a negavam. A ficha citava este arquivo; a correção ficou toda nas regras.
+  6. **Testes novos**, que falhavam antes e passam depois:
+     - unidade, `src/modulos/precificacao/infra/repositoriosV2.test.ts` › "F11-T01 (AF-01, D-87): recriar a regra de uma origem excluída restaura com o conteúdo novo" (antes, a criação sobre o documento existente era recusada);
+     - integração, `tests/integracao/correcoesF11.test.ts` (arquivo novo das correções da F11) › "excluir e recriar a regra de preço da mesma origem grava sobre a excluída" e "remover e reanexar a foto do produto restaura a foto e consome o limite de novo". Com o `firestore.rules` do HEAD, os dois falham com `permission-denied`; com o novo, passam;
+     - regras, `tests/rules/v2/restauracao.test.ts` (novo, 3 casos): a regra de preço é restaurada pelo titular e pelo gerente da loja, e negada ao vendedor, ao gerente de outra loja da mesma empresa e ao titular de outra empresa; editar o excluído sem restaurar e restaurar sem limpar a marca da exclusão são negados; a foto é restaurada pelo titular com `Uso/atual.fotos` + 1, e negada sem o uso, ao gerente da loja (sem `catalogo.editar`, Q-29), ao titular de outra empresa e com o limite de fotos esgotado. Antes da correção, os 2 casos com restauração permitida falhavam.
+- **Por quê:** AF-01. A exclusão lógica não tinha volta: recriar a regra de preço de uma origem e reanexar uma foto, dois fluxos normais da tela, eram negados em produção.
+- **Arquivos:**
+  - alterados: `scripts/rules/comuns.rules`, `src/modulos/vendas/regras.rules`, `firestore.rules` (gerado), `src/modulos/precificacao/infra/repositoriosV2.ts` e `repositoriosV2.test.ts`;
+  - novos: `tests/rules/v2/restauracao.test.ts` e `tests/integracao/correcoesF11.test.ts`;
+  - documentação: plano (status da F11-T01), MAPA (linhas "Regras de preço: subscribe, add, update, toggle, delete" e "Regras do Firestore"), matriz (REGRA-07 e PROD-17) e este registro.
+- **Como verificar:**
+  - `npx vitest run src/modulos/precificacao/infra/repositoriosV2.test.ts` → 3 testes passando;
+  - `npm run test:integracao -- tests/integracao/correcoesF11.test.ts` → 2 passando (com o `firestore.rules` do HEAD: 2 falhando com `permission-denied`);
+  - `npm run test:rules -- tests/rules/v2/restauracao.test.ts` → 3 passando (antes da correção: 2 falhando);
+  - `CRODILOJA_REGRAS_COBERTURA_MINIMA=100 npm run test:rules` → 8 arquivos, 190 testes passando (eram 187), 100,0% das 5.222 expressões (eram 5.218);
+  - `npm run rules:gerar -- --conferir` → "firestore.rules em dia";
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum agora. As regras novas vão para a produção na R9 (F11-T10), pelo protocolo do AGENTS §6.
+- **Riscos e pontos de atenção:**
+  - A restauração passa a valer, nas regras, para toda entidade editável (D-87: "por quem pode criar aquela entidade"). Pela interface, só a regra de preço e a foto restauram; as outras ficam só com o ponto de encaixe (`restaurar` nos repositórios) e este teste, como manda a ficha (AGENTS §2.14).
+  - A Loja e a Empresa: o titular não muda `excluido` da Empresa (`soMudou` só aceita `nome` e `situacaoLojas`). A Loja segue a regra dela (quem cria a loja, dentro do limite); a situação `encerrada`, que é outra coisa, é tratada na F12-T01 (D-89).
+  - A regra de preço é restaurada só se a excluída estiver no cache do aparelho; a tela ouve a coleção inteira, com as excluídas (`listaComExcluidos`), então ela está lá. Sem cache, a criação é recusada como antes.
+- **Como reverter:** `git revert` do commit e `npm run rules:gerar -- --conferir`. Nada foi publicado.
+- **Pendências geradas:** nenhuma.

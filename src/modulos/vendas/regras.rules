@@ -26,7 +26,7 @@
     // horário e devolve todo o estoque (`estoqueAplicado` vazio).
     function vendaAlterada(e, l, id, v, antes) {
       let a = auditoriaDaEscrita(e, 'Venda', id, v.versao);
-      return edicao(v, antes) && v.excluido == false && antes.status == 'ativa'
+      return edicao(v, antes) && v.excluido == false && antes.excluido == false && antes.status == 'ativa'
         && naoMudou(v, antes, ['codigo', 'registradaEm', 'vendedorUid', 'vendedorNome', 'canal', 'legado'])
         && a.evento != 'VendaRegistrada' && a.lojaId == l && diaDoInstante(a.dia, v.registradaEm)
         && (v.status == 'ativa' ? v.cancelamento == null

@@ -3,6 +3,7 @@
 // `{ tipo, valor }` e preços em reais). A regra v2 não guarda o nome da origem: o adaptador o junta das `Origens`,
 // cuja chave vem do `app/` (a infra não usa outro módulo, D-72).
 import { reaisDeCentavos, type Ajuste } from '@plataforma/dominio/dinheiro';
+import { sucesso, type Result } from '@plataforma/dominio/erros';
 import { ajusteParaTelaV1 } from '@plataforma/dominio/ajusteDaTelaV1';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import type { AoFalhar, DocumentoLido } from '@plataforma/infra/leitura';
@@ -101,9 +102,18 @@ export function criarRepositoriosDaPrecificacaoV2(
           pararOrigens();
         };
       },
-      /** O id é o da origem (M4): uma segunda regra da mesma origem é recusada pelo banco. */
-      criar: (regra: RegistroDeTela) =>
-        base.criar(camposDaRegra(regra), { acao: 'criar' }, { id: regraDeLegado(regra).origemId }),
+      /**
+       * O id é o da origem (M4): uma segunda regra da mesma origem é recusada pelo banco. Depois de excluída, a origem
+       * volta a aparecer "sem regra", e criar de novo grava o conteúdo novo sobre a excluída, como restauração (D-87).
+       */
+      async criar(regra: RegistroDeTela): Promise<Result<{ readonly id: string }>> {
+        const id = regraDeLegado(regra).origemId;
+        const anterior = await base.lerDoCache(id);
+        if (anterior?.['excluido'] !== true) return base.criar(camposDaRegra(regra), { acao: 'criar' }, { id });
+        const restaurada = { ...camposDaRegra(regra), excluido: false, excluidoEm: null, excluidoPorUid: null };
+        const r = await base.atualizar(id, restaurada, { acao: 'restaurar' });
+        return r.ok ? sucesso({ id }) : r;
+      },
       atualizar: (id: string, regra: RegistroDeTela) => base.atualizar(id, camposDaRegra(regra), { acao: 'editar' }),
       alternarAtivo: (id: string, ativoAtual: unknown) =>
         base.atualizar(id, { ativo: !ativoAtual }, { acao: 'editar' }),

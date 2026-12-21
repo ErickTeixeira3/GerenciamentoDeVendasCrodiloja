@@ -2132,7 +2132,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - remover e reanexar uma foto funciona;
       - teste de regras: a restauração é permitida a quem pode criar e negada a um membro de outra empresa e de outra loja;
       - `rules:gerar -- --conferir` e `test:rules` com 100%.
-  - Status: planejada.
+  - Status: concluída (R-0185; fecha o AF-01). A foto já gravava a restauração (`fotos.editar` com `acao: 'restaurar'` e `Uso/atual.fotos` + 1); só as regras a negavam.
 - **F11-T02 · Teto de estoque por lote na venda, na edição e no cancelamento** (AF-02, D-88, R-0135).
   - **Ficha.**
     - **Decisão:** D-88 (resposta à Q-32).

@@ -51,14 +51,15 @@
         && d.criadoPorUid == request.auth.uid && d.atualizadoPorUid == request.auth.uid
         && d.versao == 1 && d.excluido == false && d.excluidoEm == null && d.excluidoPorUid == null;
     }
-    // Versão anterior + 1, autor e horário; `criado*` imutáveis; exclusão só lógica e sem volta.
+    // Versão anterior + 1, autor e horário; `criado*` imutáveis; exclusão só lógica. O excluído só muda para voltar
+    // (D-87): a restauração limpa a marca da exclusão; quem pode gravar a entidade restaura, e o contador confere.
     function edicao(d, a) {
-      return a.excluido == false && d.versao == a.versao + 1
+      return d.versao == a.versao + 1
         && d.atualizadoEm == request.time && d.atualizadoPorUid == request.auth.uid
         && d.criadoEm == a.criadoEm && d.criadoPorUid == a.criadoPorUid
         && (d.excluido == false
           ? d.excluidoEm == null && d.excluidoPorUid == null
-          : d.excluidoEm == request.time && d.excluidoPorUid == request.auth.uid);
+          : a.excluido == false && d.excluidoEm == request.time && d.excluidoPorUid == request.auth.uid);
     }
     function criacaoOuEdicao(d) { return resource == null ? criacao(d) : edicao(d, resource.data); }
     function naoMudou(d, a, campos) { return !d.diff(a).affectedKeys().hasAny(campos); }

@@ -60,4 +60,24 @@ describe('regras de preço v2', () => {
     });
     expect(banco.ler(`${DA_LOJA}/RegrasPreco/o1/Versoes/4`)).toMatchObject({ excluido: true });
   });
+
+  it('F11-T01 (AF-01, D-87): recriar a regra de uma origem excluída restaura com o conteúdo novo', async () => {
+    const { banco, repos } = preparar();
+    await repos.regras.criar(REGRA_DA_TELA);
+    await repos.regras.excluir('o1');
+    const recriada = { ...REGRA_DA_TELA, nomeRegra: 'Feira 2', precosPorProduto: { p1: 8 } };
+    expect(await repos.regras.criar(recriada)).toEqual({ ok: true, valor: { id: 'o1' } });
+    const gravada = banco.ler(`${DA_LOJA}/RegrasPreco/o1`);
+    expect(gravada).toMatchObject({
+      versao: 3,
+      nome: 'Feira 2',
+      ativo: true,
+      excluido: false,
+      excluidoEm: null,
+      excluidoPorUid: null,
+      precosPorProdutoCentavos: { p1: 800 },
+    });
+    expect(erroDoEsquema(ESQUEMAS_DA_PRECIFICACAO, REGRAS_DE_PRECO, gravada)).toBeNull();
+    expect(banco.ler(`${DA_LOJA}/RegrasPreco/o1/Versoes/3`)).toMatchObject({ nome: 'Feira 2', excluido: false });
+  });
 });
