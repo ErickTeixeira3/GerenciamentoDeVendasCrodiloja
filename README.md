@@ -75,7 +75,7 @@ Monólito modular com camadas hexagonais (`dominio`, `aplicacao`, `infra`, `ui`)
 | `npm run test:visual` | Regressão visual (Playwright) nos temas claro/escuro e layouts tablet/celular |
 | `npm run rules:gerar` | Regera `firestore.rules` a partir dos esquemas, ações e fragmentos dos módulos |
 | `npm run audit:tudo` | Auditoria final completa: schema, invariantes, contadores, `verify`, `knip`, registro, gitleaks, regras e integração |
-| `npm run audit:schema` / `audit:invariantes` / `audit:recalcular` | Auditoria offline sobre backup local (ou emulador) |
+| `npm run audit:schema` / `audit:invariantes` / `audit:recalcular` | Auditoria offline sobre backup local (ou emulador); `audit:recalcular -- --env hml\|prod` grava o recálculo dos contadores, com simulação e código de confirmação (F11-T06.b) |
 | `npm run check:segredos -- --historico` | Varredura de segredos com `gitleaks` em todo o histórico Git |
 | `npm run check:registro` | Confere integridade de `docs/refatoracao/REGISTRO.md` e citações dos commits |
 | `npm run backup:prod` | Backup somente leitura completo da produção (fora do repositório e do OneDrive) |

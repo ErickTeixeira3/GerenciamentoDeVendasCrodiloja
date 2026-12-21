@@ -49,6 +49,14 @@ npm run audit:schema -- --backup C:\Users\erick\crodiloja-backups\<pasta>
 npm run audit:invariantes -- --backup C:\Users\erick\crodiloja-backups\<pasta>
 npm run audit:recalcular -- --backup C:\Users\erick\crodiloja-backups\<pasta>
 
+# Gravar o recálculo dos contadores (F11-T06.b, R-0191): simula e mostra o código; grava só com --apply --confirmar.
+# Homologação: o plano sai da própria homologação.
+npm run audit:recalcular -- --env hml
+# Produção (AGENTS.md §6): o plano sai de um backup completo de no máximo 60 minutos, sem ler a produção.
+npm run backup:prod
+npm run audit:recalcular -- --env prod --backup-antes C:\Users\erick\crodiloja-backups\<pasta de agora>
+npm run audit:recalcular -- --env prod --backup-antes <a mesma pasta> --apply --confirmar <código>
+
 # Auditoria completa (dados + código + regras + integração + segredos + knip)
 npm run audit:tudo -- --backup C:\Users\erick\crodiloja-backups\<pasta>
 ```

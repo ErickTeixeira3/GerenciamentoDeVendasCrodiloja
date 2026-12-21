@@ -2188,7 +2188,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **Aceite:**
       - teste diferencial entre os dois caminhos, com as vendas sintéticas;
       - `audit:invariantes` sem diferença.
-  - Status: em andamento (R-0190: a conta única em `semRegra.ts`, os resumos com `semRegraCentavos` na `schemaVersao` 3, as regras e o teste diferencial; fecha o AF-38. Falta o T06.b: o `audit:recalcular` gravar na homologação e na produção, com simulação e as travas do AGENTS §6).
+  - Status: concluída (R-0190: a conta única em `semRegra.ts`, os resumos com `semRegraCentavos` na `schemaVersao` 3, as regras e o teste diferencial; fecha o AF-38. R-0191: `audit:recalcular -- --env hml|prod`, com simulação, código de confirmação e, na produção, o plano tirado do `--backup-antes`). O recálculo dos resumos já gravados vai na F11-T10, depois das regras novas.
 - **F11-T07 · Atomicidade e concorrência** (AF-08, AF-09, AF-10).
   - **Ficha.** Três subtarefas:
     - **T07.a · Exclusão de depósito** (`useDepositos.ts` e `src/modulos/estoque/infra/repositoriosV2.ts`): desligar as origens, transferir ou zerar o estoque e excluir o depósito viram uma operação só, num lote ou numa transação (§4.4), sem deixar `depositoPadraoId` vazio.
@@ -2221,6 +2221,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     4. pedido de confirmação do Hosting e das regras (AGENTS §6);
     5. `versaoMinimaApp` só se a release exigir (D-86);
     6. registro.
+  - Da F11-T06 (R-0190, R-0191): depois das regras e do app, o recálculo dos resumos (`audit:recalcular -- --env hml` na homologação; na produção, `--env prod --backup-antes <backup de agora>`, com o seu próprio pedido do AGENTS §6) e um `audit:invariantes` sobre um backup novo. O recálculo nunca vem antes das regras novas: as de hoje recusam a fatia com o `semRegraCentavos`, e o incremento seguinte de um app falharia.
   - Status: planejada.
 
 ### F12. Regras, acesso e sessão

@@ -4,20 +4,26 @@
 //   npm run audit:schema      -- [--backup <pasta>] [--empresa <id>]
 //   npm run audit:invariantes -- [--backup <pasta>] [--empresa <id>]
 //   npm run audit:recalcular  -- [--backup <pasta>] [--empresa <id>] [--apply]
+//   npm run audit:recalcular  -- --env hml|prod [--empresa <id>] [--backup-antes <pasta>] [--apply --confirmar <código>]
 //
 // - Origem: um backup local (`backup:prod`, sem ler a produção, D-78) ou, sem `--backup`, o emulador das variáveis
 //   CRODILOJA_EMU_*. Nunca lê a homologação nem a produção diretamente.
 // - Sem `--empresa`, audita todas as empresas da origem.
-// - `recalcular` compara `Estoques`, `Uso` e `Resumos` com o recálculo e mostra as diferenças; com `--apply`, só no
+// - `recalcular` compara `Estoques`, `Uso` e `Resumos` com o recálculo e mostra as diferenças; com `--apply`, no
 //   emulador, grava os valores recalculados (lotes com pré-condição, pela trava da restauração).
+// - `recalcular --env hml|prod` (F11-T06.b, `lib/recalculoNaNuvem.ts`): simula e mostra o código de confirmação; grava
+//   só com `--apply --confirmar <código>`. Na produção, o plano sai do `--backup-antes` (backup completo de no máximo
+//   60 minutos), sem ler a produção, e a escrita segue o protocolo do AGENTS.md §6.
 // - Na tela aparecem só caminhos e contagens.
 import { parseArgs } from 'node:util';
 import { REGISTRO_DE_COLECOES, caminhosDaEmpresa } from '../modelo/caminhosV2';
-import { abrirDestinoNoEmulador } from '../ops/lib/destinos.mjs';
+import { abrirDestinoNaHomologacao, abrirDestinoNaProducao, abrirDestinoNoEmulador } from '../ops/lib/destinos.mjs';
+import { RAIZ_DO_REPOSITORIO } from '../ops/lib/pastas.mjs';
 import { auditarEsquemas } from './lib/esquemas';
 import { filhos, instantaneoDoBackup, lerArvore, type Instantaneo } from './lib/instantaneo';
 import { auditarInvariantes } from './lib/invariantes';
 import { aplicarRecalculo, diferencasDoRecalculo } from './lib/recalculo';
+import { recalcularNaNuvem, type DestinoDoRecalculo } from './lib/recalculoNaNuvem';
 
 const COMANDOS = ['schema', 'invariantes', 'recalcular'] as const;
 type Comando = (typeof COMANDOS)[number];
@@ -47,10 +53,35 @@ async function auditar(argumentos: string[]): Promise<number> {
       backup: { type: 'string' },
       empresa: { type: 'string' },
       apply: { type: 'boolean', default: false },
+      env: { type: 'string' },
+      confirmar: { type: 'string' },
+      'backup-antes': { type: 'string' },
     },
   });
   if (op.apply && (comando !== 'recalcular' || op.backup))
-    throw new Error('--apply só vale no recalcular, no emulador (sem --backup).');
+    throw new Error('--apply só vale no recalcular, no emulador ou com --env (sem --backup).');
+  if (op.env !== undefined) {
+    if (comando !== 'recalcular' || op.backup)
+      throw new Error('--env só vale no recalcular, sem --backup: as auditorias leem o backup local (D-78).');
+    if (op.env !== 'hml' && op.env !== 'prod') throw new Error('--env: use hml ou prod (sem --env, o emulador).');
+    return recalcularNaNuvem({
+      ambiente: op.env,
+      ...(op.empresa ? { empresa: op.empresa } : {}),
+      aplicar: op.apply,
+      ...(op.confirmar ? { confirmar: op.confirmar } : {}),
+      ...(op['backup-antes'] ? { backupAntes: op['backup-antes'] } : {}),
+      abrirDestino: async (ambiente) =>
+        (ambiente === 'prod'
+          ? await abrirDestinoNaProducao(RAIZ_DO_REPOSITORIO)
+          : await abrirDestinoNaHomologacao(RAIZ_DO_REPOSITORIO)) as DestinoDoRecalculo,
+      lerDestino: async (destino) => {
+        const { ler } = destino as DestinoDoRecalculo & { ler: Parameters<typeof lerArvore>[0] };
+        return lerArvore(ler, destino.raiz, { colecoes: colecoesGlobais() });
+      },
+    });
+  }
+  if (op.confirmar || op['backup-antes'])
+    throw new Error('--confirmar e --backup-antes só valem com --env hml ou prod.');
 
   let instantaneo: Instantaneo;
   let descricao: string;

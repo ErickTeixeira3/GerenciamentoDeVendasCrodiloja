@@ -25,6 +25,8 @@ export interface OpcoesDoBackup {
   subcolecoes?: Record<string, Array<[string, number]>> | null;
   /** Grava também o manifesto (padrão: sim). Sem ele, o backup imita os de 07/12. */
   comManifesto?: boolean;
+  /** Documentos inteiros no formato REST, por coleção (F11-T06.b: os dados v2 sintéticos), junto das subcoleções. */
+  rest?: Record<string, readonly object[]>;
 }
 
 /** Grava um backup sintético em `pasta` (que não pode existir) e devolve a pasta. */
@@ -36,6 +38,7 @@ export function criarBackupSintetico(pasta: string, opcoes: OpcoesDoBackup): str
     colecoes = { Produtos: [['p1', 1]] },
     subcolecoes = {},
     comManifesto = true,
+    rest = {},
   } = opcoes;
   fs.mkdirSync(pasta);
   const manifesto: Record<string, { bytes: number; sha256: string }> = {};
@@ -61,7 +64,7 @@ export function criarBackupSintetico(pasta: string, opcoes: OpcoesDoBackup): str
         docs.map(([id, n]) => documento(projeto, `${caminho}/${id}`, n)),
       ]),
     );
-    gravar('firestore/subcolecoes.json', porCaminho);
+    gravar('firestore/subcolecoes.json', { ...porCaminho, ...rest });
   }
   gravar('summary.json', { projeto, inicio: fim, fim, falhas });
   if (comManifesto) fs.writeFileSync(path.join(pasta, 'manifesto.json'), JSON.stringify(manifesto, null, 2));

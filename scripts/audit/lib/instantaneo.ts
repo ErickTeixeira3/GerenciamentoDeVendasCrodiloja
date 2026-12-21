@@ -32,16 +32,31 @@ interface DocumentoRest {
   readonly updateTime?: string;
 }
 
-/** Instantâneo de um backup local (`backup:prod`), com as subcoleções em qualquer nível (R-0017). */
-export function instantaneoDoBackup(pasta: string): { instantaneo: Instantaneo; descricao: string } {
+/**
+ * Instantâneo de um backup local (`backup:prod`), com as subcoleções em qualquer nível (R-0017), e o `updateTime` de
+ * cada documento no backup (as pré-condições do recálculo na produção, F11-T06.b).
+ */
+export function instantaneoDoBackup(pasta: string): {
+  instantaneo: Instantaneo;
+  atualizacoes: ReadonlyMap<string, string>;
+  descricao: string;
+} {
   const backup = abrirBackup(pasta);
   if (!backup.consultouSubcolecoes) throw new Error('O backup não consultou subcoleções: não tem os dados v2.');
   const docs = new Map<string, Documento>();
+  const atualizacoes = new Map<string, string>();
   for (const colecao of backup.colecoes) {
-    for (const d of backup.documentos(colecao) as DocumentoRest[])
-      docs.set(caminhoRelativo(d.name), decodificarCampos(d.fields));
+    for (const d of backup.documentos(colecao) as DocumentoRest[]) {
+      const caminho = caminhoRelativo(d.name);
+      docs.set(caminho, decodificarCampos(d.fields));
+      if (d.updateTime) atualizacoes.set(caminho, d.updateTime);
+    }
   }
-  return { instantaneo: docs, descricao: `${backup.pasta} (manifesto ${backup.sha256.slice(0, 12)})` };
+  return {
+    instantaneo: docs,
+    atualizacoes,
+    descricao: `${backup.pasta} (manifesto ${backup.sha256.slice(0, 12)})`,
+  };
 }
 
 export type Ler = (metodo: string, url: string, corpo?: unknown) => Promise<{ status: number; json: any }>;

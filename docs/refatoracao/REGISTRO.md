@@ -214,6 +214,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0188](#r-0188) | 2026-12-21 | F11-T01 | Teste de integração antigo do depósito invertido: a restauração vale pela D-87 (a R-0185 não rodou a suíte inteira) | Não |
 | [R-0189](#r-0189) | 2026-12-21 | F11-T04.b | Edição de venda na tela: ajustes gravados, desconto manual, erros do contexto travam o Salvar, nomes do item novo, observação até 2.000, `contextoPreco` da origem nova e prévia do estoque com a conta v2 (AF-04, AF-05) | Não |
 | [R-0190](#r-0190) | 2026-12-21 | F11-T06.a | Um só cálculo do "sem regra": `semRegra.ts` no histórico e nos resumos (`semRegraCentavos`, `schemaVersao` 3), regras, teste diferencial e fatia completa na venda de R$ 0 (AF-07, AF-38) | Não |
+| [R-0191](#r-0191) | 2026-12-21 | F11-T06.b | `audit:recalcular -- --env hml\|prod`: simulação, código de confirmação e, na produção, o plano tirado do `--backup-antes` (RSK-18); F11-T06 concluída | Não |
 
 ## Modelo de entrada
 
@@ -5833,3 +5834,49 @@ Copie o bloco abaixo para cada entrada nova.
   - `git revert` do commit;
   - depois de publicado, publicar a versão anterior do Hosting. Os resumos na versão 3 continuam aceitos pelas regras desta versão; voltar às regras anteriores exige antes regravar os resumos sem o campo (o recálculo do commit anterior).
 - **Pendências geradas:** F11-T06.b (o `audit:recalcular` gravando na homologação e na produção, com simulação, backup antes e código de confirmação) e o passo do recálculo na F11-T10.
+
+## R-0191
+
+**2026-12-21 · F11-T06.b · `audit:recalcular` na homologação e na produção: simulação, código de confirmação e plano tirado do backup (RSK-18)**
+
+- **Decisões e IDs:** F11-T06 concluída (ficha: "o recálculo vai por script com simulação e, na produção, pelo protocolo do AGENTS §6"); RSK-18; D-78; AGENTS.md §2.1, §2.2 e §6; travas do F0-T03 (R-0017) e do F6-T04.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0191)` na mensagem. Sem push.
+- **Ambiente:** local, com a rede bloqueada nos testes. Nenhum acesso à produção nem à homologação: nada foi lido nem gravado nelas.
+- **O que foi feito:**
+  1. **`npm run audit:recalcular -- --env hml|prod`**, novo, em `scripts/audit/lib/recalculoNaNuvem.ts` (`recalcularNaNuvem` e `codigoDoRecalculo`):
+     - simula por padrão: lista os contadores (`Estoques`, `Uso` e `Resumos`) que mudam, cada um com "sobrescrever" ou "criar" e a `schemaVersao`, e mostra o código de confirmação;
+     - grava só com `--apply --confirmar <código>`. O código é o `codigoDeConfirmacao` do `ops:restaurar` e do `migrate`, calculado do destino, da origem, do backup e do que será gravado (caminho, pré-condição e campos, sem os de controle, que dependem da hora);
+     - **na produção:**
+       - o plano sai do `--backup-antes` (`conferirBackupAntes`: backup completo da produção, sem falhas, de no máximo 60 minutos), sem ler a produção (D-78);
+       - a pré-condição de cada escrita é o `updateTime` do documento no backup. Um contador que mudou depois do backup (uma venda nova naquele dia) faz o Firestore recusar o lote, e nada dele é gravado;
+       - a produção só é aberta na hora de gravar, pelo `abrirDestinoNaProducao`;
+     - **na homologação:** o plano sai da leitura da própria homologação (`lerArvore`), com o `updateTime` lido. O `--backup-antes` é recusado;
+     - a escrita é o `aplicarRecalculo` de antes, em lotes de até 400, pela trava da restauração no destino (`exigirEscritaDeRestauracao`): só `update` com pré-condição, só nos caminhos do plano.
+  2. **`scripts/audit/auditar.ts`:**
+     - opções novas `--env`, `--confirmar` e `--backup-antes`;
+     - o `--env` só vale no `recalcular` e sem `--backup`, porque as outras auditorias leem o backup local (D-78), e só aceita `hml` ou `prod`;
+     - o `--confirmar` e o `--backup-antes` sem `--env` são recusados;
+     - sem `--env`, tudo continua como antes: o emulador grava com `--apply`, e o `--backup` só simula.
+  3. **`scripts/audit/lib/instantaneo.ts`:** `instantaneoDoBackup` também devolve o `updateTime` de cada documento (`atualizacoes`).
+  4. **Apoio dos testes:** `tests/suporte/backupSintetico.ts` ganhou a opção `rest`, com documentos REST inteiros por coleção, para o backup sintético ter os dados v2 da raiz sintética migrada.
+  5. **Documentos:**
+     - plano: F11-T06 concluída. Na F11-T10, o passo do recálculo e a ordem: depois das regras novas, porque as de hoje recusam a fatia com o `semRegraCentavos` e o incremento seguinte de um app falharia;
+     - runbook `docs/runbooks/migracao.md` §4 e `README.md` (os comandos);
+     - MAPA (a linha dos scripts do `package.json`).
+- **Testes:**
+  - novos, `scripts/audit/lib/recalculoNaNuvem.test.ts`, 5 casos, com a rede bloqueada, o backup sintético em pasta temporária e um destino falso que passa cada lote pela trava da restauração:
+    - **produção, travas:** sem `--backup-antes`, ou com um de 61 minutos, recusa antes de abrir o destino;
+    - **produção, simulação:** o resumo da versão 2 aparece ("sobrescrever, schemaVersao 3"), com o código de 8 caracteres, sem abrir nem ler a produção;
+    - **produção, gravação:** o código errado recusa sem gravar. O certo grava um lote, com o `updateTime` do backup como pré-condição, a `schemaVersao` 3 e o `semRegraCentavos`;
+    - **homologação:** lê a própria homologação, recusa o `--backup-antes` e grava só o resumo com o código;
+    - **opções:** recusas do `auditar.ts` antes da rede.
+  - O script de verdade, sem rede (`node --import ./tests/suporte/sem-rede.mjs …`), com `--env prod --backup-antes` apontando o backup de 2026-12-18, recusou: "O --backup-antes tem 4512 minutos. Faça outro: o limite é 60."
+- **Como verificar:**
+  - `npx vitest run scripts/audit scripts/migrations/migrar.test.ts scripts/ops` → 197 testes passando (os 5 novos incluídos);
+  - `npm run verify` verde no pre-commit.
+- **Impacto em dados de produção:** nenhum agora. O recálculo na produção é um passo da R9 (F11-T10), com o seu próprio pedido do AGENTS §6, depois das regras e do app. No backup de 2026-12-18 eram 7 resumos (R-0190).
+- **Riscos e pontos de atenção:**
+  - o plano da produção é o do backup. Uma venda gravada depois dele, num dia que o plano regrava, faz o lote ser recusado. Nesse caso, repetir o backup e a simulação, com um código novo;
+  - um aparelho que ainda não atualizou continua somando os resumos sem o "sem regra". O `audit:invariantes` sobre um backup posterior mostra isso, e o recálculo pode ser repetido. A outra saída é a `versaoMinimaApp` (D-86), a decidir na F11-T10.
+- **Como reverter:** `git revert` do commit. O script não grava nada sem `--apply --confirmar`.
+- **Pendências geradas:** o recálculo na homologação e na produção, na F11-T10.
