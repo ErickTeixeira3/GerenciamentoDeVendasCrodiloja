@@ -233,6 +233,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0207](#r-0207) | 2026-12-22 | F12-T06 | Entrada na loja: o admin que não é membro registra o motivo antes de abrir a loja, também pela URL e pela última loja lembrada (AF-20, D-71); a leitura da empresa que falha não abre a sessão e o gate mostra o motivo de cada recusa (AF-21); `Usuarios/{uid}` num repositório só, com o `ultimoContexto` lido (AF-12); SHELL-37 e SHELL-38 | Não |
 | [R-0208](#r-0208) | 2026-12-22 | F12-T05 | Convite: só liga uma conta que já existe, com o texto da D-90 e sem "Criar senha"; a conta que entra prepara o aparelho, e o "Sair" do convite só sai sem envios pendentes (AF-19, RSK-20); `email_verified` fora do aceite, com a conta criada pelo console; testes de regras do aceite; SHELL-39 | Não |
 | [R-0209](#r-0209) | 2026-12-22 | F12-T08 | Versão da release R10: `package.json` e `package-lock.json` em `2.0.2`, mostrada e gravada como `2.0.2+<SHA>` | Não |
+| [R-0210](#r-0210) | 2026-12-22 | F12-T08 | Release R10 (`v2.0.2`): portões verdes no `47fda34`; homologação com Hosting `d428b378d2244412`, ruleset `778411c9-…`, fumaça ok e `versaoMinimaApp` `2.0.2`; backup `pre-r10` e simulações da produção; confirmação recebida, publicação em espera | Não |
 
 ## Modelo de entrada
 
@@ -6979,3 +6980,39 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum agora.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** a publicação da R10 (homologação, produção e `versaoMinimaApp`), cada escrita na produção com o seu pedido do AGENTS.md §6.
+
+## R-0210
+
+**2026-12-22 · F12-T08 · Release R10 (`v2.0.2`): portões, homologação e confirmação da produção recebida, com a publicação em espera**
+
+- **Decisões e IDs:** F12-T08; D-85 e D-86 (R10 = `v2.0.2`; a versão mínima sobe porque as regras novas recusam gravações do app v2.0.1, R-0202); plano §9 (roteiro da release); AGENTS.md §6 (confirmação) e §3, item 7.
+- **Branch e commit:** `refactor/arquitetura`; o commit publicado será o `47fda34` (R-0209). Este registro vai num commit próprio, com `(R-0210)` na mensagem e sem a linha `Co-Authored-By` (pedido do usuário, R-0200). A branch vai para o `origin` neste passo, a pedido do usuário (D-40); a `main` e as tags não vão.
+- **Portões, no `47fda34`:**
+  - `npm run verify`: 217 arquivos, 1.227 testes, 97,14% dos branches no domínio, no pre-commit do R-0209;
+  - `npm run knip`: nenhum código morto;
+  - `npm run check:registro`: 209 entradas e 174 commits desde o `e08771e`;
+  - `npm run check:segredos -- --historico`: 180 commits, nenhum vazamento;
+  - `CRODILOJA_REGRAS_COBERTURA_MINIMA=100 npm run test:rules -- --silent=false`: 14 arquivos, 239 testes, 100,0% das 5.922 expressões;
+  - `npm run test:integracao`: 8 arquivos, 53 testes;
+  - `npm run test:e2e`: 76 aprovados, em 6,7 min;
+  - `npm run rules:gerar -- --conferir`: `firestore.rules` em dia.
+- **Homologação (`crodiloja-hml`):**
+  1. `npm run deploy:hml` do `47fda34`, com a cópia de trabalho limpa: a alteração não commitada do REGISTRO (R-0115, D-92) ficou no `git stash` durante o build e voltou idêntica, conferida por `cmp` com a cópia feita antes. Publicou o Hosting `d428b378d2244412` (antes `01733fab8e4fe726`) e o ruleset `778411c9-ef7c-4946-b23b-25b27263cedc` (antes `ea105a67-4c51-47d5-9f2e-06a20f3b7e00`), em 2026-12-22 às 16:14:55Z. Os índices foram publicados sem mudança.
+  2. O ruleset no ar, lido pela API das Rules, é idêntico ao `firestore.rules` do commit (1.571 linhas).
+  3. **Fumaça sem login**, num Galaxy Tab S4 simulado pelo Playwright, em retrato e paisagem, em `/` e `/e/crodiloja/l/principal/vendas`: ok nos 4 cenários. Login visível, versão `v2.0.2+47fda34`, `/` com `Cache-Control: no-cache`, o bundle com `public, max-age=31536000, immutable`, CSP presente e `X-Frame-Options: DENY`. No console, só a linha de base do App Check, a mesma da R9: `requestStorageAccess: Permission denied` e, num cenário, o 403 do reCAPTCHA Enterprise com o aviso de espera do App Check.
+  4. **`Sistema/app.versaoMinimaApp`** de `"2.0.1"` para `"2.0.2"` (`versao` 2 → 3), às 16:15:43Z, código `E4AEADAA`, conferido pela leitura depois da gravação. O script temporário (`versaoMinima.mjs`, na pasta de rascunho da sessão, fora do repositório) usa as travas de `scripts/ops/lib`: `abrirSessaoDeEscrita`, com o commit do documento inteiro e o `updateTime` lido como pré-condição, e, na produção, `conferirBackupAntes`.
+  5. Sem a senha da homologação no ambiente, não houve teste com login, como na R9. A decisão do `VersionGate` está nos testes de unidade.
+- **Produção (`crodiloja-599eb`), só leitura até agora:**
+  1. Backup `npm run backup:prod -- --rotulo pre-r10` → `C:\Users\erick\crodiloja-backups\2026-12-22-pre-r10` (2.368 documentos, 1.910 em subcoleções, Hosting `8585496fcf77fb2e`, manifesto `ab0413aa6976…`), terminado às 16:16:19Z.
+  2. Auditorias sobre esse backup, sem rede: `audit:schema` ok; `audit:invariantes` ok; `audit:recalcular` com 0 contadores diferentes.
+  3. Simulações, sem publicar nem gravar:
+     - `npm run deploy:prod -- --so hosting,firestore:rules`: código `3F061370`, com a cópia de trabalho limpa (o mesmo stash, devolvido idêntico). Os índices ficam de fora: o `firestore.indexes.json` não mudou desde o `dbec3a5`;
+     - `versaoMinima.mjs crodiloja-599eb 2.0.2 --backup-antes …pre-r10`: `versaoMinimaApp` `"2.0.1"` → `"2.0.2"`, `versao` 2 → 3, pré-condição `updateTime` `2026-12-22T11:37:06.577568Z`, código `D4966032`.
+  4. No ar, conferido pelas APIs: Hosting `8585496fcf77fb2e` e ruleset `0303d5af-45b0-44f0-966f-bf13c691f1a4` (1.440 linhas, o da R9), sem mudança.
+- **Auditoria a pedido do usuário:** antes de repetir os pedidos, o usuário pediu para auditar se estava tudo certo (uma resposta tinha saído em inglês). Foram conferidos a ordem e o registro dos 8 commits da F12, o `check:registro`, os status das fichas no plano, os testes de aceite de cada ficha, o `firestore.rules` contra o gerador, o ruleset da homologação contra o commit, a produção intocada e os dois códigos das simulações, que se repetiram. Nada fora do lugar.
+- **Confirmação do usuário:** na conversa de 2026-12-22, aos dois pedidos do AGENTS.md §6 (1 de 2: deploy, código `3F061370`; 2 de 2: `versaoMinimaApp`, código `D4966032`), o usuário respondeu: "confirmo as duas. já faça o commit e push de tudo, só aguarde pra publicar em produção, confirme se ta tudo certo antes disso". A publicação fica em espera até a conferência do envio e a liberação do usuário. O código `3F061370` é do `47fda34`, e este registro muda o `HEAD`: para publicar exatamente o que foi confirmado, o deploy roda com a cópia de trabalho no `47fda34` (checkout destacado), e a branch volta ao seu topo depois. Se o backup `pre-r10` passar de 60 minutos (17:16Z), o código da versão mínima perde a validade: novo backup, nova simulação e novo pedido.
+- **Mudança visível:** na homologação, a R10. Na produção, nenhuma ainda.
+- **Impacto em dados de produção:** nenhum. Só leituras e um backup.
+- **Como verificar:** `https://crodiloja-hml.web.app` mostra `v2.0.2+47fda34` no login; `git log origin/refactor/arquitetura -1` dá este commit.
+- **Como reverter (homologação):** Hosting `firebase hosting:clone crodiloja-hml@01733fab8e4fe726 crodiloja-hml:live`; regras pelo `deploy:hml -- --so firestore:rules` do `dbec3a5`; `versaoMinimaApp` de volta a `"2.0.1"` pelo mesmo script.
+- **Pendências geradas:** a publicação na produção (as duas ações confirmadas), a tag local `v2.0.2` no `47fda34`, a conclusão da F12-T08 no plano e o §8 do AGENTS.md, num registro próprio.
