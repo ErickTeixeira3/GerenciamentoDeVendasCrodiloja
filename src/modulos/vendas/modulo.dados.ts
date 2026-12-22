@@ -9,7 +9,6 @@ export const DADOS_DE_VENDAS: ModuloDadosDef = {
   colecoes: [COLECAO_DE_VENDAS, COLECAO_DE_CUSTOS_DAS_VENDAS],
   eventos: EVENTOS_DE_VENDAS,
   acoes: {
-    'edicao.editar': { grupo: 'loja.configurar' },
     'venda.registrar': { grupo: 'pdv.vender' },
     'venda.descontoManual': { grupo: 'desconto.manual' },
     'venda.desligarDesconto': { grupo: 'desconto.manual' },

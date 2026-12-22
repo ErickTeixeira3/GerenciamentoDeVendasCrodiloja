@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { ACOES_DECLARADAS, COLECOES_DECLARADAS, MODULOS_DE_DADOS } from '@app/modulos';
+import { ACOES_DA_PLATAFORMA } from '@plataforma/acesso/acesso';
 import { TETO_DO_ESTOQUE_DELTA } from '@plataforma/infra/esquemas/plataforma';
 
 import { TODOS_OS_ESQUEMAS } from '../modelo/manifestos';
@@ -67,6 +68,20 @@ export const ENTIDADES_DO_ESTOQUE_NA_AUDITORIA = ['Venda', 'Movimento', 'Reposic
 
 const ler = (raiz: string, arquivo: string) => fs.readFileSync(path.join(raiz, arquivo), 'utf8').replace(/\r\n/g, '\n');
 
+/**
+ * As ações que o trecho de um dono pode citar (F12-T07, AF-23; D-72): as da plataforma, as do próprio módulo e as dos
+ * módulos que ele declara em `dependeDe`. Assim, mudar as ações de um módulo não quebra em silêncio o trecho de outro.
+ */
+export function acoesVisiveisDe(dono: string): ReadonlySet<string> {
+  const modulo = MODULOS_DE_DADOS.find((m) => m.id === dono);
+  const donos = modulo ? [modulo.id, ...modulo.dependeDe] : [];
+  const visiveis = new Set(Object.keys(ACOES_DA_PLATAFORMA));
+  for (const m of MODULOS_DE_DADOS.filter((x) => donos.includes(x.id))) {
+    for (const acao of Object.keys(m.acoes ?? {})) visiveis.add(acao);
+  }
+  return visiveis;
+}
+
 /** Os trechos: o da plataforma e o de cada módulo de dados que declara coleções, na ordem dos módulos. */
 export function fragmentosDoApp(raiz: string): Fragmento[] {
   const fontes = [
@@ -76,7 +91,7 @@ export function fragmentosDoApp(raiz: string): Fragmento[] {
       arquivo: `src/modulos/${m.id}/regras.rules`,
     })),
   ];
-  return fontes.map((f) => ({ ...f, texto: ler(raiz, f.arquivo) }));
+  return fontes.map((f) => ({ ...f, texto: ler(raiz, f.arquivo), acoesVisiveis: acoesVisiveisDe(f.dono) }));
 }
 
 export function montarRegrasV2(raiz: string, opcoes: { tetoDoEstoque?: number } = {}): Montagem {

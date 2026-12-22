@@ -1,6 +1,7 @@
 // Regras de aplicação da equipe da empresa e das lojas (F8-T01; D-57, D-71; plano §5.5). Desde a F12-T03 (AF-16, D-93), as
 // invariantes valem no caso de uso (`salvarMembro.ts`), contra os membros lidos na transação da gravação.
 import {
+  PAPEIS_DA_LOJA,
   pode,
   resolverPermissoes,
   SEM_PERMISSOES,
@@ -13,6 +14,9 @@ import {
 import type { Registro } from '@plataforma/registros/registro';
 
 export { SEM_PERMISSOES, type PapelDaEmpresa, type PapelDaLoja, type Permissoes };
+
+/** Os papéis de loja: a consulta da equipe de uma loja (D-94) pede os membros com um deles na loja. */
+export const PAPEIS_NA_LOJA = Object.keys(PAPEIS_DA_LOJA) as readonly PapelDaLoja[];
 
 export type EscopoDeGestao = 'empresa' | 'lojas' | 'vendedores' | 'nenhum';
 
@@ -54,6 +58,13 @@ export function escopoDeGestaoDaEquipe(
   if (pode(ator, 'equipe.gerirVendedores', lojaAtualId, acoes)) return 'vendedores';
   return 'nenhum';
 }
+
+/**
+ * A loja a que a equipe vista se limita (F12-T07, D-94): quem administra a equipe da empresa vê todos (`undefined`); o
+ * gerente de uma loja, só os membros e os convites da loja aberta, que é o que as regras deixam ele ler.
+ */
+export const lojaDaEquipeVista = (escopo: EscopoDeGestao, lojaAtualId: string | undefined): string | undefined =>
+  escopo === 'empresa' || escopo === 'lojas' ? undefined : lojaAtualId;
 
 const ehVendedorSoDaLoja = (alvo: Pick<EntradaDeMembro, 'papelEmpresa' | 'lojas'>, lojaId: string): boolean => {
   if (alvo.papelEmpresa !== null) return false;

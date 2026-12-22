@@ -4,6 +4,7 @@ import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { dataDoInstante } from '@plataforma/dominio/datas';
 import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
+import type { FiltroDeLeitura } from '@plataforma/infra/leitura';
 import { criarEntidadesV2, gravarEConfirmar, type ContextoDaGravacaoV2 } from '@plataforma/infra/repositorioBaseV2';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 
@@ -16,6 +17,7 @@ import type {
 } from '../aplicacao/equipe';
 import {
   montarDadosDoMembro,
+  PAPEIS_NA_LOJA,
   SEM_PERMISSOES,
   type EntradaDeMembro,
   type MembroDaEquipe,
@@ -65,6 +67,13 @@ function conviteDeDoc(empresaId: string, id: string, d: Dados): ConviteDaEquipe 
   };
 }
 
+/**
+ * A consulta de uma loja só (D-94): os membros ou convites com papel nela. As regras provam este filtro para o gerente
+ * da loja (`temGrupoNumaDasLojas`); sem loja, a consulta é a equipe toda.
+ */
+const filtroDaLoja = (soDaLoja: string | undefined): readonly FiltroDeLeitura[] =>
+  soDaLoja ? [{ campo: `lojas.${soDaLoja}`, op: 'in', valor: PAPEIS_NA_LOJA }] : [];
+
 export function criarRepositorioDeEquipeV2(ctx: ContextoDoRepositorioV2, chaves: ChavesDaEquipe): RepositorioDeEquipe {
   const membrosEnt = criarEntidadesV2(chaves.membros, ctx, {
     entidade: 'Membro',
@@ -78,9 +87,9 @@ export function criarRepositorioDeEquipeV2(ctx: ContextoDoRepositorioV2, chaves:
   });
 
   return {
-    async listarMembros() {
+    async listarMembros(soDaLoja) {
       try {
-        const docs = await ctx.leitor.consultarColecao(chaves.membros, []);
+        const docs = await ctx.leitor.consultarColecao(chaves.membros, filtroDaLoja(soDaLoja));
         const lista = docs
           .filter((doc) => doc.dados['excluido'] !== true)
           .map((doc) => membroDeDoc(doc.id, doc.dados))
@@ -126,23 +135,23 @@ export function criarRepositorioDeEquipeV2(ctx: ContextoDoRepositorioV2, chaves:
     /**
      * Grava o membro numa transação (F12-T03): relê nela cada membro da empresa (a lista vem da consulta, que a
      * transação não faz) e só grava se a conferência do caso de uso aceitar o que está no servidor. Um membro mudado em
-     * outro aparelho no meio faz a transação repetir com o dado novo.
+     * outro aparelho no meio faz a transação repetir com o dado novo. Com `soDaLoja` (D-94), lê só os membros da loja:
+     * um alvo fora deles é tratado como novo, e, se já existir em outra loja, as regras recusam a gravação.
      */
-    async salvarMembro(entrada: EntradaDeMembro, conferir: ConferenciaDaEquipe) {
+    async salvarMembro(entrada: EntradaDeMembro, conferir: ConferenciaDaEquipe, soDaLoja?: string) {
       const uidAlvo = entrada.uid.trim();
       if (!uidAlvo) return falha(erroApp('dados.invalidos'));
       let ids: readonly string[];
       try {
-        ids = (await ctx.leitor.consultarColecao(chaves.membros, [])).map((doc) => doc.id);
+        ids = (await ctx.leitor.consultarColecao(chaves.membros, filtroDaLoja(soDaLoja))).map((doc) => doc.id);
       } catch (causa) {
         return falha(erroApp('acesso.negado', { causa }));
       }
       const dados = montarDadosDoMembro(entrada);
+      const aLer = soDaLoja ? ids : [...new Set([...ids, uidAlvo])];
 
       return ctx.unidadeDeTrabalho.emTransacao(async (t) => {
-        const lidos = await Promise.all(
-          [...new Set([...ids, uidAlvo])].map(async (id) => ({ id, doc: await t.ler(membrosEnt.alvo(id)) })),
-        );
+        const lidos = await Promise.all(aLer.map(async (id) => ({ id, doc: await t.ler(membrosEnt.alvo(id)) })));
         const membros = lidos.flatMap(({ id, doc }) => (doc && doc['excluido'] !== true ? [membroDeDoc(id, doc)] : []));
         const conferido = conferir(membros);
         if (!conferido.ok) return conferido;
@@ -180,9 +189,9 @@ export function criarRepositorioDeEquipeV2(ctx: ContextoDoRepositorioV2, chaves:
       });
     },
 
-    async listarConvites() {
+    async listarConvites(soDaLoja) {
       try {
-        const docs = await ctx.leitor.consultarColecao(chaves.convites, []);
+        const docs = await ctx.leitor.consultarColecao(chaves.convites, filtroDaLoja(soDaLoja));
         const lista = docs
           .filter((doc) => doc.dados['excluido'] !== true)
           .map((doc) => conviteDeDoc(ctx.empresaId, doc.id, doc.dados))

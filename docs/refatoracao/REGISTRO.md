@@ -228,6 +228,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0202](#r-0202) | 2026-12-22 | F12-T02 | Auditoria conferida por registro com um acesso só (`docDaAuditoria`/`conferenciaDaAuditoria`), saldo só com o movimento da operação, `Versoes` exigida nas entidades versionadas e pior caso do lote no cabeçalho (venda: 13 de 20); push anterior registrado | Não |
 | [R-0203](#r-0203) | 2026-12-22 | F12-T01 | Situação das lojas: a cópia `situacaoLojas` só muda com a loja da operação no mesmo lote, a loja confere a cópia e só o admin reativa a encerrada (D-89); lote da loja no cabeçalho (17 de 20) | Não |
 | [R-0204](#r-0204) | 2026-12-22 | F12-T03 | Equipe: um titular só, só o admin mexe no titular (D-93), e as invariantes no caso de uso `salvarMembroDaEquipe`, conferidas na transação da gravação contra os membros do servidor (AF-16); SHELL-33 | Não |
+| [R-0205](#r-0205) | 2026-12-22 | F12-T07 | Tenancy e dependência nas regras: chave dos erros enviados com conta, empresa e loja (AF-22); `edicao.editar` em `origens` e o gerador recusa ação de módulo fora do dono (AF-23); o gerente de loja lê só os membros e convites das suas lojas, com a consulta pela loja provada pelas regras (AF-24, D-94); SHELL-34 | Não |
 
 ## Modelo de entrada
 
@@ -6626,3 +6627,91 @@ Copie o bloco abaixo para cada entrada nova.
   - a transferência da titularidade pelo admin (D-93, por script ou pelo painel) não foi construída. Uma troca em dois passos pela tela é recusada (zero ou dois titulares), e o caminho é um script que grave os dois membros juntos. Fica como sugestão (AGENTS.md §2.12).
 - **Como reverter:** `git revert` do commit e `npm run rules:gerar`. Nas regras publicadas, as anteriores (ruleset `0303d5af-…`, R-0200).
 - **Pendências geradas:** a ferramenta de transferência da titularidade pelo admin, quando o usuário pedir (D-93).
+
+## R-0205
+
+**2026-12-22 · F12-T07 · Tenancy e dependência nas regras: chave dos erros enviados com conta, empresa e loja, ação das edições em `origens` e equipe do gerente de loja só das suas lojas (AF-22, AF-23, AF-24, D-94)**
+
+- **Decisões e IDs:** F12-T07; AF-22, AF-23, AF-24; D-94 (resposta à Q-38); D-72, D-73; AGENTS §2.13; plano §5.5 (matriz de permissões); checklist SHELL-34 (novo).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0205)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:rules`, do `test:integracao` e do `test:e2e`. Nada foi lido nem gravado na produção.
+- **O que foi feito:**
+  1. **Chave dos erros enviados (AF-22)** (`src/plataforma/infra/errosApp/repositorio.ts`):
+     - a nova `chaveDosEnviados(uid, empresaId, lojaId)` dá `erros:{uid}:{empresa}:{loja}:enviados` (com `chaveLocal`). Um erro sem loja, como o do login ou o do painel da plataforma, fica em `erros:{uid}:enviados` (`chaveDaConta`). A troca de conta apaga as duas, porque as chaves levam a conta (F4-T06);
+     - a chave antiga, `crodiloja_erros_enviados` (`CHAVE_ANTIGA_DOS_ENVIADOS`), é apagada quando o repositório é criado. O pior caso é um erro já enviado ir de novo uma vez, e o id determinístico o barra no servidor (`documento.existente`).
+  2. **Ação das edições (AF-23):**
+     - a `edicao.editar` passou de `src/modulos/vendas/modulo.dados.ts` para `src/modulos/origens/modulo.dados.ts`, com o mesmo grupo (`loja.configurar`). A coleção `Edicoes` é de `origens`, que não depende de `vendas`;
+     - o gerador recusa a volta disso: cada trecho de regras ganha as ações visíveis (`Fragmento.acoesVisiveis`), que são as da plataforma, as do dono e as dos módulos em `dependeDe` (`acoesVisiveisDe`, `scripts/rules/regrasV2.ts`). Uma ação fora delas vira o problema "ação de um módulo fora do dono" (`trocarPermissoes`, `scripts/rules/montar.ts`). Isso cobre o que o dependency-cruiser não vê, porque ele não lê os `.rules`.
+  3. **Equipe do gerente de loja (AF-24, D-94):**
+     - **regras:**
+       - o gerador ganhou o `podeNumaDasLojas(m, 'acao', lojas)`, que vira `temGrupoNumaDasLojas(m, g, lojas)`. Ele é desenrolado nas 10 lojas do membro: o membro tem o grupo numa loja que está no mapa `lojas` do alvo com um papel de loja;
+       - no `src/plataforma/regras.rules`, o `leitorDaEquipe(m, emp, lojas)` recebe o mapa `lojas` do membro ou do convite lido. O titular e o gerente da empresa leem todos, e o gerente de uma loja só os das lojas em que é gerente;
+       - a regra de `Membros` separou `get` e `list`. No `get`, um membro que ainda não existe é lido como `{}`, e só quem lê a equipe toda vê que ele não existe, como a gravação precisa para saber se cria. No `list`, a regra prova o filtro da consulta;
+       - nos convites, `leitorDoConvite` passa `conv.lojas`;
+     - **app:**
+       - a porta `RepositorioDeEquipe` (`equipe.ts`) ganhou o `soDaLoja` opcional em `listarMembros`, `listarConvites` e `salvarMembro`. O repositório v2 consulta pela loja com `lojas.<id> in ['gerente', 'vendedor']` (`filtroDaLoja`, com `PAPEIS_NA_LOJA` de `membros.ts`);
+       - com a loja, a transação de `salvarMembro` relê só os membros dela. Um alvo fora deles é tratado como novo; se ele já existir em outra loja, as regras recusam a gravação;
+       - a nova `lojaDaEquipeVista(escopo, lojaAtualId)` (`membros.ts`) dá a loja aberta ao gerente de loja e nada a quem administra a empresa. O caso de uso `salvarMembroDaEquipe` e a `TelaDeEquipe.tsx` a usam;
+       - o leitor em memória (`casaFiltroDocumento`, `src/plataforma/infra/leituraConsultas.ts`) passou a resolver campos com ponto (`lojas.principal`), como o `where` do Firestore;
+     - **medição (D-94):** coube no limite, e não precisa de nova decisão:
+       - só leituras mudaram. O `get` de um membro continua com 2 acessos (membro e empresa);
+       - a conta estática dos lotes não mudou: venda com 13 e loja com 17 de 20;
+       - o `firestore.rules` foi gerado de novo, com 1.570 linhas e 5.922 expressões (eram 5.690).
+- **Por quê:**
+  - AF-22: num aparelho com mais de uma conta ou loja, o controle dos erros enviados era compartilhado;
+  - AF-23: mudar as ações de `vendas` quebrava as regras de `origens` sem aviso;
+  - AF-24: o gerente de uma loja via nomes, papéis e convites de todas as lojas.
+- **Mudança visível** (SHELL-34, D-94): na Equipe, o gerente de uma loja vê só os membros e os convites da loja aberta. O titular e o gerente da empresa veem todos, como antes.
+- **Arquivos:**
+  - novos: `tests/rules/v2/equipeDaLoja.test.ts` e `tests/e2e/equipeDaLoja.spec.ts`;
+  - alterados:
+    - `src/plataforma/infra/errosApp/{repositorio.ts, repositorio.test.ts}` e `src/plataforma/infra/leituraConsultas.ts`;
+    - `src/modulos/origens/modulo.dados.ts` e `src/modulos/vendas/modulo.dados.ts`;
+    - `scripts/rules/{montar.ts, regrasV2.ts, regras.test.ts}`, `src/plataforma/regras.rules` e `firestore.rules`;
+    - `src/modulos/equipe/aplicacao/{equipe.ts, membros.ts, salvarMembro.ts, salvarMembro.test.ts}`, `src/modulos/equipe/infra/{repositoriosV2.ts, repositoriosV2.test.ts}` e `src/modulos/equipe/ui/TelaDeEquipe.tsx`;
+    - `tests/rules/v2/matriz.test.ts` e `tests/integracao/equipe.test.ts`;
+  - documentação:
+    - plano: o status da F12-T07 e duas linhas na matriz do §5.5 ("ver a equipe" da própria loja e de outra loja);
+    - diagnóstico: o SHELL-34 no §9;
+    - matriz de verificação: o SHELL-34, com 212 itens e 93 com E2E;
+    - MAPA: a chave dos erros e a linha das regras;
+    - este registro.
+- **Testes:**
+  - unidade:
+    - `repositorio.test.ts` dos erros (+1 caso): a chave com a conta, a empresa e a loja, a da conta sem loja e a antiga apagada;
+    - `regras.test.ts` (+1 caso): a ação de um módulo fora do dono é recusada, com as ações visíveis de `origens`, `relatorios` e da plataforma;
+    - `repositoriosV2.test.ts` da equipe (+1 caso): com a loja, a lista e a releitura na gravação trazem só os membros e convites dela;
+    - `salvarMembro.test.ts` (+1 caso): o gerente da loja passa a loja aberta, e o titular e o gerente da empresa não passam;
+  - regras:
+    - `tests/rules/v2/equipeDaLoja.test.ts` (novo, 7 casos):
+      - o gerente da loja 1 lê o vendedor da loja 1 e o próprio membro;
+      - ele não lê o vendedor e o gerente da loja 2, o titular nem o gerente da empresa;
+      - o gerente da loja 2 é negado na loja 1;
+      - a lista pela própria loja passa; a lista inteira e a de outra loja são negadas;
+      - o titular e o gerente da empresa listam todos, e o titular de outra empresa e o vendedor são negados;
+      - só quem lê a equipe toda lê o membro que não existe;
+      - os convites seguem a mesma regra;
+    - `matriz.test.ts` (+2 linhas): ver a equipe da própria loja e a de outra loja;
+  - integração: `tests/integracao/equipe.test.ts` (+1 caso, F12-T07). No emulador, o gerente da loja:
+    - tem a lista inteira negada;
+    - lista pela loja;
+    - grava um vendedor dela;
+    - tem recusada a gravação por cima do vendedor de outra loja, que não muda;
+  - E2E: `equipeDaLoja.spec.ts` › [F12-T07] o gerente de uma loja vê só a equipe e os convites da loja dele (@SHELL-34);
+  - rodadas:
+    - `npx vitest run src/modulos/equipe`: 23 testes;
+    - `npm run check:dependencias`: sem violações (735 módulos);
+    - `npm run test:integracao`: 7 arquivos, 50 testes aprovados;
+    - `CRODILOJA_REGRAS_COBERTURA_MINIMA=100 npm run test:rules -- --silent=false`: 13 arquivos, 231 testes, 100,0% das 5.922 expressões; lote da venda com 13 acessos de 20, teto do estoque em 17;
+    - `npm run test:e2e`: 72 aprovados (5,5 min).
+- **Como verificar:**
+  - rode `npm run test:rules -- tests/rules/v2/equipeDaLoja.test.ts`, `npm run test:integracao -- tests/integracao/equipe.test.ts` e `npx vitest run src/plataforma/infra/errosApp scripts/rules`;
+  - na tela Equipe, um gerente de loja vê só a equipe da loja dele.
+- **Impacto em dados de produção:** nenhum agora. Sai na R10 (F12-T08).
+  - A produção tem só a loja `principal`, sem gerente de loja (backup `2026-12-22-pos-r9`).
+  - O app v2.0.1 lista a equipe inteira, o que é negado ao gerente de loja pelas regras novas. Como não há gerente de loja na produção, ninguém é afetado até a R10.
+- **Riscos e pontos de atenção:**
+  - um gerente de várias lojas vê a equipe da loja aberta, e não a de todas as suas lojas. Para ver outra, ele troca de loja;
+  - o gerente da loja não vê o titular nem o gerente da empresa na Equipe, que, pela D-94, não são membros das lojas dele.
+- **Como reverter:** `git revert` do commit e `npm run rules:gerar`. Nas regras publicadas, as anteriores (ruleset `0303d5af-…`, R-0200).
+- **Pendências geradas:** nenhuma.

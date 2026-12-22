@@ -7,7 +7,8 @@
 // - o trecho escrito à mão da plataforma e de cada módulo (`regras.rules`), que só cobre as próprias coleções;
 // - as coleções reservadas, que negam tudo.
 // Confere que toda coleção declarada tem regra, que cada trecho só cobre as coleções do dono, que toda ação citada
-// existe e que nenhuma regra passa de 10 acessos (`get`, `getAfter`, `exists`, `existsAfter`) na conta estática.
+// existe e é do dono, da plataforma ou de um módulo de que ele depende (AF-23), e que nenhuma regra passa de 10 acessos
+// (`get`, `getAfter`, `exists`, `existsAfter`) na conta estática.
 import { GRUPOS, PAPEIS_DA_EMPRESA, PAPEIS_DA_LOJA, resolverPermissoes } from '@plataforma/acesso/acesso';
 import type { AcaoDef } from '@plataforma/acesso/acesso';
 import { chaveDaColecao, type DeclaracaoDeColecao, type ManifestoDeEsquemas } from '@plataforma/registros/colecoes';
@@ -22,6 +23,8 @@ export interface Fragmento {
   /** Caminho do arquivo, para as mensagens. */
   readonly arquivo: string;
   readonly texto: string;
+  /** As ações que o trecho pode citar: as da plataforma, as do dono e as dos módulos de que ele depende (D-72). */
+  readonly acoesVisiveis?: ReadonlySet<string>;
 }
 
 export interface EntradaDaMontagem {
@@ -125,11 +128,15 @@ const GRUPOS_DE_LOJA = GRUPOS.entradas()
   .filter(([, g]) => g.escopo === 'loja')
   .map(([id]) => id);
 
-/** Troca `pode(m, 'acao', l)`, `podeNaEmpresa(m, 'acao')` e `podeEmAlgumaLoja(m, 'acao')` pela conferência do grupo. */
+/**
+ * Troca `pode(m, 'acao', l)`, `podeNaEmpresa(m, 'acao')`, `podeEmAlgumaLoja(m, 'acao')` e
+ * `podeNumaDasLojas(m, 'acao', lojas)` pela conferência do grupo.
+ */
 export function trocarPermissoes(
   texto: string,
   acoes: ReadonlyMap<string, AcaoDef>,
   arquivo: string,
+  visiveis?: ReadonlySet<string>,
 ): { texto: string; problemas: string[]; usadas: Set<string> } {
   const problemas: string[] = [];
   const usadas = new Set<string>();
@@ -137,6 +144,7 @@ export function trocarPermissoes(
     const def = acoes.get(acao);
     if (!def) problemas.push(`${arquivo}: ação não declarada (${acao})`);
     else usadas.add(acao);
+    if (def && visiveis && !visiveis.has(acao)) problemas.push(`${arquivo}: ação de um módulo fora do dono (${acao})`);
     return def?.grupo ?? acao;
   };
   const trocado = texto
@@ -151,8 +159,13 @@ export function trocarPermissoes(
     })
     .replace(/\bpodeEmAlgumaLoja\((\w+),\s*'([^']+)'\)/g, (_, m: string, acao: string) => {
       return `temGrupoEmAlgumaLoja(${m}, ${textoDasRegras(grupoDe(acao))})`;
+    })
+    .replace(/\bpodeNumaDasLojas\((\w+),\s*'([^']+)',\s*([\w.]+)\)/g, (_, m: string, acao: string, lojas: string) => {
+      return `temGrupoNumaDasLojas(${m}, ${textoDasRegras(grupoDe(acao))}, ${lojas})`;
     });
-  if (/\bpode(NaEmpresa|EmAlgumaLoja)?\(/.test(trocado)) problemas.push(`${arquivo}: \`pode\` fora do formato`);
+  if (/\bpode(NaEmpresa|EmAlgumaLoja|NumaDasLojas)?\(/.test(trocado)) {
+    problemas.push(`${arquivo}: \`pode\` fora do formato`);
+  }
   return { texto: trocado, problemas, usadas };
 }
 
@@ -174,6 +187,17 @@ function funcoesDePermissao(tetoDeLojas: number): string {
     '      let ls = m.permissoes.lojas.values();',
     `      return g in m.permissoes.empresa`,
     ...indices.map((i) => `        || (ls.size() > ${i} && g in ls[${i}])`),
+    '        ;',
+    '    }',
+    '    // O grupo numa das lojas do alvo (D-94): `lojas` é o mapa de papéis de um membro ou de um convite. Quem tem o',
+    '    // grupo só numa loja consulta pela loja (`lojas.<id> in papéis`), e a regra prova o filtro.',
+    '    function temGrupoNumaDasLojas(m, g, lojas) {',
+    '      let ls = m.permissoes.lojas.keys();',
+    `      return g in m.permissoes.empresa`,
+    ...indices.map(
+      (i) =>
+        `        || (ls.size() > ${i} && g in m.permissoes.lojas[ls[${i}]] && lojas.get(ls[${i}], null) in ${lista(papeisDaLoja)})`,
+    ),
     '        ;',
     '    }',
     '    // As permissões resolvidas dos papéis (`resolverPermissoes`, D-71): o membro gravado precisa trazer exatamente',
@@ -259,8 +283,8 @@ export function montarRegras(entrada: EntradaDaMontagem): Montagem {
   const problemas = conferirCobertura(entrada);
   const acoes = new Map(entrada.acoes);
   const usadas = new Set<string>();
-  const trocar = (texto: string, arquivo: string) => {
-    const r = trocarPermissoes(texto, acoes, arquivo);
+  const trocar = (texto: string, arquivo: string, visiveis?: ReadonlySet<string>) => {
+    const r = trocarPermissoes(texto, acoes, arquivo, visiveis);
     problemas.push(...r.problemas);
     for (const a of r.usadas) usadas.add(a);
     return r.texto;
@@ -300,7 +324,7 @@ export function montarRegras(entrada: EntradaDaMontagem): Montagem {
     auditoria.texto,
     '    // ======================= Estrutura (gerada dos esquemas; scripts/rules/estrutura.ts) =======================',
     ...estrutura,
-    ...entrada.fragmentos.map((f) => trocar(f.texto, f.arquivo)),
+    ...entrada.fragmentos.map((f) => trocar(f.texto, f.arquivo, f.acoesVisiveis)),
     '    // ======================= Coleções reservadas (§2.6): negam tudo até o recurso existir =======================',
     ...reservadas,
     ...(arquivadasNaRaiz.length > 0

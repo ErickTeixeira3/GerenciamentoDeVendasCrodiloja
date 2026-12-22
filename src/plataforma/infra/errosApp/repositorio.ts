@@ -1,6 +1,6 @@
 // Repositório de erros do app (F8-T08; D-78; plano §5.1 e §5.2): grava em `ErrosApp/{uid}-{AAAA-MM-DD}-{hash}`
 // (somente criação, deduplicado no aparelho) e lista erros recentes para o diagnóstico do admin da plataforma.
-import type { ArmazenamentoLocal } from '../../aplicacao/armazenamentoLocal';
+import { chaveDaConta, chaveLocal, type ArmazenamentoLocal } from '../../aplicacao/armazenamentoLocal';
 import type { Autenticacao } from '../../aplicacao/autenticacao';
 import type { Relogio } from '../../aplicacao/portas';
 import type {
@@ -16,7 +16,8 @@ import { prepararErroDoApp, type ValorDeContexto } from '../../dominio/errosApp'
 import type { Leitor } from '../leitura';
 import { gravarEConfirmar, SCHEMA_VERSAO_GRAVADA } from '../repositorioBaseV2';
 
-const CHAVE_ENVIADOS = 'crodiloja_erros_enviados';
+/** A chave antiga, sem conta, empresa e loja (AF-22): apagada quando o repositório é criado. */
+export const CHAVE_ANTIGA_DOS_ENVIADOS = 'crodiloja_erros_enviados';
 const LIMITE_CHAVES_LOCAIS = 100;
 
 export interface DependenciasDeErrosApp {
@@ -29,8 +30,18 @@ export interface DependenciasDeErrosApp {
   readonly appVersao: string;
 }
 
-function lerEnviados(armazenamento: ArmazenamentoLocal): string[] {
-  const bruto = armazenamento.ler(CHAVE_ENVIADOS);
+/**
+ * Os erros já enviados ficam numa chave com a conta, a empresa e a loja (F12-T07, AF-22; AGENTS §2.13). Um erro sem
+ * loja (o login, o painel da plataforma) fica na chave da conta. A troca de conta apaga as duas (F4-T06).
+ */
+export function chaveDosEnviados(uid: string, empresaId: string | null, lojaId: string | null): string {
+  return empresaId && lojaId
+    ? chaveLocal('erros', { uid, empresaId, lojaId }, 'enviados')
+    : chaveDaConta('erros', uid, 'enviados');
+}
+
+function lerEnviados(armazenamento: ArmazenamentoLocal, chave: string): string[] {
+  const bruto = armazenamento.ler(chave);
   if (!bruto) return [];
   try {
     const salvo: unknown = JSON.parse(bruto);
@@ -40,14 +51,16 @@ function lerEnviados(armazenamento: ArmazenamentoLocal): string[] {
   }
 }
 
-function salvarEnviado(armazenamento: ArmazenamentoLocal, id: string): void {
-  const atual = lerEnviados(armazenamento);
+function salvarEnviado(armazenamento: ArmazenamentoLocal, chave: string, id: string): void {
+  const atual = lerEnviados(armazenamento, chave);
   if (atual.includes(id)) return;
-  armazenamento.gravar(CHAVE_ENVIADOS, JSON.stringify([...atual, id].slice(-LIMITE_CHAVES_LOCAIS)));
+  armazenamento.gravar(chave, JSON.stringify([...atual, id].slice(-LIMITE_CHAVES_LOCAIS)));
 }
 
 export function criarRepositorioDeErrosApp(deps: DependenciasDeErrosApp): RegistradorDeErros & LeitorDeErrosApp {
   const emMemoria = new Set<string>();
+  // Sem a chave antiga, um erro já enviado pode ir de novo uma vez: o id determinístico o barra no servidor.
+  deps.armazenamento.remover(CHAVE_ANTIGA_DOS_ENVIADOS);
 
   return {
     async registrar(erro: unknown, opcoes: ContextoDoErro = {}) {
@@ -65,7 +78,8 @@ export function criarRepositorioDeErrosApp(deps: DependenciasDeErrosApp): Regist
         ...(opcoes.contexto ? { contexto: opcoes.contexto } : {}),
       });
 
-      if (emMemoria.has(preparado.id) || lerEnviados(deps.armazenamento).includes(preparado.id)) return;
+      const chave = chaveDosEnviados(conta.uid, opcoes.empresaId ?? null, opcoes.lojaId ?? null);
+      if (emMemoria.has(preparado.id) || lerEnviados(deps.armazenamento, chave).includes(preparado.id)) return;
       emMemoria.add(preparado.id);
 
       try {
@@ -81,7 +95,7 @@ export function criarRepositorioDeErrosApp(deps: DependenciasDeErrosApp): Regist
           );
         });
         if (res.ok || res.erro.codigo === 'documento.existente' || res.erro.codigo === 'acesso.negado') {
-          salvarEnviado(deps.armazenamento, preparado.id);
+          salvarEnviado(deps.armazenamento, chave, preparado.id);
         }
       } catch {
         // O registro de erro nunca pode gerar um erro secundário que quebre o app.

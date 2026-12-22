@@ -18,6 +18,7 @@ import {
 import type { LojaDaEquipe } from '../aplicacao/equipe';
 import {
   escopoDeGestaoDaEquipe,
+  lojaDaEquipeVista,
   podeGerirMembro,
   type EntradaDeMembro,
   type MembroDaEquipe,
@@ -45,14 +46,22 @@ export function TelaDeEquipe() {
   });
   const [modalConvite, setModalConvite] = useState(false);
 
+  // O gerente de uma loja vê só a equipe da loja aberta (D-94, F12-T07); quem administra a empresa vê todos.
+  const soDaLoja = lojaDaEquipeVista(escopo, sessao.contexto.lojaId);
+  const carregar = useCallback(
+    () =>
+      Promise.all([
+        repositorio.listarMembros(soDaLoja),
+        repositorio.listarLojas(),
+        repositorio.listarConvites(soDaLoja),
+      ]),
+    [repositorio, soDaLoja],
+  );
+
   const recarregar = useCallback(async () => {
     setCarregando(true);
     try {
-      const [m, l, c] = await Promise.all([
-        repositorio.listarMembros(),
-        repositorio.listarLojas(),
-        repositorio.listarConvites(),
-      ]);
+      const [m, l, c] = await carregar();
       if (m.ok) setMembros(m.valor);
       if (l.ok) setLojas(l.valor);
       if (c.ok) setConvites(c.valor);
@@ -60,24 +69,22 @@ export function TelaDeEquipe() {
     } finally {
       setCarregando(false);
     }
-  }, [repositorio]);
+  }, [carregar]);
 
   useEffect(() => {
     let ativo = true;
-    void Promise.all([repositorio.listarMembros(), repositorio.listarLojas(), repositorio.listarConvites()]).then(
-      ([m, l, c]) => {
-        if (!ativo) return;
-        if (m.ok) setMembros(m.valor);
-        if (l.ok) setLojas(l.valor);
-        if (c.ok) setConvites(c.valor);
-        setAgora(new Date());
-        setCarregando(false);
-      },
-    );
+    void carregar().then(([m, l, c]) => {
+      if (!ativo) return;
+      if (m.ok) setMembros(m.valor);
+      if (l.ok) setLojas(l.valor);
+      if (c.ok) setConvites(c.valor);
+      setAgora(new Date());
+      setCarregando(false);
+    });
     return () => {
       ativo = false;
     };
-  }, [repositorio]);
+  }, [carregar]);
 
   const lojasAtivas = lojas.filter((l) => l.situacao === 'ativa').map((l) => l.id);
 

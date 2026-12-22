@@ -192,4 +192,69 @@ describe('equipe/infra/repositoriosV2 (F8-T01 e F8-T11)', () => {
     const lojas = await repo.listarLojas();
     expect(lojas).toEqual({ ok: true, valor: [{ id: 'filial', nome: 'Filial Centro', situacao: 'ativa' }] });
   });
+
+  it('com a loja (D-94, F12-T07), lista e relê na gravação só os membros e convites com papel nela', async () => {
+    const relogio = { agora: () => new Date('2026-12-22T14:00:00Z') };
+    const banco = criarBancoEmMemoria(relogio);
+    banco.semear('Empresas/emp-1/Uso/atual', { lojas: 2, produtos: 0, depositos: 1, membros: 3, fotos: 0 });
+    const membro = (uid: string, papelEmpresa: string | null, lojas: Record<string, string>) =>
+      banco.semear(`Empresas/emp-1/Membros/${uid}`, { uid, nome: uid, papelEmpresa, lojas, ativo: true, versao: 1 });
+    membro('u-titular', 'titular', {});
+    membro('u-vend', null, { principal: 'vendedor' });
+    membro('u-vend-filial', null, { filial: 'vendedor' });
+    banco.semear('Empresas/emp-1/Convites/c-principal', { email: 'a@teste.local', lojas: { principal: 'vendedor' } });
+    banco.semear('Empresas/emp-1/Convites/c-filial', { email: 'b@teste.local', lojas: { filial: 'vendedor' } });
+    const colecoes = criarRegistroDeColecoes([
+      COLECAO_DE_MEMBROS,
+      COLECAO_DE_CONVITES,
+      COLECAO_DE_LOJAS,
+      COLECAO_DE_AUDITORIA,
+      COLECAO_DO_USO_ATUAL,
+      COLECAO_DO_USO_DO_MES,
+    ]);
+    const sessao = criarFonteEmMemoria(banco, colecoes).abrirSessao({ empresaId: 'emp-1', lojaId: 'principal' });
+    const repo = criarRepositorioDeEquipeV2(
+      {
+        leitor: sessao.leitor,
+        unidadeDeTrabalho: sessao.unidadeDeTrabalho,
+        geradorDeId: { novoId: () => 'id-1' },
+        relogio,
+        uid: () => 'u-ger-loja',
+        appVersao: '0.0.0+test',
+        auditoria: AUDITORIA,
+        empresaId: 'emp-1',
+        lojaId: 'principal',
+        contadorDeUso: criarContadorDeUsoV2({
+          usoAtual: criarContadoresV2(USO_ATUAL),
+          usoDoMes: criarContadoresV2(USO_MES),
+          fusoHorario: 'America/Sao_Paulo',
+        }),
+        limites: SEM_LIMITES,
+      },
+      CHAVES,
+    );
+    const uids = (r: Awaited<ReturnType<typeof repo.listarMembros>>) => (r.ok ? r.valor.map((m) => m.uid) : []);
+
+    expect(uids(await repo.listarMembros('principal'))).toEqual(['u-vend']);
+    expect(uids(await repo.listarMembros())).toEqual(['u-titular', 'u-vend', 'u-vend-filial']);
+    const convites = await repo.listarConvites('principal');
+    expect(convites.ok ? convites.valor.map((c) => c.id) : []).toEqual(['c-principal']);
+
+    const vistos: string[] = [];
+    const novo = {
+      uid: 'u-novo',
+      nome: 'Novo',
+      papelEmpresa: null,
+      lojas: { principal: 'vendedor' as const },
+      ativo: true,
+    };
+    const conferir = (membros: readonly { uid: string }[]) => {
+      vistos.push(...membros.map((m) => m.uid));
+      return sucesso(undefined);
+    };
+    expect(await repo.salvarMembro(novo, conferir, 'principal')).toEqual({ ok: true, valor: undefined });
+    expect(vistos).toEqual(['u-vend']);
+    expect(banco.ler('Empresas/emp-1/Membros/u-novo')?.['lojas']).toEqual({ principal: 'vendedor' });
+    expect(banco.ler('Empresas/emp-1/Uso/atual')?.['membros']).toBe(4);
+  });
 });

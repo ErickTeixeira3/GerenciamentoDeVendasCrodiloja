@@ -6,18 +6,17 @@ import { criarArmazenamentoEmMemoria } from '../adaptadores';
 import { criarAutenticacaoEmMemoria } from '../auth/memoria';
 import { criarFonteEmMemoria } from '../fonteDeDados';
 import { criarBancoEmMemoria } from '../unidadeDeTrabalho/memoria';
-import { criarRepositorioDeErrosApp } from './repositorio';
+import { CHAVE_ANTIGA_DOS_ENVIADOS, chaveDosEnviados, criarRepositorioDeErrosApp } from './repositorio';
 
 const CHAVE = chaveDaColecao(COLECAO_DE_ERROS);
 
-function montar(logado = true) {
+function montar(logado = true, armazenamento = criarArmazenamentoEmMemoria()) {
   const agora = new Date('2026-12-17T14:00:00Z');
   const relogio = { agora: () => agora };
   const banco = criarBancoEmMemoria(relogio);
   const colecoes = criarRegistroDeColecoes([COLECAO_DE_ERROS]);
   const fonte = criarFonteEmMemoria(banco, colecoes);
   const autenticacao = criarAutenticacaoEmMemoria([], logado ? { uid: 'u1', email: 'u1@teste.local' } : null);
-  const armazenamento = criarArmazenamentoEmMemoria();
   const repo = criarRepositorioDeErrosApp({
     colecao: CHAVE,
     leitor: fonte.leitorGlobal(),
@@ -47,6 +46,24 @@ describe('criarRepositorioDeErrosApp (F8-T08)', () => {
     expect(itens).toHaveLength(1);
     expect(itens[0]?.mensagem).toBe('Falha no PDV');
     expect(itens[0]?.appVersao).toBe('0.0.0+abc');
+  });
+
+  it('guarda os enviados numa chave com a conta, a empresa e a loja, e apaga a chave antiga (F12-T07, AF-22)', async () => {
+    const armazenamento = criarArmazenamentoEmMemoria();
+    armazenamento.gravar(CHAVE_ANTIGA_DOS_ENVIADOS, JSON.stringify(['u1-2026-12-17-00000000']));
+    const { repo } = montar(true, armazenamento);
+    expect(armazenamento.ler(CHAVE_ANTIGA_DOS_ENVIADOS)).toBeNull();
+
+    await repo.registrar(new Error('Falha no PDV'), { rota: '/pdv', empresaId: 'crodiloja', lojaId: 'principal' });
+    await repo.registrar(new Error('Falha no login'), { rota: '/login' });
+
+    expect(armazenamento.chaves().slice().sort()).toEqual([
+      'erros:u1:crodiloja:principal:enviados',
+      'erros:u1:enviados',
+    ]);
+    expect(chaveDosEnviados('u1', 'crodiloja', 'outra')).toBe('erros:u1:crodiloja:outra:enviados');
+    expect(chaveDosEnviados('u1', 'crodiloja', null)).toBe('erros:u1:enviados');
+    expect(armazenamento.ler(chaveDosEnviados('u1', 'crodiloja', 'outra'))).toBeNull();
   });
 
   it('não grava nada quando não há conta logada', async () => {

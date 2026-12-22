@@ -145,3 +145,35 @@ describe('F12-T03 · as invariantes da equipe no caso de uso, numa transação (
     expect((await a.ler(`${EMPRESA}/Membros/u-t2`))?.['ativo']).toBe(false);
   });
 });
+
+describe('F12-T07 · o gerente da loja lê e grava só a equipe da loja (AF-24, D-94)', () => {
+  /** A conta do aparelho como gerente da loja principal (as regras decidem pelo membro gravado). */
+  const GERENTE_DA_LOJA: QuemMexeNaEquipe = {
+    ...TITULAR,
+    ator: { admin: false, permissoes: resolverPermissoes(null, { principal: 'gerente' }) },
+  };
+
+  it('lista pela loja, grava o vendedor dela e não toca no de outra loja', async () => {
+    await noServidor(CONTA.uid, null, { principal: 'gerente' });
+    await noServidor('u-tit', 'titular', {});
+    await noServidor('u-vend', null, { principal: 'vendedor' });
+    await noServidor('u-vend-filial', null, { filial: 'vendedor' });
+    const repo = a.sessao.repositorios.equipe;
+
+    expect(await repo.listarMembros()).toMatchObject({ ok: false, erro: { codigo: 'acesso.negado' } });
+    const daLoja = await repo.listarMembros('principal');
+    expect(daLoja.ok ? daLoja.valor.map((m) => m.uid).sort() : []).toEqual([CONTA.uid, 'u-vend'].sort());
+
+    expect(await salvar(a, GERENTE_DA_LOJA, entrada('u-novo', null, { principal: 'vendedor' }))).toEqual({
+      ok: true,
+      valor: undefined,
+    });
+    expect((await adm.ler(`${EMPRESA}/Membros/u-novo`))?.['lojas']).toEqual({ principal: 'vendedor' });
+
+    // O vendedor de outra loja não é lido; a gravação por cima dele é recusada pelas regras.
+    expect(await salvar(a, GERENTE_DA_LOJA, entrada('u-vend-filial', null, { principal: 'vendedor' }))).toMatchObject({
+      ok: false,
+    });
+    expect((await adm.ler(`${EMPRESA}/Membros/u-vend-filial`))?.['lojas']).toEqual({ filial: 'vendedor' });
+  });
+});

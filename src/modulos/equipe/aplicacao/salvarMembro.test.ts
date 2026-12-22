@@ -200,4 +200,21 @@ describe('salvarMembroDaEquipe (F12-T03, AF-16, D-93)', () => {
       }),
     ).toEqual(falha(erroApp('equipe.semTitularAtivo')));
   });
+
+  it('o gerente da loja relê só a equipe da loja aberta; o titular, a equipe toda (D-94, F12-T07)', async () => {
+    const lojas: (string | undefined)[] = [];
+    const repo: Pick<RepositorioDeEquipe, 'salvarMembro'> = {
+      salvarMembro: async (_entrada, _conferir, soDaLoja) => {
+        lojas.push(soDaLoja);
+        return sucesso(undefined);
+      },
+    };
+    const pedido = { entrada: entrada('u-vend', null, { [L1]: 'vendedor' }), anterior: null, lojasAtivas: [L1] };
+    expect(await salvarMembroDaEquipe(repo, quem('u-ger', null, { [L1]: 'gerente' }), pedido)).toEqual(
+      sucesso(undefined),
+    );
+    expect(await salvarMembroDaEquipe(repo, TITULAR, pedido)).toEqual(sucesso(undefined));
+    expect(await salvarMembroDaEquipe(repo, quem('u-ger-emp', 'gerente'), pedido)).toEqual(sucesso(undefined));
+    expect(lojas).toEqual([L1, undefined, undefined]);
+  });
 });

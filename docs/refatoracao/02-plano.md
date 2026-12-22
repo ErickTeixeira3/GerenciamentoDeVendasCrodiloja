@@ -1118,6 +1118,8 @@ O papel efetivo numa loja é o maior entre o papel na empresa e o papel naquela 
 | Equipe: gerentes da empresa | sim | sim | não | não | não |
 | Equipe: o titular (criar, mudar, desativar ou transferir; D-93) | sim | não | não | não | não |
 | Equipe: gerentes de loja e vendedores | sim | sim | sim | só os vendedores da própria loja | não |
+| Ver a equipe (membros e convites) da própria loja (D-94) | sim | sim | sim | sim | não |
+| Ver a equipe (membros e convites) de outra loja e da empresa (D-94) | sim | sim | sim | não | não |
 | Catálogo: produtos, variantes, categorias, coleções, fotos, promoções, depósitos e lotes | sim | sim | sim | não (Q-29) | não |
 | Ver custo e lucro | sim | sim | sim | sim, na loja | não (D-29) |
 | Origens, edições, regras de preço, formas de pagamento, perfil e tema da loja | sim | sim | sim | sim | não |
@@ -2297,7 +2299,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - teste da chave;
       - teste de regras da equipe com o gerente de outra loja;
       - `check:dependencias` verde.
-  - Status: planejada.
+  - Status: concluída (R-0205). Os erros já enviados ficam em `erros:{uid}:{empresa}:{loja}:enviados` (ou na chave da conta, sem loja), e a chave antiga é apagada. A `edicao.editar` passou para `origens`, e o gerador recusa num trecho de regras a ação de um módulo de que o dono não depende. O gerente de uma loja lê só os membros e os convites das suas lojas, e a tela dele consulta pela loja aberta (`lojas.<id> in papéis`), filtro que as regras provam (SHELL-34). Coube no limite: só leituras mudaram, e a conta dos lotes não mudou (venda 13 e loja 17 de 20).
 - **F12-T08 · Release R10 (`v2.0.2`).**
   - Roteiro do §9, com Hosting e regras, pelo AGENTS §6.
   - Status: planejada.

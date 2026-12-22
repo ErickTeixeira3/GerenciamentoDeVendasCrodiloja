@@ -5,7 +5,19 @@
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
 import { op, sementeDasOperacoes, VENDA_DA_SEMENTE } from './operacoes';
-import { A, CONTA_DO_PAPEL, conferir, encerrarAmbiente, iniciarAmbiente, L1, ler, type Papel, semear } from './suporte';
+import {
+  A,
+  CONTA_DO_PAPEL,
+  conferir,
+  encerrarAmbiente,
+  INATIVO,
+  iniciarAmbiente,
+  L1,
+  ler,
+  type Papel,
+  semear,
+  VENDEDOR_L2,
+} from './suporte';
 
 const S = true;
 const N = false;
@@ -59,6 +71,16 @@ const MATRIZ: readonly (readonly [string, Linha, readonly (readonly [string, (ui
       'Equipe: vendedores de outra loja',
       [S, S, S, N, N],
       [['vendedor da loja 2', (uid) => op.criarMembro(uid, null, { 'loja-2': 'vendedor' })]],
+    ],
+    [
+      'Ver a equipe da própria loja (D-94)',
+      [S, S, S, S, N],
+      [['ler outro vendedor da loja 1', (uid) => ler(uid, `Empresas/${A}/Membros/${INATIVO}`)]],
+    ],
+    [
+      'Ver a equipe de outra loja (D-94)',
+      [S, S, S, N, N],
+      [['ler o vendedor da loja 2', (uid) => ler(uid, `Empresas/${A}/Membros/${VENDEDOR_L2}`)]],
     ],
     [
       'Catálogo: produtos, categorias, coleções, fotos, promoções e depósitos',

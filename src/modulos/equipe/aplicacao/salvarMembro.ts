@@ -8,6 +8,8 @@ import type { Registro } from '@plataforma/registros/registro';
 
 import type { RepositorioDeEquipe } from './equipe';
 import {
+  escopoDeGestaoDaEquipe,
+  lojaDaEquipeVista,
   podeGerirMembro,
   validarInvariantesDaEquipe,
   validarMudancaDoMembro,
@@ -50,7 +52,11 @@ export async function salvarMembroDaEquipe(
   if (!podeGerirMembro(quem.ator, quem.uid, anterior ?? entrada, quem.lojaId, quem.acoes, entrada)) {
     return falha(erroApp('acesso.negado'));
   }
-  return repositorio.salvarMembro(entrada, (membros) =>
-    comoResultado(validarInvariantesDaEquipe(membros, lojasAtivas, entrada, quem.uid, quem.ator.admin)),
+  // O gerente de uma loja só lê a equipe dela (D-94), e só mexe em vendedores, que não mudam as invariantes.
+  const soDaLoja = lojaDaEquipeVista(escopoDeGestaoDaEquipe(quem.ator, quem.lojaId, quem.acoes), quem.lojaId);
+  return repositorio.salvarMembro(
+    entrada,
+    (membros) => comoResultado(validarInvariantesDaEquipe(membros, lojasAtivas, entrada, quem.uid, quem.ator.admin)),
+    soDaLoja,
   );
 }

@@ -17,12 +17,16 @@ export interface LojaDaEquipe {
  */
 export type ConferenciaDaEquipe = (membros: readonly MembroDaEquipe[]) => Result<void>;
 
+/**
+ * Os membros e convites que uma consulta lê (D-94): `soDaLoja` dá só os da loja (o gerente de uma loja não lê o resto
+ * da equipe); sem ele, a equipe toda (o titular e o gerente da empresa).
+ */
 export interface RepositorioDeEquipe {
-  listarMembros(): Promise<Result<readonly MembroDaEquipe[]>>;
+  listarMembros(soDaLoja?: string): Promise<Result<readonly MembroDaEquipe[]>>;
   listarLojas(): Promise<Result<readonly LojaDaEquipe[]>>;
   /** Grava o membro, a auditoria e o uso numa transação, só se a conferência aceitar os membros do servidor. */
-  salvarMembro(entrada: EntradaDeMembro, conferir: ConferenciaDaEquipe): Promise<Result<void>>;
-  listarConvites(): Promise<Result<readonly ConviteDaEquipe[]>>;
+  salvarMembro(entrada: EntradaDeMembro, conferir: ConferenciaDaEquipe, soDaLoja?: string): Promise<Result<void>>;
+  listarConvites(soDaLoja?: string): Promise<Result<readonly ConviteDaEquipe[]>>;
   criarConvite(entrada: EntradaDeConvite): Promise<Result<ConviteDaEquipe>>;
   cancelarConvite(convite: ConviteDaEquipe): Promise<Result<void>>;
 }

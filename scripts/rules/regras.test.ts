@@ -17,7 +17,7 @@ import { acessosDaExpressao, acessosDaRegra, contarAcessos, funcoesDasRegras, ty
 import { funcoesDaAuditoria } from './auditoria';
 import { condicao, funcaoDeEstrutura, nomeDaChave, regexDasRegras, semConferencia } from './estrutura';
 import { chaveDoMatch, montarRegras, type EntradaDaMontagem } from './montar';
-import { ARQUIVO_DAS_REGRAS_V2, montarRegrasV2 } from './regrasV2';
+import { acoesVisiveisDe, ARQUIVO_DAS_REGRAS_V2, montarRegrasV2 } from './regrasV2';
 
 describe('descreverEsquema', () => {
   it('descreve os blocos dos esquemas v2', () => {
@@ -200,6 +200,18 @@ describe('montagem', () => {
     expect(problemas).toContain('11 acessos, acima de 10');
     expect(problemas).toContain('`pode` fora do formato');
     expect(problemas).toContain('empresa/Alheias: coleção declarada sem regra (dono outro)');
+  });
+
+  it('acusa a ação de um módulo de que o dono do trecho não depende (AF-23, F12-T07)', () => {
+    const trecho = { dono: 'mod', arquivo: 'mod.rules', texto: certo, acoesVisiveis: new Set<string>() };
+    expect(montarRegras({ ...minima(certo), fragmentos: [trecho] }).problemas).toEqual([
+      'mod.rules: ação de um módulo fora do dono (coisa.editar)',
+    ]);
+    expect(acoesVisiveisDe('origens').has('edicao.editar')).toBe(true);
+    expect(acoesVisiveisDe('origens').has('venda.editar')).toBe(false);
+    expect(acoesVisiveisDe('relatorios').has('venda.verHistorico')).toBe(true);
+    expect(acoesVisiveisDe('plataforma').has('equipe.gerirLojas')).toBe(true);
+    expect(acoesVisiveisDe('plataforma').has('origem.editar')).toBe(false);
   });
 
   it('registra as conferências da auditoria com um acesso só (AF-15, F12-T02)', () => {

@@ -22,7 +22,8 @@ rules_version = '2';
 //   /Empresas/{e}/Lojas/{l} [read]: 2
 //   /Empresas/{e}/Lojas/{l} [create, update]: 6
 //   /{caminho=**}/Membros/{uid} [read]: 0
-//   /Empresas/{e}/Membros/{uid} [read]: 2
+//   /Empresas/{e}/Membros/{uid} [get]: 2
+//   /Empresas/{e}/Membros/{uid} [list]: 2
 //   /Empresas/{e}/Membros/{uid} [create, update]: 7
 //   /Empresas/{e}/Convites/{id} [read]: 2
 //   /Empresas/{e}/Convites/{id} [create]: 3
@@ -255,6 +256,23 @@ service cloud.firestore {
         || (ls.size() > 7 && g in ls[7])
         || (ls.size() > 8 && g in ls[8])
         || (ls.size() > 9 && g in ls[9])
+        ;
+    }
+    // O grupo numa das lojas do alvo (D-94): `lojas` é o mapa de papéis de um membro ou de um convite. Quem tem o
+    // grupo só numa loja consulta pela loja (`lojas.<id> in papéis`), e a regra prova o filtro.
+    function temGrupoNumaDasLojas(m, g, lojas) {
+      let ls = m.permissoes.lojas.keys();
+      return g in m.permissoes.empresa
+        || (ls.size() > 0 && g in m.permissoes.lojas[ls[0]] && lojas.get(ls[0], null) in ['gerente', 'vendedor'])
+        || (ls.size() > 1 && g in m.permissoes.lojas[ls[1]] && lojas.get(ls[1], null) in ['gerente', 'vendedor'])
+        || (ls.size() > 2 && g in m.permissoes.lojas[ls[2]] && lojas.get(ls[2], null) in ['gerente', 'vendedor'])
+        || (ls.size() > 3 && g in m.permissoes.lojas[ls[3]] && lojas.get(ls[3], null) in ['gerente', 'vendedor'])
+        || (ls.size() > 4 && g in m.permissoes.lojas[ls[4]] && lojas.get(ls[4], null) in ['gerente', 'vendedor'])
+        || (ls.size() > 5 && g in m.permissoes.lojas[ls[5]] && lojas.get(ls[5], null) in ['gerente', 'vendedor'])
+        || (ls.size() > 6 && g in m.permissoes.lojas[ls[6]] && lojas.get(ls[6], null) in ['gerente', 'vendedor'])
+        || (ls.size() > 7 && g in m.permissoes.lojas[ls[7]] && lojas.get(ls[7], null) in ['gerente', 'vendedor'])
+        || (ls.size() > 8 && g in m.permissoes.lojas[ls[8]] && lojas.get(ls[8], null) in ['gerente', 'vendedor'])
+        || (ls.size() > 9 && g in m.permissoes.lojas[ls[9]] && lojas.get(ls[9], null) in ['gerente', 'vendedor'])
         ;
     }
     // As permissões resolvidas dos papéis (`resolverPermissoes`, D-71): o membro gravado precisa trazer exatamente
@@ -1003,14 +1021,20 @@ service cloud.firestore {
     match /{caminho=**}/Membros/{uid} {
       allow read: if logado() && resource.data.uid == request.auth.uid;
     }
+    // Um membro que ainda não existe só é lido por quem lê a equipe toda (`{}`): a gravação lê o alvo para saber se cria.
+    // Na lista, o gerente de uma loja consulta pela loja (`lojas.<id> in papéis`), e a regra prova o filtro (D-94).
     match /Empresas/{e}/Membros/{uid} {
-      allow read: if logado() && (request.auth.uid == uid || ehAdmin() || leitorDaEquipe(membroDe(e), empresaDe(e)));
+      allow get: if logado() && (request.auth.uid == uid || ehAdmin()
+        || leitorDaEquipe(membroDe(e), empresaDe(e), resource == null ? {} : resource.data.lojas));
+      allow list: if logado() && (ehAdmin() || leitorDaEquipe(membroDe(e), empresaDe(e), resource.data.lojas));
       allow create, update: if esquemaEmpresaMembros(request.resource.data) && escritaNaEmpresa(e, uid, 'Membro')
         && request.resource.data.uid == uid && permissoesCoerentes(request.resource.data) && membroGravado(e, uid);
     }
-    function leitorDaEquipe(m, emp) {
+    // Quem lê a equipe (D-94, AF-24): o titular e o gerente da empresa leem todos; o gerente de uma loja, só os membros
+    // e os convites das lojas em que é gerente (`lojas` do alvo).
+    function leitorDaEquipe(m, emp, lojas) {
       return leNaEmpresa(m, emp) && (temGrupoEmpresa(m, 'equipe.empresa') || temGrupoEmpresa(m, 'equipe.lojas')
-        || temGrupoEmAlgumaLoja(m, 'equipe.vendedores'));
+        || temGrupoNumaDasLojas(m, 'equipe.vendedores', lojas));
     }
     function contaMembro(d) { return d.ativo == true && d.excluido == false; }
     function membroGravado(e, uid) {
@@ -1064,7 +1088,7 @@ service cloud.firestore {
       let emp = empresaDe(e);
       return (logado() && 'email' in request.auth.token && conv.email == request.auth.token.email.lower()
           && empresaLegivel(emp))
-        || leitorDaEquipe(membroDe(e), emp);
+        || leitorDaEquipe(membroDe(e), emp, conv.lojas);
     }
     function gestorDoConvite(m, emp, d) {
       return gravaNaEmpresa(m, emp)

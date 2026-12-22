@@ -102,14 +102,20 @@
     match /{caminho=**}/Membros/{uid} {
       allow read: if logado() && resource.data.uid == request.auth.uid;
     }
+    // Um membro que ainda não existe só é lido por quem lê a equipe toda (`{}`): a gravação lê o alvo para saber se cria.
+    // Na lista, o gerente de uma loja consulta pela loja (`lojas.<id> in papéis`), e a regra prova o filtro (D-94).
     match /Empresas/{e}/Membros/{uid} {
-      allow read: if logado() && (request.auth.uid == uid || ehAdmin() || leitorDaEquipe(membroDe(e), empresaDe(e)));
+      allow get: if logado() && (request.auth.uid == uid || ehAdmin()
+        || leitorDaEquipe(membroDe(e), empresaDe(e), resource == null ? {} : resource.data.lojas));
+      allow list: if logado() && (ehAdmin() || leitorDaEquipe(membroDe(e), empresaDe(e), resource.data.lojas));
       allow create, update: if esquemaEmpresaMembros(request.resource.data) && escritaNaEmpresa(e, uid, 'Membro')
         && request.resource.data.uid == uid && permissoesCoerentes(request.resource.data) && membroGravado(e, uid);
     }
-    function leitorDaEquipe(m, emp) {
+    // Quem lê a equipe (D-94, AF-24): o titular e o gerente da empresa leem todos; o gerente de uma loja, só os membros
+    // e os convites das lojas em que é gerente (`lojas` do alvo).
+    function leitorDaEquipe(m, emp, lojas) {
       return leNaEmpresa(m, emp) && (pode(m, 'equipe.gerirEmpresa', null) || pode(m, 'equipe.gerirLojas', null)
-        || podeEmAlgumaLoja(m, 'equipe.gerirVendedores'));
+        || podeNumaDasLojas(m, 'equipe.gerirVendedores', lojas));
     }
     function contaMembro(d) { return d.ativo == true && d.excluido == false; }
     function membroGravado(e, uid) {
@@ -163,7 +169,7 @@
       let emp = empresaDe(e);
       return (logado() && 'email' in request.auth.token && conv.email == request.auth.token.email.lower()
           && empresaLegivel(emp))
-        || leitorDaEquipe(membroDe(e), emp);
+        || leitorDaEquipe(membroDe(e), emp, conv.lojas);
     }
     function gestorDoConvite(m, emp, d) {
       return gravaNaEmpresa(m, emp)

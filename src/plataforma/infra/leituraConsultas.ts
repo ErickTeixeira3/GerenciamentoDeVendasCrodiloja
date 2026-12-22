@@ -71,8 +71,16 @@ export function normalizarComparavel(v: unknown): unknown {
   return v;
 }
 
+/** O valor do campo, também num caminho com pontos (`lojas.principal`), como no `where` do Firestore (F12-T07). */
+function valorDoCampo(dados: Dados, campo: string): unknown {
+  if (campo in dados) return dados[campo];
+  return campo
+    .split('.')
+    .reduce<unknown>((v, parte) => (v && typeof v === 'object' ? (v as Dados)[parte] : undefined), dados);
+}
+
 export function casaFiltroDocumento(doc: DocumentoLido, f: FiltroDeLeitura): boolean {
-  const brutoA = f.campo === '__name__' ? doc.id : doc.dados[f.campo];
+  const brutoA = f.campo === '__name__' ? doc.id : valorDoCampo(doc.dados, f.campo);
   const a = normalizarComparavel(brutoA);
   const b = normalizarComparavel(f.valor);
   if (f.op === '==') return a === b;

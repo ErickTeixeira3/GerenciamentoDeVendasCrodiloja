@@ -9,5 +9,7 @@ export const DADOS_DAS_ORIGENS: ModuloDadosDef = {
   colecoes: [COLECAO_DE_ORIGENS, COLECAO_DE_EDICOES],
   acoes: {
     'origem.editar': { grupo: 'loja.configurar' },
+    // As edições são das origens (F12-T07, AF-23): a ação morava em `vendas`, de que `origens` não depende (D-72).
+    'edicao.editar': { grupo: 'loja.configurar' },
   },
 };
