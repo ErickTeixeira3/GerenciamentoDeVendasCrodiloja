@@ -45,6 +45,21 @@ export const LOTE_DA_VENDA: LoteDeReferencia = {
 };
 
 /**
+ * O lote que cria ou encerra uma loja (F12-T01, D-89): a loja, a cópia `situacaoLojas` na empresa, o `Uso/atual` e as
+ * duas auditorias (a da loja, que o uso aponta, e a da empresa).
+ */
+const LOTE_DA_LOJA: LoteDeReferencia = {
+  nome: 'loja',
+  documentos: [
+    ['/Empresas/{e}/Lojas/{l}', 'create'],
+    ['/Empresas/{e}', 'update'],
+    ['/Empresas/{e}/Uso/atual', 'update'],
+    ['/Empresas/{e}/Auditoria/{id}', 'create'],
+    ['/Empresas/{e}/Auditoria/{id}', 'create'],
+  ],
+};
+
+/**
  * As entidades que movem o estoque, na frente da conferência da auditoria (F12-T02): o lote delas confere o
  * `estoqueDelta` inteiro numa avaliação, perto do limite de 1.000 expressões (R-0198), e cada comparação a menos conta.
  */
@@ -74,7 +89,7 @@ export function montarRegrasV2(raiz: string, opcoes: { tetoDoEstoque?: number } 
     tetoDoEstoque: opcoes.tetoDoEstoque ?? TETO_DO_ESTOQUE,
     tetoDeLojasDoMembro: TETO_DE_LOJAS_DO_MEMBRO,
     arquivoRaiz: COLECOES_ARQUIVO_RAIZ_V1,
-    lotes: [LOTE_DA_VENDA],
+    lotes: [LOTE_DA_VENDA, LOTE_DA_LOJA],
     primeiroNaAuditoria: ENTIDADES_DO_ESTOQUE_NA_AUDITORIA,
   });
 }

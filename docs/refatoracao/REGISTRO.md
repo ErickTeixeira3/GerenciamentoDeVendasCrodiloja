@@ -226,6 +226,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0200](#r-0200) | 2026-12-22 | F11-T10 | Release R9 (`v2.0.1`): portões verdes, homologação (deploy, fumaça, recálculo e versão mínima) e deploy confirmado do Hosting `8585496fcf77fb2e` e das regras `0303d5af-…` na produção, do `dbec3a5`; tag local `v2.0.1` | **Sim** (hosting, regras) |
 | [R-0201](#r-0201) | 2026-12-22 | F11-T10 | R9 concluída: `versaoMinimaApp` `2.0.1` e os 7 resumos recalculados na `schemaVersao` 3 na produção, com `audit:invariantes` ok e 0 diferenças num backup novo; F11 encerrada | **Sim** (dados: `Sistema/app` e 7 `Resumos`) |
 | [R-0202](#r-0202) | 2026-12-22 | F12-T02 | Auditoria conferida por registro com um acesso só (`docDaAuditoria`/`conferenciaDaAuditoria`), saldo só com o movimento da operação, `Versoes` exigida nas entidades versionadas e pior caso do lote no cabeçalho (venda: 13 de 20); push anterior registrado | Não |
+| [R-0203](#r-0203) | 2026-12-22 | F12-T01 | Situação das lojas: a cópia `situacaoLojas` só muda com a loja da operação no mesmo lote, a loja confere a cópia e só o admin reativa a encerrada (D-89); lote da loja no cabeçalho (17 de 20) | Não |
 
 ## Modelo de entrada
 
@@ -6495,3 +6496,51 @@ Copie o bloco abaixo para cada entrada nova.
   - a reposição só confere o primeiro movimento; os outros são conferidos pela regra de cada movimento (a auditoria da operação no lote) e pelo `audit:invariantes`.
 - **Como reverter:** `git revert` do commit e `npm run rules:gerar`. Nas regras publicadas, as anteriores (ruleset `0303d5af-…`, R-0200).
 - **Pendências geradas:** na F12-T08, subir o `versaoMinimaApp` para `2.0.2` com a publicação das regras.
+
+## R-0203
+
+**2026-12-22 · F12-T01 · Situação das lojas: a cópia `situacaoLojas` só muda junto com a loja, e só o admin reativa uma loja encerrada (AF-14, D-89)**
+
+- **Decisões e IDs:** F12-T01; AF-14; D-89 (resposta à Q-33); D-58; DoD-28; RSK-24 (medir antes de mudar).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0203)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:rules`, do `test:integracao` e do `test:e2e`. A produção não foi acessada.
+- **Medição antes da mudança** (RSK-24): na conta estática do R-0202, a empresa (`update`) tinha 2 acessos e a loja (`create, update`), 5. O lote que cria ou encerra a loja grava a loja, a empresa, o `Uso/atual` e as duas auditorias.
+- **O que foi feito** (`src/plataforma/regras.rules`):
+  1. **A cópia muda só com a loja:** `titularMudaEmpresa(e, m, d, a)` passa a aceitar a mudança de `situacaoLojas` só por `situacaoDaLojaDoLote`, que lê depois do lote:
+     - o `Uso/atual`, que precisa ter sido gravado neste lote (`atualizadoEm == request.time`). Criar e encerrar a loja sempre mudam a contagem de lojas;
+     - a auditoria de `ultimaOperacao` do uso, que precisa ser de uma `Loja`;
+     - a loja dessa auditoria, gravada neste lote.
+
+     Só a chave dessa loja pode mudar na cópia, e para a situação que a loja tem depois do lote. São 3 acessos, e a regra da empresa passa de 2 para 5.
+  2. **A loja confere a cópia:** a regra de `Lojas` ganha `copiaDaSituacaoConfere`. A loja criada, ou com a situação mudada, precisa deixar a cópia da empresa igual à sua no fim do lote (um `getAfter`). A loja que só muda nome ou marca não lê nada a mais. A regra passa de 5 para 6.
+  3. **Só o admin reativa (D-89):** `situacaoDoTitular`, no ramo do titular de `gestorDaLoja`:
+     - a loja é criada `ativa`;
+     - a loja encerrada não sai de `encerrada`.
+
+     O admin continua sem essas restrições (`ehAdmin()`), mas também precisa mudar a cópia no mesmo lote.
+  4. **O lote da loja no cabeçalho:** `LOTE_DA_LOJA`, em `scripts/rules/regrasV2.ts`, ao lado do `LOTE_DA_VENDA` (R-0202). O cabeçalho do `firestore.rules` passa a mostrar "loja: 17 de 20 (6 + 5 + 4 + 1 + 1)": loja, empresa, uso e as duas auditorias.
+  5. **`firestore.rules`** gerado de novo: 1.542 linhas (antes, 1.521).
+- **O caso de uso de encerrar a loja** (citado na ficha) não muda. O `encerrarLoja` e o `criarLoja` (`src/modulos/empresa/infra/repositoriosV2.ts`) já gravam num lote só a loja, a cópia na empresa e o uso, com a `ultimaOperacao` apontando para a auditoria da loja (F8-T10, F11-T07.b). As regras agora exigem isso.
+- **Por quê:** AF-14. Antes, o titular mudava a cópia `situacaoLojas` sem a loja: dava para reativar pela cópia uma loja encerrada, ou ativar um id sem loja, sem contar o limite. A cópia decide a situação da loja no app (`situacao.ts`) e nas regras (`lojaGravavel`).
+- **Arquivos:**
+  - novos: `tests/rules/v2/lojas.test.ts` e `tests/rules/v2/situacaoDasLojas.ts` (`escreverSituacaoNaEmpresa`, a cópia na empresa no mesmo lote, como o app grava);
+  - alterados: `src/plataforma/regras.rules`, `scripts/rules/regrasV2.ts`, `firestore.rules` e `tests/rules/v2/operacoes.ts`. Em `operacoes.ts`, o `criarLoja` e o `encerrarLoja` de teste gravam a cópia na empresa no mesmo lote;
+  - o helper ficou num arquivo próprio porque o `check:tamanho` barrou o primeiro commit: com ele, o `operacoes.ts` ia a 408 linhas (limite 400, DoD-13). Depois da mudança, `lojas`, `matriz` e `situacao` rodaram de novo (3 arquivos, 56 testes);
+  - documentação: plano (status da F12-T01 e a medição no RSK-24), MAPA (as regras) e este registro.
+- **Testes:**
+  - `tests/rules/v2/lojas.test.ts` (novo, 11 casos):
+    - passam: criar e encerrar, cada um com a cópia e o uso no lote; o nome da empresa continua mudando sem a loja; o admin reativa a loja encerrada;
+    - são negados: encerrar sem mudar a cópia; mudar a cópia de outra loja junto; passar do limite de lojas (`lojas: 2`); ativar na cópia um id sem loja; reativar ou encerrar só pela cópia; o titular reativar a loja encerrada; o titular criar uma loja já encerrada;
+    - membros de fora são negados: o titular de outra empresa, o gerente da loja 1 encerrando a loja 2, o vendedor e o gerente da empresa;
+  - a primeira rodada falhou num caso do próprio teste: ele criava e encerrava no mesmo caso, e o encerramento usava a empresa da semente (versão 1) depois de a criação a deixar na versão 2. Virou dois casos, cada um com a semente recarregada;
+  - rodadas:
+    - `CRODILOJA_REGRAS_COBERTURA_MINIMA=100 npm run test:rules -- --silent=false`: 11 arquivos, 215 testes, 100,0% das 5.669 expressões. O lote da venda não mudou (13 na conta estática; a maior venda usa 3 de 20 no emulador), e o teto do `estoqueDelta` continua medido em 17 entradas;
+    - `npm run test:integracao`: 6 arquivos, 43 testes (a criação e o encerramento de loja do app passam pelas regras novas);
+    - `npm run test:e2e`: 70 testes (4,7 min).
+- **Como verificar:** `npm run test:rules -- tests/rules/v2/lojas.test.ts`; o cabeçalho do `firestore.rules` mostra "loja: 17 de 20".
+- **Impacto em dados de produção:** nenhum agora. Sai na R10 (F12-T08). A cópia da produção (`principal: ativa`) já bate com a loja (backup `2026-12-22-pos-r9`). O app v2.0.1 já grava a loja, a cópia e o uso juntos, então as regras novas não o recusam.
+- **Riscos e pontos de atenção:**
+  - o lote da loja fica em 17 de 20 na conta estática. No emulador, os mesmos testes passam com folga, porque as leituras repetidas no lote não contam (RSK-15). Uma escrita nova nesse lote precisa de medição;
+  - não existe ferramenta para o admin reativar uma loja. As regras deixam, desde que a cópia e o uso venham juntos, e hoje isso só se faz por script. Fica como sugestão: não foi construída (AGENTS.md §2.12).
+- **Como reverter:** `git revert` do commit e `npm run rules:gerar`. Nas regras publicadas, as anteriores (ruleset `0303d5af-…`, R-0200).
+- **Pendências geradas:** nenhuma nova; publicação na R10 (F12-T08).

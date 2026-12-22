@@ -46,19 +46,36 @@
       allow read: if ehAdmin() || membroAtivo(membroDe(e));
       allow create: if ehAdmin() && esquemaGlobalEmpresas(request.resource.data) && escritaNaEmpresa(e, e, 'Empresa');
       allow update: if esquemaGlobalEmpresas(request.resource.data) && escritaNaEmpresa(e, e, 'Empresa')
-        && (ehAdmin() || titularMudaEmpresa(membroDe(e), request.resource.data, resource.data));
+        && (ehAdmin() || titularMudaEmpresa(e, membroDe(e), request.resource.data, resource.data));
     }
     function docDaAuditoriaDeEmpresa(e, a) { return docEmpresa(e); }
-    function titularMudaEmpresa(m, d, a) {
-      return gravaNaEmpresa(m, a) && pode(m, 'loja.criar', null) && soMudou(d, a, ['nome', 'situacaoLojas']);
+    function titularMudaEmpresa(e, m, d, a) {
+      return gravaNaEmpresa(m, a) && pode(m, 'loja.criar', null) && soMudou(d, a, ['nome', 'situacaoLojas'])
+        && (d.situacaoLojas == a.situacaoLojas || situacaoDaLojaDoLote(e, d.situacaoLojas, a.situacaoLojas));
+    }
+    // A cópia `situacaoLojas` só muda junto com a loja (D-89; AF-14, F12-T01): a operação do lote é a da loja, contada
+    // no `Uso/atual` gravado neste lote (criar soma 1, encerrar tira 1); só a chave dessa loja muda, e para a situação
+    // que a loja tem depois do lote. A regra da loja confere o resto: o limite, quem grava e que o titular não reativa.
+    function situacaoDaLojaDoLote(e, novas, antigas) {
+      let uso = getAfter(docUsoAtual(e)).data; // [acesso]
+      let op = getAfter(docAuditoria(e, uso.ultimaOperacao)).data; // [acesso]
+      let loja = getAfter(docNaEmpresa(e, 'Lojas', op.entidadeId)).data; // [acesso]
+      return uso.atualizadoEm == request.time && op.entidade == 'Loja'
+        && novas.diff(antigas).affectedKeys().hasOnly([op.entidadeId])
+        && loja.atualizadoEm == request.time && novas.get(op.entidadeId, '') == loja.situacao;
     }
 
-    // ——— Lojas (D-58): o titular cria e encerra, dentro do limite; o gerente da loja muda nome e marca ———
+    // ——— Lojas (D-58, D-89): o titular cria e encerra, dentro do limite; só o admin reativa; o gerente da loja muda nome e marca ———
     // A auditoria da loja é da empresa (`lojaId` nulo): a loja nova ainda não está em `situacaoLojas` antes do lote.
+    // A loja criada ou com a situação mudada deixa a cópia da empresa igual à dela no fim do lote (AF-14, F12-T01).
     match /Empresas/{e}/Lojas/{l} {
       allow read: if leitorDaLoja(e, l);
       allow create, update: if esquemaEmpresaLojas(request.resource.data) && escritaNaEmpresa(e, l, 'Loja')
-        && lojaGravada(e, l, request.resource.data);
+        && lojaGravada(e, l, request.resource.data) && copiaDaSituacaoConfere(e, l, request.resource.data);
+    }
+    function copiaDaSituacaoConfere(e, l, d) {
+      return (resource != null && d.situacao == resource.data.situacao)
+        || getAfter(docEmpresa(e)).data.situacaoLojas.get(l, '') == d.situacao; // [acesso]
     }
     function docDaAuditoriaDeLoja(e, a) { return docNaEmpresa(e, 'Lojas', a.entidadeId); }
     function contaLoja(d) { return d.situacao == 'ativa' && d.excluido == false; }
@@ -67,8 +84,12 @@
       return (ehAdmin() || gestorDaLoja(membroDe(e), emp, l, d))
         && usoConfere(e, 'lojas', deltaDoUso(resource != null && contaLoja(resource.data), contaLoja(d)), emp.assinatura);
     }
+    // O titular cria a loja ativa e encerra; a loja encerrada não volta por ele (D-89: só o admin reativa).
+    function situacaoDoTitular(d) {
+      return resource == null ? d.situacao == 'ativa' : resource.data.situacao != 'encerrada' || d.situacao == 'encerrada';
+    }
     function gestorDaLoja(m, emp, l, d) {
-      return gravaNaEmpresa(m, emp) && (pode(m, 'loja.criar', null)
+      return gravaNaEmpresa(m, emp) && ((pode(m, 'loja.criar', null) && situacaoDoTitular(d))
         || (resource != null && lojaGravavel(emp, l) && pode(m, 'loja.perfil', l)
           && soMudou(d, resource.data, ['nome', 'marca'])));
     }

@@ -5,6 +5,7 @@ import { doc, increment, serverTimestamp, Timestamp, writeBatch } from 'firebase
 
 import { documentoValido, ONTEM } from './documentos';
 import { carrinho, diaDaLoja, gravarAlteracaoDaVenda, gravarLoteDaVenda, vendaV2 } from './loteDaVenda';
+import { escreverSituacaoNaEmpresa } from './situacaoDasLojas';
 import {
   A,
   auditoria,
@@ -90,6 +91,7 @@ export const op = {
     });
     return lote.commit();
   },
+  /** A loja, a situação dela na empresa e o uso, num lote, como o app grava (F12-T01, D-89). */
   criarLoja: (uid: string, id = 'loja-9') =>
     gravarEntidade({
       uid,
@@ -99,6 +101,7 @@ export const op = {
       lojaId: null,
       dados: proprios(loja('Loja nova')),
       uso: { campo: 'lojas', delta: 1 },
+      extras: (lote, db) => escreverSituacaoNaEmpresa(lote, db, uid, { [id]: 'ativa' }),
     }),
   encerrarLoja: (uid: string, id = L1) =>
     gravarEntidade({
@@ -110,6 +113,7 @@ export const op = {
       dados: { situacao: 'encerrada' },
       anterior: semente()[lojaDe(id)] as Record<string, unknown>,
       uso: { campo: 'lojas', delta: -1 },
+      extras: (lote, db) => escreverSituacaoNaEmpresa(lote, db, uid, { [id]: 'encerrada' }),
     }),
   perfilDaLoja: (uid: string, id = L1) =>
     gravarEntidade({
