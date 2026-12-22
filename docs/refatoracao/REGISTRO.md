@@ -234,6 +234,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0208](#r-0208) | 2026-12-22 | F12-T05 | Convite: só liga uma conta que já existe, com o texto da D-90 e sem "Criar senha"; a conta que entra prepara o aparelho, e o "Sair" do convite só sai sem envios pendentes (AF-19, RSK-20); `email_verified` fora do aceite, com a conta criada pelo console; testes de regras do aceite; SHELL-39 | Não |
 | [R-0209](#r-0209) | 2026-12-22 | F12-T08 | Versão da release R10: `package.json` e `package-lock.json` em `2.0.2`, mostrada e gravada como `2.0.2+<SHA>` | Não |
 | [R-0210](#r-0210) | 2026-12-22 | F12-T08 | Release R10 (`v2.0.2`): portões verdes no `47fda34`; homologação com Hosting `d428b378d2244412`, ruleset `778411c9-…`, fumaça ok e `versaoMinimaApp` `2.0.2`; backup `pre-r10` e simulações da produção; confirmação recebida, publicação em espera | Não |
+| [R-0211](#r-0211) | 2026-12-22 | F12-T08 | R10 (`v2.0.2`) publicada na produção: Hosting `4a59d9bed682d572` e ruleset `96484a9a-…` do `47fda34` (rollback `8585496fcf77fb2e` / `0303d5af-…`), backup `pre-deploy-47fda34` e fumaça ok; versão mínima com nova simulação (`5D47B1F9`), à espera de pedido | **Sim** (hosting, regras) |
 
 ## Modelo de entrada
 
@@ -7016,3 +7017,55 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `https://crodiloja-hml.web.app` mostra `v2.0.2+47fda34` no login; `git log origin/refactor/arquitetura -1` dá este commit.
 - **Como reverter (homologação):** Hosting `firebase hosting:clone crodiloja-hml@01733fab8e4fe726 crodiloja-hml:live`; regras pelo `deploy:hml -- --so firestore:rules` do `dbec3a5`; `versaoMinimaApp` de volta a `"2.0.1"` pelo mesmo script.
 - **Pendências geradas:** a publicação na produção (as duas ações confirmadas), a tag local `v2.0.2` no `47fda34`, a conclusão da F12-T08 no plano e o §8 do AGENTS.md, num registro próprio.
+
+## R-0211
+
+**2026-12-22 · F12-T08 · Release R10 (`v2.0.2`) publicada na produção: Hosting e regras do `47fda34`; a versão mínima espera um novo pedido**
+
+- **Decisões e IDs:** F12-T08; D-85 e D-86; plano §9 (roteiro da release); AGENTS.md §6 e §3, item 7. Continua a R-0210.
+- **Confirmação do usuário:** na conversa de 2026-12-22. Ao pedido do AGENTS.md §6 do deploy (1 de 2, código `3F061370`), o usuário respondeu "confirmo as duas. já faça o commit e push de tudo, só aguarde pra publicar em produção, confirme se ta tudo certo antes disso" (R-0210). Depois da conferência do envio, com o CI do `1175fd9` verde (execução `51114043282`: `verify`, `knip`, `check:registro`, `check:segredos -- --historico`, `test:rules` e `test:integracao`), o usuário liberou: "sim, faça o deploy de tudo em produção. Se fizer o registro disso, ja commite tambem."
+- **Branch e commit:** `refactor/arquitetura`. Este registro vai num commit próprio, com `(R-0211)` na mensagem e sem a linha `Co-Authored-By` (R-0200). O commit publicado é o `47fda34` (R-0209).
+- **O que foi feito:**
+  1. Às 17:15:20Z, a cópia de trabalho foi preparada:
+     - cópia do REGISTRO de trabalho na pasta de rascunho;
+     - `git stash` só do REGISTRO, com a alteração não commitada da R-0115 (D-92);
+     - `git checkout --detach 47fda34`, com a cópia limpa e o `package.json` em `2.0.2`.
+  2. `npm run deploy:prod -- --so hosting,firestore:rules --confirmar 3F061370`, com saída 0:
+     - versão de rollback lida antes: Hosting `8585496fcf77fb2e`;
+     - backup automático em `C:\Users\erick\crodiloja-backups\2026-12-22-pre-deploy-47fda34`, terminado às 17:16:06Z. São 2.368 documentos (1.910 em subcoleções), 3 contas (nenhuma desabilitada) e 11 índices compostos, em 25 arquivos e 6.944.799 bytes. Manifesto `b2788178ab79e5c17a7f2de6d9cc34cbe784ef64c8cb60811a57644deb846639`;
+     - build no modo `production` para o `crodiloja-599eb`, com 128 entradas no precache do PWA;
+     - regras compiladas sem erro, com os mesmos 3 avisos do deploy da homologação (linhas 373, 970 e 1187);
+     - "released rules firestore.rules to cloud.firestore" e "hosting[crodiloja-599eb]: release complete".
+
+     Os índices ficaram de fora: o `firestore.indexes.json` não muda desde o `dbec3a5`.
+  3. A cópia de trabalho voltou ao estado anterior:
+     - `git checkout refactor/arquitetura` e `git stash pop`;
+     - o REGISTRO ficou idêntico à cópia, conferido por `cmp`;
+     - a branch está igual ao `origin`.
+- **No ar, conferido pelas APIs depois do deploy:**
+  - Hosting `4a59d9bed682d572`, de 2026-12-22 às 17:16:42Z;
+  - ruleset `96484a9a-43fa-4a05-b4f2-c0af23208b0d`, de 17:16:41Z. Tem 1.571 linhas e é idêntico ao `firestore.rules` do `47fda34` e do `HEAD`.
+- **Fumaça sem login na produção:** num Galaxy Tab S4 simulado pelo Playwright, em retrato e em paisagem, abrindo `/` e `/e/crodiloja/l/principal/vendas`. Ok nos 4 cenários:
+  - login visível, com a versão `v2.0.2+47fda34`;
+  - `/` com `Cache-Control: no-cache` e o bundle com `public, max-age=31536000, immutable`;
+  - CSP presente e `X-Frame-Options: DENY`;
+  - no console, só a linha de base do App Check, igual à da R9 e à da homologação: `requestStorageAccess: Permission denied`.
+- **Versão mínima (2 de 2):** ainda não foi gravada e continua em `"2.0.1"`.
+  - O código `D4966032` perdeu a validade às 17:16Z, quando o backup `pre-r10` passou de 60 minutos.
+  - Nova simulação: `versaoMinima.mjs crodiloja-599eb 2.0.2 --backup-antes …pre-deploy-47fda34`. Resultado: `"2.0.1"` → `"2.0.2"`, `versao` 2 → 3, pré-condição `updateTime` `2026-12-22T11:37:06.577568Z`, código `5D47B1F9`. Nada foi gravado.
+  - Vai num novo pedido do AGENTS.md §6. O código vale até cerca de 18:16Z; depois disso, é preciso um novo backup e uma nova simulação.
+- **Mudança visível:**
+  - na produção, a R10, que traz a F12 (R-0202 a R-0208): regras v2 da F12, só leitura em todas as telas, sessão que acompanha o membro, acesso do admin registrado com motivo, e convite só para quem já tem conta;
+  - quem abre o app com rede recebe a `v2.0.2`. O `index.html` vai sem cache.
+- **Impacto em dados de produção:**
+  - nenhum documento gravado, só o backup (leitura);
+  - até a versão mínima subir, um tablet que ainda roda a `v2.0.1` tem negadas pelas regras novas três operações: a reposição, a transferência e a exclusão de depósito (R-0202). A venda, a edição, o cancelamento e o ajuste avulso continuam aceitos. Uma recusa vai para o `ErrosApp`, como qualquer outra.
+- **Como verificar:**
+  - `https://crodiloja-599eb.web.app` mostra `v2.0.2+47fda34` no login;
+  - pelas APIs do Hosting e das Rules: a versão `4a59d9bed682d572` e o ruleset `96484a9a-…` estão no ar.
+- **Como reverter:**
+  - **Hosting** (menos de 1 minuto): `firebase hosting:clone crodiloja-599eb@8585496fcf77fb2e crodiloja-599eb:live`. Se a versão mínima já estiver em `2.0.2`, baixe-a antes para `"2.0.1"`, pelo mesmo script e com um novo pedido. Senão, o app da R9 pede uma atualização que não existe;
+  - **regras** (cerca de 2 minutos): publicar de novo o `firestore.rules` do `dbec3a5` (ruleset `0303d5af-45b0-44f0-966f-bf13c691f1a4`, 1.440 linhas) por `npm run deploy:prod -- --so firestore:rules`, num checkout do `dbec3a5`, com código e confirmação novos.
+- **Pendências geradas:**
+  - a versão mínima `2.0.2` na produção, com um novo pedido (código `5D47B1F9`);
+  - depois dela: um backup `pos-r10` com `audit:schema`, `audit:invariantes` e `audit:recalcular`, a tag local `v2.0.2` no `47fda34`, a F12-T08 concluída no plano e o §8 do AGENTS.md, num registro próprio.
