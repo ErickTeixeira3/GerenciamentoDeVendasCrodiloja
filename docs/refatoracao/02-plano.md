@@ -2302,7 +2302,12 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - Status: concluída (R-0205). Os erros já enviados ficam em `erros:{uid}:{empresa}:{loja}:enviados` (ou na chave da conta, sem loja), e a chave antiga é apagada. A `edicao.editar` passou para `origens`, e o gerador recusa num trecho de regras a ação de um módulo de que o dono não depende. O gerente de uma loja lê só os membros e os convites das suas lojas, e a tela dele consulta pela loja aberta (`lojas.<id> in papéis`), filtro que as regras provam (SHELL-34). Coube no limite: só leituras mudaram, e a conta dos lotes não mudou (venda 13 e loja 17 de 20).
 - **F12-T08 · Release R10 (`v2.0.2`).**
   - Roteiro do §9, com Hosting e regras, pelo AGENTS §6.
-  - Status: planejada.
+  - Status: concluída (R-0209 a R-0212).
+    - **R-0209:** `version` `2.0.2` no commit publicado, `47fda34`.
+    - **R-0210:** portões e homologação, com o Hosting `d428b378d2244412`, o ruleset `778411c9-…` e o `versaoMinimaApp` `2.0.2`.
+    - **R-0211:** deploy do Hosting e das regras na produção: Hosting `4a59d9bed682d572` e ruleset `96484a9a-…`, com rollback para `8585496fcf77fb2e` e `0303d5af-…`.
+    - **R-0212:** na produção, `versaoMinimaApp` `2.0.2` (D-86) e um backup novo com as três auditorias (`schema` e `invariantes` ok, `recalcular` com 0 diferenças); a tag local `v2.0.2`.
+    - Com ela, a F12 está concluída.
 
 ### F13. Fim do formato de tela v1 (D-84, DoD-04)
 

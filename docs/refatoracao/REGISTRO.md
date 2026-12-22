@@ -235,6 +235,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0209](#r-0209) | 2026-12-22 | F12-T08 | Versão da release R10: `package.json` e `package-lock.json` em `2.0.2`, mostrada e gravada como `2.0.2+<SHA>` | Não |
 | [R-0210](#r-0210) | 2026-12-22 | F12-T08 | Release R10 (`v2.0.2`): portões verdes no `47fda34`; homologação com Hosting `d428b378d2244412`, ruleset `778411c9-…`, fumaça ok e `versaoMinimaApp` `2.0.2`; backup `pre-r10` e simulações da produção; confirmação recebida, publicação em espera | Não |
 | [R-0211](#r-0211) | 2026-12-22 | F12-T08 | R10 (`v2.0.2`) publicada na produção: Hosting `4a59d9bed682d572` e ruleset `96484a9a-…` do `47fda34` (rollback `8585496fcf77fb2e` / `0303d5af-…`), backup `pre-deploy-47fda34` e fumaça ok; versão mínima com nova simulação (`5D47B1F9`), à espera de pedido | **Sim** (hosting, regras) |
+| [R-0212](#r-0212) | 2026-12-22 | F12-T08 | R10 concluída: `versaoMinimaApp` `2.0.2` na produção (código `5D47B1F9`), backup `pos-r10` com `audit:schema` e `audit:invariantes` ok e `audit:recalcular` sem diferenças, tag local `v2.0.2` no `47fda34`; F12 encerrada | **Sim** (dados: `Sistema/app`) |
 
 ## Modelo de entrada
 
@@ -7069,3 +7070,59 @@ Copie o bloco abaixo para cada entrada nova.
 - **Pendências geradas:**
   - a versão mínima `2.0.2` na produção, com um novo pedido (código `5D47B1F9`);
   - depois dela: um backup `pos-r10` com `audit:schema`, `audit:invariantes` e `audit:recalcular`, a tag local `v2.0.2` no `47fda34`, a F12-T08 concluída no plano e o §8 do AGENTS.md, num registro próprio.
+
+## R-0212
+
+**2026-12-22 · F12-T08 · R10 concluída: versão mínima `2.0.2` na produção, backup novo auditado e tag `v2.0.2`; a F12 está encerrada**
+
+- **Decisões e IDs:**
+  - F12-T08;
+  - D-86: a versão mínima sobe porque as regras da R10 recusam três gravações do app v2.0.1 (R-0202);
+  - plano §7.0, com o critério de saída da F12, e §9;
+  - AGENTS.md §3, item 7, e §6.
+- **Confirmação do usuário:** na conversa de 2026-12-22, a gravação foi pedida pelo AGENTS.md §6 com o código `5D47B1F9` (R-0211). O usuário respondeu: "FAZ TUDO QUE PRECISA PRA FINALIZAR A FASE 12". Essa resposta foi tomada como a confirmação dessa gravação, que era a única escrita na produção que faltava e estava descrita no pedido, como na R-0201 ("Vá até o final da fase 11"). Nada além do pedido foi gravado na produção.
+- **Branch e commit:**
+  - `refactor/arquitetura`; o commit traz `(R-0212)` na mensagem, sem a linha `Co-Authored-By` (R-0200);
+  - a branch vai para o `origin` depois deste commit (D-40); a `main` e as tags não vão.
+- **Ambiente:** produção `crodiloja-599eb`. O plano da gravação é o backup `C:\Users\erick\crodiloja-backups\2026-12-22-pre-deploy-47fda34`, que o `deploy:prod` fez às 17:16:06Z (manifesto `b2788178ab79…`). A gravação ficou dentro dos 60 minutos da trava.
+- **O que foi feito:**
+  1. **`Sistema/app.versaoMinimaApp`:** de `"2.0.1"` para `"2.0.2"`, às 17:40:02Z, com a `versao` de 2 para 3 (novo `updateTime` `2026-12-22T17:40:02.492802Z`).
+     - Comando: `node <rascunho>/versaoMinima.mjs crodiloja-599eb 2.0.2 --backup-antes …pre-deploy-47fda34 --confirmar 5D47B1F9`.
+     - O script fica na pasta de rascunho da sessão, fora do repositório, e usa as travas de `scripts/ops/lib`: `conferirBackupAntes` e `abrirSessaoDeEscrita`, com o documento inteiro e o `updateTime` `2026-12-22T11:37:06.577568Z` como pré-condição.
+     - O código repetiu o da simulação e a leitura depois da gravação confirmou os valores.
+  2. **Backup depois da release:** `npm run backup:prod -- --rotulo pos-r10` → `C:\Users\erick\crodiloja-backups\2026-12-22-pos-r10`. São 2.368 documentos (1.910 em subcoleções), 3 contas (nenhuma desabilitada) e o Hosting `4a59d9bed682d572`. Ocupa 25 arquivos e 6.957.055 bytes; manifesto `141ead083fe92e8a08d73a9da704dd47de4b4f5664f18047b3775b48e883740f`. O `Sistema` do backup tem `versaoMinimaApp` `"2.0.2"`.
+  3. **Auditorias sobre esse backup, sem rede:**
+     - `npm run audit:schema -- --backup …pos-r10`: ok, só com a raiz v1 somente leitura (M015) fora do modelo v2;
+     - `npm run audit:invariantes -- --backup …pos-r10`: ok;
+     - `npm run audit:recalcular -- --backup …pos-r10`: 0 contadores diferentes do recálculo.
+  4. **Tag local `v2.0.2`** no `47fda34`, o commit publicado. É simples, como a `v2.0.1`, e não foi enviada.
+  5. **Documentos:**
+     - `docs/refatoracao/02-plano.md`: a F12-T08 está concluída (R-0209 a R-0212), e com ela a F12;
+     - `AGENTS.md` §8: produção na R10 (Hosting, ruleset, versão mínima, rollback e backups), branch e tags, a linha da F12, os próximos passos (F13) e as sugestões da F12 fora do escopo.
+
+     O MAPA não muda: nenhum trecho de código mudou de lugar.
+- **Critério de saída da F12 (plano §7.0):**
+  - a R10 está publicada (R-0211 e esta entrada);
+  - o `test:rules` tem 100% (239 testes, 5.922 expressões; R-0210);
+  - os casos novos de outra empresa e de outra loja são negados nos testes de regras de cada tarefa (R-0202 a R-0205 e R-0208).
+
+  As 8 tarefas fecham os achados AF-12 e AF-14 a AF-24.
+- **Mudança visível:**
+  - um tablet que ainda roda a v2.0.1 pede para atualizar quando tem rede;
+  - um tablet sem rede continua na versão antiga até se conectar. Nesse intervalo, a reposição, a transferência e a exclusão de depósito que ele guardar na fila são recusadas ao enviar e vão para o `ErrosApp` (R-0202).
+- **Impacto em dados de produção:** 1 documento (`Sistema/app`). Nenhum dado de venda, estoque ou equipe foi tocado.
+- **Como verificar:**
+  - abrir `https://crodiloja-599eb.web.app` e ver `v2.0.2+47fda34`;
+  - num backup novo, `Sistema` tem `versaoMinimaApp` `"2.0.2"`, e `audit:invariantes` e `audit:recalcular` dão ok e 0 diferenças;
+  - `git rev-list -n 1 v2.0.2` dá o `47fda34`.
+- **Como reverter:**
+  - **versão mínima** (cerca de 1 minuto): gravar `"2.0.1"` pelo mesmo script, com novo backup, simulação, código e pedido do AGENTS.md §6;
+  - **Hosting e regras:** como na R-0211, com a versão mínima baixada antes;
+  - **tag:** `git tag -d v2.0.2`.
+- **Riscos e pontos de atenção:**
+  - o teste da versão mínima com login não foi feito: a senha da homologação não estava no ambiente, como na R9. A decisão do gate está nos testes de unidade (R-0194);
+  - os riscos das tarefas continuam como registrados nelas. Entre eles: o admin informa o motivo a cada abertura do app (R-0207), a `UnidadeDeTrabalho` em memória não modela a disputa entre transações (R-0207), e o `email_verified` está fora do aceite do convite (R-0208, D-90).
+- **Pendências geradas:**
+  - a F13 (fim do formato de tela v1), com o "pode começar" do usuário;
+  - o push da `main` e das tags locais só com pedido (D-40);
+  - as sugestões da F12 fora do escopo, no AGENTS.md §8. Nenhuma foi construída (AGENTS.md §2.12).
