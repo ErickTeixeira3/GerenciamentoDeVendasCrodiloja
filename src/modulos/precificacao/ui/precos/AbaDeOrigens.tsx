@@ -12,6 +12,7 @@ import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { useLayoutDoApp } from '@plataforma/ui/layout/layout';
+import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import { AcaoDaAba } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { CartaoDaRegra } from './CartaoDaRegra';
 import { useDependenciasDaPrecificacao } from './dependencias';
@@ -38,6 +39,8 @@ export function AbaDeOrigens() {
   const { regras, origens, produtos, categorias, colecoes } = dados;
   const { irParaSecao } = useLayoutDoApp();
   const [edicao, setEdicao] = useState<Edicao>(null);
+  // Só leitura (F12-T04, AF-17; D-47): sem a ação ou com a empresa suspensa ou a loja encerrada, sem os botões de escrita.
+  const podeEditar = usePodeOpcional('regraPreco.editar', true);
 
   const emOrdem = useMemo(() => regrasEmOrdem(regras), [regras]);
   const resumo = useMemo(() => resumoDasRegras(regras, origens), [regras, origens]);
@@ -91,11 +94,13 @@ export function AbaDeOrigens() {
 
   return (
     <div className={css.aba}>
-      <AcaoDaAba>
-        <button type="button" className={css.nova} onClick={novaRegra} disabled={todasComRegra}>
-          <Plus size={16} /> {t('precos.origens.nova')}
-        </button>
-      </AcaoDaAba>
+      {podeEditar && (
+        <AcaoDaAba>
+          <button type="button" className={css.nova} onClick={novaRegra} disabled={todasComRegra}>
+            <Plus size={16} /> {t('precos.origens.nova')}
+          </button>
+        </AcaoDaAba>
+      )}
 
       <div className={css.indicadores}>
         <KpiCard
@@ -144,9 +149,11 @@ export function AbaDeOrigens() {
           <div className={css.textoDoVazio}>
             <h3 className={css.tituloDoVazio}>{t('precos.origens.vazio')}</h3>
           </div>
-          <button type="button" className={css.criar} onClick={novaRegra}>
-            <Plus size={16} /> {t('precos.origens.criar')}
-          </button>
+          {podeEditar && (
+            <button type="button" className={css.criar} onClick={novaRegra}>
+              <Plus size={16} /> {t('precos.origens.criar')}
+            </button>
+          )}
         </div>
       ) : (
         <div className={css.lista}>
@@ -156,10 +163,10 @@ export function AbaDeOrigens() {
               regra={regra}
               daOrigemAtual={regra['eventoId'] === dados.origemAtual}
               nomes={nomes}
-              aoAlternar={() => void alternar(regra)}
-              aoEditar={() => setEdicao({ regra })}
+              aoAlternar={podeEditar ? () => void alternar(regra) : undefined}
+              aoEditar={podeEditar ? () => setEdicao({ regra }) : undefined}
               aoUsarNoPdv={() => usarNoPdv(regra)}
-              aoExcluir={() => void excluir(regra)}
+              aoExcluir={podeEditar ? () => void excluir(regra) : undefined}
             />
           ))}
         </div>

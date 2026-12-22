@@ -2266,7 +2266,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **Aceite:**
       - E2E com empresa suspensa e com loja encerrada em cada uma dessas telas;
       - teste de unidade da sessão com troca de papel e com desativação.
-  - Status: planejada.
+  - Status: concluída (R-0206). As seis telas perguntam pela ação com `usePodeOpcional(acao, true)`, que também nega no modo somente leitura: o PDV desliga "Finalizar" ("SOMENTE LEITURA"), o histórico esconde "Editar" e "Cancelar", Preços e Promoções escondem criar, pausar, editar e excluir, e Formas desliga os campos e esconde "Salvar" (SHELL-35). A sessão ouve `Membros/{uid}` (`acompanharMembro`, no gate): papel novo troca o ator pelo `atualizarAtor`; desativado, excluído ou sem papel na loja aberta, a conta sai da loja e as lojas são lidas de novo (SHELL-36). O admin da plataforma não é acompanhado, e um documento ausente no cache não tira ninguém da loja.
 - **F12-T05 · Convite** (AF-19, D-90, RSK-20).
   - **Ficha.**
     - **Decisão:** D-90 (resposta à Q-34).

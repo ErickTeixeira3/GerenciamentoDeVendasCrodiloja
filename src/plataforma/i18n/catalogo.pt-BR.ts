@@ -76,6 +76,7 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'shell.gate.falha.titulo': 'Não foi possível carregar as lojas da conta',
   'shell.gate.falha.mensagem': 'Verifique a conexão e tente de novo.',
   'shell.gate.tentar': 'Tentar de novo',
+  'shell.gate.acessoPerdido': 'O seu acesso a esta loja foi desativado ou removido. A conta saiu da loja.',
   'shell.gate.sair': 'Sair',
   // Conta no aparelho (F4-T06.b)
   'shell.aparelho.falha.titulo': 'Não foi possível preparar o aparelho para esta conta',
@@ -172,6 +173,8 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'pdv.finalizar.titulo': 'Finalizar Venda',
   'pdv.finalizar.texto': 'FINALIZAR VENDA',
   'pdv.finalizar.gravando': 'Gravando...',
+  'pdv.finalizar.somenteLeitura': 'SOMENTE LEITURA',
+  'pdv.finalizar.somenteLeitura.titulo': 'Esta sessão não pode registrar vendas (modo somente leitura).',
   'pdv.venda.semOrigem': 'Por favor, crie ou selecione uma origem no topo antes de registrar a venda!',
   'pdv.venda.zeradaTitulo': 'Confirmar Venda de R$ 0,00',
   'pdv.venda.zeradaMensagem': 'O valor total desta venda é R$ 0,00. Deseja finalizar mesmo assim?',

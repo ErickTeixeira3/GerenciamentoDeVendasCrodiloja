@@ -5,6 +5,14 @@
   gap: 20px;
 }
 
+/* Só leitura (F12-T04): o `fieldset` desliga os campos, sem mudar o visual. */
+.campos {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
 .grade {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));

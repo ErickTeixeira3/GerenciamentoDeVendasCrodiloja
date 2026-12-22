@@ -15,12 +15,13 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * erros do contexto e `contextoPreco` da origem nova; `depoisDoLogin` na F11-T07.b, R-0197, pela criação retomável de
  * empresa e loja: `lerSeExiste`, `criarSoALoja` e os passos pulados, medido em 249,03 kB; `todos` na F11-T07.a, R-0199,
  * pela exclusão de depósito retomável: o planejamento em lotes, o padrão novo e o participante das origens, medido em
- * 465,32 kB);
+ * 465,32 kB; `todos` e `depoisDoLogin` na F12-T04, R-0206, pelo modo somente leitura nas telas e pela sessão que
+ * acompanha o membro no gate, medidos em 466,57 kB e 250,03 kB);
  * as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 140,
-  depoisDoLogin: 250,
+  depoisDoLogin: 251,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
@@ -41,7 +42,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 466,
+  todos: 467,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

@@ -11,7 +11,7 @@ import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/st
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { usePainelLateral } from '@plataforma/ui/hooks/useMediaQuery';
 import { useLayoutDoApp } from '@plataforma/ui/layout/layout';
-import { useSessao } from '@plataforma/ui/sessao/useSessao';
+import { usePodeOpcional, useSessao } from '@plataforma/ui/sessao/useSessao';
 import type { EstadoDasVendasPendentes } from '../vendasPendentes';
 import { BarraDoCarrinho } from './BarraDoCarrinho';
 import { BlocoDeDescontos } from './carrinho/BlocoDeDescontos';
@@ -74,6 +74,8 @@ export function TelaDoPdv() {
   }, [rankingCategorias]);
   const origemAtualId = useStore(origemAtual, (s) => s.valor);
   const criadoPor = useSessao((s) => s.conta.email) || '';
+  // Só leitura (F12-T04, AF-17; D-47): empresa suspensa ou loja encerrada não registram venda.
+  const podeVender = usePodeOpcional('venda.registrar', true);
   const { cabecalhoOculto, definirCabecalhoOculto, irParaSecao } = useLayoutDoApp();
   const painelLateral = usePainelLateral();
   const venda = useVendaDoPdv({
@@ -132,6 +134,7 @@ export function TelaDoPdv() {
           aoEscolherForma={venda.escolherForma}
           gravando={venda.gravando}
           aoFinalizar={() => void finalizar()}
+          podeFinalizar={podeVender}
         />
       }
     />

@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
+import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import { FORMAS_V1 } from '../../dominio/formas';
 import { CartaoDaForma } from './CartaoDaForma';
 import { useDependenciasDePagamentos } from './dependencias';
@@ -18,6 +19,9 @@ export function AbaDeFormas() {
   const { valor: gravada, carregada } = useSyncExternalStore(formas.subscribe, formas.getState);
   const { config, mudar, voltarAoServidor } = useConfigDasFormas(gravada);
   const [salvando, setSalvando] = useState(false);
+  // Só leitura (F12-T04, AF-17; D-47): sem a ação ou com a empresa suspensa ou a loja encerrada, os campos ficam
+  // desligados (o `fieldset`) e "Salvar" não aparece.
+  const podeConfigurar = usePodeOpcional('pagamento.configurar', true);
 
   const gravar = async () => {
     if (!carregada) return;
@@ -41,27 +45,31 @@ export function AbaDeFormas() {
 
   return (
     <div className={css.aba}>
-      <div className={css.grade}>
-        {FORMAS_V1.entradas().map(([id, forma]) => {
-          const atual = config[id];
-          return (
-            atual && (
-              <CartaoDaForma
-                key={id}
-                id={id}
-                forma={forma}
-                config={atual}
-                aoMudar={(qual, mudanca) => mudar(id, qual, mudanca)}
-              />
-            )
-          );
-        })}
-      </div>
-      <div className={css.rodape}>
-        <button type="button" className={css.salvar} onClick={() => void gravar()} disabled={salvando || !carregada}>
-          <Save size={16} /> {t('pagamentos.salvar')}
-        </button>
-      </div>
+      <fieldset className={css.campos} disabled={!podeConfigurar}>
+        <div className={css.grade}>
+          {FORMAS_V1.entradas().map(([id, forma]) => {
+            const atual = config[id];
+            return (
+              atual && (
+                <CartaoDaForma
+                  key={id}
+                  id={id}
+                  forma={forma}
+                  config={atual}
+                  aoMudar={(qual, mudanca) => mudar(id, qual, mudanca)}
+                />
+              )
+            );
+          })}
+        </div>
+      </fieldset>
+      {podeConfigurar && (
+        <div className={css.rodape}>
+          <button type="button" className={css.salvar} onClick={() => void gravar()} disabled={salvando || !carregada}>
+            <Save size={16} /> {t('pagamentos.salvar')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

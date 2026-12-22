@@ -2,9 +2,11 @@
 // entra, decide em qual entrar (`entrada.ts`) e abre a sessão dela; ao trocar de loja ou de conta, descarta a anterior.
 // Sem loja: "sem acesso". Com várias e sem uma lembrada: a escolha em `/escolher`. A sessão aberta vai para os filhos
 // (desde a F5-T08, só para eles: a fachada das telas antigas saiu). Até a F6, toda conta da equipe tem só a loja principal.
+// Desde a F12-T04 (AF-18), a sessão acompanha o membro: quem perde o acesso à loja sai dela, e as lojas são lidas de novo.
 import { type ReactNode, useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
+import { acompanharMembro } from '../acompanharMembro';
 import type { ComposicaoDaSessao, ComposicaoDoApp, EmpresaELoja } from '../composicao';
 import { TelaDeCarregamento } from '../layout/TelaDeCarregamento';
 import { CAMINHO_DA_ESCOLHA, caminhoDaSecao, destinoDaRota, lerRota, SECAO_INICIAL } from '../rotas';
@@ -14,6 +16,8 @@ import { TelaDeEscolha, TelaDeFalha, TelaSemAcesso } from './TelasDoGate';
 import type { ArmazenamentoLocal } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { LojaAcessivel } from '@plataforma/aplicacao/participacoes';
+import { t } from '@plataforma/i18n/t';
+import { toast } from '@plataforma/ui/avisos/toast';
 
 interface Props {
   readonly conta: ContaLogada;
@@ -104,6 +108,14 @@ export function EmpresaLojaGate({ conta, app, armazenamento, sair, children }: P
 
   const sessao = aberta && aberta.chave === chave ? aberta.sessao : null;
   useColecoesLigadas(sessao);
+  useEffect(() => {
+    if (!sessao) return;
+    return acompanharMembro(sessao, () => {
+      toast.error(t('shell.gate.acessoPerdido'), 0);
+      setAberta(null);
+      setTentativa((n) => n + 1);
+    });
+  }, [sessao]);
 
   const tentarDeNovo = () => {
     setFalhaAoAbrir(null);

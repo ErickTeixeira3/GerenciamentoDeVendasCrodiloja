@@ -4,7 +4,7 @@
 // saem de `Empresas/{empresaId}.situacaoLojas`, sem listar `Lojas`. Ligadas no app na T02.f, no lugar das v1.
 import type { FonteDeParticipacoes, Participacao, ParticipacoesDaConta } from '../../aplicacao/participacoes';
 import type { Dados } from '../../aplicacao/unidadeDeTrabalho';
-import { SEM_PERMISSOES, type PapelDaEmpresa, type PapelDaLoja, type Permissoes } from '../../acesso/acesso';
+import { SEM_PERMISSOES, type Ator, type PapelDaEmpresa, type PapelDaLoja, type Permissoes } from '../../acesso/acesso';
 import { ehErroApp, ERRO_INESPERADO, erroApp, falha, sucesso } from '../../dominio/erros';
 import type { DocumentoLido } from '../leitura';
 
@@ -40,6 +40,15 @@ const participacaoDoMembro = (m: MembroLido): Participacao => ({
   lojas: (ehMapa(m.dados['lojas']) ? m.dados['lojas'] : {}) as Readonly<Record<string, PapelDaLoja>>,
   permissoes: (ehMapa(m.dados['permissoes']) ? m.dados['permissoes'] : SEM_PERMISSOES) as Permissoes,
 });
+
+/**
+ * O ator que o documento `Membros/{uid}` dá na empresa (F12-T04, AF-18), lido como nas participações: `null` quando
+ * o membro foi desativado ou excluído (exclusão lógica).
+ */
+export function atorDoMembro(dados: Dados): Ator | null {
+  const membro: MembroLido = { empresaId: '', dados };
+  return membroAtivo(membro) ? { admin: false, permissoes: participacaoDoMembro(membro).permissoes } : null;
+}
 
 const lojasDaEmpresa = (empresa: DocumentoLido): readonly string[] => {
   const situacaoLojas = empresa.dados['situacaoLojas'];

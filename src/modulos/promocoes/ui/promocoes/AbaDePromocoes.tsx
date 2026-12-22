@@ -12,6 +12,7 @@ import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { AcaoDaAba } from '@plataforma/ui/layout/ProvedorDasAbas';
+import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import { CartaoDaPromocao } from './CartaoDaPromocao';
 import { useDependenciasDasPromocoes } from './dependencias';
 import { PromocaoFormModal } from './formulario/PromocaoFormModal';
@@ -26,6 +27,8 @@ export function AbaDePromocoes() {
   const { listas, acoes } = useDependenciasDasPromocoes();
   const { promocoes, origens, produtos, categorias, colecoes } = useValores(listas, SEM_DADOS);
   const [edicao, setEdicao] = useState<Edicao>(null);
+  // Só leitura (F12-T04, AF-17; D-47): sem a ação ou com a empresa suspensa ou a loja encerrada, sem os botões de escrita.
+  const podeEditar = usePodeOpcional('promocao.editar', true);
   const resumo = useMemo(() => resumoDasPromocoes(promocoes), [promocoes]);
   const alvos = useMemo(() => ({ categorias, colecoes, produtos }), [categorias, colecoes, produtos]);
 
@@ -56,11 +59,13 @@ export function AbaDePromocoes() {
 
   return (
     <div className={css.aba}>
-      <AcaoDaAba>
-        <button type="button" className={css.nova} onClick={nova}>
-          <Plus size={16} /> {t('promocoes.nova')}
-        </button>
-      </AcaoDaAba>
+      {podeEditar && (
+        <AcaoDaAba>
+          <button type="button" className={css.nova} onClick={nova}>
+            <Plus size={16} /> {t('promocoes.nova')}
+          </button>
+        </AcaoDaAba>
+      )}
 
       <div className={css.indicadores}>
         <KpiCard
@@ -89,9 +94,11 @@ export function AbaDePromocoes() {
             <h3 className={css.tituloDoVazio}>{t('promocoes.vazio')}</h3>
           </div>
           <div className={css.botoesDoVazio}>
-            <button type="button" className={css.criar} onClick={nova}>
-              <Plus size={16} /> {t('promocoes.criar')}
-            </button>
+            {podeEditar && (
+              <button type="button" className={css.criar} onClick={nova}>
+                <Plus size={16} /> {t('promocoes.criar')}
+              </button>
+            )}
           </div>
         </div>
       ) : (
@@ -101,9 +108,9 @@ export function AbaDePromocoes() {
               key={promocao.id}
               promocao={promocao}
               listas={alvos}
-              aoAlternar={() => void alternar(promocao)}
-              aoEditar={() => setEdicao({ promocao })}
-              aoExcluir={() => void excluir(promocao)}
+              aoAlternar={podeEditar ? () => void alternar(promocao) : undefined}
+              aoEditar={podeEditar ? () => setEdicao({ promocao }) : undefined}
+              aoExcluir={podeEditar ? () => void excluir(promocao) : undefined}
             />
           ))}
         </div>

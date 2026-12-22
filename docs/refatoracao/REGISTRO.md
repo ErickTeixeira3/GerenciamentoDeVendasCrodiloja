@@ -229,6 +229,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0203](#r-0203) | 2026-12-22 | F12-T01 | Situação das lojas: a cópia `situacaoLojas` só muda com a loja da operação no mesmo lote, a loja confere a cópia e só o admin reativa a encerrada (D-89); lote da loja no cabeçalho (17 de 20) | Não |
 | [R-0204](#r-0204) | 2026-12-22 | F12-T03 | Equipe: um titular só, só o admin mexe no titular (D-93), e as invariantes no caso de uso `salvarMembroDaEquipe`, conferidas na transação da gravação contra os membros do servidor (AF-16); SHELL-33 | Não |
 | [R-0205](#r-0205) | 2026-12-22 | F12-T07 | Tenancy e dependência nas regras: chave dos erros enviados com conta, empresa e loja (AF-22); `edicao.editar` em `origens` e o gerador recusa ação de módulo fora do dono (AF-23); o gerente de loja lê só os membros e convites das suas lojas, com a consulta pela loja provada pelas regras (AF-24, D-94); SHELL-34 | Não |
+| [R-0206](#r-0206) | 2026-12-22 | F12-T04 | Só leitura em todas as telas: PDV, edição e cancelamento, Preços, Promoções e Formas perguntam pela ação, que nega com a empresa suspensa ou a loja encerrada (AF-17); a sessão ouve o membro, troca o ator pelo `atualizarAtor` e tira da loja quem perde o acesso (AF-18); SHELL-35 e SHELL-36 | Não |
 
 ## Modelo de entrada
 
@@ -6714,4 +6715,82 @@ Copie o bloco abaixo para cada entrada nova.
   - um gerente de várias lojas vê a equipe da loja aberta, e não a de todas as suas lojas. Para ver outra, ele troca de loja;
   - o gerente da loja não vê o titular nem o gerente da empresa na Equipe, que, pela D-94, não são membros das lojas dele.
 - **Como reverter:** `git revert` do commit e `npm run rules:gerar`. Nas regras publicadas, as anteriores (ruleset `0303d5af-…`, R-0200).
+- **Pendências geradas:** nenhuma.
+
+## R-0206
+
+**2026-12-22 · F12-T04 · Só leitura em todas as telas e sessão que acompanha o membro (AF-17, AF-18, D-47)**
+
+- **Decisões e IDs:** F12-T04; AF-17, AF-18; D-47, D-57, D-71; F6-T02.b2 e F8-T12 (modo somente leitura); AGENTS §2.13 (o código pergunta "pode fazer esta ação?"); checklist SHELL-35 e SHELL-36 (novos).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0206)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao` e do `test:e2e`. Nada foi lido nem gravado na produção.
+- **O que foi feito:**
+  1. **Só leitura nas seis telas (AF-17):** cada uma pergunta pela ação com `usePodeOpcional(acao, true)`, que já nega quando a sessão está em modo somente leitura (empresa suspensa ou com situação desconhecida, loja encerrada ou com situação desconhecida; nunca para o admin, `acessoPelaSituacao`):
+     - **PDV** (`venda.registrar`): `TelaDoPdv.tsx` passa `podeFinalizar` a `FechamentoDaVenda.tsx`. Sem a ação, o botão fica desligado, diz "SOMENTE LEITURA" e explica no título ("Esta sessão não pode registrar vendas (modo somente leitura)."). O carrinho continua funcionando;
+     - **edição e cancelamento** (`venda.editar` e `venda.cancelar`): `TelaDoHistorico.tsx` só passa `aoEditar` e `aoCancelar` com a ação, e `CartaoDaVenda.tsx` só mostra o botão que recebeu;
+     - **Preços por Origem** (`regraPreco.editar`): `AbaDeOrigens.tsx` esconde "Nova Regra por Origem" e "Criar", e `CartaoDaRegra.tsx` mostra "Pausar"/"Ativar", "Editar" e "Excluir" só quando recebe a ação. "PDV" continua;
+     - **Promoções** (`promocao.editar`): o mesmo em `AbaDePromocoes.tsx` e `CartaoDaPromocao.tsx`;
+     - **Formas de pagamento** (`pagamento.configurar`): `AbaDeFormas.tsx` põe os cartões num `fieldset` desligado (`.campos` em `AbaDeFormas.module.css` zera a borda e o espaço, sem mudar o visual) e esconde "Salvar Configurações";
+     - textos novos no catálogo (`src/plataforma/i18n/catalogo.pt-BR.ts`): `pdv.finalizar.somenteLeitura`, `pdv.finalizar.somenteLeitura.titulo` e `shell.gate.acessoPerdido`.
+  2. **Sessão que acompanha o membro (AF-18):**
+     - `atorDoMembro(dados)` (`src/plataforma/infra/participacoes/v2.ts`) lê o ator do documento `Membros/{uid}` como as participações já liam: `null` quando o membro está desativado ou excluído;
+     - `acompanharMembro(sessao, aoPerderAcesso)` (`src/app/acompanharMembro.ts`, novo) ouve `Empresas/{empresaId}/Membros/{uid}` pelo leitor da sessão:
+       - papel ou permissões diferentes (comparados sem depender da ordem) trocam o ator pelo `atualizarAtor`, sem trocar a sessão. As telas, que leem a sessão pelo `usePode`, mudam junto;
+       - desativado, excluído ou sem papel na loja aberta (`acessaLoja`): para de ouvir e chama `aoPerderAcesso` uma vez só;
+       - o documento ausente não muda nada: o membro nunca é apagado (exclusão lógica) e, fora da rede, o cache pode ainda não tê-lo;
+       - a falha da escuta também não tira ninguém da loja: as regras continuam conferindo cada gravação;
+       - o admin da plataforma não é acompanhado, porque o acesso dele vem da claim;
+     - o `EmpresaLojaGate.tsx` liga o acompanhamento a cada sessão aberta. Na perda, mostra o aviso fixo `shell.gate.acessoPerdido`, descarta a sessão e lê as lojas de novo: a conta entra na loja que sobrou, vai à escolha ou vê "Sem acesso";
+     - o `src/app/composicao.ts` (399 linhas) não mudou.
+  3. **Bundle** (`.size-limit.mjs`): o `todos` sobe de 466 para 467 kB (medido 466,57 kB) e o `depoisDoLogin` de 250 para 251 kB (medido 250,03 kB, 33 B acima do limite anterior). A primeira tentativa do `verify` parou no `check:bundle`. O aumento vem do acompanhamento no gate, dos três textos e das condições nas telas. A abertura não mudou (138,94 de 140 kB, DoD-16). Os limites ficam no medido, com a folga de até 1,5 kB da regra do arquivo.
+- **Por quê:**
+  - AF-17: as seis telas ofereciam gravar com a empresa suspensa ou a loja encerrada, e a gravação falhava no servidor com um erro genérico;
+  - AF-18: o `atualizarAtor` não tinha chamador. Trocar o papel ou desativar alguém não mudava a sessão aberta, e a interface mostrava o que as regras já negavam.
+- **Mudança visível:**
+  - SHELL-35: com a empresa suspensa ou a loja encerrada, nenhuma das seis telas oferece gravar;
+  - SHELL-36: uma mudança no membro vale na hora, sem recarregar. Quem perde o acesso à loja aberta sai dela, com o aviso.
+- **Arquivos:**
+  - novos: `src/app/acompanharMembro.ts`, `src/app/acompanharMembro.test.ts` e `tests/e2e/somenteLeitura.spec.ts`;
+  - alterados:
+    - `src/app/gates/{EmpresaLojaGate.tsx, EmpresaLojaGate.test.tsx}` e `src/plataforma/infra/participacoes/v2.ts`;
+    - `src/modulos/vendas/ui/pdv/{TelaDoPdv.tsx, TelaDoPdv.test.tsx}`, `src/modulos/vendas/ui/pdv/carrinho/FechamentoDaVenda.tsx` e `src/modulos/vendas/ui/historico/{TelaDoHistorico.tsx, CartaoDaVenda.tsx}`;
+    - `src/modulos/precificacao/ui/precos/{AbaDeOrigens.tsx, CartaoDaRegra.tsx}` e `src/modulos/promocoes/ui/promocoes/{AbaDePromocoes.tsx, CartaoDaPromocao.tsx}`;
+    - `src/modulos/pagamentos/ui/formas/{AbaDeFormas.tsx, AbaDeFormas.module.css}`;
+    - `src/plataforma/i18n/catalogo.pt-BR.ts` e `.size-limit.mjs`;
+  - documentação:
+    - plano: o status da F12-T04;
+    - diagnóstico: o SHELL-35 e o SHELL-36 no §9;
+    - matriz de verificação: o SHELL-35 e o SHELL-36, com 214 itens e 94 com E2E;
+    - MAPA: duas linhas novas, o modo somente leitura nas telas e a sessão que acompanha o membro;
+    - este registro.
+- **Testes:**
+  - unidade:
+    - `src/app/acompanharMembro.test.ts` (novo, 8 casos):
+      - ouve o próprio membro;
+      - troca de papel (vendedor, gerente da loja, titular, vendedor) muda as ações sem trocar a sessão; o mesmo membro não troca o ator;
+      - desativação sai da loja uma vez só e para de ouvir;
+      - exclusão lógica e perda do papel na loja também saem;
+      - sem o documento, nada muda;
+      - a desativação no primeiro aviso, ainda dentro da escuta, também para;
+      - o admin não é acompanhado;
+      - desligar para a escuta, e um aviso atrasado é ignorado;
+    - `EmpresaLojaGate.test.tsx` (+1 caso), com as participações v2 lidas dos `Membros` do banco em memória: a troca de papel não reabre a sessão; ao perder a loja aberta, a conta entra na outra; desativada, vê "Sem acesso";
+    - `TelaDoPdv.test.tsx` (+1 caso): em modo somente leitura, o carrinho funciona, "SOMENTE LEITURA" fica desligado e nada é gravado. A sessão do teste passou de `ATOR_SEM_ACESSO` para um vendedor da loja com a ação `venda.registrar`, porque "Finalizar" agora pergunta pela ação;
+  - E2E: `somenteLeitura.spec.ts`, dois testes (@SHELL-35), um com a empresa suspensa e outro com a loja encerrada. Cada um confere o aviso, o PDV, Vendas, Preços por Origem, Promoções e Formas;
+  - rodadas:
+    - `npm run verify`: 217 arquivos, 1.215 testes; `check:bundle` com os limites acima;
+    - `npm run knip`: nada; `npm run check:dependencias`: sem violações (737 módulos);
+    - `npm run test:integracao`: 7 arquivos, 50 testes aprovados;
+    - `npm run test:e2e`: 74 aprovados (5,4 min), com os 2 novos.
+- **Como verificar:**
+  - rode `npx vitest run src/app/acompanharMembro.test.ts src/app/gates/EmpresaLojaGate.test.tsx src/modulos/vendas/ui/pdv/TelaDoPdv.test.tsx` e `npm run test:e2e -- somenteLeitura`;
+  - na homologação, suspenda a empresa ou encerre a loja e abra as seis telas; com outra conta, troque o papel de um membro com a sessão dele aberta.
+- **Impacto em dados de produção:** nenhum agora. Sai na R10 (F12-T08).
+  - Nenhuma regra mudou. A escuta do membro custa uma leitura por sessão aberta e uma por mudança no membro, sem efeito visível na cota (DoD-17).
+  - A produção tem a empresa e a loja `principal` ativas (backup `2026-12-22-pos-r9`), então ninguém entra em modo somente leitura.
+- **Riscos e pontos de atenção:**
+  - o membro acompanhado é o da empresa aberta. Uma mudança em outra empresa da conta só vale ao entrar nela;
+  - com o documento fora do cache e sem rede, a sessão continua com as permissões da entrada até o documento chegar;
+  - o aviso de acesso perdido é fixo (`toast.error(…, 0)`), como os avisos de falha de sincronização.
+- **Como reverter:** `git revert` do commit. Sem dado nem regra a desfazer.
 - **Pendências geradas:** nenhuma.

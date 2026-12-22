@@ -22,10 +22,11 @@ interface Props {
   readonly regra: ObjetoDeTelaV1;
   readonly daOrigemAtual: boolean;
   readonly nomes: NomesDosItens;
-  readonly aoAlternar: () => void;
-  readonly aoEditar: () => void;
+  /** Sem as ações de escrita, os botões delas não aparecem: sem permissão ou em modo somente leitura (F12-T04). */
+  readonly aoAlternar?: (() => void) | undefined;
+  readonly aoEditar?: (() => void) | undefined;
   readonly aoUsarNoPdv: () => void;
-  readonly aoExcluir: () => void;
+  readonly aoExcluir?: (() => void) | undefined;
 }
 
 /** "10%" ou "R$ 5,00", como hoje; sem valor, `null`. */
@@ -89,18 +90,24 @@ export function CartaoDaRegra({ regra, daOrigemAtual, nomes, aoAlternar, aoEdita
           </span>
         </div>
         <div className={css.acoes}>
-          <button type="button" className={css.alternar} onClick={aoAlternar}>
-            {t(ligada ? 'precos.pausar' : 'precos.ativar')}
-          </button>
-          <button type="button" className={css.editar} onClick={aoEditar}>
-            <Edit3 size={13} /> {t('precos.editar')}
-          </button>
+          {aoAlternar && (
+            <button type="button" className={css.alternar} onClick={aoAlternar}>
+              {t(ligada ? 'precos.pausar' : 'precos.ativar')}
+            </button>
+          )}
+          {aoEditar && (
+            <button type="button" className={css.editar} onClick={aoEditar}>
+              <Edit3 size={13} /> {t('precos.editar')}
+            </button>
+          )}
           <button type="button" className={css.pdv} onClick={aoUsarNoPdv}>
             <ShoppingCart size={13} /> {t('precos.origens.pdv')}
           </button>
-          <button type="button" className={css.excluir} onClick={aoExcluir} aria-label={t('precos.excluir')}>
-            <Trash2 size={14} />
-          </button>
+          {aoExcluir && (
+            <button type="button" className={css.excluir} onClick={aoExcluir} aria-label={t('precos.excluir')}>
+              <Trash2 size={14} />
+            </button>
+          )}
         </div>
       </div>
 

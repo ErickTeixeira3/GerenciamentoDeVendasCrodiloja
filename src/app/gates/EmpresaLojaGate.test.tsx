@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { criarComposicaoDoApp, type ComposicaoDoApp } from '../composicao';
 import { EmpresaLojaGate } from './EmpresaLojaGate';
-import { resolverPermissoes } from '@plataforma/acesso/acesso';
+import { resolverPermissoes, type PapelDaLoja } from '@plataforma/acesso/acesso';
 import type { ParticipacoesDaConta } from '@plataforma/aplicacao/participacoes';
 import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
 import { erroApp, falha } from '@plataforma/dominio/erros';
@@ -23,7 +23,8 @@ const GERENTE_DE_DUAS: ParticipacoesDaConta = {
   lojasPorEmpresa: { e1: ['l1', 'l2'] },
 };
 
-function montar(porConta: Record<string, ParticipacoesDaConta> = { u1: GERENTE_DE_DUAS }) {
+/** Sem `porConta` (`null`), as participações vêm dos `Membros` do banco, como no app (v2). */
+function montar(porConta: Record<string, ParticipacoesDaConta> | null = { u1: GERENTE_DE_DUAS }) {
   const relogio = criarRelogioManual(new Date('2026-12-11T12:00:00Z'));
   const banco = criarBancoEmMemoria(relogio);
   const armazenamento = criarArmazenamentoEmMemoria();
@@ -36,9 +37,9 @@ function montar(porConta: Record<string, ParticipacoesDaConta> = { u1: GERENTE_D
     contadorDeUso: SEM_CONTAGEM_DE_USO,
     autenticacao: criarAutenticacaoEmMemoria([], null),
     appVersao: '0.0.0+teste',
-    participacoes: criarParticipacoesEmMemoria(porConta),
+    ...(porConta ? { participacoes: criarParticipacoesEmMemoria(porConta) } : {}),
   });
-  return { app, armazenamento };
+  return { app, armazenamento, banco };
 }
 
 function Onde() {
@@ -145,5 +146,42 @@ describe('EmpresaLojaGate (F4-T06.a)', () => {
     renderizar(appComRecarga, armazenamento, '/e/e2/l/principal/pdv');
     await screen.findByText('sessão em e2/principal de u1');
     expect(chamadas).toBe(2);
+  });
+
+  it('a sessão acompanha o membro: troca de papel não reabre a sessão; desativado, sai da loja (F12-T04)', async () => {
+    const { app, armazenamento, banco } = montar(null);
+    const membro = (lojas: Record<string, PapelDaLoja>, ativo = true) => ({
+      uid: 'u1',
+      papelEmpresa: null,
+      lojas,
+      permissoes: resolverPermissoes(null, lojas),
+      ativo,
+    });
+    banco.semear('Empresas/e1', { situacao: 'ativa', situacaoLojas: { l1: 'ativa', l2: 'ativa' } });
+    banco.semear('Empresas/e1/Membros/u1', membro({ l1: 'vendedor', l2: 'vendedor' }));
+    const entrar = vi.spyOn(app, 'entrarNaLoja');
+    renderizar(app, armazenamento, '/e/e1/l/l1/pdv');
+    await screen.findByText('sessão em e1/l1 de u1');
+
+    await act(async () => {
+      banco.semear('Empresas/e1/Membros/u1', membro({ l1: 'gerente', l2: 'vendedor' }));
+      await Promise.resolve();
+    });
+    expect(screen.getByText('sessão em e1/l1 de u1')).toBeTruthy();
+    expect(entrar).toHaveBeenCalledOnce();
+
+    // Perde só a loja aberta: as lojas são lidas de novo e a conta entra na que sobrou.
+    await act(async () => {
+      banco.semear('Empresas/e1/Membros/u1', membro({ l2: 'vendedor' }));
+      await Promise.resolve();
+    });
+    await screen.findByText('sessão em e1/l2 de u1');
+
+    // Desativado: "Sem acesso".
+    await act(async () => {
+      banco.semear('Empresas/e1/Membros/u1', membro({ l2: 'vendedor' }, false));
+      await Promise.resolve();
+    });
+    await screen.findByText('Sem acesso');
   });
 });

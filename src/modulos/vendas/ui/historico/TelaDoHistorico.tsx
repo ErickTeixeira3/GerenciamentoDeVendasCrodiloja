@@ -12,6 +12,7 @@ import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { criarStoreDeColecao, type ListaDeTelaV1, type ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { Slot } from '@plataforma/ui/layout/Slots';
+import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import { CartaoDaVenda } from './CartaoDaVenda';
 import { useDependenciasDoHistorico } from './dependencias';
 import { EditarVendaModal } from './editar/EditarVendaModal';
@@ -56,6 +57,9 @@ export function TelaDoHistorico() {
   });
   const [editando, setEditando] = useState<ObjetoDeTelaV1 | null>(null);
   const [cancelandoId, setCancelandoId] = useState<string | null>(null);
+  // Só leitura (F12-T04, AF-17; D-47): sem a ação, ou com a empresa suspensa ou a loja encerrada, os botões somem.
+  const podeEditar = usePodeOpcional('venda.editar', true);
+  const podeCancelar = usePodeOpcional('venda.cancelar', true);
 
   const nomes = useMemo(() => {
     const porId = (lista: readonly ObjetoDeTelaV1[]) =>
@@ -141,8 +145,8 @@ export function TelaDoHistorico() {
                 nomeDaColecao={nomeDaColecao}
                 agora={agora}
                 cancelando={cancelandoId === venda.id}
-                aoEditar={() => setEditando(venda)}
-                aoCancelar={() => void cancelarVenda(venda)}
+                aoEditar={podeEditar ? () => setEditando(venda) : undefined}
+                aoCancelar={podeCancelar ? () => void cancelarVenda(venda) : undefined}
               />
             )}
           />

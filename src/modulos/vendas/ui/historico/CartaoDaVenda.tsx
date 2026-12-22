@@ -1,6 +1,6 @@
 // O cartão de uma venda do histórico (F5-T04.a, F7-T06; VENHIS-10 a VENHIS-14; M11 corrigido, D-13): data, forma,
 // taxa e origem; o total (com o valor sem a regra riscado só quando a regra reduziu o preço); "Editar" e "Cancelar"
-// (travado durante o cancelamento, M1); os itens, exibindo exclusivamente categoria, coleção e preços gravados na venda.
+// (travado durante o cancelamento, M1; só com a ação e fora do modo somente leitura, F12-T04); os itens, exibindo exclusivamente categoria, coleção e preços gravados na venda.
 import { Edit2, Trash2 } from 'lucide-react';
 import { memo } from 'react';
 
@@ -31,8 +31,9 @@ interface Props {
   /** O momento de referência para "Hoje" e "Ontem". */
   readonly agora: Date;
   readonly cancelando: boolean;
-  readonly aoEditar: () => void;
-  readonly aoCancelar: () => void;
+  /** Sem a ação ("venda.editar" ou "venda.cancelar") ou em modo somente leitura, o botão não aparece (F12-T04). */
+  readonly aoEditar?: (() => void) | undefined;
+  readonly aoCancelar?: (() => void) | undefined;
 }
 
 export const CartaoDaVenda = memo(function CartaoDaVenda({
@@ -70,20 +71,24 @@ export const CartaoDaVenda = memo(function CartaoDaVenda({
             <span className={css.riscado}>{formatarReaisV1(reaisDeCentavos(diferenca.totalSemRegraCentavos))}</span>
           )}
           <span className={css.total}>{formatarReaisV1(numero(venda['valorTotal']))}</span>
-          <button type="button" className={css.editar} title={t('vendas.historico.editarDica')} onClick={aoEditar}>
-            <Edit2 size={14} aria-hidden="true" />
-            <span>{t('vendas.historico.editar')}</span>
-          </button>
-          <button
-            type="button"
-            className={css.cancelar}
-            title={t('vendas.historico.cancelarDica')}
-            disabled={cancelando}
-            onClick={aoCancelar}
-          >
-            <Trash2 size={14} aria-hidden="true" />
-            <span>{t('vendas.historico.cancelar')}</span>
-          </button>
+          {aoEditar && (
+            <button type="button" className={css.editar} title={t('vendas.historico.editarDica')} onClick={aoEditar}>
+              <Edit2 size={14} aria-hidden="true" />
+              <span>{t('vendas.historico.editar')}</span>
+            </button>
+          )}
+          {aoCancelar && (
+            <button
+              type="button"
+              className={css.cancelar}
+              title={t('vendas.historico.cancelarDica')}
+              disabled={cancelando}
+              onClick={aoCancelar}
+            >
+              <Trash2 size={14} aria-hidden="true" />
+              <span>{t('vendas.historico.cancelar')}</span>
+            </button>
+          )}
         </div>
       </div>
 

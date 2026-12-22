@@ -22,9 +22,10 @@ const ITENS_VISIVEIS = 4;
 interface Props {
   readonly promocao: ObjetoDeTelaV1;
   readonly listas: ListasDosAlvos;
-  readonly aoAlternar: () => void;
-  readonly aoEditar: () => void;
-  readonly aoExcluir: () => void;
+  /** Sem as ações, os botões não aparecem: sem permissão ou em modo somente leitura (F12-T04). */
+  readonly aoAlternar?: (() => void) | undefined;
+  readonly aoEditar?: (() => void) | undefined;
+  readonly aoExcluir?: (() => void) | undefined;
 }
 
 export function CartaoDaPromocao({ promocao, listas, aoAlternar, aoEditar, aoExcluir }: Props) {
@@ -54,15 +55,21 @@ export function CartaoDaPromocao({ promocao, listas, aoAlternar, aoEditar, aoExc
           )}
         </div>
         <div className={css.acoes}>
-          <button type="button" className={css.alternar} onClick={aoAlternar}>
-            {t(ligada ? 'precos.pausar' : 'precos.ativar')}
-          </button>
-          <button type="button" className={css.editar} onClick={aoEditar}>
-            <Edit3 size={13} /> {t('precos.editar')}
-          </button>
-          <button type="button" className={css.excluir} onClick={aoExcluir} aria-label={t('precos.excluir')}>
-            <Trash2 size={14} />
-          </button>
+          {aoAlternar && (
+            <button type="button" className={css.alternar} onClick={aoAlternar}>
+              {t(ligada ? 'precos.pausar' : 'precos.ativar')}
+            </button>
+          )}
+          {aoEditar && (
+            <button type="button" className={css.editar} onClick={aoEditar}>
+              <Edit3 size={13} /> {t('precos.editar')}
+            </button>
+          )}
+          {aoExcluir && (
+            <button type="button" className={css.excluir} onClick={aoExcluir} aria-label={t('precos.excluir')}>
+              <Trash2 size={14} />
+            </button>
+          )}
         </div>
       </div>
 

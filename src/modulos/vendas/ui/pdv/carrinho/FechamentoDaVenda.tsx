@@ -21,6 +21,8 @@ interface Props {
   readonly aoEscolherForma: (forma: string) => void;
   readonly gravando: boolean;
   readonly aoFinalizar: () => void;
+  /** Sem a ação "venda.registrar" ou em modo somente leitura, "Finalizar" fica desligado (F12-T04, AF-17). */
+  readonly podeFinalizar?: boolean;
 }
 
 export function FechamentoDaVenda({
@@ -31,6 +33,7 @@ export function FechamentoDaVenda({
   aoEscolherForma,
   gravando,
   aoFinalizar,
+  podeFinalizar = true,
 }: Props) {
   const comDesconto = checkout.descontoCentavos > 0;
   return (
@@ -84,12 +87,14 @@ export function FechamentoDaVenda({
         <button
           type="button"
           className={css.finalizar}
-          title={t('pdv.finalizar.titulo')}
-          disabled={gravando}
+          title={t(podeFinalizar ? 'pdv.finalizar.titulo' : 'pdv.finalizar.somenteLeitura.titulo')}
+          disabled={gravando || !podeFinalizar}
           aria-busy={gravando}
           onClick={aoFinalizar}
         >
-          {gravando ? (
+          {!podeFinalizar ? (
+            <span className={css.textoDoFinalizar}>{t('pdv.finalizar.somenteLeitura')}</span>
+          ) : gravando ? (
             <span className={css.textoDoFinalizar}>{t('pdv.finalizar.gravando')}</span>
           ) : (
             <>

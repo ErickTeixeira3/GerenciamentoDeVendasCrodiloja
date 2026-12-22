@@ -5,9 +5,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { violacoesGraves } from '../../../../../tests/suporte/axe';
-import { ACOES_DA_PLATAFORMA, montarAcoes } from '@plataforma/acesso/acesso';
+import { ACOES_DA_PLATAFORMA, montarAcoes, resolverPermissoes } from '@plataforma/acesso/acesso';
 import { criarArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
-import { ATOR_SEM_ACESSO } from '@plataforma/aplicacao/participacoes';
 import { sucesso } from '@plataforma/dominio/erros';
 import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
 import { toast } from '@plataforma/ui/avisos/toast';
@@ -23,6 +22,9 @@ import { TelaDoPdv } from './TelaDoPdv';
 import type { RegistrarVenda } from './useFinalizarVenda';
 
 const CONTEXTO = { uid: 'u1', empresaId: 'e1', lojaId: 'l1' };
+/** O vendedor da loja e a ação de vender (F12-T04: "Finalizar" pergunta "pode registrar a venda?"). */
+const VENDEDOR = { admin: false, permissoes: resolverPermissoes(null, { l1: 'vendedor' }) };
+const ACOES = montarAcoes(ACOES_DA_PLATAFORMA, { 'venda.registrar': { grupo: 'pdv.vender' } });
 const lista = (itens: ListaDeTelaV1) => criarStoreDeColecao<ListaDeTelaV1>(itens);
 const PRODUTOS: ListaDeTelaV1 = [{ id: 'p1', nome: 'Botton', categoriaId: '', preco: 10 }];
 const ORIGENS: ListaDeTelaV1 = [{ id: 'o1', nome: 'Feira', depositoId: 'd1' }];
@@ -52,6 +54,7 @@ function renderizar({
   origens = ORIGENS,
   regras = [] as ListaDeTelaV1,
   formas = {} as Readonly<Record<string, unknown>>,
+  soLeitura = false,
 } = {}) {
   vi.stubGlobal('matchMedia', (consulta: string) => ({
     matches: painelLateral && consulta.includes('min-width: 900px'),
@@ -74,12 +77,9 @@ function renderizar({
     carrinho,
     registrar,
   };
-  const sessao = criarStoreDaSessao(
-    { uid: 'u1', email: 'u1@teste.local' },
-    CONTEXTO,
-    ATOR_SEM_ACESSO,
-    montarAcoes(ACOES_DA_PLATAFORMA),
-  );
+  const sessao = criarStoreDaSessao({ uid: 'u1', email: 'u1@teste.local' }, CONTEXTO, VENDEDOR, ACOES, undefined, {
+    soLeitura,
+  });
   const layout = { cabecalhoOculto: false, definirCabecalhoOculto: () => undefined, irParaSecao };
   const resultado = render(
     <ProvedorDaSessao store={sessao}>
@@ -119,6 +119,16 @@ describe('TelaDoPdv', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Nova Venda (Próximo Cliente)' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(painel.textContent).toContain('Carrinho vazio');
+  });
+
+  it('somente leitura (F12-T04): o carrinho funciona, mas "Finalizar" fica desligado e não grava', async () => {
+    renderizar({ painelLateral: true, soLeitura: true });
+    adicionarBotton();
+    expect(screen.queryByTitle('Finalizar Venda')).toBeNull();
+    const botao = screen.getByRole('button', { name: 'SOMENTE LEITURA' });
+    expect(botao).toHaveProperty('disabled', true);
+    await act(async () => fireEvent.click(botao));
+    expect(registrar).not.toHaveBeenCalled();
   });
 
   it('celular em pé: a barra aparece com itens e abre a folha com o carrinho; a venda fecha a folha', async () => {
