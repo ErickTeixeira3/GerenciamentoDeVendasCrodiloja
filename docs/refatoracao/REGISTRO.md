@@ -224,6 +224,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0198](#r-0198) | 2026-12-21 | F11-T02 | Teto do `estoqueDelta` medido no emulador contra o limite de expressões das regras (17 por depósito) e elevado de 10 para 15; a venda, a edição e o cancelamento de 11 pares passam (AF-02, D-88) | Não |
 | [R-0199](#r-0199) | 2026-12-21 | F11-T07.a | Exclusão de depósito retomável: o estoque sai em lotes auditados dentro do teto, e o último lote leva a exclusão, o padrão novo (outro depósito ativo, D-96), o uso e as origens desligadas; o último depósito da loja não sai (AF-08, D-95) | Não |
 | [R-0200](#r-0200) | 2026-12-22 | F11-T10 | Release R9 (`v2.0.1`): portões verdes, homologação (deploy, fumaça, recálculo e versão mínima) e deploy confirmado do Hosting `8585496fcf77fb2e` e das regras `0303d5af-…` na produção, do `dbec3a5`; tag local `v2.0.1` | **Sim** (hosting, regras) |
+| [R-0201](#r-0201) | 2026-12-22 | F11-T10 | R9 concluída: `versaoMinimaApp` `2.0.1` e os 7 resumos recalculados na `schemaVersao` 3 na produção, com `audit:invariantes` ok e 0 diferenças num backup novo; F11 encerrada | **Sim** (dados: `Sistema/app` e 7 `Resumos`) |
 
 ## Modelo de entrada
 
@@ -6397,3 +6398,50 @@ Copie o bloco abaixo para cada entrada nova.
 - **Pendências geradas:**
   - o `versaoMinimaApp` e o recálculo dos resumos da produção, cada um com o seu pedido do AGENTS.md §6;
   - depois deles, o `audit:invariantes` sobre um backup novo e o fechamento da F11 (status da F11-T10 no plano e §8 do AGENTS.md).
+
+## R-0201
+
+**2026-12-22 · F11-T10 · R9 concluída: versão mínima `2.0.1` e resumos recalculados na produção; a F11 está encerrada**
+
+- **Decisões e IDs:** F11-T10; D-86 (a versão mínima sobe quando a release muda o formato gravado); F11-T06 (AF-07, AF-38, D-68; R-0190 e R-0191); AGENTS.md §3, item 7, e §6.
+- **Confirmação do usuário:** na conversa de 2026-12-22, aos dois pedidos do AGENTS.md §6 (1 de 2: `versaoMinimaApp`, código `2E6DFFA4`; 2 de 2: recálculo, código `63AE3D0E`), o usuário respondeu: "sim, pode fazer tudo isso. Vá até o final da fase 11".
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0201)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** produção `crodiloja-599eb`. As duas gravações usaram como plano o backup `C:\Users\erick\crodiloja-backups\2026-12-22-pre-deploy-dbec3a5`, que o `deploy:prod` fez às 11:28:21Z (manifesto `393befec8954…`). Foi o `--backup-antes` das duas, dentro dos 60 minutos da trava.
+- **O que foi feito:**
+  1. **`Sistema/app.versaoMinimaApp`:** de `null` para `"2.0.1"`, às 11:37:06Z, com a `versao` de 1 para 2.
+     - Comando: `node <rascunho>/versaoMinima.mjs crodiloja-599eb 2.0.1 --backup-antes …pre-deploy-dbec3a5 --confirmar 2E6DFFA4`.
+     - É um script temporário, na pasta de rascunho da sessão e fora do repositório. Ele usa as travas de `scripts/ops/lib`: `conferirBackupAntes` e `abrirSessaoDeEscrita`, com o commit do documento inteiro e o `updateTime` `2026-12-16T13:20:17.803684Z` como pré-condição.
+     - A leitura logo depois deu `versaoMinimaApp = "2.0.1"` e `versao = 2`.
+     - Efeito: um tablet com a v2.0.0 (`0.0.0+240bc82`), com rede, mostra "Atualizar agora" e recarrega na 2.0.1. Sem rede, nada é bloqueado.
+  2. **Recálculo dos resumos:** `npm run audit:recalcular -- --env prod --backup-antes …pre-deploy-dbec3a5 --apply --confirmar 63AE3D0E`, às 11:37Z.
+     - Gravou 7 documentos, todos em `Empresas/crodiloja/Lojas/principal/Resumos/`: `2026-10-17`, `2026-10-18`, `2026-10-31`, `2026-11-01`, `2026-12-12`, `2026-12-13` e `2026-12-16`.
+     - Cada um foi sobrescrito na `schemaVersao` 3, com o `semRegraCentavos`, num lote com o `updateTime` do backup como pré-condição.
+     - Veio depois das regras novas (R-0200), que aceitam o campo, e depois da versão mínima, como o plano pede (F11-T10).
+  3. **Conferência**, sobre um backup novo (`npm run backup:prod -- --rotulo pos-r9` → `C:\Users\erick\crodiloja-backups\2026-12-22-pos-r9`, manifesto `d9823d6fa041…`; Hosting `8585496fcf77fb2e`; 2.368 documentos, 1.910 em subcoleções):
+     - `audit:schema`: 1.932 documentos v2, 0 erros;
+     - `audit:invariantes`: ok. Antes eram 7 erros, os mesmos 7 resumos;
+     - `audit:recalcular`: 0 contadores diferentes do recálculo;
+     - `Sistema/app`: `versaoMinimaApp` `"2.0.1"`, `versao` 2.
+  4. **Documentos:**
+     - plano: a F11-T10 fica concluída (R-0200 e R-0201), o que encerra a F11;
+     - AGENTS.md §8: o estado da produção (app, regras, dados, backups da R9), a branch e as tags, a linha da F11 e os próximos passos;
+     - sem mudança no MAPA nem na matriz: não houve mudança de código.
+- **Fechamento da F11:** as 10 tarefas estão concluídas (R-0185 a R-0201), e cada achado da fase tem teste:
+  - AF-01 (T01), AF-02 (T02), AF-03 (T03), AF-04 e AF-05 (T04) e AF-06 (T05);
+  - AF-07 e AF-38 (T06), AF-08, AF-09 e AF-10 (T07), AF-11 (T08) e AF-13 (T09).
+
+  A R9 (`v2.0.1`) está publicada. É o critério de saída do plano §7.0.
+- **Mudança visível:** o tablet que ainda roda a v2.0.0 pede para atualizar quando tem rede. Os KPIs do histórico dos 7 dias recalculados passam a ter o "sem regra" igual ao das vendas.
+- **Como verificar:**
+  - `npm run backup:prod`, depois `npm run audit:invariantes -- --backup <pasta>` e `npm run audit:recalcular -- --backup <pasta>`: devem dar ok e 0 diferenças;
+  - abrir o app em `https://crodiloja-599eb.web.app` e ver `v2.0.1+dbec3a5`.
+- **Como reverter:**
+  - **versão mínima** (cerca de 1 minuto): gravar `versaoMinimaApp = null` pelo mesmo script, com novo pedido do AGENTS.md §6;
+  - **resumos** (cerca de 5 minutos): `npm run ops:restaurar` dos 7 documentos a partir do backup `2026-12-22-pre-deploy-dbec3a5`, com simulação, código e novo pedido. Antes de voltar às regras do `240bc82`, os resumos precisam estar sem o campo, como diz o R-0190;
+  - **Hosting e regras:** como no R-0200.
+- **Riscos e pontos de atenção:**
+  - um tablet sem rede há dias continua na v2.0.0 até se conectar. Uma venda que ele ainda tenha na fila soma o resumo sem o "sem regra". Um `audit:invariantes` depois da UAT mostra isso, e o recálculo pode ser repetido;
+  - o teste da versão mínima com login não foi feito: a senha da homologação não estava no ambiente. A decisão do gate está coberta pelos testes de unidade (R-0194).
+- **Pendências geradas:**
+  - a F12 (R10, `v2.0.2`), com o "pode começar" do usuário;
+  - o push da `refactor/arquitetura` e da tag `v2.0.1` só com pedido (D-40).
