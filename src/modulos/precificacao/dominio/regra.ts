@@ -37,3 +37,12 @@ export function resolverRegraAtivaPelaUltima(
   if (!origemId) return null;
   return regras.findLast(daOrigemAtiva(origemId)) ?? null;
 }
+
+/**
+ * A regra como está gravada (F13-T01): o nome dela e a exclusão lógica; a comissão e o desconto padrão ficam como
+ * foram gravados, inclusive com valor zero (a tela de regras os mostra assim; a venda os ignora).
+ */
+export interface RegraCadastrada extends RegraDePreco {
+  readonly nome: string;
+  readonly excluido: boolean;
+}

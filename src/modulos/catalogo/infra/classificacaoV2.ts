@@ -1,25 +1,15 @@
 // Repositório v2 das classificações do catálogo (Categorias e Colecoes), extraído de `repositoriosV2.ts` para manter
-// cada arquivo dentro do limite de linhas.
+// cada arquivo dentro do limite de linhas. A sessão recebe as entidades (F13-T01), excluídas inclusive.
+import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { nomeDeBusca } from '@plataforma/dominio/texto';
-import { ouvirComEstado, type AoFalhar, type EstadoDaLeitura } from '@plataforma/infra/leitura';
-import { compararPorNome, listaComExcluidos, type RegistroDeTela } from '@plataforma/infra/listasDeTela';
+import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
-import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
 import type { ClassificacaoDoCatalogo } from '../dominio/entidades';
 
-const nomeClassificacao = (dados: RegistroDeTela): string =>
-  typeof dados['nome'] === 'string' && dados['nome'] ? dados['nome'] : 'Sem Nome';
-
-const classificacaoDeV2 = (id: string, dados: RegistroDeTela): ClassificacaoDoCatalogo => ({
+const classificacaoDeV2 = (id: string, dados: Dados): ClassificacaoDoCatalogo => ({
   id,
-  nome: nomeClassificacao(dados),
+  nome: typeof dados['nome'] === 'string' && dados['nome'] ? dados['nome'] : 'Sem Nome',
   excluido: Boolean(dados['excluido']),
-});
-
-const classificacaoParaTela = (id: string, dados: RegistroDeTela): ObjetoDaTelaV1 => ({
-  id,
-  ...dados,
-  nome: nomeClassificacao(dados),
 });
 
 export function criarRepositorioDeClassificacaoV2(
@@ -30,12 +20,6 @@ export function criarRepositorioDeClassificacaoV2(
 ) {
   const base = criarRepositorioDeTelaV2(colecao, ctx, { entidade, versionada: false, daLoja: false });
   return {
-    ouvirParaTelaV1: (aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar) =>
-      base.ouvirDocumentos(
-        (docs) =>
-          aoMudar(listaComExcluidos(docs.map((d) => classificacaoParaTela(d.id, d.dados)).sort(compararPorNome))),
-        aoFalhar,
-      ),
     ouvir: (aoMudar: (estado: EstadoDaLeitura<ClassificacaoDoCatalogo[]>) => void) =>
       ouvirComEstado<ClassificacaoDoCatalogo[]>(
         (pronto, falhou) =>

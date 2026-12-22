@@ -11,6 +11,7 @@ import {
   metaV2,
   type Aparelho,
 } from './suporte';
+import { valoresDe } from '../suporte/contextoV2';
 
 let a: Aparelho;
 beforeAll(() => {
@@ -97,8 +98,10 @@ beforeEach(async () => {
   await a.semear(`${EMPRESA}/Estoques/d1`, estoque(todos(PRODUTOS, SALDO)));
   await a.semear(`${EMPRESA}/Estoques/d2`, estoque({}));
   await a.semear(`${LOJA}/Configuracoes/estoque`, { ...metaV2(), depositoPadraoId: 'd1' });
-  await esperarAviso(a.sessao.repositorios.produtos.ouvirParaTelaV1, (l) => l.length >= PRODUTOS);
-  await esperarAviso(a.sessao.repositorios.depositos.ouvirParaTelaV1, (l) => l.length >= 2);
+  await esperarAviso(valoresDe(a.sessao.repositorios.produtos.ouvir), (l) => l.length >= PRODUTOS);
+  // F13-T01: os saldos são uma coleção da sessão à parte (antes vinham no listener dos produtos).
+  await esperarAviso(valoresDe(a.sessao.repositorios.saldos.ouvir), () => true);
+  await esperarAviso(valoresDe(a.sessao.repositorios.depositos.ouvir), (l) => l.length >= 2);
 });
 
 describe('F11-T02 · teto de estoque por lote (AF-02, D-88)', () => {
@@ -169,8 +172,8 @@ describe('F11-T07.a · exclusão de depósito retomável (AF-08, D-95, D-96)', (
     const controle = controlarLotes();
     const b = criarAparelho(undefined, { envolverFonte: controle.envolver });
     await Promise.all([
-      esperarAviso(b.sessao.repositorios.depositos.ouvirParaTelaV1, (l) => l.length >= 3),
-      esperarAviso(b.sessao.repositorios.origens.ouvirParaTelaV1, (l) => l.length >= 3),
+      esperarAviso(valoresDe(b.sessao.repositorios.depositos.ouvir), (l) => l.filter((d) => !d.excluido).length >= 3),
+      esperarAviso(valoresDe(b.sessao.repositorios.origens.ouvir), (l) => l.filter((o) => !o.excluido).length >= 3),
     ]);
     return { b, controle };
   }

@@ -18,6 +18,19 @@ export interface ConfigDaForma {
 /** Configuração de todas as formas registradas, pelo id da forma. */
 export type ConfigDePagamentos = Readonly<Record<string, ConfigDaForma>>;
 
+/**
+ * Uma forma como está gravada em `Configuracoes/formasPagamento` (F13-T01): habilitada ou não, e a taxa e o desconto
+ * como foram configurados (o `ativo` é o da chave, mesmo com valor zero; a venda usa `ConfigDePagamentos`).
+ */
+export interface FormaConfigurada {
+  readonly habilitado: boolean;
+  readonly taxa: AjusteDaForma;
+  readonly desconto: AjusteDaForma;
+}
+
+/** As formas gravadas da loja, pelo id da forma (só as que estão no documento). */
+export type ConfiguracaoDasFormas = Readonly<Record<string, FormaConfigurada>>;
+
 /** `{ ativo, tipo, valor }`, como a tela de configuração edita e grava hoje. */
 export interface AjusteV1 {
   readonly ativo: boolean;

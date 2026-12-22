@@ -1,13 +1,14 @@
 // Repositório v2 do estoque (F6-T02.c; D-43, D-59, D-74, D-84; A3, M14): `Depositos` (entidade da empresa, com
 // `lojaIds`), o contador `Estoques/{depositoId}` criado junto com o depósito, o depósito padrão em
-// `Lojas/{l}/Configuracoes/estoque` e os casos de uso v2 (`aplicacao/estoqueV2.ts`). A tela recebe os depósitos no
-// formato de hoje (`depositoParaTelaV1`), com `padrao` vindo da configuração da loja. O catálogo, abaixo do estoque,
-// recebe pelo `app/` a porta `paraOCatalogo` (os saldos para a tela e o acerto do campo de estoque do formulário).
+// `Lojas/{l}/Configuracoes/estoque` e os casos de uso v2 (`aplicacao/estoqueV2.ts`). A sessão recebe os depósitos
+// como entidades, com `padrao` vindo da configuração da loja, e os saldos da loja (F13-T01; o formato de hoje das telas
+// fica em `ui/listasDaTelaV1.ts`). O catálogo, abaixo do estoque, recebe pelo `app/` a porta `paraOCatalogo` (o
+// acerto do campo de estoque do formulário).
 // A exclusão do depósito é retomável (F11-T07.a, D-95 e D-96; `aplicacao/exclusaoDoDeposito.ts`).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { dataDoInstante } from '@plataforma/dominio/datas';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
-import type { AoFalhar, DocumentoLido } from '@plataforma/infra/leitura';
+import { ouvirComEstado, type DocumentoLido, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
 import { criarContadoresV2, criarEntidadesV2, criarRegistrosV2 } from '@plataforma/infra/repositorioBaseV2';
 import {
@@ -15,8 +16,6 @@ import {
   DOCUMENTO_INEXISTENTE,
   type ContextoDoRepositorioV2,
 } from '@plataforma/infra/repositorioDeTelaV2';
-import type { AoMudarTelaV1 } from '@plataforma/infra/telaV1';
-import { listaComExcluidos, type RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { definirDepositoPadraoV2, escreverDepositoPadraoV2 } from '../aplicacao/depositoPadraoV2';
 import {
   ajustarEstoqueV2,
@@ -42,27 +41,20 @@ import {
   type TransferenciaDeEstoque,
 } from '../aplicacao/transferenciaV2';
 import { CONFIGURACAO_DO_ESTOQUE, DEPOSITOS, ESTOQUES, MOVIMENTOS_DE_ESTOQUE } from '../colecoes';
+import type { Deposito, SaldosPorDeposito } from '../dominio/deposito';
 
-const depositoParaTela = (id: string, dados: RegistroDeTela): Record<string, unknown> & { readonly id: string } => ({
+/** O depósito v2 como o código novo o vê; `padrao` é o depósito que a configuração da loja aponta. */
+const depositoDeV2 = (id: string, dados: Dados, padraoId: unknown): Deposito => ({
   id,
-  ...dados,
   nome: (typeof dados['nome'] === 'string' && dados['nome']) || 'Depósito sem nome',
   descricao: typeof dados['descricao'] === 'string' ? dados['descricao'] : '',
-  padrao: Boolean(dados['padrao']),
+  padrao: id === padraoId,
+  excluido: Boolean(dados['excluido']),
 });
-
-const compararDepositos = (a: RegistroDeTela, b: RegistroDeTela): number => {
-  if (a['padrao'] && !b['padrao']) return -1;
-  if (!a['padrao'] && b['padrao']) return 1;
-  return String(a['nome'] || '').localeCompare(String(b['nome'] || ''), 'pt-BR', { sensitivity: 'base' });
-};
 
 /** O depósito como as telas enviam: o nome (texto) ou `{ nome, descricao, padrao }`. */
 export type DepositoDaTelaV1 =
   string | { readonly nome?: string; readonly descricao?: string; readonly padrao?: unknown };
-
-/** Saldo por depósito e por variante, só dos depósitos da loja da sessão. */
-export type SaldosPorDeposito = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
 /** O acerto do campo de estoque do formulário do produto (até a F7-T08, A4), no lote do produto. */
 export type AcertoDeEstoque = (
@@ -130,38 +122,36 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
     ctx.contadorDeUso.contar(escritas, { recurso: 'depositos', quantidade, em: ctx.relogio.agora(), operacao });
 
   const depositos = {
-    /** Os depósitos da loja, com `padrao` vindo de `Configuracoes/estoque` (o padrão primeiro, depois por nome). */
-    ouvirParaTelaV1(aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar): () => void {
-      let docs: readonly DocumentoLido[] | null = null;
-      let config: Dados | null | undefined;
-      const emitir = () => {
-        if (docs === null || config === undefined) return;
-        const padraoId = config?.['depositoPadraoId'] ?? null;
-        aoMudar(
-          listaComExcluidos(
-            docs
-              .filter((d) => daLoja(d.dados, ctx.lojaId))
-              .map((d) => depositoParaTela(d.id, { ...d.dados, padrao: d.id === padraoId }))
-              .sort(compararDepositos),
-          ),
-        );
-      };
-      const pararDepositos = base.ouvirDocumentos((d) => {
-        docs = d;
-        emitir();
-      }, aoFalhar);
-      const pararConfig = ctx.leitor.ouvirDocumento(
-        { colecao: CONFIGURACAO_DO_ESTOQUE },
-        (c) => {
-          config = c;
+    /**
+     * Os depósitos da loja, excluídos inclusive, com `padrao` vindo de `Configuracoes/estoque`: só fica pronto quando
+     * os dois chegaram, e a falha de qualquer um é a da lista.
+     */
+    ouvir(aoMudar: (estado: EstadoDaLeitura<Deposito[]>) => void): () => void {
+      return ouvirComEstado<Deposito[]>((pronto, falhou) => {
+        let docs: readonly DocumentoLido[] | null = null;
+        let config: Dados | null | undefined;
+        const emitir = () => {
+          if (docs === null || config === undefined) return;
+          const padraoId = config?.['depositoPadraoId'] ?? null;
+          pronto(docs.filter((d) => daLoja(d.dados, ctx.lojaId)).map((d) => depositoDeV2(d.id, d.dados, padraoId)));
+        };
+        const pararDepositos = base.ouvirDocumentos((d) => {
+          docs = d;
           emitir();
-        },
-        aoFalhar,
-      );
-      return () => {
-        pararDepositos();
-        pararConfig();
-      };
+        }, falhou);
+        const pararConfig = ctx.leitor.ouvirDocumento(
+          { colecao: CONFIGURACAO_DO_ESTOQUE },
+          (c) => {
+            config = c;
+            emitir();
+          },
+          falhou,
+        );
+        return () => {
+          pararDepositos();
+          pararConfig();
+        };
+      }, aoMudar);
     },
 
     /** O depósito padrão da loja (`Configuracoes/estoque`), o mesmo que a venda usa sem depósito (F11-T04). */
@@ -283,21 +273,28 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
       definirDepositoPadraoV2(padrao, depositoId),
   };
 
-  /** O que o catálogo precisa do estoque (o `app/` liga; D-73): os saldos para a tela e o acerto do formulário. */
-  const paraOCatalogo = {
-    ouvirSaldos(aoMudar: (saldos: SaldosPorDeposito) => void, aoFalhar: AoFalhar): () => void {
-      return ctx.leitor.ouvirColecao(
-        ESTOQUES,
-        null,
-        (docs) =>
-          aoMudar(
-            Object.fromEntries(
-              docs.filter((d) => daLoja(d.dados, ctx.lojaId)).map((d) => [d.id, saldosDe(d.dados['porVariante'])]),
-            ),
+  /** Os saldos dos depósitos da loja (`Estoques`), por variante: uma coleção da sessão (F13-T01). */
+  const saldos = {
+    ouvir: (aoMudar: (estado: EstadoDaLeitura<SaldosPorDeposito>) => void): (() => void) =>
+      ouvirComEstado<SaldosPorDeposito>(
+        (pronto, falhou) =>
+          ctx.leitor.ouvirColecao(
+            ESTOQUES,
+            null,
+            (docs) =>
+              pronto(
+                Object.fromEntries(
+                  docs.filter((d) => daLoja(d.dados, ctx.lojaId)).map((d) => [d.id, saldosDe(d.dados['porVariante'])]),
+                ),
+              ),
+            falhou,
           ),
-        aoFalhar,
-      );
-    },
+        aoMudar,
+      ),
+  };
+
+  /** O que o catálogo precisa do estoque (o `app/` liga; D-73): o acerto do campo de estoque do formulário. */
+  const paraOCatalogo = {
     /** Lê o depósito padrão da loja do cache e devolve quem grava o acerto (um movimento DEFINICAO) num lote. */
     async prepararAcerto(): Promise<Result<AcertoDeEstoque>> {
       const depositoId = await depositoPadrao();
@@ -334,7 +331,7 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
    */
   const paraAVenda = { estoques, depositoPadrao };
 
-  return { depositos, casosDeUso, paraOCatalogo, paraAVenda };
+  return { depositos, saldos, casosDeUso, paraOCatalogo, paraAVenda };
 }
 
 /** O que as telas usam do estoque: os depósitos e a restauração. */

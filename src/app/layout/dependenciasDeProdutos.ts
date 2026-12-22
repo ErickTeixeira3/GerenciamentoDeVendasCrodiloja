@@ -10,7 +10,7 @@ import type { ComposicaoDaSessao } from '../composicao';
 
 export function useDependenciasDeProdutos(sessao: ComposicaoDaSessao) {
   return useMemo(() => {
-    const { produtos, categorias, colecoes, depositos, origens } = sessao.colecoes;
+    const { produtos, categorias, colecoes, depositos, origens } = sessao.listasDaTelaV1;
     const repos = sessao.repositorios;
     const casos = sessao.casosDeUso.estoque;
     const catalogo: DependenciasDoCatalogo = {

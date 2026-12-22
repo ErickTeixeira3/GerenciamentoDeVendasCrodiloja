@@ -1,9 +1,10 @@
-// Stores do catálogo (F4-T01.c): categorias, coleções e produtos, no formato das telas antigas até a F5. Os seletores
-// (mapas e listas ordenadas) entram aqui com as telas novas (F5-T05).
-import { criarStoreDeListaV1 } from '@plataforma/ui/dados/storeDeColecao';
+// Stores do catálogo (F4-T01.c, F13-T01): categorias, coleções e produtos como as entidades do domínio, excluídos
+// inclusive. As telas que ainda recebem o formato de hoje leem as listas de `listasDaTelaV1.ts` (D-97).
+import { criarStoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import type { ClassificacaoDoCatalogo, Produto } from '../dominio/entidades';
 
 export const criarStoresDoCatalogo = () => ({
-  categorias: criarStoreDeListaV1(),
-  colecoes: criarStoreDeListaV1(),
-  produtos: criarStoreDeListaV1(),
+  categorias: criarStoreDeColecao<readonly ClassificacaoDoCatalogo[]>([]),
+  colecoes: criarStoreDeColecao<readonly ClassificacaoDoCatalogo[]>([]),
+  produtos: criarStoreDeColecao<readonly Produto[]>([]),
 });

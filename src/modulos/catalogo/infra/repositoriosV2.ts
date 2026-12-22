@@ -1,22 +1,19 @@
-// Repositório v2 do catálogo (F6-T02.c; D-21, D-29, D-51, D-74, D-75, D-84): `Categorias` e `Colecoes`, `Produtos`
-// (versionada, com a variante única do produto simples, preço em centavos, sem custo e sem estoque), `ProdutosCustos`
-// (o histórico só acrescenta) e `FotosProdutos` (a miniatura fica no produto). A tela recebe o formato de hoje: o
-// produto com `preco` e `precoCusto` em reais, `fotoUrl` (a miniatura), `estoque` e `estoquePorDeposito`. O estoque
-// vem do módulo de estoque, que está acima: o `app/` passa a porta `EstoqueDoCatalogoV2` (D-73; a infra não importa
-// outro módulo, D-72). Com o estoque v2, o total é a soma real dos depósitos (A2).
+// Repositório v2 do catálogo (F6-T02.c, F13-T01; D-21, D-29, D-51, D-74, D-75, D-84): `Categorias` e `Colecoes`,
+// `Produtos` (versionada, com a variante única do produto simples, preço em centavos, sem custo e sem estoque),
+// `ProdutosCustos` (o histórico só acrescenta) e `FotosProdutos` (a miniatura fica no produto). A sessão recebe os
+// produtos como entidades, com o custo juntado; o estoque é uma coleção da sessão do próprio módulo de estoque, que
+// está acima (D-73; a infra não importa outro módulo, D-72), e as telas o juntam (`ui/listasDaTelaV1.ts`).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { centavosDeReais } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { nomeDeBusca } from '@plataforma/dominio/texto';
-import { ouvirComEstado, type AoFalhar, type DocumentoLido, type EstadoDaLeitura } from '@plataforma/infra/leitura';
+import { ouvirComEstado, type DocumentoLido, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
 import {
   criarRepositorioDeTelaV2,
   DOCUMENTO_INEXISTENTE,
   type ContextoDoRepositorioV2,
 } from '@plataforma/infra/repositorioDeTelaV2';
-import type { AoMudarTelaV1 } from '@plataforma/infra/telaV1';
-import { compararPorNome, listaComExcluidos } from '@plataforma/infra/listasDeTela';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, FOTOS_DOS_PRODUTOS, PRODUTOS } from '../colecoes';
 import type { Produto } from '../dominio/entidades';
 import { criarRepositorioDeClassificacaoV2 } from './classificacaoV2';
@@ -26,13 +23,11 @@ import {
   ESTOQUE_INVALIDO,
   idsDasVariantes,
   produtoDeV2,
-  produtoParaTelaV2,
   produtoVigenteDeV2,
   textoOu,
   type AcertoDoCatalogo,
   type OpcoesDoCatalogoV2,
   type ProdutoDoFormularioV2,
-  type SaldosDoCatalogo,
 } from './produtoV2';
 import type { ProdutoDaTelaV1 } from './produtoV2';
 
@@ -86,40 +81,35 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
     return delta === 0 ? sucesso(null) : opcoes.estoque.prepararAcerto();
   }
 
-  function ouvirParaTelaV1(aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar): () => void {
-    let produtos: readonly DocumentoLido[] | null = null;
-    let custosLidos: ReadonlyMap<string, Dados> | null = veCusto ? null : new Map();
-    let saldos: SaldosDoCatalogo | null = null;
-    const emitir = () => {
-      if (produtos === null || custosLidos === null || saldos === null) return;
-      const [mapa, porDeposito] = [custosLidos, saldos];
-      aoMudar(
-        listaComExcluidos(
-          produtos
-            .map((d) => produtoParaTelaV2(d.id, d.dados, mapa.get(d.id) ?? null, porDeposito))
-            .sort(compararPorNome),
-        ),
-      );
-    };
-    const parar = [
-      base.ouvirDocumentos((docs) => {
-        produtos = docs;
-        emitir();
-      }, aoFalhar),
-      opcoes.estoque.ouvirSaldos((s) => {
-        saldos = s;
-        emitir();
-      }, aoFalhar),
-    ];
-    if (veCusto) {
-      parar.push(
-        custosRepo.ouvirDocumentos((docs) => {
-          custosLidos = new Map(docs.map((d) => [d.id, d.dados]));
+  /**
+   * Os produtos, excluídos inclusive, com o custo de `ProdutosCustos` juntado (D-29: só para quem vê custo). Um
+   * listener por coleção (§4.4): só fica pronto quando as duas chegaram, e a falha de qualquer uma é a da lista.
+   */
+  function ouvir(aoMudar: (estado: EstadoDaLeitura<Produto[]>) => void): () => void {
+    return ouvirComEstado<Produto[]>((pronto, falhou) => {
+      let produtos: readonly DocumentoLido[] | null = null;
+      let custosLidos: ReadonlyMap<string, Dados> | null = veCusto ? null : new Map();
+      const emitir = () => {
+        if (produtos === null || custosLidos === null) return;
+        const mapa = custosLidos;
+        pronto(produtos.map((d) => produtoDeV2(d.id, d.dados, mapa.get(d.id) ?? null)));
+      };
+      const parar = [
+        base.ouvirDocumentos((docs) => {
+          produtos = docs;
           emitir();
-        }, aoFalhar),
-      );
-    }
-    return () => parar.forEach((p) => p());
+        }, falhou),
+      ];
+      if (veCusto) {
+        parar.push(
+          custosRepo.ouvirDocumentos((docs) => {
+            custosLidos = new Map(docs.map((d) => [d.id, d.dados]));
+            emitir();
+          }, falhou),
+        );
+      }
+      return () => parar.forEach((p) => p());
+    }, aoMudar);
   }
 
   async function criar(p: ProdutoDoFormularioV2): Promise<Result<{ readonly id: string }>> {
@@ -280,12 +270,7 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
   }
 
   return {
-    ouvirParaTelaV1,
-    ouvir: (aoMudar: (estado: EstadoDaLeitura<Produto[]>) => void) =>
-      ouvirComEstado<Produto[]>(
-        (pronto, falhou) => base.ouvirDocumentos((docs) => pronto(docs.map((d) => produtoDeV2(d.id, d.dados))), falhou),
-        aoMudar,
-      ),
+    ouvir,
     criar,
     atualizar,
     alternarAtivo: (id: string, ativoAtual: unknown) =>

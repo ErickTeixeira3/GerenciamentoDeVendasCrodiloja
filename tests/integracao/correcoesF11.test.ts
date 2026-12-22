@@ -12,6 +12,8 @@ import {
   metaV2,
   type Aparelho,
 } from './suporte';
+import { produtosParaTelaV1 } from '@modulos/catalogo/publico/ui';
+import { valoresDe } from '../suporte/contextoV2';
 
 let a: Aparelho;
 beforeAll(() => {
@@ -90,9 +92,10 @@ describe('F11-T01 · recriar depois de excluir (AF-01, D-87)', () => {
     await a.semear(`${LOJA}/Origens/o1`, { ...metaV2(), nome: 'Feira' });
     const regras = a.sessao.repositorios.regras;
     expect(await regras.criar(REGRA)).toEqual({ ok: true, valor: { id: 'o1' } });
-    await esperarAviso(regras.ouvirParaTelaV1, (l) => l.some((r) => r.id === 'o1'));
+    await esperarAviso(valoresDe(regras.ouvir), (l) => l.some((r) => r.id === 'o1'));
     expect(await regras.excluir('o1')).toEqual({ ok: true, valor: undefined });
-    await esperarAviso(regras.ouvirParaTelaV1, (l) => !l.some((r) => r.id === 'o1'));
+    // F13-T01: o listener entrega as excluídas; a tela mostra só as ativas.
+    await esperarAviso(valoresDe(regras.ouvir), (l) => !l.some((r) => r.id === 'o1' && !r.excluido));
 
     const recriada = await regras.criar({ ...REGRA, nomeRegra: 'Feira 2', precosPorProduto: { p1: 8 } });
     expect(recriada).toEqual({ ok: true, valor: { id: 'o1' } });
@@ -120,13 +123,14 @@ describe('F11-T01 · recriar depois de excluir (AF-01, D-87)', () => {
       fotoUrl,
       estoque: 0,
     });
-    const comFoto = (l: readonly Record<string, unknown>[]) => l.find((p) => p['id'] === 'p1')?.['temFoto'] === true;
-    await esperarAviso(produtos.ouvirParaTelaV1, (l) => l.some((p) => p['id'] === 'p1'));
+    const comFoto = (l: readonly { readonly id: string; readonly temFoto: boolean }[]) =>
+      l.find((p) => p.id === 'p1')?.temFoto === true;
+    await esperarAviso(valoresDe(produtos.ouvir), (l) => l.some((p) => p.id === 'p1'));
 
     expect(await produtos.atualizar('p1', formulario(WEBP_1X1))).toEqual({ ok: true, valor: undefined });
-    await esperarAviso(produtos.ouvirParaTelaV1, comFoto);
+    await esperarAviso(valoresDe(produtos.ouvir), comFoto);
     expect(await produtos.atualizar('p1', formulario(''))).toEqual({ ok: true, valor: undefined });
-    await esperarAviso(produtos.ouvirParaTelaV1, (l) => !comFoto(l));
+    await esperarAviso(valoresDe(produtos.ouvir), (l) => !comFoto(l));
     expect(await a.ler(`${EMPRESA}/FotosProdutos/p1`)).toMatchObject({ excluido: true });
 
     expect(await produtos.atualizar('p1', formulario(WEBP_1X1))).toEqual({ ok: true, valor: undefined });
@@ -141,14 +145,19 @@ describe('F11-T01 · recriar depois de excluir (AF-01, D-87)', () => {
 });
 
 describe('F11-T05 · sincronização incremental com as gravações do próprio aparelho (AF-06)', () => {
-  type Origem = Readonly<Record<string, unknown>>;
-  const nomes = (lista: readonly Origem[] = []) => lista.map((o) => String(o['nome'])).sort();
+  // F13-T01: o listener entrega as origens excluídas inclusive; a tela mostra só as ativas.
+  type Origem = { readonly nome: string; readonly excluido: boolean };
+  const nomes = (lista: readonly Origem[] = []) =>
+    lista
+      .filter((o) => !o.excluido)
+      .map((o) => o.nome)
+      .sort();
 
   /** Espera a lista da tela satisfazer a condição, com um prazo para o defeito falhar logo, e não no tempo do teste. */
   function esperarLista(b: Aparelho, condicao: (l: readonly Origem[]) => boolean, ms = 4000) {
     return new Promise<readonly Origem[]>((resolver, rejeitar) => {
       let ultima: readonly Origem[] = [];
-      const parar = b.sessao.repositorios.origens.ouvirParaTelaV1(
+      const parar = valoresDe(b.sessao.repositorios.origens.ouvir)(
         (l) => {
           ultima = l;
           if (!condicao(l)) return;
@@ -174,7 +183,7 @@ describe('F11-T05 · sincronização incremental com as gravações do próprio 
       await esperarLista(b, (l) => l.length === 2);
       const origens = b.sessao.repositorios.origens;
       const tela: (readonly Origem[])[] = [];
-      const parar = origens.ouvirParaTelaV1(
+      const parar = valoresDe(origens.ouvir)(
         (l) => tela.push(l),
         () => undefined,
       );
@@ -209,7 +218,7 @@ describe('F11-T05 · sincronização incremental com as gravações do próprio 
       await esperarLista(b, (l) => l.length === 1);
       await esperarLista(outro, (l) => l.length === 1);
       const tela: (readonly Origem[])[] = [];
-      const parar = b.sessao.repositorios.origens.ouvirParaTelaV1(
+      const parar = valoresDe(b.sessao.repositorios.origens.ouvir)(
         (l) => tela.push(l),
         () => undefined,
       );
@@ -249,14 +258,18 @@ describe('F11-T07.c · foto concorrente (AF-10)', () => {
       const produtosA = aparelhoA.sessao.repositorios.produtos;
       const produtosB = aparelhoB.sessao.repositorios.produtos;
       // O formulário do aparelho A abre com o produto como estava: sem foto, na versão 1.
-      const lista = await esperarAviso(produtosA.ouvirParaTelaV1, (l) => l.some((p) => p['id'] === 'p1'));
-      const aberto = lista.find((p) => p['id'] === 'p1');
+      const lista = await esperarAviso(valoresDe(produtosA.ouvir), (l) => l.some((p) => p.id === 'p1'));
+      // F13-T01: o formulário abre com o produto como a tela o recebe (o conversor da `ui` do catálogo).
+      const [aberto] = produtosParaTelaV1(
+        lista.filter((p) => p.id === 'p1'),
+        {},
+      );
       if (!aberto) throw new Error('p1');
-      await esperarAviso(produtosB.ouvirParaTelaV1, (l) => l.some((p) => p['id'] === 'p1'));
+      await esperarAviso(valoresDe(produtosB.ouvir), (l) => l.some((p) => p.id === 'p1'));
 
       // O aparelho B põe a foto; o cache do A recebe a troca.
       expect(await produtosB.atualizar('p1', formulario('Botton', WEBP_1X1))).toEqual({ ok: true, valor: undefined });
-      await esperarAviso(produtosA.ouvirParaTelaV1, (l) => l.some((p) => p['id'] === 'p1' && p['temFoto'] === true));
+      await esperarAviso(valoresDe(produtosA.ouvir), (l) => l.some((p) => p.id === 'p1' && p.temFoto));
 
       // O A salva só o nome, com o formulário de antes (sem foto).
       const salvo = await produtosA.atualizar('p1', formulario('Botton grande', ''), aberto);

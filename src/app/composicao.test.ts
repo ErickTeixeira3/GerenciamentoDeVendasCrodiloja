@@ -184,6 +184,8 @@ describe('raiz de composição (v2)', () => {
     });
   });
 
+  const origem = (id: string) => ({ id, nome: id, depositoId: null, excluido: false });
+
   it('seleções da sessão: as chaves antigas passam para as da sessão e são validadas contra as listas (F4-T01.b)', () => {
     const { app, armazenamento } = composicaoEmMemoria();
     armazenamento.gravar('crodiloja_event_id', 'beta');
@@ -193,8 +195,9 @@ describe('raiz de composição (v2)', () => {
     expect(armazenamento.ler('origens:u1:crodiloja:principal:atual')).toBe('"beta"');
     expect(selecoes.origemAtual.getState().valor).toBe('beta');
     expect(selecoes.depositoSelecionado.getState().valor).toBe('deposito-excluido');
-    colecoes.origens.receber([{ id: 'alfa' }, { id: 'beta' }]);
-    colecoes.depositos.receber([{ id: 'feira' }]);
+    // F13-T01: as coleções guardam as entidades; as seleções validam contra as listas da tela calculadas delas.
+    colecoes.origens.receber([origem('alfa'), origem('beta')]);
+    colecoes.depositos.receber([{ id: 'feira', nome: 'Feira', descricao: '', padrao: false, excluido: false }]);
     expect(selecoes.origemAtual.getState().valor).toBe('beta');
     expect(selecoes.depositoSelecionado.getState().valor).toBe('all');
   });
@@ -204,7 +207,7 @@ describe('raiz de composição (v2)', () => {
     const { selecoes, colecoes } = app.abrirSessao(CONTA, LOJA);
     expect(selecoes.depositoSelecionado.getState().valor).toBe('all');
     expect(selecoes.origemAtual.getState().valor).toBe('');
-    colecoes.origens.receber([{ id: 'alfa' }]);
+    colecoes.origens.receber([origem('alfa')]);
     expect(selecoes.origemAtual.getState().valor).toBe('alfa');
   });
 

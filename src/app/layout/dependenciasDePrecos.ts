@@ -13,7 +13,7 @@ export interface DependenciasDePrecos {
 }
 
 export function dependenciasDePrecos(sessao: ComposicaoDaSessao, abrirOrigens: () => void): DependenciasDePrecos {
-  const { regras, promocoes, formas, origens, produtos, categorias, colecoes } = sessao.colecoes;
+  const { regras, promocoes, formas, origens, produtos, categorias, colecoes } = sessao.listasDaTelaV1;
   const { repositorios } = sessao;
   return {
     precificacao: {

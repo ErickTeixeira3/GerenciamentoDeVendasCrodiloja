@@ -13,9 +13,11 @@ import {
   DA_LOJA,
   erroDoEsquema,
   primeiraLista,
+  valoresDe,
 } from '../../../../tests/suporte/contextoV2';
 import { COLECAO_DE_ORIGENS, ORIGENS } from '../colecoes';
 import { ESQUEMAS_DAS_ORIGENS } from '../modulo.esquemas';
+import { origensParaTelaV1 } from '../ui/listasDaTelaV1';
 import { criarRepositoriosDeOrigensV2 } from './repositoriosV2';
 
 function preparar() {
@@ -91,9 +93,14 @@ describe('origens v2', () => {
     const b = await repos.origens.criar('Beta');
     if (!b.ok) throw new Error(b.erro.codigo);
     await repos.origens.excluir(b.valor.id);
-    const lista = await primeiraLista<Record<string, unknown>[]>((aoMudar, aoFalhar) =>
-      repos.origens.ouvirParaTelaV1(aoMudar, aoFalhar),
-    );
+    // F13-T01: o listener entrega as entidades (excluídas inclusive); a lista da tela sai do conversor da `ui`.
+    const origens = await primeiraLista(valoresDe(repos.origens.ouvir));
+    expect(origens.map((o) => [o.nome, o.depositoId, o.excluido])).toEqual([
+      ['Zeta', null, false],
+      ['alfa', 'd2', false],
+      ['Beta', null, true],
+    ]);
+    const lista = origensParaTelaV1(origens);
     expect(lista.map((o) => [o['nome'], o['depositoId']])).toEqual([
       ['alfa', 'd2'],
       ['Zeta', null],
@@ -124,7 +131,7 @@ describe('origens v2', () => {
     const registrar = vi.fn<RegistradorDeErros['registrar']>(() => Promise.resolve());
     const repos = criarRepositoriosDeOrigensV2({ ...ctx, leitor, armazenamento, errosApp: { registrar } });
     const aoFalhar = vi.fn<(erro: unknown) => void>();
-    const parar = repos.origens.ouvirParaTelaV1(() => undefined, aoFalhar);
+    const parar = valoresDe(repos.origens.ouvir)(() => undefined, aoFalhar);
     await vi.waitFor(() => expect(registrar).toHaveBeenCalledOnce());
     expect(registrar).toHaveBeenCalledWith(semContagem, {
       empresaId: ctx.empresaId,

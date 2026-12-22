@@ -1,11 +1,9 @@
-// Mapper v2 do produto (F6-T02.c; D-29, D-51, D-84): o produto v2 como a tela recebe hoje (com o custo de
-// `ProdutosCustos` e o estoque dos depósitos juntados) e como o código novo o vê, e a porta do estoque que o catálogo
-// recebe do `app/` (o módulo de estoque está acima; a infra não importa outro módulo, D-72).
+// Mapper v2 do produto (F6-T02.c, F13-T01; D-29, D-51, D-84): o produto v2 como o código novo o vê (com o custo de
+// `ProdutosCustos` juntado), e a porta do estoque que o catálogo recebe do `app/` (o módulo de estoque está acima; a
+// infra não importa outro módulo, D-72). O formato de hoje das telas fica em `ui/listasDaTelaV1.ts` (F13-T01).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
-import { centavos, reaisDeCentavos, type Centavos } from '@plataforma/dominio/dinheiro';
+import { centavos, type Centavos } from '@plataforma/dominio/dinheiro';
 import type { Result } from '@plataforma/dominio/erros';
-import type { AoFalhar } from '@plataforma/infra/leitura';
-import type { ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
 import type { Produto } from '../dominio/entidades';
 
 /** O produto como a tela o envia (`ProdutosManager`): preços em reais, ids de categoria e coleção. */
@@ -21,18 +19,17 @@ export interface ProdutoDaTelaV1 {
   readonly estoquePorDeposito?: unknown;
 }
 
-/** Saldo por depósito e por variante (só os depósitos da loja da sessão). */
-export type SaldosDoCatalogo = Readonly<Record<string, Readonly<Record<string, number>>>>;
-
 /** O acerto do campo de estoque do formulário (até a F7-T08, A4), gravado pelo estoque no lote do produto. */
 export type AcertoDoCatalogo = (
   escritas: Escritas,
   acerto: { readonly produtoId: string; readonly varianteId: string; readonly delta: number; readonly motivo: string },
 ) => void;
 
-/** A porta do estoque que o catálogo recebe do `app/` (o `paraOCatalogo` do estoque v2). */
+/**
+ * A porta do estoque que o catálogo recebe do `app/` (o `paraOCatalogo` do estoque v2). Os saldos da tela são uma
+ * coleção da sessão do próprio estoque desde a F13-T01 (um listener por coleção, §4.4).
+ */
 export interface EstoqueDoCatalogoV2 {
-  ouvirSaldos(aoMudar: (saldos: SaldosDoCatalogo) => void, aoFalhar: AoFalhar): () => void;
   /** Lê o depósito padrão da loja e devolve quem grava o acerto; sem depósito padrão, falha. */
   prepararAcerto(): Promise<Result<AcertoDoCatalogo>>;
 }
@@ -52,7 +49,6 @@ export type ProdutoDoFormularioV2 = ProdutoDaTelaV1 & { readonly miniatura?: str
 /** Quantidade do formulário que não é inteira. */
 export const ESTOQUE_INVALIDO = 'catalogo.estoqueInvalido';
 
-const reais = (valor: unknown): number => (typeof valor === 'number' ? reaisDeCentavos(valor as Centavos) : 0);
 export const textoOu = (valor: unknown, padrao: string): string =>
   typeof valor === 'string' && valor ? valor : padrao;
 
@@ -66,48 +62,29 @@ type PorVariante = Readonly<Record<string, { readonly custoCentavos?: unknown; r
 export const custosPorVariante = (custos: Dados | null | undefined): PorVariante =>
   (custos?.['porVariante'] ?? {}) as PorVariante;
 
-/** O produto v2 como a tela recebe hoje (`subscribeProducts`), com o custo e o estoque juntados. */
-export function produtoParaTelaV2(
-  id: string,
-  dados: Dados,
-  custos: Dados | null,
-  saldos: SaldosDoCatalogo,
-): ObjetoDaTelaV1 {
-  const variantes = idsDasVariantes(id, dados);
-  const estoquePorDeposito: Record<string, number> = {};
-  for (const [depositoId, porVariante] of Object.entries(saldos)) {
-    const presentes = variantes.filter((v) => typeof porVariante[v] === 'number');
-    if (presentes.length > 0) estoquePorDeposito[depositoId] = presentes.reduce((t, v) => t + (porVariante[v] ?? 0), 0);
-  }
+/**
+ * O produto v2 como o código novo o vê (a foto é a miniatura), com o custo da 1ª variante de `ProdutosCustos`
+ * (`custos` é o documento do produto, ou `null` para quem não vê custo ou sem custo gravado).
+ */
+export function produtoDeV2(id: string, dados: Dados, custos: Dados | null = null): Produto {
+  const varianteIds = idsDasVariantes(id, dados);
+  const custo = custosPorVariante(custos)[varianteIds[0] ?? id]?.custoCentavos;
   return {
     id,
     nome: textoOu(dados['nome'], 'Produto sem nome'),
-    preco: reais(dados['precoCentavos']),
-    precoCusto: reais(custosPorVariante(custos)[variantes[0] ?? id]?.custoCentavos),
-    categoriaId: textoOu(dados['categoriaId'], ''),
-    colecaoId: textoOu(dados['colecaoId'], ''),
+    precoCentavos: (typeof dados['precoCentavos'] === 'number' ? dados['precoCentavos'] : 0) as Centavos,
+    categoriaId: textoOu(dados['categoriaId'], '') || null,
+    colecaoId: textoOu(dados['colecaoId'], '') || null,
     ativo: dados['ativo'] !== false,
-    fotoUrl: textoOu(dados['miniatura'], ''),
-    temFoto: dados['temFoto'] === true,
-    estoque: Object.values(estoquePorDeposito).reduce((t, n) => t + n, 0),
-    estoquePorDeposito,
     excluido: dados['excluido'] === true,
+    fotoUrl: textoOu(dados['miniatura'], '') || null,
+    temFoto: dados['temFoto'] === true,
     // A versão que a tela viu (F11-T07.c, AF-10): a edição a confere, e uma gravação desatualizada é recusada.
     versao: typeof dados['versao'] === 'number' ? dados['versao'] : null,
+    varianteIds,
+    custoCentavos: typeof custo === 'number' ? (custo as Centavos) : null,
   };
 }
-
-/** O produto v2 como o código novo o vê (a foto é a miniatura). */
-export const produtoDeV2 = (id: string, dados: Dados): Produto => ({
-  id,
-  nome: textoOu(dados['nome'], 'Produto sem nome'),
-  precoCentavos: (typeof dados['precoCentavos'] === 'number' ? dados['precoCentavos'] : 0) as Centavos,
-  categoriaId: textoOu(dados['categoriaId'], '') || null,
-  colecaoId: textoOu(dados['colecaoId'], '') || null,
-  ativo: dados['ativo'] !== false,
-  excluido: dados['excluido'] === true,
-  fotoUrl: textoOu(dados['miniatura'], '') || null,
-});
 
 /** Versão histórica de um produto em `Produtos/{id}/Versoes/{n}` (F7-T04, §5.7). */
 export interface ProdutoVigenteV2 {

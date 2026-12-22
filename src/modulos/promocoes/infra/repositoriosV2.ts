@@ -1,22 +1,15 @@
-// Repositório v2 das promoções (F6-T02.d; M010, D-37, D-75, D-84): `Empresas/{e}/Promocoes`, versionada. A tela
-// continua com o formato de hoje: `tipoDesconto` (`pct`/`val`) e `valorDesconto` (% ou reais) e as origens com o
-// sentinela `['todas']`, que na v2 vira `escopo.origemIds = null`.
+// Repositório v2 das promoções (F6-T02.d, F13-T01; M010, D-37, D-75, D-84): `Empresas/{e}/Promocoes`, versionada. A
+// sessão recebe as promoções como entidades (`PromocaoCadastrada`), excluídas inclusive; a tela ainda envia o formato
+// de hoje (`tipoDesconto` `pct`/`val`, `valorDesconto` em % ou reais e as origens com o sentinela `['todas']`, que na
+// v2 vira `escopo.origemIds = null`), e o formato que ela recebe fica em `ui/listasDaTelaV1.ts`.
 import type { Ajuste } from '@plataforma/dominio/dinheiro';
-import { ajusteParaTelaV1 } from '@plataforma/dominio/ajusteDaTelaV1';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
-import type { AoFalhar, DocumentoLido } from '@plataforma/infra/leitura';
+import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
-import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
-import { listaComExcluidos, type RegistroDeTela } from '@plataforma/infra/listasDeTela';
+import type { RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { PROMOCOES } from '../colecoes';
 import { promocaoDeDocumentoV2, promocaoDeLegado } from '../dominio/legado';
-
-const compararPromocoes = (a: RegistroDeTela, b: RegistroDeTela): number => {
-  const ativaA = a['ativo'] !== false ? 1 : 0;
-  const ativaB = b['ativo'] !== false ? 1 : 0;
-  if (ativaA !== ativaB) return ativaB - ativaA;
-  return String(a['nome'] || '').localeCompare(String(b['nome'] || ''), 'pt-BR', { sensitivity: 'base' });
-};
+import type { PromocaoCadastrada } from '../dominio/promocao';
 
 const ajusteV2 = (a: Ajuste): Dados =>
   a.modo === 'percentual' ? { modo: 'percentual', bp: a.bp } : { modo: 'valor', centavos: a.centavos };
@@ -37,26 +30,21 @@ function camposDaPromocao(p: RegistroDeTela): Dados {
   };
 }
 
-function promocaoParaTelaV1(d: DocumentoLido): ObjetoDaTelaV1 {
-  const desconto = ajusteParaTelaV1(d.dados['desconto'] as Ajuste);
-  const escopo = (d.dados['escopo'] ?? {}) as { readonly origemIds?: readonly string[] | null };
-  return {
-    ...d.dados,
-    id: d.id,
-    tipoDesconto: desconto.tipo,
-    valorDesconto: desconto.valor,
-    origemIds: escopo.origemIds ? [...escopo.origemIds] : ['todas'],
-  };
-}
+const promocaoCadastradaDeV2 = (id: string, dados: Dados): PromocaoCadastrada => ({
+  ...promocaoDeDocumentoV2(id, dados),
+  excluido: Boolean(dados['excluido']),
+});
 
 export function criarRepositoriosDePromocoesV2(ctx: ContextoDoRepositorioV2) {
   const base = criarRepositorioDeTelaV2(PROMOCOES, ctx, { entidade: 'Promocao', versionada: true, daLoja: false });
   return {
     promocoes: {
-      ouvirParaTelaV1: (aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar) =>
-        base.ouvirDocumentos(
-          (docs) => aoMudar(listaComExcluidos(docs.map(promocaoParaTelaV1).sort(compararPromocoes))),
-          aoFalhar,
+      /** As promoções da empresa, excluídas inclusive, na ordem lida. */
+      ouvir: (aoMudar: (estado: EstadoDaLeitura<PromocaoCadastrada[]>) => void) =>
+        ouvirComEstado<PromocaoCadastrada[]>(
+          (pronto, falhou) =>
+            base.ouvirDocumentos((docs) => pronto(docs.map((d) => promocaoCadastradaDeV2(d.id, d.dados))), falhou),
+          aoMudar,
         ),
       // A ordem de aplicação na tela continua a de hoje (ativas, depois o nome); `ordem` guarda a de criação, como a
       // M010 faz com as antigas (0, 1, 2…): uma nova recebe a hora em milissegundos, que fica depois de todas.

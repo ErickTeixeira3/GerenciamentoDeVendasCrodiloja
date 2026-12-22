@@ -36,6 +36,11 @@ export interface Promocao {
   readonly ordem?: number;
 }
 
+/** A promoção como está gravada (F13-T01), com a exclusão lógica. */
+export interface PromocaoCadastrada extends Promocao {
+  readonly excluido: boolean;
+}
+
 /** O que a promoção precisa saber de cada linha do carrinho. */
 export interface LinhaParaPromocao {
   readonly produtoId: string;

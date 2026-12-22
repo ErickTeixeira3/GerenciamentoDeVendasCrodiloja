@@ -1,20 +1,20 @@
 // Repositório v2 das origens (F6-T02.d; D-34, D-84): `Lojas/{l}/Origens`, entidade editável. Grava pela base de
 // tela v2 (metadados, versão e auditoria `Origem-{id}-{n}`). Na exclusão de um depósito, as origens ligadas a ele são
 // desligadas no último lote da exclusão (`paraOEstoque`, F11-T07.a, D-95). O `app/` o registra como participante da
-// exclusão do estoque (D-73); a infra não importa outro módulo, e a forma é conferida no registro.
-import type { Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
+// exclusão do estoque (D-73); a infra não importa outro módulo, e a forma é conferida no registro. A sessão recebe as
+// origens como entidades, excluídas inclusive (F13-T01; o formato de hoje das telas fica em `ui/listasDaTelaV1.ts`).
+import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { nomeDeBusca } from '@plataforma/dominio/texto';
-import type { AoFalhar } from '@plataforma/infra/leitura';
-import { compararPorNome, listaComExcluidos, type RegistroDeTela } from '@plataforma/infra/listasDeTela';
+import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
-import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
 import { ORIGENS } from '../colecoes';
+import type { Origem } from '../dominio/origem';
 
-const origemParaTela = (id: string, dados: RegistroDeTela): ObjetoDaTelaV1 => ({
+const origemDeV2 = (id: string, dados: Dados): Origem => ({
   id,
-  ...dados,
   nome: (typeof dados['nome'] === 'string' && dados['nome']) || 'Origem sem nome',
   depositoId: typeof dados['depositoId'] === 'string' && dados['depositoId'] ? dados['depositoId'] : null,
+  excluido: Boolean(dados['excluido']),
 });
 
 export function criarRepositoriosDeOrigensV2(ctx: ContextoDoRepositorioV2) {
@@ -34,10 +34,11 @@ export function criarRepositoriosDeOrigensV2(ctx: ContextoDoRepositorioV2) {
   return {
     paraOEstoque,
     origens: {
-      ouvirParaTelaV1: (aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar) =>
-        base.ouvirDocumentos(
-          (docs) => aoMudar(listaComExcluidos(docs.map((d) => origemParaTela(d.id, d.dados)).sort(compararPorNome))),
-          aoFalhar,
+      ouvir: (aoMudar: (estado: EstadoDaLeitura<Origem[]>) => void) =>
+        ouvirComEstado<Origem[]>(
+          (pronto, falhou) =>
+            base.ouvirDocumentos((docs) => pronto(docs.map((d) => origemDeV2(d.id, d.dados))), falhou),
+          aoMudar,
         ),
       criar: (nome: string, depositoId: string | null = null) =>
         base.criar(

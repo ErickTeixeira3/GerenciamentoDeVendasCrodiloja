@@ -1,7 +1,8 @@
-// As coleções da sessão (F4-T01.c; D-72; plano §4.4): uma store por coleção, criada com a sessão, e um listener por
-// coleção para o app todo, ligado pelo shell e cancelado na troca de sessão. Até a F5, as stores recebem o formato das
-// telas antigas (`ouvirParaTelaV1`). Erro de listener (M8): o aviso no console, como antes, e quem ligou recebe o
-// erro original do Firebase (o shell mostra o aviso fixo); a store guarda o erro sem apagar o que já tinha.
+// As coleções da sessão (F4-T01.c, F13-T01; D-72, D-97; plano §4.4): uma store por coleção, criada com a sessão, e um
+// listener por coleção para o app todo, ligado pelo shell e cancelado na troca de sessão. As stores guardam as
+// entidades do domínio (o `ouvir` tipado de cada repositório); o formato das telas de hoje é calculado delas
+// (`listasDaTelaV1.ts`). Erro de listener (M8): o aviso no console, como antes, e quem ligou recebe o erro original do
+// Firebase (o shell mostra o aviso fixo); a store guarda o erro sem apagar o que já tinha.
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
 import { criarStoresDoCatalogo } from '@modulos/catalogo/publico/ui';
@@ -16,8 +17,8 @@ import {
   type ArmazenamentoLocal,
 } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { ContextoDaSessao } from '@plataforma/aplicacao/portas';
-import type { ErroApp } from '@plataforma/dominio/erros';
-import type { StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import type { EstadoDaLeitura } from '@plataforma/infra/leitura';
+import type { ListaDeTelaV1, StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 
 export const criarColecoesDaSessao = () => ({
   ...criarStoresDoCatalogo(),
@@ -33,12 +34,12 @@ export type ColecoesDaSessao = ReturnType<typeof criarColecoesDaSessao>;
 /** Avisa o shell da falha de um listener: o nome da coleção e o erro original (com o `code` do Firebase). */
 export type AvisarFalhaDeLeitura = (rotulo: string, erro: unknown) => void;
 
-type Ouvir<T> = (aoMudar: (valor: T) => void, aoFalhar: (erro: ErroApp) => void) => () => void;
+type Ouvir<T> = (aoMudar: (estado: EstadoDaLeitura<T>) => void) => () => void;
 type ValorDa<S> = S extends StoreDeColecao<infer T> ? T : never;
 
 /** Os repositórios que alimentam as stores, com os mesmos nomes (a parte de `Repositorios` que interessa aqui). */
 export type FontesDasColecoes = {
-  readonly [K in keyof ColecoesDaSessao]: { readonly ouvirParaTelaV1: Ouvir<ValorDa<ColecoesDaSessao[K]>> };
+  readonly [K in keyof ColecoesDaSessao]: { readonly ouvir: Ouvir<ValorDa<ColecoesDaSessao[K]>> };
 };
 
 /** O rótulo do console (o de antes, da fachada) e o do aviso na tela (o do App.jsx). */
@@ -48,6 +49,8 @@ const ROTULOS: Readonly<Record<keyof ColecoesDaSessao, readonly [string, string]
   origens: ['Origens', 'Origens'],
   depositos: ['Depósitos', 'Depósitos'],
   produtos: ['Produtos', 'Produtos'],
+  // Os saldos vinham com os produtos (F13-T01): o aviso na tela continua o dos produtos.
+  saldos: ['Estoques', 'Produtos'],
   regras: ['Regras de Preço', 'Regras de Preço'],
   promocoes: ['Promoções', 'Promoções'],
   formas: ['descontos de formas de pagamento', 'Formas de Pagamento'],
@@ -62,16 +65,15 @@ export function ligarColecoes(
   const cancelar = (Object.keys(ROTULOS) as (keyof ColecoesDaSessao)[]).map((nome) => {
     const store = stores[nome] as StoreDeColecao<unknown>;
     const [noConsole, naTela] = ROTULOS[nome];
-    const ouvir = fontes[nome].ouvirParaTelaV1 as Ouvir<unknown>;
-    return ouvir(
-      (valor) => store.receber(valor),
-      (erro) => {
-        const original = erro.causa ?? erro;
-        console.error(`Erro ao escutar ${noConsole}:`, original);
-        store.falhar(erro);
-        avisar(naTela, original);
-      },
-    );
+    const ouvir = fontes[nome].ouvir as Ouvir<unknown>;
+    return ouvir((estado) => {
+      if (estado.situacao === 'pronto') store.receber(estado.valor);
+      if (estado.situacao !== 'erro') return;
+      const original = estado.erro.causa ?? estado.erro;
+      console.error(`Erro ao escutar ${noConsole}:`, original);
+      store.falhar(estado.erro);
+      avisar(naTela, original);
+    });
   });
   return () => cancelar.forEach((c) => c());
 }
@@ -90,20 +92,22 @@ export function criarSelecoesDaSessao(
   base: ArmazenamentoLocal,
   contexto: ContextoDaSessao,
   armazenamento: ArmazenamentoDaSessao,
-  colecoes: ColecoesDaSessao,
+  listas: { readonly origens: StoreDeColecao<ListaDeTelaV1>; readonly depositos: StoreDeColecao<ListaDeTelaV1> },
 ) {
   for (const [antiga, destino] of CHAVES_ANTIGAS) migrarChaveAntiga(base, antiga, contexto, destino);
   return {
-    origemAtual: criarOrigemAtual(armazenamento, colecoes.origens),
-    depositoSelecionado: criarDepositoSelecionado(armazenamento, colecoes.depositos),
+    origemAtual: criarOrigemAtual(armazenamento, listas.origens),
+    depositoSelecionado: criarDepositoSelecionado(armazenamento, listas.depositos),
   };
 }
 
 /**
- * Só os tamanhos das listas de `ColecoesDaSessao` (F9-T06): evita re-renderizar o `AppShell` quando muda
- * um item dentro de uma coleção cuja contagem das abas continua a mesma.
+ * Só os tamanhos das listas (F9-T06; as da tela, desde a F13-T01): evita re-renderizar o `AppShell` quando muda um
+ * item dentro de uma coleção cuja contagem das abas continua a mesma.
  */
-export function useContagensDasColecoes(stores: ColecoesDaSessao): Readonly<Record<string, number>> {
+export function useContagensDasColecoes(
+  stores: Readonly<Record<string, StoreDeColecao<unknown>>>,
+): Readonly<Record<string, number>> {
   const ultimo = useRef<Readonly<Record<string, number>>>({});
   const assinar = useCallback(
     (avisar: () => void) => {

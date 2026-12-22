@@ -13,7 +13,13 @@ import { criarRepositoriosDoEstoqueV2 } from '@modulos/estoque/infra/repositorio
 import { ESQUEMAS_DO_ESTOQUE } from '@modulos/estoque/modulo.esquemas';
 import { erroApp, falha } from '@plataforma/dominio/erros';
 import { ESQUEMAS_DA_PLATAFORMA } from '@plataforma/modulo.esquemas';
-import { criarContextoV2EmMemoria, DA_EMPRESA, errosDosEsquemas, primeiraLista } from '../suporte/contextoV2';
+import {
+  criarContextoV2EmMemoria,
+  DA_EMPRESA,
+  errosDosEsquemas,
+  primeiraLista,
+  valoresDe,
+} from '../suporte/contextoV2';
 import {
   CATEGORIAS,
   COLECAO_DE_CATEGORIAS,
@@ -28,6 +34,7 @@ import {
 } from '@modulos/catalogo/colecoes';
 import { ESQUEMAS_DO_CATALOGO } from '@modulos/catalogo/modulo.esquemas';
 import { criarRepositoriosDoCatalogoV2, type OpcoesDoCatalogoV2 } from '@modulos/catalogo/infra/repositoriosV2';
+import { classificacoesParaTelaV1, produtosParaTelaV1 } from '@modulos/catalogo/ui/listasDaTelaV1';
 
 const WEBP_1X1 = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
 const PNG_1X1 =
@@ -110,8 +117,18 @@ const auditoriasDe = (banco: { caminhos(): string[] }, id: string) =>
     .map((c) => c.split('/').pop())
     .sort();
 
-const telaDosProdutos = (catalogo: Awaited<ReturnType<typeof preparar>>['catalogo']) =>
-  primeiraLista<Record<string, unknown>[]>((aoMudar, aoFalhar) => catalogo.produtos.ouvirParaTelaV1(aoMudar, aoFalhar));
+/**
+ * A lista que a tela recebe (F13-T01): os produtos e os saldos são coleções da sessão, cada uma com o seu listener, e
+ * a lista da tela sai do conversor da `ui` do catálogo, como o `app/` a monta.
+ */
+const telaDosProdutos = async ({
+  catalogo,
+  estoque,
+}: Pick<Awaited<ReturnType<typeof preparar>>, 'catalogo' | 'estoque'>) =>
+  produtosParaTelaV1(
+    await primeiraLista(valoresDe(catalogo.produtos.ouvir)),
+    await primeiraLista(valoresDe(estoque.saldos.ouvir)),
+  );
 
 describe('catálogo v2: produtos', () => {
   it('cria o produto simples com a variante única, o custo, a foto, o estoque inicial, a auditoria e o uso', async () => {
@@ -147,11 +164,11 @@ describe('catálogo v2: produtos', () => {
   });
 
   it('a tela recebe o mesmo formato que o v1 para os mesmos dados, com o total somado dos depósitos (A2)', async () => {
-    const { catalogo, deposito } = await preparar();
+    const { catalogo, deposito, estoque } = await preparar();
     const { id } = ok(await catalogo.produtos.criar(formulario));
     const removido = ok(await catalogo.produtos.criar({ ...formulario, nome: 'Antigo', fotoUrl: '', estoque: 0 }));
     ok(await catalogo.produtos.excluir(removido.id));
-    const lista = await telaDosProdutos(catalogo);
+    const lista = await telaDosProdutos({ catalogo, estoque });
     expect(lista.map(daTela)).toEqual([
       {
         id,
@@ -170,14 +187,14 @@ describe('catálogo v2: produtos', () => {
 
     const outros = await preparar({}, { veCusto: false });
     ok(await outros.catalogo.produtos.criar({ ...formulario, fotoUrl: PNG_GRANDE, categoriaId: '', colecaoId: '' }));
-    const [semCusto] = await telaDosProdutos(outros.catalogo);
+    const [semCusto] = await telaDosProdutos(outros);
     expect(semCusto).toMatchObject({ precoCusto: 0, fotoUrl: '', temFoto: true, categoriaId: '', colecaoId: '' });
   });
 
   it('edita: versão nova, custo com histórico, foto mantida e não altera o estoque ao editar (F7-T08, A4)', async () => {
-    const { banco, catalogo, deposito, relogio } = await preparar();
+    const { banco, catalogo, deposito, estoque, relogio } = await preparar();
     const { id } = ok(await catalogo.produtos.criar(formulario));
-    const [naTela] = await telaDosProdutos(catalogo);
+    const [naTela] = await telaDosProdutos({ catalogo, estoque });
     relogio.avancar(60_000);
     ok(
       await catalogo.produtos.atualizar(
@@ -213,9 +230,9 @@ describe('catálogo v2: produtos', () => {
 
   // F11-T07.c (AF-10): o formulário guarda a versão que abriu; o que outro aparelho gravou depois recusa a edição.
   it('edição de um formulário desatualizado: concorrencia.conflito, sem gravar; a foto muda só pelo formulário', async () => {
-    const { banco, catalogo } = await preparar();
+    const { banco, catalogo, estoque } = await preparar();
     const { id } = ok(await catalogo.produtos.criar(formulario));
-    const [aberto] = await telaDosProdutos(catalogo);
+    const [aberto] = await telaDosProdutos({ catalogo, estoque });
     expect(aberto).toMatchObject({ versao: 1, fotoUrl: WEBP_1X1 });
     ok(await catalogo.produtos.atualizar(id, { ...formulario, nome: 'Outro aparelho' }, aberto ?? null));
     const desatualizada = await catalogo.produtos.atualizar(id, { ...formulario, nome: 'Velho' }, aberto ?? null);
@@ -226,7 +243,7 @@ describe('catálogo v2: produtos', () => {
     expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ nome: 'Outro aparelho', versao: 2 });
 
     // Com o formulário em dia, a edição grava, e a foto que ele não mudou fica como estava.
-    const [emDia] = await telaDosProdutos(catalogo);
+    const [emDia] = await telaDosProdutos({ catalogo, estoque });
     ok(await catalogo.produtos.atualizar(id, { ...formulario, nome: 'Novo', fotoUrl: WEBP_1X1 }, emDia ?? null));
     expect(banco.ler(`${DA_EMPRESA}/FotosProdutos/${id}`)).toMatchObject({ versao: 1, excluido: false });
     expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ nome: 'Novo', versao: 3 });
@@ -303,7 +320,6 @@ describe('catálogo v2: produtos', () => {
     const { banco, catalogo, ctx } = await preparar();
     const semPadrao = criarRepositoriosDoCatalogoV2(ctx, {
       estoque: {
-        ouvirSaldos: () => () => undefined,
         prepararAcerto: () => Promise.resolve(falha(erroApp('estoque.semDeposito'))),
       },
     });
@@ -340,6 +356,11 @@ describe('catálogo v2: produtos', () => {
             ativo: true,
             excluido: false,
             fotoUrl: WEBP_1X1,
+            // F13-T01: o que a tela de hoje usa do produto também está na entidade (o custo para quem o vê, D-29).
+            temFoto: true,
+            versao: 1,
+            varianteIds: [id],
+            custoCentavos: 400,
           },
         ],
       },
@@ -362,13 +383,9 @@ describe('catálogo v2: categorias e coleções', () => {
       alteracoes: { nome: { antes: 'Blusas', depois: 'Blusas Ação' } },
     });
     expect(banco.ler(`${DA_EMPRESA}/Auditoria/Colecao-${col.id}-2`)).toMatchObject({ acao: 'excluir' });
-    const categorias = await primeiraLista<Record<string, unknown>[]>((aoMudar, aoFalhar) =>
-      catalogo.categorias.ouvirParaTelaV1(aoMudar, aoFalhar),
-    );
+    const categorias = classificacoesParaTelaV1(await primeiraLista(valoresDe(catalogo.categorias.ouvir)));
     expect(categorias.map((x) => x['nome'])).toEqual(['acessórios', 'Blusas Ação']);
-    const colecoes = await primeiraLista<Record<string, unknown>[]>((aoMudar, aoFalhar) =>
-      catalogo.colecoes.ouvirParaTelaV1(aoMudar, aoFalhar),
-    );
+    const colecoes = classificacoesParaTelaV1(await primeiraLista(valoresDe(catalogo.colecoes.ouvir)));
     expect(colecoes).toEqual([]);
     const estados: unknown[] = [];
     const parar = catalogo.colecoes.ouvir((e) => estados.push(e));

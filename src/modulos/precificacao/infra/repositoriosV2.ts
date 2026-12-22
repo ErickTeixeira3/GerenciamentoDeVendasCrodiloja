@@ -1,17 +1,16 @@
-// Repositório v2 das regras de preço (F6-T02.d; M4, D-75, D-84): `Lojas/{l}/RegrasPreco/{origemId}`, versionada.
-// A tela continua recebendo e enviando o formato de hoje (`eventoId`/`origemId`, `origemNome`, `nomeRegra`, ajustes
-// `{ tipo, valor }` e preços em reais). A regra v2 não guarda o nome da origem: o adaptador o junta das `Origens`,
-// cuja chave vem do `app/` (a infra não usa outro módulo, D-72).
-import { reaisDeCentavos, type Ajuste } from '@plataforma/dominio/dinheiro';
+// Repositório v2 das regras de preço (F6-T02.d, F13-T01; M4, D-75, D-84): `Lojas/{l}/RegrasPreco/{origemId}`,
+// versionada. A sessão recebe as regras como entidades (`RegraCadastrada`), excluídas inclusive; a tela ainda envia o
+// formato de hoje (`eventoId`/`origemId`, `origemNome`, `nomeRegra`, ajustes `{ tipo, valor }` e preços em reais), e o
+// formato que ela recebe, com o nome da origem juntado das origens da sessão, fica em `ui/listasDaTelaV1.ts`.
+import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { sucesso, type Result } from '@plataforma/dominio/erros';
-import { ajusteParaTelaV1 } from '@plataforma/dominio/ajusteDaTelaV1';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
-import type { AoFalhar, DocumentoLido } from '@plataforma/infra/leitura';
+import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
-import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
-import { listaComExcluidos, type RegistroDeTela } from '@plataforma/infra/listasDeTela';
+import type { RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { REGRAS_DE_PRECO } from '../colecoes';
 import { regraDeDocumentoV2, regraDeLegado } from '../dominio/legado';
+import type { RegraCadastrada } from '../dominio/regra';
 
 const ajusteV2 = (a: Ajuste | null): Dados | null =>
   a === null
@@ -20,13 +19,23 @@ const ajusteV2 = (a: Ajuste | null): Dados | null =>
       ? { modo: 'percentual', bp: a.bp }
       : { modo: 'valor', centavos: a.centavos };
 
-const emReais = (mapa: unknown): Record<string, number> =>
-  Object.fromEntries(
-    Object.entries((mapa ?? {}) as Readonly<Record<string, number>>).map(([id, c]) => [
-      id,
-      reaisDeCentavos(c as never),
-    ]),
-  );
+/** O ajuste como foi gravado, inclusive com valor zero (o `regraDeDocumentoV2` da venda o descarta). */
+function ajusteGravado(raw: unknown): Ajuste | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const a = raw as Dados;
+  if (a['modo'] === 'percentual') return { modo: 'percentual', bp: bp(Math.round(Number(a['bp']) || 0)) };
+  if (a['modo'] === 'valor') return { modo: 'valor', centavos: centavos(Math.round(Number(a['centavos']) || 0)) };
+  return null;
+}
+
+/** A regra v2 como o código novo a vê, com o nome dela, a exclusão e os ajustes gravados. */
+const regraCadastradaDeV2 = (id: string, dados: Dados): RegraCadastrada => ({
+  ...regraDeDocumentoV2(id, dados),
+  nome: typeof dados['nome'] === 'string' ? dados['nome'] : '',
+  excluido: Boolean(dados['excluido']),
+  comissao: ajusteGravado(dados['comissao']),
+  descontoPadrao: ajusteGravado(dados['descontoPadrao']),
+});
 
 /** A regra da tela (reais, `{ tipo, valor }`) → os campos v2. */
 function camposDaRegra(regra: RegistroDeTela): Dados {
@@ -43,31 +52,7 @@ function camposDaRegra(regra: RegistroDeTela): Dados {
   };
 }
 
-/** A regra v2 como a tela a recebe hoje, com o nome da origem juntado. */
-function regraParaTelaV1(d: DocumentoLido, nomesDasOrigens: ReadonlyMap<string, string>): ObjetoDaTelaV1 {
-  const origemNome = nomesDasOrigens.get(d.id) ?? '';
-  const ajuste = (a: unknown) => (a ? ajusteParaTelaV1(a as Ajuste) : null);
-  return {
-    ...d.dados,
-    id: d.id,
-    eventoId: d.id,
-    origemId: d.id,
-    eventoNome: origemNome,
-    origemNome,
-    nomeRegra: d.dados['nome'],
-    comissaoPadrao: ajuste(d.dados['comissao']),
-    descontoPadrao: ajuste(d.dados['descontoPadrao']),
-    precosPorCategoria: emReais(d.dados['precosPorCategoriaCentavos']),
-    precosPorColecao: emReais(d.dados['precosPorColecaoCentavos']),
-    precosPorProduto: emReais(d.dados['precosPorProdutoCentavos']),
-  };
-}
-
-export function criarRepositoriosDaPrecificacaoV2(
-  ctx: ContextoDoRepositorioV2,
-  /** A chave da coleção das origens (`loja/Origens`), para juntar o nome da origem. */
-  origens: string,
-) {
+export function criarRepositoriosDaPrecificacaoV2(ctx: ContextoDoRepositorioV2) {
   const base = criarRepositorioDeTelaV2(REGRAS_DE_PRECO, ctx, {
     entidade: 'RegraPreco',
     versionada: true,
@@ -83,33 +68,13 @@ export function criarRepositoriosDaPrecificacaoV2(
   };
   return {
     regras: {
-      ouvirParaTelaV1(aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar) {
-        let regras: readonly DocumentoLido[] | null = null;
-        let nomes: ReadonlyMap<string, string> | null = null;
-        const avisar = () => {
-          if (regras && nomes) {
-            const n = nomes;
-            aoMudar(listaComExcluidos(regras.map((d) => regraParaTelaV1(d, n))));
-          }
-        };
-        const pararRegras = base.ouvirDocumentos((docs) => {
-          regras = docs;
-          avisar();
-        }, aoFalhar);
-        const pararOrigens = ctx.leitor.ouvirColecao(
-          origens,
-          null,
-          (docs) => {
-            nomes = new Map(docs.map((d) => [d.id, typeof d.dados['nome'] === 'string' ? d.dados['nome'] : '']));
-            avisar();
-          },
-          aoFalhar,
-        );
-        return () => {
-          pararRegras();
-          pararOrigens();
-        };
-      },
+      /** As regras da loja, excluídas inclusive, na ordem lida (o nome da origem vem das origens da sessão). */
+      ouvir: (aoMudar: (estado: EstadoDaLeitura<RegraCadastrada[]>) => void) =>
+        ouvirComEstado<RegraCadastrada[]>(
+          (pronto, falhou) =>
+            base.ouvirDocumentos((docs) => pronto(docs.map((d) => regraCadastradaDeV2(d.id, d.dados))), falhou),
+          aoMudar,
+        ),
       /**
        * O id é o da origem (M4): uma segunda regra da mesma origem é recusada pelo banco. Depois de excluída, a origem
        * volta a aparecer "sem regra", e criar de novo grava o conteúdo novo sobre a excluída, como restauração (D-87).

@@ -236,6 +236,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0210](#r-0210) | 2026-12-22 | F12-T08 | Release R10 (`v2.0.2`): portões verdes no `47fda34`; homologação com Hosting `d428b378d2244412`, ruleset `778411c9-…`, fumaça ok e `versaoMinimaApp` `2.0.2`; backup `pre-r10` e simulações da produção; confirmação recebida, publicação em espera | Não |
 | [R-0211](#r-0211) | 2026-12-22 | F12-T08 | R10 (`v2.0.2`) publicada na produção: Hosting `4a59d9bed682d572` e ruleset `96484a9a-…` do `47fda34` (rollback `8585496fcf77fb2e` / `0303d5af-…`), backup `pre-deploy-47fda34` e fumaça ok; versão mínima com nova simulação (`5D47B1F9`), à espera de pedido | **Sim** (hosting, regras) |
 | [R-0212](#r-0212) | 2026-12-22 | F12-T08 | R10 concluída: `versaoMinimaApp` `2.0.2` na produção (código `5D47B1F9`), backup `pos-r10` com `audit:schema` e `audit:invariantes` ok e `audit:recalcular` sem diferenças, tag local `v2.0.2` no `47fda34`; F12 encerrada | **Sim** (dados: `Sistema/app`) |
+| [R-0213](#r-0213) | 2026-12-22 | F13-T01 | Sessão sobre as entidades: um listener tipado por coleção (os saldos à parte; as regras sem a 2ª escuta de `Origens`) e as listas das telas calculadas delas por conversores provisórios dos módulos donos (D-97: propostas A a D da F13); testes de integração e de unidade no listener tipado; bundle `depoisDoLogin` 252 e `todos` 469 kB | Não |
 
 ## Modelo de entrada
 
@@ -7126,3 +7127,111 @@ Copie o bloco abaixo para cada entrada nova.
   - a F13 (fim do formato de tela v1), com o "pode começar" do usuário;
   - o push da `main` e das tags locais só com pedido (D-40);
   - as sugestões da F12 fora do escopo, no AGENTS.md §8. Nenhuma foi construída (AGENTS.md §2.12).
+
+## R-0213
+
+**2026-12-22 · F13-T01 · Sessão sobre as entidades: um listener tipado por coleção e as listas da tela calculadas delas (AF-25, AF-30, D-97)**
+
+- **Decisões e IDs:** F13-T01; AF-25 e AF-30; D-97 (nova: as propostas A a D da liberação da F13), D-84, D-72, D-73 e D-81; M8 (DADOS-09) e SHELL-03; DoD-04 (em andamento até a F13-T07).
+- **Liberação do usuário:** na conversa de 2026-12-22, depois do resumo da F13 com as divergências entre o plano, o registro e o código e com quatro propostas: "pode começar a F13 pela T01 com as propostas". As propostas aceitas viraram a D-97:
+  - **A:** a T01 troca de uma vez os listeners e as stores da sessão para as entidades, porque as stores são compartilhadas entre os módulos; as telas que ainda leem o formato de hoje recebem listas calculadas por conversores provisórios no `ui/` do módulo dono; da T02 à T06, cada módulo tira a sua conversão, e a T07 confere que não sobrou nenhuma;
+  - **B:** os testes E2E, visuais, de golden master e diferenciais ficam intactos; os de integração e de unidade passam para o listener tipado, com os mesmos cenários e valores (lista abaixo);
+  - **C:** o critério da T07 pega todos os tipos e conversores do formato v1, e o código v1 que só as migrações e os testes usam vai para `scripts/migrations/lib/v1/`; o `formatarReaisV1` e a digitação em reais continuam (D-81);
+  - **D:** o sentinela `'all'` do depósito sai na T03, convertendo o valor já guardado no aparelho.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0213)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao`, do `test:e2e` e do `test:visual`, e um worktree temporário do HEAD para as capturas da base (removido no fim). Nada foi lido nem gravado na produção nem na homologação.
+- **O que foi feito:**
+  1. **Plataforma (`src/plataforma/ui/dados/`):**
+     - `storeDeColecao.ts` ganhou `criarVistaDeColecoes(fontes, inicial, calcular)`: uma coleção calculada de outras, como o listener que juntava coleções fazia. Só fica carregada quando todas as fontes estão; recalcula a cada valor novo de uma delas (o que limpa o erro); repete o erro de uma fonte sem apagar o último valor (M8);
+     - `listaDaTelaV1.ts` (novo): `listaDaTelaV1` (só os não excluídos, com a lista completa em `allWithDeleted`, não enumerável) e `compararNomesDaTelaV1` (pt-BR, sem diferenciar maiúsculas e acentos). São as regras de `plataforma/infra/listasDeTela.ts`, que a `ui` não pode importar; a da infra continua só para a lista de vendas, até a F13-T06.
+  2. **Catálogo:**
+     - `dominio/entidades.ts`: o `Produto` ganhou `temFoto`, `versao`, `varianteIds` e `custoCentavos` (o custo da 1ª variante, só para quem vê custo, D-29); o tipo `SaldosDoCatalogo` veio da infra;
+     - `infra/produtoV2.ts`: sai o `produtoParaTelaV2`; o `produtoDeV2(id, dados, custos)` monta a entidade completa; a porta `EstoqueDoCatalogoV2` fica só com o `prepararAcerto` (o `ouvirSaldos` saiu);
+     - `infra/repositoriosV2.ts`: o `produtos.ouvirParaTelaV1` deu lugar ao `produtos.ouvir`, que entrega as entidades, excluídas inclusive, com o custo juntado de `ProdutosCustos` (ouvido só com `veCusto`, como antes) e sem os saldos;
+     - `infra/classificacaoV2.ts`: sai o `ouvirParaTelaV1` das categorias e coleções; fica o `ouvir` tipado que já existia;
+     - `ui/stores.ts`: stores de `ClassificacaoDoCatalogo` e de `Produto`; `ui/listasDaTelaV1.ts` (novo): `classificacoesParaTelaV1` e `produtosParaTelaV1(produtos, saldos)`, com as mesmas regras do adaptador de antes (preço e custo em reais, custo `0` sem custo, ids vazios como `''`, a miniatura em `fotoUrl`, o estoque por depósito pelas variantes e o total).
+  3. **Estoque:**
+     - `dominio/deposito.ts`: o `Deposito` deixou de estender o `DepositoV1` e ficou `{ id, nome, descricao, padrao, excluido }`; o tipo `SaldosPorDeposito` veio da infra;
+     - `infra/repositoriosV2.ts`: o `depositos.ouvirParaTelaV1` deu lugar ao `depositos.ouvir` (`Depositos` da loja mais `Configuracoes/estoque`, com `padrao` do `depositoPadraoId`); o `paraOCatalogo.ouvirSaldos` virou o `saldos.ouvir`, uma coleção da sessão; o retorno ganhou `saldos`; saíram o `depositoParaTela` e o `compararDepositos` da infra;
+     - `ui/stores.ts`: `depositos` e `saldos` (`{}` até chegar); `ui/listasDaTelaV1.ts` (novo): `depositosParaTelaV1` (o padrão primeiro, depois por nome).
+  4. **Origens:** `infra/repositoriosV2.ts`: o `origens.ouvirParaTelaV1` deu lugar ao `origens.ouvir` (`origemDeV2`, a entidade `Origem` que já existia no domínio); `ui/stores.ts` tipada; `ui/listasDaTelaV1.ts` (novo): `origensParaTelaV1` (por nome).
+  5. **Precificação:**
+     - `dominio/regra.ts`: `RegraCadastrada` (a `RegraDePreco` com `nome` e `excluido`);
+     - `infra/repositoriosV2.ts`: o `regras.ouvirParaTelaV1`, que também ouvia `Origens` para o nome da origem, deu lugar ao `regras.ouvir` (`regraCadastradaDeV2`: o `regraDeDocumentoV2` com o nome, a exclusão e a comissão e o desconto padrão como foram gravados, inclusive com valor zero, como a tela os mostrava); o `criarRepositoriosDaPrecificacaoV2` perdeu o parâmetro `origens`; saíram o `regraParaTelaV1` e o `emReais` da infra;
+     - `ui/stores.ts` tipada; `ui/listasDaTelaV1.ts` (novo): `regrasParaTelaV1(regras, origens)`, na ordem lida, com o nome da origem tirado das origens da sessão.
+  6. **Promoções:** `dominio/promocao.ts`: `PromocaoCadastrada` (a `Promocao` com `excluido`); `infra/repositoriosV2.ts`: o `promocoes.ouvirParaTelaV1` deu lugar ao `promocoes.ouvir` (`promocaoDeDocumentoV2` mais a exclusão); saíram o `promocaoParaTelaV1` e o `compararPromocoes` da infra; `ui/stores.ts` tipada; `ui/listasDaTelaV1.ts` (novo): `promocoesParaTelaV1` (as ativas primeiro, depois por nome; `tipoDesconto`, `valorDesconto`, a `ordem` só quando gravada e o sentinela `['todas']`, que sai na F13-T04).
+  7. **Pagamentos:** `dominio/configuracao.ts`: `FormaConfigurada` e `ConfiguracaoDasFormas` (as formas como gravadas, com a chave `ativo` mesmo com valor zero); `infra/repositoriosV2.ts`: o `formas.ouvirParaTelaV1` deu lugar ao `formas.ouvir` (`ConfiguracaoDasFormas`, ou `null` sem o documento); saíram o `formasParaTelaV1`, o `ajusteDaTela` e o `formasPadraoParaTela` da infra; `ui/stores.ts`: `ConfiguracaoDasFormas | null` (`null` até chegar; o tipo `ConfigDeTelaV1` continua para a aba); `ui/listasDaTelaV1.ts` (novo): `formasParaTelaV1` e `formasPadraoParaTelaV1` (as 4 formas desligadas sem documento).
+  8. **`app/`:**
+     - `colecoesDaSessao.ts`: as fontes passam a ser o `ouvir` tipado (o estado `carregando`, `pronto` ou `erro`); o `ligarColecoes` chama `receber` no `pronto` e, no `erro`, faz o mesmo de antes (aviso no console, `falhar` e o erro original para o shell); a coleção `saldos` entra com os rótulos `Estoques` (console) e `Produtos` (tela); o `criarSelecoesDaSessao` valida a origem e o depósito contra as listas da tela; o `useContagensDasColecoes` aceita qualquer conjunto de stores;
+     - `listasDaTelaV1.ts` (novo): `criarListasDaTelaV1(colecoes)`, uma vista para cada lista que as telas ainda leem; os produtos juntam os saldos, e as regras juntam as origens (D-97, A);
+     - `composicao.ts`: `saldos: estoque.saldos` nos repositórios; a precificação sem a chave de `Origens`; a sessão expõe `colecoes` (as entidades) e `listasDaTelaV1`, e as seleções usam as listas;
+     - `layout/AppShell.tsx` (cabeçalho e contagens das abas) e `layout/dependenciasDe{Produtos,Precos,Vendas}.ts` leem `sessao.listasDaTelaV1`.
+  9. **`.size-limit.mjs`:** o `depoisDoLogin` sobe de 251 para 252 kB (medido 251,44, antes 250,79) e o `todos` de 468 para 469 kB (medido 468,2, antes 467,54). A abertura não mudou (139,14 de 140 kB, DoD-16). A primeira rodada do `check:bundle` parou nos dois. O aumento de 0,65 kB vem das entidades e das vistas convivendo com a conversão para o formato v1; essa conversão sai da F13-T02 à T07. Os limites ficam no medido, com a folga de até 1,5 kB da regra do arquivo.
+- **Por quê:** AF-25 (a sessão guardava o formato de tela v1, e as telas dependiam dele) e AF-30 (as regras abriam uma 2ª escuta de `Origens`, e os saldos vinham dentro do listener dos produtos); plano §4.4 (um listener por coleção para o app todo) e o aceite da ficha: nenhum `ouvirParaTelaV1` na sessão e um teste que conta os listeners por coleção.
+- **Mudança visível e diferenças registradas (AGENTS §2.6):**
+  - nenhuma tela muda: as listas da tela têm os mesmos itens, na mesma ordem e com os mesmos valores. O E2E e o golden master não mudaram, e o `test:visual` não teve diferença contra as capturas do HEAD (a base `f13-base`, abaixo);
+  - aviso de falha: uma falha no listener de `Origens` gera só o aviso "Origens"; antes, gerava também "Regras de Preço", porque as regras ouviam `Origens`. Uma falha em `Estoques` continua gerando o aviso "Produtos" na tela, e o console passa a dizer "Erro ao escutar Estoques" em vez de "Produtos";
+  - as listas da tela não trazem mais os campos espalhados do documento (`...dados`): metadados, `nomeBusca`, `lojaIds`, `escopo`, `comissao` bruta, `precosPor*Centavos`, a `versao` da regra e da promoção e o `desconto` bruto da promoção. Conferido antes: nenhuma tela nem módulo os lia, salvo a `ordem` da promoção, que continua;
+  - com documentos fora do esquema (que as regras e os esquemas não deixam gravar), os valores passam pelos parsers do domínio: um ajuste sem `modo` vira `0`, e não `NaN`; uma origem sem nome dá "Origem sem nome" como nome da origem na regra, e não `''`. Com documentos válidos, os valores são iguais.
+- **Testes trocados (D-97, B), com os mesmos cenários e valores:**
+  - apoio: `tests/suporte/contextoV2.ts` ganhou `valoresDe(ouvir)`, que passa o listener tipado para o formato `(aoMudar, aoFalhar)` do `primeiraLista` e do `esperarAviso`;
+  - `src/modulos/estoque/infra/repositoriosV2.test.ts`: os depósitos da tela vêm do `depositos.ouvir` mais o `depositosParaTelaV1` (as mesmas afirmações, mais a conferência das entidades, com a excluída); os saldos, do `saldos.ouvir`;
+  - `src/modulos/origens/infra/repositoriosV2.test.ts`: as origens da tela vêm do `origens.ouvir` mais o `origensParaTelaV1` (idem); o caso do `ErrosApp` liga o `origens.ouvir`;
+  - `src/modulos/pagamentos/infra/repositoriosV2.test.ts`: a configuração da tela vem do `formas.ouvir` mais o `formasParaTelaV1`; sem documento, o listener entrega `null`;
+  - `src/modulos/precificacao/infra/repositoriosV2.test.ts`: o repositório sem a coleção de origens; o nome da origem vem das origens da sessão passadas ao `regrasParaTelaV1`;
+  - `src/modulos/promocoes/infra/repositoriosV2.test.ts`: a promoção da tela vem do `promocoes.ouvir` mais o `promocoesParaTelaV1`;
+  - `tests/unidade/catalogoV2.test.ts`: a lista da tela vem do `produtos.ouvir` e do `saldos.ouvir` mais o `produtosParaTelaV1`, como o `app/` a monta; as categorias e coleções, do `ouvir` mais o `classificacoesParaTelaV1`; o caso "o código novo recebe as entidades" ganhou os 4 campos novos do `Produto`; o estoque sem padrão não tem mais o `ouvirSaldos`;
+  - `tests/unidade/vendasV2.test.ts`: a precificação sem a chave de `Origens`;
+  - `src/app/composicao.test.ts`: as seleções recebem entidades completas;
+  - integração: `casosDeUso.test.ts`, `casosDeUsoF7.test.ts` e `correcoesF11Estoque.test.ts` aquecem o cache pelo `ouvir` e também pelos saldos, que antes vinham no listener dos produtos; `correcoesF11.test.ts` filtra as excluídas onde a lista da tela as tirava (a regra excluída e a origem excluída), e o formulário da foto concorrente abre com o produto convertido pelo `produtosParaTelaV1`; `repositorios.test.ts` ouve cada repositório pelo `ouvir`, e as formas passam pelo `formasParaTelaV1`.
+- **Testes novos:**
+  - `src/app/listasDaTelaV1.test.ts` (7 casos): as listas da tela calculadas das entidades, com as regras de antes: ordem, só os ativos e `allWithDeleted`, preço, custo e estoque dos produtos (que esperam os saldos), o padrão primeiro nos depósitos, as regras que esperam as origens (nome da origem e ajustes de zero), as promoções (ativas primeiro, `ordem` só quando gravada, `['todas']`), as formas (`{}`, as 4 desligadas, as gravadas) e o erro de uma coleção sem apagar a lista (M8);
+  - `src/app/colecoesDaSessao.test.ts`: o caso dos saldos em cada teste por coleção (o aviso "Produtos"); **um listener só por caminho** (o aceite da ficha: nenhum caminho repetido, `Origens` e `Estoques` uma vez); as listas da tela juntam o estoque nos produtos;
+  - `src/plataforma/ui/dados/dados.test.tsx` (2 casos): a vista de coleções.
+- **Arquivos:**
+  - novos: `src/app/listasDaTelaV1.ts`, `src/app/listasDaTelaV1.test.ts`, `src/plataforma/ui/dados/listaDaTelaV1.ts` e `src/modulos/{catalogo,estoque,origens,precificacao,promocoes,pagamentos}/ui/listasDaTelaV1.ts`;
+  - alterados:
+    - `src/app/{colecoesDaSessao.ts, colecoesDaSessao.test.ts, composicao.ts, composicao.test.ts}` e `src/app/layout/{AppShell.tsx, dependenciasDePrecos.ts, dependenciasDeProdutos.ts, dependenciasDeVendas.ts}`;
+    - `src/plataforma/ui/dados/{storeDeColecao.ts, dados.test.tsx}`;
+    - catálogo: `dominio/entidades.ts`, `infra/{classificacaoV2.ts, produtoV2.ts, repositoriosV2.ts}`, `ui/stores.ts` e `publico/ui/index.ts`;
+    - estoque: `dominio/deposito.ts`, `infra/{repositoriosV2.ts, repositoriosV2.test.ts}`, `ui/stores.ts` e `publico/ui/index.ts`;
+    - origens, precificação, promoções e pagamentos: `infra/{repositoriosV2.ts, repositoriosV2.test.ts}`, `ui/stores.ts` e `publico/ui/index.ts`; mais `precificacao/dominio/regra.ts`, `promocoes/dominio/promocao.ts` e `pagamentos/dominio/configuracao.ts`;
+    - `tests/suporte/contextoV2.ts`, `tests/unidade/{catalogoV2.test.ts, vendasV2.test.ts}` e `tests/integracao/{casosDeUso,casosDeUsoF7,correcoesF11,correcoesF11Estoque,repositorios}.test.ts`;
+    - `.size-limit.mjs`;
+  - documentação:
+    - plano: a D-97; na ficha da F13, as regras da D-97, a T01 concluída e o que sai em cada tarefa seguinte;
+    - MAPA: as linhas do `attachDeletedMetadata`, dos 9 `subscribe*`, de cada `subscribe` de categorias, origens, depósitos, produtos, regras, promoções e formas, e dos `useState` e listeners do `App.jsx`, com o destino real (as linhas que citavam o `mapperV1.ts` e o `plataforma/infra/v1.ts`, que saíram na R-0178, ficaram com o destino de hoje);
+    - matriz de verificação: SHELL-03 e DADOS-09 ligados aos testes novos (nenhum item novo, 217 itens);
+    - este registro.
+- **Como verificar:**
+  - `npx vitest run src/app/colecoesDaSessao.test.ts src/app/listasDaTelaV1.test.ts src/plataforma/ui/dados/dados.test.tsx`;
+  - `npm run test:integracao`, `npm run test:e2e` e `CRODILOJA_CAPTURAS=f13-base npm run test:visual` (34 aprovados; os 2 do PDV, explicados nas rodadas, falham igual no HEAD);
+  - `rg "ouvirParaTelaV1" src/app src/modulos/{catalogo,estoque,origens,precificacao,promocoes,pagamentos}` não acha nada (o de vendas sai na F13-T06).
+- **Rodadas:**
+  - `npm run verify`: 218 arquivos, 1.239 testes, 97,2% dos branches no domínio; `check:bundle` com os limites novos (abertura 139,14 de 140 kB, depois do login 251,44 de 252, todos 468,2 de 469). Duas rodadas pararam antes: uma no `lint:base` (um `vi.fn` sem tipo no teste da vista) e uma no `test:cobertura` (o caso das entidades do catálogo, sem os 4 campos novos); depois, o `check:tamanho` (o `catalogoV2.test.ts` com 409 linhas, reduzido a 397) e o `check:bundle` (acima);
+  - `npm run knip`: nada;
+  - `npm run test:integracao`: 8 arquivos, 53 testes aprovados;
+  - `npm run test:golden`: 118 vendas da semente, 0 diferenças;
+  - `npm run test:e2e`: 76 aprovados na 2ª rodada completa (5,4 min). Na 1ª (6,3 min), 75 aprovados e 1 falha: no "[M11 corrigido] filtro de categoria…" (`vendas.spec.ts:215`, VENHIS-04, 05 e 07), o botão "Todas as categorias" foi achado, mas ficou "not visible" até o limite de 30 s, logo depois de `irPara(page, 'Vendas')`, que não espera a seção aparecer. Isolado (`-g VENHIS-07`), passou 2 de 2; o `vendas.spec.ts` inteiro, 9 de 9; e a rodada completa seguinte, 76 de 76. Fica registrado como instabilidade do teste, sem mudança nele (D-97, B);
+  - `npm run test:visual`, contra as capturas "antes": 3 aprovados e 33 com diferença (de 847 a 58.287 pixels), inclusive o login, que a T01 não toca. As diferenças vêm de antes desta tarefa. As capturas "antes" são da F5 (36 de 36 na R-0117 e 35 de 36 na R-0137, a última rodada completa registrada), e as telas mudaram de propósito depois disso, sem as capturas serem refeitas:
+    - abas Equipe e Empresa no cabeçalho e "Esqueci minha senha" no login (F8);
+    - o aviso "Relógio desajustado", que aparece porque o teste fixa o relógio (F9-T05);
+    - o contraste AA das cores (F9-T07);
+    - o botão "Transferir" e o histórico por produto no estoque (F7).
+
+    Abri as imagens das telas que a T01 alimenta: a lista e o estoque dos produtos, as origens, as regras, as promoções e as formas de pagamento. Os itens, os valores e as contagens são os mesmos da captura "antes";
+  - **base da F13 (`capturas\f13-base`):** para separar a T01 dessa diferença acumulada, gravei capturas novas a partir do commit `1d98423` (o HEAD, sem a T01), num worktree temporário fora do OneDrive (`C:\Users\erick\crodiloja-wt\f13-base`, já removido): `CRODILOJA_CAPTURAS=f13-base npm run test:visual -- -u`. Foram 172 capturas, de 34 testes. As capturas "antes" não foram tocadas. Os 2 testes que faltam são o "PDV › descontos promoções e desconto da regra", nos dois temas, que falha também no HEAD: ele espera o texto "Combo 3 Bottons:" no carrinho, e desde a F7 (`0b80f69`, R-0143 a R-0152) o carrinho mostra os descontos automáticos com um interruptor e o texto "Combo 3 Bottons - R$ 5,00". A promoção é aplicada (total de R$ 22,50);
+  - a T01 contra a `f13-base` (`CRODILOJA_CAPTURAS=f13-base npm run test:visual`): 33 aprovados e 3 falhas na rodada completa (6,3 min). Duas falhas são as do PDV, acima. A terceira, `precos-promocao-tablet` no tema claro, teve 979 pixels de diferença só na borda do modal, e o HEAD, sem a T01, deu a mesma diferença contra a própria captura (979 e 972 pixels em 2 rodadas). Foi a mesma captura instável da R-0137. Regravei essa captura no HEAD (`-g promoção -u`), e ela passou 4 de 4 no HEAD e 4 de 4 com a T01 (`-g promoção --repeat-each=2`). Resultado: **as 34 telas que o teste alcança são iguais às do HEAD**.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado; sai na R11 (F15), com a F13.
+- **Riscos e pontos de atenção:**
+  - até a F13-T07, a sessão guarda as entidades e calcula as listas da tela delas; uma tela que passe a ler a entidade precisa tirar a sua lista de `src/app/listasDaTelaV1.ts` na mesma tarefa, para não manter os dois formatos;
+  - a vista recalcula a lista inteira a cada valor novo de uma fonte, como o listener de antes fazia;
+  - o bundle cresceu 0,65 kB até a conversão sair.
+- **Como reverter:** `git revert` do commit. Nenhum dado nem regra mudou.
+- **Pendências geradas:**
+  - F13-T02 a T06: cada módulo tira a sua conversão (os `*ParaTelaV1` dos `ui/listasDaTelaV1.ts` e as vistas de `src/app/listasDaTelaV1.ts`); a T07 remove `src/app/listasDaTelaV1.ts`, `src/plataforma/ui/dados/listaDaTelaV1.ts`, os tipos `ObjetoDeTelaV1` e `ListaDeTelaV1` e o `criarStoreDeListaV1`, que hoje só os testes usam;
+  - divergências apontadas na liberação, a tratar nas tarefas delas: na F13-T04, o `disponivelEm` é do produto, e não da promoção (só o `escopo.lojaIds` precisa ser preservado na edição); na F13-T05, o `vendaId` do rascunho entra como campo opcional, sem subir a versão do rascunho, e o reenvio de uma venda já gravada é tratado como "já registrada";
+  - as linhas do MAPA que ainda citam arquivos que não existem fora das tocadas aqui continuam para a F15 (AF-46);
+  - da F13-T02 à T07, o `test:visual` compara com a base `f13-base` (as telas do HEAD antes da F13), porque as capturas "antes" estão desatualizadas desde a F7. Ficam para o usuário decidir, sem tarefa no plano hoje:
+    - refazer as capturas "antes";
+    - corrigir o texto esperado no teste "PDV › descontos promoções e desconto da regra" (`tests/visual/telas.spec.ts:53`), que não passa desde a F7. A D-97 (B) mantém os testes visuais intactos na F13.

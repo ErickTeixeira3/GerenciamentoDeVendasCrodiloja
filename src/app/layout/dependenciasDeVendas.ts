@@ -11,7 +11,7 @@ export function dependenciasDePdvDaSessao(
   errosApp?: RegistradorDeErros,
 ): DependenciasDoPdv {
   return {
-    listas: sessao.colecoes,
+    listas: sessao.listasDaTelaV1,
     origemAtual: sessao.selecoes.origemAtual,
     carrinho: sessao.carrinho,
     registrar: sessao.casosDeUso.vendas.registrar,
@@ -52,7 +52,7 @@ export function reconciliarPendentesDaSessao(
 }
 
 export function dependenciasDoHistoricoDaSessao(sessao: ComposicaoDaSessao, veCusto: boolean): DependenciasDoHistorico {
-  const { origens, produtos, categorias, colecoes, regras } = sessao.colecoes;
+  const { origens, produtos, categorias, colecoes, regras } = sessao.listasDaTelaV1;
   return {
     listas: { origens, produtos, categorias, colecoes, regras },
     origemAtual: sessao.selecoes.origemAtual,

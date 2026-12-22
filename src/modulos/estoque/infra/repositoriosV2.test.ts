@@ -9,6 +9,7 @@ import {
   DA_LOJA,
   errosDosEsquemas,
   primeiraLista,
+  valoresDe,
 } from '../../../../tests/suporte/contextoV2';
 import {
   COLECAO_DE_DEPOSITOS,
@@ -21,7 +22,8 @@ import {
   MOVIMENTOS_DE_ESTOQUE,
 } from '../colecoes';
 import { ESQUEMAS_DO_ESTOQUE } from '../modulo.esquemas';
-import { criarRepositoriosDoEstoqueV2, type SaldosPorDeposito } from './repositoriosV2';
+import { depositosParaTelaV1 } from '../ui/listasDaTelaV1';
+import { criarRepositoriosDoEstoqueV2 } from './repositoriosV2';
 
 type Limites = Readonly<Record<string, number | null>>;
 
@@ -90,9 +92,14 @@ describe('estoque v2: depósitos', () => {
     const c = ok(await estoque.depositos.criar('Gama'));
     expect(await estoque.casosDeUso.definirDepositoPadrao(b.id, [a.id, b.id])).toEqual({ ok: true, valor: undefined });
     ok(await estoque.depositos.excluir(c.id));
-    const lista = await primeiraLista<Record<string, unknown>[]>((aoMudar, aoFalhar) =>
-      estoque.depositos.ouvirParaTelaV1(aoMudar, aoFalhar),
-    );
+    // F13-T01: o listener entrega as entidades (excluídas inclusive); a lista da tela sai do conversor da `ui`.
+    const depositos = await primeiraLista(valoresDe(estoque.depositos.ouvir));
+    expect(depositos.map((d) => [d.nome, d.padrao, d.excluido])).toEqual([
+      ['Alfa', false, false],
+      ['Beta', true, false],
+      ['Gama', false, true],
+    ]);
+    const lista = depositosParaTelaV1(depositos);
     expect(lista.map((d) => [d['id'], d['nome'], d['padrao']])).toEqual([
       [b.id, 'Beta', true],
       [a.id, 'Alfa', false],
@@ -288,9 +295,7 @@ describe('estoque v2: movimentos', () => {
     const envio = lote.enviar();
     if (!envio.ok) throw new Error(envio.erro.codigo);
     ok(await envio.valor.noServidor);
-    const saldos = await primeiraLista<SaldosPorDeposito>((aoMudar, aoFalhar) =>
-      estoque.paraOCatalogo.ouvirSaldos(aoMudar, aoFalhar),
-    );
+    const saldos = await primeiraLista(valoresDe(estoque.saldos.ouvir));
     expect(saldos).toEqual({ [d1]: { p1: 4 } });
     expect(await estoque.paraAVenda.depositoPadrao()).toBe(d1);
     const movimentos = banco.caminhos().filter((c) => c.startsWith(`${DA_EMPRESA}/MovimentosEstoque/`));

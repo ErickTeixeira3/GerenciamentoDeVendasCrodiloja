@@ -1,10 +1,16 @@
 // Regras de preço v2 (F6-T02.d): id = origem (M4), versionada, e a tela com o formato de hoje.
 import { describe, expect, it } from 'vitest';
 
-import { declararColecao } from '@plataforma/registros/colecoes';
-import { criarContextoV2EmMemoria, DA_LOJA, erroDoEsquema, primeiraLista } from '../../../../tests/suporte/contextoV2';
+import {
+  criarContextoV2EmMemoria,
+  DA_LOJA,
+  erroDoEsquema,
+  primeiraLista,
+  valoresDe,
+} from '../../../../tests/suporte/contextoV2';
 import { COLECAO_DE_REGRAS, REGRAS_DE_PRECO } from '../colecoes';
 import { ESQUEMAS_DA_PRECIFICACAO } from '../modulo.esquemas';
+import { regrasParaTelaV1 } from '../ui/listasDaTelaV1';
 import { criarRepositoriosDaPrecificacaoV2 } from './repositoriosV2';
 
 const REGRA_DA_TELA = {
@@ -22,10 +28,12 @@ const REGRA_DA_TELA = {
 };
 
 function preparar() {
-  const tudo = criarContextoV2EmMemoria([COLECAO_DE_REGRAS, declararColecao('loja', 'Origens', { dono: 'origens' })]);
-  tudo.banco.semear(`${DA_LOJA}/Origens/o1`, { nome: 'Feira' });
-  return { ...tudo, repos: criarRepositoriosDaPrecificacaoV2(tudo.ctx, 'loja/Origens') };
+  const tudo = criarContextoV2EmMemoria([COLECAO_DE_REGRAS]);
+  return { ...tudo, repos: criarRepositoriosDaPrecificacaoV2(tudo.ctx) };
 }
+
+/** A origem da regra, como a coleção da sessão a entrega (F13-T01: o nome da origem vem dela, não do repositório). */
+const ORIGENS_DA_SESSAO = [{ id: 'o1', nome: 'Feira', depositoId: null, excluido: false }] as const;
 
 describe('regras de preço v2', () => {
   it('cria com o id da origem, em centavos e bp, com Versoes/1; a tela recebe o mesmo que enviou', async () => {
@@ -41,7 +49,9 @@ describe('regras de preço v2', () => {
     });
     expect(erroDoEsquema(ESQUEMAS_DA_PRECIFICACAO, REGRAS_DE_PRECO, gravada)).toBeNull();
     expect(banco.ler(`${DA_LOJA}/RegrasPreco/o1/Versoes/1`)).toMatchObject({ nome: 'Regra - Feira' });
-    const [regra] = await primeiraLista<Record<string, unknown>[]>((m, f) => repos.regras.ouvirParaTelaV1(m, f));
+    const regras = await primeiraLista(valoresDe(repos.regras.ouvir));
+    expect(regras).toMatchObject([{ id: 'o1', nome: 'Regra - Feira', ativo: true, excluido: false }]);
+    const [regra] = regrasParaTelaV1(regras, ORIGENS_DA_SESSAO);
     expect(regra).toMatchObject({ id: 'o1', ...REGRA_DA_TELA });
   });
 

@@ -17,12 +17,14 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * pela exclusão de depósito retomável: o planejamento em lotes, o padrão novo e o participante das origens, medido em
  * 465,32 kB; `todos` e `depoisDoLogin` na F12-T04, R-0206, pelo modo somente leitura nas telas e pela sessão que
  * acompanha o membro no gate, medidos em 466,57 kB e 250,03 kB; `todos` na F12-T06, R-0207, pela tela do motivo do
- * acesso da plataforma, pelos motivos da falha no gate e pelo repositório único de `Usuarios/{uid}`, medido em 467,5 kB);
+ * acesso da plataforma, pelos motivos da falha no gate e pelo repositório único de `Usuarios/{uid}`, medido em 467,5 kB;
+ * `todos` e `depoisDoLogin` na F13-T01, R-0213, pelas coleções da sessão sobre as entidades com as listas da tela
+ * calculadas delas, medidos em 468,2 kB e 251,44 kB, provisório: a conversão para o formato v1 sai da F13-T02 à T07);
  * as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 140,
-  depoisDoLogin: 251,
+  depoisDoLogin: 252,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
@@ -43,7 +45,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 468,
+  todos: 469,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

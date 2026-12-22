@@ -1,6 +1,7 @@
 // M8 (F1-T08, R-0033), desde a F4-T01.c (R-0075) nas stores da sessão (atualizado para v2 na F6-T02.f):
 // um erro de listener avisa o shell uma vez e não apaga os dados já entregues; o fallback de Vendas é cancelado junto
-// com o listener principal. O Firestore é simulado.
+// com o listener principal. Desde a F13-T01 (D-97), as stores guardam as entidades, e as listas das telas são
+// calculadas delas: um listener por coleção, inclusive os saldos (que vinham no dos produtos). O Firestore é simulado.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type AoMudar = (snapshot: unknown) => void;
@@ -55,6 +56,8 @@ const COLECOES = [
   ['origens', 'Origens', 'Empresas/crodiloja/Lojas/principal/Origens'],
   ['depositos', 'Depósitos', 'Empresas/crodiloja/Depositos'],
   ['produtos', 'Produtos', 'Empresas/crodiloja/Produtos'],
+  // Os saldos vinham no listener dos produtos: o aviso na tela continua o dos produtos.
+  ['saldos', 'Produtos', 'Empresas/crodiloja/Estoques'],
   ['regras', 'Regras de Preço', 'Empresas/crodiloja/Lojas/principal/RegrasPreco'],
   ['promocoes', 'Promoções', 'Empresas/crodiloja/Promocoes'],
   ['formas', 'Formas de Pagamento', 'Empresas/crodiloja/Lojas/principal/Configuracoes/formasPagamento'],
@@ -114,6 +117,31 @@ describe('listeners com erro (M8)', () => {
     falhar('Empresas/crodiloja/Categorias');
     expect(sessao.colecoes.categorias.getState()).toMatchObject({ carregada: true, valor: [{ id: 'c1' }] });
     expect(sessao.colecoes.categorias.getState().erro).not.toBeNull();
+  });
+
+  it('um listener só por caminho (F13-T01, AF-30): as listas que juntam coleções não abrem outro', () => {
+    desligar = sessao.ligarColecoes(vi.fn());
+    const caminhos = escutas.map((e) => e.caminho);
+    expect(caminhos.length).toBeGreaterThan(0);
+    expect(new Set(caminhos).size).toBe(caminhos.length);
+    expect(caminhos.filter((c) => c === 'Empresas/crodiloja/Lojas/principal/Origens')).toHaveLength(1);
+    expect(caminhos.filter((c) => c === 'Empresas/crodiloja/Estoques')).toHaveLength(1);
+  });
+
+  it('as listas da tela juntam as coleções da sessão: o estoque nos produtos (F13-T01)', () => {
+    desligar = sessao.ligarColecoes(vi.fn());
+    escutas[indiceDe('Empresas/crodiloja/Produtos')]?.aoMudar({
+      docs: [{ id: 'p1', data: () => ({ nome: 'Botton', precoCentavos: 500 }) }],
+    });
+    expect(sessao.listasDaTelaV1.produtos.getState().carregada).toBe(false);
+    escutas[indiceDe('Empresas/crodiloja/Estoques')]?.aoMudar({
+      docs: [{ id: 'd1', data: () => ({ lojaIds: ['principal'], porVariante: { p1: 3 } }) }],
+    });
+    expect(sessao.colecoes.saldos.getState().valor).toEqual({ d1: { p1: 3 } });
+    expect(sessao.listasDaTelaV1.produtos.getState()).toMatchObject({
+      carregada: true,
+      valor: [{ id: 'p1', nome: 'Botton', preco: 5, estoque: 3, estoquePorDeposito: { d1: 3 } }],
+    });
   });
 
   it('não abre listener irrestrito para Vendas no arranque (F9-T02)', () => {

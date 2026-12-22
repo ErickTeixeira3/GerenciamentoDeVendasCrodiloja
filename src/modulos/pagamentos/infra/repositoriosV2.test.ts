@@ -1,10 +1,18 @@
 // Formas de pagamento v2 (F6-T02.d): um documento só, versionado, e a tela com o formato de hoje (M5).
 import { describe, expect, it } from 'vitest';
 
-import { criarContextoV2EmMemoria, DA_EMPRESA, DA_LOJA, erroDoEsquema } from '../../../../tests/suporte/contextoV2';
+import {
+  criarContextoV2EmMemoria,
+  DA_EMPRESA,
+  DA_LOJA,
+  erroDoEsquema,
+  primeiraLista,
+  valoresDe,
+} from '../../../../tests/suporte/contextoV2';
 import { DOCUMENTO_DAS_FORMAS, FORMAS_DE_PAGAMENTO } from '../colecoes';
 import { ESQUEMAS_DE_PAGAMENTOS } from '../modulo.esquemas';
-import { criarRepositoriosDePagamentosV2, formasPadraoParaTela } from './repositoriosV2';
+import { formasPadraoParaTelaV1, formasParaTelaV1 } from '../ui/listasDaTelaV1';
+import { criarRepositoriosDePagamentosV2 } from './repositoriosV2';
 
 const CAMINHO = `${DA_LOJA}/Configuracoes/formasPagamento`;
 const desligado = { ativo: false, tipo: 'pct', valor: 0 };
@@ -14,24 +22,17 @@ function preparar() {
   return { ...tudo, repos: criarRepositoriosDePagamentosV2(tudo.ctx) };
 }
 
-const configDaTela = () =>
-  new Promise<Record<string, unknown>>((resolver) => {
-    const { repos } = preparado;
-    const parar = repos.formas.ouvirParaTelaV1(
-      (c) => {
-        resolver(c as Record<string, unknown>);
-        queueMicrotask(() => parar());
-      },
-      () => undefined,
-    );
-  });
+// F13-T01: o listener entrega as formas gravadas (ou `null`); a configuração da tela sai do conversor da `ui`.
+const configDaTela = async () =>
+  formasParaTelaV1(await primeiraLista(valoresDe(preparado.repos.formas.ouvir))) as Record<string, unknown>;
 let preparado = preparar();
 
 describe('formas de pagamento v2', () => {
   it('sem documento, a tela recebe o padrão de hoje; salvar cria a versão 1 e depois edita', async () => {
     preparado = preparar();
     const { banco, repos } = preparado;
-    expect(await configDaTela()).toEqual(formasPadraoParaTela());
+    expect(await primeiraLista(valoresDe(repos.formas.ouvir))).toBeNull();
+    expect(await configDaTela()).toEqual(formasPadraoParaTelaV1());
 
     const config = {
       pix: { taxa: desligado, desconto: { ativo: true, tipo: 'pct', valor: 5 } },

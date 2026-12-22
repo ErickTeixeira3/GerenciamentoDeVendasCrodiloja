@@ -10,6 +10,7 @@ import {
   ligarColecoes,
   type AvisarFalhaDeLeitura,
 } from './colecoesDaSessao';
+import { criarListasDaTelaV1 } from './listasDaTelaV1';
 import {
   acoesDosModulos,
   colecoesDosModulos,
@@ -30,7 +31,6 @@ import { FORMAS_DE_PAGAMENTO } from '@modulos/pagamentos/colecoes';
 import { criarRepositoriosDePagamentosV2 } from '@modulos/pagamentos/publico/infra';
 import { REGRAS_DE_PRECO } from '@modulos/precificacao/colecoes';
 import { criarRepositoriosDaPrecificacaoV2 } from '@modulos/precificacao/publico/infra';
-import { ORIGENS } from '@modulos/origens/colecoes';
 import { PROMOCOES } from '@modulos/promocoes/colecoes';
 import { criarRepositoriosDePromocoesV2 } from '@modulos/promocoes/publico/infra';
 import { RESUMOS, SCHEMA_VERSAO_DO_RESUMO } from '@modulos/relatorios/colecoes';
@@ -206,7 +206,7 @@ export function criarComposicaoDoApp(
     const catalogo = criarRepositoriosDoCatalogoV2(ctxV2, { estoque: estoque.paraOCatalogo, veCusto });
     const { paraOEstoque: origensParaOEstoque, ...origens } = criarRepositoriosDeOrigensV2(ctxV2);
     participantesDaExclusao.registrar('origens', origensParaOEstoque).congelar();
-    const precificacao = criarRepositoriosDaPrecificacaoV2(ctxV2, ORIGENS);
+    const precificacao = criarRepositoriosDaPrecificacaoV2(ctxV2);
     const promocoes = criarRepositoriosDePromocoesV2(ctxV2);
     const pagamentos = criarRepositoriosDePagamentosV2(ctxV2);
 
@@ -262,6 +262,7 @@ export function criarComposicaoDoApp(
     const repositorios = {
       ...catalogo,
       depositos: estoque.depositos,
+      saldos: estoque.saldos,
       ...origens,
       ...precificacao,
       ...promocoes,
@@ -274,6 +275,7 @@ export function criarComposicaoDoApp(
     const herdadas = vendasPendentes.getState().pendentes.map((p) => p.id);
     const { aparelho } = adaptadores;
     const stores = criarColecoesDaSessao();
+    const listasDaTelaV1 = criarListasDaTelaV1(stores);
     return {
       repositorios,
       vendasConsulta: vendas.consultaPaginada,
@@ -291,6 +293,8 @@ export function criarComposicaoDoApp(
         ...(opcoes.soLeitura !== undefined ? { soLeitura: opcoes.soLeitura } : {}),
       }),
       colecoes: stores,
+      /** As listas no formato das telas de hoje, calculadas das coleções (F13-T01; até a F13-T07). */
+      listasDaTelaV1,
       carrinho: criarCarrinhoDaSessao(armazenamento),
       vendasPendentes,
       /** Confere as vendas pendentes herdadas do aparelho (F11-T03); devolve a função que para. */
@@ -303,7 +307,7 @@ export function criarComposicaoDoApp(
               aoRecusar,
             )
           : () => undefined,
-      selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, stores),
+      selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, listasDaTelaV1),
       rascunhos: { origens: criarRascunhoDasOrigens() },
       ligarColecoes: (avisar: AvisarFalhaDeLeitura) => ligarColecoes(stores, repositorios, avisar),
     };

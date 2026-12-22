@@ -3,8 +3,7 @@
 // nas entidades versionadas e atualiza `Uso/atual` nos cadastros contados.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Result } from '@plataforma/dominio/erros';
-import type { AoFalhar } from '@plataforma/infra/leitura';
-import type { AoMudarTelaV1, ObjetoDaTelaV1 } from '@plataforma/infra/telaV1';
+import { formasParaTelaV1 } from '@modulos/pagamentos/publico/ui';
 import {
   APP_VERSAO,
   CONTA,
@@ -15,6 +14,7 @@ import {
   limparEmulador,
   type Aparelho,
 } from './suporte';
+import { valoresDe } from '../suporte/contextoV2';
 
 let aparelho: Aparelho;
 beforeAll(() => {
@@ -23,7 +23,11 @@ beforeAll(() => {
 afterAll(() => aparelho.encerrar());
 beforeEach(() => limparEmulador());
 
-type Ouvir = (aoMudar: AoMudarTelaV1, aoFalhar: AoFalhar) => () => void;
+/** O listener tipado de cada repositório (F13-T01), no formato do `esperarAviso`. */
+type Ouvir = (
+  aoMudar: (lista: readonly { readonly id: string }[]) => void,
+  aoFalhar: (erro: unknown) => void,
+) => () => void;
 const repos = () => aparelho.sessao.repositorios;
 const idDe = (r: Result<{ readonly id: string }>) => {
   if (!r.ok) throw new Error(r.erro.codigo);
@@ -46,7 +50,7 @@ const CASOS: readonly {
     audId: (id) => `Categoria-${id}-1`,
     versionada: false,
     criar: () => repos().categorias.criar('Bottons'),
-    ouvir: (m, f) => repos().categorias.ouvirParaTelaV1(m, f),
+    ouvir: (m, f) => valoresDe(repos().categorias.ouvir)(m, f),
   },
   {
     nome: 'coleções',
@@ -55,7 +59,7 @@ const CASOS: readonly {
     audId: (id) => `Colecao-${id}-1`,
     versionada: false,
     criar: () => repos().colecoes.criar('Anime'),
-    ouvir: (m, f) => repos().colecoes.ouvirParaTelaV1(m, f),
+    ouvir: (m, f) => valoresDe(repos().colecoes.ouvir)(m, f),
   },
   {
     nome: 'produtos',
@@ -64,7 +68,7 @@ const CASOS: readonly {
     audId: (id) => `Produto-${id}-1`,
     versionada: true,
     criar: () => repos().produtos.criar({ nome: 'Botton', preco: 5, estoque: 0 }),
-    ouvir: (m, f) => repos().produtos.ouvirParaTelaV1(m, f),
+    ouvir: (m, f) => valoresDe(repos().produtos.ouvir)(m, f),
   },
   {
     nome: 'depósitos',
@@ -73,7 +77,7 @@ const CASOS: readonly {
     audId: (id) => `Deposito-${id}-1`,
     versionada: false,
     criar: () => repos().depositos.criar('Loja'),
-    ouvir: (m, f) => repos().depositos.ouvirParaTelaV1(m, f),
+    ouvir: (m, f) => valoresDe(repos().depositos.ouvir)(m, f),
   },
   {
     nome: 'origens',
@@ -82,7 +86,7 @@ const CASOS: readonly {
     audId: (id) => `Origem-${id}-1`,
     versionada: false,
     criar: () => repos().origens.criar('Feira', null),
-    ouvir: (m, f) => repos().origens.ouvirParaTelaV1(m, f),
+    ouvir: (m, f) => valoresDe(repos().origens.ouvir)(m, f),
   },
   {
     nome: 'regras de preço',
@@ -91,7 +95,7 @@ const CASOS: readonly {
     audId: (id) => `RegraPreco-${id}-1`,
     versionada: true,
     criar: () => repos().regras.criar({ origemId: 'o1', origemNome: 'Feira', comissaoPadrao: 10 }),
-    ouvir: (m, f) => repos().regras.ouvirParaTelaV1(m, f),
+    ouvir: (m, f) => valoresDe(repos().regras.ouvir)(m, f),
   },
   {
     nome: 'promoções',
@@ -108,7 +112,7 @@ const CASOS: readonly {
         valorDesconto: 10,
         tipoDesconto: 'percentual',
       }),
-    ouvir: (m, f) => repos().promocoes.ouvirParaTelaV1(m, f),
+    ouvir: (m, f) => valoresDe(repos().promocoes.ouvir)(m, f),
   },
 ];
 
@@ -148,7 +152,7 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
       const versao1 = caso.versionada ? await aparelho.ler(`${caso.caminho(id)}/Versoes/1`) : { versao: 1 };
       expect(versao1).toMatchObject({ versao: 1 });
 
-      const lista = await esperarAviso<ObjetoDaTelaV1[]>(caso.ouvir, (l) => l.some((d) => d.id === id));
+      const lista = await esperarAviso(caso.ouvir, (l) => l.some((d) => d.id === id));
       expect(lista.map((d) => d.id)).toContain(id);
     },
   );
@@ -208,10 +212,12 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
 
   it('formas de pagamento: um documento só, em Configuracoes/formasPagamento, com Versoes e Auditoria', async () => {
     expect((await repos().formas.salvar({ pix: { ativo: true, tipo: 'pct', valor: 5 } })).ok).toBe(true);
-    const config = await esperarAviso<Record<string, unknown>>(
-      (aoMudar, aoFalhar) => repos().formas.ouvirParaTelaV1(aoMudar, aoFalhar),
-      (c) => (c['pix'] as { desconto?: { valor?: number } } | undefined)?.desconto?.valor === 5,
-    );
+    const gravadas = await esperarAviso(valoresDe(repos().formas.ouvir), (c) => {
+      const desconto = c?.['pix']?.desconto.ajuste;
+      return desconto?.modo === 'percentual' && desconto.bp === 500;
+    });
+    // F13-T01: a configuração da tela sai do conversor da `ui` de pagamentos.
+    const config = formasParaTelaV1(gravadas);
     expect(config['pix']).toMatchObject({ desconto: { ativo: true, tipo: 'pct', valor: 5 } });
     expect(await aparelho.ler(`${LOJA}/Configuracoes/formasPagamento/Versoes/1`)).toMatchObject({ versao: 1 });
     expect(await aparelho.ler(`${EMPRESA}/Auditoria/FormasPagamento-principal-1`)).toMatchObject({

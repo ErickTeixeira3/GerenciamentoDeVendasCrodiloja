@@ -17,6 +17,7 @@ import {
   portaSemServidor,
   type Aparelho,
 } from './suporte';
+import { valoresDe } from '../suporte/contextoV2';
 
 let a: Aparelho;
 let b: Aparelho;
@@ -88,10 +89,13 @@ beforeEach(async () => {
   await a.semear(`${LOJA}/Configuracoes/estoque`, { ...metaV2(), depositoPadraoId: 'd1' });
   // Aquece o cache de ambos os aparelhos, como fazem os listeners da sessão no app.
   await Promise.all([
-    esperarAviso(a.sessao.repositorios.produtos.ouvirParaTelaV1, (l) => l.length >= 2),
-    esperarAviso(b.sessao.repositorios.produtos.ouvirParaTelaV1, (l) => l.length >= 2),
-    esperarAviso(a.sessao.repositorios.depositos.ouvirParaTelaV1, (l) => l.length >= 2),
-    esperarAviso(b.sessao.repositorios.depositos.ouvirParaTelaV1, (l) => l.length >= 2),
+    esperarAviso(valoresDe(a.sessao.repositorios.produtos.ouvir), (l) => l.length >= 2),
+    esperarAviso(valoresDe(b.sessao.repositorios.produtos.ouvir), (l) => l.length >= 2),
+    // F13-T01: os saldos são uma coleção da sessão à parte (antes vinham no listener dos produtos).
+    esperarAviso(valoresDe(a.sessao.repositorios.saldos.ouvir), () => true),
+    esperarAviso(valoresDe(b.sessao.repositorios.saldos.ouvir), () => true),
+    esperarAviso(valoresDe(a.sessao.repositorios.depositos.ouvir), (l) => l.length >= 2),
+    esperarAviso(valoresDe(b.sessao.repositorios.depositos.ouvir), (l) => l.length >= 2),
   ]);
 });
 

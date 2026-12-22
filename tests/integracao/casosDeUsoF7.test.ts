@@ -1,6 +1,7 @@
 // Casos de uso da Fase 7 no emulador v2 (F7-T04, F7-T07, F7-T08): edição v2 e estoque por depósito com `firestore.rules`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EMPRESA, LOJA, criarAparelho, esperarAviso, limparEmulador, metaV2, type Aparelho } from './suporte';
+import { valoresDe } from '../suporte/contextoV2';
 
 let a: Aparelho;
 let b: Aparelho;
@@ -81,10 +82,13 @@ beforeEach(async () => {
     fotos: 0,
   });
   await Promise.all([
-    esperarAviso(a.sessao.repositorios.produtos.ouvirParaTelaV1, (l) => l.length >= 2),
-    esperarAviso(b.sessao.repositorios.produtos.ouvirParaTelaV1, (l) => l.length >= 2),
-    esperarAviso(a.sessao.repositorios.depositos.ouvirParaTelaV1, (l) => l.length >= 2),
-    esperarAviso(b.sessao.repositorios.depositos.ouvirParaTelaV1, (l) => l.length >= 2),
+    esperarAviso(valoresDe(a.sessao.repositorios.produtos.ouvir), (l) => l.length >= 2),
+    esperarAviso(valoresDe(b.sessao.repositorios.produtos.ouvir), (l) => l.length >= 2),
+    // F13-T01: os saldos são uma coleção da sessão à parte (antes vinham no listener dos produtos).
+    esperarAviso(valoresDe(a.sessao.repositorios.saldos.ouvir), () => true),
+    esperarAviso(valoresDe(b.sessao.repositorios.saldos.ouvir), () => true),
+    esperarAviso(valoresDe(a.sessao.repositorios.depositos.ouvir), (l) => l.length >= 2),
+    esperarAviso(valoresDe(b.sessao.repositorios.depositos.ouvir), (l) => l.length >= 2),
   ]);
 });
 
@@ -235,12 +239,12 @@ describe('estoque (v2)', () => {
   }, 60_000);
 
   it('depósito padrão: grava em Configuracoes/estoque da loja', async () => {
-    const parar = a.sessao.repositorios.depositos.ouvirParaTelaV1(
+    const parar = valoresDe(a.sessao.repositorios.depositos.ouvir)(
       () => undefined,
       () => undefined,
     );
     try {
-      await esperarAviso(a.sessao.repositorios.depositos.ouvirParaTelaV1, (l) => l.some((d) => d['padrao'] === true));
+      await esperarAviso(valoresDe(a.sessao.repositorios.depositos.ouvir), (l) => l.some((d) => d.padrao));
       const r = await a.sessao.casosDeUso.estoque.definirDepositoPadrao('d2', ['d1', 'd2']);
       expect(r.ok).toBe(true);
       expect(await b.ler(`${LOJA}/Configuracoes/estoque`)).toMatchObject({ depositoPadraoId: 'd2', versao: 2 });
@@ -290,8 +294,8 @@ describe('estoque (v2)', () => {
     });
     expect(def).toEqual({ ok: true, valor: undefined });
     await Promise.all([
-      esperarAviso(a.sessao.repositorios.produtos.ouvirParaTelaV1, (l) => l.some((p) => p.id === p3Id)),
-      esperarAviso(b.sessao.repositorios.produtos.ouvirParaTelaV1, (l) => l.some((p) => p.id === p3Id)),
+      esperarAviso(valoresDe(a.sessao.repositorios.produtos.ouvir), (l) => l.some((p) => p.id === p3Id)),
+      esperarAviso(valoresDe(b.sessao.repositorios.produtos.ouvir), (l) => l.some((p) => p.id === p3Id)),
     ]);
     const reg = await b.sessao.casosDeUso.vendas.registrar({
       ...VENDA,

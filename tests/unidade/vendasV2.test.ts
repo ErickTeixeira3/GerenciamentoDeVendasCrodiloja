@@ -25,7 +25,7 @@ import {
 } from '@modulos/estoque/colecoes';
 import { criarRepositoriosDoEstoqueV2 } from '@modulos/estoque/publico/infra';
 import { ESQUEMAS_DO_ESTOQUE } from '@modulos/estoque/modulo.esquemas';
-import { COLECAO_DE_ORIGENS, ORIGENS } from '@modulos/origens/colecoes';
+import { COLECAO_DE_ORIGENS } from '@modulos/origens/colecoes';
 import { criarRepositoriosDeOrigensV2 } from '@modulos/origens/publico/infra';
 import { ESQUEMAS_DAS_ORIGENS } from '@modulos/origens/modulo.esquemas';
 import { DOCUMENTO_DAS_FORMAS, FORMAS_DE_PAGAMENTO } from '@modulos/pagamentos/colecoes';
@@ -74,7 +74,7 @@ function criarSessaoV2(veCusto = true) {
   const estoque = criarRepositoriosDoEstoqueV2(ctx);
   const catalogo = criarRepositoriosDoCatalogoV2(ctx, { estoque: estoque.paraOCatalogo, veCusto });
   const origens = criarRepositoriosDeOrigensV2(ctx);
-  const precificacao = criarRepositoriosDaPrecificacaoV2(ctx, ORIGENS);
+  const precificacao = criarRepositoriosDaPrecificacaoV2(ctx);
   const promocoes = criarRepositoriosDePromocoesV2(ctx);
   const pagamentos = criarRepositoriosDePagamentosV2(ctx);
   const contribuidores = criarRegistroDeContribuidoresDoLoteV2();

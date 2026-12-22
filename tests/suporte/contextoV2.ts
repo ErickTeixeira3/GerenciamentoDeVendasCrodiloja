@@ -8,7 +8,7 @@ import { criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/ad
 import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
 import { criarLimitesV2 } from '@plataforma/infra/limites';
 import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
-import { criarLeitorEmMemoria } from '@plataforma/infra/leitura';
+import { criarLeitorEmMemoria, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import { criarBancoEmMemoria, criarUnidadeDeTrabalhoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 import { criarRegistroDeColecoes, declararColecao, type DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
@@ -97,6 +97,18 @@ export function primeiraLista<T>(
     );
   });
 }
+
+/**
+ * O listener tipado (`ouvir`, com o estado da leitura; F13-T01) no formato `(aoMudar, aoFalhar)` de `primeiraLista` e
+ * do `esperarAviso` da integração: cada valor pronto vai para `aoMudar`, e a falha para `aoFalhar`.
+ */
+export const valoresDe =
+  <T>(ouvir: (aoMudar: (estado: EstadoDaLeitura<T>) => void) => () => void) =>
+  (aoMudar: (valor: T) => void, aoFalhar: (erro: unknown) => void): (() => void) =>
+    ouvir((estado) => {
+      if (estado.situacao === 'pronto') aoMudar(estado.valor);
+      if (estado.situacao === 'erro') aoFalhar(estado.erro);
+    });
 
 /** O documento gravado passa no esquema da coleção? Devolve o erro do esquema (ou `null`), para um `expect` só. */
 export function erroDoEsquema(

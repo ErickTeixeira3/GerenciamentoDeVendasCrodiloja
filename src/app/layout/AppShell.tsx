@@ -79,11 +79,11 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
 
   // Dados do cabeçalho e contagens das abas sem assinar arrays inteiros das demais coleções (F9-T06).
   const storesTopo = useMemo(
-    () => ({ origens: sessao.colecoes.origens, depositos: sessao.colecoes.depositos }),
+    () => ({ origens: sessao.listasDaTelaV1.origens, depositos: sessao.listasDaTelaV1.depositos }),
     [sessao],
   );
   const { origens: events, depositos: deposits } = useValores(storesTopo, SEM_ORIGENS_E_DEPOSITOS);
-  const contagens = useContagensDasColecoes(sessao.colecoes);
+  const contagens = useContagensDasColecoes(sessao.listasDaTelaV1);
   const { online, relogioDesajustado } = useConexao();
   const temAtualizacao = useSyncExternalStore(observarAtualizacaoPwa, atualizacaoDisponivel);
   const pendentesCount = useStore(sessao.vendasPendentes, (s) => s.pendentes.length);

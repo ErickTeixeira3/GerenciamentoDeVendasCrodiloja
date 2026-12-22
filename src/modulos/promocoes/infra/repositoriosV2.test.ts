@@ -6,9 +6,11 @@ import {
   DA_EMPRESA,
   erroDoEsquema,
   primeiraLista,
+  valoresDe,
 } from '../../../../tests/suporte/contextoV2';
 import { COLECAO_DE_PROMOCOES, PROMOCOES } from '../colecoes';
 import { ESQUEMAS_DAS_PROMOCOES } from '../modulo.esquemas';
+import { promocoesParaTelaV1 } from '../ui/listasDaTelaV1';
 import { criarRepositoriosDePromocoesV2 } from './repositoriosV2';
 
 const PROMO_DA_TELA = {
@@ -41,7 +43,10 @@ describe('promoções v2', () => {
       ordem: relogio.agora().getTime(),
     });
     expect(erroDoEsquema(ESQUEMAS_DAS_PROMOCOES, PROMOCOES, gravada)).toBeNull();
-    const [tela] = await primeiraLista<Record<string, unknown>[]>((m, f) => repos.promocoes.ouvirParaTelaV1(m, f));
+    // F13-T01: o listener entrega as entidades; a lista da tela sai do conversor da `ui`.
+    const promocoes = await primeiraLista(valoresDe(repos.promocoes.ouvir));
+    expect(promocoes).toMatchObject([{ id: r.valor.id, nome: 'Leve 3', origemIds: null, excluido: false }]);
+    const [tela] = promocoesParaTelaV1(promocoes);
     expect(tela).toMatchObject(PROMO_DA_TELA);
   });
 

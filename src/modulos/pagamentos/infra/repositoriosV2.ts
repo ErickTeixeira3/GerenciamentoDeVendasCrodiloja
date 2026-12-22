@@ -1,11 +1,12 @@
 // Repositório v2 das formas de pagamento (F6-T02.d; M5, D-75, D-84): `Lojas/{l}/Configuracoes/formasPagamento`,
-// versionada, um documento só. A tela continua recebendo e enviando `{ forma: { taxa, desconto } }` com
-// `{ ativo, tipo, valor }`; a v2 grava `metodos: { forma: { habilitado, taxa, desconto } }` em centavos e bp.
-import { ajusteParaTelaV1 } from '@plataforma/dominio/ajusteDaTelaV1';
-import type { Ajuste } from '@plataforma/dominio/dinheiro';
+// versionada, um documento só. A v2 grava `metodos: { forma: { habilitado, taxa, desconto } }` em centavos e bp, e a
+// sessão recebe as formas gravadas (`ConfiguracaoDasFormas`, ou `null` sem documento; F13-T01). A tela ainda envia
+// `{ forma: { taxa, desconto } }` com `{ ativo, tipo, valor }`, e o formato que ela recebe fica em
+// `ui/listasDaTelaV1.ts`.
+import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { sucesso } from '@plataforma/dominio/erros';
-import type { AoFalhar } from '@plataforma/infra/leitura';
+import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import type { RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { FORMAS_DE_PAGAMENTO } from '../colecoes';
@@ -13,14 +14,8 @@ import {
   configDePagamentosDeDocumentoV2,
   configDePagamentosDeLegado,
   type AjusteDaForma,
+  type ConfiguracaoDasFormas,
 } from '../dominio/configuracao';
-
-export const formasPadraoParaTela = (): Record<string, { ativo: boolean; tipo: string; valor: number }> => ({
-  pix: { ativo: false, tipo: 'pct', valor: 0 },
-  dinheiro: { ativo: false, tipo: 'pct', valor: 0 },
-  debito: { ativo: false, tipo: 'pct', valor: 0 },
-  credito: { ativo: false, tipo: 'pct', valor: 0 },
-});
 
 const ajusteAtivavel = (a: AjusteDaForma): Dados => {
   const ajuste: Ajuste = a.ajuste;
@@ -29,22 +24,26 @@ const ajusteAtivavel = (a: AjusteDaForma): Dados => {
     : { ativo: a.ativo, modo: 'valor', centavos: ajuste.centavos };
 };
 
-const ajusteDaTela = (a: unknown) => {
-  const d = (a ?? {}) as { readonly ativo?: boolean } & Ajuste;
-  return { ativo: Boolean(d.ativo), ...ajusteParaTelaV1(d) };
-};
+/** O ajuste como foi gravado: a chave `ativo` e o valor, mesmo zero (o `configDePagamentosDeDocumentoV2` os combina). */
+function ajusteGravado(raw: unknown): AjusteDaForma {
+  const a = (raw && typeof raw === 'object' ? raw : {}) as Dados;
+  return {
+    ativo: Boolean(a['ativo']),
+    ajuste:
+      a['modo'] === 'percentual'
+        ? { modo: 'percentual', bp: bp(Math.round(Number(a['bp']) || 0)) }
+        : { modo: 'valor', centavos: centavos(Math.round(Number(a['centavos']) || 0)) },
+  };
+}
 
-/** `metodos` v2 → o documento que a tela recebe hoje. */
-function formasParaTelaV1(dados: Dados | null): RegistroDeTela {
-  if (!dados) return formasPadraoParaTela();
-  const metodos = (dados['metodos'] ?? {}) as Readonly<Record<string, Dados>>;
-  return Object.fromEntries(
-    Object.entries(metodos).map(([forma, m]) => [
+/** `metodos` v2 → as formas gravadas, só as que estão no documento. */
+const configuracaoDasFormasDeV2 = (dados: Dados): ConfiguracaoDasFormas =>
+  Object.fromEntries(
+    Object.entries((dados['metodos'] ?? {}) as Readonly<Record<string, Dados>>).map(([forma, m]) => [
       forma,
-      { taxa: ajusteDaTela(m['taxa']), desconto: ajusteDaTela(m['desconto']) },
+      { habilitado: m['habilitado'] !== false, taxa: ajusteGravado(m['taxa']), desconto: ajusteGravado(m['desconto']) },
     ]),
   );
-}
 
 export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2) {
   const base = criarRepositorioDeTelaV2(FORMAS_DE_PAGAMENTO, ctx, {
@@ -57,11 +56,16 @@ export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2) {
   const ID = ctx.lojaId;
   return {
     formas: {
-      ouvirParaTelaV1: (aoMudar: (config: RegistroDeTela) => void, aoFalhar: AoFalhar) =>
-        ctx.leitor.ouvirDocumento(
-          { colecao: FORMAS_DE_PAGAMENTO },
-          (dados) => aoMudar(formasParaTelaV1(dados)),
-          aoFalhar,
+      /** As formas gravadas da loja, ou `null` enquanto a loja não tem o documento. */
+      ouvir: (aoMudar: (estado: EstadoDaLeitura<ConfiguracaoDasFormas | null>) => void) =>
+        ouvirComEstado<ConfiguracaoDasFormas | null>(
+          (pronto, falhou) =>
+            ctx.leitor.ouvirDocumento(
+              { colecao: FORMAS_DE_PAGAMENTO },
+              (dados) => pronto(dados ? configuracaoDasFormasDeV2(dados) : null),
+              falhou,
+            ),
+          aoMudar,
         ),
       async salvar(config: RegistroDeTela | null | undefined) {
         const anterior = await base.lerDoCache(ID);
