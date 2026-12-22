@@ -223,6 +223,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0197](#r-0197) | 2026-12-21 | F11-T07.b | Criar empresa e loja: o script roda o caso de uso do app em memória e grava num commit só; no app, a criação é retomável sem duplicar nem contar de novo (AF-09) | Não |
 | [R-0198](#r-0198) | 2026-12-21 | F11-T02 | Teto do `estoqueDelta` medido no emulador contra o limite de expressões das regras (17 por depósito) e elevado de 10 para 15; a venda, a edição e o cancelamento de 11 pares passam (AF-02, D-88) | Não |
 | [R-0199](#r-0199) | 2026-12-21 | F11-T07.a | Exclusão de depósito retomável: o estoque sai em lotes auditados dentro do teto, e o último lote leva a exclusão, o padrão novo (outro depósito ativo, D-96), o uso e as origens desligadas; o último depósito da loja não sai (AF-08, D-95) | Não |
+| [R-0200](#r-0200) | 2026-12-22 | F11-T10 | Release R9 (`v2.0.1`): portões verdes, homologação (deploy, fumaça, recálculo e versão mínima) e deploy confirmado do Hosting `8585496fcf77fb2e` e das regras `0303d5af-…` na produção, do `dbec3a5`; tag local `v2.0.1` | **Sim** (hosting, regras) |
 
 ## Modelo de entrada
 
@@ -6335,3 +6336,64 @@ Copie o bloco abaixo para cada entrada nova.
   - **uma venda concorrente** que mexe no depósito entre a leitura do saldo e o último lote deixa a diferença dela no depósito excluído, como antes.
 - **Como reverter:** `git revert` do commit. Nada foi publicado, e as regras não mudaram.
 - **Pendências geradas:** nenhuma. Com a F11-T07 concluída, falta a F11-T10, a release R9.
+
+## R-0200
+
+**2026-12-22 · F11-T10 · Release R9 (`v2.0.1`): portões, homologação e deploy do Hosting e das regras na produção**
+
+- **Decisões e IDs:** F11-T10; D-86 (versão da release); AGENTS.md §3, item 7 (ação em produção registrada logo depois, em commit próprio) e §6 (confirmação); runbook `docs/runbooks/deploy-e-rollback.md`.
+- **Confirmação do usuário:** na conversa de 2026-12-22, ao pedido do AGENTS.md §6 com o comando exato (`npm run deploy:prod -- --so hosting,firestore:rules --confirmar 2B04AD55`, commit `dbec3a5`), o usuário respondeu: "sim, pode fazer deploy e commit".
+- **Pedido do usuário sobre os commits** (mesma resposta): "qualquer commit é obrigatório sair de minha autoria, não é pra ficar registrado que foi commitado pelo claude". O autor e o committer já são o usuário em todos os commits. A partir deste commit, a mensagem não leva mais a linha `Co-Authored-By`. Os 148 commits anteriores com essa linha não foram reescritos: isso mudaria os SHAs, inclusive o publicado (`2.0.1+dbec3a5`) e os das tags, e exigiria force-push nos já enviados.
+- **Branch e commit:** `refactor/arquitetura`; o commit publicado é o `dbec3a5` (R-0199), e este registro vai num commit próprio, com `(R-0200)` na mensagem. Sem push.
+- **Portões, no `dbec3a5`:**
+  - `npm run verify`: 215 arquivos, 1.189 testes, no pre-commit do R-0199;
+  - `npm run knip`: nenhum código morto;
+  - `npm run check:registro`: 199 entradas e 164 commits desde o `e08771e`;
+  - `npm run check:segredos -- --historico`: 170 commits, nenhum vazamento;
+  - `CRODILOJA_REGRAS_COBERTURA_MINIMA=100 npm run test:rules -- --silent=false`: 9 arquivos, 194 testes, 100,0% das 5.245 expressões;
+  - `npm run test:integracao`: 6 arquivos, 43 testes;
+  - `npm run test:e2e`: 70 passando, em 6,0 min. A primeira rodada foi interrompida pelo usuário no meio. Ela deixou um emulador órfão (instância 9, porta 8270, com as regras deste repositório), encerrado pelo PID.
+- **Homologação (`crodiloja-hml`):**
+  1. `npm run deploy:hml` do `dbec3a5`, com a cópia de trabalho limpa: Hosting `01733fab8e4fe726` e ruleset `ea105a67-4c51-47d5-9f2e-06a20f3b7e00`, em 2026-12-22 às 11:10Z. Os índices não mudaram.
+  2. **Fumaça sem login**, num Galaxy Tab S4 simulado pelo Playwright, em retrato e paisagem, em `/` e `/e/crodiloja/l/principal/vendas`:
+     - login visível, com a versão `2.0.1+dbec3a5`;
+     - `/` com `Cache-Control: no-cache`, o bundle com `public, max-age=31536000, immutable`, CSP presente e `X-Frame-Options: DENY`;
+     - no console, só a linha de base do App Check, que já aparecia antes do deploy, na v2.0.0: `requestStorageAccess: Permission denied` e, às vezes, o 403 do `exchangeRecaptchaEnterpriseToken`. É o reCAPTCHA Enterprise recusando o navegador headless. O App Check está em monitoramento (F8-T04), sem bloquear nada.
+  3. **Recálculo dos resumos** (F11-T06): `npm run audit:recalcular -- --env hml` simulou 5 resumos a sobrescrever na `schemaVersao` 3. Com `--apply --confirmar F8DD907B`, gravou os 5, e uma nova simulação deu 0 diferenças.
+  4. **`Sistema/app.versaoMinimaApp`** de `null` para `"2.0.1"` (`versao` 1 → 2), pela trava de escrita do projeto (`abrirSessaoDeEscrita`: commit do documento inteiro, com o `updateTime` lido como pré-condição), código `258EEA80`, conferido depois da gravação. O script fica na pasta de rascunho da sessão, fora do repositório. Sem a senha da homologação no ambiente, não houve teste com login. A decisão do gate está nos testes de unidade do F11-T09 (19 passando): `2.0.1+dbec3a5` contra `2.0.1` libera, e `0.0.0+240bc82` pede para atualizar.
+- **Produção (`crodiloja-599eb`):**
+  1. **Backup antes, só leitura:** `npm run backup:prod -- --rotulo 2026-12-22-pre-r9` → `C:\Users\erick\crodiloja-backups\2026-12-22-2026-12-22-pre-r9` (2.368 documentos, 1.910 em subcoleções, manifesto `bd3493af058d…`). O rótulo repetiu a data, porque o script já a acrescenta.
+  2. **Auditorias sobre esse backup, sem rede:**
+     - `audit:schema`: 1.932 documentos v2, 0 erros;
+     - `audit:invariantes`: 7 erros, os 7 resumos que ainda não têm o "sem regra" (R-0190);
+     - `audit:recalcular`: os mesmos 7 diferentes.
+  3. **Simulação:** `npm run deploy:prod -- --so hosting,firestore:rules`, com o código `2B04AD55`. Os índices ficaram de fora: o `firestore.indexes.json` não mudou desde o `240bc82`.
+  4. **Execução confirmada:** `npm run deploy:prod -- --so hosting,firestore:rules --confirmar 2B04AD55`, com a mudança não commitada do REGISTRO (R-0115, D-92) guardada no `git stash` durante o deploy e devolvida depois, idêntica à cópia feita antes. O script:
+     - leu a versão de rollback, `83bc6f2d60ebfa03`;
+     - fez o backup `C:\Users\erick\crodiloja-backups\2026-12-22-pre-deploy-dbec3a5` (2.368 documentos, manifesto `393befec8954…`);
+     - publicou o Hosting `8585496fcf77fb2e` e o ruleset `0303d5af-45b0-44f0-966f-bf13c691f1a4`, em 2026-12-22 às 11:29:26Z. Antes, o ruleset era o `6bc268d9-bf33-46d9-845d-a9901bedb313`.
+  5. **Conferência:**
+     - a mesma fumaça da homologação, com o mesmo resultado: versão `2.0.1+dbec3a5`, cabeçalhos certos e só a linha de base do App Check;
+     - a versão e o ruleset no ar, lidos pelas APIs do Hosting e das Rules.
+  6. **Tag local:** `v2.0.1` no `dbec3a5`. Vai para o `origin` só com pedido explícito (D-40).
+- **Simulações prontas, ainda sem gravar**, cada uma à espera do seu próprio pedido do AGENTS.md §6, sobre o backup `2026-12-22-pre-deploy-dbec3a5`:
+  - `Sistema/app.versaoMinimaApp`: `null` → `"2.0.1"`, código `2E6DFFA4`;
+  - `npm run audit:recalcular -- --env prod --backup-antes …`: 7 resumos a sobrescrever na `schemaVersao` 3 (2026-10-17, 10-18, 10-31, 11-01, 12-12, 12-13 e 12-16), código `63AE3D0E`.
+- **Mudança visível:** a da R9, a partir da próxima abertura com rede de cada tablet: as correções F11-T01 a T09 (R-0185 a R-0199).
+- **Impacto em dados de produção:** o deploy não gravou dados. As regras novas só ampliam o que é aceito:
+  - o teto do `estoqueDelta` vai de 10 para 15;
+  - a restauração de documentos excluídos (D-87);
+  - os resumos na `schemaVersao` 3, com o `semRegraCentavos` opcional.
+
+  O app v2.0.0 que ainda roda nos tablets continua aceito.
+- **Como verificar:**
+  - abrir `https://crodiloja-599eb.web.app` e ver `v2.0.1+dbec3a5` no login;
+  - `git rev-list -n 1 v2.0.1` dá o `dbec3a5`;
+  - `npm run check:registro`.
+- **Como reverter:**
+  - **Hosting** (menos de 1 minuto): `firebase hosting:clone crodiloja-599eb@83bc6f2d60ebfa03 crodiloja-599eb:live`;
+  - **regras** (cerca de 2 minutos): publicar de novo o `firestore.rules` do `240bc82` (ruleset `6bc268d9-…`) por `npm run deploy:prod -- --so firestore:rules`, com código e confirmação novos. Depois do recálculo da produção, voltar às regras antigas exige antes regravar os resumos sem o campo (R-0190);
+  - em homologação, o mesmo, com os ids de antes.
+- **Pendências geradas:**
+  - o `versaoMinimaApp` e o recálculo dos resumos da produção, cada um com o seu pedido do AGENTS.md §6;
+  - depois deles, o `audit:invariantes` sobre um backup novo e o fechamento da F11 (status da F11-T10 no plano e §8 do AGENTS.md).

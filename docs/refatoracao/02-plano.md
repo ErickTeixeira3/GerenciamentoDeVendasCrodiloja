@@ -2224,7 +2224,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     5. `versaoMinimaApp` só se a release exigir (D-86);
     6. registro.
   - Da F11-T06 (R-0190, R-0191): depois das regras e do app, o recálculo dos resumos (`audit:recalcular -- --env hml` na homologação; na produção, `--env prod --backup-antes <backup de agora>`, com o seu próprio pedido do AGENTS §6) e um `audit:invariantes` sobre um backup novo. O recálculo nunca vem antes das regras novas: as de hoje recusam a fatia com o `semRegraCentavos`, e o incremento seguinte de um app falharia.
-  - Status: planejada.
+  - Status: em andamento. Portões, homologação e deploy do Hosting e das regras na produção (Hosting `8585496fcf77fb2e`, ruleset `0303d5af-…`, commit `dbec3a5`, tag local `v2.0.1`) no R-0200; faltam o `versaoMinimaApp` e o recálculo dos resumos da produção, cada um com o seu pedido do AGENTS §6.
 
 ### F12. Regras, acesso e sessão
 
