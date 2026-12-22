@@ -232,6 +232,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0206](#r-0206) | 2026-12-22 | F12-T04 | Só leitura em todas as telas: PDV, edição e cancelamento, Preços, Promoções e Formas perguntam pela ação, que nega com a empresa suspensa ou a loja encerrada (AF-17); a sessão ouve o membro, troca o ator pelo `atualizarAtor` e tira da loja quem perde o acesso (AF-18); SHELL-35 e SHELL-36 | Não |
 | [R-0207](#r-0207) | 2026-12-22 | F12-T06 | Entrada na loja: o admin que não é membro registra o motivo antes de abrir a loja, também pela URL e pela última loja lembrada (AF-20, D-71); a leitura da empresa que falha não abre a sessão e o gate mostra o motivo de cada recusa (AF-21); `Usuarios/{uid}` num repositório só, com o `ultimoContexto` lido (AF-12); SHELL-37 e SHELL-38 | Não |
 | [R-0208](#r-0208) | 2026-12-22 | F12-T05 | Convite: só liga uma conta que já existe, com o texto da D-90 e sem "Criar senha"; a conta que entra prepara o aparelho, e o "Sair" do convite só sai sem envios pendentes (AF-19, RSK-20); `email_verified` fora do aceite, com a conta criada pelo console; testes de regras do aceite; SHELL-39 | Não |
+| [R-0209](#r-0209) | 2026-12-22 | F12-T08 | Versão da release R10: `package.json` e `package-lock.json` em `2.0.2`, mostrada e gravada como `2.0.2+<SHA>` | Não |
 
 ## Modelo de entrada
 
@@ -6958,3 +6959,23 @@ Copie o bloco abaixo para cada entrada nova.
   - o E2E navega para o convite sem recarregar a página (`history.pushState`), porque sem rede a recarga não abriria o app.
 - **Como reverter:** `git revert` do commit. Sem dado nem regra a desfazer.
 - **Pendências geradas:** nenhuma.
+
+## R-0209
+
+**2026-12-22 · F12-T08 · Versão da release R10: o `package.json` passa a `2.0.2`**
+
+- **Decisões e IDs:** F12-T08; D-85 e D-86 (R10 = `v2.0.2`, F12); runbook `docs/runbooks/deploy-e-rollback.md` §3 ("no commit da release, o `version` do `package.json` leva a versão da release").
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0209)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push e sem tag: a tag `v2.0.2` é criada no commit publicado, depois do deploy.
+- **Ambiente:** local. Nada foi lido nem gravado na produção nem na homologação.
+- **O que foi feito:**
+  - `npm version 2.0.2 --no-git-tag-version`: o `version` do `package.json` e as duas posições do `package-lock.json` (a raiz e o pacote `""`) passaram de `2.0.1` para `2.0.2`. As dependências não mudaram, e o `npm ls --depth=0` passou;
+  - o build passa a mostrar e gravar `2.0.2+<SHA>` (`scripts/build/versao.mjs` → `VITE_APP_VERSION`), no login, na barra, no `appVersao` das vendas e da auditoria e no `VersionGate`;
+  - MAPA: a linha do `package.json` cita a R10.
+- **Por quê:** a R10 publica as correções da F12 (R-0202 a R-0208). As regras novas recusam a reposição, a transferência e a exclusão de depósito gravadas pelo app v2.0.1 (R-0202), e por isso a release sobe o `versaoMinimaApp` para `2.0.2` depois do deploy. Só um build com a `2.0.2` passa por essa versão mínima.
+- **Testes:**
+  - `npx vitest run scripts/build/versao.test.ts`: 4 aprovados (o `package.json` e o lock com a mesma versão, diferente de `0.0.0`);
+  - os portões da release (`verify`, `knip`, `check:registro`, `check:segredos -- --historico`, `test:rules` com 100%, `test:integracao` e `test:e2e`) rodam neste commit, e o resultado vai na entrada da publicação.
+- **Como verificar:** `node -p "require('./package.json').version"` dá `2.0.2`; o build local mostra `v2.0.2+<SHA>` no login.
+- **Impacto em dados de produção:** nenhum agora.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** a publicação da R10 (homologação, produção e `versaoMinimaApp`), cada escrita na produção com o seu pedido do AGENTS.md §6.
