@@ -1,7 +1,8 @@
 // Fonte de dados da sessão (F3-T09, F6-T02.f; D-25, D-56, D-72). Junta o construtor de caminhos e a Unidade de
 // Trabalho de uma empresa e loja, para a raiz de composição não precisar conhecer `plataforma/tenancy` (só a infra o
-// importa). Desde a F6-T02.f, o layout padrão do app é `empresas` (`Empresas/{empresaId}/…`).
-import { doc, getDoc, serverTimestamp, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
+// importa). Desde a F6-T02.f, o layout padrão do app é `empresas` (`Empresas/{empresaId}/…`). Desde a F12-T06 (AF-12),
+// `Usuarios/{uid}` sai daqui: só o repositório do usuário o grava.
+import type { Firestore } from 'firebase/firestore';
 
 import type { DeclaracaoDeColecao } from '../registros/colecoes';
 import type { Registro } from '../registros/registro';
@@ -17,7 +18,6 @@ import { criarLeitorEmMemoria, criarLeitorFirestore, type Leitor } from './leitu
 import { criarLeituraDasParticipacoesFirestore } from './participacoes/firestore';
 import { criarLeituraDasParticipacoesEmMemoria } from './participacoes/memoria';
 import type { ChavesDasParticipacoes, LeituraDasParticipacoesV2 } from './participacoes/v2';
-import { SCHEMA_VERSAO_GRAVADA } from './repositorioBaseV2';
 import { criarUnidadeDeTrabalhoFirestore } from './unidadeDeTrabalho/firestore';
 import { criarUnidadeDeTrabalhoEmMemoria, type BancoEmMemoria } from './unidadeDeTrabalho/memoria';
 
@@ -40,8 +40,6 @@ export interface FonteDeDados {
   unidadeGlobal(): UnidadeDeTrabalho;
   /** Participações v2 (F6-T02.b2): membros pelo `collectionGroup` e leitura de `Empresas`. */
   leitorDeParticipacoes(chaves: ChavesDasParticipacoes): LeituraDasParticipacoesV2;
-  /** Grava `Usuarios/{uid}.ultimoContexto` silenciosamente (sem bloquear offline). */
-  salvarUltimoContexto(chaveUsuarios: string, uid: string, contexto: ContextoDeTenancy): Promise<void>;
 }
 
 export function criarFonteFirestore(
@@ -62,35 +60,6 @@ export function criarFonteFirestore(
     leitorGlobal: () => criarLeitorFirestore(db, globais),
     unidadeGlobal: () => criarUnidadeDeTrabalhoFirestore(db, globais),
     leitorDeParticipacoes: (chaves) => criarLeituraDasParticipacoesFirestore(db, globais, chaves),
-    async salvarUltimoContexto(chaveUsuarios, uid, contexto) {
-      try {
-        const ref = doc(db, globais.documento(chaveUsuarios, uid));
-        const snap = await getDoc(ref);
-        const ultimoContexto = { empresaId: contexto.empresaId, lojaId: contexto.lojaId };
-        if (snap.exists()) {
-          const versao = (Number(snap.data()['versao']) || 1) + 1;
-          await updateDoc(ref, { ultimoContexto, atualizadoEm: serverTimestamp(), atualizadoPorUid: uid, versao });
-        } else {
-          await setDoc(ref, {
-            nome: '',
-            ultimoContexto,
-            preferencias: {},
-            aceites: [],
-            criadoEm: serverTimestamp(),
-            criadoPorUid: uid,
-            atualizadoEm: serverTimestamp(),
-            atualizadoPorUid: uid,
-            versao: 1,
-            schemaVersao: SCHEMA_VERSAO_GRAVADA,
-            excluido: false,
-            excluidoEm: null,
-            excluidoPorUid: null,
-          });
-        }
-      } catch {
-        // Sem conexão ou em ambiente somente leitura, não bloqueia a entrada na loja.
-      }
-    },
   };
 }
 
@@ -112,37 +81,5 @@ export function criarFonteEmMemoria(
     leitorGlobal: () => criarLeitorEmMemoria(banco, globais),
     unidadeGlobal: () => criarUnidadeDeTrabalhoEmMemoria(banco, globais),
     leitorDeParticipacoes: (chaves) => criarLeituraDasParticipacoesEmMemoria(banco, globais, chaves),
-    async salvarUltimoContexto(chaveUsuarios, uid, contexto) {
-      const caminho = globais.documento(chaveUsuarios, uid);
-      const atual = banco.ler(caminho);
-      const agora = new Date();
-      const ultimoContexto = { empresaId: contexto.empresaId, lojaId: contexto.lojaId };
-      if (atual) {
-        banco.semear(caminho, {
-          ...atual,
-          ultimoContexto,
-          atualizadoEm: agora,
-          atualizadoPorUid: uid,
-          versao: (Number(atual['versao']) || 1) + 1,
-        });
-      } else {
-        banco.semear(caminho, {
-          nome: '',
-          ultimoContexto,
-          preferencias: {},
-          aceites: [],
-          criadoEm: agora,
-          criadoPorUid: uid,
-          atualizadoEm: agora,
-          atualizadoPorUid: uid,
-          versao: 1,
-          schemaVersao: SCHEMA_VERSAO_GRAVADA,
-          excluido: false,
-          excluidoEm: null,
-          excluidoPorUid: null,
-        });
-      }
-      return Promise.resolve();
-    },
   };
 }

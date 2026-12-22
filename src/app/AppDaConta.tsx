@@ -98,6 +98,8 @@ function Conta({ user }: { user: ContaLogada }) {
         conta={user}
         app={app}
         armazenamento={app.adaptadores.armazenamento}
+        usuario={app.usuario}
+        admin={app.admin}
         sair={() => void sairComAviso()}
       >
         {(sessao, onde) => (

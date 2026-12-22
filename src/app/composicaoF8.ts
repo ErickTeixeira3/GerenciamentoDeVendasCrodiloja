@@ -1,5 +1,6 @@
 // Composição dos serviços da Fase 8 (F8-T01, F8-T08 a F8-T13): equipe, convites, empresa, admin, errosApp e termos.
 // Mantido separado de `composicao.ts` para preservar o limite de linhas (DoD-13).
+import { criarAcessosDaPlataforma } from './acessosDaPlataforma';
 import type { RepositorioDoAdmin } from '@modulos/admin/publico/aplicacao';
 import { criarRepositorioDoAdminV2 } from '@modulos/admin/publico/infra';
 import { criarCriadorDeEmpresaV2, criarRepositorioDaEmpresaV2 } from '@modulos/empresa/publico/infra';
@@ -103,7 +104,16 @@ export function criarServicosGlobaisF8(deps: {
     },
   });
 
-  const admin: RepositorioDoAdmin = { ...infraAdmin, criadorDeEmpresa };
+  // O "Acessar" do painel grava pelo mesmo registro que o gate consulta (F12-T06, AF-20).
+  const acessosDaPlataforma = criarAcessosDaPlataforma(
+    (empresaId, motivo) => infraAdmin.registrarAcessoDaPlataforma(empresaId, motivo),
+    uid,
+  );
+  const admin: RepositorioDoAdmin = {
+    ...infraAdmin,
+    criadorDeEmpresa,
+    registrarAcessoDaPlataforma: acessosDaPlataforma.registrar,
+  };
 
   const convitePublico = criarAceiteDeConvitePublico({
     abrirEmpresa: (empresaId) => {
@@ -119,7 +129,7 @@ export function criarServicosGlobaisF8(deps: {
     chaves: { membros: CHAVES_EQUIPE.membros, convites: CHAVES_EQUIPE.convites },
   });
 
-  return { errosApp, usuario, admin, convitePublico };
+  return { errosApp, usuario, admin, convitePublico, acessosDaPlataforma };
 }
 
 export function criarServicosDaSessaoF8(

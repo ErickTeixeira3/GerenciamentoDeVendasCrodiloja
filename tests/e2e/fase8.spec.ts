@@ -245,6 +245,10 @@ test('F8-T12 e F8-T01: admin cria plano e empresa, acessa com AcessoDaPlataforma
 
   await page.goto('/');
   await preencherLogin(page, adminConta.email, SENHA_DO_EMULADOR);
+  // F12-T06 (AF-20): o admin não é membro da crodiloja e registra o motivo antes de a loja abrir.
+  await expect(page.getByRole('heading', { name: 'Acesso da plataforma' })).toBeVisible({ timeout: 15_000 });
+  await page.getByLabel('Motivo do acesso').fill('Cadastro de plano e empresa E2E');
+  await page.getByRole('button', { name: 'Registrar e acessar' }).click();
   await expect(page.getByRole('button', { name: 'Plataforma', exact: true })).toBeVisible({ timeout: 15_000 });
 
   await irPara(page, 'Plataforma');

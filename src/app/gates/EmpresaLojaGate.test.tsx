@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { criarComposicaoDoApp, type ComposicaoDoApp } from '../composicao';
 import { EmpresaLojaGate } from './EmpresaLojaGate';
+import type { RepositorioDoAdmin } from '@modulos/admin/publico/aplicacao';
 import { resolverPermissoes, type PapelDaLoja } from '@plataforma/acesso/acesso';
 import type { ParticipacoesDaConta } from '@plataforma/aplicacao/participacoes';
+import type { RepositorioDeUsuario } from '@plataforma/aplicacao/usuario';
 import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
 import { erroApp, falha } from '@plataforma/dominio/erros';
 import { criarArmazenamentoEmMemoria, criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/adaptadores';
@@ -24,7 +26,7 @@ const GERENTE_DE_DUAS: ParticipacoesDaConta = {
 };
 
 /** Sem `porConta` (`null`), as participações vêm dos `Membros` do banco, como no app (v2). */
-function montar(porConta: Record<string, ParticipacoesDaConta> | null = { u1: GERENTE_DE_DUAS }) {
+function montar(porConta: Record<string, ParticipacoesDaConta> | null = { u1: GERENTE_DE_DUAS }, logada = false) {
   const relogio = criarRelogioManual(new Date('2026-12-11T12:00:00Z'));
   const banco = criarBancoEmMemoria(relogio);
   const armazenamento = criarArmazenamentoEmMemoria();
@@ -35,7 +37,7 @@ function montar(porConta: Record<string, ParticipacoesDaConta> | null = { u1: GE
     geradorDeId: criarGeradorSequencial(),
     armazenamento,
     contadorDeUso: SEM_CONTAGEM_DE_USO,
-    autenticacao: criarAutenticacaoEmMemoria([], null),
+    autenticacao: criarAutenticacaoEmMemoria([], logada ? { uid: 'u1', email: 'u1@teste.local', admin: true } : null),
     appVersao: '0.0.0+teste',
     ...(porConta ? { participacoes: criarParticipacoesEmMemoria(porConta) } : {}),
   });
@@ -52,10 +54,20 @@ function renderizar(
   caminho: string,
   uid = 'u1',
   sair = vi.fn<() => void>(),
+  extras: {
+    readonly usuario?: Pick<RepositorioDeUsuario, 'lerPerfil'>;
+    readonly admin?: Pick<RepositorioDoAdmin, 'registrarAcessoDaPlataforma'>;
+  } = {},
 ) {
   return render(
     <MemoryRouter initialEntries={[caminho]}>
-      <EmpresaLojaGate conta={{ uid, email: `${uid}@teste.local` }} app={app} armazenamento={armazenamento} sair={sair}>
+      <EmpresaLojaGate
+        conta={{ uid, email: `${uid}@teste.local` }}
+        app={app}
+        armazenamento={armazenamento}
+        sair={sair}
+        {...extras}
+      >
         {(sessao, onde) => <p>{`sessão em ${onde.empresaId}/${onde.lojaId} de ${sessao.contexto.uid}`}</p>}
       </EmpresaLojaGate>
       <Onde />
@@ -183,5 +195,96 @@ describe('EmpresaLojaGate (F4-T06.a)', () => {
       await Promise.resolve();
     });
     await screen.findByText('Sem acesso');
+  });
+
+  it('a falha ao abrir a loja mostra o motivo, e "Tentar de novo" abre (F12-T06, AF-21)', async () => {
+    const { app, armazenamento } = montar();
+    let vezes = 0;
+    const comFalha: Pick<ComposicaoDoApp, 'lojasDaConta' | 'entrarNaLoja'> = {
+      lojasDaConta: app.lojasDaConta,
+      entrarNaLoja: async (conta, onde) =>
+        vezes++ === 0 ? falha(erroApp('rede.indisponivel')) : app.entrarNaLoja(conta, onde),
+    };
+    renderizar(comFalha, armazenamento, '/e/e1/l/l1/pdv');
+    await screen.findByText('Não foi possível abrir a loja');
+    expect(screen.getByText('Falha de conexão. Verifique sua internet.')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+      await Promise.resolve();
+    });
+    await screen.findByText('sessão em e1/l1 de u1');
+  });
+
+  it('loja negada: "Sem acesso" com o motivo, e "Escolher outra loja" leva à escolha (F12-T06)', async () => {
+    const { app, armazenamento } = montar();
+    const negaL1: Pick<ComposicaoDoApp, 'lojasDaConta' | 'entrarNaLoja'> = {
+      lojasDaConta: app.lojasDaConta,
+      entrarNaLoja: async (conta, onde) =>
+        onde.lojaId === 'l1'
+          ? falha(erroApp('acesso.negado', { detalhes: { motivo: 'empresa.encerrada' } }))
+          : app.entrarNaLoja(conta, onde),
+    };
+    renderizar(negaL1, armazenamento, '/e/e1/l/l1/pdv');
+    await screen.findByText('Sem acesso');
+    expect(screen.getByText('A empresa e1 está encerrada: as lojas dela não abrem mais.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher outra loja' }));
+    await screen.findByText('Escolha a loja');
+    fireEvent.click(screen.getByRole('button', { name: 'e1 · l2' }));
+    await screen.findByText('sessão em e1/l2 de u1');
+  });
+
+  it('as lojas da conta: negadas, "Sem acesso"; sem rede, o motivo e "Tentar de novo" (F12-T06)', async () => {
+    const { app, armazenamento } = montar();
+    renderizar(
+      { lojasDaConta: async () => falha(erroApp('acesso.negado')), entrarNaLoja: app.entrarNaLoja },
+      armazenamento,
+      '/',
+    );
+    await screen.findByText('Sem acesso');
+    cleanup();
+    renderizar(
+      { lojasDaConta: async () => falha(erroApp('rede.indisponivel')), entrarNaLoja: app.entrarNaLoja },
+      armazenamento,
+      '/',
+    );
+    await screen.findByText('Não foi possível carregar as lojas da conta');
+    expect(screen.getByText('Falha de conexão. Verifique sua internet.')).toBeTruthy();
+  });
+
+  it('admin numa empresa de cliente: informa o motivo, que vai para a auditoria, e a loja abre (F12-T06, D-71)', async () => {
+    const admin: ParticipacoesDaConta = { admin: true, participacoes: [], lojasPorEmpresa: { e1: ['l1'] } };
+    const { app, armazenamento, banco } = montar({ u1: admin }, true);
+    banco.semear('Empresas/e1', { situacao: 'ativa', situacaoLojas: { l1: 'ativa' } });
+    renderizar(app, armazenamento, '/e/e1/l/l1/pdv', 'u1', vi.fn<() => void>(), { admin: app.admin });
+    await screen.findByText('Acesso da plataforma');
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar e acessar' }));
+    await screen.findByText('Informe um motivo com pelo menos 3 caracteres.');
+    fireEvent.change(screen.getByLabelText('Motivo do acesso'), {
+      target: { value: 'Conferir estoque a pedido do titular' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Registrar e acessar' }));
+      await Promise.resolve();
+    });
+    await screen.findByText('sessão em e1/l1 de u1');
+    const acessos = banco.caminhos().filter((c) => c.startsWith('Empresas/e1/Auditoria/AcessoDaPlataforma-'));
+    expect(acessos.map((c) => banco.ler(c)?.['resumo'])).toEqual(['Conferir estoque a pedido do titular']);
+  });
+
+  it('a última loja vem de Usuarios/{uid}.ultimoContexto, antes da lembrada no aparelho (F12-T06, §4.6)', async () => {
+    const { app, armazenamento, banco } = montar();
+    banco.semear('Usuarios/u1', { ultimoContexto: { empresaId: 'e1', lojaId: 'l2' }, versao: 1 });
+    armazenamento.gravar('gate:u1:ultimaLoja', JSON.stringify({ empresaId: 'e1', lojaId: 'l1' }));
+    renderizar(app, armazenamento, '/', 'u1', vi.fn<() => void>(), { usuario: app.usuario });
+    await screen.findByText('sessão em e1/l2 de u1');
+    expect(screen.getByTestId('caminho').textContent).toBe('/e/e1/l/l2/pdv');
+
+    // A do servidor que não vale mais (loja fora da conta) cede a vez à do aparelho.
+    cleanup();
+    banco.semear('Usuarios/u1', { ultimoContexto: { empresaId: 'e1', lojaId: 'l9' }, versao: 2 });
+    armazenamento.gravar('gate:u1:ultimaLoja', JSON.stringify({ empresaId: 'e1', lojaId: 'l1' }));
+    renderizar(app, armazenamento, '/', 'u1', vi.fn<() => void>(), { usuario: app.usuario });
+    await screen.findByText('sessão em e1/l1 de u1');
+    expect(screen.getByTestId('caminho').textContent).toBe('/e/e1/l/l1/pdv');
   });
 });

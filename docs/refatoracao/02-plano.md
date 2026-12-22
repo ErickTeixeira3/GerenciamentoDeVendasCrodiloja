@@ -2289,7 +2289,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - E2E do admin entrando pela URL, com o acesso registrado;
       - teste de integração das duas gravações do primeiro acesso;
       - teste do gate com falha de leitura.
-  - Status: planejada.
+  - Status: concluída (R-0207). A entrada saiu de `composicao.ts` para `src/app/entradaNaLoja.ts`: o admin que não é membro da empresa recebe `acesso.motivoNecessario` até registrar o acesso, e o gate pede o motivo (`TelaDoMotivo`), que grava o `AcessoDaPlataforma` pelo mesmo registro do "Acessar" do painel (`src/app/acessosDaPlataforma.ts`). O registro vale para a empresa enquanto o app fica aberto nesta conta; recarregar, entrar pela URL ou pela última loja lembrada pede de novo. A leitura da empresa que falha não abre a sessão, e o gate mostra o motivo de cada recusa e de cada falha (SHELL-37). O `Usuarios/{uid}` é gravado só pelo repositório do usuário, numa fila e por transação com a `versao`, com uma nova tentativa quando a transação perde a disputa; o gate lê o `ultimoContexto` antes da chave do aparelho (SHELL-38). Nenhuma regra mudou.
 - **F12-T07 · Ajustes de tenancy e da dependência nas regras** (AF-22, AF-23, AF-24, D-94).
   - **Ficha.**
     - **Chave do aparelho:** `crodiloja_erros_enviados` passa a levar a conta, a empresa e a loja (AGENTS §2.13).

@@ -230,6 +230,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0204](#r-0204) | 2026-12-22 | F12-T03 | Equipe: um titular só, só o admin mexe no titular (D-93), e as invariantes no caso de uso `salvarMembroDaEquipe`, conferidas na transação da gravação contra os membros do servidor (AF-16); SHELL-33 | Não |
 | [R-0205](#r-0205) | 2026-12-22 | F12-T07 | Tenancy e dependência nas regras: chave dos erros enviados com conta, empresa e loja (AF-22); `edicao.editar` em `origens` e o gerador recusa ação de módulo fora do dono (AF-23); o gerente de loja lê só os membros e convites das suas lojas, com a consulta pela loja provada pelas regras (AF-24, D-94); SHELL-34 | Não |
 | [R-0206](#r-0206) | 2026-12-22 | F12-T04 | Só leitura em todas as telas: PDV, edição e cancelamento, Preços, Promoções e Formas perguntam pela ação, que nega com a empresa suspensa ou a loja encerrada (AF-17); a sessão ouve o membro, troca o ator pelo `atualizarAtor` e tira da loja quem perde o acesso (AF-18); SHELL-35 e SHELL-36 | Não |
+| [R-0207](#r-0207) | 2026-12-22 | F12-T06 | Entrada na loja: o admin que não é membro registra o motivo antes de abrir a loja, também pela URL e pela última loja lembrada (AF-20, D-71); a leitura da empresa que falha não abre a sessão e o gate mostra o motivo de cada recusa (AF-21); `Usuarios/{uid}` num repositório só, com o `ultimoContexto` lido (AF-12); SHELL-37 e SHELL-38 | Não |
 
 ## Modelo de entrada
 
@@ -6793,4 +6794,95 @@ Copie o bloco abaixo para cada entrada nova.
   - com o documento fora do cache e sem rede, a sessão continua com as permissões da entrada até o documento chegar;
   - o aviso de acesso perdido é fixo (`toast.error(…, 0)`), como os avisos de falha de sincronização.
 - **Como reverter:** `git revert` do commit. Sem dado nem regra a desfazer.
+- **Pendências geradas:** nenhuma.
+
+## R-0207
+
+**2026-12-22 · F12-T06 · Entrada na loja, acesso do admin e `Usuarios/{uid}` (AF-12, AF-20, AF-21, D-71)**
+
+- **Decisões e IDs:** F12-T06; AF-12, AF-20, AF-21; D-71 (todo acesso da plataforma a uma empresa de cliente fica registrado, com motivo); plano F8-T12 ("com o motivo informado") e §4.6, passo 3 (a escolha lê o `ultimoContexto`); checklist SHELL-37 e SHELL-38 (novos) e SHELL-30 (nota).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0207)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao` e do `test:e2e`. Nada foi lido nem gravado na produção.
+- **O que foi feito:**
+  1. **Entrada na loja (AF-20, AF-21):** `entrarNaLoja` saiu de `src/app/composicao.ts` (399 → 340 linhas) para `criarEntradaNaLoja` em `src/app/entradaNaLoja.ts` (novo), junto com `EmpresaELoja`, `OpcoesDaSessao`, `FUSO_PADRAO` e `extrairAssinatura`. O `composicao.ts` só monta as dependências e reexporta os tipos. O que mudou na entrada:
+     - o admin da plataforma que não é membro da empresa só entra com o acesso registrado. Sem ele, a entrada devolve `acesso.motivoNecessario` (`MOTIVO_NECESSARIO`), sem ler nada da empresa;
+     - a leitura do documento da empresa que lança erro devolve a falha (antes, virava `null` e a sessão abria sem a situação da empresa). O documento ausente continua como antes;
+     - a loja aberta vai para `Usuarios/{uid}.ultimoContexto` pelo repositório do usuário, sem esperar (antes, pela `fonteDeDados`).
+  2. **Registro do acesso (AF-20):** `criarAcessosDaPlataforma` (`src/app/acessosDaPlataforma.ts`, novo) grava pelo `registrarAcessoDaPlataforma` do admin, que valida o motivo e grava o `AcessoDaPlataforma` na auditoria da empresa, e lembra a empresa para a conta enquanto o app fica aberto.
+     - O `composicaoF8.ts` o cria e o põe no lugar do `registrarAcessoDaPlataforma` do painel, então o "Acessar" da tela da Plataforma e a tela do gate gravam pelo mesmo registro.
+     - Trocar de loja na mesma empresa não pede de novo; recarregar a página, entrar pela URL ou pela última loja lembrada pede.
+     - O admin que também é membro da empresa entra como membro, sem motivo.
+  3. **Gate (AF-21):** `src/app/gates/EmpresaLojaGate.tsx` recebe `usuario` (`lerPerfil`) e `admin` (`registrarAcessoDaPlataforma`) do `AppDaConta.tsx`:
+     - **lojas da conta:** `acesso.negado` mostra "Sem acesso"; outra falha mostra "Não foi possível carregar as lojas da conta" com o motivo (`mensagemDoErro`), "Tentar de novo" e "Sair";
+     - **entrada negada:** "Sem acesso" com "A conta <e-mail> não tem acesso à loja <loja> da empresa <empresa>." (ou o texto da empresa encerrada), e "Escolher outra loja" quando a conta tem outra;
+     - **outra falha ao abrir:** "Não foi possível abrir a loja", com o motivo, "Tentar de novo" e "Sair". A sessão não abre;
+     - **motivo do admin:** `TelaDoMotivo` (`src/app/gates/TelasDoGate.tsx`, "Acesso da plataforma") pede o "Motivo do acesso" (pelo menos 3 caracteres, `validarMotivoDeAcesso` do módulo `admin`), grava pelo registro e tenta a entrada de novo;
+     - **última loja:** o `ultimoContexto` do servidor vale quando a loja ainda está entre as da conta; senão, vale a chave do aparelho;
+     - textos novos no catálogo: `shell.gate.outraLoja`, `shell.gate.negado`, `shell.gate.negado.empresa.encerrada`, `shell.gate.abrir.titulo`, `shell.gate.motivo.titulo` e `shell.gate.motivo.mensagem`. O `Gates.module.css` ganhou o formulário (`.formulario`, `.campo` e `.aviso`).
+  4. **`Usuarios/{uid}` num repositório só (AF-12):**
+     - `RepositorioDeUsuario` (`src/plataforma/aplicacao/usuario.ts`) ganhou `salvarUltimoContexto`, e `PerfilDoUsuario` ganhou `ultimoContexto`;
+     - `src/plataforma/infra/usuario/repositorio.ts` monta o documento num lugar só (`documentoNovo`) e grava os aceites e o último contexto pela mesma transação (`emTransacao`): lê o documento e atualiza com a `versao` + 1, ou cria com a `versao` 1;
+     - no aparelho, as gravações vão numa fila: a do `ultimoContexto` e a dos aceites do primeiro acesso não disputam mais o documento;
+     - entre aparelhos, a transação que perde a disputa volta das regras como `permission-denied` (a `versao` é conferida antes da pré-condição da transação, e o SDK não repete) e é tentada mais uma vez. As outras falhas não são repetidas;
+     - `salvarUltimoContexto` saiu da `FonteDeDados` (`src/plataforma/infra/fonteDeDados.ts`), nas duas implementações.
+  5. **Bundle** (`.size-limit.mjs`): o `todos` sobe de 467 para 468 kB (medido 467,5 kB, 0,5 kB acima do limite anterior), pela tela do motivo, pelos motivos no gate e pelo repositório único. O `depoisDoLogin` ficou em 250,79 de 251 kB e a abertura em 139,12 de 140 kB (DoD-16). A primeira rodada do `verify` parou no `check:bundle`, e outra antes, no `lint:base`, por um teste novo do gate sem `expect` (corrigido com a conferência do caminho).
+- **Por quê:**
+  - AF-20: só o "Acessar" do painel gravava o `AcessoDaPlataforma`. O admin entrava numa empresa de cliente pela URL ou pela última loja lembrada sem deixar rastro (D-71);
+  - AF-21: o gate descartava o erro e mostrava uma tela genérica, e a leitura da empresa que falhava abria a sessão sem a situação;
+  - AF-12: o `ultimoContexto` (pela `fonteDeDados`, sem a `UnidadeDeTrabalho`) e os aceites (pelo `TermosGate`) disputavam o `Usuarios/{uid}` no primeiro acesso, e o `ultimoContexto` não era lido.
+- **Mudança visível:**
+  - SHELL-37: o gate diz o motivo de cada recusa e de cada falha; o admin que não é membro registra o motivo antes de a loja abrir, em toda entrada;
+  - SHELL-38: o próximo login de qualquer aparelho entra na última loja aberta;
+  - o teste "F8-T12 e F8-T01" do `fase8.spec.ts` ganhou o passo do motivo logo depois do login. O admin do teste não é membro da `crodiloja`, e a ficha da F12-T06 pede o registro em toda entrada (AF-20, D-71; AGENTS §2.6).
+- **Arquivos:**
+  - novos: `src/app/entradaNaLoja.ts`, `src/app/acessosDaPlataforma.ts`, `tests/integracao/usuario.test.ts` e `tests/e2e/acessoDaPlataforma.spec.ts`;
+  - alterados:
+    - `src/app/{composicao.ts, composicao.test.ts, composicaoF8.ts, AppDaConta.tsx}`;
+    - `src/app/gates/{EmpresaLojaGate.tsx, EmpresaLojaGate.test.tsx, TelasDoGate.tsx, Gates.module.css, TermosGate.test.tsx}`;
+    - `src/plataforma/aplicacao/usuario.ts`, `src/plataforma/infra/usuario/{repositorio.ts, repositorio.test.ts}` e `src/plataforma/infra/fonteDeDados.ts`;
+    - `src/plataforma/i18n/catalogo.pt-BR.ts`, `tests/e2e/fase8.spec.ts` e `.size-limit.mjs`;
+  - documentação:
+    - plano: o status da F12-T06;
+    - diagnóstico: o SHELL-37 e o SHELL-38 no §9, e a nota no SHELL-30;
+    - matriz de verificação: o SHELL-37 e o SHELL-38, com 216 itens e 96 com E2E;
+    - MAPA: três linhas novas, o registro do acesso, a entrada na loja com o gate e o repositório único de `Usuarios/{uid}`;
+    - este registro.
+- **Testes:**
+  - unidade:
+    - `src/plataforma/infra/usuario/repositorio.test.ts` (+3 casos):
+      - o último contexto e os aceites do primeiro acesso ficam os dois, com a `versao` 2;
+      - o `ultimoContexto` malformado é lido como nenhum;
+      - a fila, e a nova tentativa só da gravação negada;
+    - `src/app/composicao.test.ts` (+3 casos):
+      - a leitura da empresa que falha não abre a sessão;
+      - o admin numa empresa de cliente: pede o motivo, entra depois do registro, com o `AcessoDaPlataforma` na auditoria, e não pede de novo;
+      - o admin membro entra sem motivo;
+    - `src/app/gates/EmpresaLojaGate.test.tsx` (+5 casos):
+      - a falha ao abrir mostra o motivo, e "Tentar de novo" abre;
+      - a loja negada mostra "Sem acesso" com o motivo e "Escolher outra loja";
+      - as lojas da conta: negadas, "Sem acesso"; sem rede, o motivo e "Tentar de novo";
+      - o motivo do admin, recusado com menos de 3 caracteres e gravado na auditoria;
+      - a última loja do `ultimoContexto` antes da do aparelho, que volta a valer quando a do servidor saiu da conta;
+    - `src/app/gates/TermosGate.test.tsx`: os repositórios falsos ganharam `ultimoContexto` e `salvarUltimoContexto`;
+  - integração: `tests/integracao/usuario.test.ts` (novo, 3 casos), as duas gravações do primeiro acesso no emulador:
+    - no mesmo aparelho, sem o documento: ficam as duas, com a `versao` 2;
+    - pela entrada na loja e pelo `salvarAceites`, em dois aparelhos da conta: nenhuma se perde;
+    - dois aparelhos ao mesmo tempo, sobre o documento que já existe: ficam as duas, com a `versao` 3;
+  - E2E: `acessoDaPlataforma.spec.ts` (novo, @SHELL-37 @SHELL-38): o admin vê o motivo antes de qualquer tela da loja, o motivo curto é recusado sem gravar, a entrada pela URL de Vendas depois de recarregar pede o motivo de novo, e o acesso vai para a auditoria com o `ultimoContexto` gravado;
+  - rodadas:
+    - `npm run verify`: 217 arquivos, 1.226 testes, 97,14% dos branches no domínio; `check:bundle` com os limites acima;
+    - `npm run knip`: nada; `npm run check:dependencias`: sem violações;
+    - `npm run test:integracao`: 8 arquivos, 53 testes aprovados;
+    - `npm run test:e2e`: 75 aprovados (5,4 min), com o novo e o `fase8.spec.ts` ajustado.
+- **Como verificar:**
+  - rode `npx vitest run src/app/composicao.test.ts src/app/gates/EmpresaLojaGate.test.tsx src/plataforma/infra/usuario/repositorio.test.ts`, `npm run test:integracao -- usuario` e `npm run test:e2e -- acessoDaPlataforma fase8`;
+  - na homologação, entre como admin da plataforma pela URL de uma loja de cliente: o motivo vem antes da loja, e a auditoria da empresa ganha o `AcessoDaPlataforma`; com uma conta de duas lojas, abra a segunda num aparelho e faça login em outro.
+- **Impacto em dados de produção:** nenhum agora. Sai na R10 (F12-T08).
+  - Nenhuma regra mudou: o `Usuarios/{uid}` já exigia a `versao` + 1, e a auditoria já aceitava o `AcessoDaPlataforma` do admin.
+  - O admin da produção (`eri…`, com a claim) não é membro da `crodiloja`: no backup `2026-12-22-pos-r9`, lido só no aparelho, os 2 membros dela são outras contas. Depois da R10, cada carga do app pede o motivo antes de abrir a `crodiloja`, mesmo quando ele só vai ao painel da Plataforma.
+- **Riscos e pontos de atenção:**
+  - **atrito para o admin:** o registro vale para a carga do app, então o admin informa um motivo a cada vez que abre o app, inclusive só para chegar ao painel, que fica dentro de uma loja. É o que pedem a D-71 e a ficha ("em toda entrada"). Se ficar pesado, guardar o registro por um tempo no aparelho seria uma decisão nova;
+  - a nova tentativa cobre uma disputa entre dois aparelhos. Com três ou mais gravando ao mesmo tempo, uma gravação ainda pode falhar. A do `ultimoContexto` não segura a entrada, e a dos aceites mostra o erro no `TermosGate`, que pode ser repetido;
+  - a `UnidadeDeTrabalho` em memória não modela a disputa entre transações; a disputa só é testada na integração.
+- **Como reverter:** `git revert` do commit. Sem dado nem regra a desfazer: o `Usuarios/{uid}` continua com os mesmos campos.
 - **Pendências geradas:** nenhuma.

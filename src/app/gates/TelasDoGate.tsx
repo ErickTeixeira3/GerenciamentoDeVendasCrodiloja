@@ -1,8 +1,12 @@
 // As telas do `EmpresaLojaGate` (F4-T06.a; plano §4.6): a escolha da loja (`/escolher`), "sem acesso" e a falha ao
 // carregar as lojas da conta (e, desde a F4-T06.b, ao preparar o aparelho para a conta). CSS Modules desde a F5-T02.d.
-import type { ReactNode } from 'react';
+// Desde a F12-T06: o motivo da falha ou da falta de acesso, e o motivo do acesso da plataforma (D-71, AF-20).
+import { useState, type FormEvent, type ReactNode } from 'react';
 
+import { validarMotivoDeAcesso } from '@modulos/admin/publico/dominio';
 import type { LojaAcessivel } from '@plataforma/aplicacao/participacoes';
+import type { Result } from '@plataforma/dominio/erros';
+import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 
 import css from './Gates.module.css';
@@ -42,12 +46,85 @@ export function TelaDeEscolha({
   );
 }
 
-export function TelaSemAcesso({ email, sair }: { email: string; sair: () => void }) {
+/** "Sem acesso": a conta sem loja nenhuma ou, com `mensagem`, o motivo da loja negada (F12-T06). */
+export function TelaSemAcesso({
+  email,
+  sair,
+  mensagem = t('shell.gate.semAcesso.mensagem', { email }),
+  outraLoja,
+}: {
+  email: string;
+  sair: () => void;
+  mensagem?: string;
+  /** Com outras lojas, leva à escolha. */
+  outraLoja?: (() => void) | undefined;
+}) {
   return (
-    <Moldura titulo={t('shell.gate.semAcesso.titulo')} mensagem={t('shell.gate.semAcesso.mensagem', { email })}>
-      <button type="button" className={css.botao} onClick={sair}>
-        {t('shell.gate.sair')}
-      </button>
+    <Moldura titulo={t('shell.gate.semAcesso.titulo')} mensagem={mensagem}>
+      <div className={css.linha}>
+        {outraLoja && (
+          <button type="button" className={css.botao} onClick={outraLoja}>
+            {t('shell.gate.outraLoja')}
+          </button>
+        )}
+        <button type="button" className={css.botao} onClick={sair}>
+          {t('shell.gate.sair')}
+        </button>
+      </div>
+    </Moldura>
+  );
+}
+
+/**
+ * O motivo do acesso da plataforma (D-71, AF-20): o admin que não é membro da empresa informa o motivo, que vai para
+ * a auditoria dela, antes de a loja abrir.
+ */
+export function TelaDoMotivo({
+  empresa,
+  registrar,
+  sair,
+}: {
+  empresa: string;
+  registrar: (motivo: string) => Promise<Result<void>>;
+  sair: () => void;
+}) {
+  const [motivo, setMotivo] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    const valido = validarMotivoDeAcesso(motivo);
+    if (!valido.ok) {
+      setErro(t('admin.acesso.motivoCurto'));
+      return;
+    }
+    setErro(null);
+    setEnviando(true);
+    const r = await registrar(valido.motivo);
+    setEnviando(false);
+    if (!r.ok) setErro(mensagemDoErro(r.erro));
+  };
+  return (
+    <Moldura titulo={t('shell.gate.motivo.titulo')} mensagem={t('shell.gate.motivo.mensagem', { empresa })}>
+      <form className={css.formulario} onSubmit={(e) => void enviar(e)}>
+        <label className={css.campo}>
+          <span>{t('admin.acesso.motivo')}</span>
+          <textarea value={motivo} rows={3} maxLength={500} onChange={(e) => setMotivo(e.target.value)} />
+        </label>
+        {erro && (
+          <p role="alert" className={css.aviso}>
+            {erro}
+          </p>
+        )}
+        <div className={css.linha}>
+          <button type="submit" className={css.primario} disabled={enviando}>
+            {t('admin.acesso.confirmar')}
+          </button>
+          <button type="button" className={css.botao} onClick={sair}>
+            {t('shell.gate.sair')}
+          </button>
+        </div>
+      </form>
     </Moldura>
   );
 }

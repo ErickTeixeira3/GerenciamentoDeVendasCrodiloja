@@ -76,6 +76,13 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'shell.gate.falha.titulo': 'Não foi possível carregar as lojas da conta',
   'shell.gate.falha.mensagem': 'Verifique a conexão e tente de novo.',
   'shell.gate.tentar': 'Tentar de novo',
+  'shell.gate.outraLoja': 'Escolher outra loja',
+  'shell.gate.negado': 'A conta {email} não tem acesso à loja {loja} da empresa {empresa}.',
+  'shell.gate.negado.empresa.encerrada': 'A empresa {empresa} está encerrada: as lojas dela não abrem mais.',
+  'shell.gate.abrir.titulo': 'Não foi possível abrir a loja',
+  'shell.gate.motivo.titulo': 'Acesso da plataforma',
+  'shell.gate.motivo.mensagem':
+    'Esta conta é admin da plataforma e não é membro da empresa {empresa}. O acesso fica registrado na auditoria da empresa, com o motivo.',
   'shell.gate.acessoPerdido': 'O seu acesso a esta loja foi desativado ou removido. A conta saiu da loja.',
   'shell.gate.sair': 'Sair',
   // Conta no aparelho (F4-T06.b)

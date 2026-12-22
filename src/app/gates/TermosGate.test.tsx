@@ -16,8 +16,9 @@ describe('TermosGate (F8-T13)', () => {
     const user = userEvent.setup();
     const salvarAceites = vi.fn<RepositorioDeUsuario['salvarAceites']>(async () => sucesso(undefined));
     const usuario: RepositorioDeUsuario = {
-      lerPerfil: async () => sucesso({ uid: 'u1', nome: 'Ana', aceites: [], versao: 1 }),
+      lerPerfil: async () => sucesso({ uid: 'u1', nome: 'Ana', aceites: [], ultimoContexto: null, versao: 1 }),
       salvarAceites,
+      salvarUltimoContexto: async () => sucesso(undefined),
     };
 
     render(
@@ -51,8 +52,9 @@ describe('TermosGate (F8-T13)', () => {
       em: RELOGIO.agora(),
     }));
     const uOk: RepositorioDeUsuario = {
-      lerPerfil: async () => sucesso({ uid: 'u1', nome: 'Ana', aceites: aceitos, versao: 2 }),
+      lerPerfil: async () => sucesso({ uid: 'u1', nome: 'Ana', aceites: aceitos, ultimoContexto: null, versao: 2 }),
       salvarAceites: async () => sucesso(undefined),
+      salvarUltimoContexto: async () => sucesso(undefined),
     };
     const { unmount } = render(
       <TermosGate uid="u1" usuario={uOk} relogio={RELOGIO} sair={() => undefined}>
@@ -65,6 +67,7 @@ describe('TermosGate (F8-T13)', () => {
     const uOffline: RepositorioDeUsuario = {
       lerPerfil: async () => falha(erroApp('rede.indisponivel')),
       salvarAceites: async () => sucesso(undefined),
+      salvarUltimoContexto: async () => sucesso(undefined),
     };
     render(
       <TermosGate uid="u1" usuario={uOffline} relogio={RELOGIO} sair={() => undefined}>

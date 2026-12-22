@@ -3,6 +3,7 @@
 // - A da sessão é aberta para uma conta, empresa e loja e descartada na troca: Unidade de Trabalho, armazenamento local
 //   com chaves da sessão, limites, contador de uso, repositórios e casos de uso v2, e a store da sessão com ator,
 //   recursos do plano e avisos de situação (D-83).
+// A entrada numa loja (lojas da conta, acesso da plataforma, situação e fuso) fica em `entradaNaLoja.ts` (F12-T06).
 import {
   criarColecoesDaSessao,
   criarSelecoesDaSessao,
@@ -17,6 +18,7 @@ import {
   MODULOS_DE_DADOS,
 } from './modulos';
 import { criarServicosDaSessaoF8, criarServicosGlobaisF8 } from './composicaoF8';
+import { criarEntradaNaLoja, FUSO_PADRAO, type EmpresaELoja, type OpcoesDaSessao } from './entradaNaLoja';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, PRODUTOS } from '@modulos/catalogo/colecoes';
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
 import { DEPOSITOS } from '@modulos/estoque/colecoes';
@@ -48,20 +50,9 @@ import type { Ator } from '@plataforma/acesso/acesso';
 import { criarArmazenamentoDaSessao, type ArmazenamentoLocal } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { CacheDoAparelho } from '@plataforma/aplicacao/aparelho';
 import type { Autenticacao, ContaLogada } from '@plataforma/aplicacao/autenticacao';
-import {
-  ATOR_SEM_ACESSO,
-  atorNaEmpresa,
-  lojasAcessiveis,
-  podeNaLoja,
-  type FonteDeParticipacoes,
-  type LojaAcessivel,
-} from '@plataforma/aplicacao/participacoes';
+import { ATOR_SEM_ACESSO, podeNaLoja, type FonteDeParticipacoes } from '@plataforma/aplicacao/participacoes';
 import type { ContadorDeUso, ContextoDaSessao, GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
-import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
-import { PLANO_INTERNO, type Limites, type Recursos } from '@plataforma/assinatura/assinatura';
-import { acessoPelaSituacao, type AvisoDaSituacao } from '@plataforma/assinatura/situacao';
-import { dataDoInstante } from '@plataforma/dominio/datas';
-import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
+import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
 import type { IdentidadeDoEvento } from '@plataforma/dominio/eventos';
 import {
   assinantesSemEvento,
@@ -70,7 +61,7 @@ import {
   type AssinanteDeEvento,
 } from '@plataforma/eventos/registros';
 import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
-import type { DadosDaSessao, FonteDeDados } from '@plataforma/infra/fonteDeDados';
+import type { FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import { criarLimitesV2 } from '@plataforma/infra/limites';
 import { criarParticipacoesV2 } from '@plataforma/infra/participacoes/v2';
 import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
@@ -81,7 +72,6 @@ import {
   COLECAO_DE_EMPRESAS,
   COLECAO_DE_LOJAS,
   COLECAO_DE_MEMBROS,
-  COLECAO_DE_USUARIOS,
   COLECAO_DO_SISTEMA,
   COLECAO_DO_USO_ATUAL,
   COLECAO_DO_USO_DO_MES,
@@ -107,17 +97,7 @@ export interface AdaptadoresDoApp {
   readonly aparelho?: Pick<CacheDoAparelho, 'esperarEnvios'>;
 }
 
-/** A empresa e a loja em que a conta entra (a conta vem à parte). */
-export type EmpresaELoja = Omit<ContextoDaSessao, 'uid'>;
-
-export interface OpcoesDaSessao {
-  readonly assinatura?: { readonly limites: Limites; readonly recursos: Recursos };
-  readonly avisos?: readonly AvisoDaSituacao[];
-  readonly soLeitura?: boolean;
-  readonly fusoHorario?: string;
-  /** Dados já abertos da fonte (quando `entrarNaLoja` leu `Lojas/{lojaId}` antes). */
-  readonly dados?: DadosDaSessao;
-}
+export type { EmpresaELoja, OpcoesDaSessao };
 
 /** Pontos de extensão abertos ao app (D-73): recebem as entradas antes de congelar. */
 export interface RegistrosDeExtensao {
@@ -125,22 +105,12 @@ export interface RegistrosDeExtensao {
   readonly contribuidoresDoLoteDeVenda: Registro<ContribuidorDoLoteDeVendaV2>;
 }
 
-const FUSO_PADRAO = 'America/Sao_Paulo';
 const EMPRESAS = chaveDaColecao(COLECAO_DE_EMPRESAS);
 const LOJAS = chaveDaColecao(COLECAO_DE_LOJAS);
 const MEMBROS = chaveDaColecao(COLECAO_DE_MEMBROS);
-const USUARIOS = chaveDaColecao(COLECAO_DE_USUARIOS);
 const AUDITORIA = chaveDaColecao(COLECAO_DE_AUDITORIA);
 const USO_ATUAL = chaveDaColecao(COLECAO_DO_USO_ATUAL);
 const USO_DO_MES = chaveDaColecao(COLECAO_DO_USO_DO_MES);
-
-function extrairAssinatura(empresa: Dados | null) {
-  const a = (empresa?.['assinatura'] ?? {}) as Dados;
-  const limites = (a['limites'] ?? PLANO_INTERNO.limites) as Limites;
-  const recursos = (a['recursos'] ?? PLANO_INTERNO.recursos) as Recursos;
-  const testeAte = dataDoInstante(a['testeAte']);
-  return { limites, recursos, testeAte };
-}
 
 function criarExtensoes(
   eventos: Registro<IdentidadeDoEvento>,
@@ -339,6 +309,17 @@ export function criarComposicaoDoApp(
     };
   };
 
+  const entrada = criarEntradaNaLoja({
+    participacoes,
+    leitorGlobal,
+    abrirDados: (onde) => fonteDeDados.abrirSessao(onde),
+    relogio: adaptadores.relogio,
+    usuario: servicosF8.usuario,
+    acessoRegistrado: servicosF8.acessosDaPlataforma.registrado,
+    chaves: { empresas: EMPRESAS, lojas: LOJAS },
+    abrirSessao,
+  });
+
   return {
     colecoes,
     eventos,
@@ -350,48 +331,8 @@ export function criarComposicaoDoApp(
     usuario: servicosF8.usuario,
     admin: servicosF8.admin,
     convitePublico: servicosF8.convitePublico,
-    async lojasDaConta(conta: ContaLogada): Promise<Result<readonly LojaAcessivel[]>> {
-      const r = await participacoes.daConta(conta.uid);
-      return r.ok ? sucesso(lojasAcessiveis(r.valor)) : r;
-    },
-    async entrarNaLoja(conta: ContaLogada, onde: EmpresaELoja) {
-      const r = await participacoes.daConta(conta.uid);
-      if (!r.ok) return r;
-      const ator = atorNaEmpresa(r.valor, onde.empresaId);
-      const participa = ator.admin || r.valor.participacoes.some((p) => p.empresaId === onde.empresaId);
-      let opcoes: OpcoesDaSessao = {};
-      if (participa) {
-        const empresaDoc = await leitorGlobal.lerDocumento({ colecao: EMPRESAS, id: onde.empresaId }).catch(() => null);
-        const assinatura = extrairAssinatura(empresaDoc);
-        let avisos: readonly AvisoDaSituacao[] = [];
-        let soLeitura = false;
-        if (empresaDoc) {
-          const situacao = String(empresaDoc['situacao'] ?? 'ativa');
-          const situacaoLojas = (empresaDoc['situacaoLojas'] ?? {}) as Readonly<Record<string, string>>;
-          const acesso = acessoPelaSituacao(
-            { situacao, testeAte: assinatura.testeAte, situacaoLojas },
-            onde.lojaId,
-            ator.admin,
-            adaptadores.relogio.agora(),
-          );
-          if (!acesso.entra) return falha(erroApp('acesso.negado', { detalhes: { motivo: acesso.motivo } }));
-          avisos = acesso.avisos;
-          soLeitura = acesso.soLeitura;
-        }
-        const dados = fonteDeDados.abrirSessao(onde);
-        const lojaDoc = await dados.leitor.lerDocumento({ colecao: LOJAS, id: onde.lojaId }).catch(() => null);
-        const fuso = (lojaDoc?.['localizacao'] as Dados | undefined)?.['fusoHorario'];
-        opcoes = {
-          assinatura: { limites: assinatura.limites, recursos: assinatura.recursos },
-          avisos,
-          soLeitura,
-          fusoHorario: typeof fuso === 'string' && fuso ? fuso : FUSO_PADRAO,
-          dados,
-        };
-        void fonteDeDados.salvarUltimoContexto(USUARIOS, conta.uid, onde);
-      }
-      return sucesso(abrirSessao(conta, onde, ator, opcoes));
-    },
+    lojasDaConta: entrada.lojasDaConta,
+    entrarNaLoja: entrada.entrarNaLoja,
   };
 }
 

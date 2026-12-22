@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { criarComposicaoDoApp } from './composicao';
 import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
@@ -10,12 +10,24 @@ import { resolverPermissoes } from '@plataforma/acesso/acesso';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
 import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 
-function composicaoEmMemoria(opcoes: { readonly admin?: boolean } = {}) {
+/** `membro`: a conta também é membro da `crodiloja` (padrão: só quem não é admin). */
+function composicaoEmMemoria(
+  opcoes: { readonly admin?: boolean; readonly membro?: boolean; readonly empresaQueFalha?: boolean } = {},
+) {
   const relogio = criarRelogioManual(new Date('2026-12-10T12:00:00Z'));
   const banco = criarBancoEmMemoria(relogio);
   const armazenamento = criarArmazenamentoEmMemoria();
   const app = criarComposicaoDoApp({
-    criarFonteDeDados: (colecoes) => criarFonteEmMemoria(banco, colecoes),
+    criarFonteDeDados: (colecoes) => {
+      const fonte = criarFonteEmMemoria(banco, colecoes);
+      if (!opcoes.empresaQueFalha) return fonte;
+      // A leitura de `Empresas/{empresaId}` falha (F12-T06, AF-21): sem conexão e sem cache, ou regra que nega.
+      const leitor = fonte.leitorGlobal();
+      return {
+        ...fonte,
+        leitorGlobal: () => ({ ...leitor, lerDocumento: () => Promise.reject(erroApp('rede.indisponivel')) }),
+      };
+    },
     relogio,
     geradorDeId: criarGeradorSequencial(),
     armazenamento,
@@ -28,7 +40,7 @@ function composicaoEmMemoria(opcoes: { readonly admin?: boolean } = {}) {
     participacoes: criarParticipacoesEmMemoria({
       u1: {
         admin: Boolean(opcoes.admin),
-        participacoes: opcoes.admin
+        participacoes: !(opcoes.membro ?? !opcoes.admin)
           ? []
           : [
               {
@@ -93,7 +105,8 @@ describe('raiz de composição (v2)', () => {
     expect(estado.recursos).toEqual({ lotes: true });
     expect(estado.avisos).toEqual(['empresa.testeVencido']);
     expect(estado.soLeitura).toBe(false);
-    expect(banco.ler('Usuarios/u1')?.['ultimoContexto']).toEqual(LOJA);
+    // A última loja vai pelo repositório do usuário, sem segurar a entrada (F12-T06, AF-12).
+    await vi.waitFor(() => expect(banco.ler('Usuarios/u1')?.['ultimoContexto']).toEqual(LOJA));
 
     // Empresa suspensa → entra em somente leitura
     banco.semear('Empresas/crodiloja', {
@@ -116,6 +129,47 @@ describe('raiz de composição (v2)', () => {
     // Quem não participa entra sem acesso (o gate da F4-T06 mostra "sem acesso")
     const estranho = await app.entrarNaLoja({ uid: 'u9', email: null }, LOJA);
     expect(estranho.ok && estranho.valor.sessao.getState().ator.permissoes.empresa).toEqual([]);
+  });
+
+  it('a leitura da empresa que falha não abre a sessão: o erro volta para o gate (F12-T06, AF-21)', async () => {
+    const { app } = composicaoEmMemoria({ empresaQueFalha: true });
+    expect(await app.entrarNaLoja(CONTA, LOJA)).toMatchObject({ ok: false, erro: { codigo: 'rede.indisponivel' } });
+  });
+
+  it('admin numa empresa de cliente: pede o motivo, entra depois do registro e não pede de novo na mesma empresa (F12-T06, D-71)', async () => {
+    const { app, banco } = composicaoEmMemoria({ admin: true });
+    banco.semear('Empresas/crodiloja', { situacao: 'ativa', situacaoLojas: { principal: 'ativa', filial: 'ativa' } });
+
+    const semMotivo = await app.entrarNaLoja(CONTA, LOJA);
+    expect(semMotivo).toMatchObject({
+      ok: false,
+      erro: { codigo: 'acesso.motivoNecessario', detalhes: { empresaId: 'crodiloja' } },
+    });
+    expect(banco.caminhos().filter((c) => c.includes('/Auditoria/'))).toEqual([]);
+
+    expect((await app.admin.registrarAcessoDaPlataforma('crodiloja', 'Suporte ao titular')).ok).toBe(true);
+    const acessos = banco.caminhos().filter((c) => c.startsWith('Empresas/crodiloja/Auditoria/AcessoDaPlataforma-'));
+    expect(acessos).toHaveLength(1);
+    expect(banco.ler(acessos[0] ?? '')).toMatchObject({
+      evento: 'AcessoDaPlataforma',
+      resumo: 'Suporte ao titular',
+      uid: 'u1',
+    });
+
+    const comMotivo = await app.entrarNaLoja(CONTA, LOJA);
+    expect(comMotivo.ok && comMotivo.valor.sessao.getState().ator.admin).toBe(true);
+    expect((await app.entrarNaLoja(CONTA, { empresaId: 'crodiloja', lojaId: 'filial' })).ok).toBe(true);
+    // Outra empresa pede de novo.
+    expect(await app.entrarNaLoja(CONTA, { empresaId: 'outra', lojaId: 'principal' })).toMatchObject({
+      ok: false,
+      erro: { codigo: 'acesso.motivoNecessario' },
+    });
+  });
+
+  it('admin que também é membro da empresa entra sem motivo: não é acesso da plataforma (D-71)', async () => {
+    const { app, banco } = composicaoEmMemoria({ admin: true, membro: true });
+    banco.semear('Empresas/crodiloja', { situacao: 'ativa', situacaoLojas: { principal: 'ativa' } });
+    expect((await app.entrarNaLoja(CONTA, LOJA)).ok).toBe(true);
   });
 
   it('se as participações falham, não abre a sessão', async () => {

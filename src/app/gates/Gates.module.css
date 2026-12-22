@@ -46,6 +46,44 @@
   cursor: pointer;
 }
 
+/* O motivo do acesso da plataforma (F12-T06) */
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-6);
+  width: min(420px, 100%);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.campo textarea {
+  padding: var(--espaco-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.aviso {
+  margin: 0;
+  padding: var(--espaco-5);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-light);
+  color: var(--danger);
+  font-size: 13px;
+}
+
 /* VersionGate */
 .versao {
   display: flex;

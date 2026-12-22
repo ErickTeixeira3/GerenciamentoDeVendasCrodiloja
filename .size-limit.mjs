@@ -16,7 +16,8 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * empresa e loja: `lerSeExiste`, `criarSoALoja` e os passos pulados, medido em 249,03 kB; `todos` na F11-T07.a, R-0199,
  * pela exclusão de depósito retomável: o planejamento em lotes, o padrão novo e o participante das origens, medido em
  * 465,32 kB; `todos` e `depoisDoLogin` na F12-T04, R-0206, pelo modo somente leitura nas telas e pela sessão que
- * acompanha o membro no gate, medidos em 466,57 kB e 250,03 kB);
+ * acompanha o membro no gate, medidos em 466,57 kB e 250,03 kB; `todos` na F12-T06, R-0207, pela tela do motivo do
+ * acesso da plataforma, pelos motivos da falha no gate e pelo repositório único de `Usuarios/{uid}`, medido em 467,5 kB);
  * as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
@@ -42,7 +43,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 467,
+  todos: 468,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);
