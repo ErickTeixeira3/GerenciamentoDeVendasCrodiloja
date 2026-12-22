@@ -231,6 +231,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0205](#r-0205) | 2026-12-22 | F12-T07 | Tenancy e dependência nas regras: chave dos erros enviados com conta, empresa e loja (AF-22); `edicao.editar` em `origens` e o gerador recusa ação de módulo fora do dono (AF-23); o gerente de loja lê só os membros e convites das suas lojas, com a consulta pela loja provada pelas regras (AF-24, D-94); SHELL-34 | Não |
 | [R-0206](#r-0206) | 2026-12-22 | F12-T04 | Só leitura em todas as telas: PDV, edição e cancelamento, Preços, Promoções e Formas perguntam pela ação, que nega com a empresa suspensa ou a loja encerrada (AF-17); a sessão ouve o membro, troca o ator pelo `atualizarAtor` e tira da loja quem perde o acesso (AF-18); SHELL-35 e SHELL-36 | Não |
 | [R-0207](#r-0207) | 2026-12-22 | F12-T06 | Entrada na loja: o admin que não é membro registra o motivo antes de abrir a loja, também pela URL e pela última loja lembrada (AF-20, D-71); a leitura da empresa que falha não abre a sessão e o gate mostra o motivo de cada recusa (AF-21); `Usuarios/{uid}` num repositório só, com o `ultimoContexto` lido (AF-12); SHELL-37 e SHELL-38 | Não |
+| [R-0208](#r-0208) | 2026-12-22 | F12-T05 | Convite: só liga uma conta que já existe, com o texto da D-90 e sem "Criar senha"; a conta que entra prepara o aparelho, e o "Sair" do convite só sai sem envios pendentes (AF-19, RSK-20); `email_verified` fora do aceite, com a conta criada pelo console; testes de regras do aceite; SHELL-39 | Não |
 
 ## Modelo de entrada
 
@@ -6885,4 +6886,75 @@ Copie o bloco abaixo para cada entrada nova.
   - a nova tentativa cobre uma disputa entre dois aparelhos. Com três ou mais gravando ao mesmo tempo, uma gravação ainda pode falhar. A do `ultimoContexto` não segura a entrada, e a dos aceites mostra o erro no `TermosGate`, que pode ser repetido;
   - a `UnidadeDeTrabalho` em memória não modela a disputa entre transações; a disputa só é testada na integração.
 - **Como reverter:** `git revert` do commit. Sem dado nem regra a desfazer: o `Usuarios/{uid}` continua com os mesmos campos.
+- **Pendências geradas:** nenhuma.
+
+## R-0208
+
+**2026-12-22 · F12-T05 · Convite: só conta existente, aparelho preparado e saída sem envios pendentes (AF-19, D-90)**
+
+- **Decisões e IDs:** F12-T05; AF-19; D-90 (resposta à Q-34, opção a); F4-T06 e RSK-20 (trocar de conta só sem envios pendentes); F8-T11 (convites); checklist SHELL-39 (novo).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0208)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:rules`, do `test:integracao` e do `test:e2e`. Nada foi lido nem gravado na produção.
+- **O que foi feito:**
+  1. **Só conta existente (D-90, opção a):** `src/modulos/equipe/ui/TelaDeConvite.tsx` perdeu o modo "Criar senha" e o "Já tenho conta". Sem conta aberta, um texto (`convite.semConta`) explica que o convite só vale para uma conta que já existe: quem enviou o convite pede a conta ao administrador da plataforma, com o e-mail convidado, e a senha é definida em "Esqueci minha senha". O formulário pede o nome, o e-mail e a senha de uma conta existente. Os textos `convite.modo.*` e `convite.senhaInvalida.*` saíram do catálogo (`src/plataforma/i18n/textos/fase8.pt-BR.ts`).
+  2. **Aparelho preparado (F4-T06):** a tela recebe `prepararConta`, e a conta que entra pelo convite prepara o aparelho antes de ler ou gravar:
+     - com a conta já aberta, a leitura do convite espera o preparo; se o aparelho não fica pronto (`aparelho.cacheEmUso`, outra aba aberta), a tela mostra o motivo e oferece só "Sair" e "Ir para o login";
+     - no login pelo convite, o preparo vem logo depois do `entrar` e antes da leitura e do aceite;
+     - `src/app/TelaDeConviteRota.tsx` passa o aceite resolvido a cada chamada (`composicaoDoApp().convitePublico`), porque preparar o aparelho para outra conta descarta o Firestore da anterior;
+     - `prepararConta` (`src/app/composicao.firebase.ts`) devolve a preparação em curso quando já há uma para a mesma conta: o login pelo convite e a leitura disparada pela troca da conta não limpam o cache duas vezes.
+  3. **Saída sem envios pendentes (RSK-20):** o "Sair" do convite usa o `sairDaConta`, o mesmo da barra, que espera os envios por até 3 s e devolve `aparelho.enviosPendentes` se não subiram. A tela mostra o motivo, desliga o botão enquanto espera e mantém a conta aberta. Antes, chamava `autenticacao.sair()` direto.
+  4. **`email_verified` (D-90):** fica fora do aceite, e as regras não mudaram:
+     - a D-90 só põe o `email_verified` no aceite se as contas criadas pelo admin puderem nascer verificadas;
+     - o admin cria a conta pelo console do Firebase, que a cria sem o e-mail verificado, e o projeto não tem ferramenta que crie contas;
+     - quando o cadastro pelo convite for religado (opção b, depois do *Enforce* do App Check), o `email_verified` passa a ser obrigatório. O `criarConta` da porta `Autenticacao` e a política de senha (`src/modulos/equipe/dominio/senha.ts`) ficam para essa opção.
+  5. **Runbook** `docs/runbooks/usuarios-e-papeis.md` §2: como o admin cria a conta de quem não tem (console, senha aleatória não repassada, "Esqueci minha senha"), o porquê de o aceite não exigir `email_verified` e o "Sair" do convite só sem envios pendentes. Saiu a observação de que o convite exigia o cadastro de e-mail e senha ligado no Auth.
+- **Por quê:** AF-19:
+  - o "Sair" do convite saía sem esperar os envios pendentes, fora do `prepararConta`, e as vendas feitas sem rede podiam ir embora com o cache;
+  - com o cadastro público desligado, criar a conta pelo convite falhava, e a pessoa sem conta não conseguia entrar.
+- **Mudança visível:**
+  - SHELL-39: o convite explica que liga só uma conta existente e não oferece "Criar senha"; o "Sair" do convite não sai com envios pendentes e diz por quê;
+  - o teste "F8-T11: aceite de convite ponta a ponta" do `fase8.spec.ts` passou a criar a conta antes, como o admin faz, e a entrar com ela pelo convite. Antes, a conta era criada na própria tela (D-90; AGENTS §2.6).
+- **Arquivos:**
+  - novos: `tests/rules/v2/conviteAceite.test.ts` e `tests/e2e/convite.spec.ts`;
+  - alterados:
+    - `src/modulos/equipe/ui/{TelaDeConvite.tsx, TelaDeConvite.test.tsx}`;
+    - `src/app/{TelaDeConviteRota.tsx, composicao.firebase.ts}`;
+    - `src/plataforma/i18n/textos/fase8.pt-BR.ts` e `tests/e2e/fase8.spec.ts`;
+  - documentação:
+    - plano: o status da F12-T05, com a conclusão sobre o `email_verified`;
+    - diagnóstico: o SHELL-39 no §9;
+    - matriz de verificação: o SHELL-39, com 217 itens e 97 com E2E;
+    - MAPA: uma linha nova, a tela de convite;
+    - runbook `docs/runbooks/usuarios-e-papeis.md`;
+    - este registro.
+- **Testes:**
+  - unidade: `src/modulos/equipe/ui/TelaDeConvite.test.tsx` (3 casos, eram 2):
+    - sem conta, o texto da D-90 aparece, sem "Criar senha" nem "Já tenho conta"; a senha errada não aceita, e a certa entra, prepara o aparelho antes do aceite e aceita com a conta;
+    - o aparelho que não fica pronto (outra aba) não lê nem aceita o convite;
+    - com outra conta aberta, "Sair" não sai com envios pendentes, diz por quê, e sai quando eles sobem;
+  - regras: `tests/rules/v2/conviteAceite.test.ts` (novo, 8 casos), o lote do aceite como o app grava:
+    - a conta com o e-mail do convite aceita; o e-mail é comparado sem diferenciar maiúsculas;
+    - a conta sem o e-mail verificado aceita (D-90, opção a);
+    - outro e-mail, ou nenhum, é negado; o convite vencido e o cancelado também;
+    - o aceite não muda o papel nem as lojas do convite (gerente em vez de vendedor, outra loja, uma loja a mais, gerente da empresa);
+    - uma conta de outra empresa, com o próprio e-mail, é negada;
+    - um vendedor de outra loja da mesma empresa não amplia o próprio papel pelo convite, nem com o e-mail convidado;
+  - E2E:
+    - `convite.spec.ts` (novo, @SHELL-39 @SHELL-31): com rede, o convite recusa a conta de outro e-mail; sem rede, uma venda fica pendente, e o "Sair" do convite não sai e mostra o aviso; com a rede de volta, a venda sobe, a conta sai e a tela pede a conta do convite;
+    - `fase8.spec.ts` › F8-T11 (@SHELL-39): a conta criada antes, o texto da D-90, nenhum "Criar senha" e o aceite até o PDV;
+  - rodadas:
+    - `npm run verify`: 217 arquivos, 1.227 testes, 97,14% dos branches no domínio; `check:bundle` dentro dos limites (abertura 139,13 de 140 kB, depois do login 250,79 de 251, convite 1,38 de 2,5, todos 467,54 de 468);
+    - `npm run knip`: nada;
+    - `npm run test:rules`: 14 arquivos, 239 testes, 100,0% das 5.922 expressões;
+    - `npm run test:integracao`: 8 arquivos, 53 testes aprovados;
+    - `npm run test:e2e`: 76 aprovados (5,4 min), com o novo e o `fase8.spec.ts` ajustado.
+- **Como verificar:**
+  - rode `npx vitest run src/modulos/equipe/ui/TelaDeConvite.test.tsx`, `npm run test:rules -- conviteAceite` e `npm run test:e2e -- convite fase8`;
+  - na homologação, abra um convite sem conta (o texto e nenhum "Criar senha") e, com outra conta aberta e sem rede depois de uma venda, toque em "Sair" no convite.
+- **Impacto em dados de produção:** nenhum agora. Sai na R10 (F12-T08). Nenhuma regra mudou. Quem for convidado sem ter conta precisa que o admin crie a conta pelo console antes de abrir o link.
+- **Riscos e pontos de atenção:**
+  - uma conta criada pelo console nasce sem o e-mail verificado, e o aceite confere só o e-mail do token. Com o cadastro público desligado, só o admin cria contas, então o risco da AF-19 continua latente, como a auditoria registrou;
+  - a pessoa sem conta depende do admin. Se isso ficar pesado, uma operação `criar-conta` no `admin:plataforma`, que crie a conta já verificada, permitiria pôr o `email_verified` no aceite desde já: seria uma decisão nova;
+  - o E2E navega para o convite sem recarregar a página (`history.pushState`), porque sem rede a recarga não abriria o app.
+- **Como reverter:** `git revert` do commit. Sem dado nem regra a desfazer.
 - **Pendências geradas:** nenhuma.

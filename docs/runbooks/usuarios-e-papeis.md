@@ -17,8 +17,10 @@ Contas compartilhadas são aceitas (D-48); cada operação registra o `uid` da c
 1. Quem administra a equipe (`titular`, `gerente` da empresa ou `gerente` da loja para vendedores da própria loja) abre a seção **Equipe → Convidar**.
 2. Informa o e-mail, o papel na empresa ou nas lojas e gera o link de convite (`/convite/{empresaId}/{conviteId}`).
 3. Envia o link à pessoa convidada (expira em 7 dias).
-4. Ao abrir o link, a pessoa cria sua senha (ou entra se já tiver conta) e aceita o convite atomicamente: o documento `Membros/{uid}` é criado com as `permissoes` resolvidas no mesmo lote em que o convite muda para `aceito`.
-   - *Observação Spark (D-50):* no plano Spark sem Cloud Functions, o cadastro de conta nova pelo convite exige o cadastro de e-mail/senha habilitado no Auth; contas sem convite aceito não têm acesso a nenhuma empresa (barradas pelo `EmpresaLojaGate` e pelas regras do Firestore).
+4. Ao abrir o link, a pessoa entra com a conta do e-mail convidado e aceita o convite atomicamente: o documento `Membros/{uid}` é criado com as `permissoes` resolvidas no mesmo lote em que o convite muda para `aceito`. Contas sem convite aceito não têm acesso a nenhuma empresa (barradas pelo `EmpresaLojaGate` e pelas regras do Firestore).
+   - **Quem ainda não tem conta (D-90, F12-T05):** o cadastro público continua desligado, e o convite só liga uma conta que já existe; a tela do convite explica isso. O admin da plataforma cria a conta no console do Firebase (Authentication → Usuários → Adicionar usuário), com o e-mail convidado e uma senha aleatória que não é repassada a ninguém. A pessoa define a própria senha em "Esqueci minha senha", na tela de entrada, e depois abre o link do convite.
+   - **E-mail verificado:** a conta criada pelo console nasce sem o e-mail verificado, por isso o aceite não exige `email_verified` (D-90, opção a). Religar o cadastro pelo convite (F8-T11) só depois do *Enforce* do App Check (F8-T04), e então com o `email_verified` obrigatório no aceite (opção b).
+   - **Outra conta aberta no aparelho:** o "Sair" da tela do convite segue a regra da troca de conta e só sai sem envios pendentes (F4-T06). Sem rede, a tela avisa que há vendas ou alterações a enviar; com a rede de volta, elas sobem e a conta sai.
 
 ## 3. Alterar papel ou desativar membro
 

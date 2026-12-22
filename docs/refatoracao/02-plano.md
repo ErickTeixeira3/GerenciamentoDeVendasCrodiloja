@@ -2277,7 +2277,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - E2E do convite com envios pendentes, em que a saída é bloqueada;
       - E2E da entrada de quem não tem conta (D-90);
       - teste de regras do aceite.
-  - Status: planejada.
+  - Status: concluída (R-0208). A tela do convite só liga uma conta que já existe e explica como conseguir uma (D-90, opção a): o admin cria a conta no console do Firebase, e a pessoa define a senha em "Esqueci minha senha" (`docs/runbooks/usuarios-e-papeis.md`). A conta que entra pelo convite prepara o aparelho pelo `prepararConta`, e o "Sair" do convite usa o `sairDaConta`, que só sai sem envios pendentes (SHELL-39). **`email_verified`:** fica fora do aceite. O console do Firebase cria a conta sem o e-mail verificado, e o projeto não tem ferramenta que crie contas; a D-90 só põe o `email_verified` no aceite se essas contas puderem nascer verificadas, e o torna obrigatório quando o cadastro for religado (opção b). As regras não mudaram, e o aceite ganhou testes próprios (`tests/rules/v2/conviteAceite.test.ts`). O `criarConta` da porta `Autenticacao` e a política de senha (`src/modulos/equipe/dominio/senha.ts`) ficam para a opção b.
 - **F12-T06 · Entrada na loja, acesso do admin e `Usuarios/{uid}`** (AF-12, AF-20, AF-21, D-71).
   - **Ficha.**
     - **Altera:** `entrarNaLoja` (`src/app/composicao.ts`), `src/app/gates/EmpresaLojaGate.tsx` e o repositório de `Usuarios`.

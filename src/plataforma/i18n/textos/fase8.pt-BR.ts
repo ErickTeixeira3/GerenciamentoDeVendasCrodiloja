@@ -70,21 +70,18 @@ export const TEXTOS_FASE_8: Readonly<Record<string, string>> = {
   'erro.equipe.maisDeUmTitular': 'A empresa só pode ter um titular.',
   'erro.equipe.lojaSemGestor': 'Toda loja ativa precisa de ao menos um gestor.',
 
-  // Aceite de convite (F8-T11)
+  // Aceite de convite (F8-T11). Desde a F12-T05 (D-90), o convite só liga uma conta que já existe.
   'convite.titulo': 'Aceitar convite',
   'convite.invalido': 'Convite indisponível ou expirado.',
   'convite.emailDiferente': 'Entre com o e-mail {email} para aceitar este convite.',
-  'convite.modo.criar': 'Criar senha',
-  'convite.modo.entrar': 'Já tenho conta',
+  'convite.semConta':
+    'Entre com a sua conta para aceitar. Ainda não tem conta? O convite só vale para uma conta que já existe: peça a quem enviou o convite que solicite a sua ao administrador da plataforma, com o e-mail convidado. Para criar a senha, use "Esqueci minha senha" na tela de entrada.',
   'convite.campo.nome': 'Seu nome',
   'convite.campo.senha': 'Senha',
   'convite.aceitar': 'Aceitar convite',
   'convite.entrando': 'Processando...',
   'convite.aceito': 'Convite aceito.',
   'convite.irParaLogin': 'Ir para o login',
-  'convite.senhaInvalida.curta': 'A senha precisa ter pelo menos 8 caracteres.',
-  'convite.senhaInvalida.semLetra': 'A senha precisa conter ao menos uma letra.',
-  'convite.senhaInvalida.semNumero': 'A senha precisa conter ao menos um número.',
 
   // Empresa, Lojas, Assinatura e Exportação (F8-T09, F8-T10, F8-T12)
   'empresa.titulo': 'Empresa',

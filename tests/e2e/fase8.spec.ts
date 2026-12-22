@@ -178,7 +178,7 @@ test('DoD-25 e F8-T03: nova empresa começa vazia e isolada; vendedor da 2ª loj
   await expect(page.getByText('Custo')).toHaveCount(0);
 });
 
-test('F8-T11: aceite de convite ponta a ponta em /convite/:empresaId/:conviteId criando conta e entrando como vendedor', async ({
+test('F8-T11: aceite de convite ponta a ponta em /convite/:empresaId/:conviteId com a conta criada pelo admin, entrando como vendedor (D-90) @SHELL-39', async ({
   page,
   banco,
 }) => {
@@ -200,11 +200,16 @@ test('F8-T11: aceite de convite ponta a ponta em /convite/:empresaId/:conviteId 
   await page.getByRole('button', { name: 'Sim, sair' }).click();
   await expect(page.getByRole('button', { name: /Entrar no Sistema/ })).toBeVisible();
 
+  // D-90 (F12-T05): com o cadastro público desligado, o convite só liga uma conta que já existe, e o admin cria a conta
+  // de quem não tem. A tela explica isso e não oferece "Criar senha".
+  await banco.emulador.criarConta({ uid: 'uid-novo-vend', email: 'novo-vend@teste.local' }, SENHA_DO_EMULADOR);
   await page.goto(`/convite/crodiloja/${conviteId}`);
   await expect(page.getByRole('heading', { name: 'Aceitar convite' })).toBeVisible();
+  await expect(page.getByText(/só vale para uma conta que já existe/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Criar senha' })).toHaveCount(0);
   await page.getByLabel('Seu nome').fill('Novo Vendedor E2E');
   await page.getByLabel('E-mail').fill('novo-vend@teste.local');
-  await page.getByLabel('Senha').fill('Senha1234');
+  await page.getByLabel('Senha').fill(SENHA_DO_EMULADOR);
   await page.getByRole('button', { name: 'Aceitar convite' }).click();
 
   // Aceita termos na 1ª entrada e cai no PDV com papel de vendedor

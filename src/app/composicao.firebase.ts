@@ -44,12 +44,25 @@ export function composicaoDoApp(): ComposicaoDoApp {
   return composicao;
 }
 
+/** A preparação em curso, para a mesma conta não limpar o cache duas vezes ao mesmo tempo (F12-T05). */
+let preparando: { readonly uid: string; readonly resultado: Promise<Result<boolean>> } | null = null;
+
 /**
  * Antes de carregar dados da conta que entrou (F4-T06.b): se o aparelho tinha outra conta, apaga o cache e as chaves
  * dela, e a composição passa a usar um Firestore novo. Erro `aparelho.cacheEmUso`: outra aba ainda usa o cache.
+ * Desde a F12-T05, a tela de convite também prepara a conta que entra por ela, logo depois do login e ao mesmo tempo
+ * que a leitura do convite: a segunda chamada para a mesma conta espera a primeira.
  */
-export const prepararConta = (uid: string): Promise<Result<boolean>> =>
-  prepararContaNoAparelho(armazenamento, cache, uid);
+export function prepararConta(uid: string): Promise<Result<boolean>> {
+  if (preparando?.uid === uid) return preparando.resultado;
+  const atual = { uid, resultado: prepararContaNoAparelho(armazenamento, cache, uid) };
+  preparando = atual;
+  const fim = () => {
+    if (preparando === atual) preparando = null;
+  };
+  void atual.resultado.then(fim, fim);
+  return atual.resultado;
+}
 
 /**
  * Sai da conta só sem envios pendentes (F4-T06.b; plano §4.6, passo 5): o cache da próxima conta seria apagado com
