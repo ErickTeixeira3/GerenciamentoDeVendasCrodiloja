@@ -84,6 +84,18 @@
       return d.versao == int(v) && entidade.versao == d.versao && entidade.atualizadoEm == request.time
         && d.vigenteDesde == request.time && d.diff(entidade).affectedKeys().hasOnly(['vigenteDesde']);
     }
+    // A entidade versionada só é gravada com a `Versoes/{versao}` no mesmo lote (D-75; AF-15, F12-T02).
+    function versaoNaEmpresa(e, colecao, id, v) {
+      return existsAfter(/databases/$(database)/documents/Empresas/$(e)/$(colecao)/$(id)/Versoes/$(v)); // [acesso]
+    }
+    function versaoNaLoja(e, l, colecao, id, v) {
+      return existsAfter(/databases/$(database)/documents/Empresas/$(e)/Lojas/$(l)/$(colecao)/$(id)/Versoes/$(v)); // [acesso]
+    }
+    // A conferência padrão da auditoria (D-74; AF-15, F12-T02): a entidade foi gravada neste lote, na versão da
+    // auditoria. Só as entidades que movem estoque (venda e movimentos) têm conferência própria com `estoqueDelta`.
+    function entidadeGravadaNoLote(a, doc) {
+      return doc.versao == a.versao && doc.atualizadoEm == request.time && a.estoqueDelta == null;
+    }
 
     // ——— Limites do plano (D-59; plano §5.5, "Limites à prova de adulteração") ———
     // O cadastro contado confere o próprio contador: depois == antes + delta, e cabe no limite quando sobe (`null` =

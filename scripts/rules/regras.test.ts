@@ -13,7 +13,8 @@ import { chaveDaColecao, declararColecao } from '@plataforma/registros/colecoes'
 
 import { TODOS_OS_ESQUEMAS } from '../modelo/manifestos';
 
-import { acessosDaExpressao, contarAcessos, funcoesDasRegras } from './acessos';
+import { acessosDaExpressao, acessosDaRegra, contarAcessos, funcoesDasRegras, type LoteDeReferencia } from './acessos';
+import { funcoesDaAuditoria } from './auditoria';
 import { condicao, funcaoDeEstrutura, nomeDaChave, regexDasRegras, semConferencia } from './estrutura';
 import { chaveDoMatch, montarRegras, type EntradaDaMontagem } from './montar';
 import { ARQUIVO_DAS_REGRAS_V2, montarRegrasV2 } from './regrasV2';
@@ -199,6 +200,52 @@ describe('montagem', () => {
     expect(problemas).toContain('11 acessos, acima de 10');
     expect(problemas).toContain('`pode` fora do formato');
     expect(problemas).toContain('empresa/Alheias: coleção declarada sem regra (dono outro)');
+  });
+
+  it('registra as conferências da auditoria com um acesso só (AF-15, F12-T02)', () => {
+    const conferencias = [
+      "function docDaAuditoriaDeCoisa(e, a) { return docNaEmpresa(e, 'Coisas', a.entidadeId); }",
+      "function docDaAuditoriaDeVenda(e, a) { return docNaLoja(e, a.lojaId, 'Vendas', a.entidadeId); }",
+      'function auditoriaDeVenda(a, doc) { return doc.versao == a.versao; }',
+    ].join('\n');
+    const r = funcoesDaAuditoria([{ arquivo: 'mod.rules', texto: conferencias }], ['Venda']);
+    expect(r.problemas).toEqual([]);
+    expect(r.entidades).toEqual(['Venda', 'Coisa']);
+    expect(r.texto).toContain(
+      "return a.entidade == 'Venda' ? docDaAuditoriaDeVenda(e, a)\n        : a.entidade == 'Coisa' ? docDaAuditoriaDeCoisa(e, a)\n        : null;",
+    );
+    expect(r.texto).toContain('caminho == null ? ehAdmin() : auditoriaDoDocumento(a, getAfter(caminho).data)');
+    expect(r.texto).toContain(
+      "a.entidade == 'Venda' ? auditoriaDeVenda(a, doc)\n        : entidadeGravadaNoLote(a, doc)",
+    );
+    expect(r.texto).not.toContain('auditoriaDeCoisa(a, doc)');
+    expect(contarAcessos(`${r.texto}\nmatch /x/{id} { allow create: if conferenciaDaAuditoria(e, a); }`)).toEqual([
+      { caminho: '/x/{id}', operacoes: 'create', acessos: 1 },
+    ]);
+
+    const erradas = [
+      'function auditoriaDeVelha(e, a) { return true; }',
+      'function auditoriaDeSolta(a, doc) { return true; }',
+    ].join('\n');
+    expect(funcoesDaAuditoria([{ arquivo: 'mod.rules', texto: erradas }], ['Nada']).problemas).toEqual([
+      'mod.rules: auditoriaDeVelha(e, a) no formato antigo; use docDaAuditoriaDeVelha(e, a)',
+      'auditoriaDeSolta(a, doc) sem docDaAuditoriaDeSolta(e, a)',
+      'Nada: na frente da auditoria sem docDaAuditoriaDeNada(e, a)',
+    ]);
+  });
+
+  it('mostra no cabeçalho o pior caso de cada lote de referência e acusa o que passa de 20 (RSK-24)', () => {
+    const lote = (nome: string, n: number): LoteDeReferencia => ({
+      nome,
+      documentos: Array.from({ length: n }, () => ['/Empresas/{e}/Coisas/{id}', 'write'] as const),
+    });
+    const comLeitura = certo.replace('allow write: if ', 'allow write: if get(/a) && get(/b) && ');
+    const m = montarRegras(minima(comLeitura, { lotes: [lote('pequeno', 3), lote('grande', 11)] }));
+    expect(m.texto).toContain('//   pequeno: 6 de 20 (2 + 2 + 2)');
+    expect(m.problemas).toEqual(['lote grande: 22 acessos, acima de 20']);
+    const semRegra = montarRegras(minima(certo, { lotes: [{ nome: 'x', documentos: [['/Nada/{id}', 'create']] }] }));
+    expect(semRegra.problemas).toEqual(['lote x: regra inexistente (/Nada/{id} create)']);
+    expect(acessosDaRegra(m.acessos, '/Empresas/{e}/Coisas/{id}', 'write')).toBe(2);
   });
 });
 

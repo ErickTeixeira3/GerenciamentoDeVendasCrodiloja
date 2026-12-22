@@ -15,10 +15,14 @@
         && usoConfere(e, 'depositos', deltaDaExclusao(), emp.assinatura);
     }
 
+    function docDaAuditoriaDeDeposito(e, a) { return docNaEmpresa(e, 'Depositos', a.entidadeId); }
+
     // ——— Saldos (contador, D-43 e D-74) ———
     // Nasce com o depósito, vazio; acompanha as lojas do depósito; e muda o saldo de cada variante exatamente pelo
     // `estoqueDelta` da auditoria nova do lote (venda, edição, cancelamento ou movimento). Sem laço nas regras: a
-    // conferência por variante é desenrolada até o teto (`deltaDoEstoqueConfere`, gerada).
+    // conferência por variante é desenrolada até o teto (`deltaDoEstoqueConfere`, gerada). Só a auditoria da venda e a
+    // dos movimentos aceitam o `estoqueDelta`, e cada uma nasce só com a própria entidade no lote (a venda ou o
+    // primeiro `MovimentosEstoque` da operação; AF-15, F12-T02): não há saldo mudado sem o registro.
     match /Empresas/{e}/Estoques/{dep} {
       allow read: if leitorDaEmpresa(e);
       allow create: if esquemaEmpresaEstoques(request.resource.data) && estoqueNovo(e, dep, request.resource.data);
@@ -70,6 +74,18 @@
         && (ehAdmin() || movimentadorDaLoja(membroDe(e), empresaDe(e), d.lojaId));
     }
     function movimentadorDaLoja(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'estoque.ajustar', l); }
+    // Conferência da auditoria da operação de estoque (AF-15, F12-T02): o primeiro movimento tem o id da operação
+    // (`Movimento-{id}-1`: o movimento avulso; `Reposicao-{id}-1`: o primeiro da reposição, os outros `{id}-{n}`),
+    // é gravado no mesmo lote e corresponde à primeira entrada do `estoqueDelta`.
+    function docDaAuditoriaDeMovimento(e, a) { return docNaEmpresa(e, 'MovimentosEstoque', a.entidadeId); }
+    function auditoriaDeMovimento(a, doc) { return movimentoDaOperacao(a, doc, null); }
+    function docDaAuditoriaDeReposicao(e, a) { return docNaEmpresa(e, 'MovimentosEstoque', a.entidadeId); }
+    function auditoriaDeReposicao(a, doc) { return movimentoDaOperacao(a, doc, a.entidadeId); }
+    function movimentoDaOperacao(a, doc, refId) {
+      return a.versao == 1 && a.estoqueDelta != null && doc.em == request.time && doc.refId == refId
+        && doc.lojaId == a.lojaId && doc.varianteId == a.estoqueDelta[0].varianteId
+        && doc.depositoId == a.estoqueDelta[0].depositoId && doc.delta == a.estoqueDelta[0].delta;
+    }
 
     // ——— Lotes (D-61): só com o recurso `lotes` ligado ———
     match /Empresas/{e}/Lotes/{id} {
@@ -78,6 +94,7 @@
         && lotesGravaveis(e);
     }
     function gestorDosLotes(m, emp) { return gravaNaEmpresa(m, emp) && pode(m, 'lote.editar', null); }
+    function docDaAuditoriaDeLote(e, a) { return docNaEmpresa(e, 'Lotes', a.entidadeId); }
     function lotesGravaveis(e) {
       let emp = empresaDe(e);
       return recursoLigado(emp, 'lotes') && (ehAdmin() || gestorDosLotes(membroDe(e), emp));
@@ -92,3 +109,4 @@
         && (ehAdmin() || configuradorDoEstoque(membroDe(e), empresaDe(e), l));
     }
     function configuradorDoEstoque(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'estoque.configurar', l); }
+    function docDaAuditoriaDeConfiguracaoEstoque(e, a) { return docNaLoja(e, a.entidadeId, 'Configuracoes', 'estoque'); }

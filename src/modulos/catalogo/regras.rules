@@ -22,7 +22,8 @@
     match /Empresas/{e}/Produtos/{id} {
       allow read: if leitorDaEmpresa(e);
       allow create, update: if esquemaEmpresaProdutos(request.resource.data)
-        && escritaNaEmpresa(e, id, 'Produto') && cadastroDoCatalogo(e, 'produtos');
+        && escritaNaEmpresa(e, id, 'Produto') && cadastroDoCatalogo(e, 'produtos')
+        && versaoNaEmpresa(e, 'Produtos', id, request.resource.data.versao);
     }
     match /Empresas/{e}/Produtos/{id}/Versoes/{v} {
       allow read: if leitorDaEmpresa(e);
@@ -40,3 +41,10 @@
       allow create, update: if esquemaEmpresaFotosProdutos(request.resource.data)
         && escritaNaEmpresa(e, id, 'FotoProduto') && cadastroDoCatalogo(e, 'fotos');
     }
+
+    // Conferência da auditoria (AF-15, F12-T02): a entidade do catálogo gravada no mesmo lote.
+    function docDaAuditoriaDeCategoria(e, a) { return docNaEmpresa(e, 'Categorias', a.entidadeId); }
+    function docDaAuditoriaDeColecao(e, a) { return docNaEmpresa(e, 'Colecoes', a.entidadeId); }
+    function docDaAuditoriaDeProduto(e, a) { return docNaEmpresa(e, 'Produtos', a.entidadeId); }
+    function docDaAuditoriaDeProdutoCusto(e, a) { return docNaEmpresa(e, 'ProdutosCustos', a.entidadeId); }
+    function docDaAuditoriaDeFotoProduto(e, a) { return docNaEmpresa(e, 'FotosProdutos', a.entidadeId); }

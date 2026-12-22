@@ -6,8 +6,10 @@
     match /Empresas/{e}/Lojas/{l}/RegrasPreco/{id} {
       allow read: if leitorDaLoja(e, l);
       allow create, update: if esquemaLojaRegrasPreco(request.resource.data) && escritaNaLoja(e, l, id, 'RegraPreco')
-        && (ehAdmin() || configuradorDosPrecos(membroDe(e), empresaDe(e), l));
+        && (ehAdmin() || configuradorDosPrecos(membroDe(e), empresaDe(e), l))
+        && versaoNaLoja(e, l, 'RegrasPreco', id, request.resource.data.versao);
     }
+    function docDaAuditoriaDeRegraPreco(e, a) { return docNaLoja(e, a.lojaId, 'RegrasPreco', a.entidadeId); }
     match /Empresas/{e}/Lojas/{l}/RegrasPreco/{id}/Versoes/{v} {
       allow read: if leitorDaLoja(e, l);
       allow create: if esquemaVersaoLojaRegrasPreco(request.resource.data)

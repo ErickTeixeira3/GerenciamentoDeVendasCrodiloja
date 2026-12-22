@@ -82,3 +82,35 @@ export function contarAcessos(texto: string): AcessosDaRegra[] {
   }
   return regras;
 }
+
+/** Um lote real do app: as regras (caminho do `match` e operação) de cada documento que ele grava. */
+export interface LoteDeReferencia {
+  readonly nome: string;
+  readonly documentos: readonly (readonly [caminho: string, operacao: string])[];
+}
+
+/** A conta estática de uma regra (caminho e operação); `null` se a regra não existe. */
+export function acessosDaRegra(acessos: readonly AcessosDaRegra[], caminho: string, operacao: string): number | null {
+  const regra = acessos.find((r) => r.caminho === caminho && r.operacoes.split(', ').includes(operacao));
+  return regra ? regra.acessos : null;
+}
+
+/** O pior caso de cada lote de referência (RSK-24): a soma da conta estática das regras dos documentos dele. */
+export function pioresCasosDosLotes(
+  lotes: readonly LoteDeReferencia[],
+  acessos: readonly AcessosDaRegra[],
+  limite: number,
+): { readonly linhas: string[]; readonly problemas: string[] } {
+  const problemas: string[] = [];
+  const linhas = lotes.map((lote) => {
+    const partes = lote.documentos.map(([caminho, operacao]) => {
+      const n = acessosDaRegra(acessos, caminho, operacao);
+      if (n === null) problemas.push(`lote ${lote.nome}: regra inexistente (${caminho} ${operacao})`);
+      return n ?? 0;
+    });
+    const soma = partes.reduce((a, b) => a + b, 0);
+    if (soma > limite) problemas.push(`lote ${lote.nome}: ${soma} acessos, acima de ${limite}`);
+    return `//   ${lote.nome}: ${soma} de ${limite} (${partes.join(' + ')})`;
+  });
+  return { linhas, problemas };
+}

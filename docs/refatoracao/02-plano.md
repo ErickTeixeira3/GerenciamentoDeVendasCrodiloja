@@ -2246,7 +2246,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
       - `Versoes` exige `existsAfter` nas entidades da empresa, se couber no limite;
       - o que não couber vira decisão registrada, com a medição;
       - o cabeçalho do `firestore.rules` mostra o novo pior caso.
-  - Status: planejada.
+  - Status: concluída (R-0202). Tudo coube no limite: a auditoria passou a 1 acesso (era 5), e o lote da venda a 13 de 20 na conta estática (era 17); `Versoes` com `existsAfter` nas 4 entidades versionadas da empresa.
 - **F12-T03 · Equipe: um titular só e invariantes no caso de uso** (AF-16, §5.3, D-93).
   - **Ficha.**
     - **Decisão:** D-93 (resposta à Q-37).
@@ -2592,7 +2592,7 @@ A meta da DoD-17 é usar no máximo 40% da cota. No pico, uma loja do porte da C
 | RSK-21 | Vários agentes ao mesmo tempo geram conflitos no registro, nos arquivos ou no emulador | Protocolo do AGENTS.md §9: um coordenador, worktrees, arquivos exclusivos, emuladores separados e registros numerados na integração (D-77) |
 | RSK-22 | Os dados reais mudam entre a semente, a contagem e a janela | Semente de ensaio posterior à R4, `--dry-run` na véspera e M008 com o que foi registrado depois da contagem (§6.4, D-75) |
 | RSK-23 | Tirar o formato de tela v1 (F13) muda o comportamento sem querer | Um módulo por subtarefa (D-81); E2E, `test:visual`, `test:golden` e caracterização intactos; homologação e UAT antes da R11 |
-| RSK-24 | As correções de regras (F11-T01, F11-T02 e F12) estouram o limite de 20 acessos por lote (hoje 17 no pior caso) | Medir antes de cada mudança, com o maior lote real; o cabeçalho gerado do `firestore.rules` mostra o pior caso; o que não couber vira decisão registrada. **F11-T02 (R-0198):** o teto do `estoqueDelta` não muda os acessos (17 estáticos, 3 no emulador); o limite que o teto encontra é o de expressões por documento, medido por `tests/rules/v2/tetoDoEstoque.test.ts` (17 entradas num depósito, contra o teto de 15) |
+| RSK-24 | As correções de regras (F11-T01, F11-T02 e F12) estouram o limite de 20 acessos por lote (hoje 17 no pior caso) | Medir antes de cada mudança, com o maior lote real; o cabeçalho gerado do `firestore.rules` mostra o pior caso; o que não couber vira decisão registrada. **F11-T02 (R-0198):** o teto do `estoqueDelta` não muda os acessos (17 estáticos, 3 no emulador); o limite que o teto encontra é o de expressões por documento, medido por `tests/rules/v2/tetoDoEstoque.test.ts` (17 entradas num depósito, contra o teto de 15). **F12-T02 (R-0202):** a conferência da auditoria passa a um acesso só, registrado por entidade; o lote da venda cai para 13 de 20 na conta estática (3 no emulador), e o cabeçalho do `firestore.rules` mostra a soma do lote de referência. As entidades do estoque ficam na frente da escolha, para o teto continuar em 17 entradas medidas |
 | RSK-25 | Corrigir na F11 e na F12 um código que a F13 reescreve gera retrabalho | As correções ficam no domínio, no caso de uso e nas regras, com o teste no nível mais baixo possível; a F13 preserva esses testes como caracterização |
 
 ---

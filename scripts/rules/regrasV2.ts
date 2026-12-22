@@ -8,6 +8,7 @@ import { ACOES_DECLARADAS, COLECOES_DECLARADAS, MODULOS_DE_DADOS } from '@app/mo
 import { TETO_DO_ESTOQUE_DELTA } from '@plataforma/infra/esquemas/plataforma';
 
 import { TODOS_OS_ESQUEMAS } from '../modelo/manifestos';
+import type { LoteDeReferencia } from './acessos';
 import { montarRegras, type Fragmento, type Montagem } from './montar';
 
 export const ARQUIVO_DAS_REGRAS_V2 = 'firestore.rules';
@@ -27,6 +28,27 @@ export const COLECOES_ARQUIVO_RAIZ_V1 = [
   'RegrasPreco',
   'Vendas',
 ] as const;
+
+/**
+ * O maior lote real (RSK-24, R-0198): a venda grava a venda, o saldo do depósito, o resumo do dia, o uso do mês e a
+ * auditoria. O cabeçalho do `firestore.rules` mostra a soma; o `acessos.test.ts` mede o mesmo lote no emulador.
+ */
+export const LOTE_DA_VENDA: LoteDeReferencia = {
+  nome: 'venda',
+  documentos: [
+    ['/Empresas/{e}/Lojas/{l}/Vendas/{id}', 'create'],
+    ['/Empresas/{e}/Estoques/{dep}', 'update'],
+    ['/Empresas/{e}/Lojas/{l}/Resumos/{dia}', 'create'],
+    ['/Empresas/{e}/Uso/{mes}', 'create'],
+    ['/Empresas/{e}/Auditoria/{id}', 'create'],
+  ],
+};
+
+/**
+ * As entidades que movem o estoque, na frente da conferência da auditoria (F12-T02): o lote delas confere o
+ * `estoqueDelta` inteiro numa avaliação, perto do limite de 1.000 expressões (R-0198), e cada comparação a menos conta.
+ */
+export const ENTIDADES_DO_ESTOQUE_NA_AUDITORIA = ['Venda', 'Movimento', 'Reposicao'] as const;
 
 const ler = (raiz: string, arquivo: string) => fs.readFileSync(path.join(raiz, arquivo), 'utf8').replace(/\r\n/g, '\n');
 
@@ -52,5 +74,7 @@ export function montarRegrasV2(raiz: string, opcoes: { tetoDoEstoque?: number } 
     tetoDoEstoque: opcoes.tetoDoEstoque ?? TETO_DO_ESTOQUE,
     tetoDeLojasDoMembro: TETO_DE_LOJAS_DO_MEMBRO,
     arquivoRaiz: COLECOES_ARQUIVO_RAIZ_V1,
+    lotes: [LOTE_DA_VENDA],
+    primeiroNaAuditoria: ENTIDADES_DO_ESTOQUE_NA_AUDITORIA,
   });
 }

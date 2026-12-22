@@ -5,8 +5,10 @@
     match /Empresas/{e}/Promocoes/{id} {
       allow read: if leitorDaEmpresa(e);
       allow create, update: if esquemaEmpresaPromocoes(request.resource.data) && escritaNaEmpresa(e, id, 'Promocao')
-        && (ehAdmin() || gestorDasPromocoes(membroDe(e), empresaDe(e)));
+        && (ehAdmin() || gestorDasPromocoes(membroDe(e), empresaDe(e)))
+        && versaoNaEmpresa(e, 'Promocoes', id, request.resource.data.versao);
     }
+    function docDaAuditoriaDePromocao(e, a) { return docNaEmpresa(e, 'Promocoes', a.entidadeId); }
     match /Empresas/{e}/Promocoes/{id}/Versoes/{v} {
       allow read: if leitorDaEmpresa(e);
       allow create: if esquemaVersaoEmpresaPromocoes(request.resource.data)

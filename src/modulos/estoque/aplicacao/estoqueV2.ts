@@ -131,7 +131,8 @@ export function escreverOperacaoDeEstoque(
   const auditoriaId = idDaAuditoria(operacao.entidade, operacao.id, 1);
   const registradoEm = deps.relogio.agora();
   const unico = operacao.entidade === 'Movimento';
-  for (const m of movimentos) {
+  // O primeiro movimento leva o id da operação, que a auditoria confere nas regras (AF-15, F12-T02); os outros, `{id}-{n}`.
+  for (const [i, m] of movimentos.entries()) {
     deps.movimentos.registrar(
       escritas,
       {
@@ -146,7 +147,7 @@ export function escreverOperacaoDeEstoque(
         refId: unico ? null : operacao.id,
         registradoEm,
       },
-      unico ? operacao.id : undefined,
+      i === 0 ? operacao.id : `${operacao.id}-${i}`,
     );
   }
   const estoqueDelta: EstoqueDelta[] = movimentos.map((m) => ({

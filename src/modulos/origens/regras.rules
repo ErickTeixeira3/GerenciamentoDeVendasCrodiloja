@@ -18,3 +18,5 @@
       allow create, update: if esquemaLojaEdicoes(request.resource.data) && escritaNaLoja(e, l, id, 'Edicao')
         && edicoesGravaveis(e, l);
     }
+    function docDaAuditoriaDeOrigem(e, a) { return docNaLoja(e, a.lojaId, 'Origens', a.entidadeId); }
+    function docDaAuditoriaDeEdicao(e, a) { return docNaLoja(e, a.lojaId, 'Edicoes', a.entidadeId); }

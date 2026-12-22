@@ -12,7 +12,8 @@ import { GRUPOS, PAPEIS_DA_EMPRESA, PAPEIS_DA_LOJA, resolverPermissoes } from '@
 import type { AcaoDef } from '@plataforma/acesso/acesso';
 import { chaveDaColecao, type DeclaracaoDeColecao, type ManifestoDeEsquemas } from '@plataforma/registros/colecoes';
 
-import { contarAcessos, type AcessosDaRegra } from './acessos';
+import { contarAcessos, pioresCasosDosLotes, type AcessosDaRegra, type LoteDeReferencia } from './acessos';
+import { funcoesDaAuditoria } from './auditoria';
 import { funcaoDeEstrutura, funcaoDoEsquema, textoDasRegras } from './estrutura';
 
 export interface Fragmento {
@@ -36,6 +37,10 @@ export interface EntradaDaMontagem {
   readonly tetoDeLojasDoMembro: number;
   /** Coleções da raiz v1 arquivadas como somente leitura para o admin da plataforma (M015, F10-T01). */
   readonly arquivoRaiz?: readonly string[];
+  /** As entidades que a conferência da auditoria testa primeiro (as dos lotes de estoque; F12-T02). */
+  readonly primeiroNaAuditoria?: readonly string[];
+  /** Os lotes de referência (RSK-24): a soma da conta estática das regras de cada documento vai no cabeçalho. */
+  readonly lotes?: readonly LoteDeReferencia[];
 }
 
 export interface Montagem {
@@ -245,21 +250,6 @@ function funcoesDoEstoque(teto: number): string {
   ].join('\n');
 }
 
-// ——— Conferências de auditoria registradas pelos módulos ———
-
-const CONFERENCIA = /^\s*function auditoriaDe([A-Z]\w*)\(e, a\)/gm;
-
-function funcoesDaAuditoria(fragmentos: readonly Fragmento[]): string {
-  const entidades = fragmentos.flatMap((f) => [...f.texto.matchAll(CONFERENCIA)].map(([, ent]) => ent as string));
-  const despacho = entidades.map((ent) => `a.entidade == ${textoDasRegras(ent)} ? auditoriaDe${ent}(e, a)`).join(' : ');
-  return [
-    '    // ======================= Auditoria: conferências dos módulos (registro gerado) =======================',
-    '    // Um módulo registra a conferência da auditoria de uma entidade com `function auditoriaDe<Entidade>(e, a)`.',
-    `    function temConferenciaDaAuditoria(entidade) { return entidade in ${lista(entidades)}; }`,
-    `    function conferenciaDaAuditoria(e, a) { return ${despacho ? `${despacho} : false` : 'false'}; }`,
-  ].join('\n');
-}
-
 // ——— Montagem ———
 
 const FUNCAO = /^\s*function (\w+)\(/gm;
@@ -301,11 +291,13 @@ export function montarRegras(entrada: EntradaDaMontagem): Montagem {
     (colecao) => `    match /${colecao}/{documento=**} {\n      allow read: if ehAdmin();\n    }`,
   );
 
+  const auditoria = funcoesDaAuditoria(entrada.fragmentos, entrada.primeiroNaAuditoria);
+  problemas.push(...auditoria.problemas);
   const partes = [
     trocar(entrada.comuns, 'scripts/rules/comuns.rules'),
     funcoesDePermissao(entrada.tetoDeLojasDoMembro),
     funcoesDoEstoque(entrada.tetoDoEstoque),
-    funcoesDaAuditoria(entrada.fragmentos),
+    auditoria.texto,
     '    // ======================= Estrutura (gerada dos esquemas; scripts/rules/estrutura.ts) =======================',
     ...estrutura,
     ...entrada.fragmentos.map((f) => trocar(f.texto, f.arquivo)),
@@ -340,6 +332,9 @@ export function montarRegras(entrada: EntradaDaMontagem): Montagem {
   }
 
   const relatorio = acessos.map((r) => `//   ${r.caminho} [${r.operacoes}]: ${r.acessos}`);
+  const lotes = pioresCasosDosLotes(entrada.lotes ?? [], acessos, LIMITE_DE_ACESSOS_POR_LOTE);
+  problemas.push(...lotes.problemas);
+  const relatorioDosLotes = lotes.linhas;
   const naoUsadas = [...acoes.keys()].filter((a) => !usadas.has(a)).sort();
   const texto = [
     "rules_version = '2';",
@@ -351,6 +346,13 @@ export function montarRegras(entrada: EntradaDaMontagem): Montagem {
     '// Acessos (get, getAfter, exists, existsAfter) por regra, na conta estática (sem cache; limite: 10 por documento',
     '// e 20 por lote):',
     ...relatorio,
+    ...(relatorioDosLotes.length > 0
+      ? [
+          '//',
+          '// Pior caso por lote (RSK-24): a soma da conta estática das regras de cada documento do lote de referência.',
+          ...relatorioDosLotes,
+        ]
+      : []),
     '//',
     `// Ações sem regra própria (conferidas só no app ou sem coleção ainda): ${naoUsadas.join(', ') || 'nenhuma'}.`,
     'service cloud.firestore {',

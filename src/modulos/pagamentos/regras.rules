@@ -6,8 +6,10 @@
     match /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento {
       allow read: if leitorDaLoja(e, l);
       allow create, update: if esquemaLojaConfiguracoesFormasPagamento(request.resource.data)
-        && escritaNaLoja(e, l, l, 'FormasPagamento') && (ehAdmin() || configuradorDosPagamentos(membroDe(e), empresaDe(e), l));
+        && escritaNaLoja(e, l, l, 'FormasPagamento') && (ehAdmin() || configuradorDosPagamentos(membroDe(e), empresaDe(e), l))
+        && versaoNaLoja(e, l, 'Configuracoes', 'formasPagamento', request.resource.data.versao);
     }
+    function docDaAuditoriaDeFormasPagamento(e, a) { return docNaLoja(e, a.entidadeId, 'Configuracoes', 'formasPagamento'); }
     match /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento/Versoes/{v} {
       allow read: if leitorDaLoja(e, l);
       allow create: if esquemaVersaoLojaConfiguracoesFormasPagamento(request.resource.data)

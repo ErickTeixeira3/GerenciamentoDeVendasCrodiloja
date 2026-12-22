@@ -225,6 +225,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0199](#r-0199) | 2026-12-21 | F11-T07.a | Exclusão de depósito retomável: o estoque sai em lotes auditados dentro do teto, e o último lote leva a exclusão, o padrão novo (outro depósito ativo, D-96), o uso e as origens desligadas; o último depósito da loja não sai (AF-08, D-95) | Não |
 | [R-0200](#r-0200) | 2026-12-22 | F11-T10 | Release R9 (`v2.0.1`): portões verdes, homologação (deploy, fumaça, recálculo e versão mínima) e deploy confirmado do Hosting `8585496fcf77fb2e` e das regras `0303d5af-…` na produção, do `dbec3a5`; tag local `v2.0.1` | **Sim** (hosting, regras) |
 | [R-0201](#r-0201) | 2026-12-22 | F11-T10 | R9 concluída: `versaoMinimaApp` `2.0.1` e os 7 resumos recalculados na `schemaVersao` 3 na produção, com `audit:invariantes` ok e 0 diferenças num backup novo; F11 encerrada | **Sim** (dados: `Sistema/app` e 7 `Resumos`) |
+| [R-0202](#r-0202) | 2026-12-22 | F12-T02 | Auditoria conferida por registro com um acesso só (`docDaAuditoria`/`conferenciaDaAuditoria`), saldo só com o movimento da operação, `Versoes` exigida nas entidades versionadas e pior caso do lote no cabeçalho (venda: 13 de 20); push anterior registrado | Não |
 
 ## Modelo de entrada
 
@@ -6445,3 +6446,52 @@ Copie o bloco abaixo para cada entrada nova.
 - **Pendências geradas:**
   - a F12 (R10, `v2.0.2`), com o "pode começar" do usuário;
   - o push da `refactor/arquitetura` e da tag `v2.0.1` só com pedido (D-40).
+
+## R-0202
+
+**2026-12-22 · F12-T02 · Auditoria e estoque conferidos: a auditoria só nasce com a entidade gravada no lote, o saldo só muda com o movimento, e a entidade versionada só com a `Versoes` (AF-15)**
+
+- **Decisões e IDs:** F12-T02; AF-15; D-74 (cada lote confere a própria operação); D-75 (versões); RSK-24 (medir antes de mudar). Não surgiu nenhuma decisão nova: tudo coube no limite.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0202)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:rules`, do `test:integracao` e do `test:e2e`. A produção não foi acessada.
+- **Fato que faltava no registro:** a R-0200 e a R-0201 dizem "sem push", mas o `origin` já tem a `refactor/arquitetura` até o `c32b596` e a tag `v2.0.1` no `dbec3a5` (conferido por `git status -sb` e `git ls-remote --tags origin v2.0.1` no começo desta tarefa). O envio foi feito depois da R-0201 e não ganhou entrada. A `main` e as outras tags continuam só locais.
+- **Medição antes da mudança** (a ficha começa por ela): `npm run test:rules -- tests/rules/v2/acessos.test.ts --silent=false` deu conta estática do lote da venda 17 (venda 4, estoque 4, resumo 2, uso 2, auditoria 5), e no emulador a maior venda (7 itens) usa 3 de 20, igual criando o resumo e o uso do mês.
+- **O que foi feito:**
+  1. **Conferência da auditoria por registro, com um acesso só** (`funcoesDaAuditoria`, no novo `scripts/rules/auditoria.ts`, chamada por `montarRegras`):
+     - cada módulo registra, para cada entidade que grava, onde fica o documento gravado com a auditoria (`function docDaAuditoriaDe<Entidade>(e, a)`) e, se precisar, uma conferência própria sobre o documento já lido (`function auditoriaDe<Entidade>(a, doc)`);
+     - sem conferência própria, vale a padrão, `entidadeGravadaNoLote` (`scripts/rules/comuns.rules`): o documento está na versão da auditoria, foi gravado neste lote e a auditoria não traz `estoqueDelta`;
+     - o gerador monta `docDaAuditoria` (a escolha do caminho, `null` para a entidade sem registro), `conferenciaDaAuditoria` (um `getAfter` só) e `auditoriaDoDocumento`. A entidade sem registro só é auditada pelo admin da plataforma (hoje, só o `AcessoDaPlataforma`, D-71);
+     - o gerador recusa o formato antigo `auditoriaDe<Entidade>(e, a)`, a conferência própria sem o caminho e a entidade da frente sem registro;
+     - `auditoriaNova` (`src/plataforma/regras.rules`) passa a chamar só `conferenciaDaAuditoria(e, a)`. Saiu o `autorNaEmpresa`, que deixava qualquer membro que grava na empresa criar a auditoria de qualquer entidade.
+  2. **As 21 entidades registradas, cada uma no módulo dono:**
+     - plataforma: `Empresa`, `Loja`, `Membro` e `Convite` (estas duas com `lojaId` nulo, como antes) e `ConfiguracoesAlertas`;
+     - catálogo: `Categoria`, `Colecao`, `Produto`, `ProdutoCusto` e `FotoProduto`;
+     - estoque: `Deposito`, `Lote`, `ConfiguracaoEstoque`, `Movimento` e `Reposicao`;
+     - vendas: `Venda`; origens: `Origem` e `Edicao`; precificação: `RegraPreco`; promoções: `Promocao`; pagamentos: `FormasPagamento`.
+  3. **Estoque** (`src/modulos/estoque/regras.rules`): só a `Venda`, o `Movimento` e a `Reposicao` têm conferência que aceita `estoqueDelta`. A do movimento (`movimentoDaOperacao`) exige o primeiro `MovimentosEstoque` da operação no mesmo lote, com o id da operação, a loja da auditoria, o `refId` certo (nulo no avulso, o id da operação na reposição) e a variante, o depósito e o delta da primeira entrada do `estoqueDelta`. Assim, o `estoqueMovido` só aceita uma operação que veio com a venda ou com o movimento: o saldo não muda sem o registro. O `estoqueMovido` em si não mudou; o comentário do bloco diz isso.
+  4. **Id dos movimentos** (`escreverOperacaoDeEstoque`, `src/modulos/estoque/aplicacao/estoqueV2.ts`): o primeiro movimento de toda operação leva o id da operação, e os outros, `{id}-{n}`. O movimento avulso já usava o id da operação; os da reposição, da transferência e da exclusão de depósito tinham id aleatório. Os movimentos já gravados não mudam.
+  5. **Versões** (D-75): `Produtos`, `Promocoes`, `RegrasPreco` e `Configuracoes/formasPagamento` exigem a `Versoes/{versao}` no mesmo lote (`versaoNaEmpresa` e `versaoNaLoja`, em `comuns.rules`: um `existsAfter`). A conta estática dessas regras sobe 1: produto de 5 para 6, as outras três de 3 para 4.
+  6. **A ordem da escolha:** a primeira versão punha as entidades na ordem dos módulos, com a `Venda` em 21º. O `tetoDoEstoque.test.ts` acusou: o emulador passou a aceitar só 15 entradas num depósito, e não 17 (R-0198), porque cada comparação gasta expressões do limite de 1.000. A versão final põe `Venda`, `Movimento` e `Reposicao` na frente (`ENTIDADES_DO_ESTOQUE_NA_AUDITORIA`, em `scripts/rules/regrasV2.ts`) e troca a lista `in` por `null`. A medida voltou a 17.
+  7. **Pior caso no cabeçalho** (RSK-24): `montarRegras` recebe os lotes de referência (`LoteDeReferencia`; hoje, `LOTE_DA_VENDA`, em `regrasV2.ts`) e escreve no cabeçalho do `firestore.rules` a soma da conta estática das regras de cada documento: "venda: 13 de 20 (4 + 4 + 2 + 2 + 1)". Acima de 20, a montagem acusa o problema. A soma fica em `pioresCasosDosLotes`, com `acessosDaRegra`, em `scripts/rules/acessos.ts`.
+  8. **Tamanho** (DoD-13): com as duas funções, o `montar.ts` passou de 400 linhas (455), e o `check:tamanho` barrou o primeiro commit. A auditoria foi para o `auditoria.ts` e os lotes para o `acessos.ts`; o `montar.ts` ficou com 367.
+  9. **`firestore.rules`** gerado de novo: 1.521 linhas (antes, 1.439).
+- **Por quê:** AF-15. Quem podia gravar na empresa criava a auditoria de qualquer entidade, inclusive uma com `estoqueDelta`, e mudava o saldo sem `MovimentosEstoque`: o histórico do produto ficava sem o registro, e só o `audit:invariantes` acusaria depois. A entidade versionada podia ser gravada sem a versão.
+- **Arquivos:**
+  - novos: `scripts/rules/auditoria.ts` e `tests/rules/v2/conferencia.test.ts`;
+  - alterados: `scripts/rules/montar.ts`, `scripts/rules/acessos.ts`, `scripts/rules/regrasV2.ts`, `scripts/rules/comuns.rules`, `scripts/rules/regras.test.ts`, `src/plataforma/regras.rules`, os `regras.rules` de catalogo, estoque, vendas, origens, precificacao, promocoes e pagamentos, `src/modulos/estoque/aplicacao/estoqueV2.ts`, `tests/rules/v2/operacoes.ts` (a reposição de teste grava o primeiro movimento com o id da operação, como o app) e `firestore.rules`;
+  - documentação: plano (status da F12-T02 e a medição no RSK-24), MAPA (as regras e a reposição) e este registro.
+- **Testes:**
+  - `tests/rules/v2/conferencia.test.ts` (novo, 10 casos): o ajuste sem movimento é negado, inclusive ao admin; o movimento diferente da primeira entrada (delta, variante ou `refId`) é negado; a reposição sem o primeiro movimento com o id da operação é negada; a categoria com `estoqueDelta` é negada; o vendedor de outra empresa não move o estoque; a auditoria sem a entidade é negada a qualquer papel, inclusive ao admin; a auditoria numa versão diferente da gravada é negada; o `AcessoDaPlataforma` só passa para o admin; o produto, a promoção, a regra de preço e as formas de pagamento sem a versão são negados, e com ela passam;
+  - `scripts/rules/regras.test.ts`: 2 casos novos (o registro das conferências, com a ordem, um acesso e os problemas; o pior caso dos lotes no cabeçalho e o lote acima de 20);
+  - rodadas:
+    - `npx vitest run scripts/rules`: 14 testes;
+    - `CRODILOJA_REGRAS_COBERTURA_MINIMA=100 npm run test:rules -- --silent=false`: 10 arquivos, 204 testes, 100,0% das 5.560 expressões. O RSK-15 mediu: estático do lote 13 (venda 4, estoque 4, resumo 2, uso 2, auditoria 1); a maior venda usa 3 de 20, igual criando os contadores. Teto do `estoqueDelta`: com o desenrolar até 20, o emulador aceita até 17 entradas num depósito;
+    - `npm run test:integracao`: 6 arquivos, 43 testes;
+    - `npm run test:e2e`: 70 testes (5,9 min).
+- **Como verificar:** `npm run test:rules -- tests/rules/v2/conferencia.test.ts`; o cabeçalho do `firestore.rules` mostra "venda: 13 de 20"; `npm run rules:gerar -- --conferir`.
+- **Impacto em dados de produção:** nenhum agora. Sai na R10 (F12-T08). O app v2.0.1 que roda nos tablets grava a reposição, a transferência e a exclusão de depósito com movimentos de id aleatório: com as regras novas, essas três operações seriam negadas nele. Por isso a R10 sobe o `versaoMinimaApp` para `2.0.2` (D-86) junto com as regras; sem rede, o tablet antigo guarda a operação na fila, e ela é recusada ao enviar (`ErrosApp`), como qualquer recusa. A venda, a edição, o cancelamento e o ajuste avulso do app antigo continuam aceitos.
+- **Riscos e pontos de atenção:**
+  - uma entidade nova gravada pelo app precisa registrar `docDaAuditoriaDe<Entidade>` no módulo dono; sem isso, a auditoria dela é negada (só o admin passa). O teste de regras da entidade nova acusa;
+  - a reposição só confere o primeiro movimento; os outros são conferidos pela regra de cada movimento (a auditoria da operação no lote) e pelo `audit:invariantes`.
+- **Como reverter:** `git revert` do commit e `npm run rules:gerar`. Nas regras publicadas, as anteriores (ruleset `0303d5af-…`, R-0200).
+- **Pendências geradas:** na F12-T08, subir o `versaoMinimaApp` para `2.0.2` com a publicação das regras.

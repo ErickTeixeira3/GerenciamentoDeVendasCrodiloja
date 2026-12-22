@@ -34,7 +34,7 @@ rules_version = '2';
 //   /Empresas/{e}/Uso/{mes} [create]: 2
 //   /Empresas/{e}/Uso/{mes} [update]: 2
 //   /Empresas/{e}/Auditoria/{id} [read]: 2
-//   /Empresas/{e}/Auditoria/{id} [create]: 5
+//   /Empresas/{e}/Auditoria/{id} [create]: 1
 //   /Empresas/{e}/Configuracoes/alertas [read]: 2
 //   /Empresas/{e}/Configuracoes/alertas [create]: 1
 //   /Empresas/{e}/Categorias/{id} [read]: 2
@@ -42,7 +42,7 @@ rules_version = '2';
 //   /Empresas/{e}/Colecoes/{id} [read]: 2
 //   /Empresas/{e}/Colecoes/{id} [create, update]: 3
 //   /Empresas/{e}/Produtos/{id} [read]: 2
-//   /Empresas/{e}/Produtos/{id} [create, update]: 5
+//   /Empresas/{e}/Produtos/{id} [create, update]: 6
 //   /Empresas/{e}/Produtos/{id}/Versoes/{v} [read]: 2
 //   /Empresas/{e}/Produtos/{id}/Versoes/{v} [create]: 1
 //   /Empresas/{e}/ProdutosCustos/{id} [read]: 2
@@ -50,7 +50,7 @@ rules_version = '2';
 //   /Empresas/{e}/FotosProdutos/{id} [read]: 2
 //   /Empresas/{e}/FotosProdutos/{id} [create, update]: 5
 //   /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento [read]: 2
-//   /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento [create, update]: 3
+//   /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento [create, update]: 4
 //   /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento/Versoes/{v} [read]: 2
 //   /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento/Versoes/{v} [create]: 1
 //   /Empresas/{e}/Depositos/{id} [read]: 2
@@ -69,11 +69,11 @@ rules_version = '2';
 //   /Empresas/{e}/Lojas/{l}/Edicoes/{id} [read]: 2
 //   /Empresas/{e}/Lojas/{l}/Edicoes/{id} [create, update]: 3
 //   /Empresas/{e}/Promocoes/{id} [read]: 2
-//   /Empresas/{e}/Promocoes/{id} [create, update]: 3
+//   /Empresas/{e}/Promocoes/{id} [create, update]: 4
 //   /Empresas/{e}/Promocoes/{id}/Versoes/{v} [read]: 2
 //   /Empresas/{e}/Promocoes/{id}/Versoes/{v} [create]: 1
 //   /Empresas/{e}/Lojas/{l}/RegrasPreco/{id} [read]: 2
-//   /Empresas/{e}/Lojas/{l}/RegrasPreco/{id} [create, update]: 3
+//   /Empresas/{e}/Lojas/{l}/RegrasPreco/{id} [create, update]: 4
 //   /Empresas/{e}/Lojas/{l}/RegrasPreco/{id}/Versoes/{v} [read]: 2
 //   /Empresas/{e}/Lojas/{l}/RegrasPreco/{id}/Versoes/{v} [create]: 1
 //   /Empresas/{e}/Lojas/{l}/Vendas/{id} [read]: 2
@@ -98,6 +98,9 @@ rules_version = '2';
 //   /Promocoes/{documento=**} [read]: 0
 //   /RegrasPreco/{documento=**} [read]: 0
 //   /Vendas/{documento=**} [read]: 0
+//
+// Pior caso por lote (RSK-24): a soma da conta estática das regras de cada documento do lote de referência.
+//   venda: 13 de 20 (4 + 4 + 2 + 2 + 1)
 //
 // Ações sem regra própria (conferidas só no app ou sem coleção ainda): auditoria.exportarEmpresa, auditoria.exportarLoja, estoque.definir, estoque.repor, estoque.transferir, loja.encerrar, loja.tema, venda.cancelar, venda.descontoManual, venda.desligarDesconto.
 service cloud.firestore {
@@ -188,6 +191,18 @@ service cloud.firestore {
     function versaoGravada(d, v, entidade) {
       return d.versao == int(v) && entidade.versao == d.versao && entidade.atualizadoEm == request.time
         && d.vigenteDesde == request.time && d.diff(entidade).affectedKeys().hasOnly(['vigenteDesde']);
+    }
+    // A entidade versionada só é gravada com a `Versoes/{versao}` no mesmo lote (D-75; AF-15, F12-T02).
+    function versaoNaEmpresa(e, colecao, id, v) {
+      return existsAfter(/databases/$(database)/documents/Empresas/$(e)/$(colecao)/$(id)/Versoes/$(v)); // [acesso]
+    }
+    function versaoNaLoja(e, l, colecao, id, v) {
+      return existsAfter(/databases/$(database)/documents/Empresas/$(e)/Lojas/$(l)/$(colecao)/$(id)/Versoes/$(v)); // [acesso]
+    }
+    // A conferência padrão da auditoria (D-74; AF-15, F12-T02): a entidade foi gravada neste lote, na versão da
+    // auditoria. Só as entidades que movem estoque (venda e movimentos) têm conferência própria com `estoqueDelta`.
+    function entidadeGravadaNoLote(a, doc) {
+      return doc.versao == a.versao && doc.atualizadoEm == request.time && a.estoqueDelta == null;
     }
 
     // ——— Limites do plano (D-59; plano §5.5, "Limites à prova de adulteração") ———
@@ -312,9 +327,45 @@ service cloud.firestore {
     }
 
     // ======================= Auditoria: conferências dos módulos (registro gerado) =======================
-    // Um módulo registra a conferência da auditoria de uma entidade com `function auditoriaDe<Entidade>(e, a)`.
-    function temConferenciaDaAuditoria(entidade) { return entidade in ['Membro', 'Convite', 'Venda']; }
-    function conferenciaDaAuditoria(e, a) { return a.entidade == 'Membro' ? auditoriaDeMembro(e, a) : a.entidade == 'Convite' ? auditoriaDeConvite(e, a) : a.entidade == 'Venda' ? auditoriaDeVenda(e, a) : false; }
+    // Cada módulo registra onde fica o documento da entidade (`docDaAuditoriaDe<Entidade>(e, a)`) e, se precisar, a
+    // conferência própria (`auditoriaDe<Entidade>(a, doc)`; sem ela, `entidadeGravadaNoLote`). Um acesso só.
+    // Registradas: Venda, Movimento, Reposicao, Empresa, Loja, Membro, Convite, ConfiguracoesAlertas, Categoria, Colecao, Produto, ProdutoCusto, FotoProduto, FormasPagamento, Deposito, Lote, ConfiguracaoEstoque, Origem, Edicao, Promocao, RegraPreco. Sem registro (`null`): só o admin da plataforma audita.
+    function docDaAuditoria(e, a) {
+      return a.entidade == 'Venda' ? docDaAuditoriaDeVenda(e, a)
+        : a.entidade == 'Movimento' ? docDaAuditoriaDeMovimento(e, a)
+        : a.entidade == 'Reposicao' ? docDaAuditoriaDeReposicao(e, a)
+        : a.entidade == 'Empresa' ? docDaAuditoriaDeEmpresa(e, a)
+        : a.entidade == 'Loja' ? docDaAuditoriaDeLoja(e, a)
+        : a.entidade == 'Membro' ? docDaAuditoriaDeMembro(e, a)
+        : a.entidade == 'Convite' ? docDaAuditoriaDeConvite(e, a)
+        : a.entidade == 'ConfiguracoesAlertas' ? docDaAuditoriaDeConfiguracoesAlertas(e, a)
+        : a.entidade == 'Categoria' ? docDaAuditoriaDeCategoria(e, a)
+        : a.entidade == 'Colecao' ? docDaAuditoriaDeColecao(e, a)
+        : a.entidade == 'Produto' ? docDaAuditoriaDeProduto(e, a)
+        : a.entidade == 'ProdutoCusto' ? docDaAuditoriaDeProdutoCusto(e, a)
+        : a.entidade == 'FotoProduto' ? docDaAuditoriaDeFotoProduto(e, a)
+        : a.entidade == 'FormasPagamento' ? docDaAuditoriaDeFormasPagamento(e, a)
+        : a.entidade == 'Deposito' ? docDaAuditoriaDeDeposito(e, a)
+        : a.entidade == 'Lote' ? docDaAuditoriaDeLote(e, a)
+        : a.entidade == 'ConfiguracaoEstoque' ? docDaAuditoriaDeConfiguracaoEstoque(e, a)
+        : a.entidade == 'Origem' ? docDaAuditoriaDeOrigem(e, a)
+        : a.entidade == 'Edicao' ? docDaAuditoriaDeEdicao(e, a)
+        : a.entidade == 'Promocao' ? docDaAuditoriaDePromocao(e, a)
+        : a.entidade == 'RegraPreco' ? docDaAuditoriaDeRegraPreco(e, a)
+        : null;
+    }
+    function conferenciaDaAuditoria(e, a) {
+      let caminho = docDaAuditoria(e, a);
+      return caminho == null ? ehAdmin() : auditoriaDoDocumento(a, getAfter(caminho).data); // [acesso]
+    }
+    function auditoriaDoDocumento(a, doc) {
+      return a.entidade == 'Venda' ? auditoriaDeVenda(a, doc)
+        : a.entidade == 'Movimento' ? auditoriaDeMovimento(a, doc)
+        : a.entidade == 'Reposicao' ? auditoriaDeReposicao(a, doc)
+        : a.entidade == 'Membro' ? auditoriaDeMembro(a, doc)
+        : a.entidade == 'Convite' ? auditoriaDeConvite(a, doc)
+        : entidadeGravadaNoLote(a, doc);
+    }
 
     // ======================= Estrutura (gerada dos esquemas; scripts/rules/estrutura.ts) =======================
 
@@ -897,6 +948,7 @@ service cloud.firestore {
       allow update: if esquemaGlobalEmpresas(request.resource.data) && escritaNaEmpresa(e, e, 'Empresa')
         && (ehAdmin() || titularMudaEmpresa(membroDe(e), request.resource.data, resource.data));
     }
+    function docDaAuditoriaDeEmpresa(e, a) { return docEmpresa(e); }
     function titularMudaEmpresa(m, d, a) {
       return gravaNaEmpresa(m, a) && temGrupoEmpresa(m, 'lojas.gerir') && soMudou(d, a, ['nome', 'situacaoLojas']);
     }
@@ -908,6 +960,7 @@ service cloud.firestore {
       allow create, update: if esquemaEmpresaLojas(request.resource.data) && escritaNaEmpresa(e, l, 'Loja')
         && lojaGravada(e, l, request.resource.data);
     }
+    function docDaAuditoriaDeLoja(e, a) { return docNaEmpresa(e, 'Lojas', a.entidadeId); }
     function contaLoja(d) { return d.situacao == 'ativa' && d.excluido == false; }
     function lojaGravada(e, l, d) {
       let emp = empresaDe(e);
@@ -1006,14 +1059,11 @@ service cloud.firestore {
         && !exists(membroRef) // [acesso]
         && getAfter(membroRef).data.atualizadoEm == request.time; // [acesso]
     }
-    function auditoriaDeMembro(e, a) {
-      let membro = getAfter(docNaEmpresa(e, 'Membros', a.entidadeId)).data; // [acesso]
-      return a.lojaId == null && membro.versao == a.versao && membro.atualizadoEm == request.time;
-    }
-    function auditoriaDeConvite(e, a) {
-      let convite = getAfter(docNaEmpresa(e, 'Convites', a.entidadeId)).data; // [acesso]
-      return a.lojaId == null && convite.versao == a.versao && convite.atualizadoEm == request.time;
-    }
+    // A auditoria da equipe é da empresa (`lojaId` nulo), com o membro ou o convite gravado no mesmo lote.
+    function docDaAuditoriaDeMembro(e, a) { return docNaEmpresa(e, 'Membros', a.entidadeId); }
+    function auditoriaDeMembro(a, doc) { return a.lojaId == null && entidadeGravadaNoLote(a, doc); }
+    function docDaAuditoriaDeConvite(e, a) { return docNaEmpresa(e, 'Convites', a.entidadeId); }
+    function auditoriaDeConvite(a, doc) { return a.lojaId == null && entidadeGravadaNoLote(a, doc); }
 
     // ——— Uso (D-59): contadores do plano, lidos por quem vê o plano ———
     function leitorDoUso(e) { return ehAdmin() || leitorDoPlano(membroDe(e), empresaDe(e)); }
@@ -1065,8 +1115,9 @@ service cloud.firestore {
 
     // ——— Auditoria (D-69, D-74): só criação, no lote da operação ———
     // Lê: quem audita a empresa (tudo) ou a loja (só a loja). Cria: o autor logado, com o id `{Entidade}-{id}-{versao}`.
-    // A entidade que tem conferência própria (registrada pelo módulo dono, `auditoriaDe<Entidade>`) confere a própria
-    // escrita no lote; as outras exigem um membro que grava na empresa e na loja da auditoria.
+    // Toda entidade gravada pelo app tem conferência registrada pelo módulo dono (`docDaAuditoriaDe<Entidade>`): a
+    // auditoria só nasce com a entidade gravada no mesmo lote, e a regra da entidade confere quem grava (AF-15,
+    // F12-T02). A entidade sem conferência (o acesso da plataforma, D-71) só é auditada pelo admin.
     match /Empresas/{e}/Auditoria/{id} {
       allow read: if ehAdmin() || leitorDaAuditoria(membroDe(e), empresaDe(e), resource.data.lojaId);
       allow create: if auditoriaNova(e, id, request.resource.data);
@@ -1079,14 +1130,11 @@ service cloud.firestore {
       return esquemaEmpresaAuditoria(a) && a.uid == request.auth.uid && a.em == request.time && a.origem == 'app'
         && a.versao != null && id == idDaAuditoria(a.entidade, a.entidadeId, a.versao)
         && (a.estoqueDelta == null || estoqueDeltaValido(a.estoqueDelta))
-        && (temConferenciaDaAuditoria(a.entidade) ? conferenciaDaAuditoria(e, a)
-          : (ehAdmin() || autorNaEmpresa(membroDe(e), empresaDe(e), a.lojaId)));
-    }
-    function autorNaEmpresa(m, emp, l) {
-      return gravaNaEmpresa(m, emp) && (l == null || (lojaGravavel(emp, l) && temAcessoALoja(m, l)));
+        && conferenciaDaAuditoria(e, a);
     }
 
     // ——— Configuracoes/alertas (D-61): desligado até o aviso existir; os membros leem; admin cria com a empresa (F8-T09) ———
+    function docDaAuditoriaDeConfiguracoesAlertas(e, a) { return docNaEmpresa(e, 'Configuracoes', 'alertas'); }
     match /Empresas/{e}/Configuracoes/alertas {
       allow read: if leitorDaEmpresa(e);
       allow create: if ehAdmin() && esquemaEmpresaConfiguracoesAlertas(request.resource.data)
@@ -1117,7 +1165,8 @@ service cloud.firestore {
     match /Empresas/{e}/Produtos/{id} {
       allow read: if leitorDaEmpresa(e);
       allow create, update: if esquemaEmpresaProdutos(request.resource.data)
-        && escritaNaEmpresa(e, id, 'Produto') && cadastroDoCatalogo(e, 'produtos');
+        && escritaNaEmpresa(e, id, 'Produto') && cadastroDoCatalogo(e, 'produtos')
+        && versaoNaEmpresa(e, 'Produtos', id, request.resource.data.versao);
     }
     match /Empresas/{e}/Produtos/{id}/Versoes/{v} {
       allow read: if leitorDaEmpresa(e);
@@ -1136,6 +1185,13 @@ service cloud.firestore {
         && escritaNaEmpresa(e, id, 'FotoProduto') && cadastroDoCatalogo(e, 'fotos');
     }
 
+    // Conferência da auditoria (AF-15, F12-T02): a entidade do catálogo gravada no mesmo lote.
+    function docDaAuditoriaDeCategoria(e, a) { return docNaEmpresa(e, 'Categorias', a.entidadeId); }
+    function docDaAuditoriaDeColecao(e, a) { return docNaEmpresa(e, 'Colecoes', a.entidadeId); }
+    function docDaAuditoriaDeProduto(e, a) { return docNaEmpresa(e, 'Produtos', a.entidadeId); }
+    function docDaAuditoriaDeProdutoCusto(e, a) { return docNaEmpresa(e, 'ProdutosCustos', a.entidadeId); }
+    function docDaAuditoriaDeFotoProduto(e, a) { return docNaEmpresa(e, 'FotosProdutos', a.entidadeId); }
+
     // ======================= Pagamentos (src/modulos/pagamentos/regras.rules) =======================
     // As formas de pagamento da loja, versionadas (D-75): quem tem papel na loja lê; quem configura a loja grava. O
     // documento tem id fixo em cada loja; a auditoria, que é da empresa, usa o id da loja (`FormasPagamento-{lojaId}-{versao}`, R-0133).
@@ -1144,8 +1200,10 @@ service cloud.firestore {
     match /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento {
       allow read: if leitorDaLoja(e, l);
       allow create, update: if esquemaLojaConfiguracoesFormasPagamento(request.resource.data)
-        && escritaNaLoja(e, l, l, 'FormasPagamento') && (ehAdmin() || configuradorDosPagamentos(membroDe(e), empresaDe(e), l));
+        && escritaNaLoja(e, l, l, 'FormasPagamento') && (ehAdmin() || configuradorDosPagamentos(membroDe(e), empresaDe(e), l))
+        && versaoNaLoja(e, l, 'Configuracoes', 'formasPagamento', request.resource.data.versao);
     }
+    function docDaAuditoriaDeFormasPagamento(e, a) { return docNaLoja(e, a.entidadeId, 'Configuracoes', 'formasPagamento'); }
     match /Empresas/{e}/Lojas/{l}/Configuracoes/formasPagamento/Versoes/{v} {
       allow read: if leitorDaLoja(e, l);
       allow create: if esquemaVersaoLojaConfiguracoesFormasPagamento(request.resource.data)
@@ -1169,10 +1227,14 @@ service cloud.firestore {
         && usoConfere(e, 'depositos', deltaDaExclusao(), emp.assinatura);
     }
 
+    function docDaAuditoriaDeDeposito(e, a) { return docNaEmpresa(e, 'Depositos', a.entidadeId); }
+
     // ——— Saldos (contador, D-43 e D-74) ———
     // Nasce com o depósito, vazio; acompanha as lojas do depósito; e muda o saldo de cada variante exatamente pelo
     // `estoqueDelta` da auditoria nova do lote (venda, edição, cancelamento ou movimento). Sem laço nas regras: a
-    // conferência por variante é desenrolada até o teto (`deltaDoEstoqueConfere`, gerada).
+    // conferência por variante é desenrolada até o teto (`deltaDoEstoqueConfere`, gerada). Só a auditoria da venda e a
+    // dos movimentos aceitam o `estoqueDelta`, e cada uma nasce só com a própria entidade no lote (a venda ou o
+    // primeiro `MovimentosEstoque` da operação; AF-15, F12-T02): não há saldo mudado sem o registro.
     match /Empresas/{e}/Estoques/{dep} {
       allow read: if leitorDaEmpresa(e);
       allow create: if esquemaEmpresaEstoques(request.resource.data) && estoqueNovo(e, dep, request.resource.data);
@@ -1224,6 +1286,18 @@ service cloud.firestore {
         && (ehAdmin() || movimentadorDaLoja(membroDe(e), empresaDe(e), d.lojaId));
     }
     function movimentadorDaLoja(m, emp, l) { return gravaNaLoja(m, emp, l) && temGrupoLoja(m, 'estoque.movimentar', l); }
+    // Conferência da auditoria da operação de estoque (AF-15, F12-T02): o primeiro movimento tem o id da operação
+    // (`Movimento-{id}-1`: o movimento avulso; `Reposicao-{id}-1`: o primeiro da reposição, os outros `{id}-{n}`),
+    // é gravado no mesmo lote e corresponde à primeira entrada do `estoqueDelta`.
+    function docDaAuditoriaDeMovimento(e, a) { return docNaEmpresa(e, 'MovimentosEstoque', a.entidadeId); }
+    function auditoriaDeMovimento(a, doc) { return movimentoDaOperacao(a, doc, null); }
+    function docDaAuditoriaDeReposicao(e, a) { return docNaEmpresa(e, 'MovimentosEstoque', a.entidadeId); }
+    function auditoriaDeReposicao(a, doc) { return movimentoDaOperacao(a, doc, a.entidadeId); }
+    function movimentoDaOperacao(a, doc, refId) {
+      return a.versao == 1 && a.estoqueDelta != null && doc.em == request.time && doc.refId == refId
+        && doc.lojaId == a.lojaId && doc.varianteId == a.estoqueDelta[0].varianteId
+        && doc.depositoId == a.estoqueDelta[0].depositoId && doc.delta == a.estoqueDelta[0].delta;
+    }
 
     // ——— Lotes (D-61): só com o recurso `lotes` ligado ———
     match /Empresas/{e}/Lotes/{id} {
@@ -1232,6 +1306,7 @@ service cloud.firestore {
         && lotesGravaveis(e);
     }
     function gestorDosLotes(m, emp) { return gravaNaEmpresa(m, emp) && temGrupoEmpresa(m, 'catalogo.gerir'); }
+    function docDaAuditoriaDeLote(e, a) { return docNaEmpresa(e, 'Lotes', a.entidadeId); }
     function lotesGravaveis(e) {
       let emp = empresaDe(e);
       return recursoLigado(emp, 'lotes') && (ehAdmin() || gestorDosLotes(membroDe(e), emp));
@@ -1246,6 +1321,7 @@ service cloud.firestore {
         && (ehAdmin() || configuradorDoEstoque(membroDe(e), empresaDe(e), l));
     }
     function configuradorDoEstoque(m, emp, l) { return gravaNaLoja(m, emp, l) && temGrupoLoja(m, 'loja.configurar', l); }
+    function docDaAuditoriaDeConfiguracaoEstoque(e, a) { return docNaLoja(e, a.entidadeId, 'Configuracoes', 'estoque'); }
 
     // ======================= Origens (src/modulos/origens/regras.rules) =======================
     // Origens e edições da loja: quem tem papel na loja lê; quem configura a loja grava. As edições ficam fechadas até o
@@ -1267,6 +1343,8 @@ service cloud.firestore {
       allow create, update: if esquemaLojaEdicoes(request.resource.data) && escritaNaLoja(e, l, id, 'Edicao')
         && edicoesGravaveis(e, l);
     }
+    function docDaAuditoriaDeOrigem(e, a) { return docNaLoja(e, a.lojaId, 'Origens', a.entidadeId); }
+    function docDaAuditoriaDeEdicao(e, a) { return docNaLoja(e, a.lojaId, 'Edicoes', a.entidadeId); }
 
     // ======================= Promoções (src/modulos/promocoes/regras.rules) =======================
     // Da empresa e versionadas (D-75): todo membro lê (o PDV aplica); quem gere o catálogo grava (plano §5.5).
@@ -1275,8 +1353,10 @@ service cloud.firestore {
     match /Empresas/{e}/Promocoes/{id} {
       allow read: if leitorDaEmpresa(e);
       allow create, update: if esquemaEmpresaPromocoes(request.resource.data) && escritaNaEmpresa(e, id, 'Promocao')
-        && (ehAdmin() || gestorDasPromocoes(membroDe(e), empresaDe(e)));
+        && (ehAdmin() || gestorDasPromocoes(membroDe(e), empresaDe(e)))
+        && versaoNaEmpresa(e, 'Promocoes', id, request.resource.data.versao);
     }
+    function docDaAuditoriaDePromocao(e, a) { return docNaEmpresa(e, 'Promocoes', a.entidadeId); }
     match /Empresas/{e}/Promocoes/{id}/Versoes/{v} {
       allow read: if leitorDaEmpresa(e);
       allow create: if esquemaVersaoEmpresaPromocoes(request.resource.data)
@@ -1291,8 +1371,10 @@ service cloud.firestore {
     match /Empresas/{e}/Lojas/{l}/RegrasPreco/{id} {
       allow read: if leitorDaLoja(e, l);
       allow create, update: if esquemaLojaRegrasPreco(request.resource.data) && escritaNaLoja(e, l, id, 'RegraPreco')
-        && (ehAdmin() || configuradorDosPrecos(membroDe(e), empresaDe(e), l));
+        && (ehAdmin() || configuradorDosPrecos(membroDe(e), empresaDe(e), l))
+        && versaoNaLoja(e, l, 'RegrasPreco', id, request.resource.data.versao);
     }
+    function docDaAuditoriaDeRegraPreco(e, a) { return docNaLoja(e, a.lojaId, 'RegrasPreco', a.entidadeId); }
     match /Empresas/{e}/Lojas/{l}/RegrasPreco/{id}/Versoes/{v} {
       allow read: if leitorDaLoja(e, l);
       allow create: if esquemaVersaoLojaRegrasPreco(request.resource.data)
@@ -1337,10 +1419,9 @@ service cloud.firestore {
     }
     // Conferência da auditoria da venda (registrada pelo módulo, chamada pela regra da Auditoria): a venda foi gravada
     // neste mesmo lote, na versão da auditoria. A regra da venda confere o resto (membro, empresa, loja e permissão).
-    function auditoriaDeVenda(e, a) {
-      let venda = getAfter(docNaLoja(e, a.lojaId, 'Vendas', a.entidadeId)).data; // [acesso]
-      return venda.versao == a.versao && venda.atualizadoEm == request.time;
-    }
+    // A venda move estoque: o `estoqueDelta` é aceito (a regra do saldo confere cada entrada).
+    function docDaAuditoriaDeVenda(e, a) { return docNaLoja(e, a.lojaId, 'Vendas', a.entidadeId); }
+    function auditoriaDeVenda(a, doc) { return doc.versao == a.versao && doc.atualizadoEm == request.time; }
 
     // O custo das vendas antigas (D-13): só a migração grava; só quem vê custo na loja lê (D-29).
     match /Empresas/{e}/Lojas/{l}/VendasCustos/{id} {

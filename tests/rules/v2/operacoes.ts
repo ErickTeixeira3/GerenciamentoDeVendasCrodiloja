@@ -328,14 +328,17 @@ export const op = {
     );
     return lote.commit();
   },
-  /** Reposição (R-0130): os movimentos com `refId`, o saldo e a auditoria `Reposicao-{refId}-1`. */
+  /**
+   * Reposição (R-0130): os movimentos com `refId`, o saldo e a auditoria `Reposicao-{refId}-1`. O primeiro movimento tem
+   * o id da operação, como o app grava (AF-15, F12-T02); os outros, `{refId}-{n}`.
+   */
   reporEstoque(uid: string, itens: number, l = L1, opId = 'rep-1') {
     const db = banco(uid);
     const lote = writeBatch(db);
     const variantes = Array.from({ length: itens }, (_, i) => `var-${i + 1}`);
     for (const [i, v] of variantes.entries()) {
       lote.set(
-        doc(db, `Empresas/${A}/MovimentosEstoque/${opId}-${i}`),
+        doc(db, `Empresas/${A}/MovimentosEstoque/${i === 0 ? opId : `${opId}-${i}`}`),
         documentoValido('empresa/MovimentosEstoque', {
           uid,
           em: serverTimestamp(),

@@ -48,6 +48,7 @@
       allow update: if esquemaGlobalEmpresas(request.resource.data) && escritaNaEmpresa(e, e, 'Empresa')
         && (ehAdmin() || titularMudaEmpresa(membroDe(e), request.resource.data, resource.data));
     }
+    function docDaAuditoriaDeEmpresa(e, a) { return docEmpresa(e); }
     function titularMudaEmpresa(m, d, a) {
       return gravaNaEmpresa(m, a) && pode(m, 'loja.criar', null) && soMudou(d, a, ['nome', 'situacaoLojas']);
     }
@@ -59,6 +60,7 @@
       allow create, update: if esquemaEmpresaLojas(request.resource.data) && escritaNaEmpresa(e, l, 'Loja')
         && lojaGravada(e, l, request.resource.data);
     }
+    function docDaAuditoriaDeLoja(e, a) { return docNaEmpresa(e, 'Lojas', a.entidadeId); }
     function contaLoja(d) { return d.situacao == 'ativa' && d.excluido == false; }
     function lojaGravada(e, l, d) {
       let emp = empresaDe(e);
@@ -157,14 +159,11 @@
         && !exists(membroRef) // [acesso]
         && getAfter(membroRef).data.atualizadoEm == request.time; // [acesso]
     }
-    function auditoriaDeMembro(e, a) {
-      let membro = getAfter(docNaEmpresa(e, 'Membros', a.entidadeId)).data; // [acesso]
-      return a.lojaId == null && membro.versao == a.versao && membro.atualizadoEm == request.time;
-    }
-    function auditoriaDeConvite(e, a) {
-      let convite = getAfter(docNaEmpresa(e, 'Convites', a.entidadeId)).data; // [acesso]
-      return a.lojaId == null && convite.versao == a.versao && convite.atualizadoEm == request.time;
-    }
+    // A auditoria da equipe é da empresa (`lojaId` nulo), com o membro ou o convite gravado no mesmo lote.
+    function docDaAuditoriaDeMembro(e, a) { return docNaEmpresa(e, 'Membros', a.entidadeId); }
+    function auditoriaDeMembro(a, doc) { return a.lojaId == null && entidadeGravadaNoLote(a, doc); }
+    function docDaAuditoriaDeConvite(e, a) { return docNaEmpresa(e, 'Convites', a.entidadeId); }
+    function auditoriaDeConvite(a, doc) { return a.lojaId == null && entidadeGravadaNoLote(a, doc); }
 
     // ——— Uso (D-59): contadores do plano, lidos por quem vê o plano ———
     function leitorDoUso(e) { return ehAdmin() || leitorDoPlano(membroDe(e), empresaDe(e)); }
@@ -216,8 +215,9 @@
 
     // ——— Auditoria (D-69, D-74): só criação, no lote da operação ———
     // Lê: quem audita a empresa (tudo) ou a loja (só a loja). Cria: o autor logado, com o id `{Entidade}-{id}-{versao}`.
-    // A entidade que tem conferência própria (registrada pelo módulo dono, `auditoriaDe<Entidade>`) confere a própria
-    // escrita no lote; as outras exigem um membro que grava na empresa e na loja da auditoria.
+    // Toda entidade gravada pelo app tem conferência registrada pelo módulo dono (`docDaAuditoriaDe<Entidade>`): a
+    // auditoria só nasce com a entidade gravada no mesmo lote, e a regra da entidade confere quem grava (AF-15,
+    // F12-T02). A entidade sem conferência (o acesso da plataforma, D-71) só é auditada pelo admin.
     match /Empresas/{e}/Auditoria/{id} {
       allow read: if ehAdmin() || leitorDaAuditoria(membroDe(e), empresaDe(e), resource.data.lojaId);
       allow create: if auditoriaNova(e, id, request.resource.data);
@@ -230,14 +230,11 @@
       return esquemaEmpresaAuditoria(a) && a.uid == request.auth.uid && a.em == request.time && a.origem == 'app'
         && a.versao != null && id == idDaAuditoria(a.entidade, a.entidadeId, a.versao)
         && (a.estoqueDelta == null || estoqueDeltaValido(a.estoqueDelta))
-        && (temConferenciaDaAuditoria(a.entidade) ? conferenciaDaAuditoria(e, a)
-          : (ehAdmin() || autorNaEmpresa(membroDe(e), empresaDe(e), a.lojaId)));
-    }
-    function autorNaEmpresa(m, emp, l) {
-      return gravaNaEmpresa(m, emp) && (l == null || (lojaGravavel(emp, l) && temAcessoALoja(m, l)));
+        && conferenciaDaAuditoria(e, a);
     }
 
     // ——— Configuracoes/alertas (D-61): desligado até o aviso existir; os membros leem; admin cria com a empresa (F8-T09) ———
+    function docDaAuditoriaDeConfiguracoesAlertas(e, a) { return docNaEmpresa(e, 'Configuracoes', 'alertas'); }
     match /Empresas/{e}/Configuracoes/alertas {
       allow read: if leitorDaEmpresa(e);
       allow create: if ehAdmin() && esquemaEmpresaConfiguracoesAlertas(request.resource.data)
