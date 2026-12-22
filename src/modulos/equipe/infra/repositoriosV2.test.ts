@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
+
 import {
   COLECAO_DE_AUDITORIA,
   COLECAO_DE_CONVITES,
@@ -25,6 +27,7 @@ const CHAVES = {
 const AUDITORIA = chaveDaColecao(COLECAO_DE_AUDITORIA);
 const USO_ATUAL = chaveDaColecao(COLECAO_DO_USO_ATUAL);
 const USO_MES = chaveDaColecao(COLECAO_DO_USO_DO_MES);
+const ACEITAR = () => sucesso(undefined);
 
 describe('equipe/infra/repositoriosV2 (F8-T01 e F8-T11)', () => {
   it('cria, edita, desativa membro atualizando Uso/atual e permite fluxo completo de convite', async () => {
@@ -67,13 +70,10 @@ describe('equipe/infra/repositoriosV2 (F8-T01 e F8-T11)', () => {
       CHAVES,
     );
 
-    const r1 = await repo.salvarMembro({
-      uid: 'u-vend',
-      nome: 'Carlos',
-      papelEmpresa: null,
-      lojas: { principal: 'vendedor' },
-      ativo: true,
-    });
+    const r1 = await repo.salvarMembro(
+      { uid: 'u-vend', nome: 'Carlos', papelEmpresa: null, lojas: { principal: 'vendedor' }, ativo: true },
+      ACEITAR,
+    );
     expect(r1.ok).toBe(true);
     expect(banco.ler('Empresas/emp-1/Uso/atual')?.['membros']).toBe(2);
 
@@ -81,13 +81,33 @@ describe('equipe/infra/repositoriosV2 (F8-T01 e F8-T11)', () => {
     expect(listados.ok).toBe(true);
     expect(listados.ok ? listados.valor : []).toHaveLength(1);
 
-    // Desativar devolve 1 unidade de membros
+    // A conferência recebe os membros lidos na transação; a recusa volta como está e não grava nada (F12-T03)
+    const vistos: string[] = [];
+    const recusa = await repo.salvarMembro(
+      { uid: 'u-vend', nome: 'Carlos', papelEmpresa: null, lojas: { principal: 'vendedor' }, ativo: false },
+      (membros) => {
+        vistos.push(...membros.map((m) => `${m.uid}:${m.ativo ? 'ativo' : 'inativo'}`));
+        return falha(erroApp('equipe.lojaSemGestor'));
+      },
+    );
+    expect(recusa).toEqual(falha(erroApp('equipe.lojaSemGestor')));
+    expect(vistos).toEqual(['u-vend:ativo']);
+    expect(banco.ler('Empresas/emp-1/Membros/u-vend')?.['ativo']).toBe(true);
+    expect(banco.ler('Empresas/emp-1/Uso/atual')?.['membros']).toBe(2);
+
+    // Desativar devolve 1 unidade de membros, com a ação "desativar" na auditoria
     const r2 = await repo.salvarMembro(
       { uid: 'u-vend', nome: 'Carlos', papelEmpresa: null, lojas: { principal: 'vendedor' }, ativo: false },
-      listados.ok ? listados.valor[0] : null,
+      ACEITAR,
     );
     expect(r2.ok).toBe(true);
     expect(banco.ler('Empresas/emp-1/Uso/atual')?.['membros']).toBe(1);
+    expect(banco.ler('Empresas/emp-1/Auditoria/Membro-u-vend-2')?.['acao']).toBe('desativar');
+
+    // O uid vazio é recusado antes de ler
+    expect(
+      await repo.salvarMembro({ uid: ' ', nome: '', papelEmpresa: null, lojas: {}, ativo: true }, ACEITAR),
+    ).toEqual(falha(erroApp('dados.invalidos')));
 
     // Criar e aceitar convite
     const conv = await repo.criarConvite({

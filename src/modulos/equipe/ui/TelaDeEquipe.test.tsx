@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACOES_DA_PLATAFORMA, montarAcoes, resolverPermissoes } from '@plataforma/acesso/acesso';
 import { sucesso } from '@plataforma/dominio/erros';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
+import { toast } from '@plataforma/ui/avisos/toast';
 import { criarStoreDaSessao } from '@plataforma/ui/sessao/store';
 
 import type { RepositorioDeEquipe } from '../aplicacao/equipe';
@@ -91,5 +92,91 @@ describe('TelaDeEquipe (F8-T01 e F8-T11)', () => {
     expect(criarConvite).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'novo@teste.local', lojas: { principal: 'vendedor' } }),
     );
+  });
+});
+
+describe('TelaDeEquipe: um titular só (F12-T03, D-93)', () => {
+  const MEMBROS = [
+    {
+      uid: 'u-tit',
+      nome: 'Maria Titular',
+      papelEmpresa: 'titular' as const,
+      lojas: {},
+      permissoes: resolverPermissoes('titular', {}),
+      ativo: true,
+      versao: 1,
+    },
+    {
+      uid: 'u-ger',
+      nome: 'Gil Gerente',
+      papelEmpresa: 'gerente' as const,
+      lojas: {},
+      permissoes: resolverPermissoes('gerente', {}),
+      ativo: true,
+      versao: 1,
+    },
+  ];
+
+  function renderizar(
+    ator: { admin: boolean; papel: 'titular' | null },
+    salvarMembro: RepositorioDeEquipe['salvarMembro'],
+  ) {
+    const repo: RepositorioDeEquipe = {
+      listarMembros: async () => sucesso(MEMBROS),
+      listarLojas: async () => sucesso([{ id: 'principal', nome: 'Loja Principal', situacao: 'ativa' }]),
+      salvarMembro,
+      listarConvites: async () => sucesso([]),
+      criarConvite: vi.fn<RepositorioDeEquipe['criarConvite']>(),
+      cancelarConvite: vi.fn<RepositorioDeEquipe['cancelarConvite']>(),
+    };
+    const uid = ator.admin ? 'u-admin' : 'u-tit';
+    const sessao = criarStoreDaSessao(
+      { uid, email: `${uid}@teste.local` },
+      { uid, empresaId: 'crodiloja', lojaId: 'principal' },
+      { admin: ator.admin, permissoes: resolverPermissoes(ator.papel, {}) },
+      ACOES,
+    );
+    render(
+      <ProvedorDaSessao store={sessao}>
+        <ProvedorDaEquipe valor={{ repositorio: repo }}>
+          <TelaDeEquipe />
+        </ProvedorDaEquipe>
+      </ProvedorDaSessao>,
+    );
+  }
+
+  const opcoesDoPapel = () =>
+    Array.from(screen.getByLabelText('Papel na empresa').querySelectorAll('option')).map((o) => o.textContent);
+
+  it('o membro novo e o convite não oferecem o papel de titular', async () => {
+    const user = userEvent.setup();
+    renderizar({ admin: false, papel: 'titular' }, vi.fn());
+    await screen.findByText('Gil Gerente');
+
+    await user.click(screen.getByRole('button', { name: 'Adicionar membro' }));
+    expect(opcoesDoPapel()).toEqual(['Sem papel na empresa', 'Gerente da empresa']);
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    await user.click(screen.getByRole('button', { name: 'Convidar por e-mail' }));
+    expect(opcoesDoPapel()).toEqual(['Sem papel na empresa', 'Gerente da empresa']);
+  });
+
+  it('a recusa do caso de uso aparece com o motivo, e nada é gravado', async () => {
+    const user = userEvent.setup();
+    const erros: string[] = [];
+    vi.spyOn(toast, 'error').mockImplementation((m) => void erros.push(String(m)));
+    // O servidor tem só a titular: desativá-la deixaria a empresa sem titular ativo
+    const salvarMembro = vi.fn<RepositorioDeEquipe['salvarMembro']>(async (_entrada, conferir) => conferir(MEMBROS));
+    renderizar({ admin: true, papel: null }, salvarMembro);
+    await screen.findByText('Maria Titular');
+
+    // O admin edita a titular: o formulário mostra o papel dela
+    await user.click(screen.getAllByRole('button', { name: 'Editar' })[0] as HTMLElement);
+    expect(opcoesDoPapel()).toEqual(['Sem papel na empresa', 'Gerente da empresa', 'Titular']);
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    await user.click(screen.getAllByRole('button', { name: 'Desativar' })[0] as HTMLElement);
+    expect(salvarMembro).toHaveBeenCalledTimes(1);
+    expect(erros).toEqual(['A empresa precisa manter ao menos um titular ativo.']);
   });
 });

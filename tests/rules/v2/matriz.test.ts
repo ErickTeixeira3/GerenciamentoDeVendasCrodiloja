@@ -36,12 +36,14 @@ const MATRIZ: readonly (readonly [string, Linha, readonly (readonly [string, (ui
       ],
     ],
     [
-      'Equipe: titular e gerentes da empresa',
+      'Equipe: gerentes da empresa',
       [S, S, N, N, N],
-      [
-        ['gerente da empresa', (uid) => op.criarMembro(uid, 'gerente', {})],
-        ['outro titular', (uid) => op.criarMembro(uid, 'titular', {}, 'titular-novo')],
-      ],
+      [['gerente da empresa', (uid) => op.criarMembro(uid, 'gerente', {})]],
+    ],
+    [
+      'Equipe: o titular (D-93: só o admin cria, muda ou transfere)',
+      [S, N, N, N, N],
+      [['outro titular', (uid) => op.criarMembro(uid, 'titular', {}, 'titular-novo')]],
     ],
     [
       'Equipe: gerentes de loja',

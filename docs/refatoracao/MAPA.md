@@ -154,6 +154,7 @@ Os destinos abaixo começam por `src/`. "Dono" é o módulo que cuida daquele as
 | 6-43 | Estado e `handleLogin` (mapa de erros SHELL-24) | `src/modulos/equipe/ui/TelaDeLogin.tsx` + `src/plataforma/i18n/erros.ts` (`mensagemDoLogin`) + porta `Autenticacao` | F3-T05, F4-T05, F8-T11 | concluído (R-0070, R-0089, R-0160: login + "Esqueci minha senha") |
 | 44-230 | Render | `src/modulos/equipe/ui/{TelaDeLogin.tsx,TelaDeLogin.module.css}` | F5-T02, F9-T07 | concluído (R-0089, R-0106, R-0172: CSS Modules, contraste e acessibilidade AA) |
 | (não existe) | Versão do app no rodapé do login (SHELL-27) | `src/modulos/equipe/ui/TelaDeLogin.tsx`, com `VERSAO_DO_APP` | F0-T14, F4-T05 | concluído (R-0020, R-0089) |
+| (não existe) | Invariantes da equipe (um titular ativo, loja com quem a administre), até a F12 conferidas só na `TelaDeEquipe.tsx` (AF-16) | Caso de uso `salvarMembroDaEquipe` (`src/modulos/equipe/aplicacao/salvarMembro.ts`) e `validarMudancaDoMembro`/`validarInvariantesDaEquipe` (`membros.ts`), na transação do `salvarMembro` do repositório v2; a tela só mostra o motivo | F8-T01, F12-T03 | concluído (R-0204: exatamente um titular, D-93, com as regras de `Membros` e `Convites` e o SHELL-33) |
 
 ---
 

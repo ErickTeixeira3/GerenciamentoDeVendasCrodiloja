@@ -11,10 +11,17 @@ export interface LojaDaEquipe {
   readonly situacao: string;
 }
 
+/**
+ * A conferência do caso de uso sobre os membros lidos na transação da gravação (F12-T03): a recusa desfaz a gravação,
+ * e o erro dela volta como está.
+ */
+export type ConferenciaDaEquipe = (membros: readonly MembroDaEquipe[]) => Result<void>;
+
 export interface RepositorioDeEquipe {
   listarMembros(): Promise<Result<readonly MembroDaEquipe[]>>;
   listarLojas(): Promise<Result<readonly LojaDaEquipe[]>>;
-  salvarMembro(entrada: EntradaDeMembro, anterior?: MembroDaEquipe | null): Promise<Result<void>>;
+  /** Grava o membro, a auditoria e o uso numa transação, só se a conferência aceitar os membros do servidor. */
+  salvarMembro(entrada: EntradaDeMembro, conferir: ConferenciaDaEquipe): Promise<Result<void>>;
   listarConvites(): Promise<Result<readonly ConviteDaEquipe[]>>;
   criarConvite(entrada: EntradaDeConvite): Promise<Result<ConviteDaEquipe>>;
   cancelarConvite(convite: ConviteDaEquipe): Promise<Result<void>>;

@@ -61,10 +61,14 @@ export const TEXTOS_FASE_8: Readonly<Record<string, string>> = {
   'equipe.copiarLink': 'Copiar link',
   'equipe.linkCopiado': 'Link copiado.',
   'equipe.cancelarConvite': 'Cancelar',
-  'equipe.erro.proprioMembro': 'Você não pode alterar seu próprio papel.',
-  'equipe.erro.semPapel': 'Defina ao menos um papel na empresa ou em uma loja.',
-  'equipe.erro.semTitularAtivo': 'A empresa precisa manter ao menos um titular ativo.',
-  'equipe.erro.lojaSemGestor': 'Toda loja ativa precisa de ao menos um gestor.',
+  // Recusas do caso de uso `salvarMembroDaEquipe` (F12-T03, D-93), pelo código `equipe.<motivo>`.
+  'erro.equipe.proprioMembro': 'Você não pode alterar seu próprio papel.',
+  'erro.equipe.titularSoPeloAdmin':
+    'O titular da empresa só é criado, alterado ou transferido pelo administrador da plataforma.',
+  'erro.equipe.semPapel': 'Defina ao menos um papel na empresa ou em uma loja.',
+  'erro.equipe.semTitularAtivo': 'A empresa precisa manter ao menos um titular ativo.',
+  'erro.equipe.maisDeUmTitular': 'A empresa só pode ter um titular.',
+  'erro.equipe.lojaSemGestor': 'Toda loja ativa precisa de ao menos um gestor.',
 
   // Aceite de convite (F8-T11)
   'convite.titulo': 'Aceitar convite',

@@ -8,7 +8,12 @@ import { criarEntidadesV2, gravarEConfirmar, type ContextoDaGravacaoV2 } from '@
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 
 import { montarNovoConvite, podeAceitarConvite, type ConviteDaEquipe } from '../aplicacao/convites';
-import type { AceiteDeConvitePublico, LojaDaEquipe, RepositorioDeEquipe } from '../aplicacao/equipe';
+import type {
+  AceiteDeConvitePublico,
+  ConferenciaDaEquipe,
+  LojaDaEquipe,
+  RepositorioDeEquipe,
+} from '../aplicacao/equipe';
 import {
   montarDadosDoMembro,
   SEM_PERMISSOES,
@@ -118,41 +123,60 @@ export function criarRepositorioDeEquipeV2(ctx: ContextoDoRepositorioV2, chaves:
       }
     },
 
-    async salvarMembro(entrada: EntradaDeMembro, anterior?: MembroDaEquipe | null) {
+    /**
+     * Grava o membro numa transação (F12-T03): relê nela cada membro da empresa (a lista vem da consulta, que a
+     * transação não faz) e só grava se a conferência do caso de uso aceitar o que está no servidor. Um membro mudado em
+     * outro aparelho no meio faz a transação repetir com o dado novo.
+     */
+    async salvarMembro(entrada: EntradaDeMembro, conferir: ConferenciaDaEquipe) {
       const uidAlvo = entrada.uid.trim();
       if (!uidAlvo) return falha(erroApp('dados.invalidos'));
-      const existente = await ctx.leitor.lerDocumento({ colecao: chaves.membros, id: uidAlvo }).catch(() => null);
-      const dados = montarDadosDoMembro(entrada);
-      const contavaAntes = existente !== null && existente['ativo'] === true && existente['excluido'] !== true;
-      const contaDepois = dados.ativo;
-      const delta = (contaDepois ? 1 : 0) - (contavaAntes ? 1 : 0);
-
-      if (delta > 0 && ctx.limites) {
-        const limite = await ctx.limites.conferir('membros', delta);
-        if (!limite.ok) return limite;
+      let ids: readonly string[];
+      try {
+        ids = (await ctx.leitor.consultarColecao(chaves.membros, [])).map((doc) => doc.id);
+      } catch (causa) {
+        return falha(erroApp('acesso.negado', { causa }));
       }
+      const dados = montarDadosDoMembro(entrada);
 
-      return gravarEConfirmar(ctx.unidadeDeTrabalho, (lote) => {
+      return ctx.unidadeDeTrabalho.emTransacao(async (t) => {
+        const lidos = await Promise.all(
+          [...new Set([...ids, uidAlvo])].map(async (id) => ({ id, doc: await t.ler(membrosEnt.alvo(id)) })),
+        );
+        const membros = lidos.flatMap(({ id, doc }) => (doc && doc['excluido'] !== true ? [membroDeDoc(id, doc)] : []));
+        const conferido = conferir(membros);
+        if (!conferido.ok) return conferido;
+
+        const existente = lidos.find(({ id }) => id === uidAlvo)?.doc ?? null;
+        const contavaAntes = existente !== null && existente['ativo'] === true && existente['excluido'] !== true;
+        const delta = (dados.ativo ? 1 : 0) - (contavaAntes ? 1 : 0);
+        if (delta > 0 && ctx.limites) {
+          const limite = await ctx.limites.conferir('membros', delta);
+          if (!limite.ok) return limite;
+        }
+
+        const ativoAntes = existente?.['ativo'] === true;
         const grav = existente
-          ? membrosEnt.editar(lote, uidAlvo, existente, dados, {
-              acao: anterior && anterior.ativo !== dados.ativo ? (dados.ativo ? 'reativar' : 'desativar') : 'editar',
+          ? membrosEnt.editar(t, uidAlvo, existente, dados, {
+              acao: ativoAntes !== dados.ativo ? (dados.ativo ? 'reativar' : 'desativar') : 'editar',
               evento: 'MembroAtualizado',
               resumo: `Membro ${dados.nome || uidAlvo}`,
             })
           : membrosEnt.criar(
-              lote,
+              t,
               dados,
               { acao: 'criar', evento: 'MembroCriado', resumo: `Membro ${dados.nome || uidAlvo}` },
               uidAlvo,
             );
         if (delta !== 0) {
-          ctx.contadorDeUso.contar(lote, {
+          ctx.contadorDeUso.contar(t, {
             recurso: 'membros',
             quantidade: delta,
             em: ctx.relogio.agora(),
             operacao: grav.auditoriaId,
           });
         }
+        return sucesso(undefined);
       });
     },
 

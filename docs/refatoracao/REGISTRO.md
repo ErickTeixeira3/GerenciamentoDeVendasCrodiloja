@@ -227,6 +227,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0201](#r-0201) | 2026-12-22 | F11-T10 | R9 concluída: `versaoMinimaApp` `2.0.1` e os 7 resumos recalculados na `schemaVersao` 3 na produção, com `audit:invariantes` ok e 0 diferenças num backup novo; F11 encerrada | **Sim** (dados: `Sistema/app` e 7 `Resumos`) |
 | [R-0202](#r-0202) | 2026-12-22 | F12-T02 | Auditoria conferida por registro com um acesso só (`docDaAuditoria`/`conferenciaDaAuditoria`), saldo só com o movimento da operação, `Versoes` exigida nas entidades versionadas e pior caso do lote no cabeçalho (venda: 13 de 20); push anterior registrado | Não |
 | [R-0203](#r-0203) | 2026-12-22 | F12-T01 | Situação das lojas: a cópia `situacaoLojas` só muda com a loja da operação no mesmo lote, a loja confere a cópia e só o admin reativa a encerrada (D-89); lote da loja no cabeçalho (17 de 20) | Não |
+| [R-0204](#r-0204) | 2026-12-22 | F12-T03 | Equipe: um titular só, só o admin mexe no titular (D-93), e as invariantes no caso de uso `salvarMembroDaEquipe`, conferidas na transação da gravação contra os membros do servidor (AF-16); SHELL-33 | Não |
 
 ## Modelo de entrada
 
@@ -6544,3 +6545,84 @@ Copie o bloco abaixo para cada entrada nova.
   - não existe ferramenta para o admin reativar uma loja. As regras deixam, desde que a cópia e o uso venham juntos, e hoje isso só se faz por script. Fica como sugestão: não foi construída (AGENTS.md §2.12).
 - **Como reverter:** `git revert` do commit e `npm run rules:gerar`. Nas regras publicadas, as anteriores (ruleset `0303d5af-…`, R-0200).
 - **Pendências geradas:** nenhuma nova; publicação na R10 (F12-T08).
+
+## R-0204
+
+**2026-12-22 · F12-T03 · Equipe: um titular só, com as invariantes no caso de uso e conferidas na transação da gravação (AF-16, D-93)**
+
+- **Decisões e IDs:** F12-T03; AF-16; D-93 (resposta à Q-37); D-57; plano §5.3, item 6; plano §5.5 (matriz de permissões); checklist SHELL-33 (novo).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0204)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:rules`, do `test:integracao` e do `test:e2e`. A produção só foi lida, no backup local `2026-12-22-pos-r9`: a equipe de `crodiloja` tem 1 titular ativo e 1 gerente da empresa, e nenhum convite. Por isso a regra "exatamente um titular" não trava a equipe de hoje.
+- **O que foi feito:**
+  1. **Caso de uso** `salvarMembroDaEquipe` (`src/modulos/equipe/aplicacao/salvarMembro.ts`, novo). Antes de gravar, confere o que não depende do resto da equipe (`validarMudancaDoMembro`):
+     - ninguém muda o próprio membro;
+     - só o admin da plataforma mexe num titular: criar, promover, rebaixar ou desativar (D-93, erro `equipe.titularSoPeloAdmin`);
+     - todo membro ativo tem um papel;
+     - quem salva pode mexer no membro (`podeGerirMembro`; senão, `acesso.negado`).
+
+     Depois, passa ao repositório a conferência das invariantes, que roda na transação da gravação.
+  2. **As invariantes** (`validarInvariantesDaEquipe`, `membros.ts`) são conferidas contra os membros do servidor, e a mudança não pode quebrar o que ela toca:
+     - se o membro é ou passa a ser titular, a empresa fica com exatamente um titular ativo. Antes era "ao menos um". Os erros são `equipe.semTitularAtivo` e `equipe.maisDeUmTitular` (novo);
+     - se o membro administrava uma loja ativa, a loja continua com quem a administre (`equipe.lojaSemGestor`, com a loja em `detalhes`).
+
+     **Mudança de critério:** antes, a tela conferia a equipe inteira a cada mudança. Agora só o que a mudança toca é conferido, e o resto fica com o `audit:invariantes` (DoD-03). Assim, um dado antigo fora da regra (dois titulares, por exemplo) não trava a equipe inteira, e só o admin o corrige. Isso também serve à F12-T07: o gerente da loja não vai ver toda a equipe (D-94), e só mexe em vendedores, que não mudam nenhuma das duas invariantes. Com um titular ativo, toda loja tem quem a administre, porque o titular administra todas.
+  3. **Repositório** (`salvarMembro` em `src/modulos/equipe/infra/repositoriosV2.ts`):
+     - grava numa transação (`emTransacao`), e não mais num lote;
+     - lista os ids dos membros pela consulta, que a transação não faz, e relê cada um com `t.ler`. Um membro mudado em outro aparelho no meio faz a transação repetir;
+     - só grava se a conferência aceitar. O membro, a auditoria (com `reativar` ou `desativar` pelo que está no servidor) e o `Uso/atual` vão juntos;
+     - a porta (`RepositorioDeEquipe.salvarMembro(entrada, conferir)`, com o tipo `ConferenciaDaEquipe`, em `equipe.ts`) troca o `anterior` pela conferência.
+  4. **Tela:**
+     - a `TelaDeEquipe.tsx` chama o caso de uso e só mostra o motivo (`mensagemDoErro`). Os textos passaram de `equipe.erro.*` para `erro.equipe.*` (`fase8.pt-BR.ts`), com dois novos: `titularSoPeloAdmin` e `maisDeUmTitular`. Os textos antigos não mudaram;
+     - o `MembroFormModal.tsx` só mostra a opção "Titular" no próprio membro titular, e só o admin chega a editá-lo;
+     - o `ConviteFormModal.tsx` não tem mais a opção "Titular";
+     - `podeGerirMembro` não oferece "Editar" nem "Desativar" num titular a quem não é admin.
+  5. **Regras** (`src/plataforma/regras.rules`, D-93):
+     - `gestorDoMembro` ganha `semTitular(d, a)`: quem não é admin não grava um membro que é titular antes ou depois da escrita;
+     - a criação de `Convites` nega o `papelEmpresa` titular a todos, inclusive ao admin;
+     - o aceite (`aceiteDeConviteDoMembro`) nega o membro titular, para o caso de um convite antigo;
+     - a conta de acessos não mudou;
+     - `firestore.rules` gerado de novo: 1.547 linhas.
+  6. **Matriz de permissões** (plano §5.5 e `tests/rules/v2/matriz.test.ts`): a linha "Equipe: titular e gerentes da empresa" virou duas, "Equipe: gerentes da empresa" (admin e titular) e "Equipe: o titular" (só o admin).
+- **Por quê:** AF-16. A tela deixava marcar um segundo titular, e as invariantes valiam só nela: um caminho de gravação fora da tela não as conferia.
+- **Mudança visível** (SHELL-33, D-93):
+  - o titular não vê mais a opção "Titular" nos formulários de membro e de convite;
+  - uma mudança que quebraria a equipe é recusada com o motivo, e nada é gravado.
+- **Arquivos:**
+  - novos: `src/modulos/equipe/aplicacao/salvarMembro.ts` e `salvarMembro.test.ts`, `tests/rules/v2/equipe.test.ts` e `tests/integracao/equipe.test.ts`;
+  - alterados: `src/modulos/equipe/aplicacao/{membros.ts, membros.test.ts, equipe.ts}`, `src/modulos/equipe/infra/{repositoriosV2.ts, repositoriosV2.test.ts}`, `src/modulos/equipe/ui/{TelaDeEquipe.tsx, TelaDeEquipe.test.tsx, MembroFormModal.tsx, ConviteFormModal.tsx}`, `src/plataforma/i18n/textos/fase8.pt-BR.ts`, `src/plataforma/regras.rules`, `firestore.rules`, `tests/rules/v2/matriz.test.ts` e `tests/e2e/fase8.spec.ts` (caso novo; nenhum caso existente mudou);
+  - documentação:
+    - plano: status da F12-T03 e a matriz do §5.5;
+    - diagnóstico: o SHELL-33 no §9;
+    - matriz de verificação: o SHELL-33, com 211 itens e 92 com E2E;
+    - MAPA: as invariantes da equipe;
+    - este registro.
+- **Testes:**
+  - unidade:
+    - `salvarMembro.test.ts` (novo, 7 casos), com o repositório v2 sobre o banco em memória, um caso por recusa, mais o caso que grava e o de dado antigo;
+    - `membros.test.ts` (+1 caso);
+    - `repositoriosV2.test.ts`: a recusa da conferência não grava nada, a conferência recebe os membros lidos, a auditoria leva `desativar` e o uid vazio é recusado;
+    - `TelaDeEquipe.test.tsx` (+2 casos): sem "Titular" nos formulários, e a recusa aparece com o motivo;
+  - regras: `tests/rules/v2/equipe.test.ts` (novo, 7 casos):
+    - criar ou promover um titular: só o admin;
+    - desativar ou rebaixar um titular antigo: negado ao titular e ao gerente da empresa, e o admin passa;
+    - o titular continua mudando o gerente da empresa;
+    - o convite de titular é negado a todos, e o de gerente passa;
+    - o titular de outra empresa é negado;
+    - o aceite de um convite antigo de titular é negado, e o de vendedor passa;
+  - integração: `tests/integracao/equipe.test.ts` (novo, 6 casos), um por invariante do §5.3 (item 6) que o app confere, mais o caso que grava e o de dado antigo. O "todo membro aponta para uma conta existente" depende do Auth e fica com o `audit:invariantes`;
+  - E2E: `fase8.spec.ts` › [F12-T03] a equipe não oferece um segundo titular (@SHELL-33);
+  - rodadas:
+    - `npx vitest run src/modulos/equipe`: 21 testes;
+    - `npm run test:integracao`: 7 arquivos, 49 testes aprovados (78 s);
+    - `CRODILOJA_REGRAS_COBERTURA_MINIMA=100 npm run test:rules -- --silent=false`: 12 arquivos, 222 testes, 100,0% das 5.690 expressões; lote da venda com 13 acessos de 20, teto do estoque em 17;
+    - `npm run test:e2e`: 71 aprovados (8,1 min).
+- **Como verificar:** `npx vitest run src/modulos/equipe`, `npm run test:rules -- tests/rules/v2/equipe.test.ts` e `npm run test:integracao -- tests/integracao/equipe.test.ts`. Na tela Equipe, o titular não vê a opção "Titular".
+- **Impacto em dados de produção:** nenhum agora. Sai na R10 (F12-T08).
+  - A equipe de hoje cumpre a regra: 1 titular ativo, e nenhum convite.
+  - O app v2.0.1 grava o membro num lote. As regras novas o aceitam, desde que o membro não seja titular.
+- **Riscos e pontos de atenção:**
+  - gravar um membro agora exige rede, porque é uma transação. Sem rede, a recusa é `rede.indisponivel`. Antes, a gravação ficava na fila;
+  - cada gravação lê todos os membros da empresa na transação: hoje 2 leituras;
+  - a transferência da titularidade pelo admin (D-93, por script ou pelo painel) não foi construída. Uma troca em dois passos pela tela é recusada (zero ou dois titulares), e o caminho é um script que grave os dois membros juntos. Fica como sugestão (AGENTS.md §2.12).
+- **Como reverter:** `git revert` do commit e `npm run rules:gerar`. Nas regras publicadas, as anteriores (ruleset `0303d5af-…`, R-0200).
+- **Pendências geradas:** a ferramenta de transferência da titularidade pelo admin, quando o usuário pedir (D-93).

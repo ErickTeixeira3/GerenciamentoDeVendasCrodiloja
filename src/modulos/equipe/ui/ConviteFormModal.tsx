@@ -71,8 +71,8 @@ export function ConviteFormModal({ aberto, aoFechar, lojas, lojaAtualId, escopo,
                 className={css.entrada}
               >
                 <option value="">{t('equipe.papel.nenhum')}</option>
+                {/* D-93: nenhum convite leva o papel de titular. */}
                 <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
-                <option value="titular">{t('equipe.papel.titular')}</option>
               </select>
             </label>
           )}

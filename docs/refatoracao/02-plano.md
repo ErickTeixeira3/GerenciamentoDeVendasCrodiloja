@@ -1115,7 +1115,8 @@ O papel efetivo numa loja é o maior entre o papel na empresa e o papel naquela 
 | Ver todas as empresas; criar empresas; definir planos; mudar situação e plano | sim | não | não | não | não |
 | Ver o plano e o uso da empresa | sim | sim | sim | não | não |
 | Criar e encerrar lojas da empresa, dentro do limite | sim | sim | não | não | não |
-| Equipe: titular e gerentes da empresa | sim | sim | não | não | não |
+| Equipe: gerentes da empresa | sim | sim | não | não | não |
+| Equipe: o titular (criar, mudar, desativar ou transferir; D-93) | sim | não | não | não | não |
 | Equipe: gerentes de loja e vendedores | sim | sim | sim | só os vendedores da própria loja | não |
 | Catálogo: produtos, variantes, categorias, coleções, fotos, promoções, depósitos e lotes | sim | sim | sim | não (Q-29) | não |
 | Ver custo e lucro | sim | sim | sim | sim, na loja | não (D-29) |
@@ -2255,7 +2256,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **Aceite:**
       - teste do caso de uso em memória e teste de integração no emulador para cada invariante do §5.3;
       - E2E da equipe passando.
-  - Status: planejada.
+  - Status: concluída (R-0204). Caso de uso `salvarMembroDaEquipe` (`src/modulos/equipe/aplicacao/salvarMembro.ts`), com as invariantes conferidas na transação da gravação contra os membros do servidor: exatamente um titular ativo quando a mudança toca no titular, e a loja ativa sem perder quem a administre. A tela só mostra o motivo e não oferece o papel de titular (SHELL-33). As regras negam a quem não é admin criar, mudar ou desativar um titular, e a todos o convite de titular (D-93). A transferência pelo admin, por script ou painel, não foi construída: fica como sugestão (AGENTS.md §2.12).
 - **F12-T04 · Só leitura em todas as telas e sessão que acompanha o membro** (AF-17, AF-18, D-47).
   - **Ficha.**
     - **Telas:** PDV, edição, cancelamento, Preços, Promoções e Formas passam a perguntar "pode fazer esta ação?" (D-47), levando em conta a situação da empresa e da loja.

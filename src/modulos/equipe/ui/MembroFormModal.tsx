@@ -76,7 +76,8 @@ export function MembroFormModal({ aberto, aoFechar, membro, lojas, lojaAtualId, 
               >
                 <option value="">{t('equipe.papel.nenhum')}</option>
                 <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
-                <option value="titular">{t('equipe.papel.titular')}</option>
+                {/* D-93: ninguém vira titular pela tela; o titular só aparece no próprio membro titular (o admin o vê). */}
+                {membro?.papelEmpresa === 'titular' && <option value="titular">{t('equipe.papel.titular')}</option>}
               </select>
             </label>
           )}

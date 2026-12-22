@@ -56,6 +56,22 @@ test('Equipe e Empresa: gestão de membros/convites, uso do plano e nova loja (F
   await expect(page.getByText('Filial Feiras', { exact: true })).toBeVisible();
 });
 
+test('[F12-T03] a equipe não oferece um segundo titular: nem no membro novo, nem no convite (D-93) @SHELL-33', async ({
+  page,
+}) => {
+  await entrar(page);
+  await irPara(page, 'Equipe');
+  await expect(page.getByRole('heading', { name: 'Equipe' })).toBeVisible();
+  const papeis = ['Sem papel na empresa', 'Gerente da empresa'];
+
+  await page.getByRole('button', { name: 'Adicionar membro' }).click();
+  await expect(page.getByLabel('Papel na empresa').locator('option')).toHaveText(papeis);
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+
+  await page.getByRole('button', { name: 'Convidar por e-mail' }).click();
+  await expect(page.getByLabel('Papel na empresa').locator('option')).toHaveText(papeis);
+});
+
 test('DoD-25 e F8-T03: nova empresa começa vazia e isolada; vendedor da 2ª loja vê catálogo mas não vendas da 1ª nem custo', async ({
   page,
   banco,

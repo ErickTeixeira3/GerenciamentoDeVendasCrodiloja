@@ -96,8 +96,9 @@
 
     // ——— Membros (D-57, D-71) ———
     // Lê o próprio membro (também pelo grupo de coleções, a única consulta entre empresas) e quem administra a equipe.
-    // Ninguém muda o próprio membro; o titular mexe em toda a equipe, inclusive em outro titular (§5.5); o gerente da
-    // empresa não mexe no titular nem nos gerentes da empresa; o gerente da loja só nos vendedores da própria loja. As `permissoes` precisam corresponder aos papéis.
+    // Ninguém muda o próprio membro; o titular mexe em toda a equipe, menos num titular: só o admin da plataforma cria,
+    // muda ou desativa um titular (D-93; AF-16, F12-T03); o gerente da empresa não mexe no titular nem nos gerentes da
+    // empresa; o gerente da loja só nos vendedores da própria loja. As `permissoes` precisam corresponder aos papéis.
     match /{caminho=**}/Membros/{uid} {
       allow read: if logado() && resource.data.uid == request.auth.uid;
     }
@@ -129,15 +130,17 @@
         && convAntes.excluido == false && convAntes.situacao == 'pendente' && convAntes.expiraEm > request.time
         && convAntes.email == request.auth.token.email.lower()
         && convDepois.situacao == 'aceito'
-        && d.papelEmpresa == convAntes.papelEmpresa && d.lojas == convAntes.lojas
+        && d.papelEmpresa == convAntes.papelEmpresa && d.lojas == convAntes.lojas && d.papelEmpresa != 'titular'
         && d.ativo == true && d.excluido == false;
     }
     function gestorDoMembro(m, emp, uid, d, a) {
-      return gravaNaEmpresa(m, emp) && uid != request.auth.uid
+      return gravaNaEmpresa(m, emp) && uid != request.auth.uid && semTitular(d, a)
         && (pode(m, 'equipe.gerirEmpresa', null)
           || (a.papelEmpresa == null && d.papelEmpresa == null
             && (pode(m, 'equipe.gerirLojas', null) || vendedorDaPropriaLoja(m, emp, d, a))));
     }
+    // O titular só muda pelo admin da plataforma (D-93): nem antes nem depois da escrita o membro é titular.
+    function semTitular(d, a) { return d.papelEmpresa != 'titular' && a.papelEmpresa != 'titular'; }
     function vendedorDaPropriaLoja(m, emp, d, a) {
       let ls = d.lojas.keys();
       return ls.size() == 1 && d.lojas[ls[0]] == 'vendedor'
@@ -146,10 +149,11 @@
     }
 
     // ——— Convites (F8-T11; D-48): quem administra a equipe cria e cancela; o convidado lê e aceita com o membro no lote ———
+    // Nenhum convite leva o papel de titular, nem o do admin (D-93): o titular muda só pelo admin, por script ou painel.
     match /Empresas/{e}/Convites/{id} {
       allow read: if ehAdmin() || leitorDoConvite(e, resource.data);
       allow create: if esquemaEmpresaConvites(request.resource.data) && escritaNaEmpresa(e, id, 'Convite')
-        && request.resource.data.situacao == 'pendente'
+        && request.resource.data.situacao == 'pendente' && request.resource.data.papelEmpresa != 'titular'
         && (ehAdmin() || gestorDoConvite(membroDe(e), empresaDe(e), request.resource.data));
       allow update: if esquemaEmpresaConvites(request.resource.data) && escritaNaEmpresa(e, id, 'Convite')
         && (ehAdmin() || aceitarConvite(e, request.resource.data, resource.data)

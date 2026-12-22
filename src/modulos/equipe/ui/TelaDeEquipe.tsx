@@ -19,10 +19,10 @@ import type { LojaDaEquipe } from '../aplicacao/equipe';
 import {
   escopoDeGestaoDaEquipe,
   podeGerirMembro,
-  validarInvariantesDaEquipe,
   type EntradaDeMembro,
   type MembroDaEquipe,
 } from '../aplicacao/membros';
+import { salvarMembroDaEquipe } from '../aplicacao/salvarMembro';
 import { ConviteFormModal } from './ConviteFormModal';
 import { useDependenciasDaEquipe } from './dependencias';
 import { MembroFormModal } from './MembroFormModal';
@@ -81,13 +81,13 @@ export function TelaDeEquipe() {
 
   const lojasAtivas = lojas.filter((l) => l.situacao === 'ativa').map((l) => l.id);
 
+  // As regras da equipe valem no caso de uso (F12-T03, AF-16): a tela só mostra o motivo da recusa.
   const salvarMembro = async (entrada: EntradaDeMembro, anterior: MembroDaEquipe | null): Promise<boolean> => {
-    const valid = validarInvariantesDaEquipe(membros, lojasAtivas, entrada, sessao.conta.uid, sessao.ator.admin);
-    if (!valid.valido && valid.erro) {
-      toast.error(t(`equipe.erro.${valid.erro}`));
-      return false;
-    }
-    const r = await repositorio.salvarMembro(entrada, anterior);
+    const r = await salvarMembroDaEquipe(
+      repositorio,
+      { ator: sessao.ator, uid: sessao.conta.uid, lojaId: sessao.contexto.lojaId, acoes: sessao.acoes },
+      { entrada, anterior, lojasAtivas },
+    );
     if (!r.ok) {
       toast.error(mensagemDoErro(r.erro));
       return false;
