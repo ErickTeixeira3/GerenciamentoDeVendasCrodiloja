@@ -16,7 +16,7 @@ import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { MARCA } from '@plataforma/config/marca';
 import { VERSAO_DO_APP } from '@plataforma/config/versao';
 import { t } from '@plataforma/i18n/t';
-import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { OrigemDaLista } from '@modulos/origens/publico/ui';
 
 const TODAS_ABAS = SECOES_DECLARADAS.map((s) => ({ secao: s.id, rotulo: t(s.rotulo), Icone: s.icone }));
 
@@ -26,7 +26,8 @@ interface Props {
   readonly irParaSecao: (secao: string) => void;
   /** IDs das seções permitidas para o usuário atual (F8-T03); ausente = todas. */
   readonly secoesVisiveis?: readonly string[];
-  readonly events: ListaDeTelaV1;
+  /** As origens ativas da loja (as entidades, F13-T04). */
+  readonly events: readonly OrigemDaLista[];
   readonly currentEventId: string;
   readonly setCurrentEventId: (id: string) => void;
   readonly onOpenNewEventModal: () => void;

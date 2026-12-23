@@ -1,34 +1,38 @@
 // A aba "4. Produtos Específicos" do formulário da regra (F5-T06.b; antes `RegraPrecoModal.jsx` 961-1164; REGRA-14;
 // sem filtro de ativos): a busca e os filtros, e cada produto ativo com o preço original, o preço na origem e a diferença.
+// Desde a F13-T04, os produtos, as categorias e as coleções são as entidades, e as contas são em centavos.
 import { Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
+import type { Produto } from '@modulos/catalogo/publico/dominio';
+import { centavos, subtrair, type Centavos } from '@plataforma/dominio/dinheiro';
+import { formatarCentavosV1, lerCampoDeReaisV1 } from '@plataforma/dominio/dinheiroLegado';
+import { compararPorNome } from '@plataforma/dominio/ordenacao';
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import { CurrencyInput } from '@plataforma/ui/componentes/CurrencyInput';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
-import { reaisDoTexto, type PrecosDigitados } from './formularioDaRegra';
+import type { ItemComNome } from '../regrasDaTela';
+import type { PrecosDigitados } from './formularioDaRegra';
 import css from './ProdutosDaRegra.module.css';
 
 interface Props {
-  readonly produtos: ListaDeTelaV1;
+  readonly produtos: readonly Produto[];
   /** Em ordem de nome. */
-  readonly categorias: ListaDeTelaV1;
-  readonly colecoes: ListaDeTelaV1;
+  readonly categorias: readonly ItemComNome[];
+  readonly colecoes: readonly ItemComNome[];
   readonly precos: PrecosDigitados;
   readonly personalizados: number;
   readonly aoMudar: (id: string, texto: string | null) => void;
 }
 
-const nomeDe = (o: ObjetoDeTelaV1 | undefined) => (typeof o?.['nome'] === 'string' ? o['nome'] : '');
-const porNome = (a: ObjetoDeTelaV1, b: ObjetoDeTelaV1) =>
-  nomeDe(a).localeCompare(nomeDe(b), 'pt-BR', { sensitivity: 'base' });
+const nomeNaLista = (lista: readonly ItemComNome[], id: string | null) => lista.find((o) => o.id === id)?.nome ?? '';
 
-function Diferenca({ diferenca }: { readonly diferenca: number }) {
-  if (diferenca > 0) return <span className={classes(css.diferenca, css.mais)}>+{formatarReaisV1(diferenca)}</span>;
+function Diferenca({ diferenca }: { readonly diferenca: Centavos }) {
+  if (diferenca > 0) return <span className={classes(css.diferenca, css.mais)}>+{formatarCentavosV1(diferenca)}</span>;
   if (diferenca < 0)
-    return <span className={classes(css.diferenca, css.menos)}>-{formatarReaisV1(Math.abs(diferenca))}</span>;
+    return (
+      <span className={classes(css.diferenca, css.menos)}>-{formatarCentavosV1(centavos(Math.abs(diferenca)))}</span>
+    );
   return <span className={css.diferenca}>{t('precos.regra.igual')}</span>;
 }
 
@@ -42,15 +46,15 @@ export function ProdutosDaRegra({ produtos, categorias, colecoes, precos, person
     const termo = busca.toLowerCase().trim();
     return produtos
       .filter((p) => {
-        if (p['ativo'] === false) return false;
+        if (!p.ativo) return false;
         if (soPersonalizados && !precos[p.id]) return false;
         return (
-          (!termo || nomeDe(p).toLowerCase().includes(termo)) &&
-          (!categoria || p['categoriaId'] === categoria) &&
-          (!colecao || p['colecaoId'] === colecao)
+          (!termo || p.nome.toLowerCase().includes(termo)) &&
+          (!categoria || p.categoriaId === categoria) &&
+          (!colecao || p.colecaoId === colecao)
         );
       })
-      .sort(porNome);
+      .sort(compararPorNome);
   }, [produtos, busca, categoria, colecao, soPersonalizados, precos]);
 
   return (
@@ -76,7 +80,7 @@ export function ProdutosDaRegra({ produtos, categorias, colecoes, precos, person
           <option value="">{t('precos.regra.todasCategorias')}</option>
           {categorias.map((c) => (
             <option key={c.id} value={c.id}>
-              {nomeDe(c)}
+              {c.nome}
             </option>
           ))}
         </select>
@@ -89,7 +93,7 @@ export function ProdutosDaRegra({ produtos, categorias, colecoes, precos, person
           <option value="">{t('precos.regra.todasColecoes')}</option>
           {colecoes.map((c) => (
             <option key={c.id} value={c.id}>
-              {nomeDe(c)}
+              {c.nome}
             </option>
           ))}
         </select>
@@ -110,15 +114,15 @@ export function ProdutosDaRegra({ produtos, categorias, colecoes, precos, person
         ) : (
           filtrados.map((p) => {
             const texto = precos[p.id] ?? '';
-            const preco = reaisDoTexto(texto);
+            const preco = lerCampoDeReaisV1(texto);
             const personalizado = preco > 0;
-            const original = Number(p['preco']) || 0;
-            const nomeDaCategoria = nomeDe(categorias.find((c) => c.id === p['categoriaId']));
-            const nomeDaColecao = nomeDe(colecoes.find((c) => c.id === p['colecaoId']));
+            const original = p.precoCentavos;
+            const nomeDaCategoria = nomeNaLista(categorias, p.categoriaId);
+            const nomeDaColecao = nomeNaLista(colecoes, p.colecaoId);
             return (
               <div key={p.id} className={classes(css.produto, personalizado && css.comPreco)}>
                 <div className={css.identificacao}>
-                  <div className={css.nome}>{nomeDe(p)}</div>
+                  <div className={css.nome}>{p.nome}</div>
                   <div className={css.grupos}>
                     {nomeDaCategoria && <span>{nomeDaCategoria}</span>}
                     {nomeDaCategoria && nomeDaColecao && <span>•</span>}
@@ -127,19 +131,19 @@ export function ProdutosDaRegra({ produtos, categorias, colecoes, precos, person
                 </div>
                 <div className={css.original}>
                   <span className={css.rotuloOriginal}>{t('precos.regra.original')}</span>
-                  <span className={css.valorOriginal}>{formatarReaisV1(original)}</span>
+                  <span className={css.valorOriginal}>{formatarCentavosV1(original)}</span>
                 </div>
                 <div className={css.novo}>
                   <div className={css.caixaDoPreco}>
                     <CurrencyInput
                       className={classes(css.preco, personalizado && css.precoPersonalizado)}
-                      aria-label={nomeDe(p)}
+                      aria-label={p.nome}
                       placeholder={t('precos.regra.precoNaOrigem')}
                       texto={texto}
                       aoMudar={(novo) => aoMudar(p.id, novo)}
                     />
                   </div>
-                  {personalizado && <Diferenca diferenca={preco - original} />}
+                  {personalizado && <Diferenca diferenca={subtrair(preco, original)} />}
                   {personalizado && (
                     <button
                       type="button"

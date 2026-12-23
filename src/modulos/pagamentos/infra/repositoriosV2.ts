@@ -1,19 +1,18 @@
-// Repositório v2 das formas de pagamento (F6-T02.d; M5, D-75, D-84): `Lojas/{l}/Configuracoes/formasPagamento`,
+// Repositório v2 das formas de pagamento (F6-T02.d, F13-T04; M5, D-75, D-84): `Lojas/{l}/Configuracoes/formasPagamento`,
 // versionada, um documento só. A v2 grava `metodos: { forma: { habilitado, taxa, desconto } }` em centavos e bp, e a
-// sessão recebe as formas gravadas (`ConfiguracaoDasFormas`, ou `null` sem documento; F13-T01). A tela ainda envia
-// `{ forma: { taxa, desconto } }` com `{ ativo, tipo, valor }`, e o formato que ela recebe fica em
-// `ui/listasDaTelaV1.ts`.
+// sessão recebe as formas gravadas (`ConfiguracaoDasFormas`, ou `null` sem documento; F13-T01). A aba grava a
+// configuração em centavos e bp (`ConfigDePagamentos`, F13-T04); o PDV ainda lê o formato de hoje
+// (`ui/listasDaTelaV1.ts`, até a F13-T05).
 import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { sucesso } from '@plataforma/dominio/erros';
 import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
-import type { RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { FORMAS_DE_PAGAMENTO } from '../colecoes';
 import {
   configDePagamentosDeDocumentoV2,
-  configDePagamentosDeLegado,
   type AjusteDaForma,
+  type ConfigDePagamentos,
   type ConfiguracaoDasFormas,
 } from '../dominio/configuracao';
 
@@ -67,14 +66,15 @@ export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2) {
             ),
           aoMudar,
         ),
-      async salvar(config: RegistroDeTela | null | undefined) {
+      /** Grava as formas da configuração; a habilitação de cada uma fica como estava (sem documento, habilitada). */
+      async salvar(config: ConfigDePagamentos) {
         const anterior = await base.lerDoCache(ID);
         const habilitado = (forma: string) => {
           const m = (anterior?.['metodos'] as Readonly<Record<string, Dados>> | undefined)?.[forma];
           return m ? m['habilitado'] !== false : true;
         };
         const metodos = Object.fromEntries(
-          Object.entries(configDePagamentosDeLegado(config ?? {})).map(([forma, c]) => [
+          Object.entries(config).map(([forma, c]) => [
             forma,
             { habilitado: habilitado(forma), taxa: ajusteAtivavel(c.taxa), desconto: ajusteAtivavel(c.desconto) },
           ]),

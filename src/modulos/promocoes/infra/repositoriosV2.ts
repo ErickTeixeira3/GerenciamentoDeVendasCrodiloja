@@ -1,33 +1,38 @@
-// Repositório v2 das promoções (F6-T02.d, F13-T01; M010, D-37, D-75, D-84): `Empresas/{e}/Promocoes`, versionada. A
-// sessão recebe as promoções como entidades (`PromocaoCadastrada`), excluídas inclusive; a tela ainda envia o formato
-// de hoje (`tipoDesconto` `pct`/`val`, `valorDesconto` em % ou reais e as origens com o sentinela `['todas']`, que na
-// v2 vira `escopo.origemIds = null`), e o formato que ela recebe fica em `ui/listasDaTelaV1.ts`.
+// Repositório v2 das promoções (F6-T02.d, F13-T01, F13-T04; M010, D-37, D-75, D-84): `Empresas/{e}/Promocoes`,
+// versionada. A sessão recebe as promoções como entidades (`PromocaoCadastrada`), excluídas inclusive, e a tela grava
+// `DadosDaPromocao`: o desconto como `Ajuste` e as origens com `null` para "todas" (`escopo.origemIds`). A edição
+// mantém as lojas gravadas em `escopo.lojaIds` (AF-32), que a tela não edita. O PDV ainda lê a lista no formato de hoje
+// (`ui/listasDaTelaV1.ts`, até a F13-T05).
 import type { Ajuste } from '@plataforma/dominio/dinheiro';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
-import type { RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { PROMOCOES } from '../colecoes';
-import { promocaoDeDocumentoV2, promocaoDeLegado } from '../dominio/legado';
-import type { PromocaoCadastrada } from '../dominio/promocao';
+import { promocaoDeDocumentoV2 } from '../dominio/legado';
+import type { DadosDaPromocao, PromocaoCadastrada } from '../dominio/promocao';
 
 const ajusteV2 = (a: Ajuste): Dados =>
   a.modo === 'percentual' ? { modo: 'percentual', bp: a.bp } : { modo: 'valor', centavos: a.centavos };
 
-/** A promoção da tela → os campos v2 (sem `ordem`, que só a criação dá). */
-function camposDaPromocao(p: RegistroDeTela): Dados {
-  const promo = promocaoDeLegado({ ...p, id: '' });
-  return {
-    nome: promo.nome.trim() || 'Promoção sem nome',
-    ativo: promo.ativo,
-    tipo: 'quantidade',
-    tipoAlvo: promo.tipoAlvo,
-    alvoIds: [...promo.alvoIds],
-    quantidadeMinima: promo.quantidadeMinima,
-    modoAplicacao: promo.modoAplicacao,
-    desconto: ajusteV2(promo.desconto),
-    escopo: { lojaIds: null, origemIds: promo.origemIds ? [...promo.origemIds] : null },
-  };
+/** A promoção da tela → os campos v2, sem o `escopo` e sem a `ordem` (que só a criação dá). */
+const camposDaPromocao = (p: DadosDaPromocao): Dados => ({
+  nome: p.nome.trim() || 'Promoção sem nome',
+  ativo: p.ativo,
+  tipo: 'quantidade',
+  tipoAlvo: p.tipoAlvo || 'categoria',
+  alvoIds: [...p.alvoIds],
+  quantidadeMinima: Math.max(1, Math.trunc(p.quantidadeMinima) || 1),
+  modoAplicacao: p.modoAplicacao === 'atingiu' ? 'atingiu' : 'lote',
+  desconto: ajusteV2(p.desconto),
+});
+
+const origensDoEscopo = (p: DadosDaPromocao): string[] | null => (p.origemIds ? [...p.origemIds] : null);
+
+/** As lojas gravadas no escopo; sem elas (ou num documento antigo), todas (`null`). */
+function lojasGravadas(anterior: Dados): readonly string[] | null {
+  const escopo = anterior['escopo'];
+  const lojas = escopo && typeof escopo === 'object' ? (escopo as Dados)['lojaIds'] : null;
+  return Array.isArray(lojas) ? (lojas as string[]) : null;
 }
 
 const promocaoCadastradaDeV2 = (id: string, dados: Dados): PromocaoCadastrada => ({
@@ -47,11 +52,27 @@ export function criarRepositoriosDePromocoesV2(ctx: ContextoDoRepositorioV2) {
           aoMudar,
         ),
       // A ordem de aplicação na tela continua a de hoje (ativas, depois o nome); `ordem` guarda a de criação, como a
-      // M010 faz com as antigas (0, 1, 2…): uma nova recebe a hora em milissegundos, que fica depois de todas.
-      criar: (p: RegistroDeTela) =>
-        base.criar({ ...camposDaPromocao(p), ordem: ctx.relogio.agora().getTime() }, { acao: 'criar' }),
-      atualizar: (id: string, p: RegistroDeTela) => base.atualizar(id, camposDaPromocao(p), { acao: 'editar' }),
-      alternarAtivo: (id: string, ativoAtual: unknown) =>
+      // M010 faz com as antigas (0, 1, 2…): uma nova recebe a hora em milissegundos, que fica depois de todas. Uma
+      // promoção nova vale em todas as lojas da empresa.
+      criar: (p: DadosDaPromocao) =>
+        base.criar(
+          {
+            ...camposDaPromocao(p),
+            escopo: { lojaIds: null, origemIds: origensDoEscopo(p) },
+            ordem: ctx.relogio.agora().getTime(),
+          },
+          { acao: 'criar' },
+        ),
+      atualizar: (id: string, p: DadosDaPromocao) =>
+        base.atualizar(
+          id,
+          (anterior) => ({
+            ...camposDaPromocao(p),
+            escopo: { lojaIds: lojasGravadas(anterior), origemIds: origensDoEscopo(p) },
+          }),
+          { acao: 'editar' },
+        ),
+      alternarAtivo: (id: string, ativoAtual: boolean) =>
         base.atualizar(id, { ativo: !ativoAtual }, { acao: 'editar' }),
       excluir: (id: string) => base.excluir(id, { acao: 'excluir' }, undefined, { ativo: false }),
       /** Lê a versão `versao` da promoção em `Versoes/{versao}` (D-75, F7-T04). */

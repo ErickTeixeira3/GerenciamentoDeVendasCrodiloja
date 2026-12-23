@@ -1,5 +1,6 @@
-// As dependências das abas da seção Regras de Preço (F5-T06; D-72, D-73): a raiz de composição as monta da sessão para
-// os três módulos (precificação, promoções e pagamentos), cada um com o seu provedor (`ProvedoresDePrecos`).
+// As dependências das abas da seção Regras de Preço (F5-T06, F13-T04; D-72, D-73): a raiz de composição as monta da
+// sessão para os três módulos (precificação, promoções e pagamentos), cada um com o seu provedor
+// (`ProvedoresDePrecos`). Desde a F13-T04, as abas recebem as coleções da sessão (as entidades), e não as listas da tela.
 import type { DependenciasDePagamentos } from '@modulos/pagamentos/publico/ui';
 import type { DependenciasDaPrecificacao } from '@modulos/precificacao/publico/ui';
 import type { DependenciasDasPromocoes } from '@modulos/promocoes/publico/ui';
@@ -13,7 +14,7 @@ export interface DependenciasDePrecos {
 }
 
 export function dependenciasDePrecos(sessao: ComposicaoDaSessao, abrirOrigens: () => void): DependenciasDePrecos {
-  const { regras, promocoes, formas, origens, produtos, categorias, colecoes } = sessao.listasDaTelaV1;
+  const { regras, promocoes, formas, origens, produtos, categorias, colecoes } = sessao.colecoes;
   const { repositorios } = sessao;
   return {
     precificacao: {

@@ -308,7 +308,7 @@ export function criarComposicaoDoApp(
             )
           : () => undefined,
       selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, {
-        origens: listasDaTelaV1.origens,
+        origens: stores.origens,
         depositos: stores.depositos,
       }),
       rascunhos: { origens: criarRascunhoDasOrigens() },

@@ -1,8 +1,15 @@
-// O formulário da promoção (F5-T06.c; antes `PromocaoModal.jsx` 23-165; REGRA-23 a REGRA-29), sem React: o estado
-// inicial (da promoção editada ou o padrão de hoje: categoria, 3 itens, a cada, R$ 5) e a promoção a gravar, no
-// formato de hoje (D-82).
-import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
-import type { PromocaoDaTelaV1 } from '../dependencias';
+// O formulário da promoção (F5-T06.c, F13-T04; antes `PromocaoModal.jsx` 23-165; REGRA-23 a REGRA-29), sem React: o
+// estado inicial (da promoção editada ou o padrão de hoje: categoria, 3 itens, a cada, R$ 5) e a promoção a gravar
+// (`DadosDaPromocao`): o desconto em centavos ou bp e as origens com `null` para "todas" (sem o sentinela `['todas']`).
+// O valor do desconto continua digitado em reais ou em % (D-81).
+import {
+  bpDePercentual,
+  centavosDeReais,
+  percentualDeBp,
+  reaisDeCentavos,
+  type Ajuste,
+} from '@plataforma/dominio/dinheiro';
+import type { DadosDaPromocao, PromocaoCadastrada } from '../../../dominio/promocao';
 
 export type TipoDoAlvo = 'categoria' | 'colecao' | 'produto' | 'geral';
 export type ModoDeAplicacao = 'lote' | 'atingiu';
@@ -34,29 +41,30 @@ const PADRAO: FormularioDaPromocao = {
   ativo: true,
 };
 
-const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+/** O desconto como o campo o mostra: o % ("12.5") ou os reais ("5"), sem máscara. */
+const valorDoDesconto = (desconto: Ajuste): string =>
+  String(desconto.modo === 'percentual' ? percentualDeBp(desconto.bp) : reaisDeCentavos(desconto.centavos));
 
 /** O estado ao abrir: o da promoção editada, ou o padrão de hoje. */
-export function formularioInicial(promocao: ObjetoDeTelaV1 | null): FormularioDaPromocao {
+export function formularioInicial(promocao: PromocaoCadastrada | null): FormularioDaPromocao {
   if (!promocao) return PADRAO;
-  const origens = ids(promocao['origemIds']);
-  const valor = promocao['valorDesconto'];
+  const origens = promocao.origemIds ?? [];
   return {
-    nome: typeof promocao['nome'] === 'string' ? promocao['nome'] : '',
-    tipoAlvo: (promocao['tipoAlvo'] as TipoDoAlvo | undefined) || 'categoria',
-    alvoIds: ids(promocao['alvoIds']),
-    quantidadeMinima: Number(promocao['quantidadeMinima']) || 3,
-    modoAplicacao: (promocao['modoAplicacao'] as ModoDeAplicacao | undefined) || 'lote',
-    tipoDesconto: (promocao['tipoDesconto'] as TipoDoDesconto | undefined) || 'val',
-    valorDesconto: valor !== undefined ? String(valor) : '',
-    todasOrigens: origens.length === 0 || origens.includes('todas'),
-    origemIds: origens.filter((id) => id !== 'todas'),
-    ativo: promocao['ativo'] !== false,
+    nome: promocao.nome,
+    tipoAlvo: (promocao.tipoAlvo as TipoDoAlvo) || 'categoria',
+    alvoIds: [...promocao.alvoIds],
+    quantidadeMinima: promocao.quantidadeMinima || 3,
+    modoAplicacao: (promocao.modoAplicacao as ModoDeAplicacao) || 'lote',
+    tipoDesconto: promocao.desconto.modo === 'percentual' ? 'pct' : 'val',
+    valorDesconto: valorDoDesconto(promocao.desconto),
+    todasOrigens: origens.length === 0,
+    origemIds: [...origens],
+    ativo: promocao.ativo,
   };
 }
 
 export type PromocaoParaGravar =
-  { readonly ok: true; readonly promocao: PromocaoDaTelaV1 } | { readonly ok: false; readonly aviso: string };
+  { readonly ok: true; readonly promocao: DadosDaPromocao } | { readonly ok: false; readonly aviso: string };
 
 /** Valida e monta a promoção a gravar, como o `handleSubmit` de hoje. `aviso` é a chave do catálogo. */
 export function promocaoParaGravar(f: FormularioDaPromocao): PromocaoParaGravar {
@@ -76,9 +84,11 @@ export function promocaoParaGravar(f: FormularioDaPromocao): PromocaoParaGravar 
       alvoIds: f.tipoAlvo === 'geral' ? [] : [...f.alvoIds],
       quantidadeMinima: quantidade,
       modoAplicacao: f.modoAplicacao,
-      tipoDesconto: f.tipoDesconto,
-      valorDesconto: valor,
-      origemIds: f.todasOrigens ? ['todas'] : [...f.origemIds],
+      desconto:
+        f.tipoDesconto === 'val'
+          ? { modo: 'valor', centavos: centavosDeReais(valor) }
+          : { modo: 'percentual', bp: bpDePercentual(valor) },
+      origemIds: f.todasOrigens ? null : [...f.origemIds],
       ativo: f.ativo,
     },
   };

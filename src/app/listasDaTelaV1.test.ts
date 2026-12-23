@@ -138,7 +138,7 @@ describe('listas da tela calculadas das coleções da sessão', () => {
     expect(completa(listas.regras.getState().valor)).toHaveLength(3);
   });
 
-  it('promoções: as ativas primeiro, depois por nome; desconto da tela e o sentinela "todas"', () => {
+  it('promoções: as ativas primeiro, depois por nome; desconto da tela e todas as origens sem o sentinela (F13-T04)', () => {
     const { colecoes, listas } = preparar();
     const promocao = {
       id: 'x',
@@ -172,7 +172,7 @@ describe('listas da tela calculadas das coleções da sessão', () => {
       excluido: false,
       tipoDesconto: 'pct',
       valorDesconto: 10,
-      origemIds: ['todas'],
+      origemIds: null,
     });
     expect(lista[1]).toMatchObject({ tipoDesconto: 'val', valorDesconto: 5, origemIds: ['o1'] });
     expect(lista[1]).not.toHaveProperty('ordem');

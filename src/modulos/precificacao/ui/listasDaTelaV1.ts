@@ -1,7 +1,7 @@
-// O formato de hoje da lista de regras de preço (F13-T01; D-84, D-97; provisório até a F13-T04): o adaptador que
-// estava na infra (`regraParaTelaV1`) monta, das entidades da sessão, o que as telas ainda recebem: só as ativas, na
-// ordem lida, com `eventoId`/`origemId`, o nome da origem (das origens da sessão), `nomeRegra`, os ajustes
-// `{ tipo, valor }` e os preços em reais.
+// O formato de hoje da lista de regras de preço (F13-T01; D-84, D-97; provisório): o adaptador que estava na infra
+// (`regraParaTelaV1`) monta, das entidades da sessão, o que o PDV (até a F13-T05) e o histórico (até a F13-T06) ainda
+// recebem: só as não excluídas, na ordem lida, com `eventoId`/`origemId`, o nome da origem (das origens da sessão),
+// `nomeRegra`, os ajustes `{ tipo, valor }` e os preços em reais. Desde a F13-T04, a aba de regras lê as entidades.
 import type { Origem } from '@modulos/origens/publico/dominio';
 import { ajusteParaTelaV1 } from '@plataforma/dominio/ajusteDaTelaV1';
 import { reaisDeCentavos, type Centavos } from '@plataforma/dominio/dinheiro';

@@ -10,7 +10,7 @@ import {
   subtrairMeses,
 } from './datas';
 import { codigoCurto, ehIdDeDocumento } from './ids';
-import { compararPorNome, compararTexto, ordenarPorNome } from './ordenacao';
+import { compararPorNome, compararTexto, naoExcluidosPorNome, ordenarPorNome } from './ordenacao';
 import { contemTermo, contemTermoV1, existeNomeDuplicado, normalizarParaBusca } from './texto';
 
 describe('datas', () => {
@@ -90,6 +90,16 @@ describe('ordenação', () => {
     expect(ordenarPorNome(lista).map((x) => x.nome)).toEqual([undefined, null, 'abacate', 'Caju', 'Ébano']);
     expect(lista[0]?.nome).toBe('Ébano');
     expect(compararPorNome({ nome: 'a' }, { nome: 'B' })).toBeLessThan(0);
+  });
+
+  it('F13-T04: só os não excluídos, por nome, sem mudar a lista', () => {
+    const lista = [
+      { id: 'z', nome: 'Zeta', excluido: false },
+      { id: 'x', nome: 'Alfa', excluido: true },
+      { id: 'b', nome: 'beta', excluido: false },
+    ];
+    expect(naoExcluidosPorNome(lista).map((x) => x.id)).toEqual(['b', 'z']);
+    expect(lista.map((x) => x.id)).toEqual(['z', 'x', 'b']);
   });
 });
 

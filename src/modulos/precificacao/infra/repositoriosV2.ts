@@ -1,16 +1,15 @@
-// Repositório v2 das regras de preço (F6-T02.d, F13-T01; M4, D-75, D-84): `Lojas/{l}/RegrasPreco/{origemId}`,
-// versionada. A sessão recebe as regras como entidades (`RegraCadastrada`), excluídas inclusive; a tela ainda envia o
-// formato de hoje (`eventoId`/`origemId`, `origemNome`, `nomeRegra`, ajustes `{ tipo, valor }` e preços em reais), e o
-// formato que ela recebe, com o nome da origem juntado das origens da sessão, fica em `ui/listasDaTelaV1.ts`.
+// Repositório v2 das regras de preço (F6-T02.d, F13-T01, F13-T04; M4, D-75, D-84): `Lojas/{l}/RegrasPreco/{origemId}`,
+// versionada. A sessão recebe as regras como entidades (`RegraCadastrada`), excluídas inclusive, e a tela grava
+// `DadosDaRegra`, em centavos e bp. O PDV e o histórico ainda leem a lista no formato de hoje, com o nome da origem
+// juntado das origens da sessão (`ui/listasDaTelaV1.ts`, até a F13-T06).
 import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { sucesso, type Result } from '@plataforma/dominio/erros';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
-import type { RegistroDeTela } from '@plataforma/infra/listasDeTela';
 import { REGRAS_DE_PRECO } from '../colecoes';
-import { regraDeDocumentoV2, regraDeLegado } from '../dominio/legado';
-import type { RegraCadastrada } from '../dominio/regra';
+import { regraDeDocumentoV2 } from '../dominio/legado';
+import type { DadosDaRegra, RegraCadastrada } from '../dominio/regra';
 
 const ajusteV2 = (a: Ajuste | null): Dados | null =>
   a === null
@@ -37,20 +36,16 @@ const regraCadastradaDeV2 = (id: string, dados: Dados): RegraCadastrada => ({
   descontoPadrao: ajusteGravado(dados['descontoPadrao']),
 });
 
-/** A regra da tela (reais, `{ tipo, valor }`) → os campos v2. */
-function camposDaRegra(regra: RegistroDeTela): Dados {
-  const r = regraDeLegado(regra);
-  const nome = String(regra['nomeRegra'] || '').trim() || `Regra - ${String(regra['origemNome'] || r.origemId)}`;
-  return {
-    nome,
-    ativo: r.ativo,
-    comissao: ajusteV2(r.comissao),
-    descontoPadrao: ajusteV2(r.descontoPadrao),
-    precosPorCategoriaCentavos: { ...r.precosPorCategoria },
-    precosPorColecaoCentavos: { ...r.precosPorColecao },
-    precosPorProdutoCentavos: { ...r.precosPorProduto },
-  };
-}
+/** A regra do formulário → os campos v2. Sem nome, o da origem (o formulário sempre manda um). */
+const camposDaRegra = (regra: DadosDaRegra): Dados => ({
+  nome: regra.nome.trim() || `Regra - ${regra.origemId}`,
+  ativo: regra.ativo,
+  comissao: ajusteV2(regra.comissao),
+  descontoPadrao: ajusteV2(regra.descontoPadrao),
+  precosPorCategoriaCentavos: { ...regra.precosPorCategoria },
+  precosPorColecaoCentavos: { ...regra.precosPorColecao },
+  precosPorProdutoCentavos: { ...regra.precosPorProduto },
+});
 
 export function criarRepositoriosDaPrecificacaoV2(ctx: ContextoDoRepositorioV2) {
   const base = criarRepositorioDeTelaV2(REGRAS_DE_PRECO, ctx, {
@@ -79,16 +74,16 @@ export function criarRepositoriosDaPrecificacaoV2(ctx: ContextoDoRepositorioV2) 
        * O id é o da origem (M4): uma segunda regra da mesma origem é recusada pelo banco. Depois de excluída, a origem
        * volta a aparecer "sem regra", e criar de novo grava o conteúdo novo sobre a excluída, como restauração (D-87).
        */
-      async criar(regra: RegistroDeTela): Promise<Result<{ readonly id: string }>> {
-        const id = regraDeLegado(regra).origemId;
+      async criar(regra: DadosDaRegra): Promise<Result<{ readonly id: string }>> {
+        const id = regra.origemId;
         const anterior = await base.lerDoCache(id);
         if (anterior?.['excluido'] !== true) return base.criar(camposDaRegra(regra), { acao: 'criar' }, { id });
         const restaurada = { ...camposDaRegra(regra), excluido: false, excluidoEm: null, excluidoPorUid: null };
         const r = await base.atualizar(id, restaurada, { acao: 'restaurar' });
         return r.ok ? sucesso({ id }) : r;
       },
-      atualizar: (id: string, regra: RegistroDeTela) => base.atualizar(id, camposDaRegra(regra), { acao: 'editar' }),
-      alternarAtivo: (id: string, ativoAtual: unknown) =>
+      atualizar: (id: string, regra: DadosDaRegra) => base.atualizar(id, camposDaRegra(regra), { acao: 'editar' }),
+      alternarAtivo: (id: string, ativoAtual: boolean) =>
         base.atualizar(id, { ativo: !ativoAtual }, { acao: 'editar' }),
       excluir: (id: string) => base.excluir(id, { acao: 'excluir' }, undefined, { ativo: false }),
       /** Lê a versão `versao` da regra em `Versoes/{versao}` (D-75, F7-T04). */

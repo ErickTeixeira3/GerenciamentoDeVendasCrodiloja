@@ -192,6 +192,9 @@ describe('catálogo v2: produtos', () => {
     const { banco, catalogo, deposito, estoque, relogio } = await preparar();
     const { id } = ok(await catalogo.produtos.criar(formulario));
     const [naTela] = await telaDosProdutos({ catalogo, estoque });
+    // F13-T04: as lojas em que o produto está disponível não estão no formulário; a edição as mantém.
+    const doc = `${DA_EMPRESA}/Produtos/${id}`;
+    banco.semear(doc, { ...banco.ler(doc), disponivelEm: ['l2'] });
     relogio.avancar(60_000);
     ok(
       await catalogo.produtos.atualizar(
@@ -200,7 +203,7 @@ describe('catálogo v2: produtos', () => {
         naTela ?? null,
       ),
     );
-    expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}`)).toMatchObject({ precoCentavos: 1500, versao: 2 });
+    expect(banco.ler(doc)).toMatchObject({ precoCentavos: 1500, versao: 2, disponivelEm: ['l2'] });
     expect(banco.ler(`${DA_EMPRESA}/Produtos/${id}/Versoes/2`)).toMatchObject({ precoCentavos: 1500, versao: 2 });
     expect(banco.ler(`${DA_EMPRESA}/Auditoria/Produto-${id}-2`)).toMatchObject({
       acao: 'mudarPreco',

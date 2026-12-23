@@ -25,13 +25,11 @@ interface Props {
   readonly aoMudarAlvos: (ids: readonly string[]) => void;
 }
 
-const nomeDe = (o: { readonly [k: string]: unknown }) => (typeof o['nome'] === 'string' ? o['nome'] : '');
-
 export function AlvosDaPromocao({ tipoAlvo, alvoIds, listas, aoTrocarTipo, aoMudarAlvos }: Props) {
   const [busca, setBusca] = useState('');
   const opcoes = useMemo(() => {
     const termo = busca.toLowerCase().trim();
-    return opcoesDoAlvo(tipoAlvo, listas).filter((o) => nomeDe(o).toLowerCase().includes(termo));
+    return opcoesDoAlvo(tipoAlvo, listas).filter((o) => o.nome.toLowerCase().includes(termo));
   }, [tipoAlvo, listas, busca]);
 
   return (
@@ -96,7 +94,7 @@ export function AlvosDaPromocao({ tipoAlvo, alvoIds, listas, aoTrocarTipo, aoMud
                       checked={marcado}
                       onChange={() => aoMudarAlvos(alternarId(alvoIds, o.id))}
                     />
-                    <span>{nomeDe(o)}</span>
+                    <span>{o.nome}</span>
                   </label>
                 );
               })

@@ -46,3 +46,19 @@ export interface RegraCadastrada extends RegraDePreco {
   readonly nome: string;
   readonly excluido: boolean;
 }
+
+/**
+ * O que a tela de regras grava (F13-T04): a origem (o id da regra, M4), o nome, a situação, os ajustes ligados (`null`
+ * quando desligados) e os preços em centavos, sem ida e volta em reais.
+ */
+export type DadosDaRegra = Pick<
+  RegraCadastrada,
+  | 'origemId'
+  | 'nome'
+  | 'ativo'
+  | 'comissao'
+  | 'descontoPadrao'
+  | 'precosPorProduto'
+  | 'precosPorColecao'
+  | 'precosPorCategoria'
+>;

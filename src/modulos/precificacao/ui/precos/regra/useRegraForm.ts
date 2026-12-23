@@ -1,8 +1,9 @@
-// O estado do formulário da regra (F5-T06.b; M12): nasce da regra (ou da 1ª origem livre) uma vez só, ao montar. O
-// modal é montado com `key` por regra, então um snapshot novo das listas não apaga o que está sendo digitado.
+// O estado do formulário da regra (F5-T06.b, F13-T04; M12): nasce da regra (ou da 1ª origem livre) uma vez só, ao
+// montar. O modal é montado com `key` por regra, então um snapshot novo das listas não apaga o que está sendo digitado.
 import { useState } from 'react';
 
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { RegraCadastrada } from '../../../dominio/regra';
+import type { ItemComNome } from '../regrasDaTela';
 import {
   formularioInicial,
   type AjusteDigitado,
@@ -13,7 +14,11 @@ import {
 
 export type QualAjuste = 'comissao' | 'desconto';
 
-export function useRegraForm(regra: ObjetoDeTelaV1 | null, origens: ListaDeTelaV1, regras: ListaDeTelaV1) {
+export function useRegraForm(
+  regra: RegraCadastrada | null,
+  origens: readonly ItemComNome[],
+  regras: readonly RegraCadastrada[],
+) {
   const [formulario, setFormulario] = useState<FormularioDaRegra>(() => formularioInicial(regra, origens, regras));
 
   const mudarAjuste = (qual: QualAjuste, mudanca: Partial<AjusteDigitado>) =>
@@ -29,7 +34,7 @@ export function useRegraForm(regra: ObjetoDeTelaV1 | null, origens: ListaDeTelaV
 
   return {
     formulario,
-    escolherOrigem: (eventoId: string) => setFormulario((f) => ({ ...f, eventoId })),
+    escolherOrigem: (origemId: string) => setFormulario((f) => ({ ...f, origemId })),
     ligarAjuste: (qual: QualAjuste, ligado: boolean) => mudarAjuste(qual, { ligado }),
     /** Trocar o tipo limpa o valor, como hoje. */
     trocarTipo: (qual: QualAjuste, tipo: TipoDeAjuste) => mudarAjuste(qual, { tipo, texto: '' }),

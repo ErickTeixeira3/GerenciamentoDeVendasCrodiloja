@@ -1,54 +1,45 @@
 // @vitest-environment jsdom
 // A aba de promoções (F5-T06.c; REGRA-18 a REGRA-29; M12): indicadores, cartões descritos pelo domínio, pausar e
 // excluir, o formulário que nasce da promoção uma vez só, valida e grava o documento de hoje; sem violações graves.
+// Desde a F13-T04, a aba recebe e grava as entidades, com o desconto em centavos ou bp (D-97, B), nos mesmos cenários.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sucesso, type Result } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { filaDeConfirmacao } from '@plataforma/ui/confirmacao/confirmar';
-import { criarStoreDeListaV1, type ListaDeTelaV1, type ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { violacoesGraves } from '../../../../../tests/suporte/axe';
+import {
+  classificacaoDeTeste,
+  dadosDaPromocao,
+  origemDeTeste,
+  pct,
+  promocaoDeTeste,
+  reais,
+  storeCarregada,
+} from '../../../../../tests/suporte/entidades';
+import type { PromocaoCadastrada } from '../../dominio/promocao';
 import { AbaDePromocoes } from './AbaDePromocoes';
 import type { DependenciasDasPromocoes } from './dependencias';
 import { PromocaoFormModal } from './formulario/PromocaoFormModal';
 import { ProvedorDasPromocoes } from './ProvedorDasPromocoes';
 
 type Acao = (...argumentos: unknown[]) => Promise<Result<unknown>>;
-const lista = (valor: ListaDeTelaV1) => {
-  const store = criarStoreDeListaV1();
-  store.receber(valor);
-  return store;
-};
-const PROMO: ObjetoDeTelaV1 = {
-  id: 'pr1',
-  nome: 'Combo Bottons',
-  tipoAlvo: 'categoria',
-  alvoIds: ['c1'],
-  quantidadeMinima: 3,
-  modoAplicacao: 'lote',
-  tipoDesconto: 'val',
-  valorDesconto: 5,
-  origemIds: ['o1'],
-  ativo: true,
-};
-const ORIGENS = [
-  { id: 'o1', nome: 'Feira A' },
-  { id: 'o2', nome: 'Loja B' },
-];
-const ALVOS = { categorias: [{ id: 'c1', nome: 'Bottons' }], colecoes: [], produtos: [] };
+const PROMO = promocaoDeTeste('pr1', { nome: 'Combo Bottons', desconto: reais(5), origemIds: ['o1'] });
+const ORIGENS = [origemDeTeste('o1', 'Feira A'), origemDeTeste('o2', 'Loja B')];
+const ALVOS = { categorias: [classificacaoDeTeste('c1', 'Bottons')], colecoes: [], produtos: [] };
 
 let dependencias: DependenciasDasPromocoes;
 let avisos: string[];
 
-const montar = (promocoes: ListaDeTelaV1 = [PROMO]) => {
+const montar = (promocoes: readonly PromocaoCadastrada[] = [PROMO]) => {
   dependencias = {
     listas: {
-      promocoes: lista(promocoes),
-      origens: lista(ORIGENS),
-      produtos: lista([]),
-      categorias: lista(ALVOS.categorias),
-      colecoes: lista([]),
+      promocoes: storeCarregada(promocoes),
+      origens: storeCarregada(ORIGENS),
+      produtos: storeCarregada([]),
+      categorias: storeCarregada(ALVOS.categorias),
+      colecoes: storeCarregada([]),
     },
     acoes: {
       criar: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
@@ -113,7 +104,7 @@ describe('PromocaoFormModal', () => {
     alternarAtivo: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
     excluir: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
   });
-  const elemento = (promocao: ObjetoDeTelaV1 | null, a = acoes(), aoFechar = vi.fn<() => void>()) => (
+  const elemento = (promocao: PromocaoCadastrada | null, a = acoes(), aoFechar = vi.fn<() => void>()) => (
     <PromocaoFormModal promocao={promocao} origens={ORIGENS} alvos={ALVOS} acoes={a} aoFechar={aoFechar} />
   );
 
@@ -126,17 +117,10 @@ describe('PromocaoFormModal', () => {
     fireEvent.click(screen.getByRole('button', { name: '%' }));
     fireEvent.change(screen.getByLabelText('Valor do Desconto'), { target: { value: '10' } });
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Salvar Promoção/ })));
-    expect(a.atualizar).toHaveBeenCalledWith('pr1', {
-      nome: 'Combo Bottons',
-      tipoAlvo: 'categoria',
-      alvoIds: ['c1'],
-      quantidadeMinima: 3,
-      modoAplicacao: 'lote',
-      tipoDesconto: 'pct',
-      valorDesconto: 10,
-      origemIds: ['o1'],
-      ativo: true,
-    });
+    expect(a.atualizar).toHaveBeenCalledWith(
+      'pr1',
+      dadosDaPromocao({ nome: 'Combo Bottons', desconto: pct(10), origemIds: ['o1'] }),
+    );
     expect(avisos).toEqual(['Promoção atualizada!']);
     expect(aoFechar).toHaveBeenCalled();
   });
@@ -167,7 +151,7 @@ describe('PromocaoFormModal', () => {
     fireEvent.click(screen.getByLabelText('Loja B'));
     await enviar();
     expect(a.criar).toHaveBeenCalledWith(
-      expect.objectContaining({ nome: 'Geral', tipoAlvo: 'geral', alvoIds: [], origemIds: ['o2'], valorDesconto: 5 }),
+      expect.objectContaining({ nome: 'Geral', tipoAlvo: 'geral', alvoIds: [], origemIds: ['o2'], desconto: reais(5) }),
     );
     expect(avisos.at(-1)).toBe('Promoção criada com sucesso!');
   });

@@ -1,26 +1,19 @@
 // O cartão de uma promoção (F5-T06.c; antes `RegrasPrecoView.jsx` 920-1120; REGRA-21): o nome, o estado,
-// o alvo, as origens, as ações e a condição, o desconto e os itens (os 4 primeiros), descritos pelo domínio.
+// o alvo, as origens, as ações e a condição, o desconto e os itens (os 4 primeiros), descritos pelo domínio. Desde a
+// F13-T04, a promoção é a entidade.
 import { Edit3, Sparkles, Trash2 } from 'lucide-react';
 
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
-import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { descreverPromocao } from '../../dominio/descricao';
-import { promocaoDeLegado } from '../../dominio/legado';
-import {
-  emTodasAsOrigens,
-  nomeDaPromocao,
-  nomesDosAlvos,
-  promocaoAtiva,
-  quantasOrigens,
-  type ListasDosAlvos,
-} from './promocoesDaTela';
+import type { PromocaoCadastrada } from '../../dominio/promocao';
+import { emTodasAsOrigens, nomesDosAlvos, quantasOrigens, type ListasDosAlvos } from './promocoesDaTela';
 import css from './CartaoDaPromocao.module.css';
 
 const ITENS_VISIVEIS = 4;
 
 interface Props {
-  readonly promocao: ObjetoDeTelaV1;
+  readonly promocao: PromocaoCadastrada;
   readonly listas: ListasDosAlvos;
   /** Sem as ações, os botões não aparecem: sem permissão ou em modo somente leitura (F12-T04). */
   readonly aoAlternar?: (() => void) | undefined;
@@ -29,8 +22,8 @@ interface Props {
 }
 
 export function CartaoDaPromocao({ promocao, listas, aoAlternar, aoEditar, aoExcluir }: Props) {
-  const ligada = promocaoAtiva(promocao);
-  const descricao = descreverPromocao(promocaoDeLegado(promocao));
+  const ligada = promocao.ativo;
+  const descricao = descreverPromocao(promocao);
   const alvos = nomesDosAlvos(promocao, listas);
 
   return (
@@ -39,7 +32,7 @@ export function CartaoDaPromocao({ promocao, listas, aoAlternar, aoEditar, aoExc
         <div className={css.identificacao}>
           <div className={css.nome}>
             <Sparkles size={16} className={css.iconePrimario} />
-            <span>{nomeDaPromocao(promocao)}</span>
+            <span>{promocao.nome}</span>
           </div>
           <span className={classes(css.estado, ligada && css.estadoAtivo)}>
             <span className={css.ponto} />

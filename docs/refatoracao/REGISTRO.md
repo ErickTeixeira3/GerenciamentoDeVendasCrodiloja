@@ -239,6 +239,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0213](#r-0213) | 2026-12-22 | F13-T01 | Sessão sobre as entidades: um listener tipado por coleção (os saldos à parte; as regras sem a 2ª escuta de `Origens`) e as listas das telas calculadas delas por conversores provisórios dos módulos donos (D-97: propostas A a D da F13); testes de integração e de unidade no listener tipado; bundle `depoisDoLogin` 252 e `todos` 469 kB | Não |
 | [R-0214](#r-0214) | 2026-12-23 | F13-T02 | Catálogo sobre as entidades: as abas de Produtos, Categorias, Coleções e Estoque leem os produtos (com os saldos) e as classificações como entidades, e o formulário grava `DadosDoProduto`, em centavos, sem ida e volta em reais (`formatarCentavosV1`); D-98 (base `f13-base` do `test:visual`, teste visual do PDV na F15-T03 e a F13 sem pausa) | Não |
 | [R-0215](#r-0215) | 2026-12-23 | F13-T03 | Estoque sobre as entidades: as telas do estoque, o PDV e o modal das origens leem os depósitos como entidades, o saldo das telas vem de `dominio/saldos.ts` (sem o `consultarEstoqueV1` e o `depositosParaTelaV1`), e o sentinela `'all'` do depósito sai: "todos" é `null`, e o valor guardado até a v2.0.2 é apagado ao abrir a sessão (D-97, D) | Não |
+| [R-0216](#r-0216) | 2026-12-23 | F13-T04 | Preços, promoções, pagamentos e origens sobre as entidades: as abas gravam `DadosDaRegra`, `DadosDaPromocao` e `ConfigDePagamentos` em centavos e bp, sem o formato de tela v1 nos repositórios; o topo, o modal das origens e a origem atual leem as origens como entidades; sai o sentinela `['todas']`, e a edição da promoção mantém o `escopo.lojaIds` gravado (AF-32) | Não |
 
 ## Modelo de entrada
 
@@ -7399,3 +7400,100 @@ Copie o bloco abaixo para cada entrada nova.
   - F13-T04: o `depositosDaTelaV1` e o `origensDaTelaV1` do módulo de origens (`ui/listas.ts`): o primeiro ficou sem uso fora do teste dele (o `AppShell` passou ao `depositosEmOrdem`) e sai com o segundo; a origem atual e as origens do topo passam para as entidades;
   - F13-T05: as outras listas do PDV;
   - F13-T07: o código v1 do estoque (`estoqueV1.ts` e `movimentosV1.ts`) para `scripts/migrations/lib/v1/`, e o texto v1 da auditoria do `EstoqueAjustado`, sem uso.
+
+## R-0216
+
+**2026-12-23 · F13-T04 · Preços, promoções, pagamentos e origens sobre as entidades, sem o sentinela `['todas']`, com as lojas da promoção mantidas na edição (AF-25, AF-32, D-97)**
+
+- **Decisões e IDs:** F13-T04; AF-25 e AF-32; D-97 (A e B), D-98, D-81, D-72, D-73 e D-18; AGENTS §2.15 (sentinelas proibidos); M4, M5 e M12 (sem mudança de comportamento); REGRA-05, REGRA-17, REGRA-19, REGRA-23, REGRA-27, REGRA-29, REGRA-31 a REGRA-33, ORIG-02, SHELL-04 e SHELL-16; DoD-04 (em andamento até a F13-T07).
+- **Liberação do usuário:** a mesma da R-0214 (D-98): "Nao precisa refazer as capturas e siga como voce recomentou. Execute a fase 13 por completo".
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0216)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao`, do `test:e2e` e do `test:visual`. Nada foi lido nem gravado na produção nem na homologação.
+- **O que foi feito:**
+  1. **Plataforma:** `dominio/ordenacao.ts` ganhou o `naoExcluidosPorNome` (só os não excluídos, por nome, sem mudar a lista recebida), usado pelas telas de Preços e pelas origens.
+  2. **Precificação:**
+     - `dominio/regra.ts`: `DadosDaRegra` (o que o formulário grava: origem, nome, ativo, comissão, desconto padrão e os três mapas de preço em centavos);
+     - `infra/repositoriosV2.ts`: `criar`, `atualizar` e `alternarAtivo` recebem `DadosDaRegra` e `boolean`; saíram o `regraDeLegado` e o `RegistroDeTela`. O id continua o da origem (M4), e criar sobre a regra excluída continua restaurando (D-87);
+     - `ui/precos/regrasDaTela.ts` (reescrito): `RegraDaTela` (a entidade com o nome da origem, das origens da sessão, inclusive as excluídas, como o conversor fazia), `regrasEmOrdem` (ativas primeiro, depois o nome da origem), `resumoDasRegras` e `nomesPorId`;
+     - `ui/precos/regra/formularioDaRegra.ts` (reescrito): o formulário abre a `RegraCadastrada` (os preços em reais pelo `formatarCentavosV1` e o percentual pelo `percentualDeBp`, D-81) e o `regraParaGravar` devolve `DadosDaRegra`, com o valor lido pelo `lerCampoDeReaisV1` e o percentual pelo `bpDePercentual`; saiu o `reaisDoTexto`;
+     - `AbaDeOrigens.tsx`, `CartaoDaRegra.tsx`, `regra/{RegraFormModal.tsx, GeralDaRegra.tsx, PriceOverrideGrid.tsx, ProdutosDaRegra.tsx, useRegraForm.ts}` e `dependencias.ts`: as regras, as origens, os produtos (`Produto`, a diferença de preço em centavos) e as categorias e coleções como entidades (`ListasDaPrecificacao`); o PDV usa o `origemId` da regra;
+     - `ui/listasDaTelaV1.ts` e `ui/stores.ts`: só os comentários; o `regrasParaTelaV1` fica para o PDV (F13-T05) e o histórico (F13-T06).
+  3. **Promoções:**
+     - `dominio/promocao.ts`: `DadosDaPromocao` (a promoção sem `id` e `ordem`, com as origens em `null` para "todas");
+     - `infra/repositoriosV2.ts`: `criar` grava `escopo: { lojaIds: null, origemIds }` e a `ordem`; `atualizar` passa ao `base.atualizar` uma função que lê o documento gravado e mantém o `escopo.lojaIds` (AF-32); `alternarAtivo` recebe `boolean`; as mesmas normalizações de antes (nome vazio, tipo do alvo, quantidade mínima 1 e o modo); saíram o `promocaoDeLegado` e o `RegistroDeTela`;
+     - `ui/promocoes/promocoesDaTela.ts` (reescrito): `promocoesEmOrdem` (sem as excluídas; ativas primeiro, depois o nome), `emTodasAsOrigens`, `quantasOrigens`, `resumoDasPromocoes`, `opcoesDoAlvo` e `nomesDosAlvos` sobre as entidades;
+     - `ui/promocoes/formulario/formularioDaPromocao.ts` (reescrito): abre a `PromocaoCadastrada` (o desconto pelo `percentualDeBp` ou pelo `reaisDeCentavos`) e grava `DadosDaPromocao` (o desconto pelo `centavosDeReais` ou pelo `bpDePercentual`, e "todas as origens" como `null`);
+     - `AbaDePromocoes.tsx`, `CartaoDaPromocao.tsx` (o `descreverPromocao` direto sobre a entidade, sem o `promocaoDeLegado`), `formulario/{PromocaoFormModal.tsx, AlvosDaPromocao.tsx}` e `dependencias.ts` (`ListasDasPromocoes`);
+     - `ui/listasDaTelaV1.ts`: o `promocoesParaTelaV1` passa `null` para "todas", sem o `['todas']`; o PDV lê `null` como todas (`promocaoDeLegado`, que já tratava a lista ausente ou vazia assim). Fica para o PDV até a F13-T05.
+  4. **Pagamentos:**
+     - `ui/formas/formularioDasFormas.ts` (novo): `formasDigitadas` (das formas gravadas ao que a aba edita; as formas registradas que não estão no documento, ou a loja sem documento, aparecem desligadas) e `formasParaGravar` (o digitado → `ConfigDePagamentos`, ligado só com valor maior que zero, em centavos e bp). O registro das formas entra pelo tipo do `FORMAS_V1`: o `Registro` da plataforma fica fora do alcance da `ui` (`check:dependencias`);
+     - `ui/formas/{useConfigDasFormas.ts, AbaDeFormas.tsx, CartaoDaForma.tsx, dependencias.ts}`: a aba recebe `ConfiguracaoDasFormas | null` e grava pelo `formasParaGravar`; o M12 (a edição não se perde com um snapshot novo) continua no `useConfigDasFormas`;
+     - `infra/repositoriosV2.ts`: `salvar(config: ConfigDePagamentos)`, mantendo a habilitação gravada de cada forma; saíram o `configDePagamentosDeLegado` e o `RegistroDeTela` do repositório;
+     - `ui/listasDaTelaV1.ts` e `ui/stores.ts`: só os comentários; o `formasParaTelaV1` fica para o PDV até a F13-T05.
+  5. **Origens:**
+     - `dominio/origem.ts`: `origensEmOrdem` (o `naoExcluidosPorNome`);
+     - `ui/origemAtual.ts`: a origem atual valida contra as origens da sessão como entidades, por uma vista própria das ativas em ordem (a mesma 1ª origem em A-Z e o mesmo M15);
+     - `ui/listas.ts`: saíram o `origensDaTelaV1` e o `depositosDaTelaV1` (o segundo sem uso desde a R-0215); ficaram o `emOrdemDeNome` e os tipos `OrigemDaLista` e `DepositoDaLista`;
+     - `ui/listasDaTelaV1.ts` e `ui/stores.ts`: só os comentários; o `origensParaTelaV1` fica para o histórico até a F13-T06.
+  6. **`app/`:**
+     - `colecoesDaSessao.ts` e `composicao.ts`: a origem atual recebe a coleção das origens da sessão;
+     - `layout/dependenciasDePrecos.ts` (reescrito): as telas de Preços recebem as regras, as promoções, as formas, as origens, os produtos, as categorias e as coleções de `sessao.colecoes`;
+     - `layout/AppShell.tsx`, `Navbar.tsx` e `SeletorOrigem.tsx`: as origens do topo e do modal vêm do `origensEmOrdem`; saiu o `origensDoModal`.
+- **Por quê:** AF-25 (as telas de Preços e as origens liam o formato de tela v1, e os repositórios recebiam o formato de tela) e AF-32 (a edição de uma promoção gravava `escopo.lojaIds: null`, apagando as lojas em que ela vale); e o aceite da ficha: sem o sentinela `['todas']` (AGENTS §2.15) e a edição mantendo o `escopo.lojaIds` e o `disponivelEm`.
+- **Mudança visível e diferenças registradas (AGENTS §2.6):**
+  - nenhuma tela muda: as mesmas regras, promoções e formas, na mesma ordem, com os mesmos textos e valores (o E2E e o visual abaixo);
+  - **AF-32:** editar uma promoção mantém o `escopo.lojaIds` gravado; antes, a edição o trocava por `null` (todas as lojas). Hoje o app não grava lojas no escopo (toda promoção nova vale em todas), então nenhuma promoção da produção muda; a correção vale para as gravadas por outra ferramenta ou por uma versão futura;
+  - o `disponivelEm` do produto já era mantido na edição (o formulário não o envia, e a gravação é parcial); o teste novo confere;
+  - o nome padrão da regra, só quando o formulário não manda nome, passa de `Regra - <nome da origem>` a `Regra - <id da origem>` no repositório. O formulário sempre manda o nome (`Regra - <nome da origem>`, como antes), então nada muda para quem usa;
+  - "todas as origens" deixa de existir como `['todas']` na tela e no conversor provisório: é `null`. O documento v2 já gravava `escopo.origemIds: null` desde a F6-T02, e a leitura do PDV dá o mesmo resultado.
+- **Divergência da ficha, como na T02:** a ficha manda tirar o `regrasParaTelaV1`, o `promocoesParaTelaV1`, o `formasParaTelaV1` e o `origensParaTelaV1`. As telas de Preços e as origens deixaram de usá-los, mas eles ficam enquanto o PDV (T05: regras, promoções, formas e origens) e o histórico (T06: origens e regras) os usam, e saem com o último deles (D-97, A).
+- **Testes trocados (D-97, B), com os mesmos cenários e valores:**
+  - apoio: `tests/suporte/entidades.ts` ganhou `origemDeTeste`, `pct`, `reais`, `dadosDaRegra`, `regraDeTeste`, `dadosDaPromocao`, `promocaoDeTeste`, `configDeTeste` e `formasGravadas`;
+  - unidade das telas: `src/modulos/precificacao/ui/precos/{TelaDePrecos.test.tsx, regra/RegraFormModal.test.tsx}`, `src/modulos/promocoes/ui/promocoes/AbaDePromocoes.test.tsx` e `src/modulos/pagamentos/ui/formas/AbaDeFormas.test.tsx`: as mesmas listas como entidades (os preços em centavos, os ajustes em bp ou centavos) e as gravações conferidas nos tipos novos. No `AbaDeFormas`, o 1º caso, que montava a aba com o formato antigo (M5), passa a montar com as formas gravadas: o formato antigo só chega às migrações (M011), e a aba recebe as entidades. A taxa do Pix ligada sem valor vai desligada, como o caminho v1 já gravava;
+  - unidade dos repositórios: `src/modulos/{precificacao,promocoes,pagamentos}/infra/repositoriosV2.test.ts` gravam pelos tipos novos e conferem os mesmos documentos;
+  - `src/app/listasDaTelaV1.test.ts`: o caso das promoções espera `origemIds: null`, e não `['todas']`;
+  - `src/modulos/origens/ui/listas.test.ts`: ficou o caso do `emOrdemDeNome` (os das listas da tela saíram com elas; a ordem está no `origem.test.ts`);
+  - `tests/unidade/{vendasV2.test.ts, acessibilidade.test.tsx}` e `tests/integracao/{repositorios.test.ts, correcoesF11.test.ts}`: a regra, a promoção, as formas e as origens pelos construtores novos. No `repositorios.test.ts`, a promoção vai sem alvos (o `alvoId` sem o "s" do caso antigo não era lido) e a regra sem comissão (a comissão sem tipo do caso antigo ficava nula), como antes; no `vendasV2.test.ts`, só a forma Pix, desligada, como antes.
+- **Testes novos:**
+  - `src/modulos/pagamentos/ui/formas/formularioDasFormas.test.ts` (2 casos): ao abrir e ao gravar, o mesmo resultado do caminho v1 (`formasParaTelaV1` + `normalizarFormasV1` e `configDePagamentosDeLegado`);
+  - `src/modulos/precificacao/ui/precos/regra/formularioDaRegra.test.ts` (2 casos): a regra gravada volta igual depois de aberta e salva, e a nova nasce na 1ª origem sem regra, com o nome padrão e só os preços maiores que zero;
+  - `src/modulos/promocoes/ui/promocoes/formulario/formularioDaPromocao.test.ts` (2 casos): a promoção volta igual, em % e em reais, e "todas as origens" é `null`;
+  - `src/modulos/promocoes/infra/repositoriosV2.test.ts`: "F13-T04 (AF-32): a edição mantém as lojas do escopo";
+  - `src/modulos/origens/dominio/origem.test.ts` (1 caso) e `src/plataforma/dominio/utilitarios.test.ts` (`naoExcluidosPorNome`);
+  - `tests/unidade/catalogoV2.test.ts` (caso "edita"): o `disponivelEm` gravado continua depois da edição.
+- **Arquivos:**
+  - novos: `src/modulos/pagamentos/ui/formas/{formularioDasFormas.ts, formularioDasFormas.test.ts}`, `src/modulos/precificacao/ui/precos/regra/formularioDaRegra.test.ts`, `src/modulos/promocoes/ui/promocoes/formulario/formularioDaPromocao.test.ts` e `src/modulos/origens/dominio/origem.test.ts`;
+  - alterados:
+    - plataforma: `dominio/{ordenacao.ts, utilitarios.test.ts}`;
+    - precificação: `dominio/regra.ts`, `infra/{repositoriosV2.ts, repositoriosV2.test.ts}`, `ui/{listasDaTelaV1.ts, stores.ts}`, `ui/precos/{AbaDeOrigens.tsx, CartaoDaRegra.tsx, TelaDePrecos.test.tsx, dependencias.ts, regrasDaTela.ts}` e `ui/precos/regra/{GeralDaRegra.tsx, PriceOverrideGrid.tsx, ProdutosDaRegra.tsx, RegraFormModal.tsx, RegraFormModal.test.tsx, formularioDaRegra.ts, useRegraForm.ts}`;
+    - promoções: `dominio/promocao.ts`, `infra/{repositoriosV2.ts, repositoriosV2.test.ts}`, `ui/{listasDaTelaV1.ts, stores.ts}`, `ui/promocoes/{AbaDePromocoes.tsx, AbaDePromocoes.test.tsx, CartaoDaPromocao.tsx, dependencias.ts, promocoesDaTela.ts}` e `ui/promocoes/formulario/{AlvosDaPromocao.tsx, PromocaoFormModal.tsx, formularioDaPromocao.ts}`;
+    - pagamentos: `infra/{repositoriosV2.ts, repositoriosV2.test.ts}`, `ui/{listasDaTelaV1.ts, stores.ts}` e `ui/formas/{AbaDeFormas.tsx, AbaDeFormas.test.tsx, CartaoDaForma.tsx, dependencias.ts, useConfigDasFormas.ts}`;
+    - origens: `dominio/origem.ts` e `ui/{listas.ts, listas.test.ts, listasDaTelaV1.ts, origemAtual.ts, stores.ts}`;
+    - `src/app/{colecoesDaSessao.ts, composicao.ts, listasDaTelaV1.test.ts}` e `src/app/layout/{AppShell.tsx, Navbar.tsx, SeletorOrigem.tsx, dependenciasDePrecos.ts}`;
+    - `tests/suporte/entidades.ts`, `tests/unidade/{acessibilidade.test.tsx, catalogoV2.test.ts, vendasV2.test.ts}` e `tests/integracao/{repositorios.test.ts, correcoesF11.test.ts}`;
+  - documentação:
+    - plano: a T04 concluída, com a divergência acima;
+    - MAPA: as linhas das origens (207-295), das regras (996-1083), das promoções (1163-1258) e das formas (1259-1292) da fachada; dos listeners do `App.jsx` (92-123, a origem atual); das props da `Navbar` (17-34) e do `EventosModal` (7-28); e do `RegrasPrecoView`, do `RegraPrecoModal`, do `PromocaoModal` e do `FormasPagamentoConfig`, com o destino real;
+    - matriz de verificação: REGRA-05, REGRA-17, REGRA-19, REGRA-23, REGRA-27, REGRA-29, REGRA-31 a REGRA-33, ORIG-02, SHELL-04 e SHELL-16 ligados aos testes novos (nenhum item novo, 217 itens);
+    - este registro.
+- **Como verificar:**
+  - `npx vitest run src/modulos/precificacao src/modulos/promocoes src/modulos/pagamentos src/modulos/origens src/app tests/unidade/catalogoV2.test.ts`;
+  - `npm run test:integracao`, `npm run test:e2e` e `CRODILOJA_CAPTURAS=f13-base npm run test:visual`;
+  - `rg "'todas'" src --glob '!*.test.ts'` só acha os comentários e a leitura do valor antigo no `promocoes/dominio/legado.ts` (migrações e PDV);
+  - `rg "RegistroDeTela|DeLegado" src/modulos/{precificacao,promocoes,pagamentos}/infra` não acha nada.
+- **Rodadas:**
+  - `npm run verify`: 224 arquivos, 1.253 testes, 97,23% dos branches no domínio (1.476 de 1.518); `check:bundle`: abertura 139,22 de 140 kB, depois do login 251,28 de 252 e todos 468,37 de 469 (sem mudar os limites);
+  - `npm run knip`: nada; `npm run check:dependencias`: 0 violações (756 módulos), depois de o `formularioDasFormas.ts` deixar de importar `@plataforma/registros` (a regra `ui-camadas` o recusou na 1ª rodada: o tipo do registro passou a ser `typeof FORMAS_V1`); `npm run lint:base`, `npm run check:tamanho` e `npm run check:estilos`: ok; `npm run format:check`: ok, depois do Prettier em 4 arquivos;
+  - `npm run test:integracao`: 8 arquivos, 53 testes aprovados;
+  - `npm run test:golden`: 118 vendas da semente, 226 itens, 0 diferenças;
+  - `npm run test:e2e`: 76 aprovados na 1ª rodada (9,7 min), sem instáveis;
+  - `CRODILOJA_CAPTURAS=f13-base npm run test:visual` (D-98): 34 aprovados e 2 falhas (7,6 min), as mesmas da R-0214 e da R-0215: o "PDV › descontos promoções e desconto da regra", nos dois temas, que falha também na base e fica para a F15-T03. As telas de Preços (origens e regra, promoções e promoção, pagamentos), a de origens, o seletor de origem do PDV e as outras, nos dois temas e nos três tamanhos, são iguais às da base.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado; sai na R11 (F15), com a F13. Os documentos gravados pela versão nova são os mesmos de antes (os testes dos repositórios conferem), salvo o `escopo.lojaIds` mantido na edição (AF-32).
+- **Riscos e pontos de atenção:**
+  - a origem atual tem a sua própria vista das origens ativas (antes, a lista da tela da sessão);
+  - o PDV ainda lê as regras, as promoções, as formas e as origens pelos conversores provisórios até a F13-T05; o conversor das promoções já entrega `null` para "todas".
+- **Como reverter:** `git revert` do commit. Nenhum dado nem regra mudou. Uma promoção editada pela versão nova fica com as lojas que já tinha; a versão anterior, ao editá-la de novo, volta a gravar `null`.
+- **Pendências geradas:**
+  - F13-T05: as regras, as promoções, as formas, as origens, os produtos e as categorias do PDV como entidades; saem o `promocoesParaTelaV1` e o `formasParaTelaV1` (o PDV é o último usuário) e, se o histórico já não os usar, o `regrasParaTelaV1`;
+  - F13-T06: o `origensParaTelaV1` e o `regrasParaTelaV1` com o histórico;
+  - F13-T07: o `RegistroDeTela` (`plataforma/infra/listasDeTela.ts`), já sem uso fora do próprio arquivo e do teste dele, os `*DeLegado` que sobrarem e as contagens das abas (`useContagensDasColecoes`) sobre as entidades.

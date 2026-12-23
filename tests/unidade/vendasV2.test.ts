@@ -2,6 +2,7 @@
 // liga catálogo, estoque, origens, precificação, promoções, pagamentos, vendas e relatórios sobre `criarContextoV2EmMemoria`
 // e valida 100% dos documentos gravados contra os esquemas v2.
 import { describe, expect, it } from 'vitest';
+import { dadosDaPromocao, dadosDaRegra, pct, reais } from '../suporte/entidades';
 import { centavos } from '@plataforma/dominio/dinheiro';
 
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
@@ -128,30 +129,13 @@ describe('vendas v2 (repositório e integração em memória)', () => {
     expect(prod.ok).toBe(true);
     if (!prod.ok) return;
 
-    await s.precificacao.regras.criar({
-      eventoId: orig.valor.id,
-      origemNome: 'Feira',
-      nomeRegra: 'Regra Feira',
-      ativo: true,
-      comissaoPadrao: { tipo: 'pct', valor: 10 },
-      descontoPadrao: null,
-      precosPorCategoria: {},
-      precosPorColecao: {},
-      precosPorProduto: {},
-    });
-    await s.promocoes.promocoes.criar({
-      nome: 'Leve 2',
-      ativo: true,
-      tipoAlvo: 'geral',
-      alvoIds: [],
-      quantidadeMinima: 2,
-      modoAplicacao: 'lote',
-      tipoDesconto: 'val',
-      valorDesconto: 10,
-      origemIds: ['todas'],
-    });
+    // F13-T04: as entidades que as telas gravam; "todas as origens" é `null` (sem o sentinela `['todas']`).
+    await s.precificacao.regras.criar(dadosDaRegra(orig.valor.id, { nome: 'Regra Feira', comissao: pct(10) }));
+    await s.promocoes.promocoes.criar(
+      dadosDaPromocao({ nome: 'Leve 2', tipoAlvo: 'geral', alvoIds: [], quantidadeMinima: 2, desconto: reais(10) }),
+    );
     await s.pagamentos.formas.salvar({
-      pix: { taxa: { ativo: false, tipo: 'pct', valor: 0 }, desconto: { ativo: false, tipo: 'pct', valor: 0 } },
+      pix: { taxa: { ativo: false, ajuste: pct(0) }, desconto: { ativo: false, ajuste: pct(0) } },
     });
 
     // Vende 2 unidades (mesmo com vendasMes = 1 no plano, a venda passa e conta 2, D-59/Q-30)

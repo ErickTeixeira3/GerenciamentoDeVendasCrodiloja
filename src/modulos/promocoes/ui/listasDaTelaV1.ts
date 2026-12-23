@@ -1,7 +1,8 @@
-// O formato de hoje da lista de promoções (F13-T01; D-84, D-97; provisório até a F13-T04): o adaptador que estava na
-// infra (`promocaoParaTelaV1`) monta, das entidades da sessão, o que as telas ainda recebem: só as não excluídas, as
-// ativas primeiro e depois por nome, com `tipoDesconto` (`pct`/`val`), `valorDesconto` (% ou reais) e as origens com o
-// sentinela `['todas']` para "todas".
+// O formato de hoje da lista de promoções (F13-T01; D-84, D-97; provisório até a F13-T05): o adaptador que estava na
+// infra (`promocaoParaTelaV1`) monta, das entidades da sessão, o que o PDV ainda recebe: só as não excluídas, as ativas
+// primeiro e depois por nome, com `tipoDesconto` (`pct`/`val`) e `valorDesconto` (% ou reais). Desde a F13-T04, a aba de
+// promoções lê as entidades, e "todas as origens" é `null`, sem o sentinela (AGENTS §2.15): o `promocaoDeLegado` do
+// PDV lê `null` como todas.
 import { ajusteParaTelaV1 } from '@plataforma/dominio/ajusteDaTelaV1';
 import { listaDaTelaV1 } from '@plataforma/ui/dados/listaDaTelaV1';
 import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
@@ -26,7 +27,7 @@ function promocaoParaTelaV1(p: PromocaoCadastrada): ObjetoDeTelaV1 {
     excluido: p.excluido,
     tipoDesconto: desconto.tipo,
     valorDesconto: desconto.valor,
-    origemIds: p.origemIds ? [...p.origemIds] : ['todas'],
+    origemIds: p.origemIds ? [...p.origemIds] : null,
   };
 }
 

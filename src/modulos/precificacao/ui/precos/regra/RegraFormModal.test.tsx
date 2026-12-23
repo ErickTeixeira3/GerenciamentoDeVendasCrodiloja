@@ -1,37 +1,44 @@
 // @vitest-environment jsdom
 // O formulário da regra de preço (F5-T06.b; REGRA-09 a REGRA-17; M12): nasce da regra uma vez só, valida como hoje e
-// grava o documento de hoje; não fecha no ESC; sem violações graves.
+// grava o documento de hoje; não fecha no ESC; sem violações graves. Desde a F13-T04, recebe e grava as entidades, com
+// o dinheiro em centavos e o percentual em bp (D-97, B), nos mesmos cenários.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { violacoesGraves } from '../../../../../../tests/suporte/axe';
+import {
+  classificacaoDeTeste,
+  dadosDaRegra,
+  origemDeTeste,
+  pct,
+  produtoDeTeste,
+  reais,
+  regraDeTeste,
+} from '../../../../../../tests/suporte/entidades';
+import type { RegraCadastrada } from '../../../dominio/regra';
 import type { AcoesDasRegras } from '../dependencias';
 import { RegraFormModal } from './RegraFormModal';
 
 type Acao = (...argumentos: unknown[]) => Promise<Result<unknown>>;
-const ORIGENS = [
-  { id: 'o1', nome: 'Feira A' },
-  { id: 'o2', nome: 'Loja B' },
-];
-const REGRA: ObjetoDeTelaV1 = {
+const ORIGENS = [origemDeTeste('o1', 'Feira A'), origemDeTeste('o2', 'Loja B')];
+const REGRA: RegraCadastrada = {
+  ...regraDeTeste('o1', {
+    nome: 'Regra - Feira A',
+    ativo: false,
+    comissao: reais(5),
+    descontoPadrao: pct(10),
+    precosPorCategoria: { c1: 1500 },
+    precosPorProduto: { p1: 1200 },
+  }),
   id: 'r1',
-  eventoId: 'o1',
-  nomeRegra: 'Regra - Feira A',
-  ativo: false,
-  comissaoPadrao: { tipo: 'val', valor: 5 },
-  descontoPadrao: { tipo: 'pct', valor: 10 },
-  precosPorCategoria: { c1: 15 },
-  precosPorColecao: {},
-  precosPorProduto: { p1: 12 },
 };
 const PRODUTOS = [
-  { id: 'p1', nome: 'Botton', preco: 10, categoriaId: 'c1' },
-  { id: 'p2', nome: 'Adesivo', preco: 3, categoriaId: 'c1', ativo: false },
+  produtoDeTeste({ id: 'p1', nome: 'Botton', precoCentavos: 1000, categoriaId: 'c1' }),
+  produtoDeTeste({ id: 'p2', nome: 'Adesivo', precoCentavos: 300, categoriaId: 'c1', ativo: false }),
 ];
-const CATEGORIAS = [{ id: 'c1', nome: 'Bottons' }];
+const CATEGORIAS = [classificacaoDeTeste('c1', 'Bottons')];
 
 let acoes: AcoesDasRegras;
 let aoFechar: ReturnType<typeof vi.fn<() => void>>;
@@ -54,7 +61,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const elemento = (regra: ObjetoDeTelaV1 | null, regras: ListaDeTelaV1 = [REGRA]) => (
+const elemento = (regra: RegraCadastrada | null, regras: readonly RegraCadastrada[] = [REGRA]) => (
   <RegraFormModal
     regra={regra}
     origens={ORIGENS}
@@ -108,19 +115,16 @@ describe('RegraFormModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /2\. Preço por Categoria/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Remover preço da categoria' }));
     await salvar('Salvar Alterações');
-    expect(acoes.atualizar).toHaveBeenCalledWith('r1', {
-      eventoId: 'o1',
-      eventoNome: 'Feira A',
-      origemId: 'o1',
-      origemNome: 'Feira A',
-      nomeRegra: 'Regra - Feira A',
-      ativo: false,
-      comissaoPadrao: { tipo: 'val', valor: 5 },
-      descontoPadrao: { tipo: 'pct', valor: 10 },
-      precosPorCategoria: {},
-      precosPorColecao: {},
-      precosPorProduto: { p1: 12 },
-    });
+    expect(acoes.atualizar).toHaveBeenCalledWith(
+      'r1',
+      dadosDaRegra('o1', {
+        nome: 'Regra - Feira A',
+        ativo: false,
+        comissao: reais(5),
+        descontoPadrao: pct(10),
+        precosPorProduto: { p1: 1200 },
+      }),
+    );
     expect(avisos).toEqual(['Regra de preço para "Feira A" atualizada com sucesso!']);
     expect(aoFechar).toHaveBeenCalled();
   });
@@ -142,14 +146,14 @@ describe('RegraFormModal', () => {
     avisos = [];
     await salvar('Criar Regra');
     expect(acoes.criar).toHaveBeenCalledWith(
-      expect.objectContaining({ eventoId: 'o2', nomeRegra: 'Regra - Loja B', ativo: true, comissaoPadrao: null }),
+      expect.objectContaining({ origemId: 'o2', nome: 'Regra - Loja B', ativo: true, comissao: null }),
     );
     expect(avisos).toEqual(['Erro ao salvar regra: Falha de conexão. Verifique sua internet.']);
     expect(aoFechar).not.toHaveBeenCalled();
   });
 
   it('sem origem livre: o aviso e o botão de criar desligado', () => {
-    render(elemento(null, [REGRA, { ...REGRA, id: 'r2', eventoId: 'o2' }]));
+    render(elemento(null, [REGRA, { ...REGRA, id: 'r2', origemId: 'o2' }]));
     expect(screen.getByText(/Todas as origens cadastradas já possuem/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Criar Regra' }).hasAttribute('disabled')).toBe(true);
   });

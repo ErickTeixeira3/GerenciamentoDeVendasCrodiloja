@@ -1,25 +1,31 @@
-// As promoções como a aba as lê (F5-T06.c; D-82): o formato de hoje. As contas dos indicadores e os nomes dos alvos
-// são os do RegrasPrecoView de antes.
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+// As promoções como a aba as lê (F5-T06.c, F13-T04): as entidades não excluídas, as ativas primeiro e depois por nome
+// (a ordem do conversor da tela de antes). As contas dos indicadores e os nomes dos alvos são os do RegrasPrecoView de
+// antes.
+import { compararTexto } from '@plataforma/dominio/ordenacao';
+import type { PromocaoCadastrada } from '../../dominio/promocao';
 
-const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
-const lista = (v: unknown): readonly unknown[] => (Array.isArray(v) ? v : []);
-
-export const nomeDaPromocao = (promocao: ObjetoDeTelaV1) => texto(promocao['nome']);
-export const promocaoAtiva = (promocao: ObjetoDeTelaV1) => promocao['ativo'] !== false;
-
-/** Vale em todas as origens: sem lista, lista vazia ou com "todas". */
-export function emTodasAsOrigens(promocao: ObjetoDeTelaV1): boolean {
-  const ids = lista(promocao['origemIds']);
-  return ids.length === 0 || ids.includes('todas');
+/** Um item com nome: origem, categoria, coleção ou produto. */
+export interface ItemComNome {
+  readonly id: string;
+  readonly nome: string;
 }
 
-export const quantasOrigens = (promocao: ObjetoDeTelaV1) => lista(promocao['origemIds']).length;
+/** As não excluídas, as ativas primeiro e depois por nome (pt-BR, sem caixa). */
+export const promocoesEmOrdem = (promocoes: readonly PromocaoCadastrada[]): PromocaoCadastrada[] =>
+  promocoes
+    .filter((p) => !p.excluido)
+    .sort((a, b) => (a.ativo === b.ativo ? compararTexto(a.nome, b.nome) : a.ativo ? -1 : 1));
 
-export function resumoDasPromocoes(promocoes: ListaDeTelaV1) {
-  const doAlvo = (tipo: string) => promocoes.filter((p) => p['tipoAlvo'] === tipo).length;
+/** Vale em todas as origens: sem lista (`null`) ou com a lista vazia. */
+export const emTodasAsOrigens = (promocao: PromocaoCadastrada): boolean =>
+  promocao.origemIds === null || promocao.origemIds.length === 0;
+
+export const quantasOrigens = (promocao: PromocaoCadastrada) => promocao.origemIds?.length ?? 0;
+
+export function resumoDasPromocoes(promocoes: readonly PromocaoCadastrada[]) {
+  const doAlvo = (tipo: string) => promocoes.filter((p) => p.tipoAlvo === tipo).length;
   return {
-    ativas: promocoes.filter(promocaoAtiva).length,
+    ativas: promocoes.filter((p) => p.ativo).length,
     categoria: doAlvo('categoria'),
     colecao: doAlvo('colecao'),
     produto: doAlvo('produto'),
@@ -27,9 +33,9 @@ export function resumoDasPromocoes(promocoes: ListaDeTelaV1) {
 }
 
 export interface ListasDosAlvos {
-  readonly categorias: ListaDeTelaV1;
-  readonly colecoes: ListaDeTelaV1;
-  readonly produtos: ListaDeTelaV1;
+  readonly categorias: readonly ItemComNome[];
+  readonly colecoes: readonly ItemComNome[];
+  readonly produtos: readonly ItemComNome[];
 }
 
 const LISTA_DO_ALVO: Readonly<Record<string, keyof ListasDosAlvos>> = {
@@ -39,15 +45,13 @@ const LISTA_DO_ALVO: Readonly<Record<string, keyof ListasDosAlvos>> = {
 };
 
 /** A lista de onde vêm os alvos de um tipo (vazia para "Todo o Carrinho"). */
-export const opcoesDoAlvo = (tipoAlvo: string, listas: ListasDosAlvos): ListaDeTelaV1 => {
+export const opcoesDoAlvo = (tipoAlvo: string, listas: ListasDosAlvos): readonly ItemComNome[] => {
   const chave = LISTA_DO_ALVO[tipoAlvo];
   return chave ? listas[chave] : [];
 };
 
 /** Os nomes dos alvos da promoção que ainda existem. */
-export function nomesDosAlvos(promocao: ObjetoDeTelaV1, listas: ListasDosAlvos): string[] {
-  const nomes = new Map(opcoesDoAlvo(texto(promocao['tipoAlvo']), listas).map((o) => [o.id, texto(o['nome'])]));
-  return lista(promocao['alvoIds'])
-    .map((id) => (typeof id === 'string' ? nomes.get(id) : undefined))
-    .filter((nome): nome is string => Boolean(nome));
+export function nomesDosAlvos(promocao: PromocaoCadastrada, listas: ListasDosAlvos): string[] {
+  const nomes = new Map(opcoesDoAlvo(promocao.tipoAlvo, listas).map((o) => [o.id, o.nome]));
+  return promocao.alvoIds.map((id) => nomes.get(id)).filter((nome): nome is string => Boolean(nome));
 }

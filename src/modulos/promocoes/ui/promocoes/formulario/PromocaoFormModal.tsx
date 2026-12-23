@@ -1,6 +1,7 @@
 // O formulário da promoção (F5-T06.c; antes `PromocaoModal.jsx`; REGRA-23 a REGRA-29): nome, alvo, quantidade e
 // regra, desconto, origens e "ativa". Montado por promoção (`key`), nasce dela uma vez só (M12). Como hoje, não fecha
-// no ESC nem no clique fora, e o navegador confere os campos obrigatórios antes da gravação.
+// no ESC nem no clique fora, e o navegador confere os campos obrigatórios antes da gravação. Desde a F13-T04, a
+// promoção e as origens são as entidades.
 import { Check, Sparkles, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
@@ -9,9 +10,9 @@ import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import { SegmentedControl } from '@plataforma/ui/componentes/SegmentedControl';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { PromocaoCadastrada } from '../../../dominio/promocao';
 import type { AcoesDasPromocoes } from '../dependencias';
-import type { ListasDosAlvos } from '../promocoesDaTela';
+import type { ItemComNome, ListasDosAlvos } from '../promocoesDaTela';
 import { AlvosDaPromocao } from './AlvosDaPromocao';
 import {
   alternarId,
@@ -24,8 +25,9 @@ import {
 import css from './PromocaoFormModal.module.css';
 
 interface Props {
-  readonly promocao: ObjetoDeTelaV1 | null;
-  readonly origens: ListaDeTelaV1;
+  readonly promocao: PromocaoCadastrada | null;
+  /** As origens ativas, por nome. */
+  readonly origens: readonly ItemComNome[];
   readonly alvos: ListasDosAlvos;
   readonly acoes: AcoesDasPromocoes;
   readonly aoFechar: () => void;
@@ -188,7 +190,7 @@ export function PromocaoFormModal({ promocao, origens, alvos, acoes, aoFechar }:
                     checked={f.origemIds.includes(o.id)}
                     onChange={() => mudar({ origemIds: alternarId(f.origemIds, o.id) })}
                   />
-                  <span>{String(o['nome'] ?? '')}</span>
+                  <span>{o.nome}</span>
                 </label>
               ))}
             </div>

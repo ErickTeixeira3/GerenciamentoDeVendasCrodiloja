@@ -1,15 +1,18 @@
 // O formulário da regra de preço por origem (F5-T06.b; antes `RegraPrecoModal.jsx`; REGRA-09 a REGRA-17): as quatro
 // abas internas, o resumo e a gravação. Montado por regra (`key`), nasce dela uma vez só (M12). Como hoje, não fecha
-// no ESC nem no clique fora (perderia o que foi digitado).
+// no ESC nem no clique fora (perderia o que foi digitado). Desde a F13-T04, as listas são as entidades.
 import { Calendar, Check, Layers, Sliders, Sparkles, Tag, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
+import type { Produto } from '@modulos/catalogo/publico/dominio';
+import { ordenarPorNome } from '@plataforma/dominio/ordenacao';
 import { Modal } from '@plataforma/ui/componentes/Modal';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { RegraCadastrada } from '../../../dominio/regra';
 import type { AcoesDasRegras } from '../dependencias';
+import type { ItemComNome } from '../regrasDaTela';
 import { origensDisponiveis, precosValidos, regraParaGravar, type GrupoDePreco } from './formularioDaRegra';
 import { GeralDaRegra } from './GeralDaRegra';
 import { PriceOverrideGrid } from './PriceOverrideGrid';
@@ -21,25 +24,23 @@ import css from './RegraFormModal.module.css';
 type AbaInterna = 'geral' | GrupoDePreco;
 
 interface Props {
-  readonly regra: ObjetoDeTelaV1 | null;
-  readonly origens: ListaDeTelaV1;
-  readonly regras: ListaDeTelaV1;
-  readonly produtos: ListaDeTelaV1;
-  readonly categorias: ListaDeTelaV1;
-  readonly colecoes: ListaDeTelaV1;
+  readonly regra: RegraCadastrada | null;
+  /** As origens ativas. */
+  readonly origens: readonly ItemComNome[];
+  /** As regras não excluídas. */
+  readonly regras: readonly RegraCadastrada[];
+  readonly produtos: readonly Produto[];
+  readonly categorias: readonly ItemComNome[];
+  readonly colecoes: readonly ItemComNome[];
   readonly acoes: AcoesDasRegras;
   readonly aoFechar: () => void;
 }
 
-const nomeDe = (o: ObjetoDeTelaV1) => (typeof o['nome'] === 'string' ? o['nome'] : '');
-const emOrdem = (lista: ListaDeTelaV1) =>
-  [...lista].sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt-BR', { sensitivity: 'base' }));
-
-function produtosPor(produtos: ListaDeTelaV1, campo: string): ReadonlyMap<string, number> {
+function produtosPor(produtos: readonly Produto[], campo: 'categoriaId' | 'colecaoId'): ReadonlyMap<string, number> {
   const contagem = new Map<string, number>();
   for (const p of produtos) {
     const id = p[campo];
-    if (typeof id === 'string' && id) contagem.set(id, (contagem.get(id) ?? 0) + 1);
+    if (id) contagem.set(id, (contagem.get(id) ?? 0) + 1);
   }
   return contagem;
 }
@@ -52,8 +53,8 @@ export function RegraFormModal(props: Props) {
   const [gravando, setGravando] = useState(false);
 
   const disponiveis = useMemo(() => origensDisponiveis(origens, regras, regra), [origens, regras, regra]);
-  const categoriasEmOrdem = useMemo(() => emOrdem(categorias), [categorias]);
-  const colecoesEmOrdem = useMemo(() => emOrdem(colecoes), [colecoes]);
+  const categoriasEmOrdem = useMemo(() => ordenarPorNome(categorias), [categorias]);
+  const colecoesEmOrdem = useMemo(() => ordenarPorNome(colecoes), [colecoes]);
   const porCategoria = useMemo(() => produtosPor(produtos, 'categoriaId'), [produtos]);
   const porColecao = useMemo(() => produtosPor(produtos, 'colecaoId'), [produtos]);
   const contagens = {

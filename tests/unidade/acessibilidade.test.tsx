@@ -13,6 +13,7 @@ import { Navbar } from '@app/layout/Navbar';
 import { IndicadoresDoHistorico } from '@modulos/vendas/publico/ui';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
 import { violacoesGraves } from '../suporte/axe';
+import { origemDeTeste } from '../suporte/entidades';
 
 afterEach(cleanup);
 
@@ -34,7 +35,7 @@ describe('acessibilidade no CI (F9-T07)', () => {
               secaoAtual="pdv"
               irParaSecao={() => undefined}
               secoesVisiveis={['pdv', 'vendas']}
-              events={[{ id: 'o1', nome: 'Feira' }]}
+              events={[origemDeTeste('o1', 'Feira')]}
               currentEventId="o1"
               setCurrentEventId={() => undefined}
               onOpenNewEventModal={() => undefined}

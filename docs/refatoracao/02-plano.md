@@ -2339,7 +2339,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - Sai o sentinela `['todas']` (AGENTS §2.15).
   - A edição de promoção preserva `escopo.lojaIds` e `disponivelEm`.
   - Saem `regrasParaTelaV1`, `promocoesParaTelaV1`, `formasParaTelaV1` e `origensParaTelaV1` (D-97).
-  - Status: planejada.
+  - Status: concluída (R-0216). As abas de regras, promoções e formas, o topo, o modal das origens e a origem atual leem as entidades e gravam `DadosDaRegra`, `DadosDaPromocao` e `ConfigDePagamentos`, em centavos e bp; os repositórios não recebem mais o formato de tela v1. "Todas as origens" é `null`, sem o `['todas']`. A edição da promoção mantém o `escopo.lojaIds` gravado (antes, voltava a `null`), e a do produto, o `disponivelEm` (já mantinha; o teste confere). Como na T02, os conversores ficam enquanto o PDV (T05: regras, promoções e formas) e o histórico (T06: origens e regras) os usam, e saem com o último deles.
 - **F13-T05 · PDV** (AF-25, AF-27).
   - Saem os conversores `*DeLegado` de `useVendaDoPdv.ts`.
   - O carrinho guarda o `vendaId` no rascunho desde o primeiro item (§4.6), e reenviar não cria outra venda.

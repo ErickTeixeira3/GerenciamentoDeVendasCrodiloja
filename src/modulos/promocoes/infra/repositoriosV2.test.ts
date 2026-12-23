@@ -1,4 +1,6 @@
-// Promoções v2 (F6-T02.d): desconto como Ajuste, escopo sem o sentinela e a tela com o formato de hoje.
+// Promoções v2 (F6-T02.d): desconto como Ajuste e escopo sem o sentinela. Desde a F13-T04, a tela grava
+// `DadosDaPromocao` (o desconto em centavos ou bp e `null` para "todas as origens"), e a edição mantém as lojas do
+// escopo (AF-32); a lista no formato de hoje fica para o PDV.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,22 +10,14 @@ import {
   primeiraLista,
   valoresDe,
 } from '../../../../tests/suporte/contextoV2';
+import { dadosDaPromocao, reais } from '../../../../tests/suporte/entidades';
 import { COLECAO_DE_PROMOCOES, PROMOCOES } from '../colecoes';
 import { ESQUEMAS_DAS_PROMOCOES } from '../modulo.esquemas';
 import { promocoesParaTelaV1 } from '../ui/listasDaTelaV1';
 import { criarRepositoriosDePromocoesV2 } from './repositoriosV2';
 
-const PROMO_DA_TELA = {
-  nome: 'Leve 3',
-  ativo: true,
-  tipoAlvo: 'categoria',
-  alvoIds: ['c1'],
-  quantidadeMinima: 3,
-  modoAplicacao: 'lote',
-  tipoDesconto: 'pct',
-  valorDesconto: 10,
-  origemIds: ['todas'],
-};
+/** A mesma promoção de antes: "Leve 3" da categoria c1, 10% em todas as origens. */
+const PROMO_DA_TELA = dadosDaPromocao();
 
 function preparar() {
   const tudo = criarContextoV2EmMemoria([COLECAO_DE_PROMOCOES]);
@@ -31,7 +25,7 @@ function preparar() {
 }
 
 describe('promoções v2', () => {
-  it('grava o desconto como Ajuste e "todas" como escopo nulo; a tela recebe o formato de hoje', async () => {
+  it('grava o desconto como Ajuste e "todas" como escopo nulo; a sessão recebe o que a tela enviou', async () => {
     const { banco, repos, relogio } = preparar();
     const r = await repos.promocoes.criar(PROMO_DA_TELA);
     if (!r.ok) throw new Error(r.erro.codigo);
@@ -45,19 +39,17 @@ describe('promoções v2', () => {
     expect(erroDoEsquema(ESQUEMAS_DAS_PROMOCOES, PROMOCOES, gravada)).toBeNull();
     // F13-T01: o listener entrega as entidades; a lista da tela sai do conversor da `ui`.
     const promocoes = await primeiraLista(valoresDe(repos.promocoes.ouvir));
-    expect(promocoes).toMatchObject([{ id: r.valor.id, nome: 'Leve 3', origemIds: null, excluido: false }]);
+    expect(promocoes).toEqual([
+      { ...PROMO_DA_TELA, id: r.valor.id, ordem: relogio.agora().getTime(), excluido: false },
+    ]);
+    // O PDV ainda lê o formato de hoje (até a F13-T05), agora sem o sentinela: "todas" é `null`.
     const [tela] = promocoesParaTelaV1(promocoes);
-    expect(tela).toMatchObject(PROMO_DA_TELA);
+    expect(tela).toMatchObject({ tipoDesconto: 'pct', valorDesconto: 10, origemIds: null });
   });
 
   it('origens escolhidas, desconto em reais; pausar e excluir', async () => {
     const { banco, repos } = preparar();
-    const r = await repos.promocoes.criar({
-      ...PROMO_DA_TELA,
-      origemIds: ['o1'],
-      tipoDesconto: 'val',
-      valorDesconto: 5,
-    });
+    const r = await repos.promocoes.criar(dadosDaPromocao({ origemIds: ['o1'], desconto: reais(5) }));
     if (!r.ok) throw new Error(r.erro.codigo);
     const caminho = `${DA_EMPRESA}/Promocoes/${r.valor.id}`;
     expect(banco.ler(caminho)).toMatchObject({
@@ -69,5 +61,21 @@ describe('promoções v2', () => {
     await repos.promocoes.excluir(r.valor.id);
     expect(banco.ler(caminho)).toMatchObject({ nome: 'Leve 4', ativo: false, excluido: true, versao: 4 });
     expect(erroDoEsquema(ESQUEMAS_DAS_PROMOCOES, PROMOCOES, banco.ler(caminho))).toBeNull();
+  });
+
+  it('F13-T04 (AF-32): a edição mantém as lojas do escopo, que a tela não edita, e troca as origens', async () => {
+    const { banco, repos } = preparar();
+    const r = await repos.promocoes.criar(PROMO_DA_TELA);
+    if (!r.ok) throw new Error(r.erro.codigo);
+    const caminho = `${DA_EMPRESA}/Promocoes/${r.valor.id}`;
+    // Outra ferramenta (ou uma versão futura) restringiu a promoção a uma loja.
+    banco.semear(caminho, { ...banco.ler(caminho), escopo: { lojaIds: ['loja2'], origemIds: null } });
+    await repos.promocoes.atualizar(r.valor.id, dadosDaPromocao({ nome: 'Leve 4', origemIds: ['o1'] }));
+    expect(banco.ler(caminho)).toMatchObject({ nome: 'Leve 4', escopo: { lojaIds: ['loja2'], origemIds: ['o1'] } });
+    expect(erroDoEsquema(ESQUEMAS_DAS_PROMOCOES, PROMOCOES, banco.ler(caminho))).toBeNull();
+    // Sem lojas gravadas, continua valendo em todas.
+    banco.semear(caminho, { ...banco.ler(caminho), escopo: { lojaIds: null, origemIds: ['o1'] } });
+    await repos.promocoes.atualizar(r.valor.id, PROMO_DA_TELA);
+    expect(banco.ler(caminho)).toMatchObject({ escopo: { lojaIds: null, origemIds: null } });
   });
 });

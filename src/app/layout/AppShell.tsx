@@ -26,7 +26,8 @@ import { ProvedorDaEmpresa } from '@modulos/empresa/publico/ui';
 import { ProvedorDaEquipe } from '@modulos/equipe/publico/ui';
 import { ProvedorDoEstoque } from '@modulos/estoque/publico/ui';
 import { depositosEmOrdem } from '@modulos/estoque/publico/dominio';
-import { OrigensModal, origensDaTelaV1 } from '@modulos/origens/publico/ui';
+import { origensEmOrdem } from '@modulos/origens/publico/dominio';
+import { OrigensModal } from '@modulos/origens/publico/ui';
 import { ProvedorDoHistorico, ProvedorDoPdv, restaurarRascunhoNoCarrinho } from '@modulos/vendas/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { RegistradorDeErros } from '@plataforma/aplicacao/registradorDeErros';
@@ -78,12 +79,14 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
   const subDaUrl = rota.tipo === 'loja' ? rota.sub : null;
   if (subDaUrl && subs[secaoAtual] !== subDaUrl) setSubs({ ...subs, [secaoAtual]: subDaUrl });
 
-  // Dados do cabeçalho e contagens das abas sem assinar arrays inteiros das demais coleções (F9-T06).
+  // Dados do cabeçalho e contagens das abas sem assinar arrays inteiros das demais coleções (F9-T06). As origens e os
+  // depósitos são as entidades (F13-T04, F13-T03): o topo e o modal recebem só os ativos, em ordem.
   const storesTopo = useMemo(
-    () => ({ origens: sessao.listasDaTelaV1.origens, depositos: sessao.colecoes.depositos }),
+    () => ({ origens: sessao.colecoes.origens, depositos: sessao.colecoes.depositos }),
     [sessao],
   );
-  const { origens: events, depositos: deposits } = useValores(storesTopo, SEM_ORIGENS_E_DEPOSITOS);
+  const { origens, depositos: deposits } = useValores(storesTopo, SEM_ORIGENS_E_DEPOSITOS);
+  const events = useMemo(() => origensEmOrdem(origens), [origens]);
   const contagens = useContagensDasColecoes(sessao.listasDaTelaV1);
   const { online, relogioDesajustado } = useConexao();
   const temAtualizacao = useSyncExternalStore(observarAtualizacaoPwa, atualizacaoDisponivel);
@@ -168,7 +171,6 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
     void errosApp?.registrar(erro, { empresaId: onde.empresaId, lojaId: onde.lojaId, contexto: { secao } });
   };
 
-  const origensDoModal = useMemo(() => origensDaTelaV1(events), [events]);
   const depositosDoModal = useMemo(() => depositosEmOrdem(deposits), [deposits]);
   const primeiraRejeitada = rejeitadas[0];
   const restaurarPrimeiraRejeitada = () => {
@@ -262,7 +264,7 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
       <OrigensModal
         aberto={isEventModalOpen}
         aoFechar={() => setIsEventModalOpen(false)}
-        origens={origensDoModal}
+        origens={events}
         depositos={depositosDoModal}
         origemAtual={currentEventId}
         escolherOrigem={setCurrentEventId}

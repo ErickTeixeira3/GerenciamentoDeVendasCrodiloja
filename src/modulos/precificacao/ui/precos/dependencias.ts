@@ -1,30 +1,34 @@
-// O que a seção Regras de Preço e a aba de origens recebem da sessão (F5-T06.a; D-72; plano §4.8), como o PDV: as
-// listas, a origem do topo (o "PDV" da regra a troca), as ações das regras e o pedido de abrir as origens (o modal é
-// do shell). O `app/` monta o valor e o dá pelo `ProvedorDaPrecificacao`; sem o provedor, é erro de montagem.
+// O que a seção Regras de Preço e a aba de origens recebem da sessão (F5-T06.a, F13-T04; D-72; plano §4.8), como o PDV:
+// as coleções como entidades (excluídas inclusive), a origem do topo (o "PDV" da regra a troca), as ações das regras e
+// o pedido de abrir as origens (o modal é do shell). O `app/` monta o valor e o dá pelo `ProvedorDaPrecificacao`; sem
+// o provedor, é erro de montagem.
 import { createContext, useContext } from 'react';
 
+import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
+import type { Origem } from '@modulos/origens/publico/dominio';
 import type { Result } from '@plataforma/dominio/erros';
 import type { StoreDeSelecao } from '@plataforma/ui/dados/selecao';
-import type { ListaDeTelaV1, StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
-
-/** A regra como a tela a grava hoje (D-82). */
-export type RegraDaTelaV1 = Readonly<Record<string, unknown>>;
+import type { StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import type { DadosDaRegra, RegraCadastrada } from '../../dominio/regra';
 
 export interface AcoesDasRegras {
-  readonly criar: (regra: RegraDaTelaV1) => Promise<Result<unknown>>;
-  readonly atualizar: (id: string, regra: RegraDaTelaV1) => Promise<Result<unknown>>;
-  readonly alternarAtivo: (id: string, ativoAtual: unknown) => Promise<Result<unknown>>;
+  readonly criar: (regra: DadosDaRegra) => Promise<Result<unknown>>;
+  readonly atualizar: (id: string, regra: DadosDaRegra) => Promise<Result<unknown>>;
+  readonly alternarAtivo: (id: string, ativoAtual: boolean) => Promise<Result<unknown>>;
   readonly excluir: (id: string) => Promise<Result<unknown>>;
 }
 
+/** As coleções da sessão (um `type`, para servir ao `useValores`). */
+export type ListasDaPrecificacao = {
+  readonly regras: StoreDeColecao<readonly RegraCadastrada[]>;
+  readonly origens: StoreDeColecao<readonly Origem[]>;
+  readonly produtos: StoreDeColecao<readonly Produto[]>;
+  readonly categorias: StoreDeColecao<readonly ClassificacaoDoCatalogo[]>;
+  readonly colecoes: StoreDeColecao<readonly ClassificacaoDoCatalogo[]>;
+};
+
 export interface DependenciasDaPrecificacao {
-  readonly listas: {
-    readonly regras: StoreDeColecao<ListaDeTelaV1>;
-    readonly origens: StoreDeColecao<ListaDeTelaV1>;
-    readonly produtos: StoreDeColecao<ListaDeTelaV1>;
-    readonly categorias: StoreDeColecao<ListaDeTelaV1>;
-    readonly colecoes: StoreDeColecao<ListaDeTelaV1>;
-  };
+  readonly listas: ListasDaPrecificacao;
   readonly origemAtual: StoreDeSelecao;
   readonly acoes: AcoesDasRegras;
   /** Abre a gestão das origens (o modal do shell). */

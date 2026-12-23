@@ -1,13 +1,14 @@
 // O cartão de uma forma de pagamento (F5-T06.d; antes `FormasPagamentoConfig.jsx` 135-352; REGRA-30 e REGRA-31): a
 // taxa (custo) e o desconto (promoção), cada um ligável, com o "% | R$" e o valor. A cor vem da forma (um token).
+// Desde a F13-T04, o que se edita é o `FormaDigitada` (`formularioDasFormas.ts`).
 import { Banknote, CreditCard, QrCode, type LucideIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
 import { t } from '@plataforma/i18n/t';
 import { AdjustmentField } from '@plataforma/ui/componentes/AdjustmentField';
 import { classes } from '@plataforma/ui/componentes/classes';
-import type { ConfigDaFormaV1 } from '../../dominio/configuracao';
 import type { FormaDePagamento } from '../../dominio/formas';
+import type { AjusteDigitadoDaForma, FormaDigitada } from './formularioDasFormas';
 import { valorDigitado, type QualAjusteDaForma } from './useConfigDasFormas';
 import css from './CartaoDaForma.module.css';
 
@@ -16,8 +17,8 @@ const ICONES: Readonly<Record<string, LucideIcon>> = { pix: QrCode, dinheiro: Ba
 interface Props {
   readonly id: string;
   readonly forma: FormaDePagamento;
-  readonly config: ConfigDaFormaV1;
-  readonly aoMudar: (qual: QualAjusteDaForma, mudanca: { ativo?: boolean; tipo?: string; valor?: number }) => void;
+  readonly config: FormaDigitada;
+  readonly aoMudar: (qual: QualAjusteDaForma, mudanca: Partial<AjusteDigitadoDaForma>) => void;
 }
 
 const SECOES: ReadonlyArray<{
@@ -37,7 +38,7 @@ const SECOES: ReadonlyArray<{
 
 export function CartaoDaForma({ id, forma, config, aoMudar }: Props) {
   const Icone = ICONES[id] ?? CreditCard;
-  const algumLigado = Boolean(config.taxa.ativo || config.desconto.ativo);
+  const algumLigado = config.taxa.ativo || config.desconto.ativo;
   return (
     <div
       className={classes(css.cartao, algumLigado && css.ligado)}
@@ -52,7 +53,7 @@ export function CartaoDaForma({ id, forma, config, aoMudar }: Props) {
 
       {SECOES.map(({ qual, titulo, ligado, desligado }) => {
         const ajuste = config[qual];
-        const ativo = Boolean(ajuste.ativo);
+        const { ativo } = ajuste;
         const rotulo = `${t(titulo)} – ${forma.rotuloCompleto}`;
         return (
           <div key={qual} className={classes(css.secao, ativo && css.secaoLigada, css[qual])}>
@@ -73,8 +74,8 @@ export function CartaoDaForma({ id, forma, config, aoMudar }: Props) {
               variante="separada"
               rotulo={rotulo}
               valorSemMascara
-              tipo={ajuste.tipo === 'val' ? 'val' : 'pct'}
-              texto={Number(ajuste.valor) ? String(ajuste.valor) : ''}
+              tipo={ajuste.tipo}
+              texto={ajuste.valor ? String(ajuste.valor) : ''}
               aoTrocarTipo={(tipo) => aoMudar(qual, { tipo })}
               aoDigitar={(texto) => aoMudar(qual, { valor: valorDigitado(texto) })}
               corAtiva={qual === 'taxa' ? forma.cor : 'var(--cor-sucesso)'}

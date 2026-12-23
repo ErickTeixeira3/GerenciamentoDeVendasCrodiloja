@@ -41,6 +41,13 @@ export interface PromocaoCadastrada extends Promocao {
   readonly excluido: boolean;
 }
 
+/**
+ * O que a tela de promoções grava (F13-T04): a promoção sem o id e sem a ordem (que só a criação dá), com o desconto
+ * em centavos ou bp e as origens em que vale (`null` = todas, sem o sentinela `['todas']`). As lojas em que vale
+ * (`escopo.lojaIds`) não são da tela: a edição mantém as gravadas (AF-32).
+ */
+export type DadosDaPromocao = Omit<Promocao, 'id' | 'ordem'>;
+
 /** O que a promoção precisa saber de cada linha do carrinho. */
 export interface LinhaParaPromocao {
   readonly produtoId: string;

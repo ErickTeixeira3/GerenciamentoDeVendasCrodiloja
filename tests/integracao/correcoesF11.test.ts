@@ -15,6 +15,7 @@ import {
 import { produtosEmOrdem } from '@modulos/catalogo/publico/ui/telas';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { valoresDe } from '../suporte/contextoV2';
+import { dadosDaRegra } from '../suporte/entidades';
 
 let a: Aparelho;
 beforeAll(() => {
@@ -75,19 +76,8 @@ beforeEach(async () => {
 });
 
 describe('F11-T01 · recriar depois de excluir (AF-01, D-87)', () => {
-  const REGRA = {
-    eventoId: 'o1',
-    eventoNome: 'Feira',
-    origemId: 'o1',
-    origemNome: 'Feira',
-    nomeRegra: 'Regra - Feira',
-    ativo: true,
-    comissaoPadrao: null,
-    descontoPadrao: null,
-    precosPorCategoria: {},
-    precosPorColecao: {},
-    precosPorProduto: { p1: 9.9 },
-  };
+  // F13-T04: a regra que a tela grava, com o preço em centavos (antes, R$ 9,90 no formato de tela v1).
+  const REGRA = dadosDaRegra('o1', { nome: 'Regra - Feira', precosPorProduto: { p1: 990 } });
 
   it('excluir e recriar a regra de preço da mesma origem grava sobre a excluída', async () => {
     await a.semear(`${LOJA}/Origens/o1`, { ...metaV2(), nome: 'Feira' });
@@ -98,7 +88,7 @@ describe('F11-T01 · recriar depois de excluir (AF-01, D-87)', () => {
     // F13-T01: o listener entrega as excluídas; a tela mostra só as ativas.
     await esperarAviso(valoresDe(regras.ouvir), (l) => !l.some((r) => r.id === 'o1' && !r.excluido));
 
-    const recriada = await regras.criar({ ...REGRA, nomeRegra: 'Feira 2', precosPorProduto: { p1: 8 } });
+    const recriada = await regras.criar(dadosDaRegra('o1', { nome: 'Feira 2', precosPorProduto: { p1: 800 } }));
     expect(recriada).toEqual({ ok: true, valor: { id: 'o1' } });
     expect(await a.ler(`${LOJA}/RegrasPreco/o1`)).toMatchObject({
       versao: 3,

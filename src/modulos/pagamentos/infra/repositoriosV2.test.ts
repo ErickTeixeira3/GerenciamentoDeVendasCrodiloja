@@ -1,4 +1,5 @@
-// Formas de pagamento v2 (F6-T02.d): um documento só, versionado, e a tela com o formato de hoje (M5).
+// Formas de pagamento v2 (F6-T02.d): um documento só, versionado (M5). Desde a F13-T04, a aba grava a configuração
+// em centavos e bp (`ConfigDePagamentos`); o formato de hoje fica para o PDV (até a F13-T05).
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,20 +10,20 @@ import {
   primeiraLista,
   valoresDe,
 } from '../../../../tests/suporte/contextoV2';
+import { configDeTeste, pct, reais } from '../../../../tests/suporte/entidades';
 import { DOCUMENTO_DAS_FORMAS, FORMAS_DE_PAGAMENTO } from '../colecoes';
 import { ESQUEMAS_DE_PAGAMENTOS } from '../modulo.esquemas';
 import { formasPadraoParaTelaV1, formasParaTelaV1 } from '../ui/listasDaTelaV1';
 import { criarRepositoriosDePagamentosV2 } from './repositoriosV2';
 
 const CAMINHO = `${DA_LOJA}/Configuracoes/formasPagamento`;
-const desligado = { ativo: false, tipo: 'pct', valor: 0 };
 
 function preparar() {
   const tudo = criarContextoV2EmMemoria([DOCUMENTO_DAS_FORMAS]);
   return { ...tudo, repos: criarRepositoriosDePagamentosV2(tudo.ctx) };
 }
 
-// F13-T01: o listener entrega as formas gravadas (ou `null`); a configuração da tela sai do conversor da `ui`.
+// F13-T01: o listener entrega as formas gravadas (ou `null`); a configuração do PDV sai do conversor da `ui`.
 const configDaTela = async () =>
   formasParaTelaV1(await primeiraLista(valoresDe(preparado.repos.formas.ouvir))) as Record<string, unknown>;
 let preparado = preparar();
@@ -34,10 +35,11 @@ describe('formas de pagamento v2', () => {
     expect(await primeiraLista(valoresDe(repos.formas.ouvir))).toBeNull();
     expect(await configDaTela()).toEqual(formasPadraoParaTelaV1());
 
-    const config = {
-      pix: { taxa: desligado, desconto: { ativo: true, tipo: 'pct', valor: 5 } },
-      debito: { taxa: { ativo: true, tipo: 'pct', valor: 2.5 }, desconto: desligado },
-    };
+    // A mesma configuração de antes: 5% de desconto no Pix e 2,5% de taxa no débito; as outras, desligadas.
+    const config = configDeTeste({
+      pix: { desconto: { ativo: true, ajuste: pct(5) } },
+      debito: { taxa: { ativo: true, ajuste: pct(2.5) } },
+    });
     expect(await repos.formas.salvar(config)).toEqual({ ok: true, valor: undefined });
     expect(banco.ler(CAMINHO)).toMatchObject({
       versao: 1,
@@ -55,7 +57,7 @@ describe('formas de pagamento v2', () => {
 
     await repos.formas.salvar({
       ...config,
-      dinheiro: { taxa: desligado, desconto: { ativo: true, tipo: 'val', valor: 3 } },
+      dinheiro: { ...config['dinheiro']!, desconto: { ativo: true, ajuste: reais(3) } },
     });
     expect(banco.ler(CAMINHO)).toMatchObject({
       versao: 2,

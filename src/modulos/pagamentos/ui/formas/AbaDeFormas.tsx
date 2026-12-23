@@ -1,6 +1,6 @@
 // A aba "Formas de Pagamento" da seção Regras de Preço (F5-T06.d; antes `FormasPagamentoConfig.jsx`; REGRA-30 a
 // REGRA-33): um cartão por forma registrada (`FORMAS_V1`) e "Salvar Configurações". A edição não se perde quando
-// chega um snapshot novo (M12).
+// chega um snapshot novo (M12). Desde a F13-T04, a aba lê as formas gravadas e grava a configuração em centavos e bp.
 import { Save } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 
@@ -11,6 +11,7 @@ import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import { FORMAS_V1 } from '../../dominio/formas';
 import { CartaoDaForma } from './CartaoDaForma';
 import { useDependenciasDePagamentos } from './dependencias';
+import { formasParaGravar } from './formularioDasFormas';
 import { useConfigDasFormas } from './useConfigDasFormas';
 import css from './AbaDeFormas.module.css';
 
@@ -26,16 +27,14 @@ export function AbaDeFormas() {
   const gravar = async () => {
     if (!carregada) return;
     const percentualInvalido = Object.values(config).some((forma) =>
-      [forma.taxa, forma.desconto].some(
-        (ajuste) => ajuste.ativo && ajuste.tipo === 'pct' && Number(ajuste.valor) > 100,
-      ),
+      [forma.taxa, forma.desconto].some((ajuste) => ajuste.ativo && ajuste.tipo === 'pct' && ajuste.valor > 100),
     );
     if (percentualInvalido) {
       toast.warning(t('pagamentos.percentualAcimaDeCem'));
       return;
     }
     setSalvando(true);
-    const r = await salvar(config);
+    const r = await salvar(formasParaGravar(config));
     setSalvando(false);
     if (r.ok) {
       voltarAoServidor();

@@ -1,15 +1,16 @@
 // A aba "Preços por Origem" (F5-T06.a; antes `RegrasPrecoView.jsx` 72-167 e 369-804; REGRA-03 a REGRA-08): o botão
 // "Nova Regra por Origem" no topo da seção, os indicadores, a lista de regras (ou o aviso de lista vazia) e o modal da
-// regra, montado por regra (M12: o formulário nasce dela uma vez só).
+// regra, montado por regra (M12: o formulário nasce dela uma vez só). Desde a F13-T04, as listas são as entidades: as
+// regras, as origens, os produtos, as categorias e as coleções não excluídos.
 import { Calendar, Plus, Sliders, Sparkles, Tag } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { naoExcluidosPorNome } from '@plataforma/dominio/ordenacao';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { KpiCard } from '@plataforma/ui/componentes/KpiCard';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
-import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { useLayoutDoApp } from '@plataforma/ui/layout/layout';
 import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
@@ -17,7 +18,7 @@ import { AcaoDaAba } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { CartaoDaRegra } from './CartaoDaRegra';
 import { useDependenciasDaPrecificacao } from './dependencias';
 import { RegraFormModal } from './regra/RegraFormModal';
-import { nomeDaOrigemDaRegra, nomesPorId, regrasEmOrdem, resumoDasRegras } from './regrasDaTela';
+import { nomesPorId, regrasDaTela, regrasEmOrdem, resumoDasRegras, type RegraDaTela } from './regrasDaTela';
 import css from './AbaDeOrigens.module.css';
 
 const SEM_DADOS = Object.freeze({
@@ -30,13 +31,17 @@ const SEM_DADOS = Object.freeze({
 });
 
 /** O modal aberto: a regra editada, ou `null` para uma nova. */
-type Edicao = { readonly regra: ObjetoDeTelaV1 | null } | null;
+type Edicao = { readonly regra: RegraDaTela | null } | null;
 
 export function AbaDeOrigens() {
   const { listas, origemAtual, acoes, abrirOrigens } = useDependenciasDaPrecificacao();
   const stores = useMemo(() => ({ ...listas, origemAtual }), [listas, origemAtual]);
   const dados = useValores(stores, SEM_DADOS);
-  const { regras, origens, produtos, categorias, colecoes } = dados;
+  const regras = useMemo(() => regrasDaTela(dados.regras, dados.origens), [dados.regras, dados.origens]);
+  const origens = useMemo(() => naoExcluidosPorNome(dados.origens), [dados.origens]);
+  const produtos = useMemo(() => naoExcluidosPorNome(dados.produtos), [dados.produtos]);
+  const categorias = useMemo(() => naoExcluidosPorNome(dados.categorias), [dados.categorias]);
+  const colecoes = useMemo(() => naoExcluidosPorNome(dados.colecoes), [dados.colecoes]);
   const { irParaSecao } = useLayoutDoApp();
   const [edicao, setEdicao] = useState<Edicao>(null);
   // Só leitura (F12-T04, AF-17; D-47): sem a ação ou com a empresa suspensa ou a loja encerrada, sem os botões de escrita.
@@ -63,19 +68,19 @@ export function AbaDeOrigens() {
     setEdicao({ regra: null });
   };
 
-  const alternar = async (regra: ObjetoDeTelaV1) => {
-    const ligada = regra['ativo'] !== false;
+  const alternar = async (regra: RegraDaTela) => {
+    const ligada = regra.ativo;
     const r = await acoes.alternarAtivo(regra.id, ligada);
     if (r.ok) {
-      const nome = nomeDaOrigemDaRegra(regra);
+      const nome = regra.nomeDaOrigem;
       toast.info(t(ligada ? 'precos.origens.pausada' : 'precos.origens.ativada', { nome }));
     } else toast.error(t('precos.erro.status', { mensagem: mensagemDoErro(r.erro) }));
   };
 
-  const excluir = async (regra: ObjetoDeTelaV1) => {
+  const excluir = async (regra: RegraDaTela) => {
     const confirmado = await confirmDialog({
       title: t('precos.origens.excluir.titulo'),
-      message: t('precos.origens.excluir.mensagem', { nome: nomeDaOrigemDaRegra(regra) }),
+      message: t('precos.origens.excluir.mensagem', { nome: regra.nomeDaOrigem }),
       confirmText: t('precos.excluir.confirmar'),
       cancelText: t('precos.excluir.cancelar'),
       danger: true,
@@ -86,9 +91,8 @@ export function AbaDeOrigens() {
     else toast.error(t('precos.erro.excluir', { mensagem: mensagemDoErro(r.erro) }));
   };
 
-  const usarNoPdv = (regra: ObjetoDeTelaV1) => {
-    const eventoId = regra['eventoId'];
-    if (typeof eventoId === 'string' && eventoId) origemAtual.escolher(eventoId);
+  const usarNoPdv = (regra: RegraDaTela) => {
+    if (regra.origemId) origemAtual.escolher(regra.origemId);
     irParaSecao('pdv');
   };
 
@@ -161,7 +165,7 @@ export function AbaDeOrigens() {
             <CartaoDaRegra
               key={regra.id}
               regra={regra}
-              daOrigemAtual={regra['eventoId'] === dados.origemAtual}
+              daOrigemAtual={regra.origemId === dados.origemAtual}
               nomes={nomes}
               aoAlternar={podeEditar ? () => void alternar(regra) : undefined}
               aoEditar={podeEditar ? () => setEdicao({ regra }) : undefined}

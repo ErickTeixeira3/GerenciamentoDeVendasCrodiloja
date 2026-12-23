@@ -1,50 +1,57 @@
 // A aba "Promoções e Combos" da seção Regras de Preço (F5-T06.c; antes `RegrasPrecoView.jsx` 806-1125; REGRA-18 a
 // REGRA-22): o botão "Nova Promoção" no topo da seção, os indicadores, a lista (ou o aviso de lista vazia) e o modal
-// da promoção, montado por promoção (M12: o formulário nasce dela uma vez só).
+// da promoção, montado por promoção (M12: o formulário nasce dela uma vez só). Desde a F13-T04, as listas são as
+// entidades não excluídas.
 import { Layers, Package, Plus, Sparkles, Tag } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { naoExcluidosPorNome } from '@plataforma/dominio/ordenacao';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { KpiCard } from '@plataforma/ui/componentes/KpiCard';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
-import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { PromocaoCadastrada } from '../../dominio/promocao';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { AcaoDaAba } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import { CartaoDaPromocao } from './CartaoDaPromocao';
 import { useDependenciasDasPromocoes } from './dependencias';
 import { PromocaoFormModal } from './formulario/PromocaoFormModal';
-import { nomeDaPromocao, promocaoAtiva, resumoDasPromocoes } from './promocoesDaTela';
+import { promocoesEmOrdem, resumoDasPromocoes } from './promocoesDaTela';
 import css from './AbaDePromocoes.module.css';
 
 const SEM_DADOS = Object.freeze({ promocoes: [], origens: [], produtos: [], categorias: [], colecoes: [] });
 
-type Edicao = { readonly promocao: ObjetoDeTelaV1 | null } | null;
+type Edicao = { readonly promocao: PromocaoCadastrada | null } | null;
 
 export function AbaDePromocoes() {
   const { listas, acoes } = useDependenciasDasPromocoes();
-  const { promocoes, origens, produtos, categorias, colecoes } = useValores(listas, SEM_DADOS);
+  const dados = useValores(listas, SEM_DADOS);
+  const promocoes = useMemo(() => promocoesEmOrdem(dados.promocoes), [dados.promocoes]);
+  const origens = useMemo(() => naoExcluidosPorNome(dados.origens), [dados.origens]);
+  const produtos = useMemo(() => naoExcluidosPorNome(dados.produtos), [dados.produtos]);
+  const categorias = useMemo(() => naoExcluidosPorNome(dados.categorias), [dados.categorias]);
+  const colecoes = useMemo(() => naoExcluidosPorNome(dados.colecoes), [dados.colecoes]);
   const [edicao, setEdicao] = useState<Edicao>(null);
   // Só leitura (F12-T04, AF-17; D-47): sem a ação ou com a empresa suspensa ou a loja encerrada, sem os botões de escrita.
   const podeEditar = usePodeOpcional('promocao.editar', true);
   const resumo = useMemo(() => resumoDasPromocoes(promocoes), [promocoes]);
   const alvos = useMemo(() => ({ categorias, colecoes, produtos }), [categorias, colecoes, produtos]);
 
-  const alternar = async (promocao: ObjetoDeTelaV1) => {
-    const ligada = promocaoAtiva(promocao);
+  const alternar = async (promocao: PromocaoCadastrada) => {
+    const ligada = promocao.ativo;
     const r = await acoes.alternarAtivo(promocao.id, ligada);
     if (r.ok) {
-      const nome = nomeDaPromocao(promocao);
+      const { nome } = promocao;
       toast.info(t(ligada ? 'promocoes.desativada' : 'promocoes.ativada', { nome }));
     } else toast.error(t('precos.erro.status', { mensagem: mensagemDoErro(r.erro) }));
   };
 
-  const excluir = async (promocao: ObjetoDeTelaV1) => {
+  const excluir = async (promocao: PromocaoCadastrada) => {
     const confirmado = await confirmDialog({
       title: t('promocoes.excluir.titulo'),
-      message: t('promocoes.excluir.mensagem', { nome: nomeDaPromocao(promocao) }),
+      message: t('promocoes.excluir.mensagem', { nome: promocao.nome }),
       confirmText: t('precos.excluir.confirmar'),
       cancelText: t('precos.excluir.cancelar'),
       danger: true,

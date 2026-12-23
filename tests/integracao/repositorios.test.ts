@@ -16,6 +16,7 @@ import {
   type Aparelho,
 } from './suporte';
 import { valoresDe } from '../suporte/contextoV2';
+import { configDeTeste, dadosDaPromocao, dadosDaRegra, pct } from '../suporte/entidades';
 
 let aparelho: Aparelho;
 beforeAll(() => {
@@ -95,7 +96,8 @@ const CASOS: readonly {
     caminho: (id) => `${LOJA}/RegrasPreco/${id}`,
     audId: (id) => `RegraPreco-${id}-1`,
     versionada: true,
-    criar: () => repos().regras.criar({ origemId: 'o1', origemNome: 'Feira', comissaoPadrao: 10 }),
+    // F13-T04: as entidades que as telas gravam (antes, o formato de tela v1, em que a comissão sem tipo ficava nula).
+    criar: () => repos().regras.criar(dadosDaRegra('o1', { nome: 'Regra - Feira' })),
     ouvir: (m, f) => valoresDe(repos().regras.ouvir)(m, f),
   },
   {
@@ -104,15 +106,8 @@ const CASOS: readonly {
     caminho: (id) => `${EMPRESA}/Promocoes/${id}`,
     audId: (id) => `Promocao-${id}-1`,
     versionada: true,
-    criar: () =>
-      repos().promocoes.criar({
-        nome: 'Leve 3',
-        tipoAlvo: 'categoria',
-        alvoId: 'c1',
-        quantidadeMinima: 3,
-        valorDesconto: 10,
-        tipoDesconto: 'percentual',
-      }),
+    // Antes, o `alvoId` (sem o "s") não era lido: a promoção ia sem alvos.
+    criar: () => repos().promocoes.criar(dadosDaPromocao({ alvoIds: [], desconto: pct(10) })),
     ouvir: (m, f) => valoresDe(repos().promocoes.ouvir)(m, f),
   },
 ];
@@ -212,14 +207,15 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
   });
 
   it('formas de pagamento: um documento só, em Configuracoes/formasPagamento, com Versoes e Auditoria', async () => {
-    expect((await repos().formas.salvar({ pix: { ativo: true, tipo: 'pct', valor: 5 } })).ok).toBe(true);
+    const config = configDeTeste({ pix: { desconto: { ativo: true, ajuste: pct(5) } } });
+    expect((await repos().formas.salvar(config)).ok).toBe(true);
     const gravadas = await esperarAviso(valoresDe(repos().formas.ouvir), (c) => {
       const desconto = c?.['pix']?.desconto.ajuste;
       return desconto?.modo === 'percentual' && desconto.bp === 500;
     });
     // F13-T01: a configuração da tela sai do conversor da `ui` de pagamentos.
-    const config = formasParaTelaV1(gravadas);
-    expect(config['pix']).toMatchObject({ desconto: { ativo: true, tipo: 'pct', valor: 5 } });
+    const daTela = formasParaTelaV1(gravadas);
+    expect(daTela['pix']).toMatchObject({ desconto: { ativo: true, tipo: 'pct', valor: 5 } });
     expect(await aparelho.ler(`${LOJA}/Configuracoes/formasPagamento/Versoes/1`)).toMatchObject({ versao: 1 });
     expect(await aparelho.ler(`${EMPRESA}/Auditoria/FormasPagamento-principal-1`)).toMatchObject({
       lojaId: 'principal',

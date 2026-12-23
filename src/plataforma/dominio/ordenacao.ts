@@ -15,3 +15,11 @@ export function compararPorNome(a: { readonly nome?: string | null }, b: { reado
 export function ordenarPorNome<T extends { readonly nome?: string | null }>(lista: readonly T[]): T[] {
   return [...lista].sort(compararPorNome);
 }
+
+/**
+ * Só os não excluídos, ordenados por `nome` (F13-T04): como as telas listam as entidades da sessão (produtos,
+ * categorias, coleções e origens), no lugar das listas da tela, que já chegavam assim.
+ */
+export const naoExcluidosPorNome = <T extends { readonly nome?: string | null; readonly excluido: boolean }>(
+  lista: readonly T[],
+): T[] => lista.filter((item) => !item.excluido).sort(compararPorNome);

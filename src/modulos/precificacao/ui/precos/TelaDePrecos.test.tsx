@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A seção Regras de Preço (F5-T06; REGRA-01 a REGRA-08): o título, a barra de abas com as contagens, a ação da aba no
 // cabeçalho, e a aba de origens (indicadores, cartões, pausar, excluir, PDV e o botão desligado com todas as origens
-// com regra); sem violações graves.
+// com regra); sem violações graves. Desde a F13-T04, a tela recebe as entidades (D-97, B), com os mesmos cenários.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,54 +10,47 @@ import { sucesso, type Result } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { filaDeConfirmacao } from '@plataforma/ui/confirmacao/confirmar';
 import type { StoreDeSelecao } from '@plataforma/ui/dados/selecao';
-import { criarStoreDeColecao, criarStoreDeListaV1, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { Origem } from '@modulos/origens/publico/dominio';
+import { criarStoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 import type { AbaDaSecao } from '@plataforma/ui/layout/abas';
 import { ContextoDoLayout } from '@plataforma/ui/layout/layout';
 import { ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { violacoesGraves } from '../../../../../tests/suporte/axe';
+import {
+  classificacaoDeTeste,
+  origemDeTeste,
+  pct,
+  produtoDeTeste,
+  regraDeTeste,
+  storeCarregada,
+} from '../../../../../tests/suporte/entidades';
+import type { RegraCadastrada } from '../../dominio/regra';
 import { AbaDeOrigens } from './AbaDeOrigens';
 import type { DependenciasDaPrecificacao } from './dependencias';
 import { ProvedorDaPrecificacao } from './ProvedorDaPrecificacao';
 import { TelaDePrecos } from './TelaDePrecos';
 
 type Acao = (...argumentos: unknown[]) => Promise<Result<unknown>>;
-const lista = (valor: ListaDeTelaV1) => {
-  const store = criarStoreDeListaV1();
-  store.receber(valor);
-  return store;
-};
-
-const ORIGENS = [
-  { id: 'o1', nome: 'Feira A' },
-  { id: 'o2', nome: 'Loja B' },
-];
-const REGRA = {
+const ORIGENS = [origemDeTeste('o1', 'Feira A'), origemDeTeste('o2', 'Loja B')];
+const REGRA: RegraCadastrada = {
+  ...regraDeTeste('o1', { comissao: pct(10), precosPorCategoria: { c1: 1500 }, precosPorProduto: { p1: 1250 } }),
   id: 'r1',
-  eventoId: 'o1',
-  origemId: 'o1',
-  origemNome: 'Feira A',
-  ativo: true,
-  comissaoPadrao: { tipo: 'pct', valor: 10 },
-  descontoPadrao: null,
-  precosPorCategoria: { c1: 15 },
-  precosPorColecao: {},
-  precosPorProduto: { p1: 12.5 },
 };
 
 let dependencias: DependenciasDaPrecificacao;
 let escolher: ReturnType<typeof vi.fn<(id: string) => void>>;
 let irParaSecao: ReturnType<typeof vi.fn<(secao: string) => void>>;
 
-function montar(regras: ListaDeTelaV1 = [REGRA], origens: ListaDeTelaV1 = ORIGENS) {
+function montar(regras: readonly RegraCadastrada[] = [REGRA], origens: readonly Origem[] = ORIGENS) {
   escolher = vi.fn<(id: string) => void>();
   const origemAtual = Object.assign(criarStoreDeColecao('o1'), { escolher }) as StoreDeSelecao;
   dependencias = {
     listas: {
-      regras: lista(regras),
-      origens: lista(origens),
-      produtos: lista([{ id: 'p1', nome: 'Botton', preco: 10 }]),
-      categorias: lista([{ id: 'c1', nome: 'Bottons' }]),
-      colecoes: lista([]),
+      regras: storeCarregada(regras),
+      origens: storeCarregada(origens),
+      produtos: storeCarregada([produtoDeTeste({ id: 'p1', nome: 'Botton', precoCentavos: 1000 })]),
+      categorias: storeCarregada([classificacaoDeTeste('c1', 'Bottons')]),
+      colecoes: storeCarregada([]),
     },
     origemAtual,
     acoes: {
@@ -134,7 +127,7 @@ describe('TelaDePrecos e a aba de origens', () => {
   });
 
   it('todas as origens com regra: o botão do topo fica desligado; sem origens, pede para criar uma', () => {
-    montar([REGRA, { ...REGRA, id: 'r2', eventoId: 'o2', origemId: 'o2', origemNome: 'Loja B' }]);
+    montar([REGRA, { ...REGRA, id: 'r2', origemId: 'o2' }]);
     expect(screen.getByRole('button', { name: /Nova Regra por Origem/ }).hasAttribute('disabled')).toBe(true);
     cleanup();
     montar([], []);
