@@ -9,19 +9,15 @@ import { violacoesGraves } from '../../../../../tests/suporte/axe';
 import { sucesso } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
 import type { StoreDeSelecao } from '@plataforma/ui/dados/selecao';
-import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { criarStoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
-import { produtoDeTeste, storeCarregada } from '../../../../../tests/suporte/entidades';
+import { depositoDeTeste, produtoDeTeste, storeCarregada } from '../../../../../tests/suporte/entidades';
 import { LugarDaAcao, ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
-import type { AcoesDoEstoque } from '../dependencias';
+import type { Deposito } from '../../dominio/deposito';
+import type { AcoesDoEstoque, OrigemDoEstoque } from '../dependencias';
 import { ProvedorDoEstoque } from '../ProvedorDoEstoque';
 import AbaDeEstoque from './AbaDeEstoque';
 
-const lista = (itens: ListaDeTelaV1) => {
-  const s = criarStoreDeColecao<ListaDeTelaV1>([]);
-  s.receber(itens);
-  return s;
-};
 function selecao(inicial: string): StoreDeSelecao {
   const s = criarStoreDeColecao(inicial);
   s.receber(inicial);
@@ -33,10 +29,7 @@ const PRODUTOS: readonly Produto[] = [
   produtoDeTeste({ id: 'p2', nome: 'Zíper', precoCentavos: 300, ativo: false }),
 ];
 const SALDOS = { d1: { p1: 5 }, d2: { p1: 2 } };
-const DEPOSITOS: ListaDeTelaV1 = [
-  { id: 'd1', nome: 'Loja', padrao: true },
-  { id: 'd2', nome: 'Van', padrao: false },
-];
+const DEPOSITOS: readonly Deposito[] = [depositoDeTeste('d1', 'Loja', true), depositoDeTeste('d2', 'Van')];
 
 let acoes: AcoesDoEstoque;
 let deposito: StoreDeSelecao;
@@ -84,8 +77,8 @@ async function montar() {
     saldos: storeCarregada(SALDOS),
     categorias: storeCarregada<readonly ClassificacaoDoCatalogo[]>([]),
     colecoes: storeCarregada<readonly ClassificacaoDoCatalogo[]>([]),
-    depositos: lista(DEPOSITOS),
-    origens: lista([]),
+    depositos: storeCarregada(DEPOSITOS),
+    origens: storeCarregada<readonly OrigemDoEstoque[]>([]),
   };
   const r = render(
     <ProvedorDasAbas valor={{ abas: [], ativa: 'estoque', irPara: () => undefined }}>

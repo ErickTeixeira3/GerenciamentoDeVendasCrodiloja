@@ -22,7 +22,7 @@ import {
   MOVIMENTOS_DE_ESTOQUE,
 } from '../colecoes';
 import { ESQUEMAS_DO_ESTOQUE } from '../modulo.esquemas';
-import { depositosParaTelaV1 } from '../ui/listasDaTelaV1';
+import { depositosEmOrdem } from '../dominio/deposito';
 import { criarRepositoriosDoEstoqueV2 } from './repositoriosV2';
 
 type Limites = Readonly<Record<string, number | null>>;
@@ -99,12 +99,12 @@ describe('estoque v2: depósitos', () => {
       ['Beta', true, false],
       ['Gama', false, true],
     ]);
-    const lista = depositosParaTelaV1(depositos);
-    expect(lista.map((d) => [d['id'], d['nome'], d['padrao']])).toEqual([
+    const lista = depositosEmOrdem(depositos);
+    expect(lista.map((d) => [d.id, d.nome, d.padrao])).toEqual([
       [b.id, 'Beta', true],
       [a.id, 'Alfa', false],
     ]);
-    expect((lista as unknown as { allWithDeleted: unknown[] }).allWithDeleted).toHaveLength(3);
+    expect(depositos).toHaveLength(3);
 
     ok(await estoque.depositos.atualizar(a.id, { nome: 'Alfa 2', padrao: true }));
     expect(banco.ler(`${DA_EMPRESA}/Depositos/${a.id}`)).toMatchObject({ nome: 'Alfa 2', versao: 2 });
@@ -233,7 +233,7 @@ describe('estoque v2: movimentos', () => {
           { produtoId: '', quantidade: 4 },
           { produtoId: 'p4', quantidade: 'x' },
         ],
-        'all',
+        null,
       ),
     );
     expect(saldo()).toEqual({ p1: 15, p2: 2 });
@@ -264,7 +264,7 @@ describe('estoque v2: movimentos', () => {
 
   it('sem depósito escolhido e sem padrão na loja: estoque.semDeposito, sem gravar', async () => {
     const { banco, estoque } = preparar();
-    const ajuste = { produtoId: 'p1', delta: 1, depositoId: 'all', estoqueNaTela: 0, temEntrada: null };
+    const ajuste = { produtoId: 'p1', delta: 1, depositoId: null, estoqueNaTela: 0, temEntrada: null };
     expect(await estoque.casosDeUso.ajustar(ajuste)).toMatchObject({
       ok: false,
       erro: { codigo: 'estoque.semDeposito' },

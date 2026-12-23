@@ -3,7 +3,7 @@
 // a gravação é a do `useFinalizarVenda`, com o carrinho travado enquanto grava (M10).
 import { useEffect, useEffectEvent, useMemo } from 'react';
 
-import { depositoPadraoV1 } from '@modulos/estoque/publico/dominio';
+import { depositoPadrao, depositosEmOrdem, type Deposito } from '@modulos/estoque/publico/dominio';
 import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
 import {
   itemPrecificavelDeProdutoV1,
@@ -44,13 +44,12 @@ export interface OrigemDoPdv {
 const texto = (valor: unknown): string => (typeof valor === 'string' ? valor : '');
 const origensDaLista = (lista: ListaDeTelaV1): OrigemDoPdv[] =>
   lista.map((o) => ({ id: o.id, nome: texto(o['nome']), depositoId: texto(o['depositoId']) || null }));
-const depositosDaLista = (lista: ListaDeTelaV1) =>
-  lista.map((d) => ({ id: d.id, nome: texto(d['nome']), padrao: Boolean(d['padrao']) }));
 
 export interface EntradaDaVendaDoPdv {
   readonly produtos: ListaDeTelaV1;
   readonly origens: ListaDeTelaV1;
-  readonly depositos: ListaDeTelaV1;
+  /** Os depósitos da loja, excluídos inclusive. */
+  readonly depositos: readonly Deposito[];
   readonly regras: ListaDeTelaV1;
   readonly promocoes: ListaDeTelaV1;
   readonly formas: Readonly<Record<string, unknown>>;
@@ -115,7 +114,7 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
 
   const listaDeOrigens = useMemo(() => origensDaLista(origens), [origens]);
   const origem = listaDeOrigens.find((o) => o.id === origemAtualId) ?? listaDeOrigens[0];
-  const listaDeDepositos = useMemo(() => depositosDaLista(depositos), [depositos]);
+  const listaDeDepositos = useMemo(() => depositosEmOrdem(depositos), [depositos]);
   const depositoDaOrigem = origem?.depositoId
     ? (listaDeDepositos.find((d) => d.id === origem.depositoId)?.nome ?? null)
     : null;
@@ -239,7 +238,7 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
         });
         if (!confirmado) return null;
       }
-      const deposito = depositoDaVendaV1(origem.depositoId, listaDeDepositos, depositoPadraoV1(listaDeDepositos));
+      const deposito = depositoDaVendaV1(origem.depositoId, listaDeDepositos, depositoPadrao(listaDeDepositos));
       const venda = vendaDoPdvV2(checkout, {
         origem: { id: origem.id, nome: origem.nome },
         deposito,

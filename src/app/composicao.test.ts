@@ -195,20 +195,34 @@ describe('raiz de composição (v2)', () => {
     expect(armazenamento.ler('origens:u1:crodiloja:principal:atual')).toBe('"beta"');
     expect(selecoes.origemAtual.getState().valor).toBe('beta');
     expect(selecoes.depositoSelecionado.getState().valor).toBe('deposito-excluido');
-    // F13-T01: as coleções guardam as entidades; as seleções validam contra as listas da tela calculadas delas.
+    // F13-T01: as coleções guardam as entidades; as seleções validam contra elas (F13-T03: o depósito contra os ativos;
+    // vazio é "todos", D-97 D).
     colecoes.origens.receber([origem('alfa'), origem('beta')]);
     colecoes.depositos.receber([{ id: 'feira', nome: 'Feira', descricao: '', padrao: false, excluido: false }]);
     expect(selecoes.origemAtual.getState().valor).toBe('beta');
-    expect(selecoes.depositoSelecionado.getState().valor).toBe('all');
+    expect(selecoes.depositoSelecionado.getState().valor).toBe('');
   });
 
   it('sem nada guardado, o depósito começa em "todos" e a origem, vazia até as origens chegarem', () => {
     const { app } = composicaoEmMemoria();
     const { selecoes, colecoes } = app.abrirSessao(CONTA, LOJA);
-    expect(selecoes.depositoSelecionado.getState().valor).toBe('all');
+    expect(selecoes.depositoSelecionado.getState().valor).toBe('');
     expect(selecoes.origemAtual.getState().valor).toBe('');
     colecoes.origens.receber([origem('alfa')]);
     expect(selecoes.origemAtual.getState().valor).toBe('alfa');
+  });
+
+  it('o "todos" guardado até a v2.0.2 como \'all\' é apagado ao abrir a sessão, na chave nova e na antiga (D-97, D)', () => {
+    const chave = 'estoque:u1:crodiloja:principal:depositoSelecionado';
+    const daSessao = composicaoEmMemoria();
+    daSessao.armazenamento.gravar(chave, '"all"');
+    expect(daSessao.app.abrirSessao(CONTA, LOJA).selecoes.depositoSelecionado.getState().valor).toBe('');
+    expect(daSessao.armazenamento.ler(chave)).toBeNull();
+    const antiga = composicaoEmMemoria();
+    antiga.armazenamento.gravar('crodiloja_selected_deposit', 'all');
+    expect(antiga.app.abrirSessao(CONTA, LOJA).selecoes.depositoSelecionado.getState().valor).toBe('');
+    expect(antiga.armazenamento.ler(chave)).toBeNull();
+    expect(antiga.armazenamento.ler('crodiloja_selected_deposit')).toBeNull();
   });
 
   it('o armazenamento da sessão usa chaves da conta, da empresa e da loja', () => {

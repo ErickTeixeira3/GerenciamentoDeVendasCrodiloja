@@ -11,7 +11,8 @@ export function dependenciasDePdvDaSessao(
   errosApp?: RegistradorDeErros,
 ): DependenciasDoPdv {
   return {
-    listas: sessao.listasDaTelaV1,
+    // Os depósitos são as entidades (F13-T03); o resto, as listas da tela até a F13-T05.
+    listas: { ...sessao.listasDaTelaV1, depositos: sessao.colecoes.depositos },
     origemAtual: sessao.selecoes.origemAtual,
     carrinho: sessao.carrinho,
     registrar: sessao.casosDeUso.vendas.registrar,

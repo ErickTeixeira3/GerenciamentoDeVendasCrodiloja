@@ -238,6 +238,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0212](#r-0212) | 2026-12-22 | F12-T08 | R10 concluída: `versaoMinimaApp` `2.0.2` na produção (código `5D47B1F9`), backup `pos-r10` com `audit:schema` e `audit:invariantes` ok e `audit:recalcular` sem diferenças, tag local `v2.0.2` no `47fda34`; F12 encerrada | **Sim** (dados: `Sistema/app`) |
 | [R-0213](#r-0213) | 2026-12-22 | F13-T01 | Sessão sobre as entidades: um listener tipado por coleção (os saldos à parte; as regras sem a 2ª escuta de `Origens`) e as listas das telas calculadas delas por conversores provisórios dos módulos donos (D-97: propostas A a D da F13); testes de integração e de unidade no listener tipado; bundle `depoisDoLogin` 252 e `todos` 469 kB | Não |
 | [R-0214](#r-0214) | 2026-12-23 | F13-T02 | Catálogo sobre as entidades: as abas de Produtos, Categorias, Coleções e Estoque leem os produtos (com os saldos) e as classificações como entidades, e o formulário grava `DadosDoProduto`, em centavos, sem ida e volta em reais (`formatarCentavosV1`); D-98 (base `f13-base` do `test:visual`, teste visual do PDV na F15-T03 e a F13 sem pausa) | Não |
+| [R-0215](#r-0215) | 2026-12-23 | F13-T03 | Estoque sobre as entidades: as telas do estoque, o PDV e o modal das origens leem os depósitos como entidades, o saldo das telas vem de `dominio/saldos.ts` (sem o `consultarEstoqueV1` e o `depositosParaTelaV1`), e o sentinela `'all'` do depósito sai: "todos" é `null`, e o valor guardado até a v2.0.2 é apagado ao abrir a sessão (D-97, D) | Não |
 
 ## Modelo de entrada
 
@@ -7313,3 +7314,88 @@ Copie o bloco abaixo para cada entrada nova.
   - F13-T03: depósitos e origens do estoque sobre as entidades, a saída do `consultarEstoqueV1` e do `depositosParaTelaV1` e o sentinela `'all'`; o `estoqueDoProduto` passa a entregar o saldo ao domínio v2 do estoque;
   - F13-T04 a T06: o último consumidor do `produtosParaTelaV1` e do `classificacoesParaTelaV1` os remove;
   - F15-T03: o teste visual "PDV › descontos" (D-98).
+
+## R-0215
+
+**2026-12-23 · F13-T03 · Estoque sobre as entidades: depósitos e origens nas telas, o saldo v2 sem o `consultarEstoqueV1` e o fim do sentinela `'all'` (AF-25, D-97 D)**
+
+- **Decisões e IDs:** F13-T03; AF-25; D-97 (A, B e D), D-98, D-72, D-73 e D-18; AGENTS §2.15 (sentinelas proibidos); A2, A3, M14, M15 e M16 (sem mudança de comportamento); EST-01, EST-03, EST-07, EST-08, TAXDEP-07 a TAXDEP-12 e PDVVEN (o depósito da venda); DoD-04 (em andamento até a F13-T07).
+- **Liberação do usuário:** a mesma da R-0214 (D-98): "Nao precisa refazer as capturas e siga como voce recomentou. Execute a fase 13 por completo".
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0215)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao`, do `test:e2e` e do `test:visual`. Nada foi lido nem gravado na produção nem na homologação.
+- **O que foi feito:**
+  1. **Estoque, domínio:**
+     - `dominio/saldos.ts` (novo): `SaldoPorDeposito` (o saldo do produto em cada depósito da loja com entrada), `totalDoSaldo`, `saldoNoDeposito(saldo, depositoId)` (o depósito, zero sem entrada, e o total com `null`), `temSaldoNoDeposito`, `valorEmEstoque` (EST-03) e `resumoDoDeposito` (o cartão do depósito). Substituem nas telas o `consultarEstoqueV1`, o `valorEmEstoqueV1`, o `resumoDoDepositoV1` e o `temEntradaNoDeposito`: com o saldo v2, o "estoque implícito" do padrão (A2) é sempre zero, e as contas dão os mesmos números (o teste novo compara as duas para todos os depósitos e padrões);
+     - `dominio/deposito.ts`: `depositosEmOrdem` (só os ativos, o padrão primeiro e depois por nome, como o conversor da tela fazia) e `depositoPadrao` (o marcado, senão o primeiro, senão nenhum, como o `depositoPadraoV1`);
+     - `dominio/estoqueV1.ts`: só o comentário do `TODOS_OS_DEPOSITOS`, que fica para o código v1 (`estoqueV1.ts` e `movimentosV1.ts`, usados só pela M008, pela reversão, pelos testes e pelo diferencial) até a F13-T07 levá-lo para `scripts/migrations/lib/v1/` (D-97, C);
+     - `publico/dominio/index.ts` exporta `saldos.ts`.
+  2. **Estoque, aplicação:** `aplicacao/estoqueV2.ts`: o `depositoDaOperacao` usa o padrão da loja só sem depósito (`null` ou `''`); saiu a comparação com o `TODOS_OS_DEPOSITOS`.
+  3. **Estoque, telas (`ui/`):**
+     - `dependencias.ts`: as `ListasDoEstoque` recebem os depósitos (`Deposito`) e as origens como entidades, excluídos inclusive; as origens pela forma `OrigemDoEstoque` (id, nome, depósito e exclusão), porque o módulo de origens está acima (D-73);
+     - `depositoSelecionado.ts` (reescrito): a seleção valida contra os depósitos ativos (`depositosEmOrdem`); vazio, sem nada guardado, é "todos"; um depósito que não existe mais volta a "todos" (M15), e o `'all'` que as versões até a v2.0.2 guardavam é apagado ao abrir a sessão (D-97, D), na chave da sessão e na chave antiga (`crodiloja_selected_deposit`), que a sessão passa para a nova antes;
+     - `estoque/useEstoque.ts`: o depósito escolhido é `string | null` (`null` = todos); saíram o `DepositoDaTela`, o `depositosDaTela` e o `estoqueDoProduto` (da R-0214); o `estoqueNoDeposito(p, depositoId)` usa o `saldoNoDeposito` sobre o `estoquePorDeposito` do produto da tela, e os indicadores, o `valorEmEstoque`;
+     - `estoque/AbaDeEstoque.tsx`: lê a seleção (vazio = todos) e passa `null`; `estoque/PainelDoDeposito.tsx`: o seletor recebe e devolve `null` para "Todos os depósitos"; a opção do HTML continua com o valor `all`, só no `<select>`, para o E2E que acha o seletor por ela continuar igual (D-97, B);
+     - `estoque/TransferenciaModal.tsx`, `slots/SlotDefinirEstoque.tsx` e `reposicao/useReposicao.ts`: o saldo pelo `estoqueNoDeposito`; a reposição vai para o escolhido, senão o padrão, senão o 1º, como antes; `reposicao/ReposicaoLoteModal.tsx` recebe `string | null`;
+     - `depositos/DepositosModal.tsx`, `useDepositos.ts`, `CartaoDoDeposito.tsx`, `VinculoDasOrigens.tsx` e `ExcluirDepositoModal.tsx`: os depósitos como entidades (já em ordem, sem a 2ª ordenação), as origens ativas por nome (`origensEmOrdem`, com `depositoId` `null` para o padrão) e o resumo pelo `resumoDoDeposito`; o cartão não recebe mais o `padraoId`, que só servia à conta do v1; `estoque/LinhaDoEstoque.tsx` e `MovimentosProdutoModal.tsx`: o tipo `Deposito`;
+     - `ui/listasDaTelaV1.ts` (o `depositosParaTelaV1`) foi removido, com a exportação em `publico/ui/index.ts`.
+  4. **Plataforma:** `ui/dados/selecao.ts`: a seleção aceita qualquer lista de itens com `id` (os ativos), e não só a lista da tela; saíram o `semprevalido` e o `inicial`, que só o `'all'` do depósito usava. A origem atual não muda (continua sobre a lista da tela até a F13-T04).
+  5. **Vendas (PDV):** `ui/pdv/dependencias.ts` e `useVendaDoPdv.ts`: os depósitos chegam como entidades; o depósito da venda usa o `depositosEmOrdem` e o `depositoPadrao` (as mesmas regras do `depositosDaLista` e do `depositoPadraoV1`). Só os depósitos: o resto do PDV continua com as listas da tela até a F13-T05.
+  6. **`app/`:**
+     - `listasDaTelaV1.ts`: saiu a vista dos depósitos;
+     - `colecoesDaSessao.ts` e `composicao.ts`: o depósito escolhido valida contra a coleção dos depósitos da sessão;
+     - `layout/dependenciasDeProdutos.ts`: o estoque recebe os depósitos e as origens de `sessao.colecoes`;
+     - `layout/dependenciasDeVendas.ts`: o PDV recebe os depósitos de `sessao.colecoes`;
+     - `layout/AppShell.tsx`: o modal das origens recebe os depósitos pelo `depositosEmOrdem`, no lugar do `depositosDaTelaV1` do módulo de origens; a seleção vazia do topo é `''`.
+- **Por quê:** AF-25 (as telas do estoque liam o formato de tela v1) e o aceite da ficha: as telas de estoque, depósitos e histórico sobre as entidades, sem o `consultarEstoqueV1` nem o `depositosParaTelaV1`, e sem o sentinela `'all'` (D-97, D; AGENTS §2.15).
+- **Mudança visível e diferenças registradas (AGENTS §2.6):**
+  - nenhuma tela muda: os mesmos depósitos, na mesma ordem, os mesmos saldos e indicadores (o E2E e o visual abaixo);
+  - no aparelho, "todos os depósitos" deixa de ficar guardado como `'all'`: a chave fica sem valor. Quem tinha `'all'` guardado continua vendo "todos" depois da atualização;
+  - o histórico do produto (`MovimentosProdutoModal`) já não dependia do formato da tela; só o tipo mudou.
+- **Conflito dentro da D-97 e como foi resolvido:** a D-97 (B) manteve os testes E2E intactos, e a D-97 (D) tira o sentinela `'all'`, convertendo o valor guardado. O E2E "[M15 corrigido] depósito salvo que não existe mais: volta a "todos", sem ajuste" (`tests/e2e/produtos.spec.ts`) conferia o próprio `'all'` guardado no aparelho. Para cumprir a D, uma asserção dele mudou: `lerDaSessao(page, 'estoque', 'depositoSelecionado')` passa de `toBe('all')` a `toBeNull()`, com um comentário. O cenário e as outras asserções do teste (o seletor em "todos" e nenhum botão de ajuste) não mudaram, e nenhum outro E2E mudou. Para isso, a opção "Todos os depósitos" do `<select>` continua com o valor `all` no HTML: os 2 E2E que acham o seletor por ela não mudam, e o valor não sai do componente.
+- **O `'all'` que sobra no `src/`:** no código v1 (`estoqueV1.ts` e `movimentosV1.ts`), que sai na F13-T07; na conversão do valor antigo (`depositoSelecionado.ts`); no valor da opção do `<select>` (`PainelDoDeposito.tsx`); no texto da auditoria v1 do evento `EstoqueAjustado` (`dominio/eventos.ts`), que nenhum código grava (só o `tipo` do evento é usado), para a F13-T07 (código morto, AF-34); e no id do filtro rápido "Todos" da aba (`FiltrosDoEstoque.tsx`), que não é um depósito nem fica guardado.
+- **Testes trocados (D-97, B), com os mesmos cenários e valores:**
+  - apoio: `tests/suporte/entidades.ts` ganhou `depositoDeTeste`;
+  - `src/modulos/estoque/ui/estoque/AbaDeEstoque.test.tsx` e `src/modulos/vendas/ui/pdv/TelaDoPdv.test.tsx`: os mesmos depósitos como entidades;
+  - `src/app/composicao.test.ts`: o depósito em "todos" é `''`, e não `'all'`;
+  - `src/plataforma/ui/dados/selecao.test.ts`: os casos do "todos" usam o vazio como substituto (o mesmo cenário sem o `semprevalido`), e o caso da lista já carregada na criação guarda o valor que não está na lista, no lugar do `inicial`;
+  - `src/app/listasDaTelaV1.test.ts`: o caso dos depósitos saiu com a vista; os mesmos depósitos e a mesma ordem estão no `src/modulos/estoque/dominio/deposito.test.ts`; o caso das origens ficou;
+  - `src/modulos/estoque/infra/repositoriosV2.test.ts`: a lista da tela dos depósitos vem do `depositosEmOrdem`; a reposição e o ajuste "sem depósito escolhido" passam `null`, e não `'all'`;
+  - E2E: a asserção acima.
+- **Testes novos:**
+  - `src/modulos/estoque/dominio/saldos.test.ts` (4 casos): o saldo no depósito e o total, e os mesmos números do `consultarEstoqueV1`, do `valorEmEstoqueV1` e do `resumoDoDepositoV1` para o saldo v2;
+  - `src/modulos/estoque/dominio/deposito.test.ts` (2 casos): a ordem dos depósitos e o padrão;
+  - `src/app/composicao.test.ts`: o `'all'` guardado até a v2.0.2 é apagado ao abrir a sessão, na chave nova e na antiga.
+- **Arquivos:**
+  - novos: `src/modulos/estoque/dominio/{saldos.ts, saldos.test.ts, deposito.test.ts}`;
+  - removido: `src/modulos/estoque/ui/listasDaTelaV1.ts`;
+  - alterados:
+    - estoque: `aplicacao/estoqueV2.ts`, `dominio/{deposito.ts, estoqueV1.ts}`, `infra/repositoriosV2.test.ts`, `publico/{dominio,ui}/index.ts`, `ui/{dependencias.ts, depositoSelecionado.ts}`, `ui/estoque/{AbaDeEstoque.tsx, AbaDeEstoque.test.tsx, useEstoque.ts, PainelDoDeposito.tsx, LinhaDoEstoque.tsx, MovimentosProdutoModal.tsx, TransferenciaModal.tsx}`, `ui/depositos/{DepositosModal.tsx, useDepositos.ts, CartaoDoDeposito.tsx, VinculoDasOrigens.tsx, ExcluirDepositoModal.tsx}`, `ui/reposicao/{useReposicao.ts, ReposicaoLoteModal.tsx}` e `ui/slots/SlotDefinirEstoque.tsx`;
+    - vendas: `ui/pdv/{dependencias.ts, useVendaDoPdv.ts, TelaDoPdv.test.tsx}`;
+    - plataforma: `ui/dados/{selecao.ts, selecao.test.ts}`;
+    - `src/app/{colecoesDaSessao.ts, composicao.ts, composicao.test.ts, listasDaTelaV1.ts, listasDaTelaV1.test.ts}` e `src/app/layout/{AppShell.tsx, dependenciasDeProdutos.ts, dependenciasDeVendas.ts}`;
+    - `tests/suporte/entidades.ts` e `tests/e2e/produtos.spec.ts`;
+  - documentação:
+    - plano: a T03 concluída;
+    - MAPA: as linhas dos depósitos (298-389) e do `getProductStock` (963-995) da fachada; do depósito da origem e do padrão no PDV (65-87); do depósito padrão, selecionado e valor em estoque (278-309), dos `useState` (192-277), de definir e ±1 (507-536), da reposição (537-627) e da seção de estoque (1522-2438) do `ProdutosManager`; e das props (27-62), do vínculo (183-196) e do render (197-787) do `DepositosModal`, com o destino real;
+    - matriz de verificação: EST-01, EST-03 e TAXDEP-07 ligados aos testes novos (nenhum item novo, 217 itens);
+    - este registro.
+- **Como verificar:**
+  - `npx vitest run src/modulos/estoque src/app src/plataforma/ui/dados src/modulos/vendas/ui/pdv`;
+  - `npm run test:integracao`, `npm run test:e2e` e `CRODILOJA_CAPTURAS=f13-base npm run test:visual`;
+  - `rg "TODOS_OS_DEPOSITOS|consultarEstoqueV1|depositosParaTelaV1" src --glob '!**/dominio/estoqueV1.ts' --glob '!**/dominio/movimentosV1.ts' --glob '!*.test.ts'` só acha o comentário do `saldos.ts`.
+- **Rodadas:**
+  - `npm run verify`: 220 arquivos, 1.245 testes, 97,23% dos branches no domínio; `check:bundle`: abertura 139,19 de 140 kB, depois do login 251,38 de 252 e todos 468,3 de 469 (0,26 kB a menos que na R-0214; sem mudar os limites). O teste da conversão no `composicao.test.ts` entrou depois dessa rodada; o pre-commit roda o `verify` de novo;
+  - `npm run knip`: nada; `npm run check:dependencias`: 0 violações (751 módulos); `npm run lint:base` e `npm run check:tamanho`: ok;
+  - `npm run test:integracao`: 8 arquivos, 53 testes aprovados;
+  - `npm run test:golden`: 118 vendas da semente, 0 diferenças;
+  - `npm run test:e2e`: 76 aprovados na 1ª rodada (6,8 min);
+  - `CRODILOJA_CAPTURAS=f13-base npm run test:visual` (D-98): 34 aprovados e 2 falhas (5,7 min), as mesmas da R-0214: o "PDV › descontos promoções e desconto da regra", nos dois temas, que falha também na base e fica para a F15-T03. As telas de Produtos, Estoque, reposição, depósitos e foto ampliada e o PDV vazio e com as categorias abertas, nos dois temas e nos três tamanhos, são iguais às da base.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado; sai na R11 (F15), com a F13. No aparelho, o `'all'` guardado é apagado na primeira abertura da versão nova.
+- **Riscos e pontos de atenção:**
+  - a seleção do depósito tem a sua própria vista dos depósitos ativos (antes, a lista da tela da sessão);
+  - o `estoqueNoDeposito` supõe o saldo v2 (o legado é a soma dos depósitos); o saldo v1 só existe nas migrações e nos testes, que continuam com o `consultarEstoqueV1`.
+- **Como reverter:** `git revert` do commit. Nenhum dado nem regra mudou. Um aparelho que já abriu a versão nova fica com "todos" sem valor guardado, o que a versão anterior também lê como "todos" (o `inicial` dela).
+- **Pendências geradas:**
+  - F13-T04: o `depositosDaTelaV1` e o `origensDaTelaV1` do módulo de origens (`ui/listas.ts`): o primeiro ficou sem uso fora do teste dele (o `AppShell` passou ao `depositosEmOrdem`) e sai com o segundo; a origem atual e as origens do topo passam para as entidades;
+  - F13-T05: as outras listas do PDV;
+  - F13-T07: o código v1 do estoque (`estoqueV1.ts` e `movimentosV1.ts`) para `scripts/migrations/lib/v1/`, e o texto v1 da auditoria do `EstoqueAjustado`, sem uso.

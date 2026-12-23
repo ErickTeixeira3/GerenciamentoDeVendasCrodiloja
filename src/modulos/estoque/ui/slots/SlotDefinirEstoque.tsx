@@ -8,9 +8,9 @@ import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import type { DadosDoSlot } from '@plataforma/ui/layout/Slots';
-import { consultarEstoqueV1 } from '../../dominio/estoqueV1';
+import { depositosEmOrdem } from '../../dominio/deposito';
 import { ContextoDoEstoque, type DependenciasDoEstoque } from '../dependencias';
-import { depositosDaTela, estoqueDoProduto } from '../estoque/useEstoque';
+import { estoqueNoDeposito } from '../estoque/useEstoque';
 import css from './SlotDefinirEstoque.module.css';
 
 const VAZIO = Object.freeze({ depositos: [] });
@@ -18,10 +18,9 @@ const VAZIO = Object.freeze({ depositos: [] });
 function ControleDefinir({ produto, deps }: { readonly produto: ProdutoDaTela; readonly deps: DependenciasDoEstoque }) {
   const id = useId();
   const { depositos: depsLista } = useValores({ depositos: deps.listas.depositos }, VAZIO);
-  const { selecionada } = useValores({ selecionada: deps.depositoSelecionado }, { selecionada: 'all' });
-  const depositos = useMemo(() => depositosDaTela(depsLista), [depsLista]);
+  const { selecionada } = useValores({ selecionada: deps.depositoSelecionado }, { selecionada: '' });
+  const depositos = useMemo(() => depositosEmOrdem(depsLista), [depsLista]);
   const padraoId = useMemo(() => depositos.find((d) => d.padrao)?.id ?? depositos[0]?.id ?? '', [depositos]);
-  const depositoPadraoReal = useMemo(() => depositos.find((d) => d.padrao)?.id ?? null, [depositos]);
 
   const inicialDeposito = depositos.some((d) => d.id === selecionada) ? selecionada : padraoId;
   const [aberto, setAberto] = useState(false);
@@ -29,14 +28,13 @@ function ControleDefinir({ produto, deps }: { readonly produto: ProdutoDaTela; r
   const [valor, setValor] = useState('0');
   const [salvando, setSalvando] = useState(false);
 
-  const estoqueProduto = useMemo(() => estoqueDoProduto(produto), [produto]);
   const ativoId = depositos.some((d) => d.id === depositoId) ? depositoId : padraoId;
-  const saldoNoDeposito = ativoId ? consultarEstoqueV1(estoqueProduto, ativoId, depositoPadraoReal) : produto.estoque;
+  const saldoNoDeposito = ativoId ? estoqueNoDeposito(produto, ativoId) : produto.estoque;
 
   const abrir = () => {
     const dep = depositos.some((d) => d.id === selecionada) ? selecionada : padraoId;
     setDepositoId(dep);
-    setValor(String(dep ? consultarEstoqueV1(estoqueProduto, dep, depositoPadraoReal) : produto.estoque));
+    setValor(String(dep ? estoqueNoDeposito(produto, dep) : produto.estoque));
     setAberto(true);
   };
 
@@ -85,7 +83,7 @@ function ControleDefinir({ produto, deps }: { readonly produto: ProdutoDaTela; r
             onChange={(e) => {
               const novoDep = e.target.value;
               setDepositoId(novoDep);
-              setValor(String(consultarEstoqueV1(estoqueProduto, novoDep, depositoPadraoReal)));
+              setValor(String(estoqueNoDeposito(produto, novoDep)));
             }}
             className={css.seletor}
           >

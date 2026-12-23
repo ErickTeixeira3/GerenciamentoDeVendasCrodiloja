@@ -131,7 +131,8 @@ test('[M15 corrigido] depósito salvo que não existe mais: volta a "todos", sem
   await page.getByRole('button', { name: 'Estoque', exact: true }).click();
   await expect(page.locator('select', { has: page.locator('option[value="all"]') })).toHaveValue('all');
   await expect(page.getByTitle('Aumentar 1 unidade')).toHaveCount(0);
-  expect(await lerDaSessao(page, 'estoque', 'depositoSelecionado')).toBe('all');
+  // F13-T03 (D-97, D): "todos" não fica mais guardado como o sentinela 'all'; o aparelho fica sem escolha.
+  expect(await lerDaSessao(page, 'estoque', 'depositoSelecionado')).toBeNull();
 });
 
 test('F7-T07: transferir entre depósitos, consultar movimentos do produto e excluir depósito com saldo transferindo @EST-01 @TAXDEP-10', async ({

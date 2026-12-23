@@ -19,7 +19,11 @@ export interface DepositoV1 {
   readonly padrao: boolean;
 }
 
-/** Filtro de depósito das telas: um id, ou `'all'`/vazio para todos. */
+/**
+ * O "todos" do filtro de depósito do app v1 (um id, ou `'all'`/vazio para todos). Desde a F13-T03, as telas usam
+ * `saldos.ts` e `null` para todos; isto fica só para o código v1 (as migrações e os testes), que sai do `src/` na
+ * F13-T07 (D-97, C).
+ */
 export const TODOS_OS_DEPOSITOS = 'all';
 
 type Documento = Readonly<Record<string, unknown>>;

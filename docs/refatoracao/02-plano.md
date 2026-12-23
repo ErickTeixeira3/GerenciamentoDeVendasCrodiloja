@@ -2334,7 +2334,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - Telas de estoque, depósitos e histórico sobre as entidades.
   - Sai o `consultarEstoqueV1`, e o `depositosParaTelaV1` (D-97).
   - Sai o sentinela `'all'` (`TODOS_OS_DEPOSITOS`), convertendo o valor já guardado no aparelho (D-97, D; AGENTS §2.15).
-  - Status: planejada.
+  - Status: concluída (R-0215). As telas do estoque, o PDV e o modal das origens leem os depósitos como entidades, e o estoque recebe as origens como entidades, pela forma (`OrigemDoEstoque`). O saldo das telas vem de `dominio/saldos.ts` (o mesmo número do `consultarEstoqueV1` com o saldo v2). "Todos" é `null` (vazio na seleção guardada), e o `'all'` guardado até a v2.0.2 é apagado ao abrir a sessão. A única asserção E2E que mudou é a que conferia o próprio `'all'` guardado (D-97, D prevalece sobre a B nesse ponto). O `consultarEstoqueV1` e o `TODOS_OS_DEPOSITOS` ficam só no código v1 (`estoqueV1.ts` e `movimentosV1.ts`), que a T07 leva para `scripts/migrations/lib/v1/`.
 - **F13-T04 · Preços, promoções, pagamentos e origens** (AF-25, AF-32).
   - Sai o sentinela `['todas']` (AGENTS §2.15).
   - A edição de promoção preserva `escopo.lojaIds` e `disponivelEm`.

@@ -21,7 +21,8 @@ import css from './ReposicaoLoteModal.module.css';
 
 export interface PropsDaReposicao {
   readonly estoque: EstadoDoEstoque;
-  readonly depositoId: string;
+  /** O depósito escolhido na aba (`null` = todos). */
+  readonly depositoId: string | null;
   readonly agrupamento: readonly [Eixo, (eixo: Eixo) => void];
   readonly repor: AcoesDoEstoque['repor'];
   readonly aoFechar: () => void;

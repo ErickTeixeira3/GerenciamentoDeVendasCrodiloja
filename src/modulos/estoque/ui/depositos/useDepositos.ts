@@ -8,30 +8,31 @@ import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
-import { resumoDoDepositoV1, type EstoqueDoProdutoV1 } from '../../dominio/estoqueV1';
-import type { AcoesDoEstoque } from '../dependencias';
-import type { DepositoDaTela } from '../estoque/useEstoque';
+import { compararPorNome } from '@plataforma/dominio/ordenacao';
+import { resumoDoDeposito, type SaldoPorDeposito } from '../../dominio/saldos';
+import type { AcoesDoEstoque, OrigemDoEstoque } from '../dependencias';
+import type { Deposito } from '../../dominio/deposito';
 
-export interface OrigemDoDeposito {
-  readonly id: string;
-  readonly nome: string;
-  readonly depositoId: string;
-}
+/** Uma origem ativa no modal: `depositoId` `null` = vende do padrão. */
+export type OrigemDoDeposito = Pick<OrigemDoEstoque, 'id' | 'nome' | 'depositoId'>;
+
+/** As origens ativas, por nome (pt-BR, sem diferenciar maiúsculas e acentos). */
+export const origensEmOrdem = (origens: readonly OrigemDoEstoque[]): OrigemDoDeposito[] =>
+  origens.filter((o) => !o.excluido).sort(compararPorNome);
 
 const erro = (chave: string, e: Parameters<typeof mensagemDoErro>[0]) =>
   toast.error(t(chave, { mensagem: mensagemDoErro(e) }));
 
 export interface ExclusaoPendente {
-  readonly deposito: DepositoDaTela;
+  readonly deposito: Deposito;
   readonly unidades: number;
   readonly ligadas: readonly OrigemDoDeposito[];
 }
 
 export function useDepositos(
-  depositos: readonly DepositoDaTela[],
+  depositos: readonly Deposito[],
   origens: readonly OrigemDoDeposito[],
-  estoques: readonly EstoqueDoProdutoV1[],
-  padraoId: string | null,
+  saldos: readonly SaldoPorDeposito[],
   acoes: AcoesDoEstoque,
 ) {
   const [nome, setNome] = useState('');
@@ -109,7 +110,7 @@ export function useDepositos(
     else erro('estoque.depositos.erroPadrao', r.erro);
   };
 
-  const finalizarExclusao = async (d: DepositoDaTela, transferirParaId?: string) => {
+  const finalizarExclusao = async (d: Deposito, transferirParaId?: string) => {
     setEnviando(true);
     try {
       const r = await acoes.excluirDeposito(d.id, transferirParaId ? { transferirParaId } : undefined);
@@ -122,9 +123,9 @@ export function useDepositos(
     }
   };
 
-  const excluir = async (d: DepositoDaTela) => {
+  const excluir = async (d: Deposito) => {
     const ligadas = origens.filter((o) => o.depositoId === d.id);
-    const { unidades } = resumoDoDepositoV1(estoques, d.id, padraoId);
+    const { unidades } = resumoDoDeposito(saldos, d.id);
     if (unidades !== 0) {
       setExclusaoPendente({ deposito: d, unidades, ligadas });
       return;
@@ -164,7 +165,7 @@ export function useDepositos(
     setPadrao,
     enviando,
     edicao,
-    editar: (d: DepositoDaTela) => setEdicao({ id: d.id, nome: d.nome, descricao: d.descricao }),
+    editar: (d: Deposito) => setEdicao({ id: d.id, nome: d.nome, descricao: d.descricao }),
     mudarEdicao: (campos: { nome?: string; descricao?: string }) => setEdicao((e) => (e ? { ...e, ...campos } : e)),
     cancelarEdicao: () => setEdicao(null),
     criar,

@@ -8,7 +8,8 @@ import { criarArmazenamentoEmMemoria } from '../../infra/adaptadores';
 const SESSAO = { uid: 'u1', empresaId: 'e1', lojaId: 'l1' };
 const CHAVE = 'origens:u1:e1:l1:atual';
 const PRIMEIRA = { area: 'origens', nome: 'atual', substituto: (l: readonly { id: string }[]) => l[0]?.id ?? '' };
-const TODOS = { semprevalido: (id: string) => id === 'all', substituto: () => 'all' };
+/** Vazio é "nada escolhido" (o depósito em "todos", F13-T03): vale e é o substituto. */
+const NENHUM = { substituto: () => '' };
 const carregada = (...ids: string[]) => ({ carregada: true, valor: ids.map((id) => ({ id })), erro: null });
 
 function montar(guardado?: string) {
@@ -23,12 +24,12 @@ describe('selecaoConferida', () => {
   it('enquanto a lista carrega, vale o que está guardado', () => {
     expect(selecaoConferida('x', { carregada: false, valor: [], erro: null }, PRIMEIRA)).toBeNull();
   });
-  it('um id da lista, ou sempre válido, continua; um que sumiu cai no substituto', () => {
+  it('um id da lista, ou nada escolhido com substituto vazio, continua; um que sumiu cai no substituto', () => {
     expect(selecaoConferida('b', carregada('a', 'b'), PRIMEIRA)).toBeNull();
-    expect(selecaoConferida('all', carregada('a'), TODOS)).toBeNull();
+    expect(selecaoConferida('', carregada('a'), NENHUM)).toBeNull();
     expect(selecaoConferida('x', carregada('a', 'b'), PRIMEIRA)).toBe('a');
     expect(selecaoConferida('', carregada('a'), PRIMEIRA)).toBe('a');
-    expect(selecaoConferida('x', carregada('a'), TODOS)).toBe('all');
+    expect(selecaoConferida('x', carregada('a'), NENHUM)).toBe('');
     expect(selecaoConferida('', carregada(), PRIMEIRA)).toBeNull();
     expect(selecaoConferida('x', carregada(), PRIMEIRA)).toBe('');
   });
@@ -71,12 +72,10 @@ describe('seleção validada (M15, A5)', () => {
 
   it('escolher guarda no aparelho; a lista já carregada é conferida na criação', () => {
     const base = criarArmazenamentoEmMemoria();
+    base.gravar(CHAVE, '"nada"');
     const lista = criarStoreDeListaV1();
     lista.receber([{ id: 'a' }, { id: 'b' }]);
-    const selecao = criarSelecaoValidada(criarArmazenamentoDaSessao(base, SESSAO), lista, {
-      ...PRIMEIRA,
-      inicial: 'nada',
-    });
+    const selecao = criarSelecaoValidada(criarArmazenamentoDaSessao(base, SESSAO), lista, PRIMEIRA);
     expect(selecao.getState().valor).toBe('a');
     selecao.escolher('b');
     expect(base.ler(CHAVE)).toBe('"b"');

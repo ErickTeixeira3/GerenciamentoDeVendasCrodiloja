@@ -42,7 +42,8 @@ export default function AbaDeEstoque() {
   );
   const dados = useValores(fontes, SEM_DADOS);
   const produtos = useProdutosDaTela(listas.produtos, listas.saldos);
-  const { depositoId } = useValores({ depositoId: depositoSelecionado }, { depositoId: 'all' });
+  const { escolhido } = useValores({ escolhido: depositoSelecionado }, { escolhido: '' });
+  const depositoId = escolhido || null;
   const e = useEstoque({ ...dados, produtos, depositoId, acoes });
   const [repondo, setRepondo] = useState(false);
   const [transferindo, setTransferindo] = useState(false);
@@ -81,7 +82,7 @@ export default function AbaDeEstoque() {
       <SeletorDeDeposito
         depositos={e.depositos}
         depositoId={depositoId}
-        aoEscolher={(id) => depositoSelecionado.escolher(id)}
+        aoEscolher={(id) => depositoSelecionado.escolher(id ?? '')}
         aoGerenciar={podeGerirDepositos ? () => setGerenciando(true) : undefined}
       />
       <IndicadoresDoEstoque indicadores={e.indicadores} />

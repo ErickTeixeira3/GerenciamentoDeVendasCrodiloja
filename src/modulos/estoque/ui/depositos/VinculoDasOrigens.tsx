@@ -3,18 +3,18 @@
 import { Calendar } from 'lucide-react';
 
 import { t } from '@plataforma/i18n/t';
-import type { DepositoDaTela } from '../estoque/useEstoque';
+import type { Deposito } from '../../dominio/deposito';
 import type { GestaoDosDepositos, OrigemDoDeposito } from './useDepositos';
 import css from './DepositosModal.module.css';
 
 export interface PropsDoVinculo {
   readonly gestao: GestaoDosDepositos;
   readonly origens: readonly OrigemDoDeposito[];
-  readonly depositos: readonly DepositoDaTela[];
-  readonly ordenados: readonly DepositoDaTela[];
+  /** Os depósitos ativos, em ordem. */
+  readonly depositos: readonly Deposito[];
 }
 
-export function VinculoDasOrigens({ gestao: g, origens, depositos, ordenados }: PropsDoVinculo) {
+export function VinculoDasOrigens({ gestao: g, origens, depositos }: PropsDoVinculo) {
   return (
     <div className={css.vinculo}>
       <div className={css.cabecalhoDoVinculo}>
@@ -56,12 +56,12 @@ export function VinculoDasOrigens({ gestao: g, origens, depositos, ordenados }: 
                   <span className={css.rotuloDoSeletor}>{t('estoque.depositos.deposito')}</span>
                   <select
                     aria-label={t('estoque.depositos.depositoDe', { nome: o.nome })}
-                    value={o.depositoId}
+                    value={o.depositoId ?? ''}
                     onChange={(e) => void g.vincular(o, e.target.value)}
                     className={css.seletor}
                   >
                     <option value="">{t('estoque.depositos.opcaoPadrao')}</option>
-                    {ordenados.map((d) => (
+                    {depositos.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.nome} {d.padrao ? '★' : ''}
                       </option>

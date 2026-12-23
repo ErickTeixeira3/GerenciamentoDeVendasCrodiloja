@@ -10,20 +10,18 @@ import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { useAsyncAction } from '@plataforma/ui/hooks/useAsyncAction';
 import { useFiltrosProdutos, type ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { Eixo } from '@modulos/catalogo/publico/dominio';
-import { temEntradaNoDeposito, TODOS_OS_DEPOSITOS } from '../../dominio/estoqueV1';
+import { temSaldoNoDeposito } from '../../dominio/saldos';
 import type { AcoesDoEstoque } from '../dependencias';
-import { estoqueDoProduto, estoqueNoDeposito, type EstadoDoEstoque } from '../estoque/useEstoque';
+import { estoqueNoDeposito, type EstadoDoEstoque } from '../estoque/useEstoque';
 
 export function useReposicao(
   e: EstadoDoEstoque,
-  depositoId: string,
+  depositoId: string | null,
   agrupamento: readonly [Eixo, (eixo: Eixo) => void],
   repor: AcoesDoEstoque['repor'],
   aoFechar: () => void,
 ) {
-  const [destino, setDestino] = useState(() =>
-    depositoId !== TODOS_OS_DEPOSITOS ? depositoId : (e.padraoId ?? e.depositos[0]?.id ?? ''),
-  );
+  const [destino, setDestino] = useState(() => depositoId ?? e.padraoId ?? e.depositos[0]?.id ?? '');
   const [quantidades, setQuantidades] = useState<Readonly<Record<string, number>>>({});
   const filtros = useFiltrosProdutos({
     produtos: e.produtos,
@@ -40,7 +38,7 @@ export function useReposicao(
       return copia;
     });
 
-  const atualDe = (p: ProdutoDaTela) => estoqueNoDeposito(p, destino || depositoId, e.padraoId);
+  const atualDe = (p: ProdutoDaTela) => estoqueNoDeposito(p, destino || depositoId);
   const entradas = Object.entries(quantidades).filter(([, q]) => q > 0);
   const unidades = entradas.reduce((soma, [, q]) => soma + q, 0);
 
@@ -57,8 +55,8 @@ export function useReposicao(
       return {
         produtoId,
         quantidade,
-        currentDepositStock: p ? estoqueNoDeposito(p, destino, e.padraoId) : 0,
-        hasExplicitDepositStock: p ? temEntradaNoDeposito(estoqueDoProduto(p), destino) : false,
+        currentDepositStock: p ? estoqueNoDeposito(p, destino || null) : 0,
+        hasExplicitDepositStock: p ? temSaldoNoDeposito(p.estoquePorDeposito, destino) : false,
       };
     });
     if (e.depositos.length > 0 && !destino) {

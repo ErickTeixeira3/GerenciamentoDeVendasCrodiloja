@@ -5,6 +5,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { violacoesGraves } from '../../../../../tests/suporte/axe';
+import { depositoDeTeste } from '../../../../../tests/suporte/entidades';
+import type { Deposito } from '@modulos/estoque/publico/dominio';
 import { ACOES_DA_PLATAFORMA, montarAcoes, resolverPermissoes } from '@plataforma/acesso/acesso';
 import { criarArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
 import { sucesso } from '@plataforma/dominio/erros';
@@ -28,7 +30,7 @@ const ACOES = montarAcoes(ACOES_DA_PLATAFORMA, { 'venda.registrar': { grupo: 'pd
 const lista = (itens: ListaDeTelaV1) => criarStoreDeColecao<ListaDeTelaV1>(itens);
 const PRODUTOS: ListaDeTelaV1 = [{ id: 'p1', nome: 'Botton', categoriaId: '', preco: 10 }];
 const ORIGENS: ListaDeTelaV1 = [{ id: 'o1', nome: 'Feira', depositoId: 'd1' }];
-const DEPOSITOS: ListaDeTelaV1 = [{ id: 'd1', nome: 'Estande', padrao: true }];
+const DEPOSITOS: readonly Deposito[] = [depositoDeTeste('d1', 'Estande', true)];
 
 let registrar: ReturnType<typeof vi.fn<RegistrarVenda>>;
 let irParaSecao: ReturnType<typeof vi.fn<(secao: string) => void>>;
@@ -67,7 +69,7 @@ function renderizar({
       produtos: lista(produtos),
       categorias: lista([]),
       origens: lista(origens),
-      depositos: lista(DEPOSITOS),
+      depositos: criarStoreDeColecao<readonly Deposito[]>(DEPOSITOS),
       regras: lista(regras),
       promocoes: lista([]),
       vendas: lista([]),

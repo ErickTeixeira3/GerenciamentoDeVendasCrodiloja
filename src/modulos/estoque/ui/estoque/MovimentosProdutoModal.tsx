@@ -6,12 +6,12 @@ import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { MovimentoDeEstoqueDto } from '../../aplicacao/transferenciaV2';
-import type { DepositoDaTela } from './useEstoque';
+import type { Deposito } from '../../dominio/deposito';
 import css from './MovimentosProdutoModal.module.css';
 
 interface Props {
   readonly produto: ProdutoDaTela;
-  readonly depositos: readonly DepositoDaTela[];
+  readonly depositos: readonly Deposito[];
   readonly listar: (produtoId: string, limite?: number) => Promise<MovimentoDeEstoqueDto[]>;
   readonly aoFechar: () => void;
 }

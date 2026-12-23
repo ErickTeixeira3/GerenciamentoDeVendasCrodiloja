@@ -7,7 +7,7 @@ import { memo } from 'react';
 import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
-import type { DepositoDaTela } from './useEstoque';
+import type { Deposito } from '../../dominio/deposito';
 import css from './LinhaDoEstoque.module.css';
 
 export interface PropsDaLinha {
@@ -16,7 +16,7 @@ export interface PropsDaLinha {
   readonly categoria: string;
   readonly colecao: string | undefined;
   /** O depósito escolhido; `null` = todos. */
-  readonly deposito: DepositoDaTela | null;
+  readonly deposito: Deposito | null;
   readonly temDepositos: boolean;
   /** O valor digitado em "Definir X"; `null` = sem edição. */
   readonly edicao: string | null;

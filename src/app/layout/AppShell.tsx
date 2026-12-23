@@ -25,7 +25,8 @@ import { ProvedorDoCatalogo } from '@modulos/catalogo/publico/ui';
 import { ProvedorDaEmpresa } from '@modulos/empresa/publico/ui';
 import { ProvedorDaEquipe } from '@modulos/equipe/publico/ui';
 import { ProvedorDoEstoque } from '@modulos/estoque/publico/ui';
-import { depositosDaTelaV1, OrigensModal, origensDaTelaV1 } from '@modulos/origens/publico/ui';
+import { depositosEmOrdem } from '@modulos/estoque/publico/dominio';
+import { OrigensModal, origensDaTelaV1 } from '@modulos/origens/publico/ui';
 import { ProvedorDoHistorico, ProvedorDoPdv, restaurarRascunhoNoCarrinho } from '@modulos/vendas/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { RegistradorDeErros } from '@plataforma/aplicacao/registradorDeErros';
@@ -55,7 +56,7 @@ import css from './AppShell.module.css';
 
 // Antes da sessão abrir, as listas vazias do cabeçalho (F9-T06: só o topo usa os itens aqui; o resto lê contagem).
 const SEM_ORIGENS_E_DEPOSITOS = Object.freeze({ origens: [], depositos: [] });
-const SEM_SELECOES = Object.freeze({ origemAtual: '', depositoSelecionado: 'all' });
+const SEM_SELECOES = Object.freeze({ origemAtual: '', depositoSelecionado: '' });
 
 interface Props {
   readonly sessao: ComposicaoDaSessao;
@@ -79,7 +80,7 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
 
   // Dados do cabeçalho e contagens das abas sem assinar arrays inteiros das demais coleções (F9-T06).
   const storesTopo = useMemo(
-    () => ({ origens: sessao.listasDaTelaV1.origens, depositos: sessao.listasDaTelaV1.depositos }),
+    () => ({ origens: sessao.listasDaTelaV1.origens, depositos: sessao.colecoes.depositos }),
     [sessao],
   );
   const { origens: events, depositos: deposits } = useValores(storesTopo, SEM_ORIGENS_E_DEPOSITOS);
@@ -168,7 +169,7 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
   };
 
   const origensDoModal = useMemo(() => origensDaTelaV1(events), [events]);
-  const depositosDoModal = useMemo(() => depositosDaTelaV1(deposits), [deposits]);
+  const depositosDoModal = useMemo(() => depositosEmOrdem(deposits), [deposits]);
   const primeiraRejeitada = rejeitadas[0];
   const restaurarPrimeiraRejeitada = () => {
     if (!primeiraRejeitada) return;

@@ -5,14 +5,13 @@
 // - Ajuste e reposição: lote, com a confirmação do servidor, como hoje. O depósito sem entrada não precisa mais da
 //   base que a tela mostrava (M3): a variante ausente vale 0 e o saldo só muda pelo delta.
 // - Definir: transação (D-43), que lê o saldo no servidor e grava a diferença; exige conexão.
-// - Sem depósito (`null`, `''` ou "todos"): o depósito padrão da loja (`Configuracoes/estoque`, A3 e M14).
+// - Sem depósito (`null` ou `''`, a tela em "todos"): o depósito padrão da loja (`Configuracoes/estoque`, A3 e M14).
 import type { ContadoresV2, DeltasDoContador, EstoqueDelta, RegistrosV2 } from '@plataforma/aplicacao/documentosV2';
 import type { GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import type { Alvo, Escritas, UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { idDaAuditoria } from '@plataforma/dominio/auditoria';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { ESTOQUE_AJUSTADO } from '../dominio/eventos';
-import { TODOS_OS_DEPOSITOS } from '../dominio/estoqueV1';
 export interface DefinicaoDeEstoque {
   readonly produtoId: string;
   readonly novo: number;
@@ -182,7 +181,7 @@ export async function depositoDaOperacao(
   deps: Pick<DependenciasDoEstoqueV2, 'depositoPadrao'>,
   depositoId: string | null,
 ): Promise<Result<string>> {
-  if (depositoId && depositoId !== TODOS_OS_DEPOSITOS) return sucesso(depositoId);
+  if (depositoId) return sucesso(depositoId);
   const padrao = await deps.depositoPadrao();
   return padrao ? sucesso(padrao) : falha(erroApp(SEM_DEPOSITO));
 }

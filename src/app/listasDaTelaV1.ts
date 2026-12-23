@@ -3,7 +3,6 @@
 // estoque nos produtos, o nome da origem nas regras). Da F13-T02 à F13-T06, cada tela passa a ler a coleção tipada e a
 // sua lista daqui sai; a F13-T07 confere que não sobrou nenhuma.
 import { classificacoesParaTelaV1, produtosParaTelaV1 } from '@modulos/catalogo/publico/ui';
-import { depositosParaTelaV1 } from '@modulos/estoque/publico/ui';
 import { origensParaTelaV1 } from '@modulos/origens/publico/ui';
 import { formasParaTelaV1, type ConfigDeTelaV1 } from '@modulos/pagamentos/publico/ui';
 import { regrasParaTelaV1 } from '@modulos/precificacao/publico/ui';
@@ -17,7 +16,6 @@ export type ListasDaTelaV1 = {
   readonly colecoes: StoreDeColecao<ListaDeTelaV1>;
   readonly produtos: StoreDeColecao<ListaDeTelaV1>;
   readonly origens: StoreDeColecao<ListaDeTelaV1>;
-  readonly depositos: StoreDeColecao<ListaDeTelaV1>;
   readonly regras: StoreDeColecao<ListaDeTelaV1>;
   readonly promocoes: StoreDeColecao<ListaDeTelaV1>;
   /** A configuração das formas: `{}` até chegar, como o `useState({})` de antes. */
@@ -36,7 +34,6 @@ export function criarListasDaTelaV1(c: ColecoesDaSessao): ListasDaTelaV1 {
       produtosParaTelaV1(v.produtos, v.saldos),
     ),
     origens: criarVistaDeColecoes({ origens: c.origens }, vazia, (v) => origensParaTelaV1(v.origens)),
-    depositos: criarVistaDeColecoes({ depositos: c.depositos }, vazia, (v) => depositosParaTelaV1(v.depositos)),
     regras: criarVistaDeColecoes({ regras: c.regras, origens: c.origens }, vazia, (v) =>
       regrasParaTelaV1(v.regras, v.origens),
     ),

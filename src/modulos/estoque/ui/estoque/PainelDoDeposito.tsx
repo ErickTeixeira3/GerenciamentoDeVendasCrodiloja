@@ -5,11 +5,15 @@ import { useId } from 'react';
 
 import { reaisDeCentavos, type Centavos } from '@plataforma/dominio/dinheiro';
 import { t } from '@plataforma/i18n/t';
-import type { DepositoDaTela, EstadoDoEstoque } from './useEstoque';
+import type { Deposito } from '../../dominio/deposito';
+import type { EstadoDoEstoque } from './useEstoque';
 import css from './AbaDeEstoque.module.css';
 
 const reaisComMilhar = (valor: Centavos) =>
   `R$ ${reaisDeCentavos(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** O valor da opção "Todos os depósitos" no `<select>`: só no HTML; a escolha de "todos" é `null` (F13-T03). */
+const OPCAO_DE_TODOS = 'all';
 
 export function SeletorDeDeposito({
   depositos,
@@ -17,9 +21,10 @@ export function SeletorDeDeposito({
   aoEscolher,
   aoGerenciar,
 }: {
-  readonly depositos: readonly DepositoDaTela[];
-  readonly depositoId: string;
-  readonly aoEscolher: (id: string) => void;
+  readonly depositos: readonly Deposito[];
+  /** `null` = todos. */
+  readonly depositoId: string | null;
+  readonly aoEscolher: (id: string | null) => void;
   readonly aoGerenciar?: (() => void) | undefined;
 }) {
   const id = useId();
@@ -34,8 +39,13 @@ export function SeletorDeDeposito({
             {t('estoque.deposito.rotulo')}
           </label>
           <div className={css.linhaDoSeletor}>
-            <select id={id} value={depositoId} onChange={(e) => aoEscolher(e.target.value)} className={css.seletor}>
-              <option value="all">📦 {t('estoque.deposito.todos')}</option>
+            <select
+              id={id}
+              value={depositoId ?? OPCAO_DE_TODOS}
+              onChange={(e) => aoEscolher(e.target.value === OPCAO_DE_TODOS ? null : e.target.value)}
+              className={css.seletor}
+            >
+              <option value={OPCAO_DE_TODOS}>📦 {t('estoque.deposito.todos')}</option>
               {depositos.map((d) => (
                 <option key={d.id} value={d.id}>
                   🏢 {d.nome} {d.padrao ? '★' : ''}

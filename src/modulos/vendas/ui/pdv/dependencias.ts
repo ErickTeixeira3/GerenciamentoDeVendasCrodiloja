@@ -3,6 +3,7 @@
 // `ProvedorDoPdv`; a tela (`TelaDoPdv`, sem props) o lê com `useDependenciasDoPdv`. Sem o provedor, é erro de montagem.
 import { createContext, useContext } from 'react';
 
+import type { Deposito } from '@modulos/estoque/publico/dominio';
 import type { ErroApp } from '@plataforma/dominio/erros';
 import type { ListaDeTelaV1, StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 import type { FonteDeRankingDeCategorias } from '../../aplicacao/relatoriosPortas';
@@ -15,7 +16,8 @@ export type ListasDoPdv = {
   readonly produtos: StoreDeColecao<ListaDeTelaV1>;
   readonly categorias: StoreDeColecao<ListaDeTelaV1>;
   readonly origens: StoreDeColecao<ListaDeTelaV1>;
-  readonly depositos: StoreDeColecao<ListaDeTelaV1>;
+  /** Os depósitos da loja, excluídos inclusive (as entidades do estoque, F13-T03). */
+  readonly depositos: StoreDeColecao<readonly Deposito[]>;
   readonly regras: StoreDeColecao<ListaDeTelaV1>;
   readonly promocoes: StoreDeColecao<ListaDeTelaV1>;
   readonly vendas?: StoreDeColecao<ListaDeTelaV1>;

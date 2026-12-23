@@ -2,6 +2,7 @@
 // sessão guarda, com o dinheiro em centavos. Só os campos que o teste dá mudam; o resto tem o valor de um documento
 // v2 simples e ativo.
 import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
+import type { Deposito } from '@modulos/estoque/publico/dominio';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { criarStoreDeColecao, type StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 
@@ -29,6 +30,15 @@ export const produtoDeTeste = ({ precoCentavos = 0, custoCentavos = null, ...p }
 export const classificacaoDeTeste = (id: string, nome: string, excluido = false): ClassificacaoDoCatalogo => ({
   id,
   nome,
+  excluido,
+});
+
+/** Um depósito da loja (F13-T03). */
+export const depositoDeTeste = (id: string, nome: string, padrao = false, excluido = false): Deposito => ({
+  id,
+  nome,
+  descricao: '',
+  padrao,
   excluido,
 });
 

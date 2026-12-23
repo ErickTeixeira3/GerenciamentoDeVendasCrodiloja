@@ -80,26 +80,10 @@ describe('listas da tela calculadas das coleções da sessão', () => {
     expect(listas.produtos.getState().valor[1]).toMatchObject({ estoque: 1, estoquePorDeposito: { d1: 1 } });
   });
 
-  it('depósitos: o padrão primeiro, depois por nome; origens por nome, com o depósito', () => {
+  // F13-T03: os depósitos saíram daqui; a ordem deles (o padrão primeiro, depois por nome) é o `depositosEmOrdem`
+  // (`src/modulos/estoque/dominio/deposito.test.ts`), com os mesmos depósitos.
+  it('origens: por nome, com o depósito', () => {
     const { colecoes, listas } = preparar();
-    colecoes.depositos.receber([
-      { id: 'd1', nome: 'Feira', descricao: '', padrao: false, excluido: false },
-      { id: 'd2', nome: 'Loja', descricao: 'Fundo', padrao: true, excluido: false },
-      { id: 'd3', nome: 'Antigo', descricao: '', padrao: false, excluido: true },
-      { id: 'd4', nome: 'bazar', descricao: '', padrao: false, excluido: false },
-    ]);
-    expect(listas.depositos.getState().valor.map((d) => [d.id, d['padrao']])).toEqual([
-      ['d2', true],
-      ['d4', false],
-      ['d1', false],
-    ]);
-    expect(listas.depositos.getState().valor[0]).toEqual({
-      id: 'd2',
-      nome: 'Loja',
-      descricao: 'Fundo',
-      padrao: true,
-      excluido: false,
-    });
     colecoes.origens.receber([
       { id: 'o2', nome: 'Loja', depositoId: 'd2', excluido: false },
       { id: 'o1', nome: 'Feira', depositoId: null, excluido: false },

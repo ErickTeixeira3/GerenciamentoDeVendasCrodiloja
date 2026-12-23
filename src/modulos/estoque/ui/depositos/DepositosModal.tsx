@@ -6,38 +6,31 @@ import { useId, useMemo } from 'react';
 
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
-import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
-import { depositoPadraoV1, ordenarDepositosV1 } from '../../dominio/estoqueV1';
-import type { AcoesDoEstoque } from '../dependencias';
-import { estoqueDoProduto, type DepositoDaTela } from '../estoque/useEstoque';
+import type { Deposito } from '../../dominio/deposito';
+import type { AcoesDoEstoque, OrigemDoEstoque } from '../dependencias';
 import { CartaoDoDeposito } from './CartaoDoDeposito';
 import { ExcluirDepositoModal } from './ExcluirDepositoModal';
 import { NovoDeposito } from './NovoDeposito';
-import { useDepositos, type OrigemDoDeposito } from './useDepositos';
+import { origensEmOrdem, useDepositos } from './useDepositos';
 import { VinculoDasOrigens } from './VinculoDasOrigens';
 import css from './DepositosModal.module.css';
 
 export interface PropsDosDepositos {
-  readonly depositos: readonly DepositoDaTela[];
-  readonly origens: ListaDeTelaV1;
+  /** Os depósitos ativos, em ordem (`depositosEmOrdem`). */
+  readonly depositos: readonly Deposito[];
+  /** As origens da loja, excluídas inclusive. */
+  readonly origens: readonly OrigemDoEstoque[];
   readonly produtos: readonly ProdutoDaTela[];
   readonly acoes: AcoesDoEstoque;
   readonly aoFechar: () => void;
 }
 
-const texto = (v: unknown) => (typeof v === 'string' ? v : '');
-
 export function DepositosModal({ depositos, origens: lista, produtos, acoes, aoFechar }: PropsDosDepositos) {
   const id = useId();
-  const origens = useMemo<OrigemDoDeposito[]>(
-    () => lista.map((o) => ({ id: o.id, nome: texto(o['nome']), depositoId: texto(o['depositoId']) })),
-    [lista],
-  );
-  const ordenados = useMemo(() => ordenarDepositosV1(depositos), [depositos]);
-  const padraoId = useMemo(() => depositoPadraoV1(depositos)?.id ?? null, [depositos]);
-  const estoques = useMemo(() => produtos.map(estoqueDoProduto), [produtos]);
-  const g = useDepositos(depositos, origens, estoques, padraoId, acoes);
+  const origens = useMemo(() => origensEmOrdem(lista), [lista]);
+  const saldos = useMemo(() => produtos.map((p) => p.estoquePorDeposito), [produtos]);
+  const g = useDepositos(depositos, origens, saldos, acoes);
   return (
     <Modal
       aberto
@@ -67,7 +60,7 @@ export function DepositosModal({ depositos, origens: lista, produtos, acoes, aoF
 
       <div className={css.conteudo}>
         <NovoDeposito gestao={g} primeiro={depositos.length === 0} />
-        <VinculoDasOrigens gestao={g} origens={origens} depositos={depositos} ordenados={ordenados} />
+        <VinculoDasOrigens gestao={g} origens={origens} depositos={depositos} />
 
         <div>
           <div className={css.tituloDaLista}>
@@ -90,14 +83,13 @@ export function DepositosModal({ depositos, origens: lista, produtos, acoes, aoF
             </div>
           ) : (
             <div className={css.lista}>
-              {ordenados.map((d) => (
+              {depositos.map((d) => (
                 <CartaoDoDeposito
                   key={d.id}
                   deposito={d}
                   gestao={g}
                   origens={origens.filter((o) => o.depositoId === d.id)}
-                  estoques={estoques}
-                  padraoId={padraoId}
+                  saldos={saldos}
                 />
               ))}
             </div>

@@ -9,21 +9,22 @@ import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import type { TransferenciaDeEstoque } from '../../aplicacao/transferenciaV2';
-import { consultarEstoqueV1 } from '../../dominio/estoqueV1';
-import { estoqueDoProduto, type DepositoDaTela } from './useEstoque';
+import type { Deposito } from '../../dominio/deposito';
+import { estoqueNoDeposito } from './useEstoque';
 import css from './TransferenciaModal.module.css';
 
 interface Props {
-  readonly depositos: readonly DepositoDaTela[];
+  readonly depositos: readonly Deposito[];
   readonly produtos: readonly ProdutoDaTela[];
-  readonly depositoInicial: string;
+  /** O depósito escolhido na aba (`null` = todos). */
+  readonly depositoInicial: string | null;
   readonly transferir: (transferencia: TransferenciaDeEstoque) => Promise<Result<unknown>>;
   readonly aoFechar: () => void;
 }
 
 export function TransferenciaModal({ depositos, produtos, depositoInicial, transferir, aoFechar }: Props) {
   const id = useId();
-  const inicial = depositos.some((d) => d.id === depositoInicial) ? depositoInicial : (depositos[0]?.id ?? '');
+  const inicial = depositos.find((d) => d.id === depositoInicial)?.id ?? depositos[0]?.id ?? '';
   const [origemId, setOrigemId] = useState(inicial);
   const [destinoId, setDestinoId] = useState(() => depositos.find((d) => d.id !== inicial)?.id ?? '');
   const [motivo, setMotivo] = useState('');
@@ -31,7 +32,6 @@ export function TransferenciaModal({ depositos, produtos, depositoInicial, trans
   const [quantidades, setQuantidades] = useState<Readonly<Record<string, number>>>({});
   const [enviando, setEnviando] = useState(false);
 
-  const padraoId = useMemo(() => depositos.find((d) => d.padrao)?.id ?? null, [depositos]);
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return q ? produtos.filter((p) => p.nome.toLowerCase().includes(q)) : produtos;
@@ -140,7 +140,7 @@ export function TransferenciaModal({ depositos, produtos, depositoInicial, trans
 
       <div className={css.lista}>
         {filtrados.map((p) => {
-          const saldoOrigem = consultarEstoqueV1(estoqueDoProduto(p), origemId, padraoId);
+          const saldoOrigem = estoqueNoDeposito(p, origemId || null);
           return (
             <div key={p.id} className={css.linha}>
               <div>

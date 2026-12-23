@@ -3,22 +3,21 @@
 import { Check, Edit3, Trash2 } from 'lucide-react';
 
 import { t } from '@plataforma/i18n/t';
-import { resumoDoDepositoV1, type EstoqueDoProdutoV1 } from '../../dominio/estoqueV1';
-import type { DepositoDaTela } from '../estoque/useEstoque';
+import type { Deposito } from '../../dominio/deposito';
+import { resumoDoDeposito, type SaldoPorDeposito } from '../../dominio/saldos';
 import type { GestaoDosDepositos, OrigemDoDeposito } from './useDepositos';
 import css from './CartaoDoDeposito.module.css';
 
 export interface PropsDoCartao {
-  readonly deposito: DepositoDaTela;
+  readonly deposito: Deposito;
   readonly gestao: GestaoDosDepositos;
   readonly origens: readonly OrigemDoDeposito[];
-  readonly estoques: readonly EstoqueDoProdutoV1[];
-  readonly padraoId: string | null;
+  readonly saldos: readonly SaldoPorDeposito[];
 }
 
-export function CartaoDoDeposito({ deposito: d, gestao: g, origens, estoques, padraoId }: PropsDoCartao) {
+export function CartaoDoDeposito({ deposito: d, gestao: g, origens, saldos }: PropsDoCartao) {
   const edicao = g.edicao?.id === d.id ? g.edicao : null;
-  const { produtosComEstoque, unidades } = resumoDoDepositoV1(estoques, d.id, padraoId);
+  const { produtosComEstoque, unidades } = resumoDoDeposito(saldos, d.id);
   return (
     <div className={`${css.cartao} ${d.padrao ? css.principal : ''}`}>
       {edicao ? (

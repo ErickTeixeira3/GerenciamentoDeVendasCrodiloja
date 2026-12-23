@@ -4,14 +4,14 @@ import { useId, useState } from 'react';
 
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
-import type { DepositoDaTela } from '../estoque/useEstoque';
+import type { Deposito } from '../../dominio/deposito';
 import type { OrigemDoDeposito } from './useDepositos';
 import css from './ExcluirDepositoModal.module.css';
 
 interface Props {
-  readonly deposito: DepositoDaTela;
+  readonly deposito: Deposito;
   readonly unidades: number;
-  readonly outros: readonly DepositoDaTela[];
+  readonly outros: readonly Deposito[];
   readonly ligadas: readonly OrigemDoDeposito[];
   readonly enviando: boolean;
   readonly aoZerar: () => void;

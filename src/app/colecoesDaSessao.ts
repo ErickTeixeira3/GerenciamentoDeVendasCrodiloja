@@ -6,6 +6,7 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
 import { criarStoresDoCatalogo } from '@modulos/catalogo/publico/ui';
+import type { Deposito } from '@modulos/estoque/publico/dominio';
 import { criarDepositoSelecionado, criarStoresDoEstoque, DEPOSITO_SELECIONADO } from '@modulos/estoque/publico/ui';
 import { criarOrigemAtual, criarStoresDasOrigens, ORIGEM_ATUAL } from '@modulos/origens/publico/ui';
 import { criarStoresDePagamentos } from '@modulos/pagamentos/publico/ui';
@@ -85,14 +86,15 @@ const CHAVES_ANTIGAS = [
 ] as const;
 
 /**
- * As seleções da sessão, validadas contra as listas (F4-T01.b; M15): a origem atual e o depósito da tela de estoque.
- * Antes, passa as chaves antigas do aparelho para as da sessão.
+ * As seleções da sessão, validadas contra as listas (F4-T01.b; M15): a origem atual e o depósito da tela de estoque
+ * (contra os depósitos da sessão, as entidades, desde a F13-T03). Antes, passa as chaves antigas do aparelho para as da
+ * sessão.
  */
 export function criarSelecoesDaSessao(
   base: ArmazenamentoLocal,
   contexto: ContextoDaSessao,
   armazenamento: ArmazenamentoDaSessao,
-  listas: { readonly origens: StoreDeColecao<ListaDeTelaV1>; readonly depositos: StoreDeColecao<ListaDeTelaV1> },
+  listas: { readonly origens: StoreDeColecao<ListaDeTelaV1>; readonly depositos: StoreDeColecao<readonly Deposito[]> },
 ) {
   for (const [antiga, destino] of CHAVES_ANTIGAS) migrarChaveAntiga(base, antiga, contexto, destino);
   return {
