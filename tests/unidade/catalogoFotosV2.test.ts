@@ -19,6 +19,7 @@ import {
   DOCUMENTO_DO_ESTOQUE,
 } from '@modulos/estoque/colecoes';
 import { criarRepositoriosDoEstoqueV2 } from '@modulos/estoque/infra/repositoriosV2';
+import { centavos } from '@plataforma/dominio/dinheiro';
 import { ESQUEMAS_DA_PLATAFORMA } from '@plataforma/modulo.esquemas';
 import { criarContextoV2EmMemoria, DA_EMPRESA, errosDosEsquemas } from '../suporte/contextoV2';
 
@@ -51,13 +52,12 @@ async function preparar(plano: Readonly<Record<string, number | null>>) {
 
 const formulario = {
   nome: 'Camiseta Ação',
-  preco: 12.5,
-  precoCusto: 4,
+  precoCentavos: centavos(1250),
+  custoCentavos: centavos(400),
   categoriaId: 'c1',
   colecaoId: 'col1',
   ativo: true,
   fotoUrl: WEBP_1X1,
-  estoque: 0,
 };
 
 const versoes = { v: { esquema: ESQUEMAS_DO_CATALOGO[PRODUTOS]!.esquemaDaVersao! } };

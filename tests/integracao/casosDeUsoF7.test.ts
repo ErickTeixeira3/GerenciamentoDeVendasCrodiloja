@@ -1,5 +1,6 @@
 // Casos de uso da Fase 7 no emulador v2 (F7-T04, F7-T07, F7-T08): edição v2 e estoque por depósito com `firestore.rules`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { centavos } from '@plataforma/dominio/dinheiro';
 import { EMPRESA, LOJA, criarAparelho, esperarAviso, limparEmulador, metaV2, type Aparelho } from './suporte';
 import { valoresDe } from '../suporte/contextoV2';
 
@@ -283,7 +284,7 @@ describe('estoque (v2)', () => {
   });
 
   it('F7-T08 (A4): venda concorrente reduz estoque e editar o produto depois não restaura o saldo antigo', async () => {
-    const criado = await a.sessao.repositorios.produtos.criar({ nome: 'Pin', preco: 5, estoque: 0 });
+    const criado = await a.sessao.repositorios.produtos.criar({ nome: 'Pin', precoCentavos: centavos(500) });
     if (!criado.ok) throw new Error(criado.erro.codigo);
     const p3Id = criado.valor.id;
     const def = await a.sessao.casosDeUso.estoque.definir({
@@ -309,8 +310,15 @@ describe('estoque (v2)', () => {
 
     const ed = await a.sessao.repositorios.produtos.atualizar(
       p3Id,
-      { nome: 'Pin', preco: 6, precoCusto: 0, categoriaId: '', colecaoId: '', ativo: true, fotoUrl: '', estoque: 99 },
-      { id: p3Id, estoque: 4 },
+      {
+        nome: 'Pin',
+        precoCentavos: centavos(600),
+        custoCentavos: centavos(0),
+        ativo: true,
+        fotoUrl: '',
+        estoqueInicial: 99,
+      },
+      { versao: null, fotoUrl: null },
     );
     expect(ed).toEqual({ ok: true, valor: undefined });
     expect(await b.ler(`${EMPRESA}/Produtos/${p3Id}`)).toMatchObject({ precoCentavos: 600 });

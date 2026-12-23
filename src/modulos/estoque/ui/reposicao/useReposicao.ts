@@ -10,9 +10,9 @@ import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { useAsyncAction } from '@plataforma/ui/hooks/useAsyncAction';
 import { useFiltrosProdutos, type ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { Eixo } from '@modulos/catalogo/publico/dominio';
-import { estoqueDoProdutoDeLegado, temEntradaNoDeposito, TODOS_OS_DEPOSITOS } from '../../dominio/estoqueV1';
+import { temEntradaNoDeposito, TODOS_OS_DEPOSITOS } from '../../dominio/estoqueV1';
 import type { AcoesDoEstoque } from '../dependencias';
-import { estoqueNoDeposito, type EstadoDoEstoque } from '../estoque/useEstoque';
+import { estoqueDoProduto, estoqueNoDeposito, type EstadoDoEstoque } from '../estoque/useEstoque';
 
 export function useReposicao(
   e: EstadoDoEstoque,
@@ -58,7 +58,7 @@ export function useReposicao(
         produtoId,
         quantidade,
         currentDepositStock: p ? estoqueNoDeposito(p, destino, e.padraoId) : 0,
-        hasExplicitDepositStock: p ? temEntradaNoDeposito(estoqueDoProdutoDeLegado(p.doc), destino) : false,
+        hasExplicitDepositStock: p ? temEntradaNoDeposito(estoqueDoProduto(p), destino) : false,
       };
     });
     if (e.depositos.length > 0 && !destino) {

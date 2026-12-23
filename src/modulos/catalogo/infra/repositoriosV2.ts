@@ -2,9 +2,10 @@
 // `Produtos` (versionada, com a variante única do produto simples, preço em centavos, sem custo e sem estoque),
 // `ProdutosCustos` (o histórico só acrescenta) e `FotosProdutos` (a miniatura fica no produto). A sessão recebe os
 // produtos como entidades, com o custo juntado; o estoque é uma coleção da sessão do próprio módulo de estoque, que
-// está acima (D-73; a infra não importa outro módulo, D-72), e as telas o juntam (`ui/listasDaTelaV1.ts`).
+// está acima (D-73; a infra não importa outro módulo, D-72), e as telas o juntam (`ui/produtos/produtoDaTela.ts`).
+// O formulário grava `DadosDoProduto`, com o dinheiro em centavos (F13-T02).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
-import { centavosDeReais } from '@plataforma/dominio/dinheiro';
+import { centavos } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { nomeDeBusca } from '@plataforma/dominio/texto';
 import { ouvirComEstado, type DocumentoLido, type EstadoDaLeitura } from '@plataforma/infra/leitura';
@@ -15,7 +16,7 @@ import {
   type ContextoDoRepositorioV2,
 } from '@plataforma/infra/repositorioDeTelaV2';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, FOTOS_DOS_PRODUTOS, PRODUTOS } from '../colecoes';
-import type { Produto } from '../dominio/entidades';
+import type { DadosDoProduto, Produto } from '../dominio/entidades';
 import { criarRepositorioDeClassificacaoV2 } from './classificacaoV2';
 import { medirFotoV2, miniaturaDaFoto, type MedidasDaFoto } from './fotoV2';
 import {
@@ -27,9 +28,7 @@ import {
   textoOu,
   type AcertoDoCatalogo,
   type OpcoesDoCatalogoV2,
-  type ProdutoDoFormularioV2,
 } from './produtoV2';
-import type { ProdutoDaTelaV1 } from './produtoV2';
 
 export * from './produtoV2';
 
@@ -67,10 +66,10 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
   });
 
   /** Os campos do produto que o formulário edita. */
-  const camposDoFormulario = (p: ProdutoDaTelaV1): Record<string, unknown> => ({
+  const camposDoFormulario = (p: DadosDoProduto): Record<string, unknown> => ({
     nome: p.nome,
     nomeBusca: nomeDeBusca(p.nome),
-    precoCentavos: centavosDeReais(Number(p.preco) || 0),
+    precoCentavos: p.precoCentavos,
     categoriaId: p.categoriaId || null,
     colecaoId: p.colecaoId || null,
   });
@@ -112,7 +111,7 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
     }, aoMudar);
   }
 
-  async function criar(p: ProdutoDoFormularioV2): Promise<Result<{ readonly id: string }>> {
+  async function criar(p: DadosDoProduto): Promise<Result<{ readonly id: string }>> {
     const foto = p.fotoUrl || '';
     let medidas: MedidasDaFoto | null = null;
     if (foto) {
@@ -124,7 +123,8 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
       const limite = await ctx.limites.conferir(recurso);
       if (!limite.ok) return limite;
     }
-    const acerto = await acertoPara(Number(p.estoque || 0));
+    const estoqueInicial = p.estoqueInicial ?? 0;
+    const acerto = await acertoPara(estoqueInicial);
     if (!acerto.ok) return acerto;
     const id = ctx.geradorDeId.novoId();
     const r = await gravarEConfirmar(ctx.unidadeDeTrabalho, (lote) => {
@@ -158,7 +158,7 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
         { acao: 'criar', resumo: `Produto "${p.nome}" criado` },
         id,
       );
-      const custo = centavosDeReais(Number(p.precoCusto) || 0);
+      const custo = p.custoCentavos ?? centavos(0);
       custos.criar(lote, { porVariante: { [id]: custoComHistorico(custo) } }, { acao: 'criar', resumo: '' }, id);
       if (medidas) {
         const gravada = fotos.criar(lote, { dataUrl: foto, ...medidas }, { acao: 'criar', resumo: '' }, id);
@@ -166,7 +166,7 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
       } else {
         contar(lote, 'produtos', 1, produto.auditoriaId);
       }
-      acerto.valor?.(lote, { produtoId: id, varianteId: id, delta: Number(p.estoque || 0), motivo: 'Estoque inicial' });
+      acerto.valor?.(lote, { produtoId: id, varianteId: id, delta: estoqueInicial, motivo: 'Estoque inicial' });
     });
     return r.ok ? sucesso({ id }) : r;
   }
@@ -175,18 +175,18 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
    * Edição: o produto (versão nova), o custo (só se mudou, acrescentando ao histórico) e a foto (só se mudou). O estoque
    * não é alterado aqui (F7-T08, A4): ajustes absolutos ficam no fluxo próprio de estoque ("Definir estoque"). Com a
    * foto trocada, a edição roda em transação: o documento da foto não fica no cache e a versão dele vem do servidor.
-   * F11-T07.c (AF-10): `anterior` é o produto como o formulário o abriu. A foto mudou se o formulário a mudou (e não se
-   * difere da miniatura de agora), e o produto que outro aparelho gravou depois disso recusa a edição
-   * (`concorrencia.conflito`, §4.4).
+   * F11-T07.c (AF-10): `anterior` é o produto como o formulário o abriu (a entidade, F13-T02). A foto mudou se o
+   * formulário a mudou (e não se difere da miniatura de agora), e o produto que outro aparelho gravou depois disso
+   * recusa a edição (`concorrencia.conflito`, §4.4).
    */
   async function atualizar(
     id: string,
-    p: ProdutoDoFormularioV2,
-    anterior: Readonly<Record<string, unknown>> | null = null,
+    p: DadosDoProduto,
+    anterior: Pick<Produto, 'versao' | 'fotoUrl'> | null = null,
   ): Promise<Result<void>> {
     const doCache = await base.lerDoCache(id);
     if (!doCache) return falha(erroApp(DOCUMENTO_INEXISTENTE, { detalhes: { colecao: PRODUTOS, id } }));
-    const versaoAberta = typeof anterior?.['versao'] === 'number' ? anterior['versao'] : null;
+    const versaoAberta = anterior?.versao ?? null;
     const desatualizado = (atual: Dados): Result<void> | null =>
       versaoAberta !== null && atual['versao'] !== versaoAberta
         ? falha(
@@ -198,7 +198,7 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
     const conflitoNoCache = desatualizado(doCache);
     if (conflitoNoCache) return conflitoNoCache;
     const foto = p.fotoUrl || '';
-    const fotoNoFormulario = anterior ? textoOu(anterior['fotoUrl'], '') : textoOu(doCache['miniatura'], '');
+    const fotoNoFormulario = anterior ? (anterior.fotoUrl ?? '') : textoOu(doCache['miniatura'], '');
     const fotoMudou = foto !== fotoNoFormulario;
     let medidas: MedidasDaFoto | null = null;
     if (fotoMudou && foto) {
@@ -218,7 +218,7 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
       base.entidades.editar(escritas, id, ant.produto, campos, { acao: mudouPreco ? 'mudarPreco' : 'editar' });
       const varianteId = idsDasVariantes(id, ant.produto)[0] ?? id;
       if (veCusto) {
-        const custo = centavosDeReais(Number(p.precoCusto) || 0);
+        const custo = p.custoCentavos ?? centavos(0);
         const atual = custosPorVariante(ant.custos)[varianteId];
         if (!ant.custos) {
           custos.criar(escritas, { porVariante: { [varianteId]: custoComHistorico(custo) } }, { acao: 'criar' }, id);

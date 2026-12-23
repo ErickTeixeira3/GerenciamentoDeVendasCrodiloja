@@ -4,7 +4,7 @@
 import { AlertTriangle, Check, Edit3, History, Layers, Minus, Plus, X } from 'lucide-react';
 import { memo } from 'react';
 
-import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
+import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { DepositoDaTela } from './useEstoque';
@@ -47,8 +47,10 @@ export const LinhaDoEstoque = memo(function LinhaDoEstoque(props: PropsDaLinha) 
         </div>
         <div className={css.nome}>{p.nome}</div>
         <div className={css.precos}>
-          {t('estoque.linha.preco', { preco: formatarReaisV1(p.preco) })}
-          {p.precoCusto > 0 && t('estoque.linha.custo', { custo: formatarReaisV1(p.precoCusto) })}
+          {t('estoque.linha.preco', { preco: formatarCentavosV1(p.precoCentavos) })}
+          {p.custoCentavos !== null &&
+            p.custoCentavos > 0 &&
+            t('estoque.linha.custo', { custo: formatarCentavosV1(p.custoCentavos) })}
         </div>
       </div>
 

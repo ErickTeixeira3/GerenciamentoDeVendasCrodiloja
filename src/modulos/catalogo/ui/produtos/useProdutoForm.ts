@@ -1,31 +1,32 @@
 // O formulário do produto (F5-T05.b, F7-T09; antes `ProdutosManager.jsx` 96-113 e 231-336): nasce uma vez do produto
 // (novo começa sem categoria e sem coleção: M13 corrigido) e os snapshots não o reiniciam (M12).
-// A foto é convertida para WebP no aparelho e vai no documento (D-82).
+// A foto é convertida para WebP no aparelho e vai no documento (D-82). O preço é digitado em reais (D-81) e lido em
+// centavos direto do campo, sem ida e volta em reais (F13-T02).
 import { useState } from 'react';
 
-import { reaisDeCentavos } from '@plataforma/dominio/dinheiro';
-import { formatarReaisV1, lerCampoDeReaisV1, mascararCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
+import { formatarCentavosV1, lerCampoDeReaisV1, mascararCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
 import { existeNomeDuplicado } from '@plataforma/dominio/texto';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { converterParaWebp } from '@plataforma/ui/imagem/converterParaWebp';
-import type { AcoesDoCatalogo, ProdutoDoFormularioV1 } from '../dependencias';
-import type { ClassificacaoDaTela, ProdutoDaTela } from './produtoDaTela';
-
-const reaisDoCampo = (texto: string) => reaisDeCentavos(lerCampoDeReaisV1(texto));
+import type { ClassificacaoDoCatalogo, DadosDoProduto } from '../../dominio/entidades';
+import type { AcoesDoCatalogo } from '../dependencias';
+import type { ProdutoDaTela } from './produtoDaTela';
 
 export function useProdutoForm(
   produto: ProdutoDaTela | null,
-  _categorias: readonly ClassificacaoDaTela[],
-  _colecoes: readonly ClassificacaoDaTela[],
+  _categorias: readonly ClassificacaoDoCatalogo[],
+  _colecoes: readonly ClassificacaoDoCatalogo[],
   acoes: AcoesDoCatalogo['produtos'],
   aoFechar: () => void,
   produtosExistentes: readonly ProdutoDaTela[] = [],
 ) {
   const [nome, setNome] = useState(() => produto?.nome ?? '');
-  const [preco, setPreco] = useState(() => (produto?.preco ? formatarReaisV1(produto.preco) : ''));
-  const [precoCusto, setPrecoCusto] = useState(() => (produto?.precoCusto ? formatarReaisV1(produto.precoCusto) : ''));
+  const [preco, setPreco] = useState(() => (produto?.precoCentavos ? formatarCentavosV1(produto.precoCentavos) : ''));
+  const [precoCusto, setPrecoCusto] = useState(() =>
+    produto?.custoCentavos ? formatarCentavosV1(produto.custoCentavos) : '',
+  );
   const [categoriaId, setCategoriaId] = useState(() => produto?.categoriaId ?? '');
   const [colecaoId, setColecaoId] = useState(() => produto?.colecaoId ?? '');
   const [ativo, setAtivo] = useState(() => produto?.ativo ?? true);
@@ -61,19 +62,19 @@ export function useProdutoForm(
   };
 
   const salvar = async () => {
-    const valor = reaisDoCampo(preco);
-    if (!nome.trim() || valor <= 0) {
+    const precoCentavos = lerCampoDeReaisV1(preco);
+    if (!nome.trim() || precoCentavos <= 0) {
       toast.warning(t('catalogo.form.invalido'));
       return;
     }
-    const dados: ProdutoDoFormularioV1 = {
+    const dados: DadosDoProduto = {
       nome: nome.trim(),
-      preco: valor,
-      precoCusto: reaisDoCampo(precoCusto),
-      categoriaId: categoriaId || '',
-      colecaoId: colecaoId || '',
+      precoCentavos,
+      custoCentavos: lerCampoDeReaisV1(precoCusto),
+      categoriaId: categoriaId || null,
+      colecaoId: colecaoId || null,
       ativo,
-      fotoUrl: foto || '',
+      fotoUrl: foto || null,
       ...(miniatura ? { miniatura } : {}),
     };
     if (existeNomeDuplicado(produtosExistentes, dados.nome, produto?.id)) {
@@ -81,7 +82,7 @@ export function useProdutoForm(
     }
     setSalvando(true);
     try {
-      const r = produto ? await acoes.atualizar(produto.id, dados, produto.doc) : await acoes.criar(dados);
+      const r = produto ? await acoes.atualizar(produto.id, dados, produto) : await acoes.criar(dados);
       if (r.ok) {
         toast.success(t(produto ? 'catalogo.form.atualizado' : 'catalogo.form.cadastrado', { nome: dados.nome }));
         aoFechar();

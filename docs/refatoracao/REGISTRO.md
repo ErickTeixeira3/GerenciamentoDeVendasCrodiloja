@@ -237,6 +237,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0211](#r-0211) | 2026-12-22 | F12-T08 | R10 (`v2.0.2`) publicada na produção: Hosting `4a59d9bed682d572` e ruleset `96484a9a-…` do `47fda34` (rollback `8585496fcf77fb2e` / `0303d5af-…`), backup `pre-deploy-47fda34` e fumaça ok; versão mínima com nova simulação (`5D47B1F9`), à espera de pedido | **Sim** (hosting, regras) |
 | [R-0212](#r-0212) | 2026-12-22 | F12-T08 | R10 concluída: `versaoMinimaApp` `2.0.2` na produção (código `5D47B1F9`), backup `pos-r10` com `audit:schema` e `audit:invariantes` ok e `audit:recalcular` sem diferenças, tag local `v2.0.2` no `47fda34`; F12 encerrada | **Sim** (dados: `Sistema/app`) |
 | [R-0213](#r-0213) | 2026-12-22 | F13-T01 | Sessão sobre as entidades: um listener tipado por coleção (os saldos à parte; as regras sem a 2ª escuta de `Origens`) e as listas das telas calculadas delas por conversores provisórios dos módulos donos (D-97: propostas A a D da F13); testes de integração e de unidade no listener tipado; bundle `depoisDoLogin` 252 e `todos` 469 kB | Não |
+| [R-0214](#r-0214) | 2026-12-23 | F13-T02 | Catálogo sobre as entidades: as abas de Produtos, Categorias, Coleções e Estoque leem os produtos (com os saldos) e as classificações como entidades, e o formulário grava `DadosDoProduto`, em centavos, sem ida e volta em reais (`formatarCentavosV1`); D-98 (base `f13-base` do `test:visual`, teste visual do PDV na F15-T03 e a F13 sem pausa) | Não |
 
 ## Modelo de entrada
 
@@ -7235,3 +7236,80 @@ Copie o bloco abaixo para cada entrada nova.
   - da F13-T02 à T07, o `test:visual` compara com a base `f13-base` (as telas do HEAD antes da F13), porque as capturas "antes" estão desatualizadas desde a F7. Ficam para o usuário decidir, sem tarefa no plano hoje:
     - refazer as capturas "antes";
     - corrigir o texto esperado no teste "PDV › descontos promoções e desconto da regra" (`tests/visual/telas.spec.ts:53`), que não passa desde a F7. A D-97 (B) mantém os testes visuais intactos na F13.
+
+## R-0214
+
+**2026-12-23 · F13-T02 · Catálogo sobre as entidades: produtos, categorias e coleções em centavos nas telas de Produtos e Estoque (AF-25, D-97, D-98)**
+
+- **Decisões e IDs:** F13-T02; AF-25; D-98 (nova: base do `test:visual` na F13 e a fase sem pausa entre as tarefas), D-97 (A e B), D-81, D-84, D-72 e D-73; A2, A4, M12 e M13 (sem mudança); PROD-04, PROD-11, PROD-14 a PROD-18, EST-07 e EST-08 (o código que os atende mudou, os testes que os cobrem continuam); DoD-04 (em andamento até a F13-T07).
+- **Liberação do usuário:** na conversa de 2026-12-23, depois do relatório da F13-T01 e da recomendação de comparar a F13 com a base `f13-base` e de levar a correção do teste visual do PDV para a F15: "Nao precisa refazer as capturas e siga como voce recomentou. Execute a fase 13 por completo". Isso virou a D-98:
+  - o `test:visual` da F13 compara com `crodiloja-dados\capturas\f13-base` (R-0213), e as capturas "antes" não são refeitas;
+  - o teste visual "PDV › descontos promoções e desconto da regra" (`tests/visual/telas.spec.ts`), que falha também no `1d98423`, é corrigido na F15-T03 (a ficha ganhou o item);
+  - a F13 segue da T02 à T07 sem parar entre as tarefas, com um commit e uma entrada por tarefa.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0214)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao`, do `test:e2e` e do `test:visual`. Nada foi lido nem gravado na produção nem na homologação.
+- **O que foi feito:**
+  1. **Plataforma:** `src/plataforma/dominio/dinheiroLegado.ts` ganhou `formatarCentavosV1(valor: Centavos)`, o mesmo "R$ 1234,56" do `formatarReaisV1`, de um valor em centavos (D-81: a tela continua mostrando e lendo reais; só a conta passa a ser em centavos).
+  2. **Catálogo, domínio:** `dominio/entidades.ts` ganhou `DadosDoProduto`, o que o formulário grava: `nome`, `precoCentavos`, `custoCentavos`, `categoriaId` e `colecaoId` (`null` sem), `ativo`, `fotoUrl`, `miniatura` e `estoqueInicial` (só no cadastro; a tela não o envia desde a F7-T08, A4).
+  3. **Catálogo, infra:**
+     - `infra/produtoV2.ts`: saíram os tipos `ProdutoDaTelaV1` e `ProdutoDoFormularioV2` (preço em reais e `unknown`);
+     - `infra/repositoriosV2.ts`: `produtos.criar` e `produtos.atualizar` recebem `DadosDoProduto` e gravam o `precoCentavos` e o custo como vieram, sem o `centavosDeReais(Number(...) || 0)`; o `anterior` da edição (F11-T07.c, AF-10) passa a ser a entidade aberta (`Pick<Produto, 'versao' | 'fotoUrl'>`), e não o objeto da lista da tela.
+  4. **Catálogo, telas (`ui/`):**
+     - `produtos/produtoDaTela.ts` (reescrito): o `ProdutoDaTela` passa a ser o `Produto` mais o saldo (`estoque`, a soma dos depósitos da loja, e `estoquePorDeposito`), com a mesma soma por variante do conversor da T01; `produtosEmOrdem(produtos, saldos)` e `classificacoesEmOrdem(lista)` tiram os excluídos e ordenam por nome (pt-BR, sem diferenciar maiúsculas e acentos), como a lista da tela fazia; `useProdutosDaTela(produtos, saldos)` lê as duas stores e entrega `[]` até as duas chegarem, como o listener que juntava os saldos;
+     - `dependencias.ts`: as `ListasDoCatalogo` são as stores das entidades (`produtos`, `saldos`, `categorias` e `colecoes`); as ações recebem `DadosDoProduto`; saiu o `ProdutoDoFormularioV1`;
+     - `produtos/useProdutoForm.ts`: abre o preço e o custo com `formatarCentavosV1` e grava o que o `lerCampoDeReaisV1` lê (já em centavos), sem passar por reais; sem categoria ou coleção, grava `null` (o repositório já gravava `null` para `''`); a edição envia a entidade como `anterior`;
+     - `produtos/AbaDeProdutos.tsx`, `CartaoDoProduto.tsx` e `ProdutoFormModal.tsx`: a entidade (o lucro, o preço e o custo em centavos, `temFoto` da entidade); `taxonomia/AbaDaTaxonomia.tsx` e `LinhaDaTaxonomia.tsx`: as classificações da entidade, e a contagem de produtos de cada uma só com os não excluídos, como a lista da tela;
+     - `publico/ui/telas.ts`: exporta `useProdutosDaTela`, `produtosEmOrdem`, `classificacoesEmOrdem` e o tipo `ProdutoDaTela` para o estoque;
+     - `ui/listasDaTelaV1.ts`: o comentário diz quem ainda usa as listas (abaixo, em divergência da ficha).
+  5. **Estoque, telas (`ui/`):** a aba de estoque também lê os produtos, as categorias e as coleções como entidades, porque usa o mesmo `ProdutoDaTela` do catálogo:
+     - `dependencias.ts`: as `ListasDoEstoque` recebem as stores de `produtos`, `saldos`, `categorias` e `colecoes`; `depositos` e `origens` continuam na lista da tela até a F13-T03;
+     - `estoque/useEstoque.ts`: `estoqueDoProduto(p)` (novo) entrega o saldo do produto ao domínio do estoque (`EstoqueDoProdutoV1`), no lugar do `estoqueDoProdutoDeLegado(p.doc)`; o valor em estoque é calculado com o `precoCentavos` da entidade, sem o `centavosDeReais(p.preco)`, e o indicador passa a ser `valorEmCentavos`;
+     - `estoque/AbaDeEstoque.tsx`, `PainelDoDeposito.tsx` (o valor em estoque formatado do mesmo jeito), `LinhaDoEstoque.tsx` (preço e custo com `formatarCentavosV1`; o custo só aparece com valor maior que zero, como antes), `TransferenciaModal.tsx`, `depositos/DepositosModal.tsx`, `reposicao/useReposicao.ts` e `slots/SlotDefinirEstoque.tsx`: `estoqueDoProduto(p)`.
+  6. **`app/`:** `layout/dependenciasDeProdutos.ts` entrega ao catálogo e ao estoque as stores de `sessao.colecoes`; só os depósitos e as origens ainda vêm de `sessao.listasDaTelaV1`.
+- **Por quê:** AF-25 (as telas do catálogo liam o formato de tela v1, com o dinheiro em reais e a ida e volta `centavos → reais → centavos` a cada gravação) e o aceite da ficha: as telas de produtos, categorias, coleções e fotos sobre as entidades, em centavos.
+- **Mudança visível e diferenças registradas (AGENTS §2.6):**
+  - nenhuma tela muda: os mesmos itens, na mesma ordem, com os mesmos valores. O E2E, o golden master e o `test:visual` contra a `f13-base` não mudaram (rodadas abaixo);
+  - o lucro do cartão é calculado sobre os centavos, e não sobre os reais: a mesma razão, sem o erro de ponto flutuante dos reais, arredondada pelo mesmo `toFixed(0)` (texto de tela, não cálculo de dinheiro);
+  - o formulário grava o valor que o campo lê, em centavos, sem a ida e volta em reais; o valor gravado é o mesmo, porque o `centavosDeReais` arredonda o que o `reaisDeCentavos` divide;
+  - sem custo gravado, o cartão de quem vê custo mostra "R$ 0,00" e a linha do estoque não mostra o custo, como antes (`custoCentavos: null` no lugar de `precoCusto: 0`); para quem não vê custo (D-29), nada muda: o cartão já não mostra a coluna.
+- **Divergência da ficha:** a ficha da T02 diz que saem o `classificacoesParaTelaV1` e o `produtosParaTelaV1`. Eles ficam, porque Preços (`dependenciasDePrecos.ts`, F13-T04), o PDV e o histórico (`dependenciasDeVendas.ts`, F13-T05 e T06) ainda os recebem. Saem com o último deles; a ficha da T02 no plano registra isso. A T02 também passou para as entidades os produtos, as categorias e as coleções da aba de estoque, que dividem o `ProdutoDaTela` com o catálogo; os depósitos e as origens ficam para a T03.
+- **Testes trocados (D-97, B), com os mesmos cenários e valores:**
+  - apoio novo: `tests/suporte/entidades.ts`, com `produtoDeTeste`, `classificacaoDeTeste` e `storeCarregada`, para os testes de tela montarem entidades e stores;
+  - `src/modulos/catalogo/ui/TelaDeProdutos.test.tsx` e `src/modulos/estoque/ui/estoque/AbaDeEstoque.test.tsx`: os mesmos produtos (Botton de R$ 10,00 com custo de R$ 4,00 e Adesivo de R$ 3,00, inativo) como entidades em centavos, com os saldos numa store à parte; os depósitos e as origens do estoque continuam como lista da tela;
+  - `tests/unidade/catalogoV2.test.ts`: os formulários em centavos (R$ 12,50 e R$ 4,00; na edição, R$ 15,00 e R$ 5,00), o `estoque` do formulário como `estoqueInicial`; a lista da tela sai do `produtosEmOrdem` e as classificações do `classificacoesEmOrdem`; os campos esperados são os da entidade (`precoCentavos: 1250` e `custoCentavos: 400` no lugar de `preco: 12.5` e `precoCusto: 4`; sem custo, `custoCentavos: null`, e sem foto, categoria ou coleção, `null` no lugar de `''`); a conferência do `allWithDeleted` virou a do listener, que entrega os 2 produtos, o excluído inclusive. Dois casos mudaram de nome: "a tela recebe a entidade com os mesmos dados, em centavos, e o total somado dos depósitos (A2)" e "criam, renomeiam e excluem com auditoria; a tela recebe as não excluídas em ordem";
+  - `tests/unidade/catalogoFotosV2.test.ts` e `tests/unidade/vendasV2.test.ts`: os formulários em centavos (na venda, Camiseta de R$ 50,00 com custo de R$ 20,00 e estoque inicial 10, e Boné de R$ 30,00 com custo de R$ 15,00 e estoque inicial 5);
+  - `src/plataforma/dominio/dinheiro.test.ts`: o `formatarCentavosV1` dá o mesmo texto do `formatarReaisV1` (R$ 1234,50 e R$ -0,29);
+  - integração: `correcoesF11.test.ts` (os formulários em centavos; o formulário da foto concorrente abre a entidade pelo `produtosEmOrdem`), `casosDeUsoF7.test.ts` (o Pin de R$ 5,00, editado para R$ 6,00) e `repositorios.test.ts` (R$ 5,00).
+- **Arquivos:**
+  - novo: `tests/suporte/entidades.ts`;
+  - alterados:
+    - `src/plataforma/dominio/{dinheiroLegado.ts, dinheiro.test.ts}`;
+    - catálogo: `dominio/entidades.ts`, `infra/{produtoV2.ts, repositoriosV2.ts}`, `publico/ui/telas.ts`, `ui/{dependencias.ts, listasDaTelaV1.ts, TelaDeProdutos.test.tsx}`, `ui/produtos/{produtoDaTela.ts, useProdutoForm.ts, AbaDeProdutos.tsx, CartaoDoProduto.tsx, ProdutoFormModal.tsx}` e `ui/taxonomia/{AbaDaTaxonomia.tsx, LinhaDaTaxonomia.tsx}`;
+    - estoque: `ui/dependencias.ts`, `ui/estoque/{AbaDeEstoque.tsx, AbaDeEstoque.test.tsx, useEstoque.ts, PainelDoDeposito.tsx, LinhaDoEstoque.tsx, TransferenciaModal.tsx}`, `ui/depositos/DepositosModal.tsx`, `ui/reposicao/useReposicao.ts` e `ui/slots/SlotDefinirEstoque.tsx`;
+    - `src/app/layout/dependenciasDeProdutos.ts`;
+    - `tests/unidade/{catalogoV2.test.ts, catalogoFotosV2.test.ts, vendasV2.test.ts}` e `tests/integracao/{casosDeUsoF7.test.ts, correcoesF11.test.ts, repositorios.test.ts}`;
+  - documentação:
+    - plano: a D-98; nas regras da F13, a D-98; a T02 concluída, com o que fica para depois; na ficha da F15-T03, a correção do teste visual do PDV;
+    - MAPA: as linhas das categorias (68-134), do `subscribeProducts` (390-424), do `addProduct` (425-467) e do `updateProduct` (468-544) da fachada, e as do modal do produto (370-476), de excluir e ativar (477-506), da lista de produtos (941-1521) e da seção de estoque (1522-2438) do `ProdutosManager`, com o destino real;
+    - matriz de verificação: sem mudança (os itens citam os arquivos de teste, que continuam; nenhum item novo, 217 itens);
+    - este registro.
+- **Como verificar:**
+  - `npx vitest run src/modulos/catalogo src/modulos/estoque tests/unidade/catalogoV2.test.ts tests/unidade/catalogoFotosV2.test.ts src/plataforma/dominio/dinheiro.test.ts`;
+  - `npm run test:integracao`, `npm run test:e2e` e `CRODILOJA_CAPTURAS=f13-base npm run test:visual`;
+  - `rg "ProdutoDaTelaV1|ProdutoDoFormulario|estoqueDoProdutoDeLegado|\.doc\[" src/modulos/catalogo src/modulos/estoque/ui src/app` não acha nada (o `estoqueDoProdutoDeLegado` fica no domínio do estoque, para os testes e o diferencial, até a F13-T03 e a T07).
+- **Rodadas:**
+  - `npm run verify`: 218 arquivos, 1.239 testes, 97,2% dos branches no domínio; `check:bundle`: abertura 139,19 de 140 kB, depois do login 251,51 de 252 e todos 468,56 de 469 (0,36 kB a mais que na T01, com as entidades e a conversão convivendo até a T07; sem mudar os limites);
+  - `npm run knip`: nada; `npm run check:dependencias`: 0 violações;
+  - `npm run test:integracao`: 8 arquivos, 53 testes aprovados;
+  - `npm run test:golden`: 118 vendas da semente, 0 diferenças;
+  - `npm run test:e2e`: 76 aprovados na 1ª rodada (7,8 min);
+  - `CRODILOJA_CAPTURAS=f13-base npm run test:visual` (D-98): 34 aprovados e 2 falhas (5,9 min). As falhas são as do "PDV › descontos promoções e desconto da regra", nos dois temas, que falham também na base (o texto "Combo 3 Bottons:" que o teste espera não existe desde a F7; R-0213) e ficam para a F15-T03. As telas de Produtos, Estoque, Categorias, Coleções, reposição, depósitos e foto ampliada, nos dois temas e nos três tamanhos, são iguais às da base.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado; sai na R11 (F15), com a F13.
+- **Riscos e pontos de atenção:**
+  - o catálogo e o estoque calculam o `ProdutoDaTela` cada um com o seu `useProdutosDaTela`; com a sessão em `<Activity>`, só a aba aberta recalcula;
+  - até a F13-T06, a sessão ainda calcula a lista de produtos no formato v1 para Preços, PDV e histórico.
+- **Como reverter:** `git revert` do commit. Nenhum dado nem regra mudou.
+- **Pendências geradas:**
+  - F13-T03: depósitos e origens do estoque sobre as entidades, a saída do `consultarEstoqueV1` e do `depositosParaTelaV1` e o sentinela `'all'`; o `estoqueDoProduto` passa a entregar o saldo ao domínio v2 do estoque;
+  - F13-T04 a T06: o último consumidor do `produtosParaTelaV1` e do `classificacoesParaTelaV1` os remove;
+  - F15-T03: o teste visual "PDV › descontos" (D-98).

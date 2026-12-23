@@ -8,9 +8,9 @@ import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import type { DadosDoSlot } from '@plataforma/ui/layout/Slots';
-import { consultarEstoqueV1, estoqueDoProdutoDeLegado } from '../../dominio/estoqueV1';
+import { consultarEstoqueV1 } from '../../dominio/estoqueV1';
 import { ContextoDoEstoque, type DependenciasDoEstoque } from '../dependencias';
-import { depositosDaTela } from '../estoque/useEstoque';
+import { depositosDaTela, estoqueDoProduto } from '../estoque/useEstoque';
 import css from './SlotDefinirEstoque.module.css';
 
 const VAZIO = Object.freeze({ depositos: [] });
@@ -29,7 +29,7 @@ function ControleDefinir({ produto, deps }: { readonly produto: ProdutoDaTela; r
   const [valor, setValor] = useState('0');
   const [salvando, setSalvando] = useState(false);
 
-  const estoqueProduto = useMemo(() => estoqueDoProdutoDeLegado(produto.doc), [produto.doc]);
+  const estoqueProduto = useMemo(() => estoqueDoProduto(produto), [produto]);
   const ativoId = depositos.some((d) => d.id === depositoId) ? depositoId : padraoId;
   const saldoNoDeposito = ativoId ? consultarEstoqueV1(estoqueProduto, ativoId, depositoPadraoReal) : produto.estoque;
 

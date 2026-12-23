@@ -2,6 +2,7 @@
 // liga catálogo, estoque, origens, precificação, promoções, pagamentos, vendas e relatórios sobre `criarContextoV2EmMemoria`
 // e valida 100% dos documentos gravados contra os esquemas v2.
 import { describe, expect, it } from 'vitest';
+import { centavos } from '@plataforma/dominio/dinheiro';
 
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
 import { ESQUEMAS_DO_CATALOGO } from '@modulos/catalogo/modulo.esquemas';
@@ -118,9 +119,9 @@ describe('vendas v2 (repositório e integração em memória)', () => {
 
     const prod = await s.catalogo.produtos.criar({
       nome: 'Camiseta P',
-      preco: 50,
-      precoCusto: 20,
-      estoque: 10,
+      precoCentavos: centavos(5000),
+      custoCentavos: centavos(2000),
+      estoqueInicial: 10,
       categoriaId: cat.valor.id,
       colecaoId: '',
     });
@@ -297,7 +298,12 @@ describe('vendas v2 (repositório e integração em memória)', () => {
     const orig = await s.origens.origens.criar('Feira', null);
     expect(dep.ok && orig.ok).toBe(true);
     if (!dep.ok || !orig.ok) return;
-    await s.catalogo.produtos.criar({ nome: 'Boné', preco: 30, precoCusto: 15, estoque: 5 });
+    await s.catalogo.produtos.criar({
+      nome: 'Boné',
+      precoCentavos: centavos(3000),
+      custoCentavos: centavos(1500),
+      estoqueInicial: 5,
+    });
     const reg = await s.vendas.casosDeUso.registrar({
       origemId: orig.valor.id,
       origemNome: 'Feira',

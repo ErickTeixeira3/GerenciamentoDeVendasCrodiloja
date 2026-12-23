@@ -3,12 +3,12 @@
 import { Check, Edit3, Layers, Trash2, X } from 'lucide-react';
 
 import { t } from '@plataforma/i18n/t';
-import type { ClassificacaoDaTela } from '../produtos/produtoDaTela';
+import type { ClassificacaoDoCatalogo } from '../../dominio/entidades';
 import type { TipoDeTaxonomia } from './tipo';
 import css from './AbaDaTaxonomia.module.css';
 
 export interface PropsDaLinha {
-  readonly item: ClassificacaoDaTela;
+  readonly item: ClassificacaoDoCatalogo;
   readonly tipo: TipoDeTaxonomia;
   readonly produtos: number;
   /** O nome em edição; `null` = não está sendo editada. */

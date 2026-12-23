@@ -1,7 +1,9 @@
-// O formato de hoje das listas do catálogo (F13-T01; D-84, D-97; provisório até a F13-T02): os adaptadores que
-// estavam na infra (`produtoParaTelaV2` e `classificacaoParaTela`) montam, das entidades da sessão, o que as telas e os
-// módulos de cima ainda recebem: só os ativos, em ordem de nome, com o preço e o custo em reais e o estoque dos
-// depósitos da loja juntado (com o estoque v2, o total é a soma real dos depósitos, A2).
+// O formato de hoje das listas do catálogo (F13-T01; D-84, D-97; provisório): os adaptadores que estavam na infra
+// (`produtoParaTelaV2` e `classificacaoParaTela`) montam, das entidades da sessão, o que as telas dos módulos de cima
+// ainda recebem: só os ativos, em ordem de nome, com o preço e o custo em reais e o estoque dos depósitos da loja
+// juntado (com o estoque v2, o total é a soma real dos depósitos, A2). Desde a F13-T02, as telas do catálogo e do
+// estoque leem as entidades (`produtos/produtoDaTela.ts`); estas listas ficam para as de preços (F13-T04), do PDV
+// (F13-T05) e do histórico (F13-T06), e saem com a última.
 import { reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import { compararNomesDaTelaV1, listaDaTelaV1 } from '@plataforma/ui/dados/listaDaTelaV1';
 import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';

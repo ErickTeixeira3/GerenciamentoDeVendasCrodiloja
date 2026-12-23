@@ -3,7 +3,7 @@
 // As telas antigas mostram "R$ 1234,56", sem separador de milhar, e mascaram o campo de preço com os dígitos ÷ 100.
 // Estas funções reproduzem isso para a F2-T10 trocar as cópias sem mudar nada na tela. O formato com milhar
 // (`formatarMoeda`) entra tela a tela na F5, junto com os textos (F4-T07), e este arquivo sai na F5-T08.
-import { bpDePercentual, centavos, centavosDeReais, type Ajuste, type Centavos } from './dinheiro';
+import { bpDePercentual, centavos, centavosDeReais, reaisDeCentavos, type Ajuste, type Centavos } from './dinheiro';
 
 /** Número gravado de hoje (às vezes texto) → número; inválido → 0. É o `Number(x) || 0` das telas e do service. */
 export function numeroV1(valor: unknown): number {
@@ -22,6 +22,9 @@ export function ajusteDeLegado(tipo: unknown, valor: unknown): Ajuste {
 export function formatarReaisV1(reais: number): string {
   return `R$ ${reais.toFixed(2).replace('.', ',')}`;
 }
+
+/** O mesmo "R$ 1234,56", de um valor em centavos (F13-T02: as telas leem as entidades, em centavos; D-81). */
+export const formatarCentavosV1 = (valor: Centavos): string => formatarReaisV1(reaisDeCentavos(valor));
 
 /** Máscara dos campos de preço: só os dígitos, ÷ 100 ("1a2b3" → "R$ 1,23"); sem dígitos → "". */
 export function mascararCentavosV1(digitado: string): string {

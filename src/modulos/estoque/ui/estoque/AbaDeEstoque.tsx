@@ -9,7 +9,7 @@ import { useValores } from '@plataforma/ui/dados/useValores';
 import { useEstadoDaAba } from '@plataforma/ui/layout/abas';
 import { AcaoDaAba } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
-import { GruposDeProdutos, type ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
+import { GruposDeProdutos, useProdutosDaTela, type ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { Eixo } from '@modulos/catalogo/publico/dominio';
 import { DepositosModal } from '../depositos/DepositosModal';
 import { useDependenciasDoEstoque } from '../dependencias';
@@ -22,7 +22,7 @@ import { FiltrosDoEstoque } from './FiltrosDoEstoque';
 import { useEstoque } from './useEstoque';
 import css from './AbaDeEstoque.module.css';
 
-const SEM_DADOS = Object.freeze({ produtos: [], categorias: [], colecoes: [], depositos: [], origens: [] });
+const SEM_DADOS = Object.freeze({ categorias: [], colecoes: [], depositos: [], origens: [] });
 
 export default function AbaDeEstoque() {
   const { listas, depositoSelecionado, acoes } = useDependenciasDoEstoque();
@@ -31,9 +31,19 @@ export default function AbaDeEstoque() {
   const podeEditarDeposito = usePodeOpcional('deposito.editar', true);
   const podeConfigurarEstoque = usePodeOpcional('estoque.configurar', true);
   const podeGerirDepositos = podeEditarDeposito || podeConfigurarEstoque;
-  const dados = useValores(listas, SEM_DADOS);
+  const fontes = useMemo(
+    () => ({
+      categorias: listas.categorias,
+      colecoes: listas.colecoes,
+      depositos: listas.depositos,
+      origens: listas.origens,
+    }),
+    [listas],
+  );
+  const dados = useValores(fontes, SEM_DADOS);
+  const produtos = useProdutosDaTela(listas.produtos, listas.saldos);
   const { depositoId } = useValores({ depositoId: depositoSelecionado }, { depositoId: 'all' });
-  const e = useEstoque({ ...dados, depositoId, acoes });
+  const e = useEstoque({ ...dados, produtos, depositoId, acoes });
   const [repondo, setRepondo] = useState(false);
   const [transferindo, setTransferindo] = useState(false);
   const [gerenciando, setGerenciando] = useState(false);
@@ -103,8 +113,11 @@ export default function AbaDeEstoque() {
                 key={p.id}
                 produto={p}
                 estoque={e.estoqueDe(p)}
-                categoria={nomes.categorias.get(p.categoriaId) ?? t('catalogo.produto.semCategoria')}
-                colecao={nomes.colecoes.get(p.colecaoId)}
+                categoria={
+                  (p.categoriaId ? nomes.categorias.get(p.categoriaId) : undefined) ??
+                  t('catalogo.produto.semCategoria')
+                }
+                colecao={p.colecaoId ? nomes.colecoes.get(p.colecaoId) : undefined}
                 deposito={e.deposito}
                 temDepositos={e.depositos.length > 0}
                 edicao={e.editando?.id === p.id ? e.editando.valor : null}

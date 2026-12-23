@@ -3,7 +3,8 @@
 import { Edit3, Image as ImageIcon, Layers, Trash2 } from 'lucide-react';
 import { memo } from 'react';
 
-import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
+import { ZERO } from '@plataforma/dominio/dinheiro';
+import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
 import { Slot } from '@plataforma/ui/layout/Slots';
 import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
@@ -20,9 +21,9 @@ export interface PropsDoCartao {
   readonly aoAmpliarFoto: (foto: { id?: string; url: string; nome: string }) => void;
 }
 
-/** O lucro em % sobre o preço de venda, arredondado, como hoje (só com preço e custo). */
-const lucroDe = (p: ProdutoDaTela) =>
-  p.preco > 0 && p.precoCusto > 0 ? (((p.preco - p.precoCusto) / p.preco) * 100).toFixed(0) : null;
+/** O lucro em % sobre o preço de venda, arredondado, como hoje (só com preço e custo), das quantias em centavos. */
+const lucroDe = ({ precoCentavos: preco, custoCentavos: custo }: ProdutoDaTela) =>
+  preco > 0 && custo !== null && custo > 0 ? (((preco - custo) / preco) * 100).toFixed(0) : null;
 
 export const CartaoDoProduto = memo(function CartaoDoProduto({
   produto: p,
@@ -59,12 +60,12 @@ export const CartaoDoProduto = memo(function CartaoDoProduto({
         </div>
 
         <div className={css.identificacao}>
-          {p.fotoUrl || p.doc['temFoto'] === true ? (
+          {p.fotoUrl || p.temFoto ? (
             <button
               type="button"
               className={`${css.foto} ${css.fotoClicavel}`}
               title={t('catalogo.produto.verFoto')}
-              onClick={() => aoAmpliarFoto({ id: p.id, url: p.fotoUrl, nome: p.nome })}
+              onClick={() => aoAmpliarFoto({ id: p.id, url: p.fotoUrl ?? '', nome: p.nome })}
             >
               {p.fotoUrl ? (
                 <img src={p.fotoUrl} alt={p.nome} loading="lazy" decoding="async" />
@@ -86,12 +87,12 @@ export const CartaoDoProduto = memo(function CartaoDoProduto({
       <div className={css.rodape}>
         <div>
           <div className={css.rotuloDoPreco}>{t('catalogo.produto.precoVenda')}</div>
-          <div className={css.preco}>{formatarReaisV1(p.preco)}</div>
+          <div className={css.preco}>{formatarCentavosV1(p.precoCentavos)}</div>
         </div>
         {veCusto && (
           <div>
             <div className={css.rotuloDoPreco}>{t('catalogo.produto.custo')}</div>
-            <div className={css.custo}>{formatarReaisV1(p.precoCusto)}</div>
+            <div className={css.custo}>{formatarCentavosV1(p.custoCentavos ?? ZERO)}</div>
           </div>
         )}
         {podeEditar && (

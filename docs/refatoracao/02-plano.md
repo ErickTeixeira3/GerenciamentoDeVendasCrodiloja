@@ -278,6 +278,7 @@ A coluna "Origem" indica quem decidiu:
 | D-95 | **Exclusão de depósito retomável** (2026-12-21, F11-T07.a, AF-08):<br>• até 15 variantes com saldo (7 na transferência), tudo num lote só;<br>• acima disso, o estoque sai antes, em lotes auditados dentro do teto das regras (`TETO_DO_ESTOQUE_DELTA`), e o último lote desliga as origens, troca o padrão, exclui o depósito e devolve o uso, juntos;<br>• uma falha no meio deixa o depósito ativo, com as origens e o padrão, e repetir a exclusão termina o que faltou;<br>• não muda regra de negócio | Usuário (recomendação da IA aceita) | F11-T07.a, R-0199 |
 | D-96 | **O padrão excluído passa a outro depósito ativo** (2026-12-21, F11-T07.a, AF-08):<br>• com transferência, o padrão vai para o destino;<br>• sem ela, para o primeiro dos outros depósitos ativos da loja, em ordem alfabética;<br>• sem nenhum outro, a exclusão é recusada com um aviso (a loja precisa de um depósito) | Usuário (recomendação da IA aceita) | F11-T07.a, R-0199 |
 | D-97 | **Como a F13 tira o formato de tela v1** (2026-12-22, na liberação da F13; revisa a ordem da D-84 para a F13):<br>• **A:** a F13-T01 troca de uma vez os listeners e as stores da sessão para as entidades, porque as stores são compartilhadas entre os módulos; as telas que ainda leem o formato de hoje recebem listas calculadas das entidades por conversores provisórios no `ui/` do módulo dono (exportados pelo `publico/ui`), que o `app/` junta quando a lista vem de dois módulos; da F13-T02 à T06, cada módulo tira a sua conversão, e a T07 confere que não sobrou nenhuma;<br>• **B:** os testes E2E, visuais, de golden master e diferenciais ficam intactos; os de integração e de unidade passam para o listener tipado, com os mesmos cenários e valores, e cada troca fica listada no REGISTRO;<br>• **C:** o critério da F13-T07 pega todos os tipos e conversores do formato v1 (`ObjetoDeTelaV1`, `ListaDeTelaV1`, `ObjetoDaTelaV1`, `*ParaTelaV1`, `*ParaTelaV2`, `*DeLegado` e os `legado.ts`), não só os nomes da ficha; o código v1 que só as migrações e os testes usam vai para `scripts/migrations/lib/v1/`; o `formatarReaisV1` e a digitação em reais continuam (D-81);<br>• **D:** o sentinela `'all'` do depósito (`TODOS_OS_DEPOSITOS`, proibido pelo AGENTS §2.15) sai na F13-T03, convertendo o valor já guardado no aparelho | Usuário (propostas da IA aceitas: "pode começar a F13 pela T01 com as propostas") | F13, R-0213 |
+| D-98 | **Base do `test:visual` na F13 e a fase sem pausa entre as tarefas** (2026-12-23, na liberação da F13-T02):<br>• a F13 compara as telas com as capturas de `crodiloja-dados\capturas\f13-base` (172 capturas do `1d98423`, gravadas na F13-T01, R-0213), com `CRODILOJA_CAPTURAS=f13-base npm run test:visual`; as capturas "antes" não são refeitas;<br>• o teste visual "PDV › descontos" (`tests/visual/telas.spec.ts`), que espera o texto da promoção de antes da F7 e falha também no `1d98423`, é corrigido na F15-T03;<br>• a F13 segue da T02 à T07 sem parar entre as tarefas, com um commit e uma entrada do REGISTRO por tarefa | Usuário ("Nao precisa refazer as capturas e siga como voce recomentou. Execute a fase 13 por completo") | F13, F15-T03, R-0214 |
 
 ### 2.2 Correção dos bugs do diagnóstico
 
@@ -2317,6 +2318,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 - **Um módulo por subtarefa**, em sequência (D-81), cada uma com as linhas do MAPA atualizadas (RSK-23).
 - **E2E, `test:visual` e `test:golden`** rodam em cada subtarefa.
 - **D-97 (2026-12-22):** a T01 passa a sessão inteira para as entidades, com conversores provisórios no `ui/` de cada módulo dono para as telas que ainda leem o formato de hoje; da T02 à T06, cada módulo tira a sua conversão (proposta A). Os testes E2E, visuais, de golden master e diferenciais não mudam; os de integração e de unidade passam para o listener tipado, com os mesmos cenários (proposta B). A T07 pega todos os tipos e conversores do v1 (proposta C), e o sentinela `'all'` do depósito sai na T03 (proposta D).
+- **D-98 (2026-12-23):** o `test:visual` compara com a base `crodiloja-dados\capturas\f13-base` (R-0213), sem refazer as capturas "antes"; o teste visual "PDV › descontos", que já falha na base, fica para a F15-T03. A fase segue da T02 à T07 sem pausa, com um commit por tarefa.
 
 **Tarefas**
 - **F13-T01 · Sessão sobre as entidades** (AF-25, AF-30).
@@ -2327,7 +2329,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 - **F13-T02 · Catálogo** (AF-25).
   - Telas de produtos, categorias, coleções e fotos sobre as entidades, em centavos, sem ida e volta em reais.
   - Saem `classificacoesParaTelaV1` e `produtosParaTelaV1` (`catalogo/ui/listasDaTelaV1.ts`, D-97).
-  - Status: planejada.
+  - Status: concluída (R-0214). As abas de Produtos, Categorias, Coleções e Estoque (os produtos, as categorias e as coleções) leem as entidades com os saldos (`useProdutosDaTela`), e o formulário grava `DadosDoProduto`, em centavos. O `classificacoesParaTelaV1` e o `produtosParaTelaV1` ficam enquanto Preços (T04), PDV (T05) e histórico (T06) os usam, e saem com o último deles.
 - **F13-T03 · Estoque** (AF-25).
   - Telas de estoque, depósitos e histórico sobre as entidades.
   - Sai o `consultarEstoqueV1`, e o `depositosParaTelaV1` (D-97).
@@ -2456,6 +2458,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - E2E de navegação só com o teclado em cada seção;
     - axe sem violação séria ou crítica;
     - `test:visual` com as diferenças explicadas no REGISTRO.
+  - **Teste visual do PDV** (D-98): o "PDV › descontos" (`tests/visual/telas.spec.ts`) espera o texto da promoção de antes da F7 e falha desde o `0b80f69`; passa a esperar o texto de hoje.
   - Status: planejada.
 - **F15-T04 · Documentos** (AF-39, AF-40, AF-42 a AF-47, D-92).
   - **REGISTRO:** conforme a D-92, devolver o texto original das R-0115, R-0116 e R-0117 a partir do histórico do git e descartar a alteração não commitada que apaga linhas da R-0115; mais uma entrada nova que corrige as afirmações do AF-40.

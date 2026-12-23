@@ -1,23 +1,10 @@
 // Mapper v2 do produto (F6-T02.c, F13-T01; D-29, D-51, D-84): o produto v2 como o código novo o vê (com o custo de
 // `ProdutosCustos` juntado), e a porta do estoque que o catálogo recebe do `app/` (o módulo de estoque está acima; a
-// infra não importa outro módulo, D-72). O formato de hoje das telas fica em `ui/listasDaTelaV1.ts` (F13-T01).
+// infra não importa outro módulo, D-72). O formulário grava `DadosDoProduto`, em centavos (F13-T02).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { centavos, type Centavos } from '@plataforma/dominio/dinheiro';
 import type { Result } from '@plataforma/dominio/erros';
 import type { Produto } from '../dominio/entidades';
-
-/** O produto como a tela o envia (`ProdutosManager`): preços em reais, ids de categoria e coleção. */
-export interface ProdutoDaTelaV1 {
-  readonly nome: string;
-  readonly preco: unknown;
-  readonly precoCusto?: unknown;
-  readonly categoriaId?: string;
-  readonly colecaoId?: string;
-  readonly fotoUrl?: string;
-  readonly ativo?: unknown;
-  readonly estoque?: unknown;
-  readonly estoquePorDeposito?: unknown;
-}
 
 /** O acerto do campo de estoque do formulário (até a F7-T08, A4), gravado pelo estoque no lote do produto. */
 export type AcertoDoCatalogo = (
@@ -37,14 +24,11 @@ export interface EstoqueDoCatalogoV2 {
 export interface OpcoesDoCatalogoV2 {
   readonly estoque: EstoqueDoCatalogoV2;
   /**
-   * A conta vê custo (D-29: `ProdutosCustos` só é lida por quem vê custo)? Sem custo, a tela recebe `precoCusto: 0`
-   * e a edição não toca no custo. Padrão: vê.
+   * A conta vê custo (D-29: `ProdutosCustos` só é lida por quem vê custo)? Sem custo, o produto chega com
+   * `custoCentavos: null` e a edição não toca no custo. Padrão: vê.
    */
   readonly veCusto?: boolean;
 }
-
-/** O produto do formulário, com a miniatura que a tela puder gerar (opcional). */
-export type ProdutoDoFormularioV2 = ProdutoDaTelaV1 & { readonly miniatura?: string | null };
 
 /** Quantidade do formulário que não é inteira. */
 export const ESTOQUE_INVALIDO = 'catalogo.estoqueInvalido';

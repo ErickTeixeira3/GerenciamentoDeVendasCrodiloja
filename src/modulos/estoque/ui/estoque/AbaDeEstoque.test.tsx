@@ -10,6 +10,8 @@ import { sucesso } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
 import type { StoreDeSelecao } from '@plataforma/ui/dados/selecao';
 import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
+import { produtoDeTeste, storeCarregada } from '../../../../../tests/suporte/entidades';
 import { LugarDaAcao, ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
 import type { AcoesDoEstoque } from '../dependencias';
 import { ProvedorDoEstoque } from '../ProvedorDoEstoque';
@@ -26,10 +28,11 @@ function selecao(inicial: string): StoreDeSelecao {
   return Object.assign(s, { escolher: (id: string) => s.receber(id) });
 }
 
-const PRODUTOS: ListaDeTelaV1 = [
-  { id: 'p1', nome: 'Botton', preco: 10, estoque: 7, estoquePorDeposito: { d1: 5, d2: 2 }, categoriaId: '' },
-  { id: 'p2', nome: 'Zíper', preco: 3, estoque: 0, estoquePorDeposito: {}, categoriaId: '', ativo: false },
+const PRODUTOS: readonly Produto[] = [
+  produtoDeTeste({ id: 'p1', nome: 'Botton', precoCentavos: 1000 }),
+  produtoDeTeste({ id: 'p2', nome: 'Zíper', precoCentavos: 300, ativo: false }),
 ];
+const SALDOS = { d1: { p1: 5 }, d2: { p1: 2 } };
 const DEPOSITOS: ListaDeTelaV1 = [
   { id: 'd1', nome: 'Loja', padrao: true },
   { id: 'd2', nome: 'Van', padrao: false },
@@ -77,9 +80,10 @@ afterEach(() => {
 
 async function montar() {
   const listas = {
-    produtos: lista(PRODUTOS),
-    categorias: lista([]),
-    colecoes: lista([]),
+    produtos: storeCarregada(PRODUTOS),
+    saldos: storeCarregada(SALDOS),
+    categorias: storeCarregada<readonly ClassificacaoDoCatalogo[]>([]),
+    colecoes: storeCarregada<readonly ClassificacaoDoCatalogo[]>([]),
     depositos: lista(DEPOSITOS),
     origens: lista([]),
   };

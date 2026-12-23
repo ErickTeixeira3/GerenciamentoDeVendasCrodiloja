@@ -6,29 +6,24 @@ import { useMemo, useState } from 'react';
 
 import { useEstadoDaAba } from '@plataforma/ui/layout/abas';
 
-import { centavosDeReais, reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
-import {
-  classificacoesEmOrdem,
-  produtosEmOrdem,
-  useFiltrosProdutos,
-  type ProdutoDaTela,
-} from '@modulos/catalogo/publico/ui/telas';
+import { classificacoesEmOrdem, useFiltrosProdutos, type ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import {
   filtrarEstoqueV1,
+  type ClassificacaoDoCatalogo,
   type ClassificacoesValidas,
   type FiltroDeProdutosV1,
 } from '@modulos/catalogo/publico/dominio';
 import {
   consultarEstoqueV1,
   depositoPadraoV1,
-  estoqueDoProdutoDeLegado,
   temEntradaNoDeposito,
   TODOS_OS_DEPOSITOS,
   valorEmEstoqueV1,
+  type EstoqueDoProdutoV1,
 } from '../../dominio/estoqueV1';
 import type { AcoesDoEstoque } from '../dependencias';
 
@@ -47,28 +42,34 @@ export const depositosDaTela = (lista: ListaDeTelaV1): DepositoDaTela[] =>
     descricao: typeof d['descricao'] === 'string' ? d['descricao'] : '',
   }));
 
+/** O saldo do produto da tela (a soma e os depósitos com entrada), como o domínio do estoque o lê. */
+export const estoqueDoProduto = (p: ProdutoDaTela): EstoqueDoProdutoV1 => ({
+  legado: p.estoque,
+  porDeposito: p.estoquePorDeposito,
+});
+
 /** O estoque do produto no depósito (ou a soma, em "todos"), como hoje (A2 mantido). */
 export const estoqueNoDeposito = (p: ProdutoDaTela, depositoId: string, padraoId: string | null) =>
-  consultarEstoqueV1(estoqueDoProdutoDeLegado(p.doc), depositoId || null, padraoId);
+  consultarEstoqueV1(estoqueDoProduto(p), depositoId || null, padraoId);
 
 interface Entrada {
-  readonly produtos: ListaDeTelaV1;
-  readonly categorias: ListaDeTelaV1;
-  readonly colecoes: ListaDeTelaV1;
+  /** Já em ordem e com o saldo (`useProdutosDaTela`). */
+  readonly produtos: readonly ProdutoDaTela[];
+  readonly categorias: readonly ClassificacaoDoCatalogo[];
+  readonly colecoes: readonly ClassificacaoDoCatalogo[];
   readonly depositos: ListaDeTelaV1;
   readonly depositoId: string;
   readonly acoes: AcoesDoEstoque;
 }
 
 export function useEstoque({
-  produtos: lista,
+  produtos,
   categorias: cats,
   colecoes: cols,
   depositos: deps,
   depositoId,
   acoes,
 }: Entrada) {
-  const produtos = useMemo(() => produtosEmOrdem(lista), [lista]);
   const categorias = useMemo(() => classificacoesEmOrdem(cats), [cats]);
   const colecoes = useMemo(() => classificacoesEmOrdem(cols), [cols]);
   const depositos = useMemo(() => depositosDaTela(deps), [deps]);
@@ -104,15 +105,15 @@ export function useEstoque({
     const valor = valorEmEstoqueV1(
       produtos.map((p) => ({
         ativo: p.ativo,
-        precoCentavos: centavosDeReais(p.preco),
-        estoque: estoqueDoProdutoDeLegado(p.doc),
+        precoCentavos: p.precoCentavos,
+        estoque: estoqueDoProduto(p),
       })),
       depositoId,
       padraoId,
     );
     return {
       unidades: niveis.reduce((soma, n) => soma + n, 0),
-      valorEmReais: reaisDeCentavos(valor),
+      valorEmCentavos: valor,
       negativos: niveis.filter((n) => n < 0).length,
       zerados: niveis.filter((n) => n === 0).length,
       comEstoque: niveis.filter((n) => n > 0).length,
@@ -141,7 +142,7 @@ export function useEstoque({
 
   const passo = async (p: ProdutoDaTela, delta: number) => {
     if (depositoId === TODOS_OS_DEPOSITOS) return;
-    const temEntrada = temEntradaNoDeposito(estoqueDoProdutoDeLegado(p.doc), depositoId);
+    const temEntrada = temEntradaNoDeposito(estoqueDoProduto(p), depositoId);
     const r = await acoes.ajustar({ produtoId: p.id, delta, depositoId, estoqueNaTela: estoqueDe(p), temEntrada });
     if (!r.ok) toast.error(t('estoque.ajuste.erro', { mensagem: mensagemDoErro(r.erro) }));
   };

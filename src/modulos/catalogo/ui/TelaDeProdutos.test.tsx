@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { violacoesGraves } from '../../../../tests/suporte/axe';
 import { sucesso, type Result } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
-import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { classificacaoDeTeste, produtoDeTeste, storeCarregada } from '../../../../tests/suporte/entidades';
 import type { AbaDaSecao } from '@plataforma/ui/layout/abas';
 import { ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
 import type { AcoesDoCatalogo } from './dependencias';
@@ -16,16 +16,18 @@ import AbaDeProdutos from './produtos/AbaDeProdutos';
 import AbaDeCategorias from './taxonomia/AbaDeCategorias';
 import { TelaDeProdutos } from './TelaDeProdutos';
 
-const lista = (itens: ListaDeTelaV1) => {
-  const s = criarStoreDeColecao<ListaDeTelaV1>([]);
-  s.receber(itens);
-  return s;
-};
-const PRODUTOS: ListaDeTelaV1 = [
-  { id: 'p1', nome: 'Botton', preco: 10, precoCusto: 4, estoque: 3, categoriaId: 'c1', ativo: true },
-  { id: 'p2', nome: 'Adesivo', preco: 3, estoque: 0, categoriaId: '', ativo: false },
+const PRODUTOS = [
+  produtoDeTeste({ id: 'p1', nome: 'Botton', precoCentavos: 1000, custoCentavos: 400, categoriaId: 'c1' }),
+  produtoDeTeste({ id: 'p2', nome: 'Adesivo', precoCentavos: 300, ativo: false }),
 ];
-const CATEGORIAS: ListaDeTelaV1 = [{ id: 'c1', nome: 'Chaveiros' }];
+const SALDOS = { loja: { p1: 3, p2: 0 } };
+const CATEGORIAS = [classificacaoDeTeste('c1', 'Chaveiros')];
+const listasCom = (produtos: typeof PRODUTOS) => ({
+  produtos: storeCarregada(produtos),
+  saldos: storeCarregada(SALDOS),
+  categorias: storeCarregada(CATEGORIAS),
+  colecoes: storeCarregada([]),
+});
 
 let acoes: AcoesDoCatalogo;
 let avisos: string[];
@@ -52,7 +54,7 @@ async function montar(ativa: string) {
     { sub: 'lista', rotulo: 'Produtos', contagem: 2, Tela: AbaDeProdutos },
     { sub: 'categorias', rotulo: 'Categorias', contagem: 1, Tela: AbaDeCategorias },
   ];
-  const listas = { produtos: lista(PRODUTOS), categorias: lista(CATEGORIAS), colecoes: lista([]) };
+  const listas = listasCom(PRODUTOS);
   const r = render(
     <ProvedorDasAbas valor={{ abas, ativa, irPara: () => undefined }}>
       <ProvedorDoCatalogo valor={{ listas, acoes }}>
@@ -126,11 +128,10 @@ describe('seção Produtos', () => {
     expect((screen.getByLabelText('Coleção') as HTMLSelectElement).value).toBe('');
 
     cleanup();
-    const listas = {
-      produtos: lista([...PRODUTOS, { id: 'p3', nome: 'Pin Órfão', preco: 8, categoriaId: 'apagada', ativo: true }]),
-      categorias: lista(CATEGORIAS),
-      colecoes: lista([]),
-    };
+    const listas = listasCom([
+      ...PRODUTOS,
+      produtoDeTeste({ id: 'p3', nome: 'Pin Órfão', precoCentavos: 800, categoriaId: 'apagada' }),
+    ]);
     render(
       <ProvedorDasAbas
         valor={{

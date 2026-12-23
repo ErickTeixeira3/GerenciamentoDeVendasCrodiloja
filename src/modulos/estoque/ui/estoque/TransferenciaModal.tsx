@@ -9,8 +9,8 @@ import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import type { TransferenciaDeEstoque } from '../../aplicacao/transferenciaV2';
-import { consultarEstoqueV1, estoqueDoProdutoDeLegado } from '../../dominio/estoqueV1';
-import type { DepositoDaTela } from './useEstoque';
+import { consultarEstoqueV1 } from '../../dominio/estoqueV1';
+import { estoqueDoProduto, type DepositoDaTela } from './useEstoque';
 import css from './TransferenciaModal.module.css';
 
 interface Props {
@@ -140,7 +140,7 @@ export function TransferenciaModal({ depositos, produtos, depositoInicial, trans
 
       <div className={css.lista}>
         {filtrados.map((p) => {
-          const saldoOrigem = consultarEstoqueV1(estoqueDoProdutoDeLegado(p.doc), origemId, padraoId);
+          const saldoOrigem = consultarEstoqueV1(estoqueDoProduto(p), origemId, padraoId);
           return (
             <div key={p.id} className={css.linha}>
               <div>

@@ -3,12 +3,13 @@
 import { AlertCircle, AlertTriangle, Box, DollarSign, Warehouse } from 'lucide-react';
 import { useId } from 'react';
 
+import { reaisDeCentavos, type Centavos } from '@plataforma/dominio/dinheiro';
 import { t } from '@plataforma/i18n/t';
 import type { DepositoDaTela, EstadoDoEstoque } from './useEstoque';
 import css from './AbaDeEstoque.module.css';
 
-const reaisComMilhar = (reais: number) =>
-  `R$ ${reais.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const reaisComMilhar = (valor: Centavos) =>
+  `R$ ${reaisDeCentavos(valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function SeletorDeDeposito({
   depositos,
@@ -75,7 +76,7 @@ export function IndicadoresDoEstoque({ indicadores: k }: { readonly indicadores:
         </div>
         <div>
           <div className={css.rotuloDoIndicador}>{t('estoque.kpi.valor')}</div>
-          <div className={css.valorEmEstoque}>{reaisComMilhar(k.valorEmReais)}</div>
+          <div className={css.valorEmEstoque}>{reaisComMilhar(k.valorEmCentavos)}</div>
           <div className={css.notaDoIndicador}>{t('estoque.kpi.valorNota')}</div>
         </div>
       </div>

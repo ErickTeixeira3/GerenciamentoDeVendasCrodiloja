@@ -6,4 +6,9 @@ export { FiltrosDeClassificacao } from '../../ui/filtros/FiltrosDeClassificacao'
 export { GruposDeProdutos } from '../../ui/filtros/GruposDeProdutos';
 export { SeletorDeAgrupamento } from '../../ui/filtros/SeletorDeAgrupamento';
 export { useFiltrosProdutos } from '../../ui/filtros/useFiltrosProdutos';
-export { classificacoesEmOrdem, produtosEmOrdem, type ProdutoDaTela } from '../../ui/produtos/produtoDaTela';
+export {
+  classificacoesEmOrdem,
+  produtosEmOrdem,
+  useProdutosDaTela,
+  type ProdutoDaTela,
+} from '../../ui/produtos/produtoDaTela';

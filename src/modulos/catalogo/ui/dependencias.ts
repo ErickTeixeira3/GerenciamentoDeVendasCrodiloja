@@ -1,28 +1,19 @@
-// O que as telas do catálogo recebem da sessão (F5-T05; D-72; plano §4.8): as listas e as gravações de produtos,
-// categorias e coleções, no formato de hoje (D-82). O `app/` monta o valor e o dá pelo `ProvedorDoCatalogo`.
+// O que as telas do catálogo recebem da sessão (F5-T05, F13-T02; D-72; plano §4.8): as coleções e as gravações de
+// produtos, categorias e coleções, como as entidades do domínio (excluídas inclusive), em centavos, e os saldos do
+// estoque, que está acima (D-73). O `app/` monta o valor e o dá pelo `ProvedorDoCatalogo`.
 import { createContext, useContext } from 'react';
 
 import type { Result } from '@plataforma/dominio/erros';
-import type { ListaDeTelaV1, ObjetoDeTelaV1, StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import type { StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import type { ClassificacaoDoCatalogo, DadosDoProduto, Produto, SaldosDoCatalogo } from '../dominio/entidades';
 
 export type ListasDoCatalogo = {
-  readonly produtos: StoreDeColecao<ListaDeTelaV1>;
-  readonly categorias: StoreDeColecao<ListaDeTelaV1>;
-  readonly colecoes: StoreDeColecao<ListaDeTelaV1>;
+  readonly produtos: StoreDeColecao<readonly Produto[]>;
+  /** Os saldos dos depósitos da loja, do estoque (D-73). */
+  readonly saldos: StoreDeColecao<SaldosDoCatalogo>;
+  readonly categorias: StoreDeColecao<readonly ClassificacaoDoCatalogo[]>;
+  readonly colecoes: StoreDeColecao<readonly ClassificacaoDoCatalogo[]>;
 };
-
-/** O produto como o formulário o grava (preços em reais, como hoje). */
-export interface ProdutoDoFormularioV1 {
-  readonly nome: string;
-  readonly preco: number;
-  readonly precoCusto: number;
-  readonly categoriaId: string;
-  readonly colecaoId: string;
-  readonly ativo: boolean;
-  readonly fotoUrl: string;
-  readonly miniatura?: string;
-  readonly estoque?: number;
-}
 
 type Gravacao = Promise<Result<unknown>>;
 
@@ -34,8 +25,9 @@ export interface AcoesDaClassificacao {
 
 export interface AcoesDoCatalogo {
   readonly produtos: {
-    readonly criar: (produto: ProdutoDoFormularioV1) => Gravacao;
-    readonly atualizar: (id: string, produto: ProdutoDoFormularioV1, anterior: ObjetoDeTelaV1) => Gravacao;
+    readonly criar: (produto: DadosDoProduto) => Gravacao;
+    /** `anterior` é o produto como o formulário o abriu: a versão e a foto conferem a edição (F11-T07.c). */
+    readonly atualizar: (id: string, produto: DadosDoProduto, anterior: Produto) => Gravacao;
     readonly alternarAtivo: (id: string, ativoAtual: boolean) => Gravacao;
     readonly excluir: (id: string) => Gravacao;
     readonly lerFoto?: (id: string) => Promise<string | null>;

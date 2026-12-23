@@ -13,7 +13,8 @@ import { useValores } from '@plataforma/ui/dados/useValores';
 import { useEstadoDaAba } from '@plataforma/ui/layout/abas';
 import { useDependenciasDoCatalogo } from '../dependencias';
 import { CampoDeBusca } from '../filtros/CampoDeBusca';
-import { classificacoesEmOrdem, produtosEmOrdem, type ClassificacaoDaTela } from '../produtos/produtoDaTela';
+import type { ClassificacaoDoCatalogo } from '../../dominio/entidades';
+import { classificacoesEmOrdem } from '../produtos/produtoDaTela';
 import { LinhaDaTaxonomia } from './LinhaDaTaxonomia';
 import css from './AbaDaTaxonomia.module.css';
 
@@ -23,9 +24,13 @@ const SEM_DADOS = Object.freeze({ produtos: [], categorias: [], colecoes: [] });
 
 export function AbaDaTaxonomia({ tipo }: { readonly tipo: TipoDeTaxonomia }) {
   const { listas, acoes } = useDependenciasDoCatalogo();
-  const dados = useValores(listas, SEM_DADOS);
+  const fontes = useMemo(
+    () => ({ produtos: listas.produtos, categorias: listas.categorias, colecoes: listas.colecoes }),
+    [listas],
+  );
+  const dados = useValores(fontes, SEM_DADOS);
   const itens = useMemo(() => classificacoesEmOrdem(dados[tipo]), [dados, tipo]);
-  const produtos = useMemo(() => produtosEmOrdem(dados.produtos), [dados.produtos]);
+  const produtos = useMemo(() => dados.produtos.filter((p) => !p.excluido), [dados.produtos]);
   const acoesDoTipo = acoes[tipo];
   const colecao = tipo === 'colecoes';
   const campo = colecao ? 'colecaoId' : 'categoriaId';
@@ -65,7 +70,7 @@ export function AbaDaTaxonomia({ tipo }: { readonly tipo: TipoDeTaxonomia }) {
     } else toast.error(texto('erroRenomear', { mensagem: mensagemDoErro(r.erro) }));
   };
 
-  const excluir = async (item: ClassificacaoDaTela) => {
+  const excluir = async (item: ClassificacaoDoCatalogo) => {
     const vinculados = contagem(item.id);
     const confirmado = await confirmDialog({
       title: texto('excluirTitulo'),

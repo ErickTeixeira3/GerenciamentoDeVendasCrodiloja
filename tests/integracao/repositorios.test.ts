@@ -2,6 +2,7 @@
 // grava no caminho da empresa ou da loja, registra a `Auditoria` (`{Entidade}-{id}-{versao}`), grava `Versoes/{v}`
 // nas entidades versionadas e atualiza `Uso/atual` nos cadastros contados.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { centavos } from '@plataforma/dominio/dinheiro';
 import type { Result } from '@plataforma/dominio/erros';
 import { formasParaTelaV1 } from '@modulos/pagamentos/publico/ui';
 import {
@@ -67,7 +68,7 @@ const CASOS: readonly {
     caminho: (id) => `${EMPRESA}/Produtos/${id}`,
     audId: (id) => `Produto-${id}-1`,
     versionada: true,
-    criar: () => repos().produtos.criar({ nome: 'Botton', preco: 5, estoque: 0 }),
+    criar: () => repos().produtos.criar({ nome: 'Botton', precoCentavos: centavos(500) }),
     ouvir: (m, f) => valoresDe(repos().produtos.ouvir)(m, f),
   },
   {
@@ -195,7 +196,7 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
 
   it('criar e excluir produto com foto atualizam FotosProdutos e Uso/atual no emulador sob regras v2 (decisão 2b)', async () => {
     const wep = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
-    const pId = idDe(await repos().produtos.criar({ nome: 'Botton', preco: 5, estoque: 0, fotoUrl: wep }));
+    const pId = idDe(await repos().produtos.criar({ nome: 'Botton', precoCentavos: centavos(500), fotoUrl: wep }));
     expect(await aparelho.ler(`${EMPRESA}/FotosProdutos/${pId}`)).toMatchObject({ excluido: false, versao: 1 });
     expect(await aparelho.ler(`${EMPRESA}/Uso/atual`)).toMatchObject({ produtos: 1, fotos: 1 });
 

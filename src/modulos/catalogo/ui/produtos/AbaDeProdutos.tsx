@@ -19,12 +19,12 @@ import { GruposDeProdutos } from '../filtros/GruposDeProdutos';
 import { SeletorDeAgrupamento } from '../filtros/SeletorDeAgrupamento';
 import { useFiltrosProdutos } from '../filtros/useFiltrosProdutos';
 import { CartaoDoProduto } from './CartaoDoProduto';
-import { classificacoesEmOrdem, produtosEmOrdem, type ProdutoDaTela } from './produtoDaTela';
+import { classificacoesEmOrdem, useProdutosDaTela, type ProdutoDaTela } from './produtoDaTela';
 import { ProdutoFormModal } from './ProdutoFormModal';
 import filtrosCss from '../filtros/FiltrosDeProdutos.module.css';
 import css from './AbaDeProdutos.module.css';
 
-const SEM_DADOS = Object.freeze({ produtos: [], categorias: [], colecoes: [] });
+const SEM_CLASSIFICACOES = Object.freeze({ categorias: [], colecoes: [] });
 
 /** O formulário aberto: um produto, ou `null` para um novo. */
 type Formulario = { readonly produto: ProdutoDaTela | null } | null;
@@ -32,8 +32,9 @@ type Formulario = { readonly produto: ProdutoDaTela | null } | null;
 export default function AbaDeProdutos() {
   const { listas, acoes } = useDependenciasDoCatalogo();
   const podeEditar = usePodeOpcional('catalogo.editar', true);
-  const dados = useValores(listas, SEM_DADOS);
-  const produtos = useMemo(() => produtosEmOrdem(dados.produtos), [dados.produtos]);
+  const classificacoes = useMemo(() => ({ categorias: listas.categorias, colecoes: listas.colecoes }), [listas]);
+  const dados = useValores(classificacoes, SEM_CLASSIFICACOES);
+  const produtos = useProdutosDaTela(listas.produtos, listas.saldos);
   const categorias = useMemo(() => classificacoesEmOrdem(dados.categorias), [dados.categorias]);
   const colecoes = useMemo(() => classificacoesEmOrdem(dados.colecoes), [dados.colecoes]);
   const filtros = useFiltrosProdutos({ produtos, categorias, colecoes, chave: 'filtros' });
@@ -139,8 +140,11 @@ export default function AbaDeProdutos() {
               <CartaoDoProduto
                 key={p.id}
                 produto={p}
-                categoria={nomes.categorias.get(p.categoriaId) ?? t('catalogo.produto.semCategoria')}
-                colecao={nomes.colecoes.get(p.colecaoId)}
+                categoria={
+                  (p.categoriaId ? nomes.categorias.get(p.categoriaId) : undefined) ??
+                  t('catalogo.produto.semCategoria')
+                }
+                colecao={p.colecaoId ? nomes.colecoes.get(p.colecaoId) : undefined}
                 aoAlternar={(x) => void alternar(x)}
                 aoEditar={(x) => setFormulario({ produto: x })}
                 aoExcluir={(x) => void excluir(x)}

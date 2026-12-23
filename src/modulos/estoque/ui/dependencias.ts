@@ -6,13 +6,17 @@ import { createContext, useContext } from 'react';
 import type { Result } from '@plataforma/dominio/erros';
 import type { StoreDeSelecao } from '@plataforma/ui/dados/selecao';
 import type { ListaDeTelaV1, StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
+import type { SaldosPorDeposito } from '../dominio/deposito';
 import type { AjusteDeEstoque, DefinicaoDeEstoque, ItemDaReposicao } from '../aplicacao/estoqueV2';
 import type { MovimentoDeEstoqueDto, TransferenciaDeEstoque } from '../aplicacao/transferenciaV2';
 
 export type ListasDoEstoque = {
-  readonly produtos: StoreDeColecao<ListaDeTelaV1>;
-  readonly categorias: StoreDeColecao<ListaDeTelaV1>;
-  readonly colecoes: StoreDeColecao<ListaDeTelaV1>;
+  /** As entidades do catálogo, excluídas inclusive (F13-T02), e os saldos da loja, do próprio estoque. */
+  readonly produtos: StoreDeColecao<readonly Produto[]>;
+  readonly saldos: StoreDeColecao<SaldosPorDeposito>;
+  readonly categorias: StoreDeColecao<readonly ClassificacaoDoCatalogo[]>;
+  readonly colecoes: StoreDeColecao<readonly ClassificacaoDoCatalogo[]>;
   readonly depositos: StoreDeColecao<ListaDeTelaV1>;
   readonly origens: StoreDeColecao<ListaDeTelaV1>;
 };

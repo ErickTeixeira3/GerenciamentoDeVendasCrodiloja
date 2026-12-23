@@ -12,7 +12,8 @@ import {
   metaV2,
   type Aparelho,
 } from './suporte';
-import { produtosParaTelaV1 } from '@modulos/catalogo/publico/ui';
+import { produtosEmOrdem } from '@modulos/catalogo/publico/ui/telas';
+import { centavos } from '@plataforma/dominio/dinheiro';
 import { valoresDe } from '../suporte/contextoV2';
 
 let a: Aparelho;
@@ -115,13 +116,12 @@ describe('F11-T01 · recriar depois de excluir (AF-01, D-87)', () => {
     const produtos = a.sessao.repositorios.produtos;
     const formulario = (fotoUrl: string) => ({
       nome: 'Botton',
-      preco: 5,
-      precoCusto: 0,
+      precoCentavos: centavos(500),
+      custoCentavos: centavos(0),
       categoriaId: '',
       colecaoId: '',
       ativo: true,
       fotoUrl,
-      estoque: 0,
     });
     const comFoto = (l: readonly { readonly id: string; readonly temFoto: boolean }[]) =>
       l.find((p) => p.id === 'p1')?.temFoto === true;
@@ -240,13 +240,12 @@ describe('F11-T05 · sincronização incremental com as gravações do próprio 
 describe('F11-T07.c · foto concorrente (AF-10)', () => {
   const formulario = (nome: string, fotoUrl: string) => ({
     nome,
-    preco: 5,
-    precoCusto: 0,
+    precoCentavos: centavos(500),
+    custoCentavos: centavos(0),
     categoriaId: '',
     colecaoId: '',
     ativo: true,
     fotoUrl,
-    estoque: 0,
   });
 
   it('o formulário aberto antes de outro aparelho trocar a foto não grava por cima: conflito, e a foto fica', async () => {
@@ -259,8 +258,8 @@ describe('F11-T07.c · foto concorrente (AF-10)', () => {
       const produtosB = aparelhoB.sessao.repositorios.produtos;
       // O formulário do aparelho A abre com o produto como estava: sem foto, na versão 1.
       const lista = await esperarAviso(valoresDe(produtosA.ouvir), (l) => l.some((p) => p.id === 'p1'));
-      // F13-T01: o formulário abre com o produto como a tela o recebe (o conversor da `ui` do catálogo).
-      const [aberto] = produtosParaTelaV1(
+      // F13-T02: o formulário abre com o produto como a tela o recebe (a entidade com o saldo).
+      const [aberto] = produtosEmOrdem(
         lista.filter((p) => p.id === 'p1'),
         {},
       );

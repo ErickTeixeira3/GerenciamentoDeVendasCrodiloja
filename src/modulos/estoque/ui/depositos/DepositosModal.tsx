@@ -8,9 +8,9 @@ import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
-import { depositoPadraoV1, estoqueDoProdutoDeLegado, ordenarDepositosV1 } from '../../dominio/estoqueV1';
+import { depositoPadraoV1, ordenarDepositosV1 } from '../../dominio/estoqueV1';
 import type { AcoesDoEstoque } from '../dependencias';
-import type { DepositoDaTela } from '../estoque/useEstoque';
+import { estoqueDoProduto, type DepositoDaTela } from '../estoque/useEstoque';
 import { CartaoDoDeposito } from './CartaoDoDeposito';
 import { ExcluirDepositoModal } from './ExcluirDepositoModal';
 import { NovoDeposito } from './NovoDeposito';
@@ -36,7 +36,7 @@ export function DepositosModal({ depositos, origens: lista, produtos, acoes, aoF
   );
   const ordenados = useMemo(() => ordenarDepositosV1(depositos), [depositos]);
   const padraoId = useMemo(() => depositoPadraoV1(depositos)?.id ?? null, [depositos]);
-  const estoques = useMemo(() => produtos.map((p) => estoqueDoProdutoDeLegado(p.doc)), [produtos]);
+  const estoques = useMemo(() => produtos.map(estoqueDoProduto), [produtos]);
   const g = useDepositos(depositos, origens, estoques, padraoId, acoes);
   return (
     <Modal

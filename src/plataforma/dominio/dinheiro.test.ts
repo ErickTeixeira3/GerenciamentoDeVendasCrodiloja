@@ -23,7 +23,14 @@ import {
   subtrair,
   valorDoAjuste,
 } from './dinheiro';
-import { ajusteDeLegado, formatarReaisV1, lerCampoDeReaisV1, mascararCentavosV1, numeroV1 } from './dinheiroLegado';
+import {
+  ajusteDeLegado,
+  formatarCentavosV1,
+  formatarReaisV1,
+  lerCampoDeReaisV1,
+  mascararCentavosV1,
+  numeroV1,
+} from './dinheiroLegado';
 
 const NBSP = ' ';
 
@@ -161,6 +168,8 @@ describe('formatação', () => {
 describe('formatos das telas antigas (até a F5)', () => {
   it('"R$ 1234,56" sem milhar', () => {
     expect(formatarReaisV1(1234.5)).toBe('R$ 1234,50');
+    expect(formatarCentavosV1(centavos(123450))).toBe('R$ 1234,50');
+    expect(formatarCentavosV1(centavos(-29))).toBe('R$ -0,29');
   });
 
   it('máscara dos dígitos ÷ 100', () => {

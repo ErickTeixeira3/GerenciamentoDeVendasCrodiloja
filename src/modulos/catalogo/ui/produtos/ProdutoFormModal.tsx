@@ -7,17 +7,18 @@ import { useId } from 'react';
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import { Slot } from '@plataforma/ui/layout/Slots';
+import type { ClassificacaoDoCatalogo } from '../../dominio/entidades';
 import type { AcoesDoCatalogo } from '../dependencias';
 import { FotoDoProduto } from './FotoDoProduto';
-import type { ClassificacaoDaTela, ProdutoDaTela } from './produtoDaTela';
+import type { ProdutoDaTela } from './produtoDaTela';
 import { useProdutoForm } from './useProdutoForm';
 import css from './ProdutoFormModal.module.css';
 
 export interface PropsDoFormulario {
   /** `null` = novo produto. */
   readonly produto: ProdutoDaTela | null;
-  readonly categorias: readonly ClassificacaoDaTela[];
-  readonly colecoes: readonly ClassificacaoDaTela[];
+  readonly categorias: readonly ClassificacaoDoCatalogo[];
+  readonly colecoes: readonly ClassificacaoDoCatalogo[];
   readonly acoes: AcoesDoCatalogo['produtos'];
   readonly aoFechar: () => void;
   readonly aoAmpliarFoto: (foto: { url: string; nome: string }) => void;
