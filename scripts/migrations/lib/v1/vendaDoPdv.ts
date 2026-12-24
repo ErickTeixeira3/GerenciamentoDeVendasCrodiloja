@@ -1,22 +1,16 @@
-// Venda do PDV no formato gravado hoje (v1) a partir do `checkout@1` (F2-T10a). Reproduz o `salePayload` e a
-// `auditoriaDesconto` de PDVView:509-615, com os valores em reais e os mesmos campos. Vai para o mapper v1 da
-// F3-T02 (infra) quando o PDV passar a gravar pelo caso de uso (F3-T04).
-import { centavosDeReais, percentualDeBp, reaisDeCentavos, type Ajuste } from '@plataforma/dominio/dinheiro';
-import { itemPrecificavelDeProdutoV1, origemPrecoV1, type RegraDePreco } from '@modulos/precificacao/publico/dominio';
-import { subtotalDoItem, type ItemDoCarrinho, type ProdutoDoCarrinho } from './carrinho';
-import type { CampoDeDesconto } from './campoDeDesconto';
-import type { ResultadoDoCheckoutV1 } from './checkoutV1';
-
-type Documento = Readonly<Record<string, unknown>>;
-
-/** Produto de hoje → produto do carrinho (o custo em reais, `Number(x) || 0`, como o PDV grava). */
-export function produtoDoCarrinhoDeLegado(produto: Documento): ProdutoDoCarrinho {
-  return {
-    ...itemPrecificavelDeProdutoV1(produto),
-    nome: String(produto['nome'] ?? ''),
-    precoCustoCentavos: centavosDeReais(Number(produto['precoCusto']) || 0),
-  };
-}
+// Venda do PDV no formato gravado na v1 a partir do `checkout@1` (F2-T10a; F13-T07: saiu do
+// `src/modulos/vendas/dominio/checkout/vendaDoPdvV1.ts`, D-97, C). Reproduz o `salePayload` e a `auditoriaDesconto` de
+// PDVView:509-615, com os valores em reais e os mesmos campos. Só os testes do formato v1 a usam (o diferencial do
+// `checkout@1`); a reversão do corte remonta a venda v1 a partir da v2 (`reversaoVendas.ts`).
+import { percentualDeBp, reaisDeCentavos, type Ajuste } from '@plataforma/dominio/dinheiro';
+import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
+import {
+  subtotalDoItem,
+  type CampoDeDesconto,
+  type ItemDoCarrinho,
+  type ResultadoDoCheckoutV1,
+} from '@modulos/vendas/publico/dominio';
+import { origemPrecoV1 } from './precificacao';
 
 /** Ajuste do domínio → `{ tipo, valor }` gravado hoje (`pct` em %, `val` em reais). */
 export const ajusteGravadoV1 = (ajuste: Ajuste): { tipo: 'pct' | 'val'; valor: number } =>

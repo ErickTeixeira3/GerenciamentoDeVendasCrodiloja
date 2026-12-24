@@ -7,14 +7,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bpDePercentual, centavosDeReais, type Ajuste, type Centavos } from '../../src/plataforma/dominio/dinheiro';
 import { codigoCurto } from '../../src/plataforma/dominio/ids';
-import { configDePagamentosDeLegado } from '../../src/modulos/pagamentos/publico/dominio';
+import { configDePagamentosDeLegado } from '../../scripts/migrations/lib/v1/pagamentos';
+import { resolverPrecoUnitario } from '../../src/modulos/precificacao/publico/dominio';
 import {
   itemPrecificavelDeProdutoV1,
   origemPrecoV1,
   regraDeLegado,
-  resolverPrecoUnitario,
-} from '../../src/modulos/precificacao/publico/dominio';
-import { promocaoDeLegado } from '../../src/modulos/promocoes/publico/dominio';
+} from '../../scripts/migrations/lib/v1/precificacao';
+import { promocaoDeLegado } from '../../scripts/migrations/lib/v1/promocoes';
 import {
   calcularCheckoutV1,
   subtotalDoItem,

@@ -64,6 +64,3 @@ export function criarRepositoriosDeOrigensV2(ctx: ContextoDoRepositorioV2) {
     },
   };
 }
-
-/** O que as telas usam das origens. */
-export type RepositoriosDeOrigensDaTela = Pick<ReturnType<typeof criarRepositoriosDeOrigensV2>, 'origens'>;

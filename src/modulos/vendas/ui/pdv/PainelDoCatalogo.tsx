@@ -9,7 +9,6 @@ import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import { Lightbox, type FotoAmpliada } from '@plataforma/ui/componentes/Lightbox';
 import { SearchInput } from '@plataforma/ui/componentes/SearchInput';
-import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { categoriasDoPdv, gruposDoPdv, produtosDoPdv } from './catalogoDoPdv';
 import { FiltroDeCategorias } from './FiltroDeCategorias';
 import { GradeDoCatalogo } from './GradeDoCatalogo';
@@ -20,7 +19,7 @@ export interface PropsDoPainelDoCatalogo {
   /** Os produtos e as categorias da sessão, excluídos inclusive (F13-T05). */
   readonly produtos: readonly Produto[];
   readonly categorias: readonly ClassificacaoDoCatalogo[];
-  readonly vendas?: ListaDeTelaV1;
+  /** Unidades vendidas por categoria nos últimos 6 meses (`Resumos`, F9-T03); sem ele, as categorias vão por nome. */
   readonly rankingCategorias?: Readonly<Record<string, number>>;
   readonly regra: RegraDePreco | null;
   /** Quantas unidades de cada produto estão no carrinho. */
@@ -30,20 +29,15 @@ export interface PropsDoPainelDoCatalogo {
   readonly cabecalhoOculto: boolean;
   readonly definirCabecalhoOculto: (oculto: boolean) => void;
   readonly aoIrParaProdutos: () => void;
-  /** O "agora" das vendas dos últimos 6 meses (padrão: o relógio do aparelho, lido quando as listas mudam). */
-  readonly agora?: () => Date;
   readonly lerFoto?: (produtoId: string) => Promise<string | null>;
 }
 
-const RELOGIO = () => new Date();
-
-const SEM_VENDAS: ListaDeTelaV1 = [];
+const SEM_RANKING: Readonly<Record<string, number>> = {};
 
 export function PainelDoCatalogo({
   produtos,
   categorias,
-  vendas = SEM_VENDAS,
-  rankingCategorias,
+  rankingCategorias = SEM_RANKING,
   regra,
   quantidades,
   aoAdicionar,
@@ -51,7 +45,6 @@ export function PainelDoCatalogo({
   cabecalhoOculto,
   definirCabecalhoOculto,
   aoIrParaProdutos,
-  agora = RELOGIO,
   lerFoto,
 }: PropsDoPainelDoCatalogo) {
   const [busca, setBusca] = useState('');
@@ -74,8 +67,8 @@ export function PainelDoCatalogo({
 
   const doPdv = useMemo(() => produtosDoPdv(produtos), [produtos]);
   const catalogo = useMemo(
-    () => categoriasDoPdv(doPdv, categorias, rankingCategorias ?? vendas, agora()),
-    [doPdv, categorias, rankingCategorias, vendas, agora],
+    () => categoriasDoPdv(doPdv, categorias, rankingCategorias),
+    [doPdv, categorias, rankingCategorias],
   );
   const grupos = useMemo(() => gruposDoPdv(catalogo, busca, escolhidas), [catalogo, busca, escolhidas]);
 

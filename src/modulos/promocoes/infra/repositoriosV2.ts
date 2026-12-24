@@ -1,15 +1,14 @@
 // Repositório v2 das promoções (F6-T02.d, F13-T01, F13-T04; M010, D-37, D-75, D-84): `Empresas/{e}/Promocoes`,
 // versionada. A sessão recebe as promoções como entidades (`PromocaoCadastrada`), excluídas inclusive, e a tela grava
 // `DadosDaPromocao`: o desconto como `Ajuste` e as origens com `null` para "todas" (`escopo.origemIds`). A edição
-// mantém as lojas gravadas em `escopo.lojaIds` (AF-32), que a tela não edita. O PDV ainda lê a lista no formato de hoje
-// (`ui/listasDaTelaV1.ts`, até a F13-T05).
+// mantém as lojas gravadas em `escopo.lojaIds` (AF-32), que a tela não edita. O PDV lê as entidades (F13-T05).
 import type { Ajuste } from '@plataforma/dominio/dinheiro';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import { PROMOCOES } from '../colecoes';
-import { promocaoDeDocumentoV2 } from '../dominio/legado';
 import type { DadosDaPromocao, PromocaoCadastrada } from '../dominio/promocao';
+import { promocaoDoDocumento } from './promocaoDoDocumento';
 
 const ajusteV2 = (a: Ajuste): Dados =>
   a.modo === 'percentual' ? { modo: 'percentual', bp: a.bp } : { modo: 'valor', centavos: a.centavos };
@@ -36,7 +35,7 @@ function lojasGravadas(anterior: Dados): readonly string[] | null {
 }
 
 const promocaoCadastradaDeV2 = (id: string, dados: Dados): PromocaoCadastrada => ({
-  ...promocaoDeDocumentoV2(id, dados),
+  ...promocaoDoDocumento(id, dados),
   excluido: Boolean(dados['excluido']),
 });
 
@@ -78,10 +77,8 @@ export function criarRepositoriosDePromocoesV2(ctx: ContextoDoRepositorioV2) {
       /** Lê a versão `versao` da promoção em `Versoes/{versao}` (D-75, F7-T04). */
       async lerVersao(id: string, versao: number) {
         const dados = await ctx.leitor.lerDocumento({ colecao: PROMOCOES, id, versao });
-        return dados ? promocaoDeDocumentoV2(id, dados) : null;
+        return dados ? promocaoDoDocumento(id, dados) : null;
       },
     },
   };
 }
-
-export type RepositoriosDePromocoesDaTela = ReturnType<typeof criarRepositoriosDePromocoesV2>;

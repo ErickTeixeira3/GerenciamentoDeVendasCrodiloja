@@ -1,6 +1,6 @@
-// Registros do estoque (F2-T14; D-63, D-73; plano §4.8): tipos de movimento e o inicializador da empresa.
+// Registros do estoque (F2-T14; D-63, D-73; plano §4.8): os tipos de movimento. Os inicializadores da empresa e da loja
+// ficam no `modulo.dados.ts` (F8-T09).
 import { criarRegistro, type Registro } from '@plataforma/registros/registro';
-import type { Inicializador } from '@plataforma/registros/inicializadores';
 
 /** Como o movimento mexe no saldo: só entra, só sai, os dois (ajuste, transferência) ou grava um valor absoluto. */
 export type SinalDoMovimento = 'entrada' | 'saida' | 'livre' | 'absoluto';
@@ -42,19 +42,3 @@ export function quantidadeValidaParaMovimento(tipo: TipoDeMovimento, quantidade:
       return quantidade !== 0;
   }
 }
-
-/** Nome e descrição do depósito criado junto com o primeiro (DepositosModal, "criar o principal automático"). */
-export const DEPOSITO_PRINCIPAL = {
-  nome: 'Depósito Principal',
-  descricao: 'Estoque central e geral de mercadorias',
-} as const;
-
-/** Toda empresa nova nasce com o depósito principal e a configuração de estoque apontando para ele (D-73). */
-export const INICIALIZADOR_DO_ESTOQUE: Inicializador = {
-  modulo: 'estoque',
-  escopo: 'empresa',
-  criar: () => [
-    { modulo: 'estoque', colecao: 'Depositos', id: 'principal', dados: { ...DEPOSITO_PRINCIPAL, padrao: true } },
-    { modulo: 'estoque', colecao: 'Configuracoes', id: 'estoque', dados: { depositoPadraoId: 'principal' } },
-  ],
-};

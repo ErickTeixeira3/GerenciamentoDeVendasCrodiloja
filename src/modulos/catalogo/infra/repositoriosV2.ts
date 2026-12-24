@@ -362,6 +362,3 @@ export function criarRepositoriosDoCatalogoV2(ctx: ContextoDoRepositorioV2, opco
     produtos: criarRepositorioDeProdutosV2(ctx, opcoes),
   };
 }
-
-/** O que as telas usam do catálogo. */
-export type RepositoriosDoCatalogoDaTela = ReturnType<typeof criarRepositoriosDoCatalogoV2>;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // O catálogo do PDV (F5-T03.a; PDVCAT-01 a PDVCAT-16; DoD-20): grupos, busca, chips, cards e foto ampliada. Desde a
-// F13-T05, sobre as entidades do catálogo, excluídas inclusive (D-97, B: os mesmos cenários); as vendas do ranking
-// ficam no formato antigo até a F13-T07.
+// F13-T05, sobre as entidades do catálogo, excluídas inclusive (D-97, B: os mesmos cenários); desde a F13-T07, o
+// ranking das categorias chega pronto, como os `Resumos` o dão (F9-T03).
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,10 +9,8 @@ import { violacoesGraves } from '../../../../../tests/suporte/axe';
 import { classificacaoDeTeste, produtoDeTeste, regraDeTeste } from '../../../../../tests/suporte/entidades';
 import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
 import { regrasDaVenda } from '@modulos/precificacao/publico/dominio';
-import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { PainelDoCatalogo, type PropsDoPainelDoCatalogo } from './PainelDoCatalogo';
 
-const AGORA = new Date('2026-12-11T12:00:00Z');
 const PRODUTOS: readonly Produto[] = [
   produtoDeTeste({ id: 'p1', nome: 'Botton Azul', categoriaId: 'bottons', precoCentavos: 1000 }),
   produtoDeTeste({
@@ -33,11 +31,8 @@ const CATEGORIAS: readonly ClassificacaoDoCatalogo[] = [
   classificacaoDeTeste('bottons', 'Bottons'),
   classificacaoDeTeste('excluida', 'Excluída', true),
 ];
-// 3 bottons vendidos há um mês e 1 adesivo há 7 meses: Bottons vem antes de Adesivos.
-const VENDAS: ListaDeTelaV1 = [
-  { id: 'v1', criadoEm: '2026-11-11T12:00:00Z', itens: [{ produtoId: 'p1', quantidade: 3 }] },
-  { id: 'v2', criadoEm: '2026-05-01T12:00:00Z', itens: [{ produtoId: 'p2', categoriaId: 'adesivos', quantidade: 1 }] },
-];
+// 3 bottons vendidos nos últimos 6 meses; o adesivo, de 7 meses atrás, fica fora do ranking: Bottons vem antes.
+const RANKING: Readonly<Record<string, number>> = { bottons: 3 };
 
 let adicionados: Produto[];
 let removidos: string[];
@@ -55,7 +50,7 @@ function renderizar(props: Partial<PropsDoPainelDoCatalogo> = {}) {
     <PainelDoCatalogo
       produtos={PRODUTOS}
       categorias={CATEGORIAS}
-      vendas={VENDAS}
+      rankingCategorias={RANKING}
       regra={null}
       quantidades={new Map()}
       aoAdicionar={(p) => void adicionados.push(p)}
@@ -63,7 +58,6 @@ function renderizar(props: Partial<PropsDoPainelDoCatalogo> = {}) {
       cabecalhoOculto={false}
       definirCabecalhoOculto={() => undefined}
       aoIrParaProdutos={irParaProdutos}
-      agora={() => AGORA}
       {...props}
     />,
   );

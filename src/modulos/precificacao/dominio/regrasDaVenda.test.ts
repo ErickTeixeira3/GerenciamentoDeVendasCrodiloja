@@ -1,5 +1,5 @@
 // As regras e os produtos como a venda os usa (F13-T05; D-97, B): das entidades da sessão, sem o formato de tela v1. Os
-// cenários são os do `regrasParaTelaV1` + `regraDeLegado` que o PDV usava: só as não excluídas, o nome da origem de
+// cenários são os dos conversores v1 das regras que o PDV usava: só as não excluídas, o nome da origem de
 // hoje e os ajustes de valor zero ignorados (`ajustePositivo`); os preços, como estão (zero vale).
 import { describe, expect, it } from 'vitest';
 

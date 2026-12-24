@@ -3,7 +3,6 @@
 import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import type { Centavos } from '@plataforma/dominio/dinheiro';
 import type { AjusteDaVendaV2, ComissaoDaVendaV2 } from '../vendaV2';
-import type { DepositoResumido } from './checkoutV1';
 import type { ResultadoDoCheckoutV2 } from './checkoutV2';
 
 const ORIGEM_PRECO_V2: Readonly<Record<string, string>> = {
@@ -118,5 +117,3 @@ export function vendaDoPdvV2(checkout: ResultadoDoCheckoutV2, contexto: Contexto
     criadoPor: contexto.criadoPor,
   };
 }
-
-export type { DepositoResumido };

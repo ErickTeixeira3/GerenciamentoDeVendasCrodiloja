@@ -1,4 +1,4 @@
-// As origens em ordem (F13-T04): a mesma lista que o conversor da tela (`origensParaTelaV1`) dava ao topo, ao modal
+// As origens em ordem (F13-T04): a mesma lista que o conversor do formato da tela dava ao topo, ao modal
 // e às telas de preços: só as não excluídas, em A-Z, com o depósito (`null` = o padrão).
 import { describe, expect, it } from 'vitest';
 

@@ -2,7 +2,6 @@
 // com `firestore.rules` v2 ativas, dois aparelhos ao mesmo tempo (concorrência) e um aparelho sem rede (A6). Os
 // aparelhos têm caches separados, como dois tablets: o que um grava só chega ao outro pelo servidor.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
 import {
   calcularCheckoutV2,
   vendaDoPdvV2,
@@ -23,6 +22,7 @@ import {
   type Aparelho,
 } from './suporte';
 import { valoresDe } from '../suporte/contextoV2';
+import { configDeTeste, pct } from '../suporte/entidades';
 import { edicaoDeTeste, vendaDoPdvDeTeste, type EdicaoDeTeste, type LinhaDeTeste } from '../suporte/vendaDoPdv';
 
 let a: Aparelho;
@@ -270,9 +270,7 @@ describe('registrarVenda (v2)', () => {
             ordem: 0,
           },
         ],
-        pagamentos: configDePagamentosDeLegado({
-          pix: { taxa: { ativo: false, tipo: 'pct', valor: 0 }, desconto: { ativo: true, tipo: 'pct', valor: 10 } },
-        }),
+        pagamentos: configDeTeste({ pix: { desconto: { ativo: true, ajuste: pct(10) } } }),
         formaId: 'pix',
       },
       descontoManual: { modo: 'valor', centavos: centavos(25) },

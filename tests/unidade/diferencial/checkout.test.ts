@@ -16,16 +16,16 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { centavosDeReais, bpDePercentual, type Ajuste } from '../../../src/plataforma/dominio/dinheiro';
-import { configDePagamentosDeLegado } from '../../../src/modulos/pagamentos/publico/dominio';
-import { regraDeLegado } from '../../../src/modulos/precificacao/publico/dominio';
-import { promocaoDeLegado } from '../../../src/modulos/promocoes/publico/dominio';
+import { configDePagamentosDeLegado } from '../../../scripts/migrations/lib/v1/pagamentos';
+import { regraDeLegado } from '../../../scripts/migrations/lib/v1/precificacao';
+import { promocaoDeLegado } from '../../../scripts/migrations/lib/v1/promocoes';
 import {
   calcularCheckoutV1,
   linhaParaPromocao,
-  vendaDoPdvV1,
   type CampoDeDesconto,
   type ItemDoCarrinho,
 } from '../../../src/modulos/vendas/publico/dominio';
+import { vendaDoPdvV1 } from '../../../scripts/migrations/lib/v1/vendaDoPdv';
 import { checkoutReferenciaV1 } from '../../referencia/v1/checkout.js';
 import { caiEmMeioCentavo, percentualCaiEmMeioCentavo } from './suporte/meioCentavo';
 

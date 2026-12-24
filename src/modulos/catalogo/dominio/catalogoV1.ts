@@ -1,7 +1,6 @@
 // Agrupamentos e filtros do catálogo (F2-T08, F7-T09; PROD-*, EST-*, PDVCAT-*):
 // semântica única de "sem categoria" / "sem coleção": ausência de id ou id órfão (que não está entre as
 // classificações ativas) casa tanto nos agrupamentos (Produtos/Estoque/PDV "Outros") quanto nos filtros.
-import { dataDoInstante, subtrairMeses } from '@plataforma/dominio/datas';
 import { compararPorNome, ordenarPorNome } from '@plataforma/dominio/ordenacao';
 import { contemTermoV1 } from '@plataforma/dominio/texto';
 
@@ -118,8 +117,6 @@ export const filtrarProdutosV1 = <P extends ProdutoCatalogavel>(
   validos?: ClassificacoesValidas,
 ): P[] => produtos.filter((p) => casaComFiltroDeProdutos(p, filtro, validos));
 
-export type FiltroDeEstoque = 'ativos' | 'inativos' | 'com_estoque' | 'zerados' | 'negativos';
-
 const NIVEIS: Readonly<Record<string, (estoque: number) => boolean>> = {
   com_estoque: (e) => e > 0,
   zerados: (e) => e === 0,
@@ -160,38 +157,6 @@ export const OUTROS_PDV = 'uncategorized';
 
 export const produtosAtivosV1 = <P extends ProdutoCatalogavel>(produtos: readonly P[]): P[] =>
   produtos.filter((p) => p.ativo !== false);
-
-/** Venda como o ranking a lê: só a data e as linhas (formato gravado hoje). */
-export interface VendaParaRankingV1 {
-  readonly criadoEm?: unknown;
-  readonly itens?: readonly {
-    readonly produtoId?: string;
-    readonly categoriaId?: string | null;
-    readonly quantidade?: unknown;
-  }[];
-}
-
-/**
- * Unidades vendidas por categoria nos últimos 6 meses (PDVCAT-*), com "agora" injetado. A categoria é a gravada na
- * linha, senão a atual do produto; venda sem data fica de fora.
- */
-export function contarVendasPorCategoriaV1(
-  vendas: readonly VendaParaRankingV1[],
-  categoriaDoProduto: ReadonlyMap<string, string>,
-  agora: Date,
-): Record<string, number> {
-  const desde = subtrairMeses(agora, 6);
-  const contagem: Record<string, number> = {};
-  for (const venda of vendas) {
-    const data = dataDoInstante(venda.criadoEm);
-    if (!data || data < desde) continue;
-    for (const item of venda.itens ?? []) {
-      const categoriaId = item.categoriaId || categoriaDoProduto.get(item.produtoId ?? '');
-      if (categoriaId) contagem[categoriaId] = (contagem[categoriaId] ?? 0) + Number(item.quantidade || 0);
-    }
-  }
-  return contagem;
-}
 
 /** Categorias pela quantidade vendida (maior primeiro), com desempate pelo nome. */
 export const ordenarCategoriasPorVendasV1 = <C extends Classificacao>(

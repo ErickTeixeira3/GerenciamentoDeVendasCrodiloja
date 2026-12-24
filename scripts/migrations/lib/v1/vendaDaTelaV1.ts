@@ -8,7 +8,7 @@
 // (`legado`, metadados, instantes do REST, referências v1) fica em `../vendaLegada.ts`.
 import { primeiroTexto, idDaTela } from '@modulos/vendas/infra/documentoGravado';
 import { alocarPeloMaiorResto, centavos, centavosDeReais, type Ajuste } from '@plataforma/dominio/dinheiro';
-import { ajusteDeLegado } from '@plataforma/dominio/dinheiroLegado';
+import { ajusteDeLegado } from './dinheiro';
 
 type Documento = Readonly<Record<string, unknown>>;
 

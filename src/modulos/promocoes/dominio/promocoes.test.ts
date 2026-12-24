@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import { descreverPromocao } from './descricao';
-import { linhaDeItemV1, promocaoDeDocumentoV2, promocaoDeLegado } from './legado';
 import {
   calcularPromocoesV1,
   criarEstrategiasV1,
@@ -135,8 +134,15 @@ describe('descreverPromocao (REGRA-21)', () => {
     expect(descreverPromocao(promo({ modoAplicacao: 'sumiu' })).condicao).toBe('');
   });
 
-  it('com campos ausentes, o texto segue o que o motor aplica', () => {
-    expect(descreverPromocao(promocaoDeLegado({ valorDesconto: 2 }))).toEqual({
+  it('com os padrões do motor (1 item, categoria sem alvo), o texto segue o que o motor aplica', () => {
+    const padroes = promo({
+      id: '',
+      nome: '',
+      alvoIds: [],
+      quantidadeMinima: 1,
+      desconto: { modo: 'valor', centavos: centavos(200) },
+    });
+    expect(descreverPromocao(padroes)).toEqual({
       condicao: 'A cada 1 itens',
       desconto: 'R$ 2,00',
       alvo: 'CATEGORIA (0)',
@@ -144,54 +150,8 @@ describe('descreverPromocao (REGRA-21)', () => {
   });
 });
 
-describe('formato de hoje', () => {
-  it('promocaoDeLegado: padrões do motor e o sentinela "todas"', () => {
-    expect(promocaoDeLegado({})).toEqual({
-      id: '',
-      nome: '',
-      ativo: true,
-      tipoAlvo: 'categoria',
-      alvoIds: [],
-      quantidadeMinima: 1,
-      modoAplicacao: 'lote',
-      desconto: { modo: 'valor', centavos: 0 },
-      origemIds: null,
-    });
-    const p = promocaoDeLegado({
-      id: 'x',
-      nome: 'N',
-      ativo: false,
-      tipoAlvo: 'produto',
-      alvoIds: ['a'],
-      quantidadeMinima: '0',
-      modoAplicacao: 'qualquer',
-      tipoDesconto: 'pct',
-      valorDesconto: '12.5',
-      origemIds: ['o1'],
-    });
-    expect(p).toMatchObject({ ativo: false, quantidadeMinima: 1, modoAplicacao: 'atingiu', origemIds: ['o1'] });
-    expect(p.desconto).toEqual({ modo: 'percentual', bp: 1250 });
-    expect(promocaoDeLegado({ origemIds: ['o1', 'todas'], quantidadeMinima: 3 }).origemIds).toBeNull();
-    expect(promocaoDeLegado({ quantidadeMinima: 3 }).quantidadeMinima).toBe(3);
-  });
-
-  it('linhaDeItemV1', () => {
-    expect(linhaDeItemV1({ produtoId: 'p', categoriaId: '', colecaoId: 'c', quantidade: 2, subtotal: 19.9 })).toEqual({
-      produtoId: 'p',
-      categoriaId: null,
-      colecaoId: 'c',
-      quantidade: 2,
-      subtotalCentavos: 1990,
-    });
-    expect(linhaDeItemV1({ categoriaId: 'k' })).toMatchObject({
-      produtoId: '',
-      categoriaId: 'k',
-      quantidade: 0,
-      subtotalCentavos: 0,
-    });
-  });
-
-  it('ordenarPromocoes e promocaoDeLegado preservam ordem numérica e desempate por id', () => {
+describe('ordem das promoções', () => {
+  it('ordenarPromocoes preserva a ordem numérica e desempata por id', () => {
     const ordenada = ordenarPromocoes([
       promo({ id: 'c' }),
       promo({ id: 'b', ordem: 10 }),
@@ -200,39 +160,5 @@ describe('formato de hoje', () => {
       promo({ id: 'e' }),
     ]);
     expect(ordenada.map((p) => p.id)).toEqual(['d', 'a', 'b', 'c', 'e']);
-    expect(promocaoDeLegado({ ordem: 5 }).ordem).toBe(5);
-    expect(promocaoDeLegado({ ordem: Number.NaN }).ordem).toBeUndefined();
-  });
-
-  it('promocaoDeDocumentoV2 converte promoção v2 com escopo, desconto e ordem', () => {
-    expect(
-      promocaoDeDocumentoV2('pr1', {
-        nome: 'Combo',
-        ativo: true,
-        tipoAlvo: 'categoria',
-        alvoIds: ['c1'],
-        quantidadeMinima: 3,
-        modoAplicacao: 'atingiu',
-        desconto: { modo: 'percentual', bp: 1000 },
-        escopo: { lojaIds: null, origemIds: ['o1'] },
-        ordem: 2,
-      }),
-    ).toEqual({
-      id: 'pr1',
-      nome: 'Combo',
-      ativo: true,
-      tipoAlvo: 'categoria',
-      alvoIds: ['c1'],
-      quantidadeMinima: 3,
-      modoAplicacao: 'atingiu',
-      desconto: { modo: 'percentual', bp: 1000 },
-      origemIds: ['o1'],
-      ordem: 2,
-    });
-    expect(promocaoDeDocumentoV2('pr2', { desconto: { modo: 'valor', centavos: 500 } })).toMatchObject({
-      origemIds: null,
-      modoAplicacao: 'lote',
-      desconto: { modo: 'valor', centavos: 500 },
-    });
   });
 });

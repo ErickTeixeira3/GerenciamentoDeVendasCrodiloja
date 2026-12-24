@@ -17,10 +17,10 @@ import { PermissaoGate } from '@app/gates/PermissaoGate';
 import { RecursoGate } from '@app/gates/RecursoGate';
 import { MODULOS_DE_DADOS } from '@app/modulos';
 import { MODULOS_DE_UI } from '@app/modulos.ui';
+import { configDePagamentosDasFormas } from '@modulos/pagamentos/publico/dominio';
 import { calcularPromocoesV1, criarEstrategiasV1 } from '@modulos/promocoes/publico/dominio';
 import { conferirContratoDeRelatorios, criarRegistroDeRelatorios } from '@modulos/relatorios/publico/dominio';
 import { aplicarDescontoNosItens, calcularCheckoutV2, criarEtapasDoCheckoutV2 } from '@modulos/vendas/publico/dominio';
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
 import { resolverPermissoes } from '@plataforma/acesso/acesso';
 import { avaliarAlertas, criarFontesDeAlerta } from '@plataforma/alertas/alertas';
 import { centavos } from '@plataforma/dominio/dinheiro';
@@ -268,7 +268,7 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
           origemId: null,
           regra: null,
           promocoes: [],
-          pagamentos: configDePagamentosDeLegado({}),
+          pagamentos: configDePagamentosDasFormas({}),
           formaId: 'pix',
         },
         descontoManual: { modo: 'valor', centavos: centavos(300) },

@@ -1,14 +1,12 @@
 // Modo legado da edição v2: ajustes gravados e desconto limitado ao subtotal (F11-T04.a, AF-04; §5.7, S-04).
 import { describe, expect, it } from 'vitest';
 
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
+import { configDeTeste, pct } from '../../../../../tests/suporte/entidades';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import type { AjusteDaVendaV2 } from '../vendaV2';
 import { calcularEdicaoV2, type EntradaDaEdicaoV2, type ItemEditavelV2 } from './edicaoV2';
 
-const pagamentos = configDePagamentosDeLegado({
-  pix: { taxa: { ativo: false, tipo: 'pct', valor: 0 }, desconto: { ativo: true, tipo: 'pct', valor: 10 } },
-});
+const pagamentos = configDeTeste({ pix: { desconto: { ativo: true, ajuste: pct(10) } } });
 
 const item = (produtoId: string, quantidade: number, unitario: number): ItemEditavelV2 => ({
   produtoId,

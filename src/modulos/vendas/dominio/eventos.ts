@@ -1,6 +1,6 @@
 // Eventos da venda (F3-T10; D-69). Versão 1: os dados e os textos do histórico de hoje (createSale, updateSale e
 // deleteSale), com os valores em reais e vírgula ("R$ 12,50"; lista "baixa" do diagnóstico, §5.3).
-import { definirEvento, type EventoDeDominio } from '@plataforma/dominio/eventos';
+import { definirEvento } from '@plataforma/dominio/eventos';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 
 export interface VendaRegistradaV1 {
@@ -10,21 +10,6 @@ export interface VendaRegistradaV1 {
   readonly naturezaDesconto: string;
   readonly formaPagamento: string;
   readonly eventoNome: string;
-}
-
-/** Os dados do evento a partir do documento da venda, como o `createSale` de hoje os registrava. */
-export function vendaRegistradaDeV1(venda: Readonly<Record<string, unknown>>): VendaRegistradaV1 {
-  const valorTotal = Number(venda['valorTotal'] || 0);
-  const desconto = Number(venda['desconto'] || 0);
-  const auditoria = venda['auditoriaDesconto'] as { readonly natureza?: unknown } | null | undefined;
-  return {
-    valorTotal,
-    subtotal: Number(venda['subtotal'] || valorTotal),
-    desconto,
-    naturezaDesconto: String(auditoria?.natureza || (desconto > 0 ? 'NAO_ESPECIFICADO' : 'NENHUM')),
-    formaPagamento: String(venda['formaPagamento'] || 'pix'),
-    eventoNome: String(venda['eventoNome'] || ''),
-  };
 }
 
 export const VENDA_REGISTRADA = definirEvento<'VendaRegistrada', VendaRegistradaV1>({
@@ -107,10 +92,5 @@ export const VENDA_CANCELADA = definirEvento<'VendaCancelada', Record<string, ne
     detalhes: 'Venda cancelada/excluída em tela (estoque estornado, registro mantido no banco)',
   }),
 });
-
-export type EventoDaVendaV1 =
-  | EventoDeDominio<'VendaRegistrada', VendaRegistradaV1>
-  | EventoDeDominio<'VendaEditada', VendaEditadaV1>
-  | EventoDeDominio<'VendaCancelada', Record<string, never>>;
 
 export const EVENTOS_DE_VENDAS = [VENDA_REGISTRADA, VENDA_EDITADA, VENDA_CANCELADA] as const;

@@ -3,7 +3,7 @@
 // quando ela vem em `--contagem`; os movimentos e as vendas registrados depois dela entram por cima, como movimentos
 // MIGRACAO. Sem a contagem (ensaios), o inventário é o saldo que o sistema mostra hoje em cada depósito
 // (`consultarEstoqueV1`, o "efetivo"). Os depósitos de teste ficam zerados (D-35).
-import { consultarEstoqueV1, estoqueDoProdutoDeLegado } from '@modulos/estoque/publico/dominio';
+import { consultarEstoqueV1, estoqueDoProdutoDeLegado } from '../lib/v1/estoque';
 import { normalizarParaBusca } from '@plataforma/dominio/texto';
 import { SCHEMA_VERSAO_V2 } from '@plataforma/infra/esquemas/base';
 import {

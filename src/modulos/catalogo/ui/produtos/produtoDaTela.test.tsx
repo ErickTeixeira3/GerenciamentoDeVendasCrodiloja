@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// As listas do catálogo que as telas mostram, calculadas das entidades da sessão (F13-T06; D-97, B). Os casos vieram de
-// `src/app/listasDaTelaV1.test.ts`, que saiu com as listas no formato de hoje: as categorias e coleções só as não
+// As listas do catálogo que as telas mostram, calculadas das entidades da sessão (F13-T06; D-97, B). Os casos vieram do
+// teste das listas no formato da tela, que saiu com elas: as categorias e coleções só as não
 // excluídas, por nome; os produtos esperam os saldos e levam o estoque de cada depósito, pelas variantes, e o total.
 // Os valores ficam em centavos (as telas os mostram em reais, D-81); as origens, em `origensEmOrdem`
 // (`src/modulos/origens/dominio/origem.test.ts`).

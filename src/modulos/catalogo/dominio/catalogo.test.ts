@@ -3,7 +3,6 @@ import {
   agruparCatalogoDoPdvV1,
   agruparProdutosV1,
   casaComFiltroV1,
-  contarVendasPorCategoriaV1,
   filtrarEstoqueV1,
   filtrarProdutosV1,
   opcoesDoFiltroV1,
@@ -119,25 +118,9 @@ describe('filtros (PROD-*, EST-*; M13 corrigido)', () => {
 });
 
 describe('catálogo do PDV (PDVCAT-*)', () => {
-  const agora = new Date(2026, 11, 9, 12, 0);
-  const vendas = [
-    {
-      criadoEm: new Date(2026, 10, 1),
-      itens: [
-        { produtoId: 'p2', quantidade: 3 },
-        { produtoId: 'p1', categoriaId: 'aneis', quantidade: '2' },
-      ],
-    },
-    { criadoEm: { seconds: new Date(2026, 5, 1).getTime() / 1000 }, itens: [{ produtoId: 'p1', quantidade: 50 }] },
-    { criadoEm: null, itens: [{ produtoId: 'p1', quantidade: 50 }] },
-    { criadoEm: new Date(2026, 11, 1), itens: [{ produtoId: 'p9' }, { categoriaId: 'brincos' }, { quantidade: 1 }] },
-    { criadoEm: new Date(2026, 11, 2) },
-  ];
-  const categoriaDoProduto = new Map(produtos.map((p) => [p.id, p.categoriaId ?? '']));
-
-  it('ranking dos últimos 6 meses e ordem das categorias', () => {
-    const vendidas = contarVendasPorCategoriaV1(vendas, categoriaDoProduto, agora);
-    expect(vendidas).toEqual({ brincos: 3, aneis: 2 });
+  // O ranking dos últimos 6 meses vem dos `Resumos` (F9-T03; `relatoriosV2.test.ts`); aqui, só a ordem.
+  it('ordem das categorias pelo ranking, com desempate pelo nome', () => {
+    const vendidas = { brincos: 3, aneis: 2 };
     expect(ids(ordenarCategoriasPorVendasV1(categorias, vendidas))).toEqual(['brincos', 'aneis', 'vazia']);
     expect(ids(ordenarCategoriasPorVendasV1([{ id: 'b', nome: 'b' }, { id: 'a' }], {}))).toEqual(['a', 'b']);
   });

@@ -7,7 +7,6 @@ import {
   VENDA_EDITADA,
   VENDA_REGISTRADA,
   vendaEditadaDeV1,
-  vendaRegistradaDeV1,
 } from './eventos';
 
 const REGISTRADA = {
@@ -64,25 +63,6 @@ describe('eventos da venda (v1, no formato de auditoria de hoje)', () => {
       'VendaEditada@1:vendas',
       'VendaCancelada@1:vendas',
     ]);
-  });
-});
-
-describe('vendaRegistradaDeV1', () => {
-  it('lê os dados do documento da venda como o createSale de hoje', () => {
-    expect(vendaRegistradaDeV1({ ...REGISTRADA, auditoriaDesconto: { natureza: 'MANUAL' } })).toEqual(REGISTRADA);
-    expect(vendaRegistradaDeV1({ valorTotal: '12.5', desconto: 2 })).toEqual({
-      valorTotal: 12.5,
-      subtotal: 12.5,
-      desconto: 2,
-      naturezaDesconto: 'NAO_ESPECIFICADO',
-      formaPagamento: 'pix',
-      eventoNome: '',
-    });
-    expect(vendaRegistradaDeV1({ auditoriaDesconto: null })).toMatchObject({
-      valorTotal: 0,
-      subtotal: 0,
-      naturezaDesconto: 'NENHUM',
-    });
   });
 });
 

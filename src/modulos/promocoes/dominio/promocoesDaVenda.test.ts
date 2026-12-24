@@ -1,6 +1,6 @@
 // As promoções como a venda as usa (F13-T05; D-97, B): das entidades da sessão, sem o formato de tela v1. Os cenários
-// são os do `promocoesParaTelaV1` + `promocaoDeLegado` que o PDV usava (o caso das promoções do
-// `src/app/listasDaTelaV1.test.ts`, que saiu com a lista): só as não excluídas, as ativas primeiro e depois por nome, a
+// são os dos conversores v1 das promoções que o PDV usava (e o caso das promoções do teste das listas no formato da
+// tela, que saiu com elas): só as não excluídas, as ativas primeiro e depois por nome, a
 // `ordem` só quando gravada e "todas as origens" como `null`, sem o sentinela.
 import { describe, expect, it } from 'vitest';
 

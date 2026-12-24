@@ -2,12 +2,11 @@
 // carrinho, renderizado uma vez só: no painel lateral (tablet deitado, computador e telas deitadas) ou, no celular e no
 // tablet em pé, na folha que a barra de baixo abre. Lê a sessão sozinha: as dependências do PDV (`ProvedorDoPdv`), o
 // layout do app (`useLayoutDoApp`) e a conta (`useSessao`).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createStore, useStore } from 'zustand';
 
 import { t } from '@plataforma/i18n/t';
 import { BottomSheet } from '@plataforma/ui/componentes/BottomSheet';
-import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { usePainelLateral } from '@plataforma/ui/hooks/useMediaQuery';
 import { useLayoutDoApp } from '@plataforma/ui/layout/layout';
@@ -23,8 +22,6 @@ import { useVendaDoPdv, type VendaRegistrada } from './useVendaDoPdv';
 import { VendaRegistradaModal } from './VendaRegistradaModal';
 import css from './TelaDoPdv.module.css';
 
-// Antes das listas chegarem, as vazias de antes (F4-T01.c).
-const STORE_VENDAS_VAZIA = criarStoreDeColecao<ListaDeTelaV1>([]);
 const STORE_PENDENTES_VAZIA = createStore<EstadoDasVendasPendentes>()(() => ({
   versao: 1,
   pendentes: [],
@@ -37,7 +34,6 @@ const SEM_DADOS = Object.freeze({
   depositos: [],
   regras: [],
   promocoes: [],
-  vendas: [],
   formas: null,
 });
 
@@ -53,11 +49,7 @@ export function TelaDoPdv() {
     registrarErro,
     online = true,
   } = useDependenciasDoPdv();
-  const listasComVendas = useMemo(() => ({ ...listas, vendas: listas.vendas ?? STORE_VENDAS_VAZIA }), [listas]);
-  const { produtos, categorias, origens, depositos, regras, promocoes, vendas, formas } = useValores(
-    listasComVendas,
-    SEM_DADOS,
-  );
+  const { produtos, categorias, origens, depositos, regras, promocoes, formas } = useValores(listas, SEM_DADOS);
   const [ranking, setRanking] = useState<Readonly<Record<string, number>> | undefined>(undefined);
   useEffect(() => {
     if (!rankingCategorias) return;
@@ -145,7 +137,6 @@ export function TelaDoPdv() {
       <PainelDoCatalogo
         produtos={produtos}
         categorias={categorias}
-        vendas={vendas}
         {...(ranking ? { rankingCategorias: ranking } : {})}
         regra={venda.regra}
         quantidades={venda.quantidades}

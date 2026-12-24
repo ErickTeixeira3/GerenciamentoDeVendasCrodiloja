@@ -3,7 +3,7 @@ import { ajusteComValor, type Ajuste, type Centavos } from '@plataforma/dominio/
 
 export interface RegraDePreco {
   readonly id: string;
-  /** Origem a que a regra pertence. No formato de hoje, `origemId` ou, na falta dele, `eventoId`. */
+  /** Origem a que a regra pertence (o id da regra, M4). */
   readonly origemId: string;
   /** Nome da origem gravado na regra (vai para `regraPrecoNome` do item). */
   readonly origemNome: string | null;
@@ -23,19 +23,6 @@ const daOrigemAtiva = (origemId: string) => (r: RegraDePreco) => r.ativo && r.or
 export function resolverRegraAtiva(regras: readonly RegraDePreco[], origemId: string | null): RegraDePreco | null {
   if (!origemId) return null;
   return regras.find(daOrigemAtiva(origemId)) ?? null;
-}
-
-/**
- * Regra ativa da origem pela **última** da lista, como a VendasList calcula hoje. É a divergência M4: com duas regras
- * ativas na mesma origem, o PDV e o histórico usam regras diferentes. Some na M009, quando o id da regra passa a ser
- * o da origem e só pode existir uma.
- */
-export function resolverRegraAtivaPelaUltima(
-  regras: readonly RegraDePreco[],
-  origemId: string | null,
-): RegraDePreco | null {
-  if (!origemId) return null;
-  return regras.findLast(daOrigemAtiva(origemId)) ?? null;
 }
 
 /**
@@ -67,8 +54,8 @@ const comValor = (ajuste: Ajuste | null): Ajuste | null => (ajuste && ajusteComV
 
 /**
  * As regras que a venda usa (F13-T05): só as não excluídas, com o nome da origem de hoje (o `regraNome` dos itens) e
- * sem a comissão ou o desconto padrão de valor zero, que a venda ignora. É o que o PDV lia do formato de tela v1
- * (`regraDeLegado` sobre o `regrasParaTelaV1`), sem a ida e volta em reais.
+ * sem a comissão ou o desconto padrão de valor zero, que a venda ignora. Antes, o PDV a lia do formato de tela de
+ * hoje, com ida e volta em reais.
  */
 export function regrasDaVenda(
   regras: readonly RegraCadastrada[],

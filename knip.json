@@ -2,7 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/app/main.tsx",
-    "src/modulos/*/publico/*/index.ts",
     "public/tema-inicial.js",
     "vitest.rules.config.ts",
     "vitest.integracao.config.ts",

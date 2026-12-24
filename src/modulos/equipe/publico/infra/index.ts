@@ -1,5 +1,1 @@
-export {
-  criarAceiteDeConvitePublico,
-  criarRepositorioDeEquipeV2,
-  type ChavesDaEquipe,
-} from '../../infra/repositoriosV2';
+export { criarAceiteDeConvitePublico, criarRepositorioDeEquipeV2 } from '../../infra/repositoriosV2';

@@ -1,11 +1,11 @@
-// A configuração das formas que a venda usa (F13-T05; D-97, B): das formas gravadas, sem o formato de tela v1. Os
-// cenários são os do `formasParaTelaV1` + `configDePagamentosDeLegado` que o PDV usava (o caso das formas do
-// `src/app/listasDaTelaV1.test.ts`, que saiu com a lista): sem documento, as 4 formas desligadas; as que faltam no
-// documento, desligadas; cada ajuste ligado só com a chave e o valor maior que zero.
+// A configuração das formas que a venda usa (F13-T05; D-97, B): das formas gravadas, sem o formato de tela de hoje. Os
+// cenários são os do caminho pelo formato de tela que o PDV usava: sem documento, as 4 formas desligadas; as que faltam
+// no documento, desligadas; cada ajuste ligado só com a chave e o valor maior que zero. A comparação com o conversor v1
+// foi com ele para `scripts/migrations/lib/v1/pagamentos.test.ts` (F13-T07).
 import { describe, expect, it } from 'vitest';
 
 import { configDeTeste, formasGravadas, pct, reais } from '../../../../tests/suporte/entidades';
-import { configDePagamentosDasFormas, configDePagamentosDeLegado } from './configuracao';
+import { configDePagamentosDasFormas } from './configuracao';
 import { criarFormasV1, FORMAS_V1 } from './formas';
 
 describe('configDePagamentosDasFormas', () => {
@@ -29,18 +29,6 @@ describe('configDePagamentosDasFormas', () => {
         credito: { taxa: { ativo: true, ajuste: pct(3.49) } },
       }),
     );
-  });
-
-  it('o mesmo que o caminho v1 que o PDV usava, para as formas da tela de hoje', () => {
-    const daTela = {
-      pix: { taxa: { ativo: false, tipo: 'pct', valor: 0 }, desconto: { ativo: true, tipo: 'val', valor: 2.5 } },
-      credito: { taxa: { ativo: true, tipo: 'pct', valor: 3.49 }, desconto: { ativo: true, tipo: 'val', valor: 0 } },
-    };
-    const gravadas = formasGravadas({
-      pix: { desconto: { ativo: true, ajuste: reais(2.5) } },
-      credito: { taxa: { ativo: true, ajuste: pct(3.49) }, desconto: { ativo: true, ajuste: reais(0) } },
-    });
-    expect(configDePagamentosDasFormas(gravadas)).toEqual(configDePagamentosDeLegado(daTela));
   });
 
   it('as formas do registro dado (uma forma nova entra desligada)', () => {

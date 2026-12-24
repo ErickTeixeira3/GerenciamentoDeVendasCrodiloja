@@ -52,9 +52,12 @@ const depositoDeV2 = (id: string, dados: Dados, padraoId: unknown): Deposito => 
   excluido: Boolean(dados['excluido']),
 });
 
-/** O depósito como as telas enviam: o nome (texto) ou `{ nome, descricao, padrao }`. */
-export type DepositoDaTelaV1 =
-  string | { readonly nome?: string; readonly descricao?: string; readonly padrao?: unknown };
+/** O depósito novo, como a tela de depósitos o envia (F13-T07: só o objeto; antes, também o nome em texto). */
+export interface DadosDoNovoDeposito {
+  readonly nome: string;
+  readonly descricao?: string;
+  readonly padrao?: boolean;
+}
 
 /** O acerto do campo de estoque do formulário do produto (até a F7-T08, A4), no lote do produto. */
 export type AcertoDeEstoque = (
@@ -158,10 +161,10 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
     lerPadrao: depositoPadrao,
 
     /** Cria o depósito na loja da sessão, com o contador `Estoques/{id}` vazio e o uso (+1), no mesmo lote. */
-    async criar(dados: DepositoDaTelaV1): Promise<Result<{ readonly id: string }>> {
-      const nome = (typeof dados === 'string' ? dados : dados.nome || '').trim();
-      const descricao = typeof dados === 'object' ? (dados.descricao || '').trim() : '';
-      const ehPadrao = typeof dados === 'object' ? Boolean(dados.padrao) : false;
+    async criar(dados: DadosDoNovoDeposito): Promise<Result<{ readonly id: string }>> {
+      const nome = dados.nome.trim();
+      const descricao = (dados.descricao ?? '').trim();
+      const ehPadrao = dados.padrao === true;
       const limite = await ctx.limites.conferir('depositos');
       if (!limite.ok) return limite;
       const config = ehPadrao ? await lerConfiguracao() : null;
@@ -333,10 +336,3 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
 
   return { depositos, saldos, casosDeUso, paraOCatalogo, paraAVenda };
 }
-
-/** O que as telas usam do estoque: os depósitos e a restauração. */
-export type RepositoriosDoEstoqueDaTela = Pick<EstoqueV2, 'depositos'>;
-
-export type EstoqueV2 = ReturnType<typeof criarRepositoriosDoEstoqueV2>;
-/** A porta do estoque que o catálogo v2 recebe (`criarRepositoriosDoCatalogoV2`). */
-export type EstoqueParaOCatalogoV2 = EstoqueV2['paraOCatalogo'];

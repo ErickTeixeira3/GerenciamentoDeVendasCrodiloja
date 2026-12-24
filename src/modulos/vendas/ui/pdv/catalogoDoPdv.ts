@@ -3,12 +3,10 @@
 // como as listas das telas antigas entregavam.
 import {
   agruparCatalogoDoPdvV1,
-  contarVendasPorCategoriaV1,
   ordenarCategoriasPorVendasV1,
   produtosAtivosV1,
   type ClassificacaoDoCatalogo,
   type Produto,
-  type VendaParaRankingV1,
 } from '@modulos/catalogo/publico/dominio';
 import {
   itemPrecificavelDoProduto,
@@ -16,7 +14,6 @@ import {
   type RegraDePreco,
 } from '@modulos/precificacao/publico/dominio';
 import { naoExcluidosPorNome } from '@plataforma/dominio/ordenacao';
-import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import type { CategoriaDoFiltro } from './FiltroDeCategorias';
 import type { ProdutoDoCard } from './CardDoProduto';
 
@@ -49,21 +46,16 @@ export interface CategoriasDoPdv {
   readonly categorias: readonly CategoriaDoFiltro[];
 }
 
-/** Os produtos ativos e as categorias na ordem das vendas dos últimos 6 meses (PDVCAT-01, PDVCAT-03, PDVCAT-04, F9-T03). */
+/**
+ * Os produtos ativos e as categorias na ordem das vendas dos últimos 6 meses (PDVCAT-01, PDVCAT-03, PDVCAT-04): o
+ * ranking vem dos `Resumos` (F9-T03), em unidades por categoria.
+ */
 export function categoriasDoPdv(
   produtos: readonly ProdutoDoPdv[],
   categorias: readonly ClassificacaoDoCatalogo[],
-  vendasOuRanking: ListaDeTelaV1 | Readonly<Record<string, number>>,
-  agora: Date,
+  vendidas: Readonly<Record<string, number>>,
 ): CategoriasDoPdv {
   const ativos = produtosAtivosV1(produtos);
-  const vendidas: Readonly<Record<string, number>> = Array.isArray(vendasOuRanking)
-    ? contarVendasPorCategoriaV1(
-        vendasOuRanking as readonly VendaParaRankingV1[],
-        new Map(produtos.map((p) => [p.id, p.categoriaId ?? ''])),
-        agora,
-      )
-    : (vendasOuRanking as Readonly<Record<string, number>>);
   const ordenadas = ordenarCategoriasPorVendasV1(
     naoExcluidosPorNome(categorias).map((c) => ({ id: c.id, nome: c.nome })),
     vendidas,

@@ -1,8 +1,8 @@
 // Conferência das vendas migradas, uma a uma (F6-T04; M012; plano §6.3): cada venda v2 legada precisa ter os mesmos
 // totais da venda da raiz e os mesmos que o `checkout@1` calcula para ela, como no golden master (F2-T09, R-0051).
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
-import { regraDeLegado } from '@modulos/precificacao/publico/dominio';
-import { promocaoDeLegado } from '@modulos/promocoes/publico/dominio';
+import { configDePagamentosDeLegado } from './v1/pagamentos';
+import { regraDeLegado } from './v1/precificacao';
+import { promocaoDeLegado } from './v1/promocoes';
 import { calcularCheckoutV1, type CampoDeDesconto, type ItemDoCarrinho } from '@modulos/vendas/publico/dominio';
 import { bpDePercentual, type Ajuste, type Centavos } from '@plataforma/dominio/dinheiro';
 import { idDeReferencia } from './comuns';

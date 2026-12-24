@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { centavos } from '@plataforma/dominio/dinheiro';
 import { conferirContrato } from '@plataforma/registros/registro';
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
-import { CAMPO_INICIAL } from './checkout/campoDeDesconto';
+import { configDeTeste } from '../../../../tests/suporte/entidades';
+import type { CampoDeDesconto } from './checkout/campoDeDesconto';
 import { calcularCheckoutV1, VERSAO_CHECKOUT_V1 } from './checkout/checkoutV1';
 import { calcularCheckoutV2, VERSAO_CHECKOUT_V2 } from './checkout/checkoutV2';
 import {
@@ -17,6 +18,13 @@ import {
 
 const transicoesConhecidas = (status: typeof STATUS_DA_VENDA) => (chave: string, s: StatusDaVenda) =>
   s.transicoes.every((t) => status.tem(t)) ? null : `${chave}: transição para estado desconhecido`;
+
+const CAMPO_SEM_EDICAO: CampoDeDesconto = {
+  entrada: { modo: 'valor', centavos: centavos(0) },
+  editado: false,
+  automaticoAnterior: centavos(0),
+  modo: 'AUTO',
+};
 
 describe('registros de vendas (D-63; E-06, E-07, E-08 preparadas)', () => {
   it('status de hoje: ativa → cancelada; cancelada é final e não consome estoque', () => {
@@ -55,10 +63,10 @@ describe('registros de vendas (D-63; E-06, E-07, E-08 preparadas)', () => {
           origemId: null,
           regra: null,
           promocoes: [],
-          pagamentos: configDePagamentosDeLegado({}),
+          pagamentos: configDeTeste(),
           formaId: 'pix',
         },
-        CAMPO_INICIAL,
+        CAMPO_SEM_EDICAO,
       ).totalCentavos,
     ).toBe(0);
     const m2 = motorDaVenda(VERSAO_CHECKOUT_V2);
@@ -71,7 +79,7 @@ describe('registros de vendas (D-63; E-06, E-07, E-08 preparadas)', () => {
           origemId: null,
           regra: null,
           promocoes: [],
-          pagamentos: configDePagamentosDeLegado({}),
+          pagamentos: configDeTeste(),
           formaId: 'pix',
         },
         descontoManual: null,

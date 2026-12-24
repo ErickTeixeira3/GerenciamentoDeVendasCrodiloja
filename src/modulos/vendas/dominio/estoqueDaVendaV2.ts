@@ -1,7 +1,8 @@
 // O estoque da venda v2 (F6-T02.e; D-43, D-61; E-11 e E-13 preparadas; plano §5.7, item 8). O `estoqueAplicado` de
 // uma versão da venda sai das linhas pelo tipo de cada produto (`planejarEstoqueAplicado`, do estoque: um kit baixaria
 // os componentes); o registro, a edição e o cancelamento gravam só a diferença entre o aplicado antes e o de agora,
-// por (variante, depósito, lote). A mesma conta serve à prévia da tela (corrige VENEDI-09 quando a F7-T04 a usar).
+// por (variante, depósito, lote). A mesma conta serve à prévia da tela (`previaDaEdicaoV2`, que a edição usa desde a
+// F11-T04; VENEDI-09).
 import { planejarEstoqueAplicado, type ContextoDaBaixa } from '@modulos/estoque/publico/dominio';
 import type { ProdutoParaBaixa, TipoDeProduto } from '@modulos/catalogo/publico/dominio';
 import { quantidade } from '@plataforma/dominio/quantidade';

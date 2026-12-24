@@ -1,22 +1,10 @@
 // Formatos de dinheiro que as telas antigas mostram hoje (F2-T01, F2-T10; D-18).
 //
 // As telas antigas mostram "R$ 1234,56", sem separador de milhar, e mascaram o campo de preço com os dígitos ÷ 100.
-// Estas funções reproduzem isso para a F2-T10 trocar as cópias sem mudar nada na tela. O formato com milhar
-// (`formatarMoeda`) entra tela a tela na F5, junto com os textos (F4-T07), e este arquivo sai na F5-T08.
-import { bpDePercentual, centavos, centavosDeReais, reaisDeCentavos, type Ajuste, type Centavos } from './dinheiro';
-
-/** Número gravado de hoje (às vezes texto) → número; inválido → 0. É o `Number(x) || 0` das telas e do service. */
-export function numeroV1(valor: unknown): number {
-  return Number(valor) || 0;
-}
-
-/** `{ tipo: 'pct' | 'val', valor }` de hoje → `Ajuste`. `pct` é percentual; qualquer outro tipo é valor em reais. */
-export function ajusteDeLegado(tipo: unknown, valor: unknown): Ajuste {
-  const n = numeroV1(valor);
-  return tipo === 'pct'
-    ? { modo: 'percentual', bp: bpDePercentual(n) }
-    : { modo: 'valor', centavos: centavosDeReais(n) };
-}
+// Estas funções reproduzem isso para a F2-T10 trocar as cópias sem mudar nada na tela, e ficam por decisão do usuário
+// (D-81): as telas continuam mostrando e recebendo os valores assim. A leitura dos valores gravados na v1 (o número e o
+// ajuste) foi para `scripts/migrations/lib/v1/dinheiro.ts` (F13-T07, D-97, C).
+import { centavos, centavosDeReais, reaisDeCentavos, type Centavos } from './dinheiro';
 
 /** "R$ 1234,56": o `toFixed(2).replace('.', ',')` de hoje. */
 export function formatarReaisV1(reais: number): string {

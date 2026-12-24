@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { criarSelecaoValidada, selecaoConferida } from './selecao';
-import { criarStoreDeListaV1 } from './storeDeColecao';
+import { criarStoreDeColecao } from './storeDeColecao';
 import { criarArmazenamentoDaSessao, migrarChaveAntiga } from '../../aplicacao/armazenamentoLocal';
 import { criarArmazenamentoEmMemoria } from '../../infra/adaptadores';
 
@@ -15,7 +15,7 @@ const carregada = (...ids: string[]) => ({ carregada: true, valor: ids.map((id) 
 function montar(guardado?: string) {
   const base = criarArmazenamentoEmMemoria();
   if (guardado !== undefined) base.gravar(CHAVE, JSON.stringify(guardado));
-  const lista = criarStoreDeListaV1();
+  const lista = criarStoreDeColecao<readonly { id: string }[]>([]);
   const selecao = criarSelecaoValidada(criarArmazenamentoDaSessao(base, SESSAO), lista, PRIMEIRA);
   return { base, lista, selecao };
 }
@@ -73,7 +73,7 @@ describe('seleção validada (M15, A5)', () => {
   it('escolher guarda no aparelho; a lista já carregada é conferida na criação', () => {
     const base = criarArmazenamentoEmMemoria();
     base.gravar(CHAVE, '"nada"');
-    const lista = criarStoreDeListaV1();
+    const lista = criarStoreDeColecao<readonly { id: string }[]>([]);
     lista.receber([{ id: 'a' }, { id: 'b' }]);
     const selecao = criarSelecaoValidada(criarArmazenamentoDaSessao(base, SESSAO), lista, PRIMEIRA);
     expect(selecao.getState().valor).toBe('a');

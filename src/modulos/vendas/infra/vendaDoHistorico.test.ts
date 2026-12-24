@@ -1,6 +1,6 @@
-// A venda gravada → a venda listada no histórico (F13-T06, AF-25). Os casos vieram de `vendaTelaV1.test.ts` (os do
-// custo do item, do instante gravado, dos textos gravados e da venda cancelada), agora sobre a `VendaListada`; os das
-// conversões v1 foram com elas para `scripts/migrations/lib/v1/vendaTelaV1.test.ts`.
+// A venda gravada → a venda listada no histórico (F13-T06, AF-25). Os casos vieram do teste dos conversores do
+// formato da tela (os do custo do item, do instante gravado, dos textos gravados e da venda cancelada), agora sobre a
+// `VendaListada`; os das conversões v1 foram com elas para os testes de `scripts/migrations/lib/v1/`.
 import { describe, expect, it } from 'vitest';
 
 import { idDaTela, instanteGravado, primeiroTexto } from './documentoGravado';

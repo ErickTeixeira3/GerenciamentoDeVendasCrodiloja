@@ -2,13 +2,13 @@
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { criarStoreDeColecao, criarStoreDeListaV1, criarVistaDeColecoes } from './storeDeColecao';
+import { criarStoreDeColecao, criarVistaDeColecoes } from './storeDeColecao';
 import { useValores } from './useValores';
 import { erroApp } from '../../dominio/erros';
 
 describe('store de coleção', () => {
   it('começa sem carregar; recebe, guarda o erro sem perder o valor e limpa o erro no valor seguinte', () => {
-    const store = criarStoreDeListaV1();
+    const store = criarStoreDeColecao<readonly { id: string }[]>([]);
     expect(store.getState()).toEqual({ carregada: false, valor: [], erro: null });
     store.receber([{ id: 'a' }]);
     expect(store.getState()).toEqual({ carregada: true, valor: [{ id: 'a' }], erro: null });
@@ -20,7 +20,7 @@ describe('store de coleção', () => {
   });
 });
 
-// F13-T01: as listas das telas de hoje são calculadas das coleções da sessão, como o listener que juntava coleções.
+// F13-T01: uma coleção calculada de outras da sessão, como o listener que juntava coleções.
 describe('vista de coleções', () => {
   it('só carrega com todas as fontes; recalcula a cada valor novo; repete o erro de uma fonte sem perder o valor', () => {
     const nomes = criarStoreDeColecao<readonly string[]>([]);

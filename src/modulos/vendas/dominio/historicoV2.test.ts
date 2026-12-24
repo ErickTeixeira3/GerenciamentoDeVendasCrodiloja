@@ -64,7 +64,6 @@ describe('historicoV2 (F7-T06; M11, D-13, D-29, D-30)', () => {
       venda({
         id: 'v2',
         origemId: 'o2',
-        eventoId: 'o2',
         registradaEm: new Date(2026, 10, 1, 10, 0),
         itens: [],
         categoriaIds: [],
@@ -212,7 +211,7 @@ describe('historicoV2 (F7-T06; M11, D-13, D-29, D-30)', () => {
   });
 
   it('sem preço de tabela, vale o praticado; sem subtotal, o preço vezes a quantidade', () => {
-    expect(diferencaGravadaDoItem({ quantidade: 3, precoUnitario: 2.5 })).toEqual({
+    expect(diferencaGravadaDoItem({ quantidade: 3, precoUnitarioCentavos: 250 })).toEqual({
       temDiferenca: false,
       subtotalOriginalCentavos: 750,
       subtotalPraticadoCentavos: 750,
@@ -224,27 +223,27 @@ describe('historicoV2 (F7-T06; M11, D-13, D-29, D-30)', () => {
     });
   });
 
-  it('converte formato legado em reais e lida com venda total zero ao filtrar por item', () => {
-    const vLegado: VendaDoHistorico = {
-      id: 'legado',
+  it('venda de total zero ao filtrar por item: valem a tabela e o custo gravados; sem vendas, tudo zero', () => {
+    const vZerada: VendaDoHistorico = {
+      id: 'zerada',
       origemId: 'o1',
-      criadoEm: new Date(2026, 11, 5, 10, 0),
-      valorTotal: 0,
-      taxaPagamento: 0,
-      comissao: 0,
+      registradaEm: new Date(2026, 11, 5, 10, 0),
+      totalCentavos: 0,
+      taxaCentavos: 0,
+      comissaoCentavos: 0,
       itens: [
         {
           produtoId: 'p1',
           quantidade: 1,
           categoriaId: 'c1',
-          precoOriginal: 10,
-          precoUnitario: 0,
-          subtotal: 0,
-          precoCusto: 2,
+          precoTabelaCentavos: 1000,
+          precoUnitarioCentavos: 0,
+          subtotalCentavos: 0,
+          custoUnitarioCentavos: 200,
         },
       ],
     };
-    const res = calcularIndicadoresDoHistorico([vLegado], { categorias: ['c1'], colecoes: [] }, { veCusto: true });
+    const res = calcularIndicadoresDoHistorico([vZerada], { categorias: ['c1'], colecoes: [] }, { veCusto: true });
     expect(res).toEqual({
       faturamentoCentavos: 0,
       semRegraCentavos: 1000,
@@ -261,5 +260,37 @@ describe('historicoV2 (F7-T06; M11, D-13, D-29, D-30)', () => {
       itens: 0,
       lucroCentavos: 0,
     });
+  });
+  it('campos em centavos ausentes valem zero, e a venda sem itens passa pelas contas (a venda listada sempre os traz)', () => {
+    const semNada: VendaDoHistorico = { id: 'vazia', origemId: 'o1' };
+    expect(diferencaGravadaDaVenda(semNada)).toEqual({ temDiferenca: false, totalSemRegraCentavos: 0 });
+    expect(diferencaGravadaDoItem({ precoUnitarioCentavos: 500 })).toEqual({
+      temDiferenca: false,
+      subtotalOriginalCentavos: 0,
+      subtotalPraticadoCentavos: 0,
+    });
+    expect(
+      filtrarVendasGravadas([semNada], { origemId: 'ALL', inicio: '', fim: '', categorias: ['c1'], colecoes: [] }),
+    ).toEqual([]);
+    // Sem quantidade, sem total e sem o total da linha: o desconto da venda é alocado, e tudo dá zero.
+    const semQuantidade: VendaDoHistorico = {
+      id: 'sem-quantidade',
+      origemId: 'o1',
+      descontoCentavos: 100,
+      itens: [{ categoriaId: 'c1', precoUnitarioCentavos: 500, custoUnitarioCentavos: 200 }],
+    };
+    const zeros = {
+      faturamentoCentavos: 0,
+      semRegraCentavos: 0,
+      ticketCentavos: 0,
+      pedidos: 2,
+      itens: 0,
+      lucroCentavos: 0,
+    };
+    const vendas = [semNada, semQuantidade];
+    expect(calcularIndicadoresDoHistorico(vendas, { categorias: [], colecoes: [] }, { veCusto: true })).toEqual(zeros);
+    expect(calcularIndicadoresDoHistorico(vendas, { categorias: ['c1'], colecoes: [] }, { veCusto: true })).toEqual(
+      zeros,
+    );
   });
 });

@@ -1,2 +1,2 @@
-export { criarCriadorDeEmpresaV2, type ChavesDaEmpresa } from '../../infra/criadorDeEmpresaV2';
-export { criarRepositorioDaEmpresaV2, empresaDeDoc } from '../../infra/repositoriosV2';
+export { criarCriadorDeEmpresaV2 } from '../../infra/criadorDeEmpresaV2';
+export { criarRepositorioDaEmpresaV2 } from '../../infra/repositoriosV2';

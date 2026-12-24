@@ -1,6 +1,6 @@
 // Regras de preço v2 (F6-T02.d): id = origem (M4), versionada. Desde a F13-T04, a tela grava `DadosDaRegra`, em
 // centavos e bp. Desde a F13-T06, nenhuma tela lê mais a lista no formato de hoje (o PDV e o histórico leem as regras
-// como entidades): o conversor `regrasParaTelaV1` saiu, com o caso dele aqui.
+// como entidades): o conversor das regras para o formato da tela saiu, com o caso dele aqui.
 import { describe, expect, it } from 'vitest';
 
 import {

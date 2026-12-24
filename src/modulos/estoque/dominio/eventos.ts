@@ -1,6 +1,6 @@
 // Eventos do estoque (F3-T10; D-69). Versão 1: os textos do histórico do produto de hoje (updateProductStock,
 // adjustProductStock, replenishStockBatch e o estorno do deleteSale). A venda não grava histórico no produto.
-import { definirEvento, type EventoDeDominio } from '@plataforma/dominio/eventos';
+import { definirEvento } from '@plataforma/dominio/eventos';
 
 const naTela = (depositoId: string | null) => depositoId || 'all';
 const comSinal = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -54,7 +54,5 @@ export const ESTOQUE_AJUSTADO = definirEvento<'EstoqueAjustado', EstoqueAjustado
     }
   },
 });
-
-export type EventoDoEstoqueV1 = EventoDeDominio<'EstoqueAjustado', EstoqueAjustadoV1>;
 
 export const EVENTOS_DO_ESTOQUE = [ESTOQUE_AJUSTADO] as const;

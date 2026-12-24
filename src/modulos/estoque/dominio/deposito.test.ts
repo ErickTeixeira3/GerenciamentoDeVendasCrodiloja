@@ -1,5 +1,5 @@
-// A ordem e o padrão dos depósitos nas telas (F13-T03): os mesmos depósitos que o teste da lista da tela usava
-// (`src/app/listasDaTelaV1.test.ts`, até a F13-T03) e os casos do `depositoPadraoV1`.
+// A ordem e o padrão dos depósitos nas telas (F13-T03): os mesmos depósitos que o teste das listas no formato da
+// tela usava (até a F13-T03) e os casos do depósito padrão da v1 (que saiu na F13-T07, sem uso no app).
 import { describe, expect, it } from 'vitest';
 
 import { depositoPadrao, depositosEmOrdem, type Deposito } from './deposito';

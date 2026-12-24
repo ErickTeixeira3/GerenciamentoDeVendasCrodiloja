@@ -1,7 +1,7 @@
 // A venda gravada → a venda listada no histórico e aberta na edição (F7-T06, F7-T04, F13-T06; D-13, D-29; AF-25):
 // a `VendaV2` do mapper, com o id, a versão (a da edição otimista, M2) e o custo de cada item, que vem de quem chama
-// (D-29: quem não vê custo recebe 0). Antes, o histórico recebia o objeto no formato da tela de hoje, em reais
-// (`vendaParaTelaV1.ts`, que foi para as migrações em `scripts/migrations/lib/v1/`).
+// (D-29: quem não vê custo recebe 0). Antes, o histórico recebia o objeto no formato da tela, em reais,
+// de um conversor que foi para as migrações em `scripts/migrations/lib/v1/`.
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { custoVigenteEm, type RegistroDeCustoHistorico } from '../dominio/checkout/lucro';

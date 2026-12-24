@@ -253,5 +253,3 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
   const cancelar = (vendaId: string, motivo = '') => cancelarVendaV2(deps, vendaId, motivo);
   return { vendas: { existe }, consultaPaginada, casosDeUso: { registrar, editar, cancelar } };
 }
-
-export type RepositoriosDeVendasV2 = ReturnType<typeof criarRepositoriosDeVendasV2>;

@@ -85,7 +85,16 @@ describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, 
     expect(banco.ler('Empresas/nova-emp/Lojas/principal/Configuracoes/estoque')?.['depositoPadraoId']).toBe(
       'principal',
     );
-    expect(banco.ler('Empresas/nova-emp/Lojas/principal/Configuracoes/formasPagamento')?.['metodos']).toBeDefined();
+    // As 4 formas habilitadas, sem taxa nem desconto (o inicializador real do `pagamentos`; F13-T07: o caso do
+    // inicializador que só os testes usavam saiu, e este confere o que ele conferia).
+    const desligado = { ativo: false, modo: 'percentual', bp: 0 };
+    const forma = { habilitado: true, taxa: desligado, desconto: desligado };
+    expect(banco.ler('Empresas/nova-emp/Lojas/principal/Configuracoes/formasPagamento')?.['metodos']).toEqual({
+      pix: forma,
+      dinheiro: forma,
+      debito: forma,
+      credito: forma,
+    });
 
     const sessao = fonte.abrirSessao({ empresaId: 'nova-emp', lojaId: 'principal' });
     const repo = criarRepositorioDaEmpresaV2(

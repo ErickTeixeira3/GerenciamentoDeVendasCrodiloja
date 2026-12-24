@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
+import { configDeTeste } from '../../../../../tests/suporte/entidades';
 import type { ItemPrecificavel, RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import type { Promocao } from '@modulos/promocoes/publico/dominio';
 import {
@@ -12,22 +12,22 @@ import {
   subtotalDoCarrinho,
   type ProdutoDoCarrinho,
 } from './carrinho';
-import {
-  alternarTipoDoDesconto,
-  aplicarDescontoDaRegra,
-  CAMPO_INICIAL,
-  digitarDesconto,
-  podeAplicarDescontoDaRegra,
-  podeRestaurarAutomatico,
-  restaurarAutomatico,
-  sincronizarComAutomatico,
-  type CampoDeDesconto,
-} from './campoDeDesconto';
+import type { CampoDeDesconto } from './campoDeDesconto';
 import { calcularCheckoutV1, depositoDaVendaV1, naturezaDoDescontoV1, type ContextoDoCheckout } from './checkoutV1';
 
 const c = centavos;
 const pct = (n: number): Ajuste => ({ modo: 'percentual', bp: bp(n * 100) });
 const reais = (n: number): Ajuste => ({ modo: 'valor', centavos: c(n * 100) });
+
+/** O campo de desconto do `checkout@1`, como a venda gravada o guardava: sem edição, editado ou com a regra. */
+const CAMPO_INICIAL: CampoDeDesconto = { entrada: reais(0), editado: false, automaticoAnterior: c(0), modo: 'AUTO' };
+const manual = (entrada: Ajuste): CampoDeDesconto => ({ ...CAMPO_INICIAL, entrada, editado: true, modo: 'MANUAL' });
+const daRegra = (entrada: Ajuste): CampoDeDesconto => ({
+  ...CAMPO_INICIAL,
+  entrada,
+  editado: true,
+  modo: 'REGRA_ORIGEM',
+});
 
 const camiseta: ProdutoDoCarrinho = {
   produtoId: 'p1',
@@ -106,69 +106,10 @@ describe('carrinho (PDVVEN-04, PDVVEN-05, PDVVEN-10)', () => {
   });
 });
 
-describe('campo de desconto, como hoje (PDVVEN-13, PDVVEN-14; M6)', () => {
-  const sincronizar = (campo: CampoDeDesconto, automatico: number, formaMudou = false, carrinhoVazio = false) =>
-    sincronizarComAutomatico(campo, { automatico: c(automatico), formaMudou, carrinhoVazio });
-
-  it('sem edição, acompanha o automático, em R$', () => {
-    const campo = sincronizar(CAMPO_INICIAL, 500);
-    expect(campo).toEqual({ entrada: reais(5), editado: false, automaticoAnterior: 500, modo: 'AUTO' });
-    expect(sincronizar(campo, 300).entrada).toEqual(reais(3));
-  });
-
-  it('editado: o automático que desce não mexe; o que sobe apaga a edição (M6)', () => {
-    const editado = digitarDesconto(sincronizar(CAMPO_INICIAL, 500), 2);
-    const desceu = sincronizar(editado, 300);
-    expect(desceu).toMatchObject({ entrada: reais(2), editado: true, automaticoAnterior: 300 });
-    expect(sincronizar(desceu, 300, true)).toEqual(desceu);
-    expect(sincronizar(desceu, 400)).toMatchObject({ entrada: reais(4), editado: false, modo: 'AUTO' });
-  });
-
-  it('troca de forma sem edição reaplica o automático; carrinho vazio zera e mantém o tipo', () => {
-    const emPct = alternarTipoDoDesconto(CAMPO_INICIAL);
-    const vazio = sincronizar(emPct, 0, false, true);
-    expect(vazio).toEqual({
-      entrada: { modo: 'percentual', bp: 0 },
-      editado: false,
-      automaticoAnterior: 0,
-      modo: 'AUTO',
-    });
-    expect(sincronizar(vazio, 0)).toEqual(vazio);
-    expect(sincronizar(vazio, 0, true).entrada).toEqual(reais(0));
-    expect(sincronizar(CAMPO_INICIAL, 0, false, true).entrada).toEqual(reais(0));
-  });
-
-  it('digitar, alternar R$/%, restaurar e aplicar o desconto da regra', () => {
-    expect(digitarDesconto(CAMPO_INICIAL, -3).entrada).toEqual(reais(0));
-    expect(digitarDesconto(CAMPO_INICIAL, Number.NaN).entrada).toEqual(reais(0));
-    expect(digitarDesconto(CAMPO_INICIAL, 12.345)).toMatchObject({
-      entrada: { modo: 'valor', centavos: 1235 },
-      modo: 'MANUAL',
-    });
-    const emPct = alternarTipoDoDesconto(digitarDesconto(CAMPO_INICIAL, 10));
-    expect(emPct.entrada).toEqual(pct(10));
-    expect(digitarDesconto(emPct, 12.5).entrada).toEqual(pct(12.5));
-    expect(alternarTipoDoDesconto(emPct).entrada).toEqual(reais(10));
-
-    expect(podeRestaurarAutomatico(emPct, c(100))).toBe(true);
-    expect(podeRestaurarAutomatico(emPct, c(0))).toBe(false);
-    expect(restaurarAutomatico(emPct, c(100))).toMatchObject({ entrada: reais(1), editado: false, modo: 'AUTO' });
-
-    expect(podeAplicarDescontoDaRegra(CAMPO_INICIAL, pct(5))).toBe(true);
-    expect(podeAplicarDescontoDaRegra(CAMPO_INICIAL, null)).toBe(false);
-    expect(podeAplicarDescontoDaRegra(emPct, pct(5))).toBe(false);
-    expect(aplicarDescontoDaRegra(CAMPO_INICIAL, pct(5))).toMatchObject({
-      entrada: pct(5),
-      editado: true,
-      modo: 'REGRA_ORIGEM',
-    });
-  });
-});
-
 describe('checkout@1', () => {
-  const pagamentos = configDePagamentosDeLegado({
-    pix: { desconto: { ativo: true, tipo: 'pct', valor: 10 }, taxa: { ativo: true, tipo: 'pct', valor: 1 } },
-    dinheiro: { taxa: { ativo: true, tipo: 'val', valor: 200 } },
+  const pagamentos = configDeTeste({
+    pix: { desconto: { ativo: true, ajuste: pct(10) }, taxa: { ativo: true, ajuste: pct(1) } },
+    dinheiro: { taxa: { ativo: true, ajuste: reais(200) } },
   });
   const ctx = (extra: Partial<ContextoDoCheckout> = {}): ContextoDoCheckout => ({
     origemId: 'o1',
@@ -181,11 +122,7 @@ describe('checkout@1', () => {
   const itens = adicionarAoCarrinho(adicionarAoCarrinho([], camiseta, null), bone, null);
 
   it('promoção, forma sobre o que sobrou, automático no campo, taxa e líquido (PDVVEN-11, 12, 20)', () => {
-    const campo = sincronizarComAutomatico(CAMPO_INICIAL, {
-      carrinhoVazio: false,
-      automatico: c(1700),
-      formaMudou: false,
-    });
+    const campo: CampoDeDesconto = { ...CAMPO_INICIAL, entrada: reais(17), automaticoAnterior: c(1700) };
     const r = calcularCheckoutV1(itens, ctx(), campo);
     expect(r).toMatchObject({
       subtotalCentavos: 8000,
@@ -208,7 +145,7 @@ describe('checkout@1', () => {
 
   it('campo editado substitui o automático; % e R$ limitados ao subtotal; comissão e taxa fixas', () => {
     const contexto = ctx({ formaId: 'dinheiro', regra: regra({ comissao: reais(15) }) });
-    const emPct = alternarTipoDoDesconto(digitarDesconto(CAMPO_INICIAL, 150));
+    const emPct = manual(pct(150));
     expect(calcularCheckoutV1(itens, contexto, emPct)).toMatchObject({
       descontoCentavos: 8000,
       totalCentavos: 0,
@@ -219,27 +156,19 @@ describe('checkout@1', () => {
       editadoManualmente: true,
       ajusteDaForma: null,
     });
-    const r = calcularCheckoutV1(
-      itens,
-      ctx({ regra: regra({ comissao: pct(10) }) }),
-      digitarDesconto(CAMPO_INICIAL, 30),
-    );
+    const r = calcularCheckoutV1(itens, ctx({ regra: regra({ comissao: pct(10) }) }), manual(reais(30)));
     expect(r).toMatchObject({ descontoCentavos: 3000, totalCentavos: 5000, comissaoCentavos: 500 });
   });
 
   it('desconto padrão da regra vai para a auditoria e a natureza REGRA_ORIGEM', () => {
     const comDesconto = regra({ descontoPadrao: pct(5) });
-    const r = calcularCheckoutV1(itens, ctx({ regra: comDesconto }), aplicarDescontoDaRegra(CAMPO_INICIAL, pct(5)));
+    const r = calcularCheckoutV1(itens, ctx({ regra: comDesconto }), daRegra(pct(5)));
     expect(r).toMatchObject({
       descontoCentavos: 400,
       natureza: 'REGRA_ORIGEM',
       descontoDaRegra: { regraId: 'r1', ajuste: pct(5) },
     });
-    const semDesconto = calcularCheckoutV1(
-      itens,
-      ctx({ formaId: 'credito' }),
-      aplicarDescontoDaRegra(CAMPO_INICIAL, pct(5)),
-    );
+    const semDesconto = calcularCheckoutV1(itens, ctx({ formaId: 'credito' }), daRegra(pct(5)));
     expect(semDesconto).toMatchObject({ descontoDaRegra: null, taxaCentavos: 0, taxaDaForma: null });
   });
 
@@ -248,7 +177,7 @@ describe('checkout@1', () => {
       promocoesCentavos: c(promocoesCentavos),
       formaCentavos: c(formaCentavos),
     });
-    expect(naturezaDoDescontoV1(c(0), digitarDesconto(CAMPO_INICIAL, 1), auto(1, 1))).toBe('NENHUM');
+    expect(naturezaDoDescontoV1(c(0), manual(reais(1)), auto(1, 1))).toBe('NENHUM');
     expect(naturezaDoDescontoV1(c(1), { ...CAMPO_INICIAL, modo: 'MANUAL' }, auto(1, 1))).toBe('MANUAL');
     expect(naturezaDoDescontoV1(c(1), CAMPO_INICIAL, auto(1, 0))).toBe('PROMOCAO_AUTOMATICA');
     expect(naturezaDoDescontoV1(c(1), CAMPO_INICIAL, auto(0, 1))).toBe('FORMA_PAGAMENTO');

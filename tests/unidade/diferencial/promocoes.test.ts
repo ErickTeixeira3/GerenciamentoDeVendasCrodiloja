@@ -6,7 +6,8 @@
 // (0,04). Nesse caso, e só nele, aceita-se 1 centavo a mais no domínio.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { calcularPromocoesV1, linhaDeItemV1, promocaoDeLegado } from '../../../src/modulos/promocoes/publico/dominio';
+import { calcularPromocoesV1 } from '../../../src/modulos/promocoes/publico/dominio';
+import { linhaDeItemV1, promocaoDeLegado } from '../../../scripts/migrations/lib/v1/promocoes';
 import { calculateCartPromotions } from '../../referencia/v1/promocoes.js';
 import { caiEmMeioCentavo } from './suporte/meioCentavo';
 

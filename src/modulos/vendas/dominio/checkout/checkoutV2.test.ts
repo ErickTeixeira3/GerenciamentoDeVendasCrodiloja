@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
+import { configDeTeste, pct, reais } from '../../../../../tests/suporte/entidades';
 import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import type { Promocao } from '@modulos/promocoes/publico/dominio';
 import { bp, centavos } from '@plataforma/dominio/dinheiro';
@@ -51,10 +51,10 @@ const regraBase = (extra: Partial<RegraDePreco> = {}): RegraDePreco => ({
   ...extra,
 });
 
-const pagamentosBase = configDePagamentosDeLegado({
-  pix: { taxa: { ativo: false, tipo: 'pct', valor: 0 }, desconto: { ativo: true, tipo: 'pct', valor: 10 } },
-  debito: { taxa: { ativo: true, tipo: 'pct', valor: 2 }, desconto: { ativo: false, tipo: 'pct', valor: 0 } },
-  credito: { taxa: { ativo: true, tipo: 'val', valor: 3 }, desconto: { ativo: true, tipo: 'val', valor: 5 } },
+const pagamentosBase = configDeTeste({
+  pix: { desconto: { ativo: true, ajuste: pct(10) } },
+  debito: { taxa: { ativo: true, ajuste: pct(2) } },
+  credito: { taxa: { ativo: true, ajuste: reais(3) }, desconto: { ativo: true, ajuste: reais(5) } },
 });
 
 describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
@@ -66,7 +66,7 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
           origemId: 'orig-1',
           regra: null,
           promocoes: [promo({ id: 'p2', ordem: 2, nome: 'Segunda' }), promo({ id: 'p1', ordem: 1, nome: 'Primeira' })],
-          pagamentos: configDePagamentosDeLegado({}),
+          pagamentos: configDeTeste(),
           formaId: 'dinheiro',
         },
         descontoManual: null,
@@ -196,12 +196,8 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
             promo({ id: 'minimoMaior', quantidadeMinima: 5 }),
             promo({ id: 'arredondaZero', desconto: { modo: 'percentual', bp: bp(1) } }),
           ],
-          pagamentos: configDePagamentosDeLegado({
-            desconhecida: {
-              taxa: { ativo: true, tipo: 'val', valor: 200 },
-              desconto: { ativo: true, tipo: 'val', valor: 50 },
-            },
-          }),
+          // Só as formas do registro, desligadas: a forma `vale` não tem configuração.
+          pagamentos: configDeTeste(),
           formaId: 'vale',
         },
         descontoManual: { modo: 'valor', centavos: centavos(0) },

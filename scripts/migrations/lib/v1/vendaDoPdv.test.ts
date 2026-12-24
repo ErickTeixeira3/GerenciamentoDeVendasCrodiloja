@@ -1,11 +1,37 @@
+// A venda do PDV no formato v1 (F2-T10a; F13-T07: os casos vieram de
+// `src/modulos/vendas/dominio/checkout/vendaDoPdvV1.test.ts`, com o código, D-97, C). O produto do carrinho e o campo
+// de desconto são montados como o PDV de hoje os montava (o conversor do produto de hoje e os botões do campo saíram
+// como código morto, DoD-14).
 import { describe, expect, it } from 'vitest';
 import { bp, centavos } from '@plataforma/dominio/dinheiro';
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
 import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
-import { adicionarAoCarrinho } from './carrinho';
-import { aplicarDescontoDaRegra, CAMPO_INICIAL } from './campoDeDesconto';
-import { calcularCheckoutV1 } from './checkoutV1';
-import { ajusteGravadoV1, itemDaVendaV1, produtoDoCarrinhoDeLegado, vendaDoPdvV1 } from './vendaDoPdvV1';
+import {
+  adicionarAoCarrinho,
+  calcularCheckoutV1,
+  type CampoDeDesconto,
+  type ProdutoDoCarrinho,
+} from '@modulos/vendas/publico/dominio';
+import { configDePagamentosDeLegado } from './pagamentos';
+import { ajusteGravadoV1, itemDaVendaV1, vendaDoPdvV1 } from './vendaDoPdv';
+
+/** O campo de desconto sem edição, como o PDV abre. */
+const CAMPO_INICIAL: CampoDeDesconto = {
+  entrada: { modo: 'valor', centavos: centavos(0) },
+  editado: false,
+  automaticoAnterior: centavos(0),
+  modo: 'AUTO',
+};
+
+/** O produto de hoje (`preco` R$ 50,00) no carrinho. */
+const produto = (extra: Partial<ProdutoDoCarrinho> = {}): ProdutoDoCarrinho => ({
+  produtoId: 'p1',
+  nome: 'Camiseta',
+  precoTabelaCentavos: centavos(5000),
+  precoCustoCentavos: centavos(0),
+  categoriaId: null,
+  colecaoId: null,
+  ...extra,
+});
 
 const regra: RegraDePreco = {
   id: 'r1',
@@ -28,26 +54,14 @@ const dados = {
 };
 
 describe('venda do PDV no formato v1 (F2-T10a)', () => {
-  it('produto de hoje vira produto do carrinho; custo inválido vira 0', () => {
-    expect(produtoDoCarrinhoDeLegado({ id: 'p1', nome: 'Camiseta', preco: 50, precoCusto: '20.5' })).toEqual({
-      produtoId: 'p1',
-      nome: 'Camiseta',
-      precoTabelaCentavos: 5000,
-      precoCustoCentavos: 2050,
-      categoriaId: null,
-      colecaoId: null,
-    });
-    expect(produtoDoCarrinhoDeLegado({ id: 'p2' })).toMatchObject({ nome: '', precoCustoCentavos: 0 });
-  });
-
   it('ajuste do domínio vira { tipo, valor } gravado', () => {
     expect(ajusteGravadoV1({ modo: 'percentual', bp: bp(1250) })).toEqual({ tipo: 'pct', valor: 12.5 });
     expect(ajusteGravadoV1({ modo: 'valor', centavos: centavos(199) })).toEqual({ tipo: 'val', valor: 1.99 });
   });
 
   it('linha do carrinho vira o item gravado hoje, com o preço da regra e o de tabela', () => {
-    const produto = produtoDoCarrinhoDeLegado({ id: 'p1', nome: 'Camiseta', preco: 50, precoCusto: 20 });
-    const [item] = adicionarAoCarrinho(adicionarAoCarrinho([], produto, regra), produto, regra);
+    const comCusto = produto({ precoCustoCentavos: centavos(2000) });
+    const [item] = adicionarAoCarrinho(adicionarAoCarrinho([], comCusto, regra), comCusto, regra);
     expect(itemDaVendaV1(item!)).toEqual({
       produtoId: 'p1',
       nome: 'Camiseta',
@@ -65,9 +79,14 @@ describe('venda do PDV no formato v1 (F2-T10a)', () => {
   });
 
   it('documento com desconto da regra, forma com desconto e taxa, comissão e depósito', () => {
-    const produto = produtoDoCarrinhoDeLegado({ id: 'p1', nome: 'Camiseta', preco: 50, categoriaId: 'c1' });
-    const itens = adicionarAoCarrinho([], produto, regra);
-    const campo = aplicarDescontoDaRegra(CAMPO_INICIAL, regra.descontoPadrao!);
+    const itens = adicionarAoCarrinho([], produto({ categoriaId: 'c1' }), regra);
+    // "⚡ Aplicar": o desconto padrão da regra no campo, que conta como edição.
+    const campo: CampoDeDesconto = {
+      ...CAMPO_INICIAL,
+      entrada: regra.descontoPadrao!,
+      editado: true,
+      modo: 'REGRA_ORIGEM',
+    };
     const pagamentos = configDePagamentosDeLegado({
       pix: { desconto: { ativo: true, tipo: 'pct', valor: 10 }, taxa: { ativo: true, tipo: 'val', valor: 1 } },
     });
@@ -102,8 +121,7 @@ describe('venda do PDV no formato v1 (F2-T10a)', () => {
   });
 
   it('sem regra, sem forma configurada e com quem registrou', () => {
-    const produto = produtoDoCarrinhoDeLegado({ id: 'p1', nome: 'Camiseta', preco: 50 });
-    const itens = adicionarAoCarrinho([], produto, null);
+    const itens = adicionarAoCarrinho([], produto(), null);
     const r = calcularCheckoutV1(
       itens,
       { origemId: 'o1', regra: null, promocoes: [], pagamentos: {}, formaId: 'pix' },

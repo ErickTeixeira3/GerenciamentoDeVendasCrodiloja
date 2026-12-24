@@ -2,7 +2,7 @@
 // um erro de listener avisa o shell uma vez e não apaga os dados já entregues; o fallback de Vendas é cancelado junto
 // com o listener principal. Desde a F13-T01 (D-97), as stores guardam as entidades, e as telas calculam delas o que
 // mostram: um listener por coleção, inclusive os saldos (que vinham no dos produtos). Desde a F13-T06, sem as listas
-// da tela (`listasDaTelaV1`), que saíram com o histórico. O Firestore é simulado.
+// no formato da tela, que saíram com o histórico. O Firestore é simulado.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type AoMudar = (snapshot: unknown) => void;

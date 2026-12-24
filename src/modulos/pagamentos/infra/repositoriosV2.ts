@@ -1,8 +1,7 @@
 // Repositório v2 das formas de pagamento (F6-T02.d, F13-T04; M5, D-75, D-84): `Lojas/{l}/Configuracoes/formasPagamento`,
 // versionada, um documento só. A v2 grava `metodos: { forma: { habilitado, taxa, desconto } }` em centavos e bp, e a
 // sessão recebe as formas gravadas (`ConfiguracaoDasFormas`, ou `null` sem documento; F13-T01). A aba grava a
-// configuração em centavos e bp (`ConfigDePagamentos`, F13-T04); o PDV ainda lê o formato de hoje
-// (`ui/listasDaTelaV1.ts`, até a F13-T05).
+// configuração em centavos e bp (`ConfigDePagamentos`, F13-T04), e o PDV lê as formas gravadas (F13-T05).
 import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { sucesso } from '@plataforma/dominio/erros';
@@ -97,5 +96,3 @@ export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2) {
     },
   };
 }
-
-export type RepositoriosDePagamentosDaTela = ReturnType<typeof criarRepositoriosDePagamentosV2>;

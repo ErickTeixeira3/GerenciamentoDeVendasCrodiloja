@@ -3,15 +3,7 @@
 // os itens que casam (alocando taxa e comissão pelo maior resto); e só risca o preço de tabela quando a regra reduziu
 // o preço praticado.
 import { dataDoInstante, limitesDoDiaLocal } from '@plataforma/dominio/datas';
-import {
-  alocarPeloMaiorResto,
-  centavos,
-  centavosDeReais,
-  multiplicar,
-  somar,
-  ZERO,
-  type Centavos,
-} from '@plataforma/dominio/dinheiro';
+import { alocarPeloMaiorResto, centavos, multiplicar, somar, ZERO, type Centavos } from '@plataforma/dominio/dinheiro';
 import { casaComFiltroV1, SEM_CATEGORIA, SEM_COLECAO } from '@modulos/catalogo/publico/dominio';
 import { calcularCustoTotal, calcularLucro } from './checkout/lucro';
 import { TODAS_AS_ORIGENS, type FiltroDeVendasV1 } from './filtroDeVendasV1';
@@ -33,6 +25,10 @@ export interface VendaListada extends VendaV2 {
   readonly itens: readonly ItemDaVendaListada[];
 }
 
+/**
+ * O item como os KPIs e a diferença gravada o leem: os campos em centavos do `ItemDaVendaListada`, opcionais para
+ * os testes montarem só o que usam. Os campos em reais do formato de tela saíram na F13-T07.
+ */
 export interface ItemDoHistorico {
   readonly produtoId?: string;
   readonly nome?: string;
@@ -43,31 +39,23 @@ export interface ItemDoHistorico {
   readonly colecaoNome?: string | null;
   readonly origemPreco?: string;
   readonly precoTabelaCentavos?: number;
-  readonly precoOriginal?: number;
   readonly precoUnitarioCentavos?: number;
-  readonly precoUnitario?: number;
   readonly subtotalCentavos?: number;
-  readonly subtotal?: number;
   readonly descontoAlocadoCentavos?: number;
   readonly totalCentavos?: number;
   readonly custoUnitarioCentavos?: number;
-  readonly precoCusto?: number;
 }
 
+/** A venda como os KPIs e o filtro a leem: os campos em centavos e o retrato gravado da `VendaListada`. */
 export interface VendaDoHistorico {
   readonly id?: string;
   readonly origemId?: string | null;
-  readonly eventoId?: string | null;
   readonly registradaEm?: unknown;
-  readonly criadoEm?: unknown;
   readonly subtotalCentavos?: number;
   readonly descontoCentavos?: number;
   readonly totalCentavos?: number;
-  readonly valorTotal?: number;
   readonly taxaCentavos?: number;
-  readonly taxaPagamento?: number;
   readonly comissaoCentavos?: number;
-  readonly comissao?: number;
   readonly categoriaIds?: readonly string[];
   readonly colecaoIds?: readonly string[];
   readonly semCategoria?: boolean;
@@ -96,38 +84,25 @@ export interface DiferencaGravadaDaVenda {
   readonly totalSemRegraCentavos: Centavos;
 }
 
-const valorEmCentavos = (emCentavos: number | undefined, emReais: number | undefined): Centavos =>
-  centavos(
-    typeof emCentavos === 'number' && Number.isFinite(emCentavos)
-      ? Math.round(emCentavos)
-      : centavosDeReais(Number(emReais) || 0),
-  );
+const ehNumero = (n: number | undefined): n is number => typeof n === 'number' && Number.isFinite(n);
 
-const unitarioDoItem = (item: ItemDoHistorico): Centavos =>
-  valorEmCentavos(item.precoUnitarioCentavos, item.precoUnitario);
+/** O valor gravado em centavos; sem ele, 0. */
+const valorEmCentavos = (emCentavos: number | undefined): Centavos =>
+  centavos(ehNumero(emCentavos) ? Math.round(emCentavos) : 0);
 
-const tabelaDoItem = (item: ItemDoHistorico): Centavos => {
-  if (typeof item.precoTabelaCentavos === 'number' && Number.isFinite(item.precoTabelaCentavos)) {
-    return centavos(Math.round(item.precoTabelaCentavos));
-  }
-  if (item.precoOriginal !== undefined && item.precoOriginal !== null && !Number.isNaN(Number(item.precoOriginal))) {
-    return centavosDeReais(Number(item.precoOriginal));
-  }
-  return unitarioDoItem(item);
-};
+const unitarioDoItem = (item: ItemDoHistorico): Centavos => valorEmCentavos(item.precoUnitarioCentavos);
 
-const subtotalPraticadoDoItem = (item: ItemDoHistorico): Centavos => {
-  if (typeof item.subtotalCentavos === 'number' && Number.isFinite(item.subtotalCentavos)) {
-    return centavos(Math.round(item.subtotalCentavos));
-  }
-  if (typeof item.subtotal === 'number' && Number.isFinite(item.subtotal)) {
-    return centavosDeReais(item.subtotal);
-  }
-  return multiplicar(unitarioDoItem(item), Number(item.quantidade) || 0);
-};
+/** O preço de tabela gravado; sem ele, o praticado. */
+const tabelaDoItem = (item: ItemDoHistorico): Centavos =>
+  ehNumero(item.precoTabelaCentavos) ? centavos(Math.round(item.precoTabelaCentavos)) : unitarioDoItem(item);
 
-const custoUnitarioDoItem = (item: ItemDoHistorico): Centavos =>
-  valorEmCentavos(item.custoUnitarioCentavos, item.precoCusto);
+/** O subtotal gravado; sem ele, o preço vezes a quantidade. */
+const subtotalPraticadoDoItem = (item: ItemDoHistorico): Centavos =>
+  ehNumero(item.subtotalCentavos)
+    ? centavos(Math.round(item.subtotalCentavos))
+    : multiplicar(unitarioDoItem(item), Number(item.quantidade) || 0);
+
+const custoUnitarioDoItem = (item: ItemDoHistorico): Centavos => valorEmCentavos(item.custoUnitarioCentavos);
 
 const itemCasaComFiltro = (
   item: ItemDoHistorico,
@@ -168,10 +143,8 @@ export function filtrarVendasGravadas<V extends VendaDoHistorico>(vendas: readon
   const fim = filtro.fim ? limitesDoDiaLocal(filtro.fim).fim : null;
   const filtrarPorItem = filtro.categorias.length > 0 || filtro.colecoes.length > 0;
   return vendas.filter((v) => {
-    if (filtro.origemId !== TODAS_AS_ORIGENS && v.origemId !== filtro.origemId && v.eventoId !== filtro.origemId) {
-      return false;
-    }
-    const data = dataDoInstante(v.registradaEm ?? v.criadoEm);
+    if (filtro.origemId !== TODAS_AS_ORIGENS && v.origemId !== filtro.origemId) return false;
+    const data = dataDoInstante(v.registradaEm);
     if (data && ((inicio && data < inicio) || (fim && data > fim))) return false;
     if (!filtrarPorItem) return true;
     const itens = v.itens ?? [];
@@ -205,7 +178,7 @@ const linhasParaSemRegra = (venda: VendaDoHistorico) =>
  */
 export function diferencaGravadaDaVenda(venda: VendaDoHistorico): DiferencaGravadaDaVenda {
   const linhas = linhasParaSemRegra(venda);
-  const total = valorEmCentavos(venda.totalCentavos, venda.valorTotal);
+  const total = valorEmCentavos(venda.totalCentavos);
   const diferenca = linhas.reduce((t, l) => t + l.tabelaCentavos - l.praticadoCentavos, 0);
   return {
     temDiferenca: semRegraDaVenda(total, linhas) > total,
@@ -232,12 +205,7 @@ function totaisPorItem(venda: VendaDoHistorico): readonly Centavos[] {
   const descontoVenda =
     typeof venda.descontoCentavos === 'number'
       ? centavos(Math.round(venda.descontoCentavos))
-      : centavos(
-          Math.max(
-            0,
-            subtotais.reduce((acc, s) => acc + s, 0) - valorEmCentavos(venda.totalCentavos, venda.valorTotal),
-          ),
-        );
+      : centavos(Math.max(0, subtotais.reduce((acc, s) => acc + s, 0) - valorEmCentavos(venda.totalCentavos)));
   const descontos = alocarPeloMaiorResto(descontoVenda, subtotais).map(centavos);
   return subtotais.map((s, idx) => centavos(Math.max(0, s - (descontos[idx] ?? 0))));
 }
@@ -261,11 +229,11 @@ export function calcularIndicadoresDoHistorico(
 
   for (const venda of vendasFiltradas) {
     const itens = venda.itens ?? [];
-    const taxaVenda = valorEmCentavos(venda.taxaCentavos, venda.taxaPagamento);
-    const comissaoVenda = valorEmCentavos(venda.comissaoCentavos, venda.comissao);
+    const taxaVenda = valorEmCentavos(venda.taxaCentavos);
+    const comissaoVenda = valorEmCentavos(venda.comissaoCentavos);
 
     if (!porItem) {
-      const total = valorEmCentavos(venda.totalCentavos, venda.valorTotal);
+      const total = valorEmCentavos(venda.totalCentavos);
       faturamentoCentavos = somar(faturamentoCentavos, total);
       semRegraCentavos = somar(semRegraCentavos, centavos(semRegraDaVenda(total, linhasParaSemRegra(venda))));
       taxaTotalCentavos = somar(taxaTotalCentavos, taxaVenda);

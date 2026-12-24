@@ -54,8 +54,8 @@ const compararPromocoes = (a: PromocaoCadastrada, b: PromocaoCadastrada): number
 
 /**
  * As promoções que a venda usa (F13-T05): só as não excluídas, as ativas primeiro e depois por nome (a ordem de hoje,
- * quando a `ordem` empata), com as origens vazias como "todas" (`null`). É o que o PDV lia do formato de tela v1
- * (`promocaoDeLegado` sobre o `promocoesParaTelaV1`), sem a ida e volta em reais.
+ * quando a `ordem` empata), com as origens vazias como "todas" (`null`). É o que o PDV lia do formato de tela v1,
+ * pelos conversores v1 das promoções, sem a ida e volta em reais.
  */
 export function promocoesDaVenda(promocoes: readonly PromocaoCadastrada[]): Promocao[] {
   return promocoes

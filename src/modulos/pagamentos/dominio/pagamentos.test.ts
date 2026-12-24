@@ -4,16 +4,12 @@ import { conferirContrato } from '@plataforma/registros/registro';
 import {
   ajusteLigado,
   configDePagamentosDeDocumentoV2,
-  configDePagamentosDeLegado,
   descontoDaForma,
-  normalizarFormasV1,
   taxaDaForma,
   textoDoAjusteV1,
+  type ConfigDePagamentos,
 } from './configuracao';
 import { criarFormasV1, FORMAS_V1, rotuloDaForma, type FormaDePagamento } from './formas';
-import { criarInicializadorDePagamentos, INICIALIZADOR_DE_PAGAMENTOS } from './inicializacao';
-
-const desligado = { ativo: false, tipo: 'pct', valor: 0 };
 
 describe('formas de pagamento (PDVVEN-18)', () => {
   it('as 4 de hoje, na ordem das telas, com os rótulos curtos e completos', () => {
@@ -40,35 +36,26 @@ describe('formas de pagamento (PDVVEN-18)', () => {
   });
 });
 
-describe('normalizarFormasV1 (M5, REGRA-32)', () => {
-  it('formato novo, antigo, parcial e ausente', () => {
-    const doc = {
-      pix: { taxa: { ativo: true, tipo: 'pct', valor: 1 }, desconto: { ativo: true, tipo: 'pct', valor: 10 } },
-      dinheiro: { ativo: true, tipo: 'val', valor: 2 },
-      debito: { taxa: { ativo: true, tipo: 'val', valor: 0.5 } },
-      credito: {},
-    };
-    expect(normalizarFormasV1(doc)).toEqual({
-      pix: doc.pix,
-      dinheiro: { taxa: desligado, desconto: { ativo: true, tipo: 'val', valor: 2 } },
-      debito: { taxa: { ativo: true, tipo: 'val', valor: 0.5 }, desconto: desligado },
-      credito: { taxa: desligado, desconto: desligado },
-    });
-  });
-
-  it('formato antigo com campos vazios e documento ausente', () => {
-    expect(normalizarFormasV1({ pix: { valor: 0 } }).pix?.desconto).toEqual({ ativo: false, tipo: 'pct', valor: 0 });
-    expect(normalizarFormasV1(null).credito).toEqual({ taxa: desligado, desconto: desligado });
-  });
-});
-
 describe('cálculo', () => {
-  const config = configDePagamentosDeLegado({
-    pix: { desconto: { ativo: true, tipo: 'pct', valor: 10 }, taxa: { ativo: true, tipo: 'pct', valor: 1.25 } },
-    dinheiro: { ativo: true, tipo: 'val', valor: 5 },
-    debito: { taxa: { ativo: true, tipo: 'val', valor: 0.5 }, desconto: { ativo: true, tipo: 'pct', valor: 0 } },
-    credito: { taxa: { ativo: false, tipo: 'pct', valor: 3 }, desconto: { ativo: true, tipo: 'val', valor: '2' } },
-  });
+  // A configuração que a venda usa: ligado só com a chave e o valor maior que zero.
+  const config: ConfigDePagamentos = {
+    pix: {
+      taxa: { ativo: true, ajuste: { modo: 'percentual', bp: bp(125) } },
+      desconto: { ativo: true, ajuste: { modo: 'percentual', bp: bp(1000) } },
+    },
+    dinheiro: {
+      taxa: { ativo: false, ajuste: { modo: 'percentual', bp: bp(0) } },
+      desconto: { ativo: true, ajuste: { modo: 'valor', centavos: centavos(500) } },
+    },
+    debito: {
+      taxa: { ativo: true, ajuste: { modo: 'valor', centavos: centavos(50) } },
+      desconto: { ativo: false, ajuste: { modo: 'percentual', bp: bp(0) } },
+    },
+    credito: {
+      taxa: { ativo: false, ajuste: { modo: 'percentual', bp: bp(300) } },
+      desconto: { ativo: true, ajuste: { modo: 'valor', centavos: centavos(200) } },
+    },
+  };
 
   it('desconto da forma (PDVVEN-12): % arredondado, R$ até a base, desligado ou zerado → 0', () => {
     expect(descontoDaForma(config, 'pix', centavos(1005))).toBe(101);
@@ -92,20 +79,6 @@ describe('cálculo', () => {
     expect(textoDoAjusteV1({ modo: 'percentual', bp: bp(1000) }, true)).toBe('-10%');
     expect(textoDoAjusteV1({ modo: 'valor', centavos: centavos(200) })).toBe('R$ 2');
     expect(textoDoAjusteV1({ modo: 'valor', centavos: centavos(250) }, true)).toBe('-R$2.5');
-  });
-});
-
-describe('inicializador de pagamentos (D-73)', () => {
-  it('loja nova: todas as formas registradas, sem taxa nem desconto', () => {
-    expect(INICIALIZADOR_DE_PAGAMENTOS).toMatchObject({ modulo: 'pagamentos', escopo: 'loja' });
-    const [doc] = INICIALIZADOR_DE_PAGAMENTOS.criar({ empresaId: 'e1', lojaId: 'l1' });
-    expect(doc).toMatchObject({ colecao: 'Configuracoes', id: 'formasPagamento' });
-    expect(Object.keys(doc?.dados ?? {})).toEqual(['pix', 'dinheiro', 'debito', 'credito']);
-    expect(doc?.dados['pix']).toEqual({ taxa: desligado, desconto: desligado });
-    const comFiado = criarFormasV1().registrar('fiado', FORMAS_V1.exigir('pix'));
-    expect(Object.keys(criarInicializadorDePagamentos(comFiado).criar({ empresaId: 'e1' })[0]?.dados ?? {})).toContain(
-      'fiado',
-    );
   });
 });
 

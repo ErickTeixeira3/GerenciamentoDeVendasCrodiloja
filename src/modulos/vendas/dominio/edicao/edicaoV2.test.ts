@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
+import { configDeTeste, pct } from '../../../../../tests/suporte/entidades';
 import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
-import { promocaoDeLegado } from '@modulos/promocoes/publico/dominio';
+import type { Promocao } from '@modulos/promocoes/publico/dominio';
 import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import {
   alterarPrecoEditavel,
   alterarQuantidadeEditavel,
   calcularEdicaoV2,
-  itemEditavelDeGravado,
   itemEditavelNovo,
   normalizarOrigemPrecoV2,
   reaplicarPrecosDaOrigem,
@@ -39,23 +38,24 @@ const regraLoja: RegraDePreco = {
   precosPorCategoria: {},
 };
 
-const pagamentos = configDePagamentosDeLegado({
-  pix: { taxa: { ativo: false, tipo: 'pct', valor: 0 }, desconto: { ativo: true, tipo: 'pct', valor: 10 } },
-  debito: { taxa: { ativo: true, tipo: 'pct', valor: 2 }, desconto: { ativo: false, tipo: 'pct', valor: 0 } },
+const pagamentos = configDeTeste({
+  pix: { desconto: { ativo: true, ajuste: pct(10) } },
+  debito: { taxa: { ativo: true, ajuste: pct(2) } },
 });
 
-const promos = [
-  promocaoDeLegado({
+const promos: Promocao[] = [
+  {
     id: 'pr1',
     nome: 'Leve 3 Bottons',
+    ativo: true,
     tipoAlvo: 'categoria',
     alvoIds: ['c1'],
     quantidadeMinima: 3,
     modoAplicacao: 'lote',
-    tipoDesconto: 'val',
-    valorDesconto: 5,
+    desconto: { modo: 'valor', centavos: centavos(500) },
+    origemIds: null,
     ordem: 1,
-  }),
+  },
 ];
 
 const itemGravado = (extra: Partial<ItemEditavelV2> = {}): ItemEditavelV2 => ({
@@ -79,26 +79,10 @@ const itemGravado = (extra: Partial<ItemEditavelV2> = {}): ItemEditavelV2 => ({
 });
 
 describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
-  it('converte itens gravados (v2 e legado) e resolve preço do item novo na regra da época', () => {
+  it('normaliza a origem do preço gravada e resolve o preço do item novo na regra da época', () => {
     expect(normalizarOrigemPrecoV2('EDICAO_MANUAL')).toBe('MANUAL');
     expect(normalizarOrigemPrecoV2('REGRA_PRODUTO')).toBe('REGRA_PRODUTO');
     expect(normalizarOrigemPrecoV2('')).toBe('TABELA');
-
-    expect(
-      itemEditavelDeGravado({
-        produtoId: 'p1',
-        quantidade: 2,
-        subtotal: 16,
-        precoCusto: 3,
-        origemPreco: 'REGRA_ORIGEM_PRODUTO',
-      }),
-    ).toMatchObject({
-      precoUnitarioCentavos: 800,
-      precoTabelaCentavos: 800,
-      origemPreco: 'REGRA_PRODUTO',
-      custoUnitarioCentavos: 300,
-    });
-    expect(itemEditavelDeGravado({ quantidade: 0 }).precoUnitarioCentavos).toBe(0);
 
     const novo = itemEditavelNovo(
       {
@@ -262,45 +246,7 @@ describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
     });
   });
 
-  it('cobre conversões mínimas/completas, alterações de item, fallback sem regra e modo manual em checkout@1', () => {
-    expect(
-      itemEditavelDeGravado({
-        produtoId: 'px',
-        varianteId: 'vx',
-        produtoVersao: 3,
-        tipoProduto: 'kit',
-        nome: 'Item X',
-        varianteDescricao: 'Azul',
-        categoriaId: 'c1',
-        categoriaNome: 'Cat',
-        colecaoId: 'k1',
-        colecaoNome: 'Col',
-        unidade: 'cx',
-        quantidade: 2,
-        precoUnitarioCentavos: 1200,
-        precoTabelaCentavos: 1500,
-        custoUnitarioCentavos: 500,
-      }),
-    ).toMatchObject({
-      varianteId: 'vx',
-      produtoVersao: 3,
-      tipoProduto: 'kit',
-      varianteDescricao: 'Azul',
-      unidade: 'cx',
-      precoUnitarioCentavos: 1200,
-      precoTabelaCentavos: 1500,
-      custoUnitarioCentavos: 500,
-    });
-
-    expect(itemEditavelDeGravado({})).toMatchObject({
-      produtoId: '',
-      nome: 'Produto',
-      unidade: 'un',
-      quantidade: 1,
-      precoUnitarioCentavos: 0,
-      precoTabelaCentavos: 0,
-    });
-
+  it('cobre alterações de item, fallback sem regra e modo manual em checkout@1', () => {
     const novo = itemEditavelNovo(
       {
         produtoId: 'p9',

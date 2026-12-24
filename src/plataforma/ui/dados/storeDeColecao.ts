@@ -58,10 +58,3 @@ export function criarVistaDeColecoes<F extends Fontes, V>(
   if (erro) vista.falhar(erro);
   return vista;
 }
-
-/** O formato que as telas de hoje recebem (D-84; até a F13-T07), igual ao `ObjetoDaTelaV1` da infra. */
-export type ObjetoDeTelaV1 = Readonly<Record<string, unknown>> & { readonly id: string };
-export type ListaDeTelaV1 = readonly ObjetoDeTelaV1[];
-
-/** Uma coleção no formato das telas de hoje: começa vazia, como os `useState([])` de antes. */
-export const criarStoreDeListaV1 = (): StoreDeColecao<ListaDeTelaV1> => criarStoreDeColecao<ListaDeTelaV1>([]);

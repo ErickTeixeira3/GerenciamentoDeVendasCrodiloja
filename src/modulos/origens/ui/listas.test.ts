@@ -1,5 +1,5 @@
 // A ordem das listas do modal de origens (F5-T07). Desde a F13-T04, o modal recebe as entidades: a leitura do formato
-// das telas antigas (`origensDaTelaV1` e `depositosDaTelaV1`) saiu, e a lista das origens é a do domínio
+// das telas antigas (as origens e os depósitos) saiu, e a lista das origens é a do domínio
 // (`dominio/origem.test.ts`).
 import { describe, expect, it } from 'vitest';
 

@@ -87,9 +87,9 @@ describe('estoque v2: depósitos', () => {
   it('a tela recebe os depósitos da loja, o padrão primeiro e marcado, e a lista completa à parte', async () => {
     const { banco, estoque } = preparar();
     banco.semear(`${DA_EMPRESA}/Depositos/outra`, { nome: 'Outra loja', descricao: '', lojaIds: ['loja2'] });
-    const a = ok(await estoque.depositos.criar('Alfa'));
+    const a = ok(await estoque.depositos.criar({ nome: 'Alfa' }));
     const b = ok(await estoque.depositos.criar({ nome: 'Beta', descricao: '' }));
-    const c = ok(await estoque.depositos.criar('Gama'));
+    const c = ok(await estoque.depositos.criar({ nome: 'Gama' }));
     expect(await estoque.casosDeUso.definirDepositoPadrao(b.id, [a.id, b.id])).toEqual({ ok: true, valor: undefined });
     ok(await estoque.depositos.excluir(c.id));
     // F13-T01: o listener entrega as entidades (excluídas inclusive); a lista da tela sai do conversor da `ui`.
@@ -123,9 +123,9 @@ describe('estoque v2: depósitos', () => {
 
   it('o limite do plano nega o cadastro e a restauração acima dele (DoD-28); excluir devolve o uso', async () => {
     const { banco, estoque } = preparar({ depositos: 1 });
-    const a = ok(await estoque.depositos.criar('Alfa'));
+    const a = ok(await estoque.depositos.criar({ nome: 'Alfa' }));
     const antes = banco.caminhos();
-    expect(await estoque.depositos.criar('Beta')).toMatchObject({
+    expect(await estoque.depositos.criar({ nome: 'Beta' })).toMatchObject({
       ok: false,
       erro: { codigo: 'limite.excedido', detalhes: { recurso: 'depositos', limite: 1, uso: 1 } },
     });
@@ -134,7 +134,7 @@ describe('estoque v2: depósitos', () => {
     ok(await estoque.depositos.excluir(a.id));
     ok(await estoque.depositos.excluir(a.id));
     expect(banco.ler(`${DA_EMPRESA}/Uso/atual`)).toMatchObject({ depositos: 0 });
-    const b = ok(await estoque.depositos.criar('Beta'));
+    const b = ok(await estoque.depositos.criar({ nome: 'Beta' }));
     expect(await estoque.depositos.restaurar(a.id)).toMatchObject({ ok: false, erro: { codigo: 'limite.excedido' } });
     ok(await estoque.depositos.excluir(b.id));
     ok(await estoque.depositos.restaurar(a.id));
@@ -151,7 +151,7 @@ describe('estoque v2: depósitos', () => {
   it('excluir depósito com saldo em estoque zera porVariante e registra auditoria de reposição (decisão 2a)', async () => {
     const { banco, estoque } = preparar({ depositos: 2 });
     const d1 = ok(await estoque.depositos.criar({ nome: 'Principal', descricao: '', padrao: true })).id;
-    const d2 = ok(await estoque.depositos.criar('Filial')).id;
+    const d2 = ok(await estoque.depositos.criar({ nome: 'Filial' })).id;
     ok(await estoque.casosDeUso.definir({ produtoId: 'p1', novo: 7, depositoId: d2, estoqueNaTela: 0 }));
     ok(await estoque.casosDeUso.definir({ produtoId: 'p2', novo: 3, depositoId: d1, estoqueNaTela: 0 }));
     expect(banco.ler(`${DA_EMPRESA}/Estoques/${d2}`)?.['porVariante']).toEqual({ p1: 7 });
@@ -177,7 +177,7 @@ describe('estoque v2: movimentos', () => {
   it('ajustar, definir (em transação) e repor gravam movimentos, auditoria com estoqueDelta e incrementos', async () => {
     const { banco, estoque } = preparar();
     const d1 = ok(await estoque.depositos.criar({ nome: 'Loja', descricao: '', padrao: true })).id;
-    const d2 = ok(await estoque.depositos.criar('Fundo')).id;
+    const d2 = ok(await estoque.depositos.criar({ nome: 'Fundo' })).id;
     const saldo = () => banco.ler(`${DA_EMPRESA}/Estoques/${d1}`)?.['porVariante'];
 
     ok(
@@ -307,7 +307,7 @@ describe('estoque v2: movimentos', () => {
   it('F7-T07: transferir, listarMovimentos e excluir depósito padrão transferindo saldo + padrão', async () => {
     const { banco, estoque } = preparar({ depositos: 2 });
     const d1 = ok(await estoque.depositos.criar({ nome: 'Principal', descricao: '', padrao: true })).id;
-    const d2 = ok(await estoque.depositos.criar('Filial')).id;
+    const d2 = ok(await estoque.depositos.criar({ nome: 'Filial' })).id;
     ok(await estoque.casosDeUso.definir({ produtoId: 'p1', novo: 10, depositoId: d1, estoqueNaTela: 0 }));
     ok(
       await estoque.casosDeUso.transferir({

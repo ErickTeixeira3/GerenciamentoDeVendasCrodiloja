@@ -33,7 +33,10 @@ export function decidirEntrada(
 const AREA = 'gate';
 const NOME = 'ultimaLoja';
 
-/** A última loja em que a conta entrou neste aparelho (até a F6; depois, `Usuarios/{uid}.ultimoContexto`). */
+/**
+ * A última loja em que a conta entrou neste aparelho. O `EmpresaLojaGate` prefere a da conta
+ * (`Usuarios/{uid}.ultimoContexto`, F12-T06) e usa esta quando aquela falta ou a conta não entra mais nela.
+ */
 export function lerLojaLembrada(base: ArmazenamentoLocal, uid: string): LojaAcessivel | null {
   const texto = base.ler(chaveDaConta(AREA, uid, NOME));
   if (texto === null) return null;

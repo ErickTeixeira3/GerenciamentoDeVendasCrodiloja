@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
+import { configDeTeste, pct } from '../../../../../tests/suporte/entidades';
 import type { OrigemPreco } from '@modulos/precificacao/publico/dominio';
 import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import type { ItemDoCarrinho } from './carrinho';
@@ -55,9 +55,7 @@ describe('vendaDoPdvV2', () => {
           precosPorCategoria: {},
         },
         promocoes: [],
-        pagamentos: configDePagamentosDeLegado({
-          pix: { taxa: { ativo: false, tipo: 'pct', valor: 0 }, desconto: { ativo: true, tipo: 'pct', valor: 10 } },
-        }),
+        pagamentos: configDeTeste({ pix: { desconto: { ativo: true, ajuste: pct(10) } } }),
         formaId: 'pix',
       },
       descontoManual: { modo: 'valor', centavos: centavos(500) },

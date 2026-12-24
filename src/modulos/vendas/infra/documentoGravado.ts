@@ -1,6 +1,6 @@
 // Leitura tolerante do documento gravado da venda (F13-T06; AF-25): utilitários neutros que o mapper, a consulta do
 // histórico, o repositório e os conversores das migrações (`scripts/migrations/lib/v1/`) usam. Antes ficavam nos
-// conversores do formato da tela de hoje (`vendaParaTelaV1.ts` e `vendaDaTelaV1.ts`), que saíram do app.
+// conversores da venda de e para o formato da tela, que saíram do app.
 
 type Documento = Readonly<Record<string, unknown>>;
 

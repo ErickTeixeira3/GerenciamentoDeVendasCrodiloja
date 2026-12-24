@@ -1,6 +1,1 @@
-export {
-  criarRepositorioDoAdminV2,
-  type ChavesDoAdmin,
-  type EmpresaDoAdmin,
-  type OperacoesInfraDoAdmin,
-} from '../../infra/repositoriosV2';
+export { criarRepositorioDoAdminV2 } from '../../infra/repositoriosV2';

@@ -1,7 +1,7 @@
 // O estado e as ações da venda no PDV (F5-T03.b2, F7-T02; PDVVEN-01 a PDVVEN-29; M6 e M10 corrigidos).
 // O carrinho é o rascunho da sessão (D-24); os cálculos são os do `checkout@2` no domínio (D-09 a D-12, D-31);
 // a gravação é a do `useFinalizarVenda`, com o carrinho travado enquanto grava (M10). Desde a F13-T05, lê as entidades
-// da sessão (produtos, origens, regras, promoções e formas), sem os conversores do formato de tela v1 (`*DeLegado`).
+// da sessão (produtos, origens, regras, promoções e formas), sem os conversores do formato de tela v1.
 import { useEffect, useEffectEvent, useMemo } from 'react';
 
 import type { Produto } from '@modulos/catalogo/publico/dominio';

@@ -8,7 +8,11 @@ export interface ExportadorDePlanilha {
   exportarPlanilhas(escopo: EscopoDaExportacao): Promise<Result<readonly PlanilhaCsv[]>>;
 }
 
-/** Ponto de encaixe reservado para importação futura de planilhas (E-28). */
+/**
+ * Ponto de encaixe reservado para importação futura de planilhas (E-28, plano §2.6, "Preparar"), sem uso até ela
+ * ser construída.
+ * @public
+ */
 export interface ImportadorDePlanilha {
   readonly tipo: string;
   validar(linhas: readonly Readonly<Record<string, string>>[]): readonly string[];

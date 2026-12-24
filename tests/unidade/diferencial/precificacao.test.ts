@@ -2,12 +2,12 @@
 // em tests/referencia/v1/precos.js, para produtos e regras gerados pelo fast-check (sem dados reais).
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { resolverPrecoUnitario } from '../../../src/modulos/precificacao/publico/dominio';
 import {
   itemPrecificavelDeProdutoV1,
   origemPrecoV1,
   regraDeLegado,
-  resolverPrecoUnitario,
-} from '../../../src/modulos/precificacao/publico/dominio';
+} from '../../../scripts/migrations/lib/v1/precificacao';
 import { getEffectiveProductPriceDetails } from '../../referencia/v1/precos.js';
 
 const ids = fc.constantFrom('a', 'b', 'c');

@@ -8,9 +8,6 @@ export interface ClassificacaoDoCatalogo {
   readonly excluido: boolean;
 }
 
-export type Categoria = ClassificacaoDoCatalogo;
-export type Colecao = ClassificacaoDoCatalogo;
-
 export interface Produto {
   readonly id: string;
   readonly nome: string;

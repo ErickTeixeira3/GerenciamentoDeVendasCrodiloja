@@ -1,8 +1,8 @@
 // M009 a M011 (F6-T04; plano §6.3; M4, M5, D-37, D-75; REGRA-32): regras de preço (id = origem), promoções (escopo
 // sem o sentinela `['todas']`) e formas de pagamento (fim do formato misturado), cada uma com `Versoes/1`.
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
-import { regraDeLegado } from '@modulos/precificacao/publico/dominio';
-import { promocaoDeLegado } from '@modulos/promocoes/publico/dominio';
+import { configDePagamentosDeLegado } from '../lib/v1/pagamentos';
+import { regraDeLegado } from '../lib/v1/precificacao';
+import { promocaoDeLegado } from '../lib/v1/promocoes';
 import type { Ajuste } from '@plataforma/dominio/dinheiro';
 import {
   contagemDaColecao,

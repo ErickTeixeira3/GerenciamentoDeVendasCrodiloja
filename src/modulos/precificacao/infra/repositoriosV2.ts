@@ -1,15 +1,14 @@
 // Repositório v2 das regras de preço (F6-T02.d, F13-T01, F13-T04; M4, D-75, D-84): `Lojas/{l}/RegrasPreco/{origemId}`,
 // versionada. A sessão recebe as regras como entidades (`RegraCadastrada`), excluídas inclusive, e a tela grava
-// `DadosDaRegra`, em centavos e bp. Desde a F13-T06, nenhuma tela lê a lista no formato de hoje (`ui/listasDaTelaV1.ts`,
-// que saiu): o PDV lê as entidades (F13-T05), e o histórico não lê as regras.
+// `DadosDaRegra`, em centavos e bp. O PDV lê as entidades (F13-T05), e o histórico não lê as regras (F13-T06).
 import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { sucesso, type Result } from '@plataforma/dominio/erros';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import { REGRAS_DE_PRECO } from '../colecoes';
-import { regraDeDocumentoV2 } from '../dominio/legado';
 import type { DadosDaRegra, RegraCadastrada } from '../dominio/regra';
+import { regraDoDocumento } from './regraDoDocumento';
 
 const ajusteV2 = (a: Ajuste | null): Dados | null =>
   a === null
@@ -18,7 +17,7 @@ const ajusteV2 = (a: Ajuste | null): Dados | null =>
       ? { modo: 'percentual', bp: a.bp }
       : { modo: 'valor', centavos: a.centavos };
 
-/** O ajuste como foi gravado, inclusive com valor zero (o `regraDeDocumentoV2` da venda o descarta). */
+/** O ajuste como foi gravado, inclusive com valor zero (o `regraDoDocumento` da venda o descarta). */
 function ajusteGravado(raw: unknown): Ajuste | null {
   if (!raw || typeof raw !== 'object') return null;
   const a = raw as Dados;
@@ -29,7 +28,7 @@ function ajusteGravado(raw: unknown): Ajuste | null {
 
 /** A regra v2 como o código novo a vê, com o nome dela, a exclusão e os ajustes gravados. */
 const regraCadastradaDeV2 = (id: string, dados: Dados): RegraCadastrada => ({
-  ...regraDeDocumentoV2(id, dados),
+  ...regraDoDocumento(id, dados),
   nome: typeof dados['nome'] === 'string' ? dados['nome'] : '',
   excluido: Boolean(dados['excluido']),
   comissao: ajusteGravado(dados['comissao']),
@@ -59,7 +58,7 @@ export function criarRepositoriosDaPrecificacaoV2(ctx: ContextoDoRepositorioV2) 
     if (!dados) return null;
     const versao = dados['versao'];
     const valida = typeof versao === 'number' && Number.isInteger(versao) && versao >= 1;
-    return { regra: regraDeDocumentoV2(origemId, dados), versao: valida ? versao : null };
+    return { regra: regraDoDocumento(origemId, dados), versao: valida ? versao : null };
   };
   return {
     regras: {
@@ -89,7 +88,7 @@ export function criarRepositoriosDaPrecificacaoV2(ctx: ContextoDoRepositorioV2) 
       /** Lê a versão `versao` da regra em `Versoes/{versao}` (D-75, F7-T04). */
       async lerVersao(id: string, versao: number) {
         const dados = await ctx.leitor.lerDocumento({ colecao: REGRAS_DE_PRECO, id, versao });
-        return dados ? regraDeDocumentoV2(id, dados) : null;
+        return dados ? regraDoDocumento(id, dados) : null;
       },
       /** Lê a versão vigente da regra da `origemId` no instante `em` (D-15, §5.7). */
       lerVigenteEm: async (origemId: string, em: Date) => (await lerVigenteComVersaoEm(origemId, em))?.regra ?? null,
@@ -97,5 +96,3 @@ export function criarRepositoriosDaPrecificacaoV2(ctx: ContextoDoRepositorioV2) 
     },
   };
 }
-
-export type RepositoriosDaPrecificacaoDaTela = ReturnType<typeof criarRepositoriosDaPrecificacaoV2>;

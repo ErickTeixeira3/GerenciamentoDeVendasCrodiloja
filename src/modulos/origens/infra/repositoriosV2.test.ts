@@ -94,7 +94,7 @@ describe('origens v2', () => {
     if (!b.ok) throw new Error(b.erro.codigo);
     await repos.origens.excluir(b.valor.id);
     // F13-T01: o listener entrega as entidades (excluídas inclusive); desde a F13-T06, as telas as ordenam com
-    // `origensEmOrdem` (antes, o conversor `origensParaTelaV1` da `ui`, com a lista completa à parte).
+    // `origensEmOrdem` (antes, o conversor do formato da tela, na `ui`, com a lista completa à parte).
     const origens = await primeiraLista(valoresDe(repos.origens.ouvir));
     expect(origens.map((o) => [o.nome, o.depositoId, o.excluido])).toEqual([
       ['Zeta', null, false],

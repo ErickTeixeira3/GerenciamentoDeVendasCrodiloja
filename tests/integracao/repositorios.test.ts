@@ -78,7 +78,7 @@ const CASOS: readonly {
     caminho: (id) => `${EMPRESA}/Depositos/${id}`,
     audId: (id) => `Deposito-${id}-1`,
     versionada: false,
-    criar: () => repos().depositos.criar('Loja'),
+    criar: () => repos().depositos.criar({ nome: 'Loja' }),
     ouvir: (m, f) => valoresDe(repos().depositos.ouvir)(m, f),
   },
   {
@@ -154,7 +154,7 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
   );
 
   it('editar, excluir (lógico) e restaurar atualizam versao, Auditoria e Uso/atual (D-87: restaurar consome de novo)', async () => {
-    const id = idDe(await repos().depositos.criar('Loja'));
+    const id = idDe(await repos().depositos.criar({ nome: 'Loja' }));
     expect(await aparelho.ler(`${EMPRESA}/Estoques/${id}`)).toMatchObject({
       lojaIds: ['principal'],
       ultimaOperacao: `Deposito-${id}-1`,
@@ -179,7 +179,7 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
   });
 
   it('excluir depósito com saldo zera Estoques no emulador sob regras v2 (decisão 2a)', async () => {
-    const d1 = idDe(await repos().depositos.criar('Loja'));
+    const d1 = idDe(await repos().depositos.criar({ nome: 'Loja' }));
     expect(
       (await aparelho.sessao.casosDeUso.estoque.definir({ produtoId: 'p1', novo: 4, depositoId: d1, estoqueNaTela: 0 }))
         .ok,

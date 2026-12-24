@@ -2,7 +2,7 @@
 // mudança em tests/referencia/v1/estoque.js, para produtos e depósitos gerados pelo fast-check (sem dados reais).
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { consultarEstoqueV1, estoqueDoProdutoDeLegado } from '../../../src/modulos/estoque/publico/dominio';
+import { consultarEstoqueV1, estoqueDoProdutoDeLegado } from '../../../scripts/migrations/lib/v1/estoque';
 import { getProductStock as getProductStockJs } from '../../referencia/v1/estoque.js';
 
 // O JS infere `null` como tipo do 3º parâmetro (valor padrão); a referência aceita qualquer id.

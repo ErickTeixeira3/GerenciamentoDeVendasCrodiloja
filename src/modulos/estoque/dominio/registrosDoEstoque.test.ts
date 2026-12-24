@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { conferirContrato } from '@plataforma/registros/registro';
-import { criarInicializadores, documentosIniciais } from '@plataforma/registros/inicializadores';
 import {
   criarTiposDeMovimentoV1,
-  INICIALIZADOR_DO_ESTOQUE,
   quantidadeValidaParaMovimento,
   TIPOS_DE_MOVIMENTO,
   type TipoDeMovimento,
@@ -37,19 +35,5 @@ describe('registros do estoque (D-63, D-73)', () => {
     expect(quantidadeValidaParaMovimento(tipo('absoluto'), -1)).toBe(false);
     expect(quantidadeValidaParaMovimento(tipo('livre'), 0)).toBe(false);
     expect(quantidadeValidaParaMovimento(tipo('livre'), 1.5)).toBe(false);
-  });
-
-  it('empresa nova: depósito principal padrão e a configuração de estoque apontando para ele', () => {
-    const inicializadores = criarInicializadores().registrar('estoque', INICIALIZADOR_DO_ESTOQUE);
-    expect(documentosIniciais(inicializadores, 'empresa', { empresaId: 'e1' })).toEqual([
-      {
-        modulo: 'estoque',
-        colecao: 'Depositos',
-        id: 'principal',
-        dados: { nome: 'Depósito Principal', descricao: 'Estoque central e geral de mercadorias', padrao: true },
-      },
-      { modulo: 'estoque', colecao: 'Configuracoes', id: 'estoque', dados: { depositoPadraoId: 'principal' } },
-    ]);
-    expect(documentosIniciais(inicializadores, 'loja', { empresaId: 'e1', lojaId: 'l1' })).toEqual([]);
   });
 });

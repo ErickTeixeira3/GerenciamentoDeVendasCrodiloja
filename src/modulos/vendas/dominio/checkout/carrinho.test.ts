@@ -1,5 +1,5 @@
 // O produto do catálogo no carrinho (F13-T05; D-97, B): o PDV adiciona a entidade do catálogo, em centavos, sem a ida
-// e volta em reais do formato de tela v1 (`produtosParaTelaV1` + `produtoDoCarrinhoV1`); sem custo, zero, como gravava.
+// e volta em reais do formato de tela v1 (os conversores dos produtos); sem custo, zero, como gravava.
 import { describe, expect, it } from 'vitest';
 
 import { produtoDeTeste } from '../../../../../tests/suporte/entidades';

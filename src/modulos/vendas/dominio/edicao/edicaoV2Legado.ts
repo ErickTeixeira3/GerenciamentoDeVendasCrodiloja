@@ -6,7 +6,6 @@ import type { Promocao } from '@modulos/promocoes/publico/dominio';
 import {
   alocarPeloMaiorResto,
   centavos,
-  centavosDeReais,
   minimo,
   multiplicar,
   naoNegativo,
@@ -21,7 +20,11 @@ import type { AjusteCalculadoV2 } from '../checkout/etapas';
 import { calcularCustoTotal, calcularLucro } from '../checkout/lucro';
 import type { AjusteDaVendaV2, ComissaoDaVendaV2, ItemDaVendaV2 } from '../vendaV2';
 
-/** Preparação E-06: motivo da alteração na venda (edição comum ou devolução futura). */
+/**
+ * Preparação E-06 (plano §2.6, "Preparar"): motivo da alteração na venda (edição comum ou devolução futura). Ponto de
+ * encaixe sem uso até a devolução ser construída.
+ * @public
+ */
 export type MotivoDaEdicaoV2 = 'edicao' | 'devolucao';
 
 export interface ItemEditavelV2 {
@@ -108,47 +111,6 @@ export const normalizarOrigemPrecoV2 = (origem: unknown): string => {
   const txt = typeof origem === 'string' && origem ? origem : 'TABELA';
   return ORIGEM_PRECO_PARA_V2[txt] ?? txt;
 };
-
-const centavosDeCampo = (emCentavos: unknown, emReais: unknown): Centavos =>
-  centavos(
-    typeof emCentavos === 'number' && Number.isFinite(emCentavos)
-      ? Math.round(emCentavos)
-      : centavosDeReais(Number(emReais) || 0),
-  );
-
-/** Converte um item gravado (enriquecido ou v1 legado) para edição v2. */
-export function itemEditavelDeGravado(item: Readonly<Record<string, unknown>>): ItemEditavelV2 {
-  const produtoId = String(item['produtoId'] ?? '');
-  const quantidade = Math.max(1, Number(item['quantidade']) || 1);
-  const unitario =
-    item['precoUnitarioCentavos'] !== undefined || item['precoUnitario'] !== undefined
-      ? centavosDeCampo(item['precoUnitarioCentavos'], item['precoUnitario'])
-      : item['subtotal'] !== undefined && Number(item['quantidade']) > 0
-        ? centavosDeReais(Number(item['subtotal']) / Number(item['quantidade']))
-        : ZERO;
-  const tabela =
-    item['precoTabelaCentavos'] !== undefined || item['precoOriginal'] !== undefined
-      ? centavosDeCampo(item['precoTabelaCentavos'], item['precoOriginal'])
-      : unitario;
-  return {
-    produtoId,
-    varianteId: typeof item['varianteId'] === 'string' && item['varianteId'] ? item['varianteId'] : produtoId,
-    produtoVersao: typeof item['produtoVersao'] === 'number' ? item['produtoVersao'] : 1,
-    tipoProduto: typeof item['tipoProduto'] === 'string' && item['tipoProduto'] ? item['tipoProduto'] : 'simples',
-    nome: typeof item['nome'] === 'string' && item['nome'] ? item['nome'] : 'Produto',
-    varianteDescricao: typeof item['varianteDescricao'] === 'string' ? item['varianteDescricao'] : '',
-    categoriaId: typeof item['categoriaId'] === 'string' && item['categoriaId'] ? item['categoriaId'] : null,
-    categoriaNome: typeof item['categoriaNome'] === 'string' && item['categoriaNome'] ? item['categoriaNome'] : null,
-    colecaoId: typeof item['colecaoId'] === 'string' && item['colecaoId'] ? item['colecaoId'] : null,
-    colecaoNome: typeof item['colecaoNome'] === 'string' && item['colecaoNome'] ? item['colecaoNome'] : null,
-    unidade: typeof item['unidade'] === 'string' && item['unidade'] ? item['unidade'] : 'un',
-    quantidade,
-    precoTabelaCentavos: tabela,
-    precoUnitarioCentavos: unitario,
-    origemPreco: normalizarOrigemPrecoV2(item['origemPreco']),
-    custoUnitarioCentavos: centavosDeCampo(item['custoUnitarioCentavos'], item['precoCusto']),
-  };
-}
 
 /** Cria um item novo a partir do produto na versão da época (`registradaEm`) e da regra da origem (§5.7 #4). */
 export function itemEditavelNovo(

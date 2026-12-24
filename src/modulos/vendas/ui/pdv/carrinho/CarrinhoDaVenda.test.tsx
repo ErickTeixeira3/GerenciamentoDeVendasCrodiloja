@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { violacoesGraves } from '../../../../../../tests/suporte/axe';
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
+import { configDeTeste, pct } from '../../../../../../tests/suporte/entidades';
 import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import { bp, bpDePercentual, centavos, centavosDeReais, ZERO, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { adicionarAoCarrinho, type ItemDoCarrinho, type ProdutoDoCarrinho } from '../../../dominio/checkout/carrinho';
@@ -29,7 +29,7 @@ const ITENS: readonly ItemDoCarrinho[] = [botton, botton, adesivo].reduce<ItemDo
   (itens, p) => adicionarAoCarrinho(itens, p, null),
   [],
 );
-const PAGAMENTOS = configDePagamentosDeLegado({ pix: { desconto: { ativo: true, tipo: 'pct', valor: 10 } } });
+const PAGAMENTOS = configDeTeste({ pix: { desconto: { ativo: true, ajuste: pct(10) } } });
 const DEZ_POR_CENTO: Ajuste = { modo: 'percentual', bp: bp(1000) };
 const REGRA_COM_DESCONTO: RegraDePreco = {
   id: 'o1',

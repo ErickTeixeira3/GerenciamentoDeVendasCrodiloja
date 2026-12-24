@@ -5,7 +5,7 @@ import type {
   FonteDeRankingDeCategorias,
   IndicadoresDeVendas,
 } from '@modulos/vendas/publico/aplicacao';
-import { calcularIndicadoresDoHistorico, type VendaDoHistorico } from '@modulos/vendas/publico/dominio';
+import { calcularIndicadoresDoHistorico } from '@modulos/vendas/publico/dominio';
 import type { Relogio } from '@plataforma/aplicacao/portas';
 import { diaNoFuso, subtrairMeses } from '@plataforma/dominio/datas';
 import { ZERO } from '@plataforma/dominio/dinheiro';
@@ -50,7 +50,7 @@ export function criarServicosDeRelatorios({ resumos, vendas, fusoHorario }: Depe
       if (estrategia.modo === 'local') {
         const lista = await vendas.listarParaCalculo(filtro, { veCusto });
         return calcularIndicadoresDoHistorico(
-          lista as unknown as readonly VendaDoHistorico[],
+          lista,
           {
             categorias: filtro.categorias,
             colecoes: filtro.colecoes,
@@ -89,7 +89,7 @@ export function criarServicosDeRelatorios({ resumos, vendas, fusoHorario }: Depe
 
       const vendasPeriodo = await vendas.listarParaCalculo(filtro, { veCusto: true });
       const indLocal = calcularIndicadoresDoHistorico(
-        vendasPeriodo as unknown as readonly VendaDoHistorico[],
+        vendasPeriodo,
         {
           categorias: filtro.categorias,
           colecoes: filtro.colecoes,
