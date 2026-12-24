@@ -188,6 +188,8 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'pdv.venda.zeradaConfirmar': 'Sim, finalizar',
   'pdv.venda.erro': 'Houve um erro ao registrar a venda: {mensagem}',
   'pdv.venda.registrada': 'Venda registrada com sucesso!',
+  // F13-T05 (AF-27): o envio da mesma venda de novo, com o id do rascunho, não cria outra.
+  'pdv.venda.jaRegistrada': 'Esta venda já estava registrada. O carrinho foi limpo.',
   // PDV: barra, folha e venda registrada (F5-T03.b2)
   'pdv.barra.convite': 'Toque para fechar a venda',
   'pdv.barra.pagar': 'Pagar',

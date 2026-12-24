@@ -3,9 +3,11 @@
 //   `veCusto` é verdadeiro (D-29: quem não vê custo não abre listener nessas coleções e recebe `precoCusto: 0`).
 // - Escrita pelos casos de uso v2 (`vendasV2.ts`): `registrar` num lote sem leitura de rede (monta `contextoPreco`,
 //   `produtoVersao` e referências só do cache), `editar` e `cancelar` em transação preservando campos imutáveis.
+//   Desde a F13-T05 (AF-27), `registrar` usa o id da venda do rascunho; se a venda com esse id já está no cache do
+//   aparelho (gravada antes de o carrinho ser limpo), nada é gravado de novo, e a resposta diz `jaRegistrada`.
 import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { diaNoFuso } from '@plataforma/dominio/datas';
-import { erroApp, falha, type Result } from '@plataforma/dominio/erros';
+import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import type { ContadoresV2 } from '@plataforma/aplicacao/documentosV2';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import type { AoFalhar, DocumentoLido } from '@plataforma/infra/leitura';
@@ -236,7 +238,10 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
     };
   }
 
-  async function registrar(doc: DocumentoDaVendaV1): Promise<Result<VendaRegistradaNoAparelho>> {
+  async function registrar(doc: DocumentoDaVendaV1, vendaId?: string): Promise<Result<VendaRegistradaNoAparelho>> {
+    if (vendaId && (await ctx.leitor.lerDoCache(entidades.alvo(vendaId)))) {
+      return sucesso({ id: vendaId, noServidor: Promise.resolve(sucesso(undefined)), jaRegistrada: true });
+    }
     const depositoId = idDaTela(doc['depositoId']) ?? (await opcoes.estoque.depositoPadrao());
     if (!depositoId) return falha(erroApp(SEM_DEPOSITO));
     const origemId = idDaTela(doc['origemId'] ?? doc['eventoId']) ?? '';
@@ -302,7 +307,7 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
       cancelamento: null,
       legado: false,
     };
-    return registrarVendaV2(deps, venda, produtosParaBaixa);
+    return registrarVendaV2(deps, venda, produtosParaBaixa, vendaId);
   }
 
   async function editar(vendaId: string, editada: DocumentoDaVendaV1): Promise<Result<void>> {

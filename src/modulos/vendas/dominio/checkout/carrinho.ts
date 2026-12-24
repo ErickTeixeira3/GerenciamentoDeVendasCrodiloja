@@ -1,7 +1,9 @@
 // Carrinho do PDV no `checkout@1` (F2-T06; PDVVEN-04, PDVVEN-05, PDVVEN-10). Reproduz o PDV de hoje (PDVView:404-483).
-import { multiplicar, somar, type Centavos } from '@plataforma/dominio/dinheiro';
+import { multiplicar, somar, ZERO, type Centavos } from '@plataforma/dominio/dinheiro';
 import {
+  itemPrecificavelDoProduto,
   resolverPrecoUnitario,
+  type ProdutoPrecificavel,
   type ItemPrecificavel,
   type PrecoResolvido,
   type RegraDePreco,
@@ -13,6 +15,15 @@ export interface ProdutoDoCarrinho extends ItemPrecificavel {
   readonly nome: string;
   readonly precoCustoCentavos: Centavos;
 }
+
+/** O produto do catálogo → produto do carrinho (F13-T05), em centavos; sem custo, zero, como o PDV grava. */
+export const produtoDoCarrinho = (
+  produto: ProdutoPrecificavel & { readonly nome: string; readonly custoCentavos: Centavos | null },
+): ProdutoDoCarrinho => ({
+  ...itemPrecificavelDoProduto(produto),
+  nome: produto.nome,
+  precoCustoCentavos: produto.custoCentavos ?? ZERO,
+});
 
 export interface ItemDoCarrinho {
   readonly produtoId: string;

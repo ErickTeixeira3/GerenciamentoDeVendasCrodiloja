@@ -176,6 +176,22 @@ describe('registrarVenda (v2)', () => {
     expect(await b.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 2, p2: 4 } });
   });
 
+  it('F13-T05 (AF-27; PDVVEN-36): a mesma venda enviada de novo, com o id do rascunho, não grava outra nem baixa de novo', async () => {
+    const r1 = await a.sessao.casosDeUso.vendas.registrar(VENDA, 'venda-do-rascunho');
+    if (!r1.ok) throw new Error(r1.erro.codigo);
+    const r2 = await a.sessao.casosDeUso.vendas.registrar(VENDA, 'venda-do-rascunho');
+    if (!r2.ok) throw new Error(r2.erro.codigo);
+    expect([r1.valor.id, r1.valor.jaRegistrada, r2.valor.id, r2.valor.jaRegistrada]).toEqual([
+      'venda-do-rascunho',
+      undefined,
+      'venda-do-rascunho',
+      true,
+    ]);
+    await Promise.all([r1.valor.noServidor, r2.valor.noServidor]);
+    expect(await b.ler(`${LOJA}/Vendas/venda-do-rascunho`)).toMatchObject({ status: 'ativa', totalCentavos: 2500 });
+    expect(await b.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 2, p2: 4 } });
+  });
+
   it('duas vendas ao mesmo tempo em dois aparelhos: as duas baixas valem (incremento)', async () => {
     const [v1, v2] = await Promise.all([registrar(a), registrar(b)]);
     await Promise.all([v1.noServidor, v2.noServidor]);

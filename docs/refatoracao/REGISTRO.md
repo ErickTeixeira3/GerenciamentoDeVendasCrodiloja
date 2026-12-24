@@ -240,6 +240,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0214](#r-0214) | 2026-12-23 | F13-T02 | Catálogo sobre as entidades: as abas de Produtos, Categorias, Coleções e Estoque leem os produtos (com os saldos) e as classificações como entidades, e o formulário grava `DadosDoProduto`, em centavos, sem ida e volta em reais (`formatarCentavosV1`); D-98 (base `f13-base` do `test:visual`, teste visual do PDV na F15-T03 e a F13 sem pausa) | Não |
 | [R-0215](#r-0215) | 2026-12-23 | F13-T03 | Estoque sobre as entidades: as telas do estoque, o PDV e o modal das origens leem os depósitos como entidades, o saldo das telas vem de `dominio/saldos.ts` (sem o `consultarEstoqueV1` e o `depositosParaTelaV1`), e o sentinela `'all'` do depósito sai: "todos" é `null`, e o valor guardado até a v2.0.2 é apagado ao abrir a sessão (D-97, D) | Não |
 | [R-0216](#r-0216) | 2026-12-23 | F13-T04 | Preços, promoções, pagamentos e origens sobre as entidades: as abas gravam `DadosDaRegra`, `DadosDaPromocao` e `ConfigDePagamentos` em centavos e bp, sem o formato de tela v1 nos repositórios; o topo, o modal das origens e a origem atual leem as origens como entidades; sai o sentinela `['todas']`, e a edição da promoção mantém o `escopo.lojaIds` gravado (AF-32) | Não |
+| [R-0217](#r-0217) | 2026-12-23 | F13-T05 | PDV sobre as entidades: regras, promoções, formas, origens, produtos e categorias pelo domínio dos módulos donos, em centavos e bp, sem os `*DeLegado`; saem o `promocoesParaTelaV1` e o `formasParaTelaV1`; o rascunho do carrinho guarda o `vendaId` desde o 1º item, e reenviar a mesma venda não cria outra (AF-27, PDVVEN-36) | Não |
 
 ## Modelo de entrada
 
@@ -7497,3 +7498,80 @@ Copie o bloco abaixo para cada entrada nova.
   - F13-T05: as regras, as promoções, as formas, as origens, os produtos e as categorias do PDV como entidades; saem o `promocoesParaTelaV1` e o `formasParaTelaV1` (o PDV é o último usuário) e, se o histórico já não os usar, o `regrasParaTelaV1`;
   - F13-T06: o `origensParaTelaV1` e o `regrasParaTelaV1` com o histórico;
   - F13-T07: o `RegistroDeTela` (`plataforma/infra/listasDeTela.ts`), já sem uso fora do próprio arquivo e do teste dele, os `*DeLegado` que sobrarem e as contagens das abas (`useContagensDasColecoes`) sobre as entidades.
+
+## R-0217
+
+**2026-12-23 · F13-T05 · PDV sobre as entidades, sem os conversores `*DeLegado`, com o id da venda no rascunho do carrinho (AF-25, AF-27, D-97)**
+
+- **Decisões e IDs:** F13-T05; AF-25 e AF-27; D-97 (A e B), D-98, D-81, D-72, D-73 e D-18; plano §4.6 (registrar venda, passos 1 e 5); M1, M4, M5, M10 e A6 (sem mudança de comportamento); PDVVEN-36 (novo), PDVVEN-20 a PDVVEN-29, PDVCAT-01 a PDVCAT-16 e SHELL-10; DoD-04 (em andamento até a F13-T07).
+- **Liberação do usuário:** a mesma da R-0214 (D-98): "Nao precisa refazer as capturas e siga como voce recomentou. Execute a fase 13 por completo".
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0217)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Sem push.
+- **Ambiente:** local, com os emuladores próprios do `test:integracao`, do `test:e2e` e do `test:visual`. Nada foi lido nem gravado na produção nem na homologação.
+- **O que foi feito:**
+  1. **Domínio dos módulos donos** (o que o PDV lia pelo formato de tela v1, agora das entidades, em centavos e bp, sem ida e volta em reais):
+     - plataforma: `dominio/dinheiro.ts` ganhou o `ajusteComValor` (o percentual ou o valor fixo maior que zero);
+     - precificação: `dominio/regra.ts` ganhou o `regrasDaVenda` (só as não excluídas, na ordem lida, com o nome da origem de hoje e a comissão e o desconto padrão de valor zero como `null`, como o `ajustePositivo` do `regraDeLegado`; os preços como estão, zero inclusive); `dominio/cadeiaDePreco.ts` ganhou o `ProdutoPrecificavel` e o `itemPrecificavelDoProduto` (sem categoria ou coleção, `null`);
+     - promoções: `dominio/promocao.ts` ganhou o `promocoesDaVenda` (só as não excluídas, as ativas primeiro e depois o nome, a `ordem` só quando gravada e as origens vazias como "todas", `null`);
+     - pagamentos: `dominio/configuracao.ts` ganhou o `configDePagamentosDasFormas` (todas as formas do registro; sem documento ou sem a forma, desligada; cada ajuste ligado só com a chave e o valor maior que zero);
+     - vendas: `dominio/checkout/carrinho.ts` ganhou o `produtoDoCarrinho` (sem custo, zero, como o PDV gravava).
+  2. **PDV (`src/modulos/vendas/ui/pdv/`):**
+     - `dependencias.ts`: as listas do PDV são as stores das entidades (`Produto`, `ClassificacaoDoCatalogo`, `Origem`, `Deposito`, `RegraCadastrada`, `PromocaoCadastrada` e `ConfiguracaoDasFormas | null`); o `vendas` (formato de hoje) fica opcional, só para os testes do ranking, até a F13-T07;
+     - `useVendaDoPdv.ts`: a origem do topo é a entidade (`origensEmOrdem`), a regra ativa sai do `regrasDaVenda` com as origens da sessão, a configuração do `configDePagamentosDasFormas`, as promoções do `promocoesDaVenda`, a reprecificação usa só os produtos não excluídos (`itemPrecificavelDoProduto`), e o `adicionar` recebe o `Produto` (`produtoDoCarrinho`); saíram o `regraDeLegado`, o `promocaoDeLegado`, o `configDePagamentosDeLegado`, o `itemPrecificavelDeProdutoV1` e o `produtoDoCarrinhoDeLegado`;
+     - `catalogoDoPdv.ts` (reescrito): `produtosDoPdv` e `categoriasDoPdv` com o `naoExcluidosPorNome` (as listas da tela já chegavam assim), e o `produtoDoCard` com o preço da cadeia em centavos e a foto do `fotoUrl`; saíram o `produtosDoPdvV1` e o `fotoDoProdutoV1`;
+     - `PainelDoCatalogo.tsx`, `GradeDoCatalogo.tsx` (a foto completa sob demanda pelo `temFoto` da entidade, D-21) e `TelaDoPdv.tsx` (sem documento das formas, `null`).
+  3. **Id da venda no rascunho (AF-27; plano §4.6, passo 1):**
+     - `ui/carrinho.ts`: o rascunho ganhou o `vendaId` (opcional, sem subir a versão do rascunho), validado na leitura; nasce com o 1º item (o gerador de ids do aparelho, dado pela composição), fica enquanto houver itens e sai com o carrinho vazio; a store ganhou o `encerrarVenda` (o id sai, e os itens que sobrarem ganham outro) e o `restaurar` (repõe um rascunho com o id dele); um rascunho guardado da v2.0.2 com itens ganha o id ao ser lido e é regravado; o tipo `ParteEditavel` (sem o `vendaId`) passou a servir também ao `useParteDoCarrinho` (`ui/useCarrinho.ts`);
+     - `ui/pdv/useFinalizarVenda.ts`: a venda vai com o id do rascunho (`registrar(venda, vendaId)`); gravada, o `limparVendida` encerra a venda, tira o que foi vendido e a observação e, com o carrinho vazio, zera os descontos (como antes); se a venda já estava no aparelho, o aviso `pdv.venda.jaRegistrada` ("Esta venda já estava registrada. O carrinho foi limpo.") e o carrinho limpo, sem entrar nas pendentes;
+     - `ui/vendasPendentes.ts`: o `restaurarRascunhoNoCarrinho` usa o `restaurar`, e a venda recusada volta com o id dela (enviar de novo não cria outra);
+     - `aplicacao/vendasV2.ts`: o `registrarVendaV2` recebe o id da venda (sem ele, um novo), e o `VendaRegistradaNoAparelho` ganhou o `jaRegistrada`;
+     - `infra/repositoriosV2.ts`: o `registrar(doc, vendaId)` confere a venda com esse id no cache do aparelho (`lerDoCache`, sem leitura de rede, D-43): se ela existe, nada é gravado, e a resposta diz `jaRegistrada`; senão, grava com o id. No servidor, um reenvio que passe vira atualização, que as regras negam (plano §4.6, passo 5);
+     - `src/app/composicao.ts`: o carrinho recebe o gerador de ids dos adaptadores; `src/plataforma/i18n/catalogo.pt-BR.ts`: o texto novo.
+  4. **Sessão e listas da tela:**
+     - `src/app/layout/dependenciasDeVendas.ts`: as listas do PDV saem de `sessao.colecoes`;
+     - `src/app/listasDaTelaV1.ts`: saíram as vistas das promoções e das formas; ficam as do histórico (categorias, coleções, produtos, origens e regras) até a F13-T06;
+     - saíram `src/modulos/promocoes/ui/listasDaTelaV1.ts` (`promocoesParaTelaV1`) e `src/modulos/pagamentos/ui/listasDaTelaV1.ts` (`formasParaTelaV1`, `formasPadraoParaTelaV1`), com as exportações nos `publico/ui/index.ts` e o tipo `ConfigDeTelaV1` (`pagamentos/ui/stores.ts`);
+     - `src/app/colecoesDaSessao.ts` e `src/app/layout/AppShell.tsx`: as contagens das abas (`useContagensDasColecoes`) contam as entidades da sessão sem as excluídas, o mesmo número das listas da tela (que já as tiravam); adiantado da F13-T07, porque a vista das promoções, que dava a contagem da aba, saiu.
+  5. **Testes** (D-97, B: os mesmos cenários, com as entidades):
+     - novos: `src/modulos/precificacao/dominio/regrasDaVenda.test.ts` (4 casos), `src/modulos/promocoes/dominio/promocoesDaVenda.test.ts` (2; o cenário das promoções que saiu do `src/app/listasDaTelaV1.test.ts`), `src/modulos/pagamentos/dominio/configuracaoDaVenda.test.ts` (4; o cenário das formas que saiu dele, e o mesmo resultado do `configDePagamentosDeLegado` sobre as formas da tela de hoje), `src/modulos/vendas/dominio/checkout/carrinho.test.ts` (2) e `src/app/contagensDasColecoes.test.tsx` (1);
+     - `src/modulos/vendas/ui/carrinho.test.ts`: o gerador de ids e 4 casos do id da venda (nasce com o 1º item e sai com o carrinho vazio, `encerrarVenda`, `restaurar` e o rascunho da v2.0.2);
+     - `useFinalizarVenda.test.tsx`: o id na gravação e na nova venda que sobrou, o id mantido depois de um erro e o caso da venda já registrada; `vendasPendentes.test.ts`: a recusada volta com o id; `TelaDoPdv.test.tsx` e `PainelDoCatalogo.test.tsx`: as entidades (`produtoDeTeste`, `origemDeTeste`, `regraDeTeste`, `formasGravadas`, e um produto e uma categoria excluídos no catálogo, que não aparecem); `src/modulos/vendas/aplicacao/vendasV2.test.ts` e `tests/unidade/vendasV2.test.ts`: o id do rascunho e o reenvio (uma venda, uma baixa, um uso no mês);
+     - `tests/integracao/casosDeUso.test.ts`: a mesma venda enviada duas vezes com o id do rascunho, no emulador, dá uma venda e uma baixa;
+     - `src/modulos/{pagamentos,promocoes}/infra/repositoriosV2.test.ts`, `tests/integracao/repositorios.test.ts` e `formularioDasFormas.test.ts`: sem os conversores que saíram (a abertura do formulário das formas, comparada com o `formasParaTelaV1` na R-0216, ficou com os valores que ele dava); `src/plataforma/dominio/dinheiro.test.ts`: o `ajusteComValor`.
+- **O que não mudou para quem usa:** os mesmos produtos, categorias, preços, descontos, promoções, formas e totais no PDV, e a mesma venda gravada (o golden master, o E2E e o visual abaixo). A única diferença visível é a do PDVVEN-36: o reenvio de uma venda já gravada no aparelho não cria outra e mostra o aviso.
+- **Arquivos:**
+  - novos: os 5 testes acima;
+  - removidos: `src/modulos/promocoes/ui/listasDaTelaV1.ts` e `src/modulos/pagamentos/ui/listasDaTelaV1.ts`;
+  - alterados:
+    - plataforma: `dominio/{dinheiro.ts, dinheiro.test.ts}` e `i18n/catalogo.pt-BR.ts`;
+    - precificação: `dominio/{regra.ts, cadeiaDePreco.ts}`;
+    - promoções: `dominio/promocao.ts`, `infra/repositoriosV2.test.ts`, `publico/ui/index.ts` e `ui/stores.ts`;
+    - pagamentos: `dominio/configuracao.ts`, `infra/repositoriosV2.test.ts`, `publico/ui/index.ts`, `ui/stores.ts` e `ui/formas/formularioDasFormas.test.ts`;
+    - vendas: `aplicacao/{vendasV2.ts, vendasV2.test.ts}`, `dominio/checkout/carrinho.ts`, `infra/repositoriosV2.ts`, `ui/{carrinho.ts, carrinho.test.ts, useCarrinho.ts, vendasPendentes.ts, vendasPendentes.test.ts}` e `ui/pdv/{GradeDoCatalogo.tsx, PainelDoCatalogo.tsx, PainelDoCatalogo.test.tsx, TelaDoPdv.tsx, TelaDoPdv.test.tsx, catalogoDoPdv.ts, dependencias.ts, useFinalizarVenda.ts, useFinalizarVenda.test.tsx, useVendaDoPdv.ts}`;
+    - `src/app/{colecoesDaSessao.ts, composicao.ts, listasDaTelaV1.ts, listasDaTelaV1.test.ts}` e `src/app/layout/{AppShell.tsx, dependenciasDeVendas.ts}`;
+    - `tests/unidade/vendasV2.test.ts` e `tests/integracao/{casosDeUso.test.ts, repositorios.test.ts}`;
+  - documentação:
+    - diagnóstico §9.4: o item novo PDVVEN-36, depois do PDVVEN-29;
+    - matriz de verificação: o PDVVEN-36 ligado aos testes (218 itens);
+    - plano: a T05 concluída;
+    - MAPA: as linhas das regras (996-1083), das promoções (1163-1258) e das formas (1259-1292) da fachada e as do `PDVView.jsx` (65-87, 321-414, 415-508, 525-652 e 1321-1673), com o destino real;
+    - este registro.
+- **Como verificar:**
+  - `npx vitest run src/modulos/vendas src/modulos/pagamentos src/modulos/promocoes src/modulos/precificacao src/app src/plataforma/dominio tests/unidade/vendasV2.test.ts`;
+  - `npm run test:integracao`, `npm run test:golden`, `npm run test:e2e` e `CRODILOJA_CAPTURAS=f13-base npm run test:visual`;
+  - `rg "DeLegado|ParaTelaV1|ListaDeTelaV1|ObjetoDeTelaV1" src/modulos/vendas/ui/pdv` só acha o `vendas` opcional das dependências (os testes do ranking, até a T07);
+  - `rg "promocoesParaTelaV1|formasParaTelaV1|ConfigDeTelaV1" src tests` não acha nada.
+- **Rodadas:**
+  - `npm run verify` (saída 0): 229 arquivos, 1.272 testes, 99,94% das instruções (1.832 de 1.833) e 97,22% dos branches no domínio (1.504 de 1.547); `check:bundle`: abertura 139,22 de 140 kB, depois do login 251,1 de 252 e todos 468,08 de 469 (sem mudar os limites);
+  - `npx tsc --noEmit`: ok, depois de o `useCarrinho.ts` passar a usar o `ParteEditavel` do `carrinho.ts` (a definição local, que incluía o `vendaId`, dava TS2345); `npm run knip`: nada; `npm run check:dependencias`: 0 violações (759 módulos, 2.824 dependências); `npm run lint:base`, `npm run check:tamanho` e `npm run check:estilos`: ok; `npm run format:check`: ok, depois do Prettier em 3 arquivos;
+  - `npm run test:integracao`: 8 arquivos, 54 testes aprovados (o novo é o reenvio com o id do rascunho);
+  - `npm run test:golden`: 118 vendas da semente, 226 itens, 0 diferenças;
+  - `npm run test:e2e`: 75 aprovados e 1 falha na 1ª rodada (10,0 min). A falha foi o `fase8.spec.ts:181` (F8-T11, aceite de convite, @SHELL-39), com a página em branco: o título "Aceitar convite" não apareceu em 5 s. Esse teste não passa pelo PDV nem pelo carrinho. Repetido sozinho com a T05 (`npm run test:e2e -- tests/e2e/fase8.spec.ts:181 --repeat-each=3`): 1 falha (32,8 s, tempo esgotado à espera do "Venda Atual" no arranque) e 2 aprovados (11,7 e 11,1 s). O mesmo comando, num worktree temporário no commit da R-0216 (`a7d7984`, sem a T05, `--repeat-each=4`), deu 1 falha (32,3 s, o mesmo tempo esgotado) e 3 aprovados (cerca de 11,5 s). A falha é a 1ª execução fria, com a máquina mais lenta (o E2E inteiro levou 6,8 min na R-0215 e 10,0 min agora), e acontece também sem a T05: é instabilidade do ambiente, não regressão. O worktree temporário foi removido;
+  - `CRODILOJA_CAPTURAS=f13-base npm run test:visual` (D-98): 34 aprovados e 2 falhas (7,8 min), as mesmas da R-0214 à R-0216: o "PDV › descontos promoções e desconto da regra", nos dois temas, que falha também na base e fica para a F15-T03. As telas do PDV (vazio, categorias abertas, cabeçalho oculto no celular deitado e "com carrinho, folha e venda registrada"), as de Vendas e as outras, nos dois temas e nos três tamanhos, são iguais aos da base.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado; sai na R11 (F15), com a F13. A venda gravada é a mesma de antes; o id dela passa a nascer no carrinho, com o mesmo gerador de ids do aparelho. No aparelho, o rascunho do carrinho com itens guardado pela v2.0.2 ganha o id na primeira abertura da versão nova.
+- **Riscos e pontos de atenção:**
+  - a conferência da venda já registrada lê só o cache do aparelho: se o cache não tiver mais a venda (outra conta no aparelho apaga o cache, F4-T06), o envio vai ao servidor, que recusa o reenvio como atualização (plano §4.6, passo 5), e a venda aparece como recusada, sem duplicar;
+  - a reprecificação e os cards usam só os produtos não excluídos, como as listas da tela entregavam; a ordem das categorias e dos produtos é a mesma (`naoExcluidosPorNome`).
+- **Como reverter:** `git revert` do commit. Nenhum dado nem regra mudou. O `vendaId` guardado no rascunho é ignorado pela versão anterior (o campo é opcional e a versão do rascunho não mudou).
+- **Pendências geradas:**
+  - F13-T06: o `regrasParaTelaV1`, o `origensParaTelaV1`, o `produtosParaTelaV1` e o `classificacoesParaTelaV1` saem com o histórico, e com eles o `src/app/listasDaTelaV1.ts`;
+  - F13-T07: o `produtoDoCarrinhoDeLegado` (só o teste do `vendaDoPdvV1` o usa) e o `itemPrecificavelDeProdutoV1` (os testes diferenciais e o golden master), com os outros `*DeLegado`; o `vendas` opcional das dependências do PDV e o ranking pelas vendas no formato de hoje (`contarVendasPorCategoriaV1`), que só os testes alimentam (no app, o ranking vem dos `Resumos`, F9-T03).

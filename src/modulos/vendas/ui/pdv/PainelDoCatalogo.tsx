@@ -3,27 +3,29 @@
 // ampliada. A busca, a escolha de categorias e a grade aberta são estado do painel; o carrinho é de quem o usa.
 import { useMemo, useRef, useState } from 'react';
 
+import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
 import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import { Lightbox, type FotoAmpliada } from '@plataforma/ui/componentes/Lightbox';
 import { SearchInput } from '@plataforma/ui/componentes/SearchInput';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
-import { categoriasDoPdv, gruposDoPdv, produtosDoPdvV1 } from './catalogoDoPdv';
+import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { categoriasDoPdv, gruposDoPdv, produtosDoPdv } from './catalogoDoPdv';
 import { FiltroDeCategorias } from './FiltroDeCategorias';
 import { GradeDoCatalogo } from './GradeDoCatalogo';
 import { useAutoOcultarCabecalho } from './useAutoOcultarCabecalho';
 import css from './PainelDoCatalogo.module.css';
 
 export interface PropsDoPainelDoCatalogo {
-  readonly produtos: ListaDeTelaV1;
-  readonly categorias: ListaDeTelaV1;
+  /** Os produtos e as categorias da sessão, excluídos inclusive (F13-T05). */
+  readonly produtos: readonly Produto[];
+  readonly categorias: readonly ClassificacaoDoCatalogo[];
   readonly vendas?: ListaDeTelaV1;
   readonly rankingCategorias?: Readonly<Record<string, number>>;
   readonly regra: RegraDePreco | null;
   /** Quantas unidades de cada produto estão no carrinho. */
   readonly quantidades: ReadonlyMap<string, number>;
-  readonly aoAdicionar: (produto: ObjetoDeTelaV1) => void;
+  readonly aoAdicionar: (produto: Produto) => void;
   readonly aoRemoverUm: (produtoId: string) => void;
   readonly cabecalhoOculto: boolean;
   readonly definirCabecalhoOculto: (oculto: boolean) => void;
@@ -70,7 +72,7 @@ export function PainelDoCatalogo({
     }
   };
 
-  const doPdv = useMemo(() => produtosDoPdvV1(produtos), [produtos]);
+  const doPdv = useMemo(() => produtosDoPdv(produtos), [produtos]);
   const catalogo = useMemo(
     () => categoriasDoPdv(doPdv, categorias, rankingCategorias ?? vendas, agora()),
     [doPdv, categorias, rankingCategorias, vendas, agora],
@@ -102,12 +104,12 @@ export function PainelDoCatalogo({
       </div>
 
       <GradeDoCatalogo
-        semProdutos={produtos.length === 0}
+        semProdutos={doPdv.length === 0}
         grupos={grupos}
         regra={regra}
         quantidades={quantidades}
         eventos={eventos}
-        aoAdicionar={(produto) => aoAdicionar(produto.documento)}
+        aoAdicionar={aoAdicionar}
         aoRemoverUm={aoRemoverUm}
         aoVerFoto={verFoto}
         aoIrParaProdutos={aoIrParaProdutos}

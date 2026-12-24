@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Finalizar a venda (F5-T03.b1; PDVVEN-22, PDVVEN-27, PDVVEN-28; M10). Antes, o carrinho inteiro era limpo depois
 // do `await`: um item posto durante "Gravando..." sumia sem ter sido vendido. Agora sai só o que foi enviado.
+// Desde a F13-T05 (AF-27; PDVVEN-36), a venda vai com o id do rascunho, e um reenvio da mesma venda não cria outra.
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,15 +31,20 @@ const VENDA = { totalCentavos: 2000 };
 let carrinho: StoreDoCarrinho;
 let sucessos: string[];
 let erros: string[];
+let infos: string[];
 const por = (p: ProdutoDoCarrinho) => carrinho.alterar('itens', (itens) => adicionarAoCarrinho(itens, p, null));
 const quantidades = () => carrinho.getState().itens.map((i) => [i.produtoId, i.quantidade]);
 
 beforeEach(() => {
+  let n = 0;
   carrinho = criarCarrinhoDaSessao(
     criarArmazenamentoDaSessao(criarArmazenamentoEmMemoria(), { uid: 'u1', empresaId: 'e1', lojaId: 'l1' }),
+    () => `venda-${++n}`,
   );
   sucessos = [];
   erros = [];
+  infos = [];
+  vi.spyOn(toast, 'info').mockImplementation((m) => void infos.push(m));
   vi.spyOn(toast, 'success').mockImplementation((m) => void sucessos.push(m));
   vi.spyOn(toast, 'error').mockImplementation((m) => void erros.push(m));
 });
@@ -75,6 +81,8 @@ describe('useFinalizarVenda', () => {
     // Um 2º toque em "Finalizar" não grava de novo (M1, M10).
     await act(async () => expect(await result.current.finalizar(VENDA)).toBeNull());
     expect(registrar).toHaveBeenCalledTimes(1);
+    // A venda vai com o id do rascunho (AF-27).
+    expect(registrar).toHaveBeenCalledWith(VENDA, 'venda-1');
 
     por(adesivo);
     por(botton);
@@ -89,6 +97,8 @@ describe('useFinalizarVenda', () => {
     ]);
     expect(carrinho.getState().observacao).toBe('');
     expect(sucessos).toEqual(['Venda registrada com sucesso!']);
+    // O que sobrou é outra venda, com outro id.
+    expect(carrinho.getState().vendaId).toBe('venda-2');
   });
 
   it('erro: aviso com a mensagem e o carrinho mantido (PDVVEN-28)', async () => {
@@ -100,6 +110,26 @@ describe('useFinalizarVenda', () => {
     expect(erros).toEqual(['Houve um erro ao registrar a venda: sem rede']);
     expect(quantidades()).toEqual([['p1', 1]]);
     expect(sucessos).toEqual([]);
+    // Tentar de novo usa o mesmo id.
+    expect(carrinho.getState().vendaId).toBe('venda-1');
+  });
+
+  it('[AF-27, PDVVEN-36] a venda já registrada no aparelho não é gravada de novo: aviso e carrinho limpo', async () => {
+    por(botton);
+    carrinho.alterar('observacao', 'troca');
+    const arm = criarArmazenamentoDaSessao(criarArmazenamentoEmMemoria(), { uid: 'u1', empresaId: 'e1', lojaId: 'l1' });
+    const vendasPendentes = criarStoreDeVendasPendentes(arm);
+    const registrar = vi.fn<RegistrarVenda>(async (_venda, vendaId) =>
+      sucesso({ id: vendaId ?? '?', noServidor: Promise.resolve(sucesso(undefined)), jaRegistrada: true }),
+    );
+    const { result } = renderHook(() => useFinalizarVenda(carrinho, registrar, { vendasPendentes }));
+    await act(async () => expect(await result.current.finalizar(VENDA)).toBe('venda-1'));
+    expect(infos).toEqual(['Esta venda já estava registrada. O carrinho foi limpo.']);
+    expect(sucessos).toEqual([]);
+    expect(vendasPendentes.getState().pendentes).toEqual([]);
+    expect(carrinho.getState().itens).toEqual([]);
+    expect(carrinho.getState().observacao).toBe('');
+    expect(carrinho.getState()).not.toHaveProperty('vendaId');
   });
 
   it('a recusa do servidor, depois, só vai para o console (A6) e esvaziar o carrinho zera descontos', async () => {
@@ -117,6 +147,7 @@ describe('useFinalizarVenda', () => {
     expect(carrinho.getState().itens).toEqual([]);
     expect(carrinho.getState().descontoManual).toEqual(DESCONTO_MANUAL_ZERADO);
     expect(carrinho.getState().descontosDesligados).toEqual([]);
+    expect(carrinho.getState()).not.toHaveProperty('vendaId');
   });
 
   it('F9-T05: registra em pendentes, limpa na confirmação e move para rejeitadas com erro e aviso na recusa', async () => {

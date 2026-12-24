@@ -4,7 +4,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { ArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { Centavos } from '@plataforma/dominio/dinheiro';
-import { ehRascunhoDoCarrinho, type RascunhoDoCarrinho } from './carrinho';
+import { ehRascunhoDoCarrinho, type RascunhoDoCarrinho, type StoreDoCarrinho } from './carrinho';
 
 export interface VendaPendenteSync {
   readonly id: string;
@@ -104,21 +104,15 @@ export function criarStoreDeVendasPendentes(armazenamento: ArmazenamentoDaSessao
   });
 }
 
-/** Repõe o rascunho de uma venda recusada no carrinho atual da sessão. */
+/**
+ * Repõe o rascunho de uma venda recusada no carrinho atual da sessão, com o id da venda dele (F13-T05, AF-27): enviar
+ * de novo usa o mesmo id e não cria outra venda.
+ */
 export function restaurarRascunhoNoCarrinho(
-  carrinho: {
-    alterar: <K extends 'itens' | 'formaDePagamento' | 'observacao' | 'descontoManual' | 'descontosDesligados'>(
-      parte: K,
-      atualizacao: RascunhoDoCarrinho[K],
-    ) => void;
-  },
+  carrinho: Pick<StoreDoCarrinho, 'restaurar'>,
   rascunho: RascunhoDoCarrinho,
 ): void {
-  carrinho.alterar('itens', rascunho.itens);
-  carrinho.alterar('formaDePagamento', rascunho.formaDePagamento);
-  carrinho.alterar('observacao', rascunho.observacao);
-  carrinho.alterar('descontoManual', rascunho.descontoManual);
-  carrinho.alterar('descontosDesligados', rascunho.descontosDesligados);
+  carrinho.restaurar(rascunho);
 }
 
 // ——— Reconciliação depois de recarregar (F11-T03; AF-03, DoD-18; plano §4.6, passo 7) ———

@@ -87,7 +87,7 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
   );
   const { origens, depositos: deposits } = useValores(storesTopo, SEM_ORIGENS_E_DEPOSITOS);
   const events = useMemo(() => origensEmOrdem(origens), [origens]);
-  const contagens = useContagensDasColecoes(sessao.listasDaTelaV1);
+  const contagens = useContagensDasColecoes(sessao.colecoes);
   const { online, relogioDesajustado } = useConexao();
   const temAtualizacao = useSyncExternalStore(observarAtualizacaoPwa, atualizacaoDisponivel);
   const pendentesCount = useStore(sessao.vendasPendentes, (s) => s.pendentes.length);

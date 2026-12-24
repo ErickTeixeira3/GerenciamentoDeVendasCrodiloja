@@ -719,6 +719,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Toast de sucesso, `clearCart` e o bottom sheet fecha.
 - [ ] **PDVVEN-28** Erro: toast "Houve um erro ao registrar a venda: {msg}". O carrinho é mantido. **Mudou no R-0065 (A6; texto acrescentado no R-0117):** sem rede, a venda é aceita na hora no aparelho e sobe quando a rede volta; o toast de erro aparece quando a gravação no aparelho falha. A recusa do servidor só vai para o console.
 - [ ] **PDVVEN-29** Não são resetados após a venda: forma de pagamento, busca, filtros e expansão dos chips.
+- [ ] **PDVVEN-36** A venda do carrinho tem um id desde o 1º item, guardado no rascunho do aparelho: o mesmo id enquanto houver itens, e o carrinho vazio fica sem id. Enviar de novo a mesma venda (o carrinho não chegou a ser limpo depois da gravação, como numa queda do app) não cria outra: aparece o aviso "Esta venda já estava registrada. O carrinho foi limpo." e o carrinho é limpo como depois de uma venda. A venda recusada pelo servidor volta ao carrinho com o id dela. Os itens postos durante a gravação ficam no carrinho, com um id novo. **Novo na F13-T05 (AF-27; plano §4.6, passo 1):** antes, o id nascia na gravação, e um reenvio criava outra venda.
 
 **Responsivo**
 - [ ] **PDVVEN-30** Largura ≥ 900 px: painel lateral de 380 px (máximo 40%).

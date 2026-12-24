@@ -33,6 +33,8 @@ export interface VendaRegistradaNoAparelho {
   readonly id: string;
   /** Resolve quando o servidor confirma ou recusa a venda; sem rede, fica pendente até a volta da conexão. */
   readonly noServidor: Promise<Result<void>>;
+  /** A venda com este id já estava no aparelho: nada foi gravado de novo (F13-T05, AF-27). */
+  readonly jaRegistrada?: true;
 }
 
 /** O documento da venda no formato de hoje (`vendaDoPdvV1`), em reais. */
@@ -108,16 +110,20 @@ const autoria = (
   dia,
 });
 
-/** Registra a venda num lote só, sem leitura de rede; o `estoqueAplicado` sai das linhas e dos `produtos`. */
+/**
+ * Registra a venda num lote só, sem leitura de rede; o `estoqueAplicado` sai das linhas e dos `produtos`. O id é o
+ * do rascunho do carrinho (AF-27; plano §4.6, passo 1), ou um novo.
+ */
 export function registrarVendaV2(
   deps: DependenciasDeVendasV2,
   entrada: VendaV2,
   produtos: ProdutosDaVendaV2 = new Map(),
+  vendaId?: string,
 ): Result<VendaRegistradaNoAparelho> {
   if (!entrada.depositoId) return falha(erroApp(SEM_DEPOSITO));
   const venda = comEstoque(deps, entrada, produtos);
   const deltas = diferencaDeEstoqueV2([], venda.estoqueAplicado);
-  const id = deps.vendas.novoId();
+  const id = vendaId || deps.vendas.novoId();
   const evento = VENDA_REGISTRADA.criar(id, vendaRegistradaDeV2(venda));
 
   const lote = deps.unidadeDeTrabalho.lote();

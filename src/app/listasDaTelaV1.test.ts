@@ -1,6 +1,8 @@
 // F13-T01 (D-97): as coleções da sessão guardam as entidades, e as listas das telas de hoje são calculadas delas pelos
 // conversores dos módulos donos, com as mesmas regras dos adaptadores que estavam na infra: só os ativos, a mesma
 // ordem, os valores em reais e o que vem de dois módulos juntado (o estoque nos produtos, o nome da origem nas regras).
+// Desde a F13-T05, as promoções e as formas não têm mais lista da tela: os casos delas foram para `promocoesDaVenda`
+// e `configDePagamentosDasFormas`, no domínio dos módulos donos, com os mesmos cenários (D-97, B).
 import { describe, expect, it } from 'vitest';
 
 import { bp, centavos } from '@plataforma/dominio/dinheiro';
@@ -136,68 +138,6 @@ describe('listas da tela calculadas das coleções da sessão', () => {
       precosPorProduto: { p1: 9.9 },
     });
     expect(completa(listas.regras.getState().valor)).toHaveLength(3);
-  });
-
-  it('promoções: as ativas primeiro, depois por nome; desconto da tela e todas as origens sem o sentinela (F13-T04)', () => {
-    const { colecoes, listas } = preparar();
-    const promocao = {
-      id: 'x',
-      nome: 'Leve 3',
-      ativo: true,
-      excluido: false,
-      tipoAlvo: 'categoria',
-      alvoIds: ['c1'],
-      quantidadeMinima: 3,
-      modoAplicacao: 'lote',
-      desconto: { modo: 'percentual' as const, bp: bp(1000) },
-      origemIds: null,
-    };
-    colecoes.promocoes.receber([
-      { ...promocao, id: 'p1', nome: 'Zeta', ativo: false, ordem: 2 },
-      { ...promocao, id: 'p2', nome: 'beta', origemIds: ['o1'], desconto: { modo: 'valor', centavos: centavos(500) } },
-      { ...promocao, id: 'p3', nome: 'Alfa', ordem: 0 },
-      { ...promocao, id: 'p4', nome: 'Antiga', excluido: true },
-    ]);
-    const lista = listas.promocoes.getState().valor;
-    expect(lista.map((p) => p.id)).toEqual(['p3', 'p2', 'p1']);
-    expect(lista[0]).toEqual({
-      id: 'p3',
-      nome: 'Alfa',
-      ativo: true,
-      tipoAlvo: 'categoria',
-      alvoIds: ['c1'],
-      quantidadeMinima: 3,
-      modoAplicacao: 'lote',
-      ordem: 0,
-      excluido: false,
-      tipoDesconto: 'pct',
-      valorDesconto: 10,
-      origemIds: null,
-    });
-    expect(lista[1]).toMatchObject({ tipoDesconto: 'val', valorDesconto: 5, origemIds: ['o1'] });
-    expect(lista[1]).not.toHaveProperty('ordem');
-  });
-
-  it('formas: `{}` até chegar; sem documento, as 4 desligadas; com documento, só as gravadas, como a tela edita', () => {
-    const { colecoes, listas } = preparar();
-    expect(listas.formas.getState()).toEqual({ carregada: false, valor: {}, erro: null });
-    colecoes.formas.receber(null);
-    expect(listas.formas.getState().valor).toEqual({
-      pix: { ativo: false, tipo: 'pct', valor: 0 },
-      dinheiro: { ativo: false, tipo: 'pct', valor: 0 },
-      debito: { ativo: false, tipo: 'pct', valor: 0 },
-      credito: { ativo: false, tipo: 'pct', valor: 0 },
-    });
-    colecoes.formas.receber({
-      pix: {
-        habilitado: true,
-        taxa: { ativo: false, ajuste: { modo: 'percentual', bp: bp(0) } },
-        desconto: { ativo: true, ajuste: { modo: 'valor', centavos: centavos(250) } },
-      },
-    });
-    expect(listas.formas.getState().valor).toEqual({
-      pix: { taxa: { ativo: false, tipo: 'pct', valor: 0 }, desconto: { ativo: true, tipo: 'val', valor: 2.5 } },
-    });
   });
 
   it('o erro de uma coleção chega à lista sem apagar o que ela já tinha (M8)', () => {

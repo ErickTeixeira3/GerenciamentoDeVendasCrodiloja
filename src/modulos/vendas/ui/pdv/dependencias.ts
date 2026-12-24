@@ -3,7 +3,12 @@
 // `ProvedorDoPdv`; a tela (`TelaDoPdv`, sem props) o lê com `useDependenciasDoPdv`. Sem o provedor, é erro de montagem.
 import { createContext, useContext } from 'react';
 
+import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
 import type { Deposito } from '@modulos/estoque/publico/dominio';
+import type { Origem } from '@modulos/origens/publico/dominio';
+import type { ConfiguracaoDasFormas } from '@modulos/pagamentos/publico/dominio';
+import type { RegraCadastrada } from '@modulos/precificacao/publico/dominio';
+import type { PromocaoCadastrada } from '@modulos/promocoes/publico/dominio';
 import type { ErroApp } from '@plataforma/dominio/erros';
 import type { ListaDeTelaV1, StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 import type { FonteDeRankingDeCategorias } from '../../aplicacao/relatoriosPortas';
@@ -11,18 +16,20 @@ import type { StoreDoCarrinho } from '../carrinho';
 import type { StoreDeVendasPendentes } from '../vendasPendentes';
 import type { RegistrarVenda } from './useFinalizarVenda';
 
-/** As listas como as telas antigas as recebem (D-82), até a F6-T02 (um `type`, para servir ao `useValores`). */
+/**
+ * As coleções da sessão como entidades (F13-T05; antes, as listas das telas antigas, D-82), excluídas inclusive (um
+ * `type`, para servir ao `useValores`). As vendas, só nos testes, até a F13-T07.
+ */
 export type ListasDoPdv = {
-  readonly produtos: StoreDeColecao<ListaDeTelaV1>;
-  readonly categorias: StoreDeColecao<ListaDeTelaV1>;
-  readonly origens: StoreDeColecao<ListaDeTelaV1>;
-  /** Os depósitos da loja, excluídos inclusive (as entidades do estoque, F13-T03). */
+  readonly produtos: StoreDeColecao<readonly Produto[]>;
+  readonly categorias: StoreDeColecao<readonly ClassificacaoDoCatalogo[]>;
+  readonly origens: StoreDeColecao<readonly Origem[]>;
   readonly depositos: StoreDeColecao<readonly Deposito[]>;
-  readonly regras: StoreDeColecao<ListaDeTelaV1>;
-  readonly promocoes: StoreDeColecao<ListaDeTelaV1>;
+  readonly regras: StoreDeColecao<readonly RegraCadastrada[]>;
+  readonly promocoes: StoreDeColecao<readonly PromocaoCadastrada[]>;
   readonly vendas?: StoreDeColecao<ListaDeTelaV1>;
-  /** A configuração das formas de pagamento (um objeto). */
-  readonly formas: StoreDeColecao<Readonly<Record<string, unknown>>>;
+  /** As formas gravadas da loja, ou `null` sem o documento. */
+  readonly formas: StoreDeColecao<ConfiguracaoDasFormas | null>;
 };
 
 export interface DependenciasDoPdv {

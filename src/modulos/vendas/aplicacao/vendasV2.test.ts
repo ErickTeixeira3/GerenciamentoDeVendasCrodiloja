@@ -147,6 +147,18 @@ describe('vendasV2 (casos de uso)', () => {
     expect(banco.ler('Empresas/emp1/Uso/2026-12')?.['vendas']).toBe(1);
   });
 
+  it('F13-T05 (AF-27): a venda usa o id do rascunho do carrinho; sem ele, um novo', () => {
+    const { deps, banco } = criarAmbiente();
+    const doRascunho = registrarVendaV2(deps, vendaEntrada(), undefined, 'venda-do-rascunho');
+    expect(doRascunho.ok ? doRascunho.valor.id : null).toBe('venda-do-rascunho');
+    expect(banco.ler('Empresas/emp1/Auditoria/Venda-venda-do-rascunho-1')).toMatchObject({
+      entidadeId: 'venda-do-rascunho',
+    });
+    const nova = registrarVendaV2(deps, vendaEntrada(), undefined, '');
+    expect(nova.ok ? nova.valor.id : '').not.toBe('');
+    expect(nova.ok ? nova.valor.id : null).not.toBe('venda-do-rascunho');
+  });
+
   it('edita com diferença de estoque, detecta conflito e recusa venda ausente ou cancelada', async () => {
     const { deps, banco, assinantes } = criarAmbiente();
     const editou = vi.fn<() => void>();

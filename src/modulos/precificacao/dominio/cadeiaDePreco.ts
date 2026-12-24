@@ -15,6 +15,22 @@ export interface ItemPrecificavel {
   readonly colecaoId: string | null;
 }
 
+/** O que a cadeia lê de um produto do catálogo (estrutural: o `Produto` do catálogo serve). */
+export interface ProdutoPrecificavel {
+  readonly id: string;
+  readonly precoCentavos: Centavos;
+  readonly categoriaId: string | null;
+  readonly colecaoId: string | null;
+}
+
+/** O produto do catálogo → item da cadeia (F13-T05), em centavos, sem ida e volta em reais; sem categoria, `null`. */
+export const itemPrecificavelDoProduto = (produto: ProdutoPrecificavel): ItemPrecificavel => ({
+  produtoId: produto.id,
+  precoTabelaCentavos: produto.precoCentavos,
+  categoriaId: produto.categoriaId || null,
+  colecaoId: produto.colecaoId || null,
+});
+
 /** De onde veio o preço unitário (plano §5.2, `origemPreco`). */
 export type OrigemPreco = 'TABELA' | 'REGRA_PRODUTO' | 'REGRA_COLECAO' | 'REGRA_CATEGORIA' | 'MANUAL';
 

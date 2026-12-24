@@ -276,6 +276,29 @@ describe('vendas v2 (repositório e integração em memória)', () => {
     ).toEqual([]);
   });
 
+  it('F13-T05 (AF-27; PDVVEN-36): reenviar com o id do rascunho não grava outra venda nem baixa o estoque de novo', async () => {
+    const s = criarSessaoV2(true);
+    const dep = await s.estoque.depositos.criar({ nome: 'Loja', padrao: true });
+    const orig = await s.origens.origens.criar('Feira', null);
+    const prod = await s.catalogo.produtos.criar({ nome: 'Boné', precoCentavos: centavos(3000), estoqueInicial: 5 });
+    if (!dep.ok || !orig.ok || !prod.ok) throw new Error('preparo');
+    const venda = {
+      origemId: orig.valor.id,
+      formaPagamento: 'pix',
+      subtotal: 30,
+      desconto: 0,
+      valorTotal: 30,
+      itens: [{ produtoId: prod.valor.id, nome: 'Boné', precoUnitario: 30, quantidade: 1 }],
+    };
+    const primeira = await s.vendas.casosDeUso.registrar(venda, 'venda-do-rascunho');
+    const reenvio = await s.vendas.casosDeUso.registrar(venda, 'venda-do-rascunho');
+    expect(primeira.ok && [primeira.valor.id, primeira.valor.jaRegistrada]).toEqual(['venda-do-rascunho', undefined]);
+    expect(reenvio.ok && [reenvio.valor.id, reenvio.valor.jaRegistrada]).toEqual(['venda-do-rascunho', true]);
+    expect(s.banco.ler(`${DA_EMPRESA}/Uso/2026-12`)?.['vendas']).toBe(1);
+    expect(s.banco.ler(`${DA_EMPRESA}/Estoques/${dep.valor.id}`)?.['porVariante']).toEqual({ [prod.valor.id]: 4 });
+    expect(s.banco.ler(`${DA_LOJA}/Vendas/venda-do-rascunho`)).toMatchObject({ totalCentavos: 3000 });
+  });
+
   it('veCusto: false não abre listener em custos e entrega precoCusto: 0 (D-29)', async () => {
     const s = criarSessaoV2(false);
     const dep = await s.estoque.depositos.criar({ nome: 'Loja', padrao: true });

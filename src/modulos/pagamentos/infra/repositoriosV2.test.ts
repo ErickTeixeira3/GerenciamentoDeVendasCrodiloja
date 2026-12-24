@@ -1,5 +1,6 @@
 // Formas de pagamento v2 (F6-T02.d): um documento só, versionado (M5). Desde a F13-T04, a aba grava a configuração
-// em centavos e bp (`ConfigDePagamentos`); o formato de hoje fica para o PDV (até a F13-T05).
+// em centavos e bp (`ConfigDePagamentos`); desde a F13-T05, o PDV também lê as formas gravadas, pela configuração da
+// venda (`configDePagamentosDasFormas`), sem o formato de tela v1.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,8 +13,8 @@ import {
 } from '../../../../tests/suporte/contextoV2';
 import { configDeTeste, pct, reais } from '../../../../tests/suporte/entidades';
 import { DOCUMENTO_DAS_FORMAS, FORMAS_DE_PAGAMENTO } from '../colecoes';
+import { configDePagamentosDasFormas } from '../dominio/configuracao';
 import { ESQUEMAS_DE_PAGAMENTOS } from '../modulo.esquemas';
-import { formasPadraoParaTelaV1, formasParaTelaV1 } from '../ui/listasDaTelaV1';
 import { criarRepositoriosDePagamentosV2 } from './repositoriosV2';
 
 const CAMINHO = `${DA_LOJA}/Configuracoes/formasPagamento`;
@@ -23,17 +24,18 @@ function preparar() {
   return { ...tudo, repos: criarRepositoriosDePagamentosV2(tudo.ctx) };
 }
 
-// F13-T01: o listener entrega as formas gravadas (ou `null`); a configuração do PDV sai do conversor da `ui`.
-const configDaTela = async () =>
-  formasParaTelaV1(await primeiraLista(valoresDe(preparado.repos.formas.ouvir))) as Record<string, unknown>;
+// F13-T01: o listener entrega as formas gravadas (ou `null`); a configuração da venda sai delas (F13-T05).
+const configDaVenda = async () =>
+  configDePagamentosDasFormas(await primeiraLista(valoresDe(preparado.repos.formas.ouvir)));
 let preparado = preparar();
 
 describe('formas de pagamento v2', () => {
-  it('sem documento, a tela recebe o padrão de hoje; salvar cria a versão 1 e depois edita', async () => {
+  it('sem documento, a venda recebe o padrão de hoje; salvar cria a versão 1 e depois edita', async () => {
     preparado = preparar();
     const { banco, repos } = preparado;
     expect(await primeiraLista(valoresDe(repos.formas.ouvir))).toBeNull();
-    expect(await configDaTela()).toEqual(formasPadraoParaTelaV1());
+    // O padrão de hoje: as 4 formas desligadas.
+    expect(await configDaVenda()).toEqual(configDeTeste());
 
     // A mesma configuração de antes: 5% de desconto no Pix e 2,5% de taxa no débito; as outras, desligadas.
     const config = configDeTeste({
@@ -50,10 +52,7 @@ describe('formas de pagamento v2', () => {
       },
     });
     expect(erroDoEsquema(ESQUEMAS_DE_PAGAMENTOS, FORMAS_DE_PAGAMENTO, banco.ler(CAMINHO))).toBeNull();
-    expect(await configDaTela()).toMatchObject({
-      pix: { desconto: { ativo: true, tipo: 'pct', valor: 5 } },
-      debito: { taxa: { ativo: true, tipo: 'pct', valor: 2.5 } },
-    });
+    expect(await configDaVenda()).toEqual(config);
 
     await repos.formas.salvar({
       ...config,

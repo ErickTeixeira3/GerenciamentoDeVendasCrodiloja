@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import type { Result } from '@plataforma/dominio/erros';
-import { formasParaTelaV1 } from '@modulos/pagamentos/publico/ui';
+import { configDePagamentosDasFormas } from '@modulos/pagamentos/publico/dominio';
 import {
   APP_VERSAO,
   CONTA,
@@ -213,9 +213,8 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
       const desconto = c?.['pix']?.desconto.ajuste;
       return desconto?.modo === 'percentual' && desconto.bp === 500;
     });
-    // F13-T01: a configuração da tela sai do conversor da `ui` de pagamentos.
-    const daTela = formasParaTelaV1(gravadas);
-    expect(daTela['pix']).toMatchObject({ desconto: { ativo: true, tipo: 'pct', valor: 5 } });
+    // F13-T05: a configuração da venda sai das formas gravadas, sem o formato de tela v1.
+    expect(configDePagamentosDasFormas(gravadas)).toEqual(config);
     expect(await aparelho.ler(`${LOJA}/Configuracoes/formasPagamento/Versoes/1`)).toMatchObject({ versao: 1 });
     expect(await aparelho.ler(`${EMPRESA}/Auditoria/FormasPagamento-principal-1`)).toMatchObject({
       lojaId: 'principal',

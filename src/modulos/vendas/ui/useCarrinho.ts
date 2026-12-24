@@ -3,11 +3,9 @@
 import { useCallback } from 'react';
 import { useStore } from 'zustand';
 
-import type { Atualizacao, RascunhoDoCarrinho, StoreDoCarrinho } from './carrinho';
+import type { Atualizacao, ParteEditavel, RascunhoDoCarrinho, StoreDoCarrinho } from './carrinho';
 
-type Editavel = Exclude<keyof RascunhoDoCarrinho, 'versao'>;
-
-export function useParteDoCarrinho<K extends Editavel>(
+export function useParteDoCarrinho<K extends ParteEditavel>(
   carrinho: StoreDoCarrinho,
   parte: K,
 ): readonly [RascunhoDoCarrinho[K], (atualizacao: Atualizacao<RascunhoDoCarrinho[K]>) => void] {

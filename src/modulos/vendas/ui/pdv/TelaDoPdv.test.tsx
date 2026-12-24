@@ -5,15 +5,27 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { violacoesGraves } from '../../../../../tests/suporte/axe';
-import { depositoDeTeste } from '../../../../../tests/suporte/entidades';
+import {
+  depositoDeTeste,
+  formasGravadas,
+  origemDeTeste,
+  pct,
+  produtoDeTeste,
+  regraDeTeste,
+  storeCarregada,
+} from '../../../../../tests/suporte/entidades';
+import type { Produto } from '@modulos/catalogo/publico/dominio';
 import type { Deposito } from '@modulos/estoque/publico/dominio';
+import type { Origem } from '@modulos/origens/publico/dominio';
+import type { ConfiguracaoDasFormas } from '@modulos/pagamentos/publico/dominio';
+import type { RegraCadastrada } from '@modulos/precificacao/publico/dominio';
 import { ACOES_DA_PLATAFORMA, montarAcoes, resolverPermissoes } from '@plataforma/acesso/acesso';
 import { criarArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
 import { sucesso } from '@plataforma/dominio/erros';
 import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { filaDeConfirmacao } from '@plataforma/ui/confirmacao/confirmar';
-import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { criarStoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
 import { criarStoreDaSessao } from '@plataforma/ui/sessao/store';
@@ -27,9 +39,9 @@ const CONTEXTO = { uid: 'u1', empresaId: 'e1', lojaId: 'l1' };
 /** O vendedor da loja e a ação de vender (F12-T04: "Finalizar" pergunta "pode registrar a venda?"). */
 const VENDEDOR = { admin: false, permissoes: resolverPermissoes(null, { l1: 'vendedor' }) };
 const ACOES = montarAcoes(ACOES_DA_PLATAFORMA, { 'venda.registrar': { grupo: 'pdv.vender' } });
-const lista = (itens: ListaDeTelaV1) => criarStoreDeColecao<ListaDeTelaV1>(itens);
-const PRODUTOS: ListaDeTelaV1 = [{ id: 'p1', nome: 'Botton', categoriaId: '', preco: 10 }];
-const ORIGENS: ListaDeTelaV1 = [{ id: 'o1', nome: 'Feira', depositoId: 'd1' }];
+/** As coleções da sessão como entidades (F13-T05; D-97, B: os mesmos cenários). */
+const PRODUTOS: readonly Produto[] = [produtoDeTeste({ id: 'p1', nome: 'Botton', precoCentavos: 1000 })];
+const ORIGENS: readonly Origem[] = [origemDeTeste('o1', 'Feira', 'd1')];
 const DEPOSITOS: readonly Deposito[] = [depositoDeTeste('d1', 'Estande', true)];
 
 let registrar: ReturnType<typeof vi.fn<RegistrarVenda>>;
@@ -54,8 +66,8 @@ function renderizar({
   painelLateral = false,
   produtos = PRODUTOS,
   origens = ORIGENS,
-  regras = [] as ListaDeTelaV1,
-  formas = {} as Readonly<Record<string, unknown>>,
+  regras = [] as readonly RegraCadastrada[],
+  formas = null as ConfiguracaoDasFormas | null,
   soLeitura = false,
 } = {}) {
   vi.stubGlobal('matchMedia', (consulta: string) => ({
@@ -63,17 +75,19 @@ function renderizar({
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
-  const carrinho = criarCarrinhoDaSessao(criarArmazenamentoDaSessao(criarArmazenamentoEmMemoria(), CONTEXTO));
+  const carrinho = criarCarrinhoDaSessao(
+    criarArmazenamentoDaSessao(criarArmazenamentoEmMemoria(), CONTEXTO),
+    () => 'venda-1',
+  );
   const dependencias: DependenciasDoPdv = {
     listas: {
-      produtos: lista(produtos),
-      categorias: lista([]),
-      origens: lista(origens),
-      depositos: criarStoreDeColecao<readonly Deposito[]>(DEPOSITOS),
-      regras: lista(regras),
-      promocoes: lista([]),
-      vendas: lista([]),
-      formas: criarStoreDeColecao<Readonly<Record<string, unknown>>>(formas),
+      produtos: storeCarregada(produtos),
+      categorias: storeCarregada([]),
+      origens: storeCarregada(origens),
+      depositos: storeCarregada(DEPOSITOS),
+      regras: storeCarregada(regras),
+      promocoes: storeCarregada([]),
+      formas: storeCarregada(formas),
     },
     origemAtual: criarStoreDeColecao('o1'),
     carrinho,
@@ -115,6 +129,8 @@ describe('TelaDoPdv', () => {
       formaPagamento: 'pix',
       criadoPor: 'u1@teste.local',
     });
+    // O id da venda é o do rascunho (F13-T05, AF-27).
+    expect(registrar.mock.calls[0]?.[1]).toBe('venda-1');
     const modal = screen.getByRole('dialog', { name: 'Venda Registrada!' });
     expect(modal.textContent).toContain('PIX (1 itens)');
     expect(modal.textContent).toContain('R$ 10,00');
@@ -171,18 +187,8 @@ describe('TelaDoPdv', () => {
   it('checkout@2 no PDV: soma manual ao automático, alterna interruptores e desliga/religa todos sem violações', async () => {
     const { container } = renderizar({
       painelLateral: true,
-      regras: [
-        {
-          id: 'r1',
-          origemId: 'o1',
-          ativo: true,
-          descontoPadrao: { ativo: true, tipo: 'pct', valor: 10 },
-          comissaoPadrao: { ativo: false, tipo: 'pct', valor: 0 },
-        },
-      ],
-      formas: {
-        pix: { desconto: { ativo: true, tipo: 'pct', valor: 10 }, taxa: { ativo: false, tipo: 'pct', valor: 0 } },
-      },
+      regras: [regraDeTeste('o1', { descontoPadrao: pct(10) })],
+      formas: formasGravadas({ pix: { desconto: { ativo: true, ajuste: pct(10) } } }),
     });
     adicionarBotton(); // R$ 10,00 -> regra 10% (-1,00 -> 9,00) -> pix 10% (-0,90 -> 8,10)
     const painel = screen.getByRole('complementary', { name: 'Venda Atual' });

@@ -1,58 +1,57 @@
 // O estado e as ações da venda no PDV (F5-T03.b2, F7-T02; PDVVEN-01 a PDVVEN-29; M6 e M10 corrigidos).
 // O carrinho é o rascunho da sessão (D-24); os cálculos são os do `checkout@2` no domínio (D-09 a D-12, D-31);
-// a gravação é a do `useFinalizarVenda`, com o carrinho travado enquanto grava (M10).
+// a gravação é a do `useFinalizarVenda`, com o carrinho travado enquanto grava (M10). Desde a F13-T05, lê as entidades
+// da sessão (produtos, origens, regras, promoções e formas), sem os conversores do formato de tela v1 (`*DeLegado`).
 import { useEffect, useEffectEvent, useMemo } from 'react';
 
+import type { Produto } from '@modulos/catalogo/publico/dominio';
 import { depositoPadrao, depositosEmOrdem, type Deposito } from '@modulos/estoque/publico/dominio';
-import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
+import { origensEmOrdem, type Origem } from '@modulos/origens/publico/dominio';
 import {
-  itemPrecificavelDeProdutoV1,
-  regraDeLegado,
+  configDePagamentosDasFormas,
+  type ConfigDePagamentos,
+  type ConfiguracaoDasFormas,
+} from '@modulos/pagamentos/publico/dominio';
+import {
+  itemPrecificavelDoProduto,
+  regrasDaVenda,
   resolverRegraAtiva,
+  type RegraCadastrada,
   type RegraDePreco,
 } from '@modulos/precificacao/publico/dominio';
-import { promocaoDeLegado } from '@modulos/promocoes/publico/dominio';
+import { promocoesDaVenda, type PromocaoCadastrada } from '@modulos/promocoes/publico/dominio';
 import type { ErroApp } from '@plataforma/dominio/erros';
 import { bp, bpDePercentual, centavosDeReais, ZERO, type Ajuste, type Centavos } from '@plataforma/dominio/dinheiro';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import {
   adicionarAoCarrinho,
   alterarQuantidade as alterarQuantidadeNoCarrinho,
+  produtoDoCarrinho,
   quantidadeDeItens,
   reprecificarCarrinho,
   type ItemDoCarrinho,
 } from '../../dominio/checkout/carrinho';
 import { calcularCheckoutV2, type ResultadoDoCheckoutV2 } from '../../dominio/checkout/checkoutV2';
 import { depositoDaVendaV1 } from '../../dominio/checkout/checkoutV1';
-import { produtoDoCarrinhoDeLegado } from '../../dominio/checkout/vendaDoPdvV1';
 import { vendaDoPdvV2 } from '../../dominio/checkout/vendaDoPdvV2';
 import { DESCONTO_MANUAL_ZERADO, type StoreDoCarrinho } from '../carrinho';
 import type { StoreDeVendasPendentes } from '../vendasPendentes';
 import { useParteDoCarrinho } from '../useCarrinho';
 import { useFinalizarVenda, type RegistrarVenda } from './useFinalizarVenda';
 
-/** A origem do topo, lida da lista da sessão (D-82). */
-export interface OrigemDoPdv {
-  readonly id: string;
-  readonly nome: string;
-  readonly depositoId: string | null;
-}
+/** A origem do topo (a entidade). */
+export type OrigemDoPdv = Origem;
 
-const texto = (valor: unknown): string => (typeof valor === 'string' ? valor : '');
-const origensDaLista = (lista: ListaDeTelaV1): OrigemDoPdv[] =>
-  lista.map((o) => ({ id: o.id, nome: texto(o['nome']), depositoId: texto(o['depositoId']) || null }));
-
+/** As coleções da sessão como entidades, excluídas inclusive. */
 export interface EntradaDaVendaDoPdv {
-  readonly produtos: ListaDeTelaV1;
-  readonly origens: ListaDeTelaV1;
-  /** Os depósitos da loja, excluídos inclusive. */
+  readonly produtos: readonly Produto[];
+  readonly origens: readonly Origem[];
   readonly depositos: readonly Deposito[];
-  readonly regras: ListaDeTelaV1;
-  readonly promocoes: ListaDeTelaV1;
-  readonly formas: Readonly<Record<string, unknown>>;
+  readonly regras: readonly RegraCadastrada[];
+  readonly promocoes: readonly PromocaoCadastrada[];
+  readonly formas: ConfiguracaoDasFormas | null;
   readonly origemAtualId: string;
   readonly carrinho: StoreDoCarrinho;
   readonly registrar: RegistrarVenda;
@@ -75,7 +74,7 @@ export interface VendaDoPdv {
   readonly quantidades: ReadonlyMap<string, number>;
   readonly unidades: number;
   readonly checkout: ResultadoDoCheckoutV2;
-  readonly pagamentos: ReturnType<typeof configDePagamentosDeLegado>;
+  readonly pagamentos: ConfigDePagamentos;
   readonly descontoManual: Ajuste;
   readonly descontosDesligados: readonly string[];
   readonly forma: string;
@@ -85,7 +84,7 @@ export interface VendaDoPdv {
   /** O nome do depósito ligado à origem, quando ele existe. */
   readonly depositoDaOrigem: string | null;
   readonly gravando: boolean;
-  adicionar(produto: ObjetoDeTelaV1): void;
+  adicionar(produto: Produto): void;
   alterarQuantidade(produtoId: string, delta: number): void;
   limpar(): void;
   mudarDescontoManual(valor: number): void;
@@ -112,14 +111,17 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
     registrarErro,
   } = entrada;
 
-  const listaDeOrigens = useMemo(() => origensDaLista(origens), [origens]);
+  const listaDeOrigens = useMemo(() => origensEmOrdem(origens), [origens]);
   const origem = listaDeOrigens.find((o) => o.id === origemAtualId) ?? listaDeOrigens[0];
   const listaDeDepositos = useMemo(() => depositosEmOrdem(depositos), [depositos]);
   const depositoDaOrigem = origem?.depositoId
     ? (listaDeDepositos.find((d) => d.id === origem.depositoId)?.nome ?? null)
     : null;
   const origemId = origem?.id ?? null;
-  const regra = useMemo(() => resolverRegraAtiva(regras.map(regraDeLegado), origemId), [regras, origemId]);
+  const regra = useMemo(
+    () => resolverRegraAtiva(regrasDaVenda(regras, origens), origemId),
+    [regras, origens, origemId],
+  );
 
   const [itens, setItens] = useParteDoCarrinho(carrinho, 'itens');
   const [forma, setForma] = useParteDoCarrinho(carrinho, 'formaDePagamento');
@@ -131,8 +133,8 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
     ...(registrarErro ? { registrarErro } : {}),
   });
 
-  const pagamentos = useMemo(() => configDePagamentosDeLegado(formas), [formas]);
-  const promocoesDoDominio = useMemo(() => promocoes.map(promocaoDeLegado), [promocoes]);
+  const pagamentos = useMemo(() => configDePagamentosDasFormas(formas), [formas]);
+  const promocoesDoDominio = useMemo(() => promocoesDaVenda(promocoes), [promocoes]);
   const checkout = useMemo(
     () =>
       calcularCheckoutV2(itens, {
@@ -144,10 +146,10 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
   );
 
   // Recalcula os preços quando a regra muda e, uma vez, quando os produtos chegam (carrinho restaurado, F4-T01.d).
-  const produtosCarregados = produtos.length > 0;
+  const produtosCarregados = produtos.some((p) => !p.excluido);
   const reprecificar = useEffectEvent(() => {
     if (itens.length === 0) return;
-    const atuais = new Map(produtos.map((p) => [p.id, itemPrecificavelDeProdutoV1(p)]));
+    const atuais = new Map(produtos.filter((p) => !p.excluido).map((p) => [p.id, itemPrecificavelDoProduto(p)]));
     setItens((anteriores) => reprecificarCarrinho(anteriores, atuais, regra));
   });
   useEffect(() => reprecificar(), [regra, produtosCarregados]);
@@ -174,8 +176,8 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
     origem,
     depositoDaOrigem,
     gravando,
-    adicionar: seLivre((produto: ObjetoDeTelaV1) =>
-      setItens((anteriores) => adicionarAoCarrinho(anteriores, produtoDoCarrinhoDeLegado(produto), regra)),
+    adicionar: seLivre((produto: Produto) =>
+      setItens((anteriores) => adicionarAoCarrinho(anteriores, produtoDoCarrinho(produto), regra)),
     ),
     alterarQuantidade: seLivre((produtoId: string, delta: number) =>
       setItens((anteriores) => alterarQuantidadeNoCarrinho(anteriores, produtoId, delta)),

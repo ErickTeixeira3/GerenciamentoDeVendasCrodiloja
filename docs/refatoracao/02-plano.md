@@ -2343,7 +2343,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 - **F13-T05 · PDV** (AF-25, AF-27).
   - Saem os conversores `*DeLegado` de `useVendaDoPdv.ts`.
   - O carrinho guarda o `vendaId` no rascunho desde o primeiro item (§4.6), e reenviar não cria outra venda.
-  - Status: planejada.
+  - Status: concluída (R-0217). O PDV lê as entidades da sessão (produtos, categorias, origens, regras, promoções e formas), pelo domínio dos módulos donos (`regrasDaVenda`, `promocoesDaVenda`, `configDePagamentosDasFormas`, `itemPrecificavelDoProduto` e `produtoDoCarrinho`), em centavos e bp. Saíram o `promocoesParaTelaV1` e o `formasParaTelaV1` (o PDV era o último usuário), e as contagens das abas passaram a contar as entidades sem as excluídas (adiantado da T07, porque a vista das promoções saiu). O rascunho guarda o `vendaId` desde o 1º item; a venda que já está no cache do aparelho com esse id não é gravada de novo (`jaRegistrada`), e a recusada volta ao carrinho com o id dela (item novo PDVVEN-36). O `regrasParaTelaV1`, o `origensParaTelaV1`, o `produtosParaTelaV1` e o `classificacoesParaTelaV1` ficam só para o histórico (T06); o `produtoDoCarrinhoDeLegado` e o `itemPrecificavelDeProdutoV1`, sem uso no PDV, ficam para a T07 (os testes diferenciais e o golden master ainda os usam).
 - **F13-T06 · Histórico e edição** (AF-25).
   - Saem `vendaParaTelaV1.ts` e `vendaDaTelaV1.ts`.
   - O histórico e a edição usam a venda v2.

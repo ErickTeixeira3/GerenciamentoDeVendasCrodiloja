@@ -82,6 +82,10 @@ export function aplicarBp(base: Centavos, taxa: Bp): Centavos {
   return centavos(dividirArredondando(base * taxa, 10_000));
 }
 
+/** O ajuste tem valor: o percentual ou o valor fixo maior que zero (F13-T05; a venda ignora os zerados). */
+export const ajusteComValor = (ajuste: Ajuste): boolean =>
+  ajuste.modo === 'percentual' ? ajuste.bp > 0 : ajuste.centavos > 0;
+
 /** Valor bruto de um ajuste sobre uma base: o percentual da base, ou o valor fixo (sem teto). */
 export function valorDoAjuste(base: Centavos, ajuste: Ajuste): Centavos {
   return ajuste.modo === 'percentual' ? aplicarBp(base, ajuste.bp) : ajuste.centavos;

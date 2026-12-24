@@ -51,7 +51,7 @@ describe('vendasPendentes (F9-T05)', () => {
     });
     store.adicionarPendente({
       id: 'v2',
-      rascunho: rascunhoBase,
+      rascunho: { ...rascunhoBase, vendaId: 'v2' },
       totalCentavos: centavos(2000),
       criadaEmMs: 2000,
     });
@@ -69,10 +69,12 @@ describe('vendasPendentes (F9-T05)', () => {
     const recarregada = criarStoreDeVendasPendentes(criarArmazenamentoDaSessao(memoria, escopo));
     expect(recarregada.getState().rejeitadas).toHaveLength(1);
 
-    const carrinho = criarCarrinhoDaSessao(arm);
+    // A venda recusada volta com o id dela (F13-T05, AF-27): enviar de novo não cria outra.
+    const carrinho = criarCarrinhoDaSessao(arm, () => 'nova');
     restaurarRascunhoNoCarrinho(carrinho, recarregada.getState().rejeitadas[0]!.rascunho);
     expect(carrinho.getState().itens).toHaveLength(1);
     expect(carrinho.getState().observacao).toBe('sem troca');
+    expect(carrinho.getState().vendaId).toBe('v2');
 
     recarregada.removerRejeitada('v2');
     expect(recarregada.getState().rejeitadas).toEqual([]);

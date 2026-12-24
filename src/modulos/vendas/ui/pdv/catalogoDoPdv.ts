@@ -1,29 +1,27 @@
-// O catálogo do PDV a partir das listas da sessão (F5-T03.a): as listas ainda estão no formato das telas antigas
-// (D-82), e estas funções as leem nos tipos do domínio, guardando o documento original para o carrinho.
+// O catálogo do PDV a partir das coleções da sessão (F5-T03.a, F13-T05): os produtos e as categorias são as entidades
+// do catálogo, e o card mostra o preço da cadeia em centavos, sem ida e volta em reais. Só os não excluídos, por nome,
+// como as listas das telas antigas entregavam.
 import {
   agruparCatalogoDoPdvV1,
   contarVendasPorCategoriaV1,
   ordenarCategoriasPorVendasV1,
   produtosAtivosV1,
+  type ClassificacaoDoCatalogo,
+  type Produto,
   type VendaParaRankingV1,
 } from '@modulos/catalogo/publico/dominio';
 import {
-  itemPrecificavelDeProdutoV1,
+  itemPrecificavelDoProduto,
   resolverPrecoUnitario,
   type RegraDePreco,
 } from '@modulos/precificacao/publico/dominio';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { naoExcluidosPorNome } from '@plataforma/dominio/ordenacao';
+import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import type { CategoriaDoFiltro } from './FiltroDeCategorias';
 import type { ProdutoDoCard } from './CardDoProduto';
 
-export interface ProdutoDoPdv {
-  readonly id: string;
-  readonly nome: string;
-  readonly categoriaId: string | null;
-  readonly ativo: boolean;
-  /** O documento como a tela antiga o recebe: é o que vai para o carrinho. */
-  readonly documento: ObjetoDeTelaV1;
-}
+/** O produto do PDV é a entidade do catálogo. */
+export type ProdutoDoPdv = Produto;
 
 export interface GrupoDoPdv {
   readonly id: string;
@@ -31,32 +29,15 @@ export interface GrupoDoPdv {
   readonly produtos: readonly ProdutoDoPdv[];
 }
 
-const texto = (valor: unknown): string => (typeof valor === 'string' ? valor : '');
-
-export const produtosDoPdvV1 = (lista: ListaDeTelaV1): ProdutoDoPdv[] =>
-  lista.map((p) => ({
-    id: p.id,
-    nome: texto(p['nome']),
-    categoriaId: texto(p['categoriaId']) || null,
-    ativo: p['ativo'] !== false,
-    documento: p,
-  }));
-
-/** A foto do produto: o 1º campo de foto preenchido, como hoje. */
-export function fotoDoProdutoV1(produto: ObjetoDeTelaV1): string | null {
-  for (const campo of ['fotoUrl', 'foto', 'imagemUrl', 'imagem']) {
-    const valor = produto[campo];
-    if (valor) return String(valor);
-  }
-  return null;
-}
+/** Os produtos que o PDV mostra: os não excluídos, por nome (os inativos ficam de fora em `categoriasDoPdv`). */
+export const produtosDoPdv = (produtos: readonly Produto[]): ProdutoDoPdv[] => naoExcluidosPorNome(produtos);
 
 export const produtoDoCard = (produto: ProdutoDoPdv, regra: RegraDePreco | null): ProdutoDoCard => {
-  const preco = resolverPrecoUnitario(itemPrecificavelDeProdutoV1(produto.documento), regra);
+  const preco = resolverPrecoUnitario(itemPrecificavelDoProduto(produto), regra);
   return {
     id: produto.id,
     nome: produto.nome,
-    foto: fotoDoProdutoV1(produto.documento),
+    foto: produto.fotoUrl || null,
     precoCentavos: preco.precoUnitarioCentavos,
     precoTabelaCentavos: preco.precoTabelaCentavos,
   };
@@ -71,7 +52,7 @@ export interface CategoriasDoPdv {
 /** Os produtos ativos e as categorias na ordem das vendas dos últimos 6 meses (PDVCAT-01, PDVCAT-03, PDVCAT-04, F9-T03). */
 export function categoriasDoPdv(
   produtos: readonly ProdutoDoPdv[],
-  categorias: ListaDeTelaV1,
+  categorias: readonly ClassificacaoDoCatalogo[],
   vendasOuRanking: ListaDeTelaV1 | Readonly<Record<string, number>>,
   agora: Date,
 ): CategoriasDoPdv {
@@ -84,7 +65,7 @@ export function categoriasDoPdv(
       )
     : (vendasOuRanking as Readonly<Record<string, number>>);
   const ordenadas = ordenarCategoriasPorVendasV1(
-    categorias.map((c) => ({ id: c.id, nome: texto(c['nome']) })),
+    naoExcluidosPorNome(categorias).map((c) => ({ id: c.id, nome: c.nome })),
     vendidas,
   );
   return {

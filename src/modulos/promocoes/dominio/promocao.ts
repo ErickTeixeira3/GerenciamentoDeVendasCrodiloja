@@ -14,6 +14,7 @@ import {
   type Ajuste,
   type Centavos,
 } from '@plataforma/dominio/dinheiro';
+import { compararTexto } from '@plataforma/dominio/ordenacao';
 import { criarRegistro, type Registro } from '@plataforma/registros/registro';
 
 export type TipoAlvo = 'geral' | 'categoria' | 'colecao' | 'produto';
@@ -47,6 +48,32 @@ export interface PromocaoCadastrada extends Promocao {
  * (`escopo.lojaIds`) não são da tela: a edição mantém as gravadas (AF-32).
  */
 export type DadosDaPromocao = Omit<Promocao, 'id' | 'ordem'>;
+
+const compararPromocoes = (a: PromocaoCadastrada, b: PromocaoCadastrada): number =>
+  a.ativo !== b.ativo ? (a.ativo ? -1 : 1) : compararTexto(a.nome, b.nome);
+
+/**
+ * As promoções que a venda usa (F13-T05): só as não excluídas, as ativas primeiro e depois por nome (a ordem de hoje,
+ * quando a `ordem` empata), com as origens vazias como "todas" (`null`). É o que o PDV lia do formato de tela v1
+ * (`promocaoDeLegado` sobre o `promocoesParaTelaV1`), sem a ida e volta em reais.
+ */
+export function promocoesDaVenda(promocoes: readonly PromocaoCadastrada[]): Promocao[] {
+  return promocoes
+    .filter((p) => !p.excluido)
+    .sort(compararPromocoes)
+    .map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      ativo: p.ativo,
+      tipoAlvo: p.tipoAlvo,
+      alvoIds: p.alvoIds,
+      quantidadeMinima: p.quantidadeMinima,
+      modoAplicacao: p.modoAplicacao,
+      desconto: p.desconto,
+      origemIds: p.origemIds && p.origemIds.length > 0 ? p.origemIds : null,
+      ...(p.ordem === undefined ? {} : { ordem: p.ordem }),
+    }));
+}
 
 /** O que a promoção precisa saber de cada linha do carrinho. */
 export interface LinhaParaPromocao {

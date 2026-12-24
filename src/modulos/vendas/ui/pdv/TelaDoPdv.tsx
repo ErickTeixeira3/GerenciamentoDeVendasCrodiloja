@@ -38,7 +38,7 @@ const SEM_DADOS = Object.freeze({
   regras: [],
   promocoes: [],
   vendas: [],
-  formas: {},
+  formas: null,
 });
 
 export function TelaDoPdv() {

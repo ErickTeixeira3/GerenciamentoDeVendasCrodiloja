@@ -1,5 +1,5 @@
 // Regra de preço por origem (F2-T03; plano §5.2 RegrasPreco; PDVVEN-09; M4).
-import type { Ajuste, Centavos } from '@plataforma/dominio/dinheiro';
+import { ajusteComValor, type Ajuste, type Centavos } from '@plataforma/dominio/dinheiro';
 
 export interface RegraDePreco {
   readonly id: string;
@@ -62,3 +62,30 @@ export type DadosDaRegra = Pick<
   | 'precosPorColecao'
   | 'precosPorCategoria'
 >;
+
+const comValor = (ajuste: Ajuste | null): Ajuste | null => (ajuste && ajusteComValor(ajuste) ? ajuste : null);
+
+/**
+ * As regras que a venda usa (F13-T05): só as não excluídas, com o nome da origem de hoje (o `regraNome` dos itens) e
+ * sem a comissão ou o desconto padrão de valor zero, que a venda ignora. É o que o PDV lia do formato de tela v1
+ * (`regraDeLegado` sobre o `regrasParaTelaV1`), sem a ida e volta em reais.
+ */
+export function regrasDaVenda(
+  regras: readonly RegraCadastrada[],
+  origens: readonly { readonly id: string; readonly nome: string }[],
+): RegraDePreco[] {
+  const nomes = new Map(origens.map((o) => [o.id, o.nome]));
+  return regras
+    .filter((r) => !r.excluido)
+    .map((r) => ({
+      id: r.id,
+      origemId: r.origemId,
+      origemNome: nomes.get(r.origemId) || null,
+      ativo: r.ativo,
+      comissao: comValor(r.comissao),
+      descontoPadrao: comValor(r.descontoPadrao),
+      precosPorProduto: r.precosPorProduto,
+      precosPorColecao: r.precosPorColecao,
+      precosPorCategoria: r.precosPorCategoria,
+    }));
+}

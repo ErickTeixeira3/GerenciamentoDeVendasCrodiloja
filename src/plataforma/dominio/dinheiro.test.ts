@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  ajusteComValor,
   alocarPeloMaiorResto,
   aplicarBp,
   arredondarMeioParaCima,
@@ -103,6 +104,13 @@ describe('operações', () => {
   it('valor do ajuste: percentual da base ou valor fixo sem teto', () => {
     expect(valorDoAjuste(centavos(2000), { modo: 'percentual', bp: bp(1000) })).toBe(200);
     expect(valorDoAjuste(centavos(100), { modo: 'valor', centavos: centavos(500) })).toBe(500);
+  });
+
+  it('o ajuste tem valor só acima de zero, nos dois modos (F13-T05)', () => {
+    expect(ajusteComValor({ modo: 'percentual', bp: bp(1) })).toBe(true);
+    expect(ajusteComValor({ modo: 'percentual', bp: bp(0) })).toBe(false);
+    expect(ajusteComValor({ modo: 'valor', centavos: centavos(1) })).toBe(true);
+    expect(ajusteComValor({ modo: 'valor', centavos: centavos(0) })).toBe(false);
   });
 
   it('soma, subtração, multiplicação, mínimo, máximo e piso zero', () => {

@@ -2,7 +2,9 @@
 // PDVVEN-20 a PDVVEN-28; M10). Enquanto a venda é gravada, `gravando` trava o carrinho (quem usa o hook não deixa
 // mudar itens, desconto nem forma) e um 2º toque em "Finalizar" é ignorado. Gravada, sai do carrinho só o que foi
 // vendido (`descartarVendaEnviada`) e a observação, que foi com a venda; antes, o carrinho inteiro era limpo e um
-// item posto durante a gravação sumia.
+// item posto durante a gravação sumia. Desde a F13-T05 (AF-27), a venda vai com o id do rascunho (`vendaId`): se ela
+// já foi gravada no aparelho (o carrinho não chegou a ser limpo), o envio não cria outra, e o carrinho é limpo como
+// depois de uma venda.
 import { centavos, ZERO } from '@plataforma/dominio/dinheiro';
 import type { ErroApp, Result } from '@plataforma/dominio/erros';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
@@ -11,11 +13,14 @@ import { toast } from '@plataforma/ui/avisos/toast';
 import { useAsyncAction } from '@plataforma/ui/hooks/useAsyncAction';
 import type { DocumentoDaVendaV1, VendaRegistradaNoAparelho } from '../../aplicacao/vendasV2';
 import { descartarVendaEnviada } from '../../dominio/checkout/carrinho';
-import { DESCONTO_MANUAL_ZERADO, type StoreDoCarrinho } from '../carrinho';
+import { DESCONTO_MANUAL_ZERADO, type RascunhoDoCarrinho, type StoreDoCarrinho } from '../carrinho';
 import type { StoreDeVendasPendentes } from '../vendasPendentes';
 
-/** O caso de uso `vendas.registrar` da sessão. */
-export type RegistrarVenda = (venda: DocumentoDaVendaV1) => Promise<Result<VendaRegistradaNoAparelho>>;
+/** O caso de uso `vendas.registrar` da sessão, com o id da venda do rascunho. */
+export type RegistrarVenda = (
+  venda: DocumentoDaVendaV1,
+  vendaId?: string,
+) => Promise<Result<VendaRegistradaNoAparelho>>;
 
 export interface OpcoesFinalizarVenda {
   readonly vendasPendentes?: StoreDeVendasPendentes;
@@ -38,11 +43,16 @@ export function useFinalizarVenda(
   const { executar, executando } = useAsyncAction(async (venda: DocumentoDaVendaV1): Promise<string | null> => {
     const estadoInicial = carrinho.getState();
     const enviados = estadoInicial.itens;
-    const r = await registrar(venda);
+    const r = await registrar(venda, estadoInicial.vendaId);
     if (!r.ok) {
       console.error('Erro ao salvar venda:', r.erro);
       toast.error(t('pdv.venda.erro', { mensagem: mensagemDoErro(r.erro) }));
       return null;
+    }
+    if (r.valor.jaRegistrada) {
+      toast.info(t('pdv.venda.jaRegistrada'));
+      limparVendida(carrinho, enviados);
+      return r.valor.id;
     }
     const rascunhoEnviado = { ...estadoInicial, itens: enviados };
     // A venda do PDV (`vendaDoPdvV2`) leva o total em centavos (AF-03: antes, lia `total`, que ela não tem, e dava 0).
@@ -64,13 +74,19 @@ export function useFinalizarVenda(
       toast.error(t('shell.offline.vendaRecusada', { mensagem: mensagemDoErro(s.erro) }));
     });
     toast.success(t('pdv.venda.registrada'));
-    carrinho.alterar('itens', (atuais) => descartarVendaEnviada(atuais, enviados));
-    carrinho.alterar('observacao', '');
-    if (carrinho.getState().itens.length === 0) {
-      carrinho.alterar('descontoManual', DESCONTO_MANUAL_ZERADO);
-      carrinho.alterar('descontosDesligados', []);
-    }
+    limparVendida(carrinho, enviados);
     return r.valor.id;
   });
   return { finalizar: async (venda) => (await executar(venda)) ?? null, gravando: executando };
+}
+
+/** Tira do carrinho o que foi vendido e a observação; o id da venda sai, e o que sobrar ganha outro (AF-27). */
+function limparVendida(carrinho: StoreDoCarrinho, enviados: RascunhoDoCarrinho['itens']): void {
+  carrinho.encerrarVenda();
+  carrinho.alterar('itens', (atuais) => descartarVendaEnviada(atuais, enviados));
+  carrinho.alterar('observacao', '');
+  if (carrinho.getState().itens.length === 0) {
+    carrinho.alterar('descontoManual', DESCONTO_MANUAL_ZERADO);
+    carrinho.alterar('descontosDesligados', []);
+  }
 }

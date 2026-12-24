@@ -1,6 +1,9 @@
 // O carrinho do PDV como rascunho da sessão (F4-T01.d, F7-T02; D-12, D-24, SHELL-10; plano §4.6 e §4.7): itens,
 // forma de pagamento, observação, desconto manual e descontos automáticos desligados, guardados em
 // `pdv:{uid}:{empresa}:{loja}:carrinho`. Rascunho de versão anterior ou corrompido é descartado na leitura.
+// Desde a F13-T05 (AF-27; plano §4.6, passo 1), o rascunho guarda o id da venda (`vendaId`), gerado no aparelho
+// assim que o carrinho recebe o 1º item: reenviar a mesma venda usa o mesmo id e não cria outra. O campo é opcional
+// (sem subir a versão): um rascunho da v2.0.2 com itens ganha o id ao ser lido.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { ArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
@@ -14,6 +17,8 @@ export interface RascunhoDoCarrinho {
   readonly observacao: string;
   readonly descontoManual: Ajuste;
   readonly descontosDesligados: readonly string[];
+  /** O id da venda deste rascunho; existe enquanto houver itens (AF-27). */
+  readonly vendaId?: string;
 }
 
 export const DESCONTO_MANUAL_ZERADO: Ajuste = { modo: 'valor', centavos: ZERO };
@@ -70,30 +75,56 @@ export function ehRascunhoDoCarrinho(v: unknown): v is RascunhoDoCarrinho {
     typeof v['observacao'] === 'string' &&
     ehAjuste(v['descontoManual']) &&
     Array.isArray(v['descontosDesligados']) &&
-    v['descontosDesligados'].every((x) => typeof x === 'string')
+    v['descontosDesligados'].every((x) => typeof x === 'string') &&
+    (v['vendaId'] === undefined || (typeof v['vendaId'] === 'string' && v['vendaId'] !== ''))
   );
 }
 
 export type Atualizacao<V> = V | ((atual: V) => V);
-type Editavel = Exclude<keyof RascunhoDoCarrinho, 'versao'>;
+/** As partes que a tela muda; o id da venda é do próprio carrinho (AF-27). */
+export type ParteEditavel = Exclude<keyof RascunhoDoCarrinho, 'versao' | 'vendaId'>;
 
 export interface StoreDoCarrinho extends StoreApi<RascunhoDoCarrinho> {
   /** Muda uma parte do rascunho, com valor ou função (como o `setState` do React), e guarda no aparelho. */
-  alterar<K extends Editavel>(parte: K, atualizacao: Atualizacao<RascunhoDoCarrinho[K]>): void;
+  alterar<K extends ParteEditavel>(parte: K, atualizacao: Atualizacao<RascunhoDoCarrinho[K]>): void;
+  /** A venda do rascunho foi registrada: o id dela sai, e os itens que sobrarem ficam com um id novo (AF-27). */
+  encerrarVenda(): void;
+  /** Repõe um rascunho guardado (o de uma venda recusada), com o id da venda dele (AF-27). */
+  restaurar(rascunho: RascunhoDoCarrinho): void;
 }
 
-export function criarCarrinhoDaSessao(armazenamento: ArmazenamentoDaSessao): StoreDoCarrinho {
+/** O rascunho com o id da venda só quando há itens: o dado, o que já tinha, ou um novo. */
+function comVendaId(rascunho: RascunhoDoCarrinho, novoId: () => string, id = rascunho.vendaId): RascunhoDoCarrinho {
+  const { vendaId: _semId, ...semId } = rascunho;
+  if (rascunho.itens.length === 0) return semId;
+  return { ...semId, vendaId: id ?? novoId() };
+}
+
+export function criarCarrinhoDaSessao(armazenamento: ArmazenamentoDaSessao, novoId: () => string): StoreDoCarrinho {
   const guardado = armazenamento.lerJson(CARRINHO.area, CARRINHO.nome, ehRascunhoDoCarrinho);
-  const store = createStore<RascunhoDoCarrinho>()(() => guardado ?? RASCUNHO_VAZIO);
+  const inicial = guardado ? comVendaId(guardado, novoId) : RASCUNHO_VAZIO;
+  const store = createStore<RascunhoDoCarrinho>()(() => inicial);
   store.subscribe((rascunho) => armazenamento.gravarJson(CARRINHO.area, CARRINHO.nome, rascunho));
+  if (guardado && inicial.vendaId !== guardado.vendaId) armazenamento.gravarJson(CARRINHO.area, CARRINHO.nome, inicial);
   return Object.assign(store, {
-    alterar<K extends Editavel>(parte: K, atualizacao: Atualizacao<RascunhoDoCarrinho[K]>) {
-      const atual = store.getState()[parte];
+    alterar<K extends ParteEditavel>(parte: K, atualizacao: Atualizacao<RascunhoDoCarrinho[K]>) {
+      const estado = store.getState();
+      const atual = estado[parte];
       const novo =
         typeof atualizacao === 'function'
           ? (atualizacao as (atual: RascunhoDoCarrinho[K]) => RascunhoDoCarrinho[K])(atual)
           : atualizacao;
-      if (novo !== atual) store.setState({ [parte]: novo } as Partial<RascunhoDoCarrinho>);
+      if (novo === atual) return;
+      const proximo = { ...estado, [parte]: novo };
+      store.setState(parte === 'itens' ? comVendaId(proximo, novoId) : proximo, true);
+    },
+    encerrarVenda() {
+      const estado = store.getState();
+      const { vendaId: _vendida, ...semId } = estado;
+      store.setState(comVendaId(semId, novoId), true);
+    },
+    restaurar(rascunho: RascunhoDoCarrinho) {
+      store.setState(comVendaId(rascunho, novoId), true);
     },
   });
 }

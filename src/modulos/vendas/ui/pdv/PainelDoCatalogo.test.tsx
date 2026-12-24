@@ -1,24 +1,37 @@
 // @vitest-environment jsdom
-// O catálogo do PDV (F5-T03.a; PDVCAT-01 a PDVCAT-16; DoD-20): grupos, busca, chips, cards e foto ampliada.
+// O catálogo do PDV (F5-T03.a; PDVCAT-01 a PDVCAT-16; DoD-20): grupos, busca, chips, cards e foto ampliada. Desde a
+// F13-T05, sobre as entidades do catálogo, excluídas inclusive (D-97, B: os mesmos cenários); as vendas do ranking
+// ficam no formato antigo até a F13-T07.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { violacoesGraves } from '../../../../../tests/suporte/axe';
-import { regraDeLegado } from '@modulos/precificacao/publico/dominio';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { classificacaoDeTeste, produtoDeTeste, regraDeTeste } from '../../../../../tests/suporte/entidades';
+import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
+import { regrasDaVenda } from '@modulos/precificacao/publico/dominio';
+import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { PainelDoCatalogo, type PropsDoPainelDoCatalogo } from './PainelDoCatalogo';
 
 const AGORA = new Date('2026-12-11T12:00:00Z');
-const PRODUTOS: ListaDeTelaV1 = [
-  { id: 'p1', nome: 'Botton Azul', categoriaId: 'bottons', preco: 10 },
-  { id: 'p2', nome: 'Adesivo Lua', categoriaId: 'adesivos', preco: 5, fotoUrl: 'data:image/png;base64,AA==' },
-  { id: 'p3', nome: 'Ímã Sol', categoriaId: '', preco: 8 },
-  { id: 'p4', nome: 'Botton Velho', categoriaId: 'bottons', preco: 9, ativo: false },
-  { id: 'p5', nome: 'Avulso', categoriaId: 'excluida', preco: 3 },
+const PRODUTOS: readonly Produto[] = [
+  produtoDeTeste({ id: 'p1', nome: 'Botton Azul', categoriaId: 'bottons', precoCentavos: 1000 }),
+  produtoDeTeste({
+    id: 'p2',
+    nome: 'Adesivo Lua',
+    categoriaId: 'adesivos',
+    precoCentavos: 500,
+    fotoUrl: 'data:image/png;base64,AA==',
+  }),
+  produtoDeTeste({ id: 'p3', nome: 'Ímã Sol', precoCentavos: 800 }),
+  produtoDeTeste({ id: 'p4', nome: 'Botton Velho', categoriaId: 'bottons', precoCentavos: 900, ativo: false }),
+  produtoDeTeste({ id: 'p5', nome: 'Avulso', categoriaId: 'excluida', precoCentavos: 300 }),
+  // Excluído: a sessão o guarda, mas o PDV não o mostra nem o conta.
+  produtoDeTeste({ id: 'p6', nome: 'Botton Apagado', categoriaId: 'bottons', precoCentavos: 900, excluido: true }),
 ];
-const CATEGORIAS: ListaDeTelaV1 = [
-  { id: 'adesivos', nome: 'Adesivos' },
-  { id: 'bottons', nome: 'Bottons' },
+const CATEGORIAS: readonly ClassificacaoDoCatalogo[] = [
+  classificacaoDeTeste('adesivos', 'Adesivos'),
+  classificacaoDeTeste('bottons', 'Bottons'),
+  classificacaoDeTeste('excluida', 'Excluída', true),
 ];
 // 3 bottons vendidos há um mês e 1 adesivo há 7 meses: Bottons vem antes de Adesivos.
 const VENDAS: ListaDeTelaV1 = [
@@ -26,7 +39,7 @@ const VENDAS: ListaDeTelaV1 = [
   { id: 'v2', criadoEm: '2026-05-01T12:00:00Z', itens: [{ produtoId: 'p2', categoriaId: 'adesivos', quantidade: 1 }] },
 ];
 
-let adicionados: ObjetoDeTelaV1[];
+let adicionados: Produto[];
 let removidos: string[];
 let irParaProdutos: ReturnType<typeof vi.fn<() => void>>;
 
@@ -127,8 +140,8 @@ describe('PainelDoCatalogo', () => {
   });
 
   it('[PDVCAT-13, 15, 16] a foto abre ampliada sem adicionar; preço de regra com o de tabela riscado', async () => {
-    const regra = regraDeLegado({ id: 'r', origemId: 'o', precosPorProduto: { p1: 7.5 } });
-    renderizar({ regra });
+    const [regra] = regrasDaVenda([regraDeTeste('o', { precosPorProduto: { p1: 750 } })], []);
+    renderizar({ regra: regra ?? null });
     const card = screen.getByTitle('Botton Azul').closest<HTMLElement>('[role="presentation"]')!;
     expect(within(card).getByText('R$ 10,00')).toBeTruthy();
     expect(within(card).getByText('R$ 7,50')).toBeTruthy();

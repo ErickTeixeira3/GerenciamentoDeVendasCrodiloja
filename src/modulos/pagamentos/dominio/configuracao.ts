@@ -1,5 +1,14 @@
 // Configuração de taxa e desconto por forma de pagamento (F2-T05; PDVVEN-12, PDVVEN-20; M5; plano §5.2).
-import { aplicarBp, bp, centavos, minimo, ZERO, type Ajuste, type Centavos } from '@plataforma/dominio/dinheiro';
+import {
+  ajusteComValor,
+  aplicarBp,
+  bp,
+  centavos,
+  minimo,
+  ZERO,
+  type Ajuste,
+  type Centavos,
+} from '@plataforma/dominio/dinheiro';
 import { ajusteDeLegado } from '@plataforma/dominio/dinheiroLegado';
 import type { Registro } from '@plataforma/registros/registro';
 import { FORMAS_V1, type FormaDePagamento } from './formas';
@@ -120,6 +129,31 @@ export function configDePagamentosDeDocumentoV2(
     const m = metodos[id];
     const habilitado = m ? m['habilitado'] !== false : false;
     saida[id] = { taxa: lerAjuste(m?.['taxa'], habilitado), desconto: lerAjuste(m?.['desconto'], habilitado) };
+  }
+  return saida;
+}
+
+const DESLIGADO: AjusteDaForma = { ativo: false, ajuste: { modo: 'percentual', bp: bp(0) } };
+const ligadoComValor = ({ ativo, ajuste }: AjusteDaForma): AjusteDaForma => ({
+  ativo: ativo && ajusteComValor(ajuste),
+  ajuste,
+});
+
+/**
+ * As formas gravadas → a configuração que a venda usa (F13-T05): todas as formas registradas, as que não estão no
+ * documento (ou a loja sem documento) desligadas, e cada ajuste ligado só com a chave e o valor maior que zero, como
+ * no PDV de hoje. É o que o PDV lia do formato de tela v1 (`configDePagamentosDeLegado` sobre o `formasParaTelaV1`).
+ */
+export function configDePagamentosDasFormas(
+  gravadas: ConfiguracaoDasFormas | null,
+  formas: Registro<FormaDePagamento> = FORMAS_V1,
+): ConfigDePagamentos {
+  const saida: Record<string, ConfigDaForma> = {};
+  for (const id of formas.chaves()) {
+    const f = gravadas?.[id];
+    saida[id] = f
+      ? { taxa: ligadoComValor(f.taxa), desconto: ligadoComValor(f.desconto) }
+      : { taxa: DESLIGADO, desconto: DESLIGADO };
   }
   return saida;
 }

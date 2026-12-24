@@ -89,7 +89,7 @@ export function GradeDoCatalogo({
                     aoAdicionar={() => aoAdicionar(produto)}
                     aoRemoverUm={() => aoRemoverUm(produto.id)}
                     aoVerFoto={() =>
-                      (card.foto || produto.documento['temFoto'] === true) &&
+                      (card.foto || produto.temFoto) &&
                       aoVerFoto({ id: produto.id, url: card.foto ?? '', nome: card.nome })
                     }
                   />

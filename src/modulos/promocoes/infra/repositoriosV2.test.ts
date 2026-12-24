@@ -1,6 +1,6 @@
 // Promoções v2 (F6-T02.d): desconto como Ajuste e escopo sem o sentinela. Desde a F13-T04, a tela grava
 // `DadosDaPromocao` (o desconto em centavos ou bp e `null` para "todas as origens"), e a edição mantém as lojas do
-// escopo (AF-32); a lista no formato de hoje fica para o PDV.
+// escopo (AF-32). Desde a F13-T05, o PDV lê as entidades (`promocoesDaVenda`), sem o formato de tela v1.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,8 +12,8 @@ import {
 } from '../../../../tests/suporte/contextoV2';
 import { dadosDaPromocao, reais } from '../../../../tests/suporte/entidades';
 import { COLECAO_DE_PROMOCOES, PROMOCOES } from '../colecoes';
+import { promocoesDaVenda } from '../dominio/promocao';
 import { ESQUEMAS_DAS_PROMOCOES } from '../modulo.esquemas';
-import { promocoesParaTelaV1 } from '../ui/listasDaTelaV1';
 import { criarRepositoriosDePromocoesV2 } from './repositoriosV2';
 
 /** A mesma promoção de antes: "Leve 3" da categoria c1, 10% em todas as origens. */
@@ -42,9 +42,9 @@ describe('promoções v2', () => {
     expect(promocoes).toEqual([
       { ...PROMO_DA_TELA, id: r.valor.id, ordem: relogio.agora().getTime(), excluido: false },
     ]);
-    // O PDV ainda lê o formato de hoje (até a F13-T05), agora sem o sentinela: "todas" é `null`.
-    const [tela] = promocoesParaTelaV1(promocoes);
-    expect(tela).toMatchObject({ tipoDesconto: 'pct', valorDesconto: 10, origemIds: null });
+    // O PDV lê as entidades desde a F13-T05: o desconto em bp e "todas" como `null`, sem o sentinela.
+    const [daVenda] = promocoesDaVenda(promocoes);
+    expect(daVenda).toMatchObject({ desconto: { modo: 'percentual', bp: 1000 }, origemIds: null });
   });
 
   it('origens escolhidas, desconto em reais; pausar e excluir', async () => {

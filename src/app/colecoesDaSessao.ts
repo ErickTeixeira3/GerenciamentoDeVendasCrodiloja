@@ -108,8 +108,9 @@ export function criarSelecoesDaSessao(
 }
 
 /**
- * Só os tamanhos das listas (F9-T06; as da tela, desde a F13-T01): evita re-renderizar o `AppShell` quando muda um
- * item dentro de uma coleção cuja contagem das abas continua a mesma.
+ * Só os tamanhos das listas (F9-T06): evita re-renderizar o `AppShell` quando muda um item dentro de uma coleção cuja
+ * contagem das abas continua a mesma. Desde a F13-T05, conta as entidades da sessão sem as excluídas (o mesmo número
+ * das listas da tela, que já as tiravam); um valor que não é lista (as formas, os saldos) não tem contagem.
  */
 export function useContagensDasColecoes(
   stores: Readonly<Record<string, StoreDeColecao<unknown>>>,
@@ -128,8 +129,9 @@ export function useContagensDasColecoes(
     for (const [chave, store] of Object.entries(stores)) {
       const valor: unknown = store.getState().valor;
       if (Array.isArray(valor)) {
-        proximo[chave] = valor.length;
-        if (ultimo.current[chave] !== valor.length) mudou = true;
+        const tamanho = (valor as readonly { readonly excluido?: unknown }[]).filter((item) => !item.excluido).length;
+        proximo[chave] = tamanho;
+        if (ultimo.current[chave] !== tamanho) mudou = true;
       } else if (chave in ultimo.current) {
         mudou = true;
       }
