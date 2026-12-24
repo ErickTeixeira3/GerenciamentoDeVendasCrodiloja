@@ -2,7 +2,7 @@
 // tela v2 (metadados, versão e auditoria `Origem-{id}-{n}`). Na exclusão de um depósito, as origens ligadas a ele são
 // desligadas no último lote da exclusão (`paraOEstoque`, F11-T07.a, D-95). O `app/` o registra como participante da
 // exclusão do estoque (D-73); a infra não importa outro módulo, e a forma é conferida no registro. A sessão recebe as
-// origens como entidades, excluídas inclusive (F13-T01; o formato de hoje das telas fica em `ui/listasDaTelaV1.ts`).
+// origens como entidades, excluídas inclusive (F13-T01; desde a F13-T06, sem o formato de hoje das telas).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { nomeDeBusca } from '@plataforma/dominio/texto';
 import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';

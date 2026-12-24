@@ -1,21 +1,20 @@
 // A busca de um produto do catálogo para entrar na venda editada (F5-T04.b; VENEDI-06): até 15 resultados
 // pelo nome; o produto entra pelo preço de tabela (M19). O campo recebe o foco ao abrir, como o `autoFocus` de antes.
+// Desde a F13-T06 (AF-25), os produtos da sessão (`ProdutoDaTela`: o produto com o estoque dos depósitos).
 import { Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
+import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/produtosDaTela';
+import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import css from './AdicionarProduto.module.css';
 
 const LIMITE = 15;
 
 interface Props {
-  readonly produtos: ListaDeTelaV1;
-  readonly aoEscolher: (produto: ObjetoDeTelaV1) => void;
+  readonly produtos: readonly ProdutoDaTela[];
+  readonly aoEscolher: (produto: ProdutoDaTela) => void;
 }
-
-const nomeDe = (produto: ObjetoDeTelaV1): string => (typeof produto['nome'] === 'string' ? produto['nome'] : '');
 
 export function AdicionarProduto({ produtos, aoEscolher }: Props) {
   const [busca, setBusca] = useState('');
@@ -24,7 +23,7 @@ export function AdicionarProduto({ produtos, aoEscolher }: Props) {
 
   const encontrados = useMemo(() => {
     const termo = busca.toLowerCase().trim();
-    const lista = termo ? produtos.filter((p) => nomeDe(p).toLowerCase().includes(termo)) : produtos;
+    const lista = termo ? produtos.filter((p) => p.nome.toLowerCase().includes(termo)) : produtos;
     return lista.slice(0, LIMITE);
   }, [produtos, busca]);
 
@@ -60,14 +59,12 @@ export function AdicionarProduto({ produtos, aoEscolher }: Props) {
           encontrados.map((produto) => (
             <button key={produto.id} type="button" className={css.resultado} onClick={() => aoEscolher(produto)}>
               <span className={css.nomeDoResultado}>
-                {nomeDe(produto)}
-                {produto['ativo'] === false && <span className={css.inativo}>{t('catalogo.produto.inativo')}</span>}
+                {produto.nome}
+                {!produto.ativo && <span className={css.inativo}>{t('catalogo.produto.inativo')}</span>}
               </span>
               <span className={css.dadosDoResultado}>
-                <span className={css.estoqueDoResultado}>
-                  {t('vendas.editar.estoque', { n: Number(produto['estoque']) || 0 })}
-                </span>
-                <span className={css.precoDoResultado}>{formatarReaisV1(Number(produto['preco']) || 0)}</span>
+                <span className={css.estoqueDoResultado}>{t('vendas.editar.estoque', { n: produto.estoque })}</span>
+                <span className={css.precoDoResultado}>{formatarCentavosV1(produto.precoCentavos)}</span>
               </span>
             </button>
           ))

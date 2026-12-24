@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 // Editar venda (F5-T04.b; VENEDI-01 a VENEDI-14; A8, M12, M19): o formulário nasce da venda uma vez só, Enter não
-// salva, ESC e o fundo não fecham, a prévia do estoque e o documento gravado são os de antes.
+// salva, ESC e o fundo não fecham, a prévia do estoque e o documento gravado são os de antes. Desde a F13-T06 (AF-25),
+// a venda é a `VendaListada` (em centavos), os produtos são as entidades com o saldo, e o que vai ao `editar` é a
+// edição v2 (`EdicaoDaVendaV2`, com o cálculo do domínio em `calculo`); os cenários e os números são os de antes.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,39 +10,55 @@ import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { filaDeConfirmacao } from '@plataforma/ui/confirmacao/confirmar';
-import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/produtosDaTela';
 import { violacoesGraves } from '../../../../../../tests/suporte/axe';
+import { produtoDeTeste } from '../../../../../../tests/suporte/entidades';
+import { itemListadoDeTeste, vendaListadaDeTeste } from '../../../../../../tests/suporte/vendaV2';
+import type { VendaListada } from '../../../dominio/historicoV2';
 import type { FonteDeEdicaoV2 } from '../dependencias';
 import { EditarVendaModal } from './EditarVendaModal';
 import type { EditarVenda } from './useEditarVenda';
 
-const VENDA: ObjetoDeTelaV1 = {
+const VENDA: VendaListada = vendaListadaDeTeste({
   id: 'v1',
-  eventoId: 'o1',
-  eventoNome: 'Feira A',
-  formaPagamento: 'dinheiro',
+  origemId: 'o1',
+  origemNome: 'Feira A',
+  pagamentos: [{ forma: 'dinheiro', valorCentavos: 1800, parcelas: 1, transacao: null }],
   observacoes: 'troca',
-  desconto: 2,
-  taxaPagamento: 0,
+  subtotalCentavos: 2000,
+  descontoCentavos: 200,
+  totalCentavos: 1800,
+  taxaCentavos: 0,
+  itensQtd: 2,
   itens: [
-    {
+    itemListadoDeTeste({
       produtoId: 'p1',
       nome: 'Botton',
       quantidade: 2,
-      precoUnitario: 10,
-      precoOriginal: 10,
-      precoCusto: 4,
-      subtotal: 20,
-    },
+      precoUnitarioCentavos: 1000,
+      precoTabelaCentavos: 1000,
+      custoUnitarioCentavos: 400,
+      subtotalCentavos: 2000,
+      descontoAlocadoCentavos: 200,
+      totalCentavos: 1800,
+    }),
   ],
-};
+  // O que a venda baixou: as 2 unidades no depósito dela (F13-T06: a venda listada sempre traz o `estoqueAplicado`).
+  estoqueAplicado: [{ varianteId: 'p1', depositoId: 'd1', loteId: null, quantidade: 2 }],
+});
 const ORIGENS = [
   { id: 'o1', nome: 'Feira A' },
   { id: 'o2', nome: 'Loja B' },
 ];
-const PRODUTOS: ObjetoDeTelaV1[] = [
-  { id: 'p1', nome: 'Botton', preco: 10, precoCusto: 4, estoque: 5 },
-  { id: 'p2', nome: 'Adesivo', preco: 3.5, precoCusto: 1, estoque: 8 },
+/** O produto da tela: a entidade com o saldo dos depósitos. */
+const produto = (p: Parameters<typeof produtoDeTeste>[0], estoque: number): ProdutoDaTela => ({
+  ...produtoDeTeste(p),
+  estoque,
+  estoquePorDeposito: {},
+});
+const PRODUTOS: readonly ProdutoDaTela[] = [
+  produto({ id: 'p1', nome: 'Botton', precoCentavos: 1000, custoCentavos: 400 }, 5),
+  produto({ id: 'p2', nome: 'Adesivo', precoCentavos: 350, custoCentavos: 100 }, 8),
 ];
 
 let sucessos: string[];
@@ -62,7 +80,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const abrir = (venda: ObjetoDeTelaV1 = VENDA, edicaoV2?: FonteDeEdicaoV2, veCusto = true) =>
+const abrir = (venda: VendaListada = VENDA, edicaoV2?: FonteDeEdicaoV2, veCusto = true) =>
   render(
     <EditarVendaModal
       venda={venda}
@@ -136,27 +154,26 @@ describe('EditarVendaModal', () => {
     await salvar();
 
     expect(editar).toHaveBeenCalledTimes(1);
-    const [id, doc] = editar.mock.calls[0] ?? [];
+    const [id, edicao] = editar.mock.calls[0] ?? [];
     expect(id).toBe('v1');
-    expect(doc).toMatchObject({
-      eventoId: 'o2',
-      eventoNome: 'Loja B',
+    // F13-T06: a edição v2. A auditoria do desconto de antes (digitado à mão, R$ 5,00) é o ajuste MANUAL com a
+    // configuração como digitada; o preço manual é a origem de preço `MANUAL` (antes, `EDICAO_MANUAL`).
+    expect(edicao).toMatchObject({
       origemId: 'o2',
       origemNome: 'Loja B',
+      origemAlterada: true,
       formaPagamento: 'pix',
       observacoes: 'troca',
-      desconto: 5,
-      subtotal: 24,
-      valorTotal: 19,
-      valorLiquido: 19,
-      auditoriaDesconto: {
-        valorTotalDesconto: 5,
-        foiEditadoManualmente: true,
-        inputInformado: { tipo: 'val', valor: 5 },
+      calculo: {
+        descontoCentavos: 500,
+        subtotalCentavos: 2400,
+        totalCentavos: 1900,
+        liquidoCentavos: 1900,
+        ajustes: [{ tipo: 'MANUAL', config: { modo: 'valor', centavos: 500 }, valorCentavos: 500, automatico: false }],
       },
     });
-    expect(doc?.['itens']).toMatchObject([
-      { produtoId: 'p1', quantidade: 2, precoUnitario: 12, origemPreco: 'EDICAO_MANUAL' },
+    expect(edicao?.calculo.itens).toMatchObject([
+      { produtoId: 'p1', quantidade: 2, precoUnitarioCentavos: 1200, origemPreco: 'MANUAL' },
     ]);
     expect(sucessos).toEqual(['Venda atualizada com sucesso! O estoque foi recalculado.']);
     expect(aoFechar).toHaveBeenCalledTimes(1);
@@ -178,7 +195,7 @@ describe('EditarVendaModal', () => {
   });
 
   it('sem origem, avisa e não salva', async () => {
-    abrir({ ...VENDA, eventoId: '' });
+    abrir({ ...VENDA, origemId: '' });
     await salvar();
     expect(erros).toEqual(['Por favor, selecione uma origem/feira para a venda.']);
     expect(editar).not.toHaveBeenCalled();
@@ -240,12 +257,13 @@ describe('EditarVendaModal', () => {
         unidade: 'un',
       }),
     };
-    const vendaV2: ObjetoDeTelaV1 = {
+    const vendaV2: VendaListada = {
       ...VENDA,
       versao: 4,
       versaoMotor: 'checkout@2',
       contextoPreco: { regra: null, promocoes: [], pagamentos: { versao: 1 } },
-      desconto: 0,
+      descontoCentavos: 0,
+      totalCentavos: 2000,
       ajustes: [],
       descontosDesligados: [],
     };
@@ -253,7 +271,7 @@ describe('EditarVendaModal', () => {
       <EditarVendaModal
         venda={vendaV2}
         origens={ORIGENS}
-        produtos={[...PRODUTOS, { id: 'p3', nome: 'Descontinuado', preco: 4, estoque: 1, ativo: false }]}
+        produtos={[...PRODUTOS, produto({ id: 'p3', nome: 'Descontinuado', precoCentavos: 400, ativo: false }, 1)]}
         editar={editar}
         edicaoV2={fonte}
         veCusto={false}
@@ -282,12 +300,13 @@ describe('EditarVendaModal', () => {
     expect(editar).toHaveBeenCalledWith(
       'v1',
       expect.objectContaining({
-        versaoEdicao: 2,
         versaoEsperada: 4,
         origemId: 'o2',
         depositoId: 'd2',
-        taxaCentavos: 30, // 2% de R$ 15,00 (2 x 7,50)
-        comissaoCentavos: 75, // 5% de R$ 15,00
+        calculo: expect.objectContaining({
+          taxaCentavos: 30, // 2% de R$ 15,00 (2 x 7,50)
+          comissaoCentavos: 75, // 5% de R$ 15,00
+        }),
       }),
     );
   });
@@ -327,7 +346,10 @@ describe('EditarVendaModal', () => {
       });
     });
     await salvar();
-    expect(editar).toHaveBeenCalledWith('v1', expect.objectContaining({ origemId: 'o2', comissaoCentavos: 90 }));
+    expect(editar).toHaveBeenCalledWith(
+      'v1',
+      expect.objectContaining({ origemId: 'o2', calculo: expect.objectContaining({ comissaoCentavos: 90 }) }),
+    );
   });
 
   it('F7-T10: limita desconto ao subtotal e pede confirmação ao salvar venda de R$ 0,00', async () => {

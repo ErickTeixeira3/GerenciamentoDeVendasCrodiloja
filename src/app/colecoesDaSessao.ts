@@ -1,8 +1,9 @@
 // As coleções da sessão (F4-T01.c, F13-T01; D-72, D-97; plano §4.4): uma store por coleção, criada com a sessão, e um
 // listener por coleção para o app todo, ligado pelo shell e cancelado na troca de sessão. As stores guardam as
-// entidades do domínio (o `ouvir` tipado de cada repositório); o formato das telas de hoje é calculado delas
-// (`listasDaTelaV1.ts`). Erro de listener (M8): o aviso no console, como antes, e quem ligou recebe o erro original do
-// Firebase (o shell mostra o aviso fixo); a store guarda o erro sem apagar o que já tinha.
+// entidades do domínio (o `ouvir` tipado de cada repositório), que as telas leem (desde a F13-T06, todas; até lá, as
+// que ainda recebiam o formato de hoje o calculavam em `listasDaTelaV1.ts`). Erro de listener (M8): o aviso no
+// console, como antes, e quem ligou recebe o erro original do Firebase (o shell mostra o aviso fixo); a store guarda o
+// erro sem apagar o que já tinha.
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
 import { criarStoresDoCatalogo } from '@modulos/catalogo/publico/ui';

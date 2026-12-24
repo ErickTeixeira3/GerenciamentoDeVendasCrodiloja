@@ -6,6 +6,7 @@
 // - Troca de origem recalcula comissão e desconto padrão pela regra da nova origem na versão da época (`D-15`).
 // - Vendas legadas (`legado: true`) ou pré-versionamento (`semContextoHistorico`) mantêm descontos gravados (`S-04`).
 import { ajusteLigado } from '@modulos/pagamentos/publico/dominio';
+import type { OrigemPreco } from '@modulos/precificacao/publico/dominio';
 import { alocarPeloMaiorResto, centavos, naoNegativo, subtrair, ZERO } from '@plataforma/dominio/dinheiro';
 import type { Registro } from '@plataforma/registros/registro';
 import type { CampoDeDesconto } from '../checkout/campoDeDesconto';
@@ -13,6 +14,7 @@ import { subtotalDoItem, type ItemDoCarrinho } from '../checkout/carrinho';
 import { calcularDescontoAutomaticoV1, type ContextoDoCheckout } from '../checkout/checkoutV1';
 import { calcularCheckoutV2, type ComissaoCalculadaV2 } from '../checkout/checkoutV2';
 import { chaveDoAjusteV2, ETAPAS_CHECKOUT_V2, type EtapaDoCheckout } from '../checkout/etapas';
+import type { ItemDaVendaListada } from '../historicoV2';
 import { MOTORES, motorDaVenda, type MotorDeCheckout } from '../registrosDeVendas';
 import type { AjusteDaVendaV2, ComissaoDaVendaV2, ItemDaVendaV2 } from '../vendaV2';
 import {
@@ -27,6 +29,40 @@ import {
 } from './edicaoV2Legado';
 
 export * from './edicaoV2Legado';
+
+const ORIGENS_DO_PRECO: ReadonlySet<string> = new Set<OrigemPreco>([
+  'TABELA',
+  'REGRA_PRODUTO',
+  'REGRA_COLECAO',
+  'REGRA_CATEGORIA',
+  'MANUAL',
+]);
+
+/**
+ * O item da venda listada no histórico, pronto para a edição (F13-T06; antes, `itemEditavelDeGravado` sobre o objeto
+ * da tela de hoje): sem nome, "Produto"; sem versão, 1; quantidade de pelo menos 1; e uma origem de preço que a
+ * cadeia não conhece vira `TABELA`, como fazia a ida e volta pelo formato da tela.
+ */
+export function itemEditavelDaVenda(item: ItemDaVendaListada): ItemEditavelV2 {
+  return {
+    produtoId: item.produtoId,
+    varianteId: item.varianteId || item.produtoId,
+    produtoVersao: item.produtoVersao || 1,
+    tipoProduto: item.tipoProduto || 'simples',
+    nome: item.nome || 'Produto',
+    varianteDescricao: item.varianteDescricao,
+    categoriaId: item.categoriaId || null,
+    categoriaNome: item.categoriaNome || null,
+    colecaoId: item.colecaoId || null,
+    colecaoNome: item.colecaoNome || null,
+    unidade: item.unidade || 'un',
+    quantidade: Math.max(1, item.quantidade || 1),
+    precoTabelaCentavos: centavos(Math.round(item.precoTabelaCentavos)),
+    precoUnitarioCentavos: centavos(Math.round(item.precoUnitarioCentavos)),
+    origemPreco: ORIGENS_DO_PRECO.has(item.origemPreco) ? item.origemPreco : 'TABELA',
+    custoUnitarioCentavos: centavos(Math.round(item.custoUnitarioCentavos)),
+  };
+}
 
 function toItensCarrinho(itens: readonly ItemEditavelV2[], regraId: string | null): ItemDoCarrinho[] {
   return itens.map((item) => ({

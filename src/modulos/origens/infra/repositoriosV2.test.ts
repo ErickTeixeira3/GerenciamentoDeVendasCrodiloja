@@ -17,7 +17,7 @@ import {
 } from '../../../../tests/suporte/contextoV2';
 import { COLECAO_DE_ORIGENS, ORIGENS } from '../colecoes';
 import { ESQUEMAS_DAS_ORIGENS } from '../modulo.esquemas';
-import { origensParaTelaV1 } from '../ui/listasDaTelaV1';
+import { origensEmOrdem } from '../dominio/origem';
 import { criarRepositoriosDeOrigensV2 } from './repositoriosV2';
 
 function preparar() {
@@ -85,7 +85,7 @@ describe('origens v2', () => {
     expect(banco.ler(`${DA_EMPRESA}/Auditoria/Origem-${ids[2]}-2`)).toBeNull();
   });
 
-  it('a tela recebe o formato de hoje: só as ativas, ordenadas, e a lista completa à parte', async () => {
+  it('a tela recebe as entidades, excluídas inclusive, e mostra só as ativas, ordenadas', async () => {
     const { repos } = preparar();
     await repos.origens.criar('Zeta');
     const a = await repos.origens.criar('alfa', 'd2');
@@ -93,19 +93,19 @@ describe('origens v2', () => {
     const b = await repos.origens.criar('Beta');
     if (!b.ok) throw new Error(b.erro.codigo);
     await repos.origens.excluir(b.valor.id);
-    // F13-T01: o listener entrega as entidades (excluídas inclusive); a lista da tela sai do conversor da `ui`.
+    // F13-T01: o listener entrega as entidades (excluídas inclusive); desde a F13-T06, as telas as ordenam com
+    // `origensEmOrdem` (antes, o conversor `origensParaTelaV1` da `ui`, com a lista completa à parte).
     const origens = await primeiraLista(valoresDe(repos.origens.ouvir));
     expect(origens.map((o) => [o.nome, o.depositoId, o.excluido])).toEqual([
       ['Zeta', null, false],
       ['alfa', 'd2', false],
       ['Beta', null, true],
     ]);
-    const lista = origensParaTelaV1(origens);
-    expect(lista.map((o) => [o['nome'], o['depositoId']])).toEqual([
+    expect(origensEmOrdem(origens).map((o) => [o.nome, o.depositoId])).toEqual([
       ['alfa', 'd2'],
       ['Zeta', null],
     ]);
-    expect((lista as unknown as { allWithDeleted: unknown[] }).allWithDeleted).toHaveLength(3);
+    expect(origens).toHaveLength(3);
   });
 
   it('editar o que não está no cache: documento.inexistente, sem gravar nada', async () => {

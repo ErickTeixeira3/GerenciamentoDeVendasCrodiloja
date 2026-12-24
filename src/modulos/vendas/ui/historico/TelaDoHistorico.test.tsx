@@ -1,65 +1,86 @@
 // @vitest-environment jsdom
 // O histórico de vendas (F5-T04.a; VENHIS-*; M1, M4): filtros, indicadores, o cartão (com o total sem a regra da
-// origem riscado), a edição e o cancelamento travado durante a gravação.
+// origem riscado), a edição e o cancelamento travado durante a gravação. Desde a F13-T06 (AF-25), as vendas são
+// `VendaListada` (a venda v2 gravada, em centavos) e as coleções são entidades; os cenários e os números são os de antes.
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { violacoesGraves } from '../../../../../tests/suporte/axe';
+import {
+  classificacaoDeTeste,
+  origemDeTeste,
+  produtoDeTeste,
+  storeCarregada,
+} from '../../../../../tests/suporte/entidades';
+import { itemListadoDeTeste, vendaListadaDeTeste } from '../../../../../tests/suporte/vendaV2';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
-import { criarStoreDeColecao, type ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { criarStoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import type { VendaListada } from '../../dominio/historicoV2';
 import type { CancelarVenda, DependenciasDoHistorico } from './dependencias';
 import type { EditarVenda } from './editar/useEditarVenda';
 import { ProvedorDoHistorico } from './ProvedorDoHistorico';
 import { TelaDoHistorico } from './TelaDoHistorico';
 
-const lista = (itens: ListaDeTelaV1) => criarStoreDeColecao<ListaDeTelaV1>(itens);
 const AGORA = new Date(2026, 11, 11, 15, 0);
-const instante = (d: Date) => ({ seconds: Math.floor(d.getTime() / 1000), nanoseconds: 0 });
 
-const PRODUTOS: ListaDeTelaV1 = [
-  { id: 'p1', nome: 'Botton', preco: 99, categoriaId: 'c_mudou', colecaoId: 'k_mudou' },
-  { id: 'p2', nome: 'Adesivo', preco: 3, categoriaId: '' },
+const PRODUTOS = [
+  produtoDeTeste({ id: 'p1', nome: 'Botton', precoCentavos: 9900, categoriaId: 'c_mudou', colecaoId: 'k_mudou' }),
+  produtoDeTeste({ id: 'p2', nome: 'Adesivo', precoCentavos: 300 }),
 ];
-const VENDAS: ListaDeTelaV1 = [
-  {
+const VENDAS: readonly VendaListada[] = [
+  vendaListadaDeTeste({
     id: 'v1',
     origemId: 'o1',
     origemNome: 'Feira',
-    formaPagamento: 'pix',
-    criadoEm: instante(new Date(2026, 11, 11, 10, 30)),
-    valorTotal: 16,
-    desconto: 0,
+    registradaEm: new Date(2026, 11, 11, 10, 30),
+    subtotalCentavos: 1600,
+    totalCentavos: 1600,
+    itensQtd: 2,
     itens: [
-      {
+      itemListadoDeTeste({
         produtoId: 'p1',
         nome: 'Botton',
         quantidade: 2,
-        precoUnitario: 8,
-        precoOriginal: 10,
-        precoCusto: 4,
-        subtotal: 16,
+        precoUnitarioCentavos: 800,
+        precoTabelaCentavos: 1000,
+        custoUnitarioCentavos: 400,
+        subtotalCentavos: 1600,
+        totalCentavos: 1600,
         categoriaId: 'c1',
         categoriaNome: 'Bottons',
         colecaoId: 'k1',
         colecaoNome: 'Aurora',
-        origemPreco: 'REGRA_ORIGEM_PRODUTO',
-      },
+        origemPreco: 'REGRA_PRODUTO',
+      }),
     ],
-  },
-  {
+  }),
+  vendaListadaDeTeste({
     id: 'v2',
     origemId: 'o2',
-    eventoId: 'o2',
     origemNome: 'Loja',
-    formaPagamento: 'credito',
-    taxaPagamento: 1,
-    criadoEm: instante(new Date(2026, 11, 10, 9, 0)),
-    valorTotal: 5,
-    desconto: 1,
-    itens: [{ produtoId: 'p2', nome: 'Adesivo', quantidade: 2, precoUnitario: 3, precoCusto: 1, subtotal: 6 }],
-  },
+    pagamentos: [{ forma: 'credito', valorCentavos: 500, parcelas: 1, transacao: null }],
+    taxaCentavos: 100,
+    registradaEm: new Date(2026, 11, 10, 9, 0),
+    subtotalCentavos: 600,
+    descontoCentavos: 100,
+    totalCentavos: 500,
+    itensQtd: 2,
+    itens: [
+      itemListadoDeTeste({
+        produtoId: 'p2',
+        nome: 'Adesivo',
+        quantidade: 2,
+        precoUnitarioCentavos: 300,
+        precoTabelaCentavos: 300,
+        custoUnitarioCentavos: 100,
+        subtotalCentavos: 600,
+        descontoAlocadoCentavos: 100,
+        totalCentavos: 500,
+      }),
+    ],
+  }),
 ];
 
 let cancelar: ReturnType<typeof vi.fn<CancelarVenda>>;
@@ -83,18 +104,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function abrir(vendas: ListaDeTelaV1 = VENDAS, origemAtual = '', veCusto = true) {
+function abrir(vendas: readonly VendaListada[] = VENDAS, origemAtual = '', veCusto = true) {
   const valor: DependenciasDoHistorico = {
     listas: {
-      vendas: lista(vendas),
-      origens: lista([
-        { id: 'o2', nome: 'Loja' },
-        { id: 'o1', nome: 'Feira' },
-      ]),
-      produtos: lista(PRODUTOS),
-      categorias: lista([{ id: 'c1', nome: 'Bottons' }]),
-      colecoes: lista([{ id: 'k1', nome: 'Aurora' }]),
-      regras: lista([]),
+      vendas: criarStoreDeColecao<readonly VendaListada[]>(vendas),
+      origens: storeCarregada([origemDeTeste('o2', 'Loja'), origemDeTeste('o1', 'Feira')]),
+      produtos: storeCarregada(PRODUTOS),
+      saldos: storeCarregada({}),
+      categorias: storeCarregada([classificacaoDeTeste('c1', 'Bottons')]),
+      colecoes: storeCarregada([classificacaoDeTeste('k1', 'Aurora')]),
     },
     origemAtual: criarStoreDeColecao(origemAtual),
     editar,
@@ -154,9 +172,9 @@ describe('TelaDoHistorico', () => {
   });
 
   it('o período padrão acompanha o dia com a tela aberta; uma data escolhida fica (VENHIS-02, R-0117)', () => {
-    const amanha: ListaDeTelaV1 = [
+    const amanha: readonly VendaListada[] = [
       ...VENDAS,
-      { ...VENDAS[1]!, id: 'v3', origemNome: 'Bazar', criadoEm: instante(new Date(2026, 11, 12, 10, 0)) },
+      { ...VENDAS[1]!, id: 'v3', origemNome: 'Bazar', registradaEm: new Date(2026, 11, 12, 10, 0) },
     ];
     abrir(amanha);
     expect(screen.queryByText('• Bazar')).toBeNull();
@@ -211,21 +229,20 @@ describe('TelaDoHistorico', () => {
     expect(screen.queryByText('LUCRO BRUTO ESTIMADO')).toBeNull();
     semCusto.unmount();
 
-    const vendaMista: ListaDeTelaV1 = [
-      {
+    const vendaMista: readonly VendaListada[] = [
+      vendaListadaDeTeste({
         id: 'v-mista',
         origemId: 'o1',
         origemNome: 'Feira',
-        formaPagamento: 'pix',
-        criadoEm: instante(new Date(2026, 11, 11, 10, 30)),
+        registradaEm: new Date(2026, 11, 11, 10, 30),
         subtotalCentavos: 3500,
         descontoCentavos: 0,
         totalCentavos: 3500,
-        valorTotal: 35,
         taxaCentavos: 0,
         comissaoCentavos: 350,
+        itensQtd: 3,
         itens: [
-          {
+          itemListadoDeTeste({
             produtoId: 'p1',
             nome: 'Botton',
             quantidade: 2,
@@ -233,15 +250,12 @@ describe('TelaDoHistorico', () => {
             categoriaNome: 'Bottons',
             precoTabelaCentavos: 1000,
             precoUnitarioCentavos: 1200,
-            precoOriginal: 10,
-            precoUnitario: 12,
-            subtotal: 24,
             subtotalCentavos: 2400,
             descontoAlocadoCentavos: 0,
             totalCentavos: 2400,
             custoUnitarioCentavos: 400,
-          },
-          {
+          }),
+          itemListadoDeTeste({
             produtoId: 'p2',
             nome: 'Adesivo',
             quantidade: 1,
@@ -249,16 +263,13 @@ describe('TelaDoHistorico', () => {
             categoriaNome: 'Adesivos',
             precoTabelaCentavos: 1100,
             precoUnitarioCentavos: 1100,
-            precoOriginal: 11,
-            precoUnitario: 11,
-            subtotal: 11,
             subtotalCentavos: 1100,
             descontoAlocadoCentavos: 0,
             totalCentavos: 1100,
             custoUnitarioCentavos: 100,
-          },
+          }),
         ],
-      },
+      }),
     ];
     abrir(vendaMista);
     // Regra cobrou mais caro (12 em vez de 10): preço de tabela (R$ 20,00 / R$ 31,00) não é riscado.

@@ -5,15 +5,14 @@ import { useMemo } from 'react';
 
 import { t } from '@plataforma/i18n/t';
 import { MultiSelect } from '@plataforma/ui/componentes/MultiSelect';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { SEM_CATEGORIA, SEM_COLECAO, TODAS, type Historico } from './useHistorico';
 import css from './FiltrosDoHistorico.module.css';
 
-const nomeDe = (o: ObjetoDeTelaV1): string => (typeof o['nome'] === 'string' ? o['nome'] : '');
-const opcoesDe = (lista: ListaDeTelaV1, semId: string, semRotulo: string) => [
-  ...lista.map((o) => ({ id: o.id, label: nomeDe(o) })),
-  { id: semId, label: semRotulo },
-];
+const opcoesDe = (
+  lista: readonly { readonly id: string; readonly nome: string }[],
+  semId: string,
+  semRotulo: string,
+) => [...lista.map((o) => ({ id: o.id, label: o.nome })), { id: semId, label: semRotulo }];
 
 export function FiltrosDoHistorico({ historico: h }: { readonly historico: Historico }) {
   const opcoesDeCategoria = useMemo(
@@ -38,7 +37,7 @@ export function FiltrosDoHistorico({ historico: h }: { readonly historico: Histo
             <option value={TODAS}>{t('vendas.historico.todasAsOrigens')}</option>
             {h.origensEmOrdem.map((o) => (
               <option key={o.id} value={o.id} className={css.opcao}>
-                {nomeDe(o)}
+                {o.nome}
               </option>
             ))}
           </select>

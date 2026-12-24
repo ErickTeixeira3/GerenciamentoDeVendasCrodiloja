@@ -1,35 +1,20 @@
-// Conversões tela v1 ↔ venda v2 (F6-T02.e).
+// Conversões v1 ↔ venda v2 das migrações (F6-T02.e). Os casos vieram de `src/modulos/vendas/infra/vendaTelaV1.test.ts`
+// com os conversores (F13-T06, AF-25); os do custo do item, do instante gravado e da venda cancelada ficaram com o
+// histórico do app (`src/modulos/vendas/infra/vendaDoHistorico.test.ts`).
 import { describe, expect, it } from 'vitest';
 
-import {
-  ajustesDaTelaV1,
-  alocarPeloMaiorResto,
-  chaveDoAjuste,
-  conteudoDaTelaV1,
-  idDaTela,
-  primeiroTexto,
-  TIPO_LEGADO,
-} from './vendaDaTelaV1';
-import {
-  ajusteGravadoParaTelaV1,
-  auditoriaDoDescontoV1,
-  custoDoItemV2,
-  instanteGravado,
-  vendaParaTelaV1,
-} from './vendaParaTelaV1';
+import { alocarPeloMaiorResto } from '@plataforma/dominio/dinheiro';
+import { ajustesDaTelaV1, chaveDoAjuste, conteudoDaTelaV1, TIPO_LEGADO } from './vendaDaTelaV1';
+import { ajusteGravadoParaTelaV1, auditoriaDoDescontoV1 } from './vendaParaTelaV1';
 
-describe('vendaDaTelaV1 e vendaParaTelaV1', () => {
+describe('vendaDaTelaV1 e vendaParaTelaV1 das migrações', () => {
   it('alocarPeloMaiorResto distribui centavos sem exceder nenhuma parte', () => {
     expect(alocarPeloMaiorResto(10, [33, 33, 34])).toEqual([3, 3, 4]);
     expect(alocarPeloMaiorResto(0, [100, 200])).toEqual([0, 0]);
     expect(alocarPeloMaiorResto(500, [100, 200])).toEqual([100, 200]);
   });
 
-  it('helpers básicos e ajustesDaTelaV1 cobrem auditoria ausente, manual, regra, combo e soma divergente', () => {
-    expect(primeiroTexto('', '  ', ' a ', 'b')).toBe('a');
-    expect(primeiroTexto(null, '')).toBe('');
-    expect(idDaTela(' c1 ')).toBe('c1');
-    expect(idDaTela('')).toBeNull();
+  it('chaveDoAjuste e ajustesDaTelaV1 cobrem auditoria ausente, manual, regra, combo e soma divergente', () => {
     expect(chaveDoAjuste('PROMOCAO', 'p1')).toBe('promocao:p1');
     expect(chaveDoAjuste('MANUAL', null)).toBe('manual');
 
@@ -87,7 +72,7 @@ describe('vendaDaTelaV1 e vendaParaTelaV1', () => {
     expect(contagens.ajusteReconstruidoComoLegado).toBe(1);
   });
 
-  it('ida e volta tela → v2 → tela preserva valores, custos históricos e cancelamento', () => {
+  it('ida e volta v1 → v2 → v1 preserva valores e a auditoria do desconto', () => {
     const conteudo = conteudoDaTelaV1(
       {
         formaPagamento: 'debito',
@@ -132,62 +117,8 @@ describe('vendaDaTelaV1 e vendaParaTelaV1', () => {
       descontoAlocadoCentavos: 500,
     });
 
-    const t1 = new Date('2026-12-01T10:00:00Z');
-    const t2 = new Date('2026-12-10T10:00:00Z');
-    const custoProduto = {
-      porVariante: {
-        p1: {
-          custoCentavos: 1200,
-          historico: [
-            { desde: t1, custoCentavos: 900 },
-            { desde: t2, custoCentavos: 1200 },
-          ],
-        },
-      },
-    };
-    expect(
-      custoDoItemV2(
-        { produtoId: 'p1', varianteId: 'p1' },
-        { itens: [{ varianteId: 'p1', custoUnitarioCentavos: 800 }] },
-        custoProduto,
-      ),
-    ).toBe(800);
-    expect(
-      custoDoItemV2({ produtoId: 'p1', varianteId: 'p1' }, null, custoProduto, new Date('2026-12-05T10:00:00Z')),
-    ).toBe(900);
-    expect(custoDoItemV2({ produtoId: 'p1', varianteId: 'p1' }, null, custoProduto)).toBe(1200);
-
     expect(ajusteGravadoParaTelaV1({ modo: 'percentual', bp: 500 }, 100)).toEqual({ tipo: 'pct', valor: 5 });
     expect(ajusteGravadoParaTelaV1(null, 250)).toEqual({ tipo: 'val', valor: 2.5 });
-    expect(instanteGravado({ toDate: () => t1 })).toEqual(t1);
-    expect(instanteGravado({ seconds: 1000 })).toEqual(new Date(1_000_000));
-    expect(instanteGravado('x')).toBeNull();
-
-    const tela = vendaParaTelaV1(
-      'v1',
-      {
-        ...conteudo,
-        origemId: 'o1',
-        origemNome: 'Feira',
-        depositoId: 'd1',
-        depositoNome: 'Loja',
-        contextoPreco: { regra: { id: 'o1', versao: 1 }, promocoes: [], pagamentos: null },
-        vendedorNome: 'Maria',
-        vendedorUid: 'u1',
-        registradaEm: t2,
-        atualizadoEm: t2,
-        appVersao: '1.0.0',
-        codigo: 'V1',
-        versao: 2,
-        status: 'cancelada',
-        cancelamento: { em: t2, porUid: 'u1', motivo: 'Erro' },
-      },
-      () => 900,
-    );
-    expect(tela['cancelada']).toBe(true);
-    expect(tela['excluido']).toBe(true);
-    expect(tela['motivoCancelamento']).toBe('Erro');
-    expect(tela['regraPrecoId']).toBe('o1');
     expect(
       auditoriaDoDescontoV1({ ajustes: conteudo.ajustes, descontoCentavos: 500, origemNome: 'Feira' }),
     ).toMatchObject({

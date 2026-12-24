@@ -1,25 +1,19 @@
 // O estado e as contas do histórico de vendas (F5-T04.a, F7-T06, F9-T02; VENHIS-*; M11, D-13, D-29, D-30, D-68):
 // filtros, paginação por cursor e indicadores via `Resumos` (com fallback em memória para testes unitários isolados).
+// Desde a F13-T06 (AF-25), sobre as entidades da sessão (as não excluídas, por nome) e a `VendaListada`.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { dataIsoLocal, periodoAteHoje } from '@plataforma/dominio/datas';
 import { reaisDeCentavos, type Centavos } from '@plataforma/dominio/dinheiro';
-import type { ListaDeTelaV1, ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
-import { SEM_CATEGORIA, SEM_COLECAO } from '@modulos/catalogo/publico/dominio';
+import { naoExcluidosPorNome } from '@plataforma/dominio/ordenacao';
+import { SEM_CATEGORIA, SEM_COLECAO, type ClassificacaoDoCatalogo } from '@modulos/catalogo/publico/dominio';
+import type { Origem } from '@modulos/origens/publico/dominio';
 import type { FiltroDeConsultaDeVendas, FonteDeHistoricoPaginado } from '../../aplicacao/consultaHistorico';
 import type { FonteDeIndicadoresDeVendas, IndicadoresDeVendas } from '../../aplicacao/relatoriosPortas';
 import { TODAS_AS_ORIGENS as TODAS } from '../../dominio/filtroDeVendasV1';
-import {
-  calcularIndicadoresDoHistorico,
-  filtrarVendasGravadas,
-  type VendaDoHistorico,
-} from '../../dominio/historicoV2';
+import { calcularIndicadoresDoHistorico, filtrarVendasGravadas, type VendaListada } from '../../dominio/historicoV2';
 
 export { SEM_CATEGORIA, SEM_COLECAO, TODAS };
-
-const nomeDe = (o: ObjetoDeTelaV1): string => (typeof o['nome'] === 'string' ? o['nome'] : '');
-const emOrdem = (lista: ListaDeTelaV1) =>
-  [...lista].sort((a, b) => nomeDe(a).localeCompare(nomeDe(b), 'pt-BR', { sensitivity: 'base' }));
 
 const DIAS_DO_PERIODO = 90;
 const UM_MINUTO = 60_000;
@@ -40,10 +34,10 @@ function useDiaDeHoje(): string {
 }
 
 interface Entrada {
-  readonly vendas: ListaDeTelaV1;
-  readonly origens: ListaDeTelaV1;
-  readonly categorias: ListaDeTelaV1;
-  readonly colecoes: ListaDeTelaV1;
+  readonly vendas: readonly VendaListada[];
+  readonly origens: readonly Origem[];
+  readonly categorias: readonly ClassificacaoDoCatalogo[];
+  readonly colecoes: readonly ClassificacaoDoCatalogo[];
   /** A origem do topo quando a tela abriu: o filtro começa nela (VENHIS-01). */
   readonly origemInicial: string;
   readonly veCusto?: boolean;
@@ -58,7 +52,7 @@ interface Entrada {
 }
 
 interface EstadoPaginado {
-  readonly vendas: ListaDeTelaV1;
+  readonly vendas: readonly VendaListada[];
   readonly proximoCursor: unknown | null;
   readonly temMais: boolean;
   readonly chaveConcluida: string;
@@ -103,16 +97,17 @@ export function useHistorico({
   const [categoriasEscolhidas, setCategorias] = useState<readonly string[]>([]);
   const [colecoesEscolhidas, setColecoes] = useState<readonly string[]>([]);
 
-  const origensEmOrdem = useMemo(() => emOrdem(origens), [origens]);
-  const categoriasEmOrdem = useMemo(() => emOrdem(categorias), [categorias]);
-  const colecoesEmOrdem = useMemo(() => emOrdem(colecoes), [colecoes]);
+  const origensEmOrdem = useMemo(() => naoExcluidosPorNome(origens), [origens]);
+  const categoriasEmOrdem = useMemo(() => naoExcluidosPorNome(categorias), [categorias]);
+  const colecoesEmOrdem = useMemo(() => naoExcluidosPorNome(colecoes), [colecoes]);
 
+  // As que existem hoje: o item com uma excluída conta como "Sem categoria" ou "Sem coleção" (M13).
   const validos = useMemo(
     () => ({
-      categorias: new Set(categorias.map((c) => c.id)),
-      colecoes: new Set(colecoes.map((c) => c.id)),
+      categorias: new Set(categoriasEmOrdem.map((c) => c.id)),
+      colecoes: new Set(colecoesEmOrdem.map((c) => c.id)),
     }),
-    [categorias, colecoes],
+    [categoriasEmOrdem, colecoesEmOrdem],
   );
 
   const filtroConsulta = useMemo<FiltroDeConsultaDeVendas>(
@@ -178,7 +173,7 @@ export function useHistorico({
       .then(([pagina, ind]) => {
         if (geracao.current !== id) return;
         setPaginado({
-          vendas: pagina.vendas as unknown as ListaDeTelaV1,
+          vendas: pagina.vendas,
           proximoCursor: pagina.proximoCursor,
           temMais: pagina.temMais,
           chaveConcluida: chaveConsulta,
@@ -201,7 +196,7 @@ export function useHistorico({
       if (geracao.current !== id) return;
       setPaginado((atual) => {
         const existentes = new Set(atual.vendas.map((v) => v.id));
-        const novas = (pagina.vendas as unknown as ListaDeTelaV1).filter((v) => !existentes.has(v.id));
+        const novas = pagina.vendas.filter((v) => !existentes.has(v.id));
         return {
           vendas: [...atual.vendas, ...novas],
           proximoCursor: pagina.proximoCursor,
@@ -216,15 +211,15 @@ export function useHistorico({
   }, [fontePaginada, filtroConsulta, paginado.temMais, paginado.carregandoMais, paginado.proximoCursor]);
 
   const filtradasLocal = useMemo(() => {
-    if (fontePaginada) return [] as ListaDeTelaV1;
-    return filtrarVendasGravadas(vendas as unknown as readonly (VendaDoHistorico & ObjetoDeTelaV1)[], {
+    if (fontePaginada) return [] as readonly VendaListada[];
+    return filtrarVendasGravadas(vendas, {
       origemId,
       inicio,
       fim,
       categorias: categoriasEscolhidas,
       colecoes: colecoesEscolhidas,
       validos,
-    }) as unknown as ListaDeTelaV1;
+    });
   }, [fontePaginada, vendas, origemId, inicio, fim, categoriasEscolhidas, colecoesEscolhidas, validos]);
 
   const filtradas = fontePaginada ? paginado.vendas : filtradasLocal;
@@ -234,7 +229,7 @@ export function useHistorico({
       return formatarIndicadores(indicadoresRemotos);
     }
     const ind = calcularIndicadoresDoHistorico(
-      filtradas as unknown as readonly VendaDoHistorico[],
+      filtradas,
       { categorias: categoriasEscolhidas, colecoes: colecoesEscolhidas, validos },
       { veCusto },
     );

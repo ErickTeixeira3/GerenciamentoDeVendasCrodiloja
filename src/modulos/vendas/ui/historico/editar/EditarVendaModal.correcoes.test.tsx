@@ -1,56 +1,65 @@
 // @vitest-environment jsdom
-// Editar venda: as correções da F11-T04.b (AF-04, AF-05, VENEDI-09). Cada caso falhava antes da correção.
+// Editar venda: as correções da F11-T04.b (AF-04, AF-05, VENEDI-09). Cada caso falhava antes da correção. Desde a
+// F13-T06 (AF-25), a venda é a `VendaListada` e o que vai ao `editar` é a edição v2 (`EdicaoDaVendaV2`).
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import { sucesso } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
-import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/produtosDaTela';
+import { produtoDeTeste } from '../../../../../../tests/suporte/entidades';
+import { itemListadoDeTeste, vendaListadaDeTeste } from '../../../../../../tests/suporte/vendaV2';
+import type { AjusteDaVendaV2 } from '../../../dominio/vendaV2';
+import type { VendaListada } from '../../../dominio/historicoV2';
 import type { FonteDeEdicaoV2 } from '../dependencias';
 import { EditarVendaModal, type PropsDoEditarVendaModal } from './EditarVendaModal';
 import type { EditarVenda } from './useEditarVenda';
 
-const ITEM = {
+const ITEM = itemListadoDeTeste({
   produtoId: 'p1',
-  varianteId: 'p1',
   nome: 'Botton',
   quantidade: 2,
   precoUnitarioCentavos: 1000,
   precoTabelaCentavos: 1000,
-  precoUnitario: 10,
-  precoOriginal: 10,
-  precoCusto: 4,
-  subtotal: 20,
-};
+  custoUnitarioCentavos: 400,
+  subtotalCentavos: 2000,
+  descontoAlocadoCentavos: 200,
+  totalCentavos: 1800,
+});
 const ORIGENS = [
   { id: 'o1', nome: 'Feira A' },
   { id: 'o2', nome: 'Loja B' },
 ];
-const PRODUTOS: ObjetoDeTelaV1[] = [
-  { id: 'p1', nome: 'Botton', preco: 10, precoCusto: 4, estoque: 5 },
-  { id: 'p2', nome: 'Adesivo', preco: 3.5, precoCusto: 1, estoque: 8, categoriaId: 'c1', colecaoId: 'k1' },
+const produto = (p: Parameters<typeof produtoDeTeste>[0], estoque: number): ProdutoDaTela => ({
+  ...produtoDeTeste(p),
+  estoque,
+  estoquePorDeposito: {},
+});
+const PRODUTOS: readonly ProdutoDaTela[] = [
+  produto({ id: 'p1', nome: 'Botton', precoCentavos: 1000, custoCentavos: 400 }, 5),
+  produto({ id: 'p2', nome: 'Adesivo', precoCentavos: 350, custoCentavos: 100, categoriaId: 'c1', colecaoId: 'k1' }, 8),
 ];
 // Uma venda v2 de R$ 20,00 com R$ 2,00 de promoção automática, no depósito d1.
-const VENDA_V2: ObjetoDeTelaV1 = {
+const VENDA_V2: VendaListada = vendaListadaDeTeste({
   id: 'v1',
   versao: 3,
   origemId: 'o1',
-  eventoId: 'o1',
   origemNome: 'Feira A',
-  formaPagamento: 'pix',
   versaoMotor: 'checkout@2',
   depositoId: 'd1',
   contextoPreco: { regra: { id: 'o1', versao: 2 }, promocoes: [{ id: 'pr1', versao: 1 }], pagamentos: { versao: 1 } },
-  desconto: 2,
+  subtotalCentavos: 2000,
   descontoCentavos: 200,
+  totalCentavos: 1800,
+  itensQtd: 2,
   ajustes: [
     {
       chave: 'promocao:pr1',
       tipo: 'PROMOCAO',
       refId: 'pr1',
       nome: 'Leve 2',
-      config: { modo: 'valor', centavos: 200 },
+      config: { modo: 'valor', centavos: centavos(200) },
       baseCentavos: 2000,
       valorCentavos: 200,
       automatico: true,
@@ -59,7 +68,7 @@ const VENDA_V2: ObjetoDeTelaV1 = {
   descontosDesligados: [],
   itens: [ITEM],
   estoqueAplicado: [{ varianteId: 'p1', depositoId: 'd1', loteId: null, quantidade: 2 }],
-};
+});
 const REGRA_O2 = {
   id: 'o2',
   origemId: 'o2',
@@ -98,7 +107,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const abrir = async (venda: ObjetoDeTelaV1, extra: Partial<PropsDoEditarVendaModal> = {}) => {
+const abrir = async (venda: VendaListada, extra: Partial<PropsDoEditarVendaModal> = {}) => {
   await act(async () => {
     render(
       <EditarVendaModal
@@ -122,11 +131,11 @@ const trocarOrigem = async (id: string) => {
     fireEvent.change(screen.getByLabelText('Origem / Feira:'), { target: { value: id } });
   });
 };
-const documentoSalvo = () => editar.mock.calls[0]?.[1] ?? {};
+const documentoSalvo = () => editar.mock.calls[0]?.[1];
 
 describe('EditarVendaModal: correções da F11-T04.b', () => {
   it('[AF-04] a venda antiga guarda os ajustes gravados ao salvar sem mexer no desconto', async () => {
-    const legado = {
+    const legado: AjusteDaVendaV2 = {
       chave: 'legado',
       tipo: 'LEGADO',
       refId: null,
@@ -140,13 +149,13 @@ describe('EditarVendaModal: correções da F11-T04.b', () => {
       ...VENDA_V2,
       legado: true,
       contextoPreco: null,
-      desconto: 3,
       descontoCentavos: 300,
+      totalCentavos: 1700,
       ajustes: [legado],
     });
     fireEvent.click(screen.getByRole('button', { name: 'Aumentar a quantidade de Botton' }));
     await salvar();
-    expect(documentoSalvo()).toMatchObject({ descontoCentavos: 300, ajustes: [legado] });
+    expect(documentoSalvo()?.calculo).toMatchObject({ descontoCentavos: 300, ajustes: [legado] });
   });
 
   it('[AF-05] o campo de desconto abre com o desconto manual, e não com o automático', async () => {
@@ -185,7 +194,7 @@ describe('EditarVendaModal: correções da F11-T04.b', () => {
     fireEvent.change(screen.getByLabelText('Buscar produto do catálogo por nome...'), { target: { value: 'ades' } });
     fireEvent.click(screen.getByRole('button', { name: /Adesivo/ }));
     await salvar();
-    expect(documentoSalvo()['itens']).toMatchObject([
+    expect(documentoSalvo()?.calculo.itens).toMatchObject([
       { produtoId: 'p1' },
       { produtoId: 'p2', categoriaNome: 'Bottons', colecaoNome: 'Aurora' },
     ]);

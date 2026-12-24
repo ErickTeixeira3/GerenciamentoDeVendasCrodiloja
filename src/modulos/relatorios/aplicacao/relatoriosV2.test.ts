@@ -6,6 +6,7 @@ import { TODAS_AS_ORIGENS } from '@modulos/vendas/publico/dominio';
 import { criarRelogioManual } from '@plataforma/infra/adaptadores';
 import { resumoDeDados } from '../dominio/agregacaoResumos';
 import { criarServicosDeRelatorios, type RepositorioDeResumos } from './relatoriosV2';
+import { itemListadoDeTeste, vendaListadaDeTeste } from '../../../../tests/suporte/vendaV2';
 
 function criarMock(
   resumosLista = [
@@ -33,24 +34,28 @@ function criarMock(
     ),
     contar: vi.fn<FonteDeHistoricoPaginado['contar']>(() => Promise.resolve(1)),
     listarParaCalculo: vi.fn<FonteDeHistoricoPaginado['listarParaCalculo']>(() =>
+      // F13-T06: a consulta entrega a venda listada (`VendaListada`), com os mesmos valores de antes (o subtotal e o
+      // total da linha, que antes faltavam, são os que a venda de R$ 20,00 sem desconto grava).
       Promise.resolve([
-        {
+        vendaListadaDeTeste({
           id: 'v1',
+          subtotalCentavos: 2000,
           totalCentavos: 2000,
           taxaCentavos: 100,
           comissaoCentavos: 200,
           itens: [
-            {
+            itemListadoDeTeste({
               produtoId: 'p1',
               categoriaId: 'c1',
               quantidade: 2,
               precoTabelaCentavos: 1000,
               precoUnitarioCentavos: 1000,
               subtotalCentavos: 2000,
+              totalCentavos: 2000,
               custoUnitarioCentavos: 400,
-            },
+            }),
           ],
-        },
+        }),
       ]),
     ),
   };

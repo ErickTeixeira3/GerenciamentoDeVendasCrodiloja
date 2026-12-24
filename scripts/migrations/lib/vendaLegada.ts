@@ -1,19 +1,19 @@
 // Venda v1 da raiz → venda v2 legada (F6-T04; M012; plano §5.2 "Venda v2"; D-13, D-29, D-36, D-43, D-55, D-75;
-// R-0012). A conversão do conteúdo (itens, ajustes, comissões, totais, estoque aplicado) é a do módulo de vendas
-// (`vendaDaTelaV1.ts`, F6-T02.e), a mesma que o app usa: aqui fica só o que é da migração (metadados migrados,
-// instantes do REST, referências v1, vendedor pelo e-mail, `legado: true` e o custo em `VendasCustos`).
+// R-0012). A conversão do conteúdo (itens, ajustes, comissões, totais, estoque aplicado) é a de
+// `./v1/vendaDaTelaV1.ts` (F6-T02.e; no módulo de vendas até a F13-T06): aqui fica só o que é da migração (metadados
+// migrados, instantes do REST, referências v1, vendedor pelo e-mail, `legado: true` e o custo em `VendasCustos`).
 import { codigoCurto } from '@plataforma/dominio/ids';
 import {
   conteudoDaTelaV1,
   reaisParaCentavos,
   type ContagensDaConversao,
   type ReferenciasDaTela,
-} from '@modulos/vendas/infra/vendaDaTelaV1';
+} from './v1/vendaDaTelaV1';
 import { ATOR_DA_MIGRACAO, ehInstante, idDeReferencia, metadadosMigrados, textoV1 } from './comuns';
 import type { ContextoDaMigracao, DocDaRaiz } from './contexto';
 import type { Documento, Instante } from './valores';
 
-export { reaisParaCentavos as reais } from '@modulos/vendas/infra/vendaDaTelaV1';
+export { reaisParaCentavos as reais } from './v1/vendaDaTelaV1';
 
 export interface Referencias extends ReferenciasDaTela {
   readonly depositos: ReadonlyMap<string, string>;

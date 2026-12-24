@@ -1,7 +1,8 @@
 // M8 (F1-T08, R-0033), desde a F4-T01.c (R-0075) nas stores da sessão (atualizado para v2 na F6-T02.f):
 // um erro de listener avisa o shell uma vez e não apaga os dados já entregues; o fallback de Vendas é cancelado junto
-// com o listener principal. Desde a F13-T01 (D-97), as stores guardam as entidades, e as listas das telas são
-// calculadas delas: um listener por coleção, inclusive os saldos (que vinham no dos produtos). O Firestore é simulado.
+// com o listener principal. Desde a F13-T01 (D-97), as stores guardam as entidades, e as telas calculam delas o que
+// mostram: um listener por coleção, inclusive os saldos (que vinham no dos produtos). Desde a F13-T06, sem as listas
+// da tela (`listasDaTelaV1`), que saíram com o histórico. O Firestore é simulado.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type AoMudar = (snapshot: unknown) => void;
@@ -48,6 +49,7 @@ vi.mock('firebase/firestore', async (original) => ({
 
 const { composicaoDoApp } = await import('./composicao.firebase');
 const { CONTEXTO_CRODILOJA } = await import('../plataforma/infra/fonteDeDados');
+const { produtosEmOrdem } = await import('@modulos/catalogo/publico/ui/telas');
 const sessao = composicaoDoApp().abrirSessao(CONTA, CONTEXTO_CRODILOJA);
 
 const COLECOES = [
@@ -128,20 +130,21 @@ describe('listeners com erro (M8)', () => {
     expect(caminhos.filter((c) => c === 'Empresas/crodiloja/Estoques')).toHaveLength(1);
   });
 
-  it('as listas da tela juntam as coleções da sessão: o estoque nos produtos (F13-T01)', () => {
+  it('os produtos da tela juntam as coleções da sessão: o estoque nos produtos (F13-T01; F13-T06, pelas entidades)', () => {
     desligar = sessao.ligarColecoes(vi.fn());
+    const { produtos, saldos } = sessao.colecoes;
     escutas[indiceDe('Empresas/crodiloja/Produtos')]?.aoMudar({
       docs: [{ id: 'p1', data: () => ({ nome: 'Botton', precoCentavos: 500 }) }],
     });
-    expect(sessao.listasDaTelaV1.produtos.getState().carregada).toBe(false);
+    expect(produtos.getState().carregada && saldos.getState().carregada).toBe(false);
     escutas[indiceDe('Empresas/crodiloja/Estoques')]?.aoMudar({
       docs: [{ id: 'd1', data: () => ({ lojaIds: ['principal'], porVariante: { p1: 3 } }) }],
     });
-    expect(sessao.colecoes.saldos.getState().valor).toEqual({ d1: { p1: 3 } });
-    expect(sessao.listasDaTelaV1.produtos.getState()).toMatchObject({
-      carregada: true,
-      valor: [{ id: 'p1', nome: 'Botton', preco: 5, estoque: 3, estoquePorDeposito: { d1: 3 } }],
-    });
+    expect(saldos.getState().valor).toEqual({ d1: { p1: 3 } });
+    expect(produtos.getState().carregada && saldos.getState().carregada).toBe(true);
+    expect(produtosEmOrdem(produtos.getState().valor, saldos.getState().valor)).toMatchObject([
+      { id: 'p1', nome: 'Botton', precoCentavos: 500, estoque: 3, estoquePorDeposito: { d1: 3 } },
+    ]);
   });
 
   it('não abre listener irrestrito para Vendas no arranque (F9-T02)', () => {

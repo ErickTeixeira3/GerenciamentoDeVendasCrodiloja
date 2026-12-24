@@ -2,21 +2,20 @@
 // `criarNoLote`, a edição e o cancelamento), e a comparação com a venda da raiz. Funções puras.
 import { ATOR_DA_MIGRACAO, idDeReferencia, textoV1 } from './comuns';
 import { ACAO_DA_REVERSAO, AUTOR_DA_REVERSAO, type DocLido, type EntradaDaReversao } from './reversaoTipos';
+import { listaGravada, textoGravado } from '@modulos/vendas/infra/documentoGravado';
+import { custoDoItemV2 } from '@modulos/vendas/infra/vendaDoHistorico';
 import {
   auditoriaDoDescontoV1 as auditoriaDoDescontoDaVenda,
   conteudoParaTelaV1,
-  custoDoItemV2,
   itensParaTelaV1,
-  listaGravada,
   reaisDeCentavosGravados,
-  textoGravado,
-} from '@modulos/vendas/infra/vendaParaTelaV1';
+} from './v1/vendaParaTelaV1';
 import { reais } from './vendaLegada';
 import { codificar, codificarCampos, type CamposRest, type Documento, type Instante, type ValorRest } from './valores';
 
 // ——— Valores ———
-// A venda v2 → tela v1 (auditoria do desconto, itens, conteúdo e custo do item) é a do módulo de vendas
-// (`vendaParaTelaV1.ts`, F6-T02.e), a mesma que o app usa para entregar o histórico às telas.
+// A venda v2 → v1 (auditoria do desconto, itens e conteúdo) é a de `./v1/vendaParaTelaV1.ts` (F6-T02.e; no módulo de
+// vendas até a F13-T06); o custo do item é o do histórico do app (`custoDoItemV2`, `vendaDoHistorico.ts`).
 
 const reaisDe = reaisDeCentavosGravados;
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });

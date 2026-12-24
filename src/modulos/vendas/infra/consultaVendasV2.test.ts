@@ -85,8 +85,8 @@ describe('consultaVendasV2 (F9-T02)', () => {
       { limite: 2 },
     );
     expect(p1.vendas.map((v) => v.id)).toEqual(['v3', 'v2']);
-    const primeiro = p1.vendas[0]?.['itens'] as { precoCusto: number }[] | undefined;
-    expect(primeiro?.[0]?.precoCusto).toBe(4);
+    // F13-T06: a venda listada traz o custo em centavos (antes, `precoCusto` 4 em reais).
+    expect(p1.vendas[0]?.itens[0]?.custoUnitarioCentavos).toBe(400);
     expect(p1.temMais).toBe(true);
 
     const p2 = await fonteGerente.buscarPagina(
@@ -106,8 +106,7 @@ describe('consultaVendasV2 (F9-T02)', () => {
       { limite: 10 },
     );
     expect(semCusto.vendas.map((v) => v.id)).toEqual(['v2']);
-    const primeiroSemCusto = semCusto.vendas[0]?.['itens'] as { precoCusto: number }[] | undefined;
-    expect(primeiroSemCusto?.[0]?.precoCusto).toBe(0);
+    expect(semCusto.vendas[0]?.itens[0]?.custoUnitarioCentavos).toBe(0);
     expect(
       await fonteVendedor.contar({
         origemId: TODAS_AS_ORIGENS,

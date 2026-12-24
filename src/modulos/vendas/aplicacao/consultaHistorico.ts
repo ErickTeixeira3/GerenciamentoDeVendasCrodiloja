@@ -1,7 +1,6 @@
-// Portas de consulta paginada do histórico de vendas (F9-T02; D-72).
-import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
-
-export type VendaListadaTela = Dados & { readonly id: string };
+// Portas de consulta paginada do histórico de vendas (F9-T02; D-72). Desde a F13-T06 (AF-25), a consulta entrega a
+// venda v2 listada (`VendaListada`), e não o objeto no formato da tela de hoje.
+import type { VendaListada } from '../dominio/historicoV2';
 
 export interface FiltroDeConsultaDeVendas {
   readonly origemId: string;
@@ -16,7 +15,7 @@ export interface FiltroDeConsultaDeVendas {
 }
 
 export interface PaginaDeVendas {
-  readonly vendas: readonly VendaListadaTela[];
+  readonly vendas: readonly VendaListada[];
   readonly proximoCursor: unknown | null;
   readonly temMais: boolean;
 }
@@ -30,5 +29,5 @@ export interface FonteDeHistoricoPaginado {
   listarParaCalculo(
     filtro: FiltroDeConsultaDeVendas,
     opcoes: { readonly veCusto: boolean },
-  ): Promise<readonly VendaListadaTela[]>;
+  ): Promise<readonly VendaListada[]>;
 }

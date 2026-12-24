@@ -1,8 +1,11 @@
 // Casos de uso da Fase 7 no emulador v2 (F7-T04, F7-T07, F7-T08): edição v2 e estoque por depósito com `firestore.rules`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { centavos } from '@plataforma/dominio/dinheiro';
+import type { EdicaoDaVendaV2 } from '@modulos/vendas/publico/aplicacao';
+import type { ItemDaVendaV2 } from '@modulos/vendas/publico/dominio';
+import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import { EMPRESA, LOJA, criarAparelho, esperarAviso, limparEmulador, metaV2, type Aparelho } from './suporte';
 import { valoresDe } from '../suporte/contextoV2';
+import { vendaDoPdvDeTeste } from '../suporte/vendaDoPdv';
 
 let a: Aparelho;
 let b: Aparelho;
@@ -93,18 +96,85 @@ beforeEach(async () => {
   ]);
 });
 
-const VENDA = {
-  origemId: 'o1',
-  eventoNome: 'Feira',
-  depositoId: 'd1',
-  valorTotal: 25,
-  subtotal: 25,
-  desconto: 0,
-  formaPagamento: 'pix',
-  itens: [
-    { produtoId: 'p1', nome: 'Botton', quantidade: 2, precoUnitario: 5, subtotal: 10 },
-    { produtoId: 'p2', nome: 'Chaveiro', quantidade: 1, precoUnitario: 15, subtotal: 15 },
+// F13-T06 (AF-25): a venda vai como o PDV a manda (`vendaDoPdvV2`), com os mesmos números de antes.
+const VENDA = vendaDoPdvDeTeste({
+  origem: { id: 'o1', nome: 'Feira' },
+  deposito: { depositoId: 'd1', depositoNome: null },
+  formaId: 'pix',
+  linhas: [
+    { produtoId: 'p1', nome: 'Botton', quantidade: 2, precoCentavos: 500 },
+    { produtoId: 'p2', nome: 'Chaveiro', quantidade: 1, precoCentavos: 1500 },
   ],
+});
+
+const itemEditado = (
+  produtoId: string,
+  nome: string,
+  quantidade: number,
+  precoCentavos: number,
+  descontoAlocadoCentavos: number,
+): ItemDaVendaV2 => ({
+  produtoId,
+  varianteId: produtoId,
+  produtoVersao: 1,
+  tipoProduto: 'simples',
+  nome,
+  varianteDescricao: '',
+  categoriaId: null,
+  categoriaNome: null,
+  colecaoId: null,
+  colecaoNome: null,
+  unidade: 'un',
+  quantidade,
+  precoTabelaCentavos: precoCentavos,
+  precoUnitarioCentavos: precoCentavos,
+  origemPreco: 'TABELA',
+  subtotalCentavos: precoCentavos * quantidade,
+  descontoAlocadoCentavos,
+  totalCentavos: precoCentavos * quantidade - descontoAlocadoCentavos,
+});
+
+// A edição v2 que a tela do histórico manda (F13-T06: `EdicaoDaVendaV2`, com o cálculo do domínio em `calculo`).
+const EDICAO_V2: EdicaoDaVendaV2 = {
+  versaoEsperada: 1,
+  origemAlterada: true,
+  origemId: 'o2',
+  origemNome: 'Loja',
+  depositoId: 'd2',
+  formaPagamento: 'debito',
+  observacoes: 'v2 editada',
+  descontosDesligados: ['regra:o2'],
+  calculo: {
+    subtotalCentavos: centavos(2500),
+    descontoCentavos: centavos(200),
+    totalCentavos: centavos(2300),
+    taxaCentavos: centavos(46),
+    comissaoCentavos: centavos(115),
+    liquidoCentavos: centavos(2254),
+    ajustes: [
+      {
+        chave: 'manual',
+        tipo: 'MANUAL',
+        refId: null,
+        nome: 'Desconto manual',
+        config: { modo: 'valor', centavos: centavos(200) },
+        baseCentavos: 2500,
+        valorCentavos: 200,
+        automatico: false,
+      },
+    ],
+    comissoes: [
+      {
+        tipo: 'origem',
+        refId: 'o2',
+        beneficiarioUid: null,
+        config: { modo: 'percentual', bp: bp(500) },
+        baseCentavos: 2300,
+        valorCentavos: 115,
+      },
+    ],
+    itens: [itemEditado('p1', 'Botton', 2, 500, 80), itemEditado('p2', 'Chaveiro', 1, 1500, 120)],
+  },
 };
 
 describe('edição v2 (F7-T04)', () => {
@@ -113,87 +183,7 @@ describe('edição v2 (F7-T04)', () => {
     if (!reg.ok) throw new Error(reg.erro.codigo);
     const { id, noServidor } = reg.valor;
     await noServidor;
-    const r = await b.sessao.casosDeUso.vendas.editar(id, {
-      versaoEdicao: 2,
-      versaoEsperada: 1,
-      origemAlterada: true,
-      origemId: 'o2',
-      origemNome: 'Loja',
-      depositoId: 'd2',
-      formaPagamento: 'debito',
-      observacoes: 'v2 editada',
-      subtotalCentavos: 2500,
-      descontoCentavos: 200,
-      totalCentavos: 2300,
-      taxaCentavos: 46,
-      comissaoCentavos: 115,
-      liquidoCentavos: 2254,
-      descontosDesligados: ['regra:o2'],
-      ajustes: [
-        {
-          chave: 'manual',
-          tipo: 'MANUAL',
-          refId: null,
-          nome: 'Desconto manual',
-          config: { modo: 'valor', centavos: 200 },
-          baseCentavos: 2500,
-          valorCentavos: 200,
-          automatico: false,
-        },
-      ],
-      comissoes: [
-        {
-          tipo: 'origem',
-          refId: 'o2',
-          beneficiarioUid: null,
-          config: { modo: 'percentual', bp: 500 },
-          baseCentavos: 2300,
-          valorCentavos: 115,
-        },
-      ],
-      itens: [
-        {
-          produtoId: 'p1',
-          varianteId: 'p1',
-          produtoVersao: 1,
-          tipoProduto: 'simples',
-          nome: 'Botton',
-          varianteDescricao: '',
-          categoriaId: null,
-          categoriaNome: null,
-          colecaoId: null,
-          colecaoNome: null,
-          unidade: 'un',
-          quantidade: 2,
-          precoTabelaCentavos: 500,
-          precoUnitarioCentavos: 500,
-          origemPrecoV2: 'TABELA',
-          subtotalCentavos: 1000,
-          descontoAlocadoCentavos: 80,
-          totalCentavos: 920,
-        },
-        {
-          produtoId: 'p2',
-          varianteId: 'p2',
-          produtoVersao: 1,
-          tipoProduto: 'simples',
-          nome: 'Chaveiro',
-          varianteDescricao: '',
-          categoriaId: null,
-          categoriaNome: null,
-          colecaoId: null,
-          colecaoNome: null,
-          unidade: 'un',
-          quantidade: 1,
-          precoTabelaCentavos: 1500,
-          precoUnitarioCentavos: 1500,
-          origemPrecoV2: 'TABELA',
-          subtotalCentavos: 1500,
-          descontoAlocadoCentavos: 120,
-          totalCentavos: 1380,
-        },
-      ],
-    });
+    const r = await b.sessao.casosDeUso.vendas.editar(id, EDICAO_V2);
     expect(r).toEqual({ ok: true, valor: undefined });
     expect(await a.ler(`${LOJA}/Vendas/${id}`)).toMatchObject({
       versao: 2,
@@ -298,12 +288,14 @@ describe('estoque (v2)', () => {
       esperarAviso(valoresDe(a.sessao.repositorios.produtos.ouvir), (l) => l.some((p) => p.id === p3Id)),
       esperarAviso(valoresDe(b.sessao.repositorios.produtos.ouvir), (l) => l.some((p) => p.id === p3Id)),
     ]);
-    const reg = await b.sessao.casosDeUso.vendas.registrar({
-      ...VENDA,
-      valorTotal: 5,
-      subtotal: 5,
-      itens: [{ produtoId: p3Id, nome: 'Pin', quantidade: 1, precoUnitario: 5, subtotal: 5 }],
-    });
+    const reg = await b.sessao.casosDeUso.vendas.registrar(
+      vendaDoPdvDeTeste({
+        origem: { id: 'o1', nome: 'Feira' },
+        deposito: { depositoId: 'd1', depositoNome: null },
+        formaId: 'pix',
+        linhas: [{ produtoId: p3Id, nome: 'Pin', quantidade: 1, precoCentavos: 500 }],
+      }),
+    );
     if (!reg.ok) throw new Error(reg.erro.codigo);
     await reg.valor.noServidor;
     expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { [p3Id]: 3 } });

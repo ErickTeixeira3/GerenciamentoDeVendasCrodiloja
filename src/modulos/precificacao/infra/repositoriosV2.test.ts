@@ -1,5 +1,6 @@
 // Regras de preço v2 (F6-T02.d): id = origem (M4), versionada. Desde a F13-T04, a tela grava `DadosDaRegra`, em
-// centavos e bp; a lista no formato de hoje fica para o PDV e o histórico.
+// centavos e bp. Desde a F13-T06, nenhuma tela lê mais a lista no formato de hoje (o PDV e o histórico leem as regras
+// como entidades): o conversor `regrasParaTelaV1` saiu, com o caso dele aqui.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,10 +10,9 @@ import {
   primeiraLista,
   valoresDe,
 } from '../../../../tests/suporte/contextoV2';
-import { dadosDaRegra, origemDeTeste, pct, reais } from '../../../../tests/suporte/entidades';
+import { dadosDaRegra, pct, reais } from '../../../../tests/suporte/entidades';
 import { COLECAO_DE_REGRAS, REGRAS_DE_PRECO } from '../colecoes';
 import { ESQUEMAS_DA_PRECIFICACAO } from '../modulo.esquemas';
-import { regrasParaTelaV1 } from '../ui/listasDaTelaV1';
 import { criarRepositoriosDaPrecificacaoV2 } from './repositoriosV2';
 
 /** A mesma regra de antes (10% de comissão, R$ 12,50 na categoria e R$ 9,90 no produto), em centavos e bp. */
@@ -27,9 +27,6 @@ function preparar() {
   const tudo = criarContextoV2EmMemoria([COLECAO_DE_REGRAS]);
   return { ...tudo, repos: criarRepositoriosDaPrecificacaoV2(tudo.ctx) };
 }
-
-/** A origem da regra, como a coleção da sessão a entrega (F13-T01: o nome da origem vem dela, não do repositório). */
-const ORIGENS_DA_SESSAO = [origemDeTeste('o1', 'Feira')];
 
 describe('regras de preço v2', () => {
   it('cria com o id da origem, em centavos e bp, com Versoes/1; a sessão recebe o mesmo que a tela enviou', async () => {
@@ -47,17 +44,6 @@ describe('regras de preço v2', () => {
     expect(banco.ler(`${DA_LOJA}/RegrasPreco/o1/Versoes/1`)).toMatchObject({ nome: 'Regra - Feira' });
     const regras = await primeiraLista(valoresDe(repos.regras.ouvir));
     expect(regras).toEqual([{ ...REGRA_DA_TELA, id: 'o1', origemNome: null, excluido: false }]);
-    // O PDV e o histórico ainda leem o formato de hoje (até a F13-T06), com o nome da origem da sessão.
-    const [regra] = regrasParaTelaV1(regras, ORIGENS_DA_SESSAO);
-    expect(regra).toMatchObject({
-      eventoId: 'o1',
-      origemNome: 'Feira',
-      nomeRegra: 'Regra - Feira',
-      comissaoPadrao: { tipo: 'pct', valor: 10 },
-      descontoPadrao: null,
-      precosPorCategoria: { c1: 12.5 },
-      precosPorProduto: { p1: 9.9 },
-    });
   });
 
   it('segunda regra da mesma origem é recusada (M4); pausar, editar e excluir sobem a versão', async () => {

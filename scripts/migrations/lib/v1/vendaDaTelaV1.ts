@@ -1,27 +1,19 @@
-// Venda no formato da tela de hoje (v1: `vendaDoPdvV1`, a edição e os documentos da raiz) → conteúdo da venda v2
-// (F6-T02.e; D-13, D-36, D-43, D-55, D-84; R-0012; plano §5.2, "Venda v2"). Uma implementação só: o repositório v2
-// (a venda nova e a editada que a tela envia) e a migração M012 (`scripts/migrations/lib/vendaLegada.ts`, as vendas
-// da raiz) usam esta conversão. Os valores gravados são mantidos como estão (D-13): nada é recalculado; os `ajustes`
-// vêm da `auditoriaDesconto` e, sem ela ou incoerente, o desconto vira um ajuste só, com o mesmo valor. Funções puras;
-// o que é só da migração (`legado`, metadados, instantes do REST, referências v1) fica nos scripts.
+// Venda no formato v1 (o `vendaDoPdvV1`, a edição da R4 e os documentos da raiz) → conteúdo da venda v2
+// (F6-T02.e; D-13, D-36, D-43, D-55, D-84; R-0012; plano §5.2, "Venda v2"). Usada pela migração M012
+// (`../vendaLegada.ts`, as vendas da raiz). Até a F13-T06 (AF-25), ficava no módulo de vendas
+// (`src/modulos/vendas/infra/vendaDaTelaV1.ts`), porque o repositório v2 também convertia a venda que a tela
+// enviava; desde então o app só grava a venda do PDV e a edição v2, e a conversão ficou só com as migrações.
+// Os valores gravados são mantidos como estão (D-13): nada é recalculado; os `ajustes` vêm da `auditoriaDesconto` e,
+// sem ela ou incoerente, o desconto vira um ajuste só, com o mesmo valor. Funções puras; o que é só da migração
+// (`legado`, metadados, instantes do REST, referências v1) fica em `../vendaLegada.ts`.
+import { primeiroTexto, idDaTela } from '@modulos/vendas/infra/documentoGravado';
 import { alocarPeloMaiorResto, centavos, centavosDeReais, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { ajusteDeLegado } from '@plataforma/dominio/dinheiroLegado';
-
-export { alocarPeloMaiorResto };
 
 type Documento = Readonly<Record<string, unknown>>;
 
 /** Reais gravados (número ou texto) → centavos, como o `checkout@1` lê. */
 export const reaisParaCentavos = (v: unknown): number => centavosDeReais(Number(v) || 0);
-
-/** O primeiro texto não vazio, sem espaços nas pontas; vazio se não houver (`nome`, senão `Nome`…). */
-export function primeiroTexto(...valores: unknown[]): string {
-  for (const v of valores) if (typeof v === 'string' && v.trim()) return v.trim();
-  return '';
-}
-
-/** Id gravado como texto (a tela grava `''` sem categoria ou coleção); o resto, `null`. */
-export const idDaTela = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 /** `origemPreco` v1 → v2 (plano §5.2). Sem o campo (vendas mais antigas), `TABELA`. */
 const ORIGEM_DO_PRECO: Readonly<Record<string, string>> = {
@@ -100,7 +92,7 @@ export interface OpcoesDosAjustes {
   readonly contagens?: ContagensDaConversao;
   /**
    * O tipo do ajuste único quando a auditoria falta ou não fecha com o desconto: `LEGADO` nas vendas antigas (R-0012);
-   * `MANUAL` nas que o app grava, porque as regras só aceitam gravar um tipo conhecido.
+   * `MANUAL` nas que o app gravava até a F13-T06, porque as regras só aceitam gravar um tipo conhecido.
    */
   readonly semConfiguracao?: typeof TIPO_LEGADO | 'MANUAL';
 }
@@ -184,7 +176,7 @@ export function ajustesDaTelaV1(
   return ajustes;
 }
 
-/** O que a conversão sabe do catálogo: o nome da categoria e da coleção e, na venda nova, o produto no cache. */
+/** O que a conversão sabe do catálogo: o nome da categoria e da coleção e, quando se sabe, o produto da linha. */
 export interface ReferenciasDaTela {
   readonly categorias: ReadonlyMap<string, string>;
   readonly colecoes: ReadonlyMap<string, string>;

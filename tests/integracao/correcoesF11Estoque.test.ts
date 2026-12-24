@@ -12,6 +12,7 @@ import {
   type Aparelho,
 } from './suporte';
 import { valoresDe } from '../suporte/contextoV2';
+import { edicaoDeTeste, vendaDoPdvDeTeste, type LinhaDeTeste } from '../suporte/vendaDoPdv';
 
 let a: Aparelho;
 beforeAll(() => {
@@ -65,23 +66,27 @@ const estoque = (porVariante: Record<string, number>) => ({
   porLote: {},
 });
 
-/** A venda no formato da tela (em reais): `n` produtos, cada um com `quantidade` unidades de R$ 5. */
-const venda = (n: number, depositoId = 'd1', quantidade = 1) => ({
-  origemId: 'o1',
-  eventoNome: 'Feira',
-  depositoId,
-  valorTotal: 5 * n * quantidade,
-  subtotal: 5 * n * quantidade,
-  desconto: 0,
-  formaPagamento: 'pix',
-  itens: ids(n).map((id) => ({
-    produtoId: id,
-    nome: `Produto ${id}`,
-    quantidade,
-    precoUnitario: 5,
-    subtotal: 5 * quantidade,
-  })),
-});
+/** `n` produtos, cada um com `quantidade` unidades de R$ 5. */
+const linhas = (n: number, quantidade: number): LinhaDeTeste[] =>
+  ids(n).map((id) => ({ produtoId: id, nome: `Produto ${id}`, quantidade, precoCentavos: 500 }));
+
+/** A venda como o PDV a manda (F13-T06: `vendaDoPdvV2`), no depósito d1. */
+const venda = (n: number) =>
+  vendaDoPdvDeTeste({
+    origem: { id: 'o1', nome: 'Feira' },
+    deposito: { depositoId: 'd1', depositoNome: null },
+    formaId: 'pix',
+    linhas: linhas(n, 1),
+  });
+
+/** A edição como a tela do histórico a manda (F13-T06: `EdicaoDaVendaV2`), no depósito dado. */
+const edicao = (n: number, depositoId: string, quantidade = 1) =>
+  edicaoDeTeste({
+    origem: { id: 'o1', nome: 'Feira' },
+    depositoId,
+    formaPagamento: 'pix',
+    linhas: linhas(n, quantidade),
+  });
 
 const saldos = async (deposito: string) =>
   ((await a.ler(`${EMPRESA}/Estoques/${deposito}`))?.['porVariante'] ?? {}) as Record<string, number>;
@@ -114,7 +119,7 @@ describe('F11-T02 · teto de estoque por lote (AF-02, D-88)', () => {
     expect(await entradasDaAuditoria(`Venda-${id}-1`)).toBe(PRODUTOS);
 
     // Edição: mais uma unidade de cada produto, no mesmo depósito.
-    expect(await a.sessao.casosDeUso.vendas.editar(id, venda(PRODUTOS, 'd1', 2))).toEqual({
+    expect(await a.sessao.casosDeUso.vendas.editar(id, edicao(PRODUTOS, 'd1', 2))).toEqual({
       ok: true,
       valor: undefined,
     });
@@ -132,7 +137,10 @@ describe('F11-T02 · teto de estoque por lote (AF-02, D-88)', () => {
     if (!r.ok) throw new Error(r.erro.codigo);
     expect(await r.valor.noServidor).toEqual({ ok: true, valor: undefined });
 
-    expect(await a.sessao.casosDeUso.vendas.editar(r.valor.id, venda(7, 'd2'))).toEqual({ ok: true, valor: undefined });
+    expect(await a.sessao.casosDeUso.vendas.editar(r.valor.id, edicao(7, 'd2'))).toEqual({
+      ok: true,
+      valor: undefined,
+    });
     expect(await entradasDaAuditoria(`Venda-${r.valor.id}-2`)).toBe(14);
     expect(await saldos('d1')).toEqual(todos(PRODUTOS, SALDO));
     expect(await saldos('d2')).toEqual(todos(7, -1));

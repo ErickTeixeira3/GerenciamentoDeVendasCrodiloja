@@ -34,6 +34,7 @@ import { montarAbas, montarSecoes, montarSlots, type ModuloUiDef } from '@plataf
 import { criarPontosDeSlot } from '@plataforma/registros/slots';
 import { ProvedorDeSlots, Slot, type ComponenteDeSlot } from '@plataforma/ui/layout/Slots';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
+import { vendaDoPdvDeTeste } from '../suporte/vendaDoPdv';
 
 const CONTA = { uid: 'u1', email: 'u1@teste.local' };
 const LOJA = { empresaId: 'crodiloja', lojaId: 'principal' };
@@ -90,16 +91,15 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
     const sessao = app.abrirSessao(CONTA, LOJA, GERENTE);
     const dep = await sessao.repositorios.depositos.criar({ nome: 'Loja', padrao: true });
     if (!dep.ok) throw new Error(dep.erro.codigo);
-    const r = await sessao.casosDeUso.vendas.registrar({
-      depositoId: dep.valor.id,
-      eventoId: 'o1',
-      eventoNome: 'Feira',
-      formaPagamento: 'pix',
-      subtotal: 10,
-      desconto: 0,
-      valorTotal: 10,
-      itens: [{ produtoId: 'p1', nome: 'Avulso', quantidade: 1, precoUnitario: 10, subtotal: 10 }],
-    });
+    // F13-T06 (AF-25): a venda vai como o PDV a manda (`vendaDoPdvV2`).
+    const r = await sessao.casosDeUso.vendas.registrar(
+      vendaDoPdvDeTeste({
+        origem: { id: 'o1', nome: 'Feira' },
+        deposito: { depositoId: dep.valor.id, depositoNome: null },
+        formaId: 'pix',
+        linhas: [{ produtoId: 'p1', nome: 'Avulso', quantidade: 1, precoCentavos: 1000 }],
+      }),
+    );
     if (!r.ok) throw new Error(r.erro.codigo);
     await r.valor.noServidor;
     expect(banco.ler('Empresas/crodiloja/Lojas/principal/ResumosDeExemplo/dia')).toEqual({

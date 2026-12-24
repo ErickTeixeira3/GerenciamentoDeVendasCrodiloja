@@ -61,9 +61,10 @@ export function reconciliarPendentesDaSessao(
 }
 
 export function dependenciasDoHistoricoDaSessao(sessao: ComposicaoDaSessao, veCusto: boolean): DependenciasDoHistorico {
-  const { origens, produtos, categorias, colecoes, regras } = sessao.listasDaTelaV1;
+  const { origens, produtos, saldos, categorias, colecoes } = sessao.colecoes;
   return {
-    listas: { origens, produtos, categorias, colecoes, regras },
+    // As coleções da sessão como entidades (F13-T06; antes, as listas da tela, `listasDaTelaV1`).
+    listas: { origens, produtos, saldos, categorias, colecoes },
     origemAtual: sessao.selecoes.origemAtual,
     editar: sessao.casosDeUso.vendas.editar,
     cancelar: sessao.casosDeUso.vendas.cancelar,

@@ -16,6 +16,22 @@ import { casaComFiltroV1, SEM_CATEGORIA, SEM_COLECAO } from '@modulos/catalogo/p
 import { calcularCustoTotal, calcularLucro } from './checkout/lucro';
 import { TODAS_AS_ORIGENS, type FiltroDeVendasV1 } from './filtroDeVendasV1';
 import { semRegraDaLinha, semRegraDaVenda } from './semRegra';
+import type { ItemDaVendaV2, VendaV2 } from './vendaV2';
+
+/** Um item como o histórico o lista: o gravado na venda, com o custo unitário que quem lê pode ver (D-29: 0 sem ele). */
+export interface ItemDaVendaListada extends ItemDaVendaV2 {
+  readonly custoUnitarioCentavos: number;
+}
+
+/**
+ * A venda como o histórico a lista e a edição a abre (F13-T06; AF-25): a `VendaV2` gravada, com o id, a versão (a da
+ * edição otimista, M2) e o custo de cada item. Substitui o objeto no formato da tela de hoje, em reais.
+ */
+export interface VendaListada extends VendaV2 {
+  readonly id: string;
+  readonly versao: number;
+  readonly itens: readonly ItemDaVendaListada[];
+}
 
 export interface ItemDoHistorico {
   readonly produtoId?: string;

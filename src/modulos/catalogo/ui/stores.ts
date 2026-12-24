@@ -1,5 +1,5 @@
 // Stores do catálogo (F4-T01.c, F13-T01): categorias, coleções e produtos como as entidades do domínio, excluídos
-// inclusive. As telas que ainda recebem o formato de hoje leem as listas de `listasDaTelaV1.ts` (D-97).
+// inclusive, que as telas leem (desde a F13-T06, todas: as listas no formato de hoje, `listasDaTelaV1.ts`, saíram).
 import { criarStoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 import type { ClassificacaoDoCatalogo, Produto } from '../dominio/entidades';
 

@@ -1,8 +1,24 @@
 // Conversão do payload `checkout@2` do PDV (`VendaDoPdvV2`) → conteúdo da `VendaV2` (F7-T02).
 // Preserva centavos exatos, ajustes, comissões e alocações calculadas pelo motor, enriquecendo apenas referências.
+// Desde a F13-T06 (AF-25), é o único caminho do `registrar`: a venda no formato da tela de hoje saiu do app.
 import type { VendaDoPdvV2 } from '../dominio/checkout/vendaDoPdvV2';
 import type { AjusteDaVendaV2, ComissaoDaVendaV2, ItemDaVendaV2, VendaV2 } from '../dominio/vendaV2';
-import { primeiroTexto, type ReferenciasDaTela } from './vendaDaTelaV1';
+import { primeiroTexto } from './documentoGravado';
+
+/** A versão, o tipo e a unidade do produto da linha (a variante única tem o id dele, D-51). */
+export interface ProdutoDaLinha {
+  readonly versao: number | null;
+  readonly tipo: string;
+  readonly unidade: string;
+}
+
+/** O que a conversão sabe do catálogo, pelo cache: o nome da categoria e da coleção e o produto da linha. */
+export interface ReferenciasDoCatalogo {
+  readonly categorias: ReadonlyMap<string, string>;
+  readonly colecoes: ReadonlyMap<string, string>;
+  /** Sem o produto no cache: `null`, e a linha fica com `null`, `simples` e `un`. */
+  readonly produto: (produtoId: string) => ProdutoDaLinha | null;
+}
 
 export type ConteudoDaVendaV2 = Pick<
   VendaV2,
@@ -25,13 +41,10 @@ export type ConteudoDaVendaV2 = Pick<
   | 'observacoes'
 >;
 
-export const ehVendaDoPdvV2 = (doc: Readonly<Record<string, unknown>>): doc is VendaDoPdvV2 =>
-  doc['versaoMotor'] === 'checkout@2' && Array.isArray(doc['itens']) && Array.isArray(doc['ajustes']);
-
-export function conteudoDoPdvV2(doc: VendaDoPdvV2, referencias: ReferenciasDaTela): ConteudoDaVendaV2 {
+export function conteudoDoPdvV2(doc: VendaDoPdvV2, referencias: ReferenciasDoCatalogo): ConteudoDaVendaV2 {
   const forma = primeiroTexto(doc.formaPagamento) || 'pix';
   const itens: ItemDaVendaV2[] = doc.itens.map((i) => {
-    const produto = referencias.produto?.(i.produtoId) ?? null;
+    const produto = referencias.produto(i.produtoId);
     return {
       produtoId: i.produtoId,
       varianteId: i.produtoId,

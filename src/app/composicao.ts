@@ -10,7 +10,6 @@ import {
   ligarColecoes,
   type AvisarFalhaDeLeitura,
 } from './colecoesDaSessao';
-import { criarListasDaTelaV1 } from './listasDaTelaV1';
 import {
   acoesDosModulos,
   colecoesDosModulos,
@@ -275,7 +274,6 @@ export function criarComposicaoDoApp(
     const herdadas = vendasPendentes.getState().pendentes.map((p) => p.id);
     const { aparelho } = adaptadores;
     const stores = criarColecoesDaSessao();
-    const listasDaTelaV1 = criarListasDaTelaV1(stores);
     return {
       repositorios,
       vendasConsulta: vendas.consultaPaginada,
@@ -293,8 +291,6 @@ export function criarComposicaoDoApp(
         ...(opcoes.soLeitura !== undefined ? { soLeitura: opcoes.soLeitura } : {}),
       }),
       colecoes: stores,
-      /** As listas no formato das telas de hoje, calculadas das coleções (F13-T01; até a F13-T07). */
-      listasDaTelaV1,
       // O id da venda nasce no aparelho com o 1º item do carrinho (F13-T05, AF-27; plano §4.6, passo 1).
       carrinho: criarCarrinhoDaSessao(armazenamento, () => adaptadores.geradorDeId.novoId()),
       vendasPendentes,

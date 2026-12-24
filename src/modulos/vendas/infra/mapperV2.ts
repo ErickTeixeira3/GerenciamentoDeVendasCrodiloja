@@ -2,7 +2,7 @@
 // gravado em `Lojas/{l}/Vendas/{id}` (sem os metadados, que a base v2 gerencia).
 import { horaDoServidor, type Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import type { VendaV2 } from '../dominio/vendaV2';
-import { instanteGravado } from './vendaParaTelaV1';
+import { instanteGravado } from './documentoGravado';
 
 export interface OpcoesDoDocumentoV2 {
   /** No cancelamento, `cancelamento.em` precisa ser o horário do servidor (`v.cancelamento.em == request.time`). */

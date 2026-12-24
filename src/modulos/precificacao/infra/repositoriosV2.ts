@@ -1,7 +1,7 @@
 // Repositório v2 das regras de preço (F6-T02.d, F13-T01, F13-T04; M4, D-75, D-84): `Lojas/{l}/RegrasPreco/{origemId}`,
 // versionada. A sessão recebe as regras como entidades (`RegraCadastrada`), excluídas inclusive, e a tela grava
-// `DadosDaRegra`, em centavos e bp. O PDV e o histórico ainda leem a lista no formato de hoje, com o nome da origem
-// juntado das origens da sessão (`ui/listasDaTelaV1.ts`, até a F13-T06).
+// `DadosDaRegra`, em centavos e bp. Desde a F13-T06, nenhuma tela lê a lista no formato de hoje (`ui/listasDaTelaV1.ts`,
+// que saiu): o PDV lê as entidades (F13-T05), e o histórico não lê as regras.
 import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { sucesso, type Result } from '@plataforma/dominio/erros';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';

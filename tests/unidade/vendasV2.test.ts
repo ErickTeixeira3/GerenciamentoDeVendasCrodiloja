@@ -2,7 +2,8 @@
 // liga catálogo, estoque, origens, precificação, promoções, pagamentos, vendas e relatórios sobre `criarContextoV2EmMemoria`
 // e valida 100% dos documentos gravados contra os esquemas v2.
 import { describe, expect, it } from 'vitest';
-import { dadosDaPromocao, dadosDaRegra, pct, reais } from '../suporte/entidades';
+import { dadosDaPromocao, dadosDaRegra, pct, promocaoDeTeste, reais, regraDeTeste } from '../suporte/entidades';
+import { edicaoDeTeste, vendaDoPdvDeTeste } from '../suporte/vendaDoPdv';
 import { centavos } from '@plataforma/dominio/dinheiro';
 
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
@@ -43,13 +44,17 @@ import { COLECAO_DE_RESUMOS, RESUMOS } from '@modulos/relatorios/colecoes';
 import { criarContribuidorDoResumo } from '@modulos/relatorios/publico/aplicacao';
 import { ESQUEMAS_DE_RELATORIOS } from '@modulos/relatorios/modulo.esquemas';
 import { COLECAO_DE_CUSTOS_DAS_VENDAS, COLECAO_DE_VENDAS, CUSTOS_DAS_VENDAS } from '@modulos/vendas/colecoes';
-import { criarRegistroDeContribuidoresDoLoteV2 } from '@modulos/vendas/publico/aplicacao';
+import {
+  criarRegistroDeContribuidoresDoLoteV2,
+  type FiltroDeConsultaDeVendas,
+} from '@modulos/vendas/publico/aplicacao';
+import { TODAS_AS_ORIGENS } from '@modulos/vendas/publico/dominio';
 import { criarRepositoriosDeVendasV2 } from '@modulos/vendas/publico/infra';
 import { ESQUEMAS_DE_VENDAS } from '@modulos/vendas/modulo.esquemas';
 import { criarRegistroDeAssinantes } from '@plataforma/eventos/registros';
 import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
 import { ESQUEMAS_DA_PLATAFORMA } from '@plataforma/modulo.esquemas';
-import { DA_EMPRESA, DA_LOJA, criarContextoV2EmMemoria, errosDosEsquemas, primeiraLista } from '../suporte/contextoV2';
+import { DA_EMPRESA, DA_LOJA, criarContextoV2EmMemoria, errosDosEsquemas } from '../suporte/contextoV2';
 
 function criarSessaoV2(veCusto = true) {
   const { banco, ctx, relogio } = criarContextoV2EmMemoria(
@@ -109,8 +114,17 @@ function criarSessaoV2(veCusto = true) {
   return { banco, ctx, relogio, estoque, catalogo, origens, precificacao, promocoes, pagamentos, vendas };
 }
 
+/** Todas as vendas ativas, sem filtro (F13-T06: a consulta do histórico, no lugar da escuta da lista inteira). */
+const TODAS: FiltroDeConsultaDeVendas = {
+  origemId: TODAS_AS_ORIGENS,
+  inicio: '',
+  fim: '',
+  categorias: [],
+  colecoes: [],
+};
+
 describe('vendas v2 (repositório e integração em memória)', () => {
-  it('registra, edita e cancela pelo formato de tela com resumo, uso, estoque, contextoPreco e esquemas válidos', async () => {
+  it('registra, edita e cancela com resumo, uso, estoque, contextoPreco e esquemas válidos', async () => {
     const s = criarSessaoV2(true);
     const dep = await s.estoque.depositos.criar({ nome: 'Loja', padrao: true });
     const cat = await s.catalogo.categorias.criar('Camisetas');
@@ -138,58 +152,45 @@ describe('vendas v2 (repositório e integração em memória)', () => {
       pix: { taxa: { ativo: false, ajuste: pct(0) }, desconto: { ativo: false, ajuste: pct(0) } },
     });
 
-    // Vende 2 unidades (mesmo com vendasMes = 1 no plano, a venda passa e conta 2, D-59/Q-30)
-    const reg1 = await s.vendas.casosDeUso.registrar({
-      eventoId: orig.valor.id,
-      eventoNome: 'Feira',
-      origemId: orig.valor.id,
-      origemNome: 'Feira',
-      regraPrecoId: orig.valor.id,
-      formaPagamento: 'pix',
-      comissao: 9,
-      taxaPagamento: 0,
-      valorLiquido: 90,
-      subtotal: 100,
-      desconto: 10,
-      valorTotal: 90,
-      observacoes: 'Obs 1',
-      auditoriaDesconto: {
-        natureza: 'PROMOCAO_AUTOMATICA',
-        promocoesAplicadas: [{ id: 'pr1', nome: 'Leve 2', desconto: 10 }],
-      },
-      itens: [
-        {
-          produtoId: prod.valor.id,
-          nome: 'Camiseta P',
-          precoUnitario: 50,
-          precoOriginal: 50,
-          origemPreco: 'TABELA_PADRAO',
-          categoriaId: cat.valor.id,
-          colecaoId: '',
-          quantidade: 2,
-          subtotal: 100,
-        },
-      ],
+    // Vende 2 unidades (mesmo com vendasMes = 1 no plano, a venda passa e conta 2, D-59/Q-30). F13-T06 (AF-25): a venda
+    // vai como o PDV a manda (`vendaDoPdvV2`): R$ 100,00, menos R$ 10,00 da "Leve 2", e 10% de comissão da regra.
+    const camiseta = (quantidade: number) => ({
+      produtoId: prod.valor.id,
+      nome: 'Camiseta P',
+      quantidade,
+      precoCentavos: 5000,
+      categoriaId: cat.valor.id,
     });
+    const reg1 = await s.vendas.casosDeUso.registrar(
+      vendaDoPdvDeTeste({
+        origem: { id: orig.valor.id, nome: 'Feira' },
+        regra: regraDeTeste(orig.valor.id, { nome: 'Regra Feira', comissao: pct(10) }),
+        promocoes: [
+          promocaoDeTeste('pr1', {
+            nome: 'Leve 2',
+            tipoAlvo: 'geral',
+            alvoIds: [],
+            quantidadeMinima: 2,
+            desconto: reais(10),
+          }),
+        ],
+        formaId: 'pix',
+        observacoes: 'Obs 1',
+        linhas: [camiseta(2)],
+      }),
+    );
     expect(reg1.ok).toBe(true);
     if (!reg1.ok) return;
-
-    const reg2 = await s.vendas.casosDeUso.registrar({
-      origemId: orig.valor.id,
-      origemNome: 'Feira',
-      formaPagamento: 'pix',
-      subtotal: 50,
-      desconto: 0,
-      valorTotal: 50,
-      itens: [
-        {
-          produtoId: prod.valor.id,
-          nome: 'Camiseta P',
-          precoUnitario: 50,
-          quantidade: 1,
-        },
-      ],
+    expect(s.banco.ler(`${DA_LOJA}/Vendas/${reg1.valor.id}`)).toMatchObject({
+      subtotalCentavos: 10000,
+      descontoCentavos: 1000,
+      totalCentavos: 9000,
+      comissaoCentavos: 900,
     });
+
+    const reg2 = await s.vendas.casosDeUso.registrar(
+      vendaDoPdvDeTeste({ origem: { id: orig.valor.id, nome: 'Feira' }, formaId: 'pix', linhas: [camiseta(1)] }),
+    );
     expect(reg2.ok).toBe(true);
     expect(s.banco.ler(`${DA_EMPRESA}/Uso/2026-12`)?.['vendas']).toBe(2);
     expect(s.banco.ler(`${DA_EMPRESA}/Estoques/${dep.valor.id}`)?.['porVariante']).toEqual({ [prod.valor.id]: 7 });
@@ -201,46 +202,28 @@ describe('vendas v2 (repositório e integração em memória)', () => {
     });
     expect((vendaDoc?.['contextoPreco'] as { promocoes: unknown[] } | undefined)?.promocoes).toHaveLength(1);
 
-    // Edita a 1ª venda (passa de 2 para 4 unidades e muda observação, sem enviar depositoId/comissao)
-    const edit = await s.vendas.casosDeUso.editar(reg1.valor.id, {
-      eventoId: orig.valor.id,
-      origemId: orig.valor.id,
-      origemNome: 'Feira',
-      formaPagamento: 'pix',
-      taxaPagamento: 0,
-      valorLiquido: 190,
-      subtotal: 200,
-      desconto: 10,
-      valorTotal: 190,
-      observacoes: 'Editada',
-      auditoriaDesconto: {
-        natureza: 'MANUAL',
-        foiEditadoManualmente: true,
-        inputInformado: { tipo: 'val', valor: 10 },
-      },
-      itens: [
-        {
-          produtoId: prod.valor.id,
-          nome: 'Camiseta P',
-          precoUnitario: 50,
-          precoOriginal: 50,
-          origemPreco: 'TABELA_PADRAO',
-          categoriaId: cat.valor.id,
-          colecaoId: '',
-          quantidade: 4,
-          subtotal: 200,
-        },
-      ],
-    });
+    // Edita a 1ª venda (passa de 2 para 4 unidades, com R$ 10,00 de desconto manual, e muda a observação, sem mudar o
+    // depósito). F13-T06: a edição v2 calculada sem contexto histórico mantém a comissão gravada (antes: sem enviá-la).
+    const edit = await s.vendas.casosDeUso.editar(
+      reg1.valor.id,
+      edicaoDeTeste({
+        origem: { id: orig.valor.id, nome: 'Feira' },
+        formaPagamento: 'pix',
+        descontoManual: reais(10),
+        comissaoOriginalCentavos: 900,
+        observacoes: 'Editada',
+        linhas: [camiseta(4)],
+      }),
+    );
     expect(edit.ok).toBe(true);
     expect(s.banco.ler(`${DA_EMPRESA}/Estoques/${dep.valor.id}`)?.['porVariante']).toEqual({ [prod.valor.id]: 5 });
     expect(s.banco.ler(`${DA_LOJA}/Vendas/${reg1.valor.id}`)?.['comissaoCentavos']).toBe(900);
 
-    // Ouve a lista para a tela (com custo)
-    const lista = await primeiraLista<Record<string, unknown>[]>(s.vendas.vendas.ouvirParaTelaV1);
-    const vEditada = lista.find((x) => x['id'] === reg1.valor.id);
-    expect(vEditada?.['comissao']).toBe(9);
-    expect((vEditada?.['itens'] as Record<string, unknown>[] | undefined)?.[0]?.['precoCusto']).toBe(20);
+    // Lista as vendas como o histórico (com custo). F13-T06: a consulta do histórico, em centavos.
+    const { vendas: lista } = await s.vendas.consultaPaginada.buscarPagina(TODAS);
+    const vEditada = lista.find((x) => x.id === reg1.valor.id);
+    expect(vEditada?.comissaoCentavos).toBe(900);
+    expect(vEditada?.itens[0]?.custoUnitarioCentavos).toBe(2000);
 
     // Cancela a 1ª venda
     const cancel = await s.vendas.casosDeUso.cancelar(reg1.valor.id, 'Teste');
@@ -282,14 +265,11 @@ describe('vendas v2 (repositório e integração em memória)', () => {
     const orig = await s.origens.origens.criar('Feira', null);
     const prod = await s.catalogo.produtos.criar({ nome: 'Boné', precoCentavos: centavos(3000), estoqueInicial: 5 });
     if (!dep.ok || !orig.ok || !prod.ok) throw new Error('preparo');
-    const venda = {
-      origemId: orig.valor.id,
-      formaPagamento: 'pix',
-      subtotal: 30,
-      desconto: 0,
-      valorTotal: 30,
-      itens: [{ produtoId: prod.valor.id, nome: 'Boné', precoUnitario: 30, quantidade: 1 }],
-    };
+    const venda = vendaDoPdvDeTeste({
+      origem: { id: orig.valor.id },
+      formaId: 'pix',
+      linhas: [{ produtoId: prod.valor.id, nome: 'Boné', quantidade: 1, precoCentavos: 3000 }],
+    });
     const primeira = await s.vendas.casosDeUso.registrar(venda, 'venda-do-rascunho');
     const reenvio = await s.vendas.casosDeUso.registrar(venda, 'venda-do-rascunho');
     expect(primeira.ok && [primeira.valor.id, primeira.valor.jaRegistrada]).toEqual(['venda-do-rascunho', undefined]);
@@ -299,7 +279,7 @@ describe('vendas v2 (repositório e integração em memória)', () => {
     expect(s.banco.ler(`${DA_LOJA}/Vendas/venda-do-rascunho`)).toMatchObject({ totalCentavos: 3000 });
   });
 
-  it('veCusto: false não abre listener em custos e entrega precoCusto: 0 (D-29)', async () => {
+  it('veCusto: false não lê os custos e entrega o custo 0 (D-29)', async () => {
     const s = criarSessaoV2(false);
     const dep = await s.estoque.depositos.criar({ nome: 'Loja', padrao: true });
     const orig = await s.origens.origens.criar('Feira', null);
@@ -311,15 +291,13 @@ describe('vendas v2 (repositório e integração em memória)', () => {
       custoCentavos: centavos(1500),
       estoqueInicial: 5,
     });
-    const reg = await s.vendas.casosDeUso.registrar({
-      origemId: orig.valor.id,
-      origemNome: 'Feira',
-      formaPagamento: 'pix',
-      subtotal: 30,
-      desconto: 0,
-      valorTotal: 30,
-      itens: [{ produtoId: 'id-2', nome: 'Boné', precoUnitario: 30, quantidade: 1 }],
-    });
+    const reg = await s.vendas.casosDeUso.registrar(
+      vendaDoPdvDeTeste({
+        origem: { id: orig.valor.id, nome: 'Feira' },
+        formaId: 'pix',
+        linhas: [{ produtoId: 'id-2', nome: 'Boné', quantidade: 1, precoCentavos: 3000 }],
+      }),
+    );
     expect(reg.ok).toBe(true);
 
     // Semeia um VendasCustos manualmente para provar que veCusto=false não o lê
@@ -332,7 +310,7 @@ describe('vendas v2 (repositório e integração em memória)', () => {
         custoCentavos: 1500,
       });
     }
-    const lista = await primeiraLista<Record<string, unknown>[]>(s.vendas.vendas.ouvirParaTelaV1);
-    expect((lista[0]?.['itens'] as Record<string, unknown>[] | undefined)?.[0]?.['precoCusto']).toBe(0);
+    const { vendas: lista } = await s.vendas.consultaPaginada.buscarPagina(TODAS);
+    expect(lista[0]?.itens[0]?.custoUnitarioCentavos).toBe(0);
   });
 });

@@ -7,7 +7,8 @@
 //   `versao + 1`, a diferença de estoque em relação ao `estoqueAplicado` anterior, os contribuidores (com a venda
 //   anterior e a nova) e a auditoria `Venda-{id}-{n}`. Os erros são os do v1: `vendas.naoEncontrada`,
 //   `vendas.jaCancelada`, `vendas.canceladaNaoEdita`; versão diferente da esperada: `concorrencia.conflito`.
-// O formato gravado fica com a porta `VendasV2` (infra); a conversão da tela de hoje (D-84), no `infra/` também.
+// O formato gravado fica com a porta `VendasV2` (infra). Desde a F13-T06 (AF-25), a tela manda a venda do PDV
+// (`vendaDoPdvV2`) e a edição (`EdicaoDaVendaV2`), sem o formato da tela de hoje.
 import type { AutoriaV2, ContadoresV2, GravacaoV2 } from '@plataforma/aplicacao/documentosV2';
 import type { ContadorDeUso, Relogio } from '@plataforma/aplicacao/portas';
 import type { Dados, Escritas, Transacao, UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
@@ -23,10 +24,11 @@ import {
   type ContextoDeLoteDaVendaV2,
   type DeltaDeEstoqueV2,
 } from '../dominio/estoqueDaVendaV2';
+import type { ResultadoDaEdicaoV2 } from '../dominio/edicao/edicaoV2';
 import { VENDA_CANCELADA, VENDA_EDITADA, VENDA_REGISTRADA } from '../dominio/eventos';
 import { vendaEditadaDeV2, vendaRegistradaDeV2 } from '../dominio/eventosV2';
 import { podeTransitar, STATUS_DA_VENDA, type StatusDaVenda } from '../dominio/registrosDeVendas';
-import type { VendaV2 } from '../dominio/vendaV2';
+import type { ContextoPrecoV2, VendaV2 } from '../dominio/vendaV2';
 import { aplicarContribuidoresV2, type ContribuidorDoLoteDeVendaV2 } from './contribuidoresV2';
 
 export interface VendaRegistradaNoAparelho {
@@ -37,8 +39,42 @@ export interface VendaRegistradaNoAparelho {
   readonly jaRegistrada?: true;
 }
 
-/** O documento da venda no formato de hoje (`vendaDoPdvV1`), em reais. */
-export type DocumentoDaVendaV1 = Readonly<Record<string, unknown>>;
+/** O cálculo da edição que a venda nova grava: as linhas, a cascata e os totais (`calcularEdicaoV2`). */
+export type CalculoDaEdicaoV2 = Pick<
+  ResultadoDaEdicaoV2,
+  | 'itens'
+  | 'ajustes'
+  | 'comissoes'
+  | 'subtotalCentavos'
+  | 'descontoCentavos'
+  | 'totalCentavos'
+  | 'taxaCentavos'
+  | 'comissaoCentavos'
+  | 'liquidoCentavos'
+>;
+
+/**
+ * O que a edição da tela envia ao `vendas.editar` (F7-T04; F13-T06, AF-25: antes, o documento no formato de hoje, em
+ * reais): as escolhas da tela e o cálculo do domínio de edição, em centavos. O repositório monta a venda nova sobre a
+ * gravada, lida na transação.
+ */
+export interface EdicaoDaVendaV2 {
+  /** A versão da venda que a tela abriu (M2); `null`, sem conferir. */
+  readonly versaoEsperada: number | null;
+  readonly origemId: string;
+  /** Vazio: fica o nome gravado. */
+  readonly origemNome: string;
+  /** A origem trocou: sem depósito escolhido, a venda vai para o depósito padrão da loja. */
+  readonly origemAlterada: boolean;
+  /** O depósito da origem escolhida; sem o campo, fica o da venda (ou o padrão, se a origem trocou). */
+  readonly depositoId?: string | null;
+  readonly formaPagamento: string;
+  readonly observacoes: string;
+  readonly descontosDesligados: readonly string[];
+  /** O contexto com a regra da origem nova; sem o campo, fica o gravado (sem a regra, se a origem trocou). */
+  readonly contextoPreco?: ContextoPrecoV2;
+  readonly calculo: CalculoDaEdicaoV2;
+}
 
 /** A venda lida numa transação: a versão gravada, a venda e o documento como veio (a base da edição). */
 export interface VendaLidaV2 {

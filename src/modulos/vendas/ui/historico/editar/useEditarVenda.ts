@@ -2,44 +2,38 @@
 // carrega as definições históricas da venda (`contextoPreco` / `Versoes`), mantém os preços dos itens ao trocar
 // de origem (`S-03`) até o clique em "Reaplicar preços da nova origem", recalcula taxa e desconto ao trocar forma
 // (`A9`) e envia `versaoEsperada` contra conflito otimista (`M2`). Enquanto o contexto ou a regra da origem escolhida
-// carregam, ou se falharem, o Salvar fica travado e o erro aparece (F11-T04, AF-05).
+// carregam, ou se falharem, o Salvar fica travado e o erro aparece (F11-T04, AF-05). Desde a F13-T06 (AF-25), abre a
+// `VendaListada` (centavos), adiciona o produto da sessão (`ProdutoDaTela`) e salva a `EdicaoDaVendaV2`.
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/produtosDaTela';
 import type { ConfigDePagamentos } from '@modulos/pagamentos/publico/dominio';
 import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import type { Promocao } from '@modulos/promocoes/publico/dominio';
-import { dataDoInstante } from '@plataforma/dominio/datas';
 import { centavos, centavosDeReais, reaisDeCentavos, type Ajuste, type Centavos } from '@plataforma/dominio/dinheiro';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
-import type { ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
 import { useAsyncAction } from '@plataforma/ui/hooks/useAsyncAction';
 import {
   alterarPrecoEditavel,
   alterarQuantidadeEditavel,
   calcularEdicaoV2,
-  itemEditavelDeGravado,
+  itemEditavelDaVenda,
   itemEditavelNovo,
   reaplicarPrecosDaOrigem,
   type ItemEditavelV2,
   type ProdutoParaEdicaoV2,
 } from '../../../dominio/edicao/edicaoV2';
+import type { VendaListada } from '../../../dominio/historicoV2';
 import type { ReferenciaVersionadaV2 } from '../../../dominio/vendaV2';
 import type { EditarVenda, FonteDeEdicaoV2 } from '../dependencias';
-import {
-  ajustesGravados,
-  descontoInicialDoCampo,
-  listaDe,
-  previaDaTela,
-  texto,
-  vendaEditadaDaTela,
-} from './edicaoDaTela';
+import { ajustesGravados, descontoInicialDoCampo, edicaoDaTela, previaDaTela, texto } from './edicaoDaTela';
 
 export type { EditarVenda };
 
-/** A origem como a lista de hoje a guarda: o nome pode faltar. */
+/** A origem que a edição oferece: o id e o nome (a entidade `Origem` serve). */
 export interface OrigemDaEdicao {
   readonly id: string;
   readonly nome?: string | undefined;
@@ -51,20 +45,22 @@ export interface NomesDoCatalogo {
   readonly colecao: (id: string) => string | undefined;
 }
 
-const centavosDeVenda = (v: ObjetoDeTelaV1, campoC: string, campoR: string): Centavos =>
-  centavos(v[campoC] !== undefined ? Math.round(Number(v[campoC]) || 0) : centavosDeReais(Number(v[campoR]) || 0));
+/** Um valor gravado em centavos, inteiro. */
+const gravado = (valor: number): Centavos => centavos(Math.round(Number(valor) || 0));
 
-function descontoManualInicial(venda: ObjetoDeTelaV1, legado: boolean, semContexto: boolean): Ajuste | null {
+function descontoManualInicial(venda: VendaListada, legado: boolean, semContexto: boolean): Ajuste | null {
   if (legado || semContexto) {
-    const c = centavosDeVenda(venda, 'descontoCentavos', 'desconto');
+    const c = gravado(venda.descontoCentavos);
     return c > 0 ? { modo: 'valor', centavos: c } : null;
   }
-  const manual = listaDe(venda['ajustes']).find((a) => a['tipo'] === 'MANUAL');
-  return (manual?.['config'] as Ajuste | null) ?? null;
+  return venda.ajustes.find((a) => a.tipo === 'MANUAL')?.config ?? null;
 }
 
+/** O custo do produto da sessão (D-29: quem não vê custo recebe o produto sem ele, e fica 0). */
+const custoDoProduto = (produto: ProdutoDaTela): Centavos => gravado(produto.custoCentavos ?? 0);
+
 export function useEditarVenda(
-  venda: ObjetoDeTelaV1,
+  venda: VendaListada,
   origens: readonly OrigemDaEdicao[],
   editar: EditarVenda,
   aoFechar: () => void,
@@ -72,34 +68,30 @@ export function useEditarVenda(
   veCusto = true,
   nomes?: NomesDoCatalogo,
 ) {
-  const origemOriginalId = useMemo(() => texto(venda['origemId'] || venda['eventoId']), [venda]);
-  const formaOriginalId = useMemo(() => texto(venda['formaPagamento']) || 'pix', [venda]);
-  const legado = venda['legado'] === true;
-  const versaoMotor = texto(venda['versaoMotor']) || 'checkout@1';
-  const semContextoInicial = !venda['contextoPreco'] || legado;
-  const [registradaEm] = useState(() => dataDoInstante(venda['registradaEm'] ?? venda['criadoEm']) ?? new Date());
-  const descontoOriginalCentavos = centavosDeVenda(venda, 'descontoCentavos', 'desconto');
-  const taxaOriginalCentavos = centavosDeVenda(venda, 'taxaCentavos', 'taxaPagamento');
-  const comissaoOriginalCentavos = centavosDeVenda(venda, 'comissaoCentavos', 'comissao');
+  const origemOriginalId = venda.origemId;
+  const formaOriginalId = useMemo(() => texto(venda.pagamentos[0]?.forma) || 'pix', [venda]);
+  const legado = venda.legado;
+  const versaoMotor = venda.versaoMotor || 'checkout@1';
+  const semContextoInicial = !venda.contextoPreco || legado;
+  const [registradaEm] = useState(() => venda.registradaEm);
+  const descontoOriginalCentavos = gravado(venda.descontoCentavos);
+  const taxaOriginalCentavos = gravado(venda.taxaCentavos);
+  const comissaoOriginalCentavos = gravado(venda.comissaoCentavos);
 
   // M12: o estado editável nasce da venda uma vez só.
   const [ajustesOriginais] = useState(() => ajustesGravados(venda));
   const [origemId, setOrigemId] = useState(() => origemOriginalId);
   const [forma, setForma] = useState(() => formaOriginalId);
-  const [observacoes, setObservacoes] = useState(() => texto(venda['observacoes']));
+  const [observacoes, setObservacoes] = useState(() => venda.observacoes);
   const [descontoManual, setDescontoManual] = useState<Ajuste | null>(() =>
     descontoManualInicial(venda, legado, semContextoInicial),
   );
   const [desconto, setDesconto] = useState(() => descontoInicialDoCampo(venda, descontoManual));
   const [descontoEditadoManualmente, setDescontoEditadoManualmente] = useState(false);
   const [descontosDesligados, setDescontosDesligados] = useState<readonly string[]>(() =>
-    Array.isArray(venda['descontosDesligados'])
-      ? (venda['descontosDesligados'] as unknown[]).filter((x): x is string => typeof x === 'string')
-      : [],
+    venda.descontosDesligados.filter((x): x is string => typeof x === 'string'),
   );
-  const [itens, setItens] = useState<readonly ItemEditavelV2[]>(() =>
-    listaDe(venda['itens']).map(itemEditavelDeGravado),
-  );
+  const [itens, setItens] = useState<readonly ItemEditavelV2[]>(() => venda.itens.map(itemEditavelDaVenda));
   const [regraAtual, setRegraAtual] = useState<RegraDePreco | null>(null);
   const [regraDaOrigem, setRegraDaOrigem] = useState<ReferenciaVersionadaV2 | null>(null);
   const [promocoes, setPromocoes] = useState<readonly Promocao[]>([]);
@@ -219,7 +211,7 @@ export function useEditarVenda(
     toast.success(t('vendas.editar.reaplicarFeito'));
   };
 
-  const adicionar = (produto: ObjetoDeTelaV1) => {
+  const adicionar = (produto: ProdutoDaTela) => {
     const existente = itens.findIndex((i) => i.produtoId === produto.id);
     if (existente >= 0) {
       setItens((atuais) =>
@@ -242,21 +234,21 @@ export function useEditarVenda(
     const fallback: ProdutoParaEdicaoV2 = {
       produtoId: produto.id,
       versao: 1,
-      nome: texto(produto['nome']) || 'Produto',
-      precoTabelaCentavos: centavosDeReais(Number(produto['preco']) || 0),
-      categoriaId: texto(produto['categoriaId']) || null,
-      colecaoId: texto(produto['colecaoId']) || null,
-      ativo: produto['ativo'] !== false,
+      nome: produto.nome || 'Produto',
+      precoTabelaCentavos: produto.precoCentavos,
+      categoriaId: produto.categoriaId || null,
+      colecaoId: produto.colecaoId || null,
+      ativo: produto.ativo,
       tipo: 'simples',
       unidade: 'un',
-      custoUnitarioCentavos: centavosDeReais(Number(produto['precoCusto']) || 0),
+      custoUnitarioCentavos: custoDoProduto(produto),
     };
     if (!edicaoV2) {
       inserir(fallback);
       return;
     }
     void edicaoV2.carregarProdutoVigente(produto.id, registradaEm).then((v) => {
-      inserir(v ? { ...v, custoUnitarioCentavos: centavosDeReais(Number(produto['precoCusto']) || 0) } : fallback);
+      inserir(v ? { ...v, custoUnitarioCentavos: custoDoProduto(produto) } : fallback);
     });
   };
 
@@ -280,21 +272,19 @@ export function useEditarVenda(
       if (!confirmado) return;
     }
     const origem = origens.find((o) => o.id === origemId);
-    const editada = vendaEditadaDaTela({
+    const edicao = edicaoDaTela({
       venda,
       calculo: calcular,
-      itens,
       origemId,
       origemOriginalId,
-      nomeDaOrigem: origem?.nome || texto(venda['origemNome']) || texto(venda['eventoNome']) || 'Origem',
+      nomeDaOrigem: origem?.nome || venda.origemNome || 'Origem',
       forma,
       observacoes,
-      descontoOriginalCentavos,
       descontosDesligados,
       depositoNovoId,
       regraDaOrigem,
     });
-    const r = await editar(venda.id, editada);
+    const r = await editar(venda.id, edicao);
     if (!r.ok) {
       console.error('Erro ao atualizar venda:', r.erro);
       toast.error(t('vendas.editar.erro', { mensagem: mensagemDoErro(r.erro) }));

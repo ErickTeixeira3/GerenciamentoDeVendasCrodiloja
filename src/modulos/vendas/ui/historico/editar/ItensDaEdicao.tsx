@@ -6,14 +6,14 @@ import { useState } from 'react';
 import { multiplicar, reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
-import type { ListaDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/produtosDaTela';
 import { AdicionarProduto } from './AdicionarProduto';
 import type { EdicaoDaVenda } from './useEditarVenda';
 import css from './ItensDaEdicao.module.css';
 
 interface Props {
   readonly edicao: EdicaoDaVenda;
-  readonly produtos: ListaDeTelaV1;
+  readonly produtos: readonly ProdutoDaTela[];
 }
 
 export function ItensDaEdicao({ edicao, produtos }: Props) {

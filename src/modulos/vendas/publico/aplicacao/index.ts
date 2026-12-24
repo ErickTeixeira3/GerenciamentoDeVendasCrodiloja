@@ -10,8 +10,9 @@ export {
   cancelarVendaV2,
   editarVendaV2,
   registrarVendaV2,
+  type CalculoDaEdicaoV2,
   type DependenciasDeVendasV2,
-  type DocumentoDaVendaV1,
+  type EdicaoDaVendaV2,
   type MudancaDaEdicaoV2,
   type ProdutosDaVendaV2,
   type VendaLidaV2,
@@ -22,7 +23,6 @@ export type {
   FiltroDeConsultaDeVendas,
   FonteDeHistoricoPaginado,
   PaginaDeVendas,
-  VendaListadaTela,
 } from '../../aplicacao/consultaHistorico';
 export type {
   FonteDeIndicadoresDeVendas,

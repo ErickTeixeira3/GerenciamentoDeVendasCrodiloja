@@ -1,4 +1,5 @@
-// Consulta paginada por cursor e contagem de vendas v2 usando os índices do §5.4 (F9-T02; D-29, D-68).
+// Consulta paginada por cursor e contagem de vendas v2 usando os índices do §5.4 (F9-T02; D-29, D-68). Desde a
+// F13-T06 (AF-25), entrega a `VendaListada` (a venda v2 com o custo de cada item), e não o formato da tela de hoje.
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { limitesDoDiaLocal } from '@plataforma/dominio/datas';
 import type { DocumentoLido, FiltroDeLeitura, Leitor } from '@plataforma/infra/leitura';
@@ -6,18 +7,18 @@ import type {
   FiltroDeConsultaDeVendas,
   FonteDeHistoricoPaginado,
   PaginaDeVendas,
-  VendaListadaTela,
 } from '../aplicacao/consultaHistorico';
 import { SEM_CATEGORIA, SEM_COLECAO, TODAS_AS_ORIGENS } from '../dominio/filtroDeVendasV1';
-import { filtrarVendasGravadas, type VendaDoHistorico } from '../dominio/historicoV2';
+import { filtrarVendasGravadas, type VendaListada } from '../dominio/historicoV2';
 import { CUSTOS_DAS_VENDAS, VENDAS } from '../colecoes';
-import { custoDoItemV2, enriquecerVendaParaHistorico, instanteGravado } from './vendaParaTelaV1';
+import { instanteGravado } from './documentoGravado';
+import { custoDoItemV2, enriquecerVendaParaHistorico } from './vendaDoHistorico';
 
 export const TAMANHO_PAGINA_VENDAS = 25;
 
 interface CursorDeConsulta {
   readonly fbCursor: unknown | null;
-  readonly buffer: readonly VendaListadaTela[];
+  readonly buffer: readonly VendaListada[];
   readonly fimServidor: boolean;
 }
 
@@ -95,22 +96,21 @@ export function criarFonteDeHistoricoPaginadoV2(opcoes: {
     for (const [id, dados] of lidos) cacheCustosVendas.set(id, dados);
   }
 
-  async function enriquecer(docs: readonly DocumentoLido[], incluirCusto: boolean): Promise<VendaListadaTela[]> {
+  async function enriquecer(docs: readonly DocumentoLido[], incluirCusto: boolean): Promise<VendaListada[]> {
     if (docs.length === 0) return [];
     const custosProdutos = incluirCusto ? await carregarCustosDosProdutos() : new Map<string, Dados>();
     if (incluirCusto) await carregarCustosDasVendas(docs.map((d) => d.id));
     return docs.map((d) => {
       const em = instanteGravado(d.dados['registradaEm']) ?? undefined;
       const custoDaVenda = incluirCusto ? (cacheCustosVendas.get(d.id) ?? null) : null;
-      const obj = enriquecerVendaParaHistorico(d.id, d.dados, (item) =>
+      return enriquecerVendaParaHistorico(d.id, d.dados, (item) =>
         incluirCusto ? custoDoItemV2(item, custoDaVenda, custosProdutos.get(String(item['produtoId'] ?? '')), em) : 0,
       );
-      return obj as VendaListadaTela;
     });
   }
 
-  const filtrarLocal = (vendas: readonly VendaListadaTela[], filtro: FiltroDeConsultaDeVendas): VendaListadaTela[] =>
-    filtrarVendasGravadas(vendas as unknown as readonly (VendaDoHistorico & VendaListadaTela)[], {
+  const filtrarLocal = (vendas: readonly VendaListada[], filtro: FiltroDeConsultaDeVendas): VendaListada[] =>
+    filtrarVendasGravadas(vendas, {
       origemId: filtro.origemId,
       inicio: filtro.inicio,
       fim: filtro.fim,
@@ -141,8 +141,8 @@ export function criarFonteDeHistoricoPaginadoV2(opcoes: {
 
       const estadoInicial = ehCursorDeConsulta(opts.cursor)
         ? opts.cursor
-        : { fbCursor: null, buffer: [] as readonly VendaListadaTela[], fimServidor: false };
-      const acumuladas: VendaListadaTela[] = [...estadoInicial.buffer];
+        : { fbCursor: null, buffer: [] as readonly VendaListada[], fimServidor: false };
+      const acumuladas: VendaListada[] = [...estadoInicial.buffer];
       let fbCursor = estadoInicial.fbCursor;
       let fimServidor = estadoInicial.fimServidor;
 
@@ -174,7 +174,7 @@ export function criarFonteDeHistoricoPaginadoV2(opcoes: {
       return filtrarLocal(enriquecidas, filtro).length;
     },
 
-    async listarParaCalculo(filtro, { veCusto: incluirCusto }): Promise<readonly VendaListadaTela[]> {
+    async listarParaCalculo(filtro, { veCusto: incluirCusto }): Promise<readonly VendaListada[]> {
       const { filtros, precisaFiltroLocal } = escolherFiltrosServidor(filtro);
       const docs = await leitor.consultarColecao(VENDAS, filtros, { campo: 'registradaEm', direcao: 'desc' });
       const enriquecidas = await enriquecer(docs, incluirCusto);

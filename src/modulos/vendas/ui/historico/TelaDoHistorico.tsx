@@ -1,18 +1,22 @@
 // O histórico de vendas (F5-T04.a, F9-T02; antes `components/Vendas/VendasList.jsx`; VENHIS-*): título e filtros,
 // indicadores pelo slot `vendas.historico.kpis`, lista paginada por cursor com "Carregar mais" e modal de edição.
+// Desde a F13-T06 (AF-25), sobre as entidades da sessão e a `VendaListada`.
 import { Receipt, RotateCcw } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 
-import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
+import { useProdutosDaTela } from '@modulos/catalogo/publico/ui/produtosDaTela';
+import { centavos } from '@plataforma/dominio/dinheiro';
+import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { ListaVirtualizada } from '@plataforma/ui/componentes/ListaVirtualizada';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
-import { criarStoreDeColecao, type ListaDeTelaV1, type ObjetoDeTelaV1 } from '@plataforma/ui/dados/storeDeColecao';
+import { criarStoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { Slot } from '@plataforma/ui/layout/Slots';
 import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
+import type { VendaListada } from '../../dominio/historicoV2';
 import { CartaoDaVenda } from './CartaoDaVenda';
 import { useDependenciasDoHistorico } from './dependencias';
 import { EditarVendaModal } from './editar/EditarVendaModal';
@@ -23,14 +27,10 @@ import css from './TelaDoHistorico.module.css';
 
 /** O relógio da tela; recebe a lista só para a data ser lida de novo quando ela muda. */
 const RELOGIO = (_lista: unknown) => new Date();
-const STORE_VENDAS_VAZIA = criarStoreDeColecao<ListaDeTelaV1>([]);
-const SEM_DADOS = Object.freeze({ vendas: [], origens: [], produtos: [], categorias: [], colecoes: [], regras: [] });
+const STORE_VENDAS_VAZIA = criarStoreDeColecao<readonly VendaListada[]>([]);
+const SEM_DADOS = Object.freeze({ vendas: [], origens: [], categorias: [], colecoes: [] });
 
-const unidadesDe = (venda: ObjetoDeTelaV1) =>
-  (Array.isArray(venda['itens']) ? (venda['itens'] as Readonly<Record<string, unknown>>[]) : []).reduce(
-    (soma, i) => soma + (Number(i['quantidade']) || 0),
-    0,
-  );
+const unidadesDe = (venda: VendaListada) => venda.itens.reduce((soma, i) => soma + (Number(i.quantidade) || 0), 0);
 
 export function TelaDoHistorico() {
   const {
@@ -44,8 +44,17 @@ export function TelaDoHistorico() {
     fonteIndicadores,
     observarMudancas,
   } = useDependenciasDoHistorico();
-  const listasComVendas = useMemo(() => ({ ...listas, vendas: listas.vendas ?? STORE_VENDAS_VAZIA }), [listas]);
-  const dados = useValores(listasComVendas, SEM_DADOS);
+  const stores = useMemo(
+    () => ({
+      vendas: listas.vendas ?? STORE_VENDAS_VAZIA,
+      origens: listas.origens,
+      categorias: listas.categorias,
+      colecoes: listas.colecoes,
+    }),
+    [listas],
+  );
+  const dados = useValores(stores, SEM_DADOS);
+  const produtos = useProdutosDaTela(listas.produtos, listas.saldos);
   const [origemInicial] = useState(() => origemAtual.getState().valor);
   const h = useHistorico({
     ...dados,
@@ -55,15 +64,15 @@ export function TelaDoHistorico() {
     ...(fonteIndicadores ? { fonteIndicadores } : {}),
     ...(observarMudancas ? { observarMudancas } : {}),
   });
-  const [editando, setEditando] = useState<ObjetoDeTelaV1 | null>(null);
+  const [editando, setEditando] = useState<VendaListada | null>(null);
   const [cancelandoId, setCancelandoId] = useState<string | null>(null);
   // Só leitura (F12-T04, AF-17; D-47): sem a ação, ou com a empresa suspensa ou a loja encerrada, os botões somem.
   const podeEditar = usePodeOpcional('venda.editar', true);
   const podeCancelar = usePodeOpcional('venda.cancelar', true);
 
   const nomes = useMemo(() => {
-    const porId = (lista: readonly ObjetoDeTelaV1[]) =>
-      new Map(lista.map((o) => [o.id, typeof o['nome'] === 'string' ? o['nome'] : undefined]));
+    const porId = (lista: readonly { readonly id: string; readonly nome: string }[]) =>
+      new Map(lista.map((o) => [o.id, o.nome]));
     return { categorias: porId(h.categoriasEmOrdem), colecoes: porId(h.colecoesEmOrdem) };
   }, [h.categoriasEmOrdem, h.colecoesEmOrdem]);
   const nomeDaCategoria = useCallback((id: string) => nomes.categorias.get(id), [nomes]);
@@ -75,11 +84,11 @@ export function TelaDoHistorico() {
     return r;
   };
 
-  const cancelarVenda = async (venda: ObjetoDeTelaV1) => {
+  const cancelarVenda = async (venda: VendaListada) => {
     const confirmado = await confirmDialog({
       title: t('vendas.cancelar.titulo'),
       message: t('vendas.cancelar.mensagem', {
-        valor: formatarReaisV1(Number(venda['valorTotal']) || 0),
+        valor: formatarCentavosV1(centavos(Math.round(venda.totalCentavos))),
         unidades: unidadesDe(venda),
       }),
       confirmText: t('vendas.cancelar.confirmar'),
@@ -171,7 +180,7 @@ export function TelaDoHistorico() {
           key={editando.id}
           venda={editando}
           origens={h.origensEmOrdem}
-          produtos={dados.produtos}
+          produtos={produtos}
           editar={salvarEdicao}
           veCusto={veCusto}
           nomes={{ categoria: nomeDaCategoria, colecao: nomeDaColecao }}

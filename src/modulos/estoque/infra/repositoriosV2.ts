@@ -1,8 +1,8 @@
 // Repositório v2 do estoque (F6-T02.c; D-43, D-59, D-74, D-84; A3, M14): `Depositos` (entidade da empresa, com
 // `lojaIds`), o contador `Estoques/{depositoId}` criado junto com o depósito, o depósito padrão em
 // `Lojas/{l}/Configuracoes/estoque` e os casos de uso v2 (`aplicacao/estoqueV2.ts`). A sessão recebe os depósitos
-// como entidades, com `padrao` vindo da configuração da loja, e os saldos da loja (F13-T01; o formato de hoje das telas
-// fica em `ui/listasDaTelaV1.ts`). O catálogo, abaixo do estoque, recebe pelo `app/` a porta `paraOCatalogo` (o
+// como entidades, com `padrao` vindo da configuração da loja, e os saldos da loja (F13-T01; desde a F13-T06, sem o
+// formato de hoje das telas). O catálogo, abaixo do estoque, recebe pelo `app/` a porta `paraOCatalogo` (o
 // acerto do campo de estoque do formulário).
 // A exclusão do depósito é retomável (F11-T07.a, D-95 e D-96; `aplicacao/exclusaoDoDeposito.ts`).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';

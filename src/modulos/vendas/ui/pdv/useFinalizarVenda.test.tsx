@@ -15,6 +15,7 @@ import { adicionarAoCarrinho, type ProdutoDoCarrinho } from '../../dominio/check
 import { criarCarrinhoDaSessao, DESCONTO_MANUAL_ZERADO, type StoreDoCarrinho } from '../carrinho';
 import { criarStoreDeVendasPendentes } from '../vendasPendentes';
 import { useFinalizarVenda, type RegistrarVenda } from './useFinalizarVenda';
+import { vendaDoPdvDeTeste } from '../../../../../tests/suporte/vendaDoPdv';
 
 const botton: ProdutoDoCarrinho = {
   produtoId: 'p1',
@@ -25,8 +26,12 @@ const botton: ProdutoDoCarrinho = {
   colecaoId: null,
 };
 const adesivo: ProdutoDoCarrinho = { ...botton, produtoId: 'p2', nome: 'Adesivo' };
-/** A venda como o PDV a envia (`vendaDoPdvV2`): o total em centavos. */
-const VENDA = { totalCentavos: 2000 };
+/** A venda como o PDV a envia (`vendaDoPdvV2`): R$ 20,00 em 2 Bottons, no pix (F13-T06: a venda inteira, tipada). */
+const VENDA = vendaDoPdvDeTeste({
+  origem: { id: 'o1', nome: 'Feira' },
+  formaId: 'pix',
+  linhas: [{ produtoId: 'p1', nome: 'Botton', quantidade: 2, precoCentavos: 1000 }],
+});
 
 let carrinho: StoreDoCarrinho;
 let sucessos: string[];

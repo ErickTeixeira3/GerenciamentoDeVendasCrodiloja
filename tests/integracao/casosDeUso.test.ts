@@ -3,7 +3,12 @@
 // aparelhos têm caches separados, como dois tablets: o que um grava só chega ao outro pelo servidor.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { configDePagamentosDeLegado } from '@modulos/pagamentos/publico/dominio';
-import { calcularCheckoutV2, vendaDoPdvV2, type ItemDoCarrinho } from '@modulos/vendas/publico/dominio';
+import {
+  calcularCheckoutV2,
+  vendaDoPdvV2,
+  type ItemDoCarrinho,
+  type VendaDoPdvV2,
+} from '@modulos/vendas/publico/dominio';
 import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import {
   APP_VERSAO,
@@ -18,6 +23,7 @@ import {
   type Aparelho,
 } from './suporte';
 import { valoresDe } from '../suporte/contextoV2';
+import { edicaoDeTeste, vendaDoPdvDeTeste, type EdicaoDeTeste, type LinhaDeTeste } from '../suporte/vendaDoPdv';
 
 let a: Aparelho;
 let b: Aparelho;
@@ -99,21 +105,25 @@ beforeEach(async () => {
   ]);
 });
 
-const VENDA = {
-  origemId: 'o1',
-  eventoNome: 'Feira',
-  depositoId: 'd1',
-  valorTotal: 25,
-  subtotal: 25,
-  desconto: 0,
-  formaPagamento: 'pix',
-  itens: [
-    { produtoId: 'p1', nome: 'Botton', quantidade: 2, precoUnitario: 5, subtotal: 10 },
-    { produtoId: 'p2', nome: 'Chaveiro', quantidade: 1, precoUnitario: 15, subtotal: 15 },
-  ],
-};
+// F13-T06 (AF-25): a venda vai como o PDV a manda (`vendaDoPdvV2`), e a edição como a tela do histórico a manda
+// (`EdicaoDaVendaV2`); os números são os mesmos de antes (R$ 25,00 em 2 Bottons e 1 Chaveiro, no pix).
+const LINHAS: readonly LinhaDeTeste[] = [
+  { produtoId: 'p1', nome: 'Botton', quantidade: 2, precoCentavos: 500 },
+  { produtoId: 'p2', nome: 'Chaveiro', quantidade: 1, precoCentavos: 1500 },
+];
 
-async function registrar(aparelho: Aparelho, venda: Record<string, unknown> = VENDA) {
+const VENDA = vendaDoPdvDeTeste({
+  origem: { id: 'o1', nome: 'Feira' },
+  deposito: { depositoId: 'd1', depositoNome: null },
+  formaId: 'pix',
+  linhas: LINHAS,
+});
+
+/** A edição da VENDA, no mesmo depósito, com o que o teste muda. */
+const edicao = (mudar: Partial<EdicaoDeTeste> = {}) =>
+  edicaoDeTeste({ origem: { id: 'o1', nome: 'Feira' }, depositoId: 'd1', linhas: LINHAS, ...mudar });
+
+async function registrar(aparelho: Aparelho, venda: VendaDoPdvV2 = VENDA) {
   const r = await aparelho.sessao.casosDeUso.vendas.registrar(venda);
   if (!r.ok) throw new Error(r.erro.codigo);
   return r.valor;
@@ -342,7 +352,7 @@ describe('cancelarVenda (M1)', () => {
     const { id, noServidor } = await registrar(a);
     await noServidor;
     expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 2, p2: 4 } });
-    expect((await a.sessao.casosDeUso.vendas.editar(id, { ...VENDA, depositoId: 'd2' })).ok).toBe(true);
+    expect((await a.sessao.casosDeUso.vendas.editar(id, edicao({ depositoId: 'd2' }))).ok).toBe(true);
     expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 4, p2: 5 } });
     expect(await a.ler(`${EMPRESA}/Estoques/d2`)).toMatchObject({ porVariante: { p1: -2, p2: -1 } });
 
@@ -357,7 +367,7 @@ describe('editarVenda (M2)', () => {
     const { id, noServidor } = await registrar(a);
     await noServidor;
     expect((await a.sessao.casosDeUso.vendas.cancelar(id)).ok).toBe(true);
-    const r = await b.sessao.casosDeUso.vendas.editar(id, { ...VENDA, observacoes: 'mudou' });
+    const r = await b.sessao.casosDeUso.vendas.editar(id, edicao({ observacoes: 'mudou' }));
     expect(r.ok ? null : r.erro.codigo).toBe('vendas.canceladaNaoEdita');
     expect(await a.ler(`${LOJA}/Vendas/${id}`)).toMatchObject({ status: 'cancelada', observacoes: '' });
   });
@@ -365,11 +375,11 @@ describe('editarVenda (M2)', () => {
   it('conflito de versão (M2): edição com versaoEsperada desatualizada é recusada', async () => {
     const { id, noServidor } = await registrar(a);
     await noServidor;
-    expect(await a.sessao.casosDeUso.vendas.editar(id, { ...VENDA, observacoes: 'primeira' })).toEqual({
+    expect(await a.sessao.casosDeUso.vendas.editar(id, edicao({ observacoes: 'primeira' }))).toEqual({
       ok: true,
       valor: undefined,
     });
-    const r = await b.sessao.casosDeUso.vendas.editar(id, { ...VENDA, observacoes: 'segunda', versaoEsperada: 1 });
+    const r = await b.sessao.casosDeUso.vendas.editar(id, edicao({ observacoes: 'segunda', versaoEsperada: 1 }));
     expect(r.ok ? null : r.erro.codigo).toBe('concorrencia.conflito');
     expect(await a.ler(`${LOJA}/Vendas/${id}`)).toMatchObject({ observacoes: 'primeira', versao: 2 });
   });
@@ -377,7 +387,7 @@ describe('editarVenda (M2)', () => {
   it('a edição relê a venda gravada e aplica a diferença no depósito original', async () => {
     const { id, noServidor } = await registrar(a);
     await noServidor;
-    const editada = { ...VENDA, itens: [{ ...VENDA.itens[0], quantidade: 3, subtotal: 15 }] };
+    const editada = edicao({ linhas: [{ produtoId: 'p1', nome: 'Botton', quantidade: 3, precoCentavos: 500 }] });
     expect((await b.sessao.casosDeUso.vendas.editar(id, editada)).ok).toBe(true);
     expect(await a.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 1, p2: 5 } });
     expect(await a.ler(`${EMPRESA}/Auditoria/Venda-${id}-2`)).toMatchObject({ evento: 'VendaEditada' });

@@ -211,6 +211,19 @@ describe('historicoV2 (F7-T06; M11, D-13, D-29, D-30)', () => {
     });
   });
 
+  it('sem preço de tabela, vale o praticado; sem subtotal, o preço vezes a quantidade', () => {
+    expect(diferencaGravadaDoItem({ quantidade: 3, precoUnitario: 2.5 })).toEqual({
+      temDiferenca: false,
+      subtotalOriginalCentavos: 750,
+      subtotalPraticadoCentavos: 750,
+    });
+    expect(diferencaGravadaDoItem({ quantidade: 2, precoUnitarioCentavos: 600, precoTabelaCentavos: 700 })).toEqual({
+      temDiferenca: true,
+      subtotalOriginalCentavos: 1400,
+      subtotalPraticadoCentavos: 1200,
+    });
+  });
+
   it('converte formato legado em reais e lida com venda total zero ao filtrar por item', () => {
     const vLegado: VendaDoHistorico = {
       id: 'legado',

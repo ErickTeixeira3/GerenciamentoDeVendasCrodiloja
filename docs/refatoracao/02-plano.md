@@ -2347,7 +2347,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 - **F13-T06 · Histórico e edição** (AF-25).
   - Saem `vendaParaTelaV1.ts` e `vendaDaTelaV1.ts`.
   - O histórico e a edição usam a venda v2.
-  - Status: planejada.
+  - Status: concluída (R-0218). O histórico e a edição leem a `VendaListada` (a `VendaV2` gravada, com o id, a versão e o custo de cada item, em centavos) e as coleções da sessão como entidades (origens, produtos com os saldos, pelo novo `catalogo/publico/ui/produtosDaTela.ts`, categorias e coleções); a exibição e a digitação continuam em reais (D-81). O `editar` recebe a edição v2 (`EdicaoDaVendaV2`: as escolhas da tela e o cálculo do `calcularEdicaoV2`, em centavos), e o `registrar`, só a venda do PDV (`VendaDoPdvV2`): os ramos do formato de tela saíram do repositório, com o `vendas.ouvirParaTelaV1`. Saíram do `src/` o `vendaParaTelaV1.ts` e o `vendaDaTelaV1.ts` (o que as migrações M012 e a reversão do corte usam foi para `scripts/migrations/lib/v1/`; o que é genérico, para `vendas/infra/documentoGravado.ts` e `vendaDoHistorico.ts`), o `src/app/listasDaTelaV1.ts` (`sessao.listasDaTelaV1`) e os `ui/listasDaTelaV1.ts` de origens, catálogo e precificação. Sem uso depois disso, saíram também o `src/plataforma/infra/telaV1.ts` e o `src/plataforma/ui/dados/listaDaTelaV1.ts` (adiantados da T07, para o `knip` dar 0). Os testes de integração e de unidade mandam a venda do PDV e a edição v2 (`tests/suporte/vendaDoPdv.ts`), com os mesmos números (D-97, B).
 - **F13-T07 · Remoção final e código morto** (AF-25, AF-33, AF-34, DoD-04, DoD-14).
   - **Saem:**
     - `telaV1.ts`, `ajusteDaTelaV1` e `src/modulos/precificacao/dominio/legado.ts`;
