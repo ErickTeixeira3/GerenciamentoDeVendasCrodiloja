@@ -11,7 +11,7 @@ import { Lightbox } from '@plataforma/ui/componentes/Lightbox';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { AcaoDaAba } from '@plataforma/ui/layout/ProvedorDasAbas';
-import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
+import { PermissaoGate } from '@plataforma/ui/sessao/PermissaoGate';
 import { useDependenciasDoCatalogo } from '../dependencias';
 import { CampoDeBusca } from '../filtros/CampoDeBusca';
 import { FiltrosDeClassificacao } from '../filtros/FiltrosDeClassificacao';
@@ -31,7 +31,6 @@ type Formulario = { readonly produto: ProdutoDaTela | null } | null;
 
 export default function AbaDeProdutos() {
   const { listas, acoes } = useDependenciasDoCatalogo();
-  const podeEditar = usePodeOpcional('catalogo.editar', true);
   const classificacoes = useMemo(() => ({ categorias: listas.categorias, colecoes: listas.colecoes }), [listas]);
   const dados = useValores(classificacoes, SEM_CLASSIFICACOES);
   const produtos = useProdutosDaTela(listas.produtos, listas.saldos);
@@ -83,13 +82,13 @@ export default function AbaDeProdutos() {
 
   return (
     <div className={css.aba}>
-      {podeEditar && (
+      <PermissaoGate acao="catalogo.editar" escrita>
         <AcaoDaAba>
           <button type="button" onClick={() => setFormulario({ produto: null })} className={css.novo}>
             <Plus size={16} aria-hidden="true" /> {t('catalogo.lista.novo')}
           </button>
         </AcaoDaAba>
-      )}
+      </PermissaoGate>
 
       <div className={filtrosCss.caixa}>
         <div className={filtrosCss.linha}>

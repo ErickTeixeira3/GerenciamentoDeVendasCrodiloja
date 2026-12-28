@@ -251,6 +251,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0225](#r-0225) | 2026-12-28 | F14-T02.a | Operações da empresa sem loja inventada: o admin e o aceite do convite abrem a sessão da empresa (`abrirEmpresa`, sem loja; coleção de loja recusada) no lugar da loja `'principal'`, e o contador de uso sem fuso recusa as vendas do mês (AF-48); divisão da T02 em T02.a a T02.f | Não |
 | [R-0226](#r-0226) | 2026-12-28 | F14-T02.b | Registros do domínio montados no `app/` (`registrosDoDominio.ts`): saem as 9 constantes congeladas nos módulos, o registro vira parâmetro do domínio e das telas, o de relatórios é instanciado e a montagem confere as ações citadas (AF-29); ficam congelados a composição dos motores (D-73), o `checkout@1` e as formas das migrações | Não |
 | [R-0227](#r-0227) | 2026-12-28 | F14-T02.c | O recurso do plano chega às seções e às abas, herdado do módulo de interface e conferido contra a parte de dados, e a visibilidade pergunta por ele; as fontes de alerta são montadas na composição e rodam na faixa de avisos do shell quando `Configuracoes/alertas` as liga, sem leitura a mais enquanto não houver fonte (AF-29, D-103); limite total do bundle a 478,5 kB (D-79) | Não |
+| [R-0228](#r-0228) | 2026-12-28 | F14-T02.d | O `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui/sessao` (o `PermissaoGate` com `escrita` e lista de ações) e são usados nas telas da empresa, de produtos e de estoque onde a permissão só decide o que aparece; onde ela vira valor, fica o `usePodeOpcional` (AF-29) | Não |
 
 ## Modelo de entrada
 
@@ -8174,3 +8175,48 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado: a F14 sai na R12 (D-99).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T02.d (o `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui` e passam a ser usados nas telas).
+
+## R-0228
+
+**2026-12-28 · F14-T02.d · O `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui` e são usados nas telas (AF-29)**
+
+- **Decisões e IDs:** F14-T02 (subtarefa d); AF-29 ("`PermissaoGate` e `RecursoGate` só aparecem nos testes"); F8-T03 e R-0161, que citam o `PermissaoGate`; plano §4.2, §4.7 e §4.8; D-47 (a pergunta é "pode fazer esta ação?") e D-59.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0228)` na mensagem, sem a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Os gates na `plataforma/ui`:** `src/app/gates/PermissaoGate.tsx`, `RecursoGate.tsx` e `gates.test.tsx` foram movidos com `git mv` para `src/plataforma/ui/sessao/`. Ficam ao lado da store e dos hooks da sessão, onde as telas dos módulos podem importá-los: a `ui` de um módulo não importa o `app/`.
+  2. **O `PermissaoGate`:**
+     - ganha o `escrita`, que exige também a sessão em escrita, como o `usePodeOpcional(acao, true)` das telas (F12-T04): os botões somem com a empresa suspensa ou a loja encerrada;
+     - a `acao` aceita uma lista, e qualquer ação dela basta, como o `acoesQualquer` das seções;
+     - passa a usar o `usePodeOpcional`, que ganhou a lista. Com a sessão, o resultado é o mesmo do `usePode` (sempre, no app). Sem a sessão, mostra o conteúdo, como os testes isolados das telas já esperavam do hook.
+  3. **As telas usam o gate onde a permissão só decide o que aparece:**
+     - `src/modulos/empresa/ui/TelaDaEmpresa.tsx`:
+       - a assinatura (`assinatura.ver`);
+       - "Nova loja" (`loja.criar`, em escrita);
+       - "Encerrar loja" (`loja.encerrar`, em escrita, junto com o `podeEncerrarLoja`);
+       - o bloco da exportação (qualquer das duas ações) e os botões da empresa e da loja.
+
+       Saíram da tela o `usePode` e o `soLeitura`;
+     - `src/modulos/catalogo/ui/produtos/AbaDeProdutos.tsx` ("Novo produto") e `CartaoDoProduto.tsx` (as ações de editar), com `catalogo.editar` em escrita;
+     - `src/modulos/estoque/ui/estoque/AbaDeEstoque.tsx`: a barra (transferir ou repor), "Transferir" e "Repor", em escrita.
+
+     Onde a permissão vira um valor, a tela continua com o `usePodeOpcional`, que já perguntava pela ação: um campo desabilitado (formas de pagamento), um callback passado ou não (promoções, origens e histórico), a finalização do PDV, o custo no cartão e o seletor de origem.
+
+     O `RecursoGate` não entra em nenhuma tela: nenhuma função depende hoje de um recurso do plano, e esconder alguma por recurso seria uma regra nova (AGENTS §2.6). O recurso chega às seções e às abas pelo `requerRecurso` (R-0227) e aos slots pelo `requerRecurso` da contribuição.
+  4. **Plano §4.2:** a árvore de pastas põe os dois gates em `plataforma/ui/sessao`.
+- **Nada muda para quem usa:** cada troca de `{pode && …}` por `<PermissaoGate>` mostra o mesmo conteúdo nas mesmas condições. Checklist e matriz ficam sem mudança.
+- **Testes:**
+  - `src/plataforma/ui/sessao/gates.test.tsx`, com 2 casos novos:
+    - numa lista, qualquer ação basta, e em escrita o gate some com a sessão só de leitura;
+    - fora de um `ProvedorDaSessao`, o gate mostra o conteúdo;
+  - os testes das telas tocadas (empresa, catálogo e estoque) e o de extensão (`tests/extensao/`, com o import novo) passam sem mudança nos casos.
+- **Verificações:**
+  - `tsc`, `lint:base`, `format:check` e `check:dependencias` (755 módulos, 0 violações): ok;
+  - `check:bundle`: abertura 139,42 kB, depois do login 260,74 kB e total 477,85 kB, todos dentro dos limites;
+  - `vitest run`: `238` arquivos e `1.296` testes aprovados (2 casos novos);
+  - `npm run test:e2e`: `76` aprovados (6,6 min);
+  - o `verify` roda no pre-commit.
+- **MAPA:** linha nova "`src/app/gates/PermissaoGate.tsx` e `RecursoGate.tsx`". **Plano:** F14-T02 em andamento, com as T02.a a T02.d concluídas.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado: a F14 sai na R12 (D-99).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T02.e (os provedores do `AppShell` entram por um ponto de extensão).

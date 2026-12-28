@@ -13,8 +13,6 @@ import {
 } from './moduloDeExemplo';
 import { TelaDoExemplo } from './TelaDoExemplo';
 import { criarComposicaoDoApp } from '@app/composicao';
-import { PermissaoGate } from '@app/gates/PermissaoGate';
-import { RecursoGate } from '@app/gates/RecursoGate';
 import { MODULOS_DE_DADOS } from '@app/modulos';
 import { MODULOS_DE_UI } from '@app/modulos.ui';
 import { configDePagamentosDasFormas } from '@modulos/pagamentos/publico/dominio';
@@ -33,7 +31,9 @@ import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria
 import { montarAbas, montarSecoes, montarSlots, type ModuloUiDef } from '@plataforma/registros/modulo';
 import { criarPontosDeSlot } from '@plataforma/registros/slots';
 import { ProvedorDeSlots, Slot, type ComponenteDeSlot } from '@plataforma/ui/layout/Slots';
+import { PermissaoGate } from '@plataforma/ui/sessao/PermissaoGate';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
+import { RecursoGate } from '@plataforma/ui/sessao/RecursoGate';
 import { vendaDoPdvDeTeste } from '../suporte/vendaDoPdv';
 import { REGISTROS, REGISTROS_DO_CHECKOUT } from '../suporte/registros';
 

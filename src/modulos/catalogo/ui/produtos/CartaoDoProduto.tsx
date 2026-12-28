@@ -8,6 +8,7 @@ import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
 import { Slot } from '@plataforma/ui/layout/Slots';
 import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
+import { PermissaoGate } from '@plataforma/ui/sessao/PermissaoGate';
 import type { ProdutoDaTela } from './produtoDaTela';
 import css from './CartaoDoProduto.module.css';
 
@@ -35,7 +36,6 @@ export const CartaoDoProduto = memo(function CartaoDoProduto({
   aoAmpliarFoto,
 }: PropsDoCartao) {
   const veCusto = usePodeOpcional('custo.ver');
-  const podeEditar = usePodeOpcional('catalogo.editar', true);
   const inativo = !p.ativo;
   const negativo = p.estoque < 0;
   const lucro = veCusto ? lucroDe(p) : null;
@@ -95,7 +95,7 @@ export const CartaoDoProduto = memo(function CartaoDoProduto({
             <div className={css.custo}>{formatarCentavosV1(p.custoCentavos ?? ZERO)}</div>
           </div>
         )}
-        {podeEditar && (
+        <PermissaoGate acao="catalogo.editar" escrita>
           <div className={css.acoes}>
             <button
               type="button"
@@ -125,7 +125,7 @@ export const CartaoDoProduto = memo(function CartaoDoProduto({
               <Trash2 size={15} aria-hidden="true" />
             </button>
           </div>
-        )}
+        </PermissaoGate>
       </div>
     </div>
   );

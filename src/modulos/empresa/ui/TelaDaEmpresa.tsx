@@ -7,7 +7,7 @@ import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
-import { usePode, useSessao } from '@plataforma/ui/sessao/useSessao';
+import { PermissaoGate } from '@plataforma/ui/sessao/PermissaoGate';
 
 import type { DadosDaEmpresaParaTela } from '../aplicacao/empresa';
 import { podeEncerrarLoja } from '../aplicacao/empresaRegras';
@@ -28,12 +28,6 @@ function baixarArquivo(nome: string, conteudo: string, tipo: string): void {
 
 export function TelaDaEmpresa() {
   const { repositorio } = useDependenciasDaEmpresa();
-  const soLeitura = useSessao((s) => s.soLeitura);
-  const veAssinatura = usePode('assinatura.ver');
-  const criaLoja = usePode('loja.criar') && !soLeitura;
-  const encerraLoja = usePode('loja.encerrar') && !soLeitura;
-  const exportaEmpresa = usePode('auditoria.exportarEmpresa');
-  const exportaLoja = usePode('auditoria.exportarLoja');
 
   const [dados, setDados] = useState<DadosDaEmpresaParaTela | null>(null);
   const [modalLoja, setModalLoja] = useState(false);
@@ -135,65 +129,67 @@ export function TelaDaEmpresa() {
         <h1 className={css.titulo}>{dados?.empresa.nome ?? t('empresa.titulo')}</h1>
       </div>
 
-      {dados && veAssinatura && (
-        <section className={css.bloco}>
-          <div className={css.blocoTopo}>
-            <h2 className={css.subtitulo}>{t('empresa.assinatura')}</h2>
-            <span className={css.badge}>
-              {dados.empresa.assinatura.planoId} · {t(`empresa.situacao.${dados.empresa.situacao}`)}
-            </span>
-          </div>
-          <div className={css.gradeUso}>
-            <div className={css.cartaoUso}>
-              <span className={css.rotuloUso}>{t('empresa.uso.lojas')}</span>
-              <strong className={css.valorUso}>
-                {formatarLimite(dados.uso.lojas, dados.empresa.assinatura.limites.lojas)}
-              </strong>
+      {dados && (
+        <PermissaoGate acao="assinatura.ver">
+          <section className={css.bloco}>
+            <div className={css.blocoTopo}>
+              <h2 className={css.subtitulo}>{t('empresa.assinatura')}</h2>
+              <span className={css.badge}>
+                {dados.empresa.assinatura.planoId} · {t(`empresa.situacao.${dados.empresa.situacao}`)}
+              </span>
             </div>
-            <div className={css.cartaoUso}>
-              <span className={css.rotuloUso}>{t('empresa.uso.produtos')}</span>
-              <strong className={css.valorUso}>
-                {formatarLimite(dados.uso.produtos, dados.empresa.assinatura.limites.produtos)}
-              </strong>
+            <div className={css.gradeUso}>
+              <div className={css.cartaoUso}>
+                <span className={css.rotuloUso}>{t('empresa.uso.lojas')}</span>
+                <strong className={css.valorUso}>
+                  {formatarLimite(dados.uso.lojas, dados.empresa.assinatura.limites.lojas)}
+                </strong>
+              </div>
+              <div className={css.cartaoUso}>
+                <span className={css.rotuloUso}>{t('empresa.uso.produtos')}</span>
+                <strong className={css.valorUso}>
+                  {formatarLimite(dados.uso.produtos, dados.empresa.assinatura.limites.produtos)}
+                </strong>
+              </div>
+              <div className={css.cartaoUso}>
+                <span className={css.rotuloUso}>{t('empresa.uso.depositos')}</span>
+                <strong className={css.valorUso}>
+                  {formatarLimite(dados.uso.depositos, dados.empresa.assinatura.limites.depositos)}
+                </strong>
+              </div>
+              <div className={css.cartaoUso}>
+                <span className={css.rotuloUso}>{t('empresa.uso.membros')}</span>
+                <strong className={css.valorUso}>
+                  {formatarLimite(dados.uso.membros, dados.empresa.assinatura.limites.membros)}
+                </strong>
+              </div>
+              <div className={css.cartaoUso}>
+                <span className={css.rotuloUso}>{t('empresa.uso.fotos')}</span>
+                <strong className={css.valorUso}>
+                  {formatarLimite(dados.uso.fotos, dados.empresa.assinatura.limites.fotos)}
+                </strong>
+              </div>
+              <div className={css.cartaoUso}>
+                <span className={css.rotuloUso}>{t('empresa.uso.vendasMes', { mes: dados.uso.mesReferencia })}</span>
+                <strong className={css.valorUso}>
+                  {formatarLimite(dados.uso.vendasMes, dados.empresa.assinatura.limites.vendasMes)}
+                </strong>
+              </div>
             </div>
-            <div className={css.cartaoUso}>
-              <span className={css.rotuloUso}>{t('empresa.uso.depositos')}</span>
-              <strong className={css.valorUso}>
-                {formatarLimite(dados.uso.depositos, dados.empresa.assinatura.limites.depositos)}
-              </strong>
-            </div>
-            <div className={css.cartaoUso}>
-              <span className={css.rotuloUso}>{t('empresa.uso.membros')}</span>
-              <strong className={css.valorUso}>
-                {formatarLimite(dados.uso.membros, dados.empresa.assinatura.limites.membros)}
-              </strong>
-            </div>
-            <div className={css.cartaoUso}>
-              <span className={css.rotuloUso}>{t('empresa.uso.fotos')}</span>
-              <strong className={css.valorUso}>
-                {formatarLimite(dados.uso.fotos, dados.empresa.assinatura.limites.fotos)}
-              </strong>
-            </div>
-            <div className={css.cartaoUso}>
-              <span className={css.rotuloUso}>{t('empresa.uso.vendasMes', { mes: dados.uso.mesReferencia })}</span>
-              <strong className={css.valorUso}>
-                {formatarLimite(dados.uso.vendasMes, dados.empresa.assinatura.limites.vendasMes)}
-              </strong>
-            </div>
-          </div>
-        </section>
+          </section>
+        </PermissaoGate>
       )}
 
       {dados && (
         <section className={css.bloco}>
           <div className={css.blocoTopo}>
             <h2 className={css.subtitulo}>{t('empresa.lojas')}</h2>
-            {criaLoja && (
+            <PermissaoGate acao="loja.criar" escrita>
               <button type="button" onClick={() => setModalLoja(true)} className={css.primario}>
                 <Plus size={15} />
                 <span>{t('empresa.novaLoja')}</span>
               </button>
-            )}
+            </PermissaoGate>
           </div>
           <div className={css.lista}>
             {dados.lojas.map((l) => (
@@ -204,10 +200,12 @@ export function TelaDaEmpresa() {
                     {t(`empresa.situacao.${l.situacao}`)}
                   </span>
                 </div>
-                {encerraLoja && podeEncerrarLoja(dados.empresa.situacaoLojas, l.id) && (
-                  <button type="button" onClick={() => void encerrar(l.id, l.nome)} className={css.perigo}>
-                    {t('empresa.encerrarLoja')}
-                  </button>
+                {podeEncerrarLoja(dados.empresa.situacaoLojas, l.id) && (
+                  <PermissaoGate acao="loja.encerrar" escrita>
+                    <button type="button" onClick={() => void encerrar(l.id, l.nome)} className={css.perigo}>
+                      {t('empresa.encerrarLoja')}
+                    </button>
+                  </PermissaoGate>
                 )}
               </div>
             ))}
@@ -215,57 +213,53 @@ export function TelaDaEmpresa() {
         </section>
       )}
 
-      {(exportaEmpresa || exportaLoja) && (
+      <PermissaoGate acao={['auditoria.exportarEmpresa', 'auditoria.exportarLoja']}>
         <section className={css.bloco}>
           <h2 className={css.subtitulo}>{t('empresa.exportacao')}</h2>
           <div className={css.acoes}>
-            {exportaEmpresa && (
-              <>
-                <button
-                  type="button"
-                  disabled={ocupado}
-                  onClick={() => void exportar('empresa', 'json')}
-                  className={css.secundario}
-                >
-                  <Download size={14} />
-                  <span>{t('empresa.exportarEmpresaJson')}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={ocupado}
-                  onClick={() => void exportar('empresa', 'csv')}
-                  className={css.secundario}
-                >
-                  <Download size={14} />
-                  <span>{t('empresa.exportarEmpresaCsv')}</span>
-                </button>
-              </>
-            )}
-            {exportaLoja && (
-              <>
-                <button
-                  type="button"
-                  disabled={ocupado}
-                  onClick={() => void exportar('loja', 'json')}
-                  className={css.secundario}
-                >
-                  <Download size={14} />
-                  <span>{t('empresa.exportarLojaJson')}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={ocupado}
-                  onClick={() => void exportar('loja', 'csv')}
-                  className={css.secundario}
-                >
-                  <Download size={14} />
-                  <span>{t('empresa.exportarLojaCsv')}</span>
-                </button>
-              </>
-            )}
+            <PermissaoGate acao="auditoria.exportarEmpresa">
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => void exportar('empresa', 'json')}
+                className={css.secundario}
+              >
+                <Download size={14} />
+                <span>{t('empresa.exportarEmpresaJson')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => void exportar('empresa', 'csv')}
+                className={css.secundario}
+              >
+                <Download size={14} />
+                <span>{t('empresa.exportarEmpresaCsv')}</span>
+              </button>
+            </PermissaoGate>
+            <PermissaoGate acao="auditoria.exportarLoja">
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => void exportar('loja', 'json')}
+                className={css.secundario}
+              >
+                <Download size={14} />
+                <span>{t('empresa.exportarLojaJson')}</span>
+              </button>
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => void exportar('loja', 'csv')}
+                className={css.secundario}
+              >
+                <Download size={14} />
+                <span>{t('empresa.exportarLojaCsv')}</span>
+              </button>
+            </PermissaoGate>
           </div>
         </section>
-      )}
+      </PermissaoGate>
 
       <Modal aberto={modalLoja} aoFechar={() => setModalLoja(false)} rotulo={t('empresa.novaLoja')}>
         <form onSubmit={(e) => void criarLoja(e)} className={css.formulario}>

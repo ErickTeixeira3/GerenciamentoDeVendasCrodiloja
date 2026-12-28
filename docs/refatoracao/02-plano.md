@@ -564,7 +564,8 @@ src/
     composicao.ts  raízes de composição (D-72): a do app (Firebase, Auth e registros imutáveis) e a da sessão,
                    criada ao entrar em /e/:e/l/:l e descartada ao sair (repositórios, casos de uso, stores, listeners)
     providers/     Auth, Tema, I18n, Toast, Confirm, Conexao
-    gates/         AuthGate, EmpresaLojaGate, PermissaoGate, RecursoGate, VersionGate, ErrorBoundary
+    gates/         AuthGate, EmpresaLojaGate, VersionGate, ErrorBoundary (o PermissaoGate e o RecursoGate ficam na
+                   plataforma/ui, para as telas dos módulos, F14-T02.d)
     layout/        AppShell, Navbar, SeletorEmpresaLoja, SeletorOrigem, CentralDeAvisos (reservada, D-61)
   plataforma/
     dominio/       dinheiro (Centavos, Bp, Ajuste), quantidade (unidade e casas, E-12), datas, texto (busca
@@ -586,7 +587,8 @@ src/
                    ToggleSwitch, CurrencyInput, PercentInput, SearchInput, Badge, KpiCard, EmptyState,
                    MultiSelect, AdjustmentField, Spinner, Toast, ConfirmDialog), hooks genéricos
                    (useMediaQuery, useEscapeKey, usePersistentState, useAsyncAction, useOnlineStatus),
-                   tokens.css, base.css e temas (D-53)
+                   tokens.css, base.css e temas (D-53); sessao/: a store da sessão, os hooks e o PermissaoGate e o
+                   RecursoGate (F14-T02.d)
     config/        ambiente (env), marca (nome do sistema, D-66) e breakpoints
   modulos/
     catalogo/      produtos, variantes, tipos de produto, categorias, coleções, fotos, custos e disponibilidade
@@ -2398,7 +2400,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T02.d:** o `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui` e são usados nas telas;
     - **T02.e:** os provedores do `AppShell` entram por um ponto de extensão;
     - **T02.f:** o módulo de `tests/extensao/` passa pelo app montado.
-  - Status: em andamento. T02.a (R-0225), T02.b (R-0226) e T02.c (R-0227) concluídas.
+  - Status: em andamento. T02.a (R-0225), T02.b (R-0226), T02.c (R-0227) e T02.d (R-0228) concluídas.
 - **F14-T03 · Limites do plano na tela** (AF-28, AF-49, §4.6, D-59, D-102).
   - **Sessão:** carrega `Uso/atual`, que as regras passam a deixar ler a quem pode criar um cadastro com limite (D-102).
   - **Formulários com limite:** mostram "N de M" antes de salvar e exigem conexão.

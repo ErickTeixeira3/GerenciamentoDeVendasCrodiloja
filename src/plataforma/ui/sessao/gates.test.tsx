@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// Os gates da sessão (F4-T08.a; D-47, D-59), na `plataforma/ui` desde a F14-T02.d.
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -32,6 +33,36 @@ describe('PermissaoGate', () => {
     expect(screen.getByText('vender')).toBeTruthy();
     expect(screen.queryByText('sem permissão')).toBeNull();
     expect(screen.queryByText('criar loja')).toBeNull();
+  });
+
+  it('numa lista, qualquer ação basta; em escrita, some com a sessão só de leitura; sem sessão, mostra (F14-T02.d)', () => {
+    const soLeitura = criarStoreDaSessao(CONTA, CONTEXTO, GERENTE, ACOES, undefined, { soLeitura: true });
+    render(
+      <ProvedorDaSessao store={soLeitura}>
+        <PermissaoGate acao={['loja.criar', 'venda.registrar']}>
+          <p>alguma</p>
+        </PermissaoGate>
+        <PermissaoGate acao={['loja.criar']}>
+          <p>nenhuma</p>
+        </PermissaoGate>
+        <PermissaoGate acao="venda.registrar" escrita senao={<p>só leitura</p>}>
+          <p>vender em escrita</p>
+        </PermissaoGate>
+      </ProvedorDaSessao>,
+    );
+    expect(screen.getByText('alguma')).toBeTruthy();
+    expect(screen.queryByText('nenhuma')).toBeNull();
+    expect(screen.getByText('só leitura')).toBeTruthy();
+    expect(screen.queryByText('vender em escrita')).toBeNull();
+  });
+
+  it('fora de um ProvedorDaSessao (o teste isolado de uma tela), mostra o conteúdo', () => {
+    render(
+      <PermissaoGate acao="loja.criar" escrita>
+        <p>sem sessão</p>
+      </PermissaoGate>,
+    );
+    expect(screen.getByText('sem sessão')).toBeTruthy();
   });
 });
 
