@@ -29,6 +29,7 @@ import {
 } from '../../aplicacao/unidadeDeTrabalho';
 import type { CaminhosDeLeitura } from '../../tenancy/caminhos';
 import { erroDoFirebase } from '../firebase/erros';
+import { medirEscrita, medirLeitura } from '../firebase/medidorDeCusto';
 
 /** Troca os valores especiais pelos do SDK, em qualquer profundidade. */
 export function paraFirestore(valor: unknown, referencia: (alvo: Alvo) => DocumentReference): unknown {
@@ -60,6 +61,7 @@ export function criarUnidadeDeTrabalhoFirestore(db: Firestore, caminhos: Caminho
     const ref = referencia(op.alvo);
     const dados = paraFirestore(op.dados, referencia) as Record<string, unknown>;
     const alvo = destino as WriteBatch;
+    medirEscrita(op.alvo.colecao);
     if (op.tipo === 'criar') alvo.set(ref, dados);
     else if (op.tipo === 'mesclar') alvo.set(ref, dados, { merge: true });
     else alvo.update(ref, dados);
@@ -100,6 +102,7 @@ export function criarUnidadeDeTrabalhoFirestore(db: Firestore, caminhos: Caminho
           const { escritas, operacoes, fechar } = acumularEscritas();
           const ler = async (alvo: Alvo): Promise<Dados | null> => {
             const snap = await tx.get(referencia(alvo));
+            medirLeitura(alvo.colecao, snap);
             return snap.exists() ? snap.data() : null;
           };
           const resultado = await executar({

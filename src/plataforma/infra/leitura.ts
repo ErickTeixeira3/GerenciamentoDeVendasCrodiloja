@@ -25,6 +25,7 @@ import type { Alvo, Dados } from '../aplicacao/unidadeDeTrabalho';
 import type { CaminhosDeLeitura } from '../tenancy/caminhos';
 import { erroDoFirebase } from './firebase/erros';
 import { dadosDoSnapshot } from './dadosProvisorios';
+import { medirContagem, medirLeitura, medirOuvinte } from './firebase/medidorDeCusto';
 import {
   casaFiltroDocumento,
   compararValores,
@@ -129,9 +130,10 @@ const caminhoDoAlvo = (caminhos: CaminhosDeLeitura, alvo: Alvo): string =>
     ? caminhos.versao(alvo.colecao, alvo.id, alvo.versao)
     : caminhos.documento(alvo.colecao, alvo.id);
 
-async function consultarSnapshots(q: Query): Promise<readonly QueryDocumentSnapshot[]> {
+async function consultarSnapshots(q: Query, origem: string): Promise<readonly QueryDocumentSnapshot[]> {
   try {
     const snap = await getDocs(q);
+    medirLeitura(origem, snap);
     return snap.docs;
   } catch (causa) {
     const traduzido = erroDoFirebase(causa);
@@ -147,9 +149,18 @@ async function consultarSnapshots(q: Query): Promise<readonly QueryDocumentSnaps
   }
 }
 
-async function consultarQuery(q: Query): Promise<readonly DocumentoLido[]> {
-  const docs = await consultarSnapshots(q);
+async function consultarQuery(q: Query, origem: string): Promise<readonly DocumentoLido[]> {
+  const docs = await consultarSnapshots(q, origem);
   return docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) }));
+}
+
+/** O retrato de um listener passa pelo medidor de custo (F14-T04.a, só no emulador) antes de chegar a quem ouve. */
+function medido<S extends Parameters<ReturnType<typeof medirOuvinte>>[0]>(origem: string, aoMudar: (snap: S) => void) {
+  const medir = medirOuvinte(origem);
+  return (snap: S) => {
+    medir(snap);
+    aoMudar(snap);
+  };
 }
 
 export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura): Leitor {
@@ -157,6 +168,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
   const lerDocumento = async (alvo: Alvo): Promise<Dados | null> => {
     try {
       const snap = await getDoc(referencia(alvo));
+      medirLeitura(alvo.colecao, snap);
       return snap.exists() ? dadosDoSnapshot(snap) : null;
     } catch (causa) {
       const traduzido = erroDoFirebase(causa);
@@ -176,7 +188,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       const ref = collection(db, caminhos.colecao(chave));
       return onSnapshot(
         ordem ? query(ref, orderBy(ordem.campo, ordem.direcao)) : ref,
-        (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) }))),
+        medido(chave, (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) })))),
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
@@ -186,7 +198,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       const q = restricoes.length > 0 ? query(ref, ...restricoes) : ref;
       return onSnapshot(
         q,
-        (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) }))),
+        medido(chave, (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) })))),
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
@@ -204,18 +216,19 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       return onSnapshot(
         restricoes.length > 0 ? query(ref, ...restricoes) : ref,
         { includeMetadataChanges: true },
-        (snap) =>
+        medido(chave, (snap) =>
           aoMudar(
             snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) })),
             !snap.metadata.fromCache,
           ),
+        ),
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
     ouvirDocumento(alvo, aoMudar, aoFalhar) {
       return onSnapshot(
         referencia(alvo),
-        (snap) => aoMudar(snap.exists() ? dadosDoSnapshot(snap) : null),
+        medido(alvo.colecao, (snap) => aoMudar(snap.exists() ? dadosDoSnapshot(snap) : null)),
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
@@ -231,6 +244,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
     async lerDoServidor(alvo) {
       try {
         const snap = await getDocFromServer(referencia(alvo));
+        medirLeitura(alvo.colecao, snap);
         return snap.exists() ? dadosDoSnapshot(snap) : null;
       } catch (causa) {
         throw erroDoFirebase(causa);
@@ -243,7 +257,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
         orderBy('vigenteDesde', 'desc'),
         limit(1),
       );
-      const encontradas = await consultarQuery(q);
+      const encontradas = await consultarQuery(q, alvo.colecao);
       if (encontradas[0]) return encontradas[0].dados;
       const baseAlvo = alvo.id !== undefined ? { colecao: alvo.colecao, id: alvo.id } : { colecao: alvo.colecao };
       const v1 = await lerDocumento({ ...baseAlvo, versao: 1 });
@@ -253,12 +267,12 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
     async consultarColecao(chave, filtros, ordem = null, limite) {
       const restricoes = montarRestricoesFirestore(filtros, ordem, limite);
       const ref = collection(db, caminhos.colecao(chave));
-      return consultarQuery(restricoes.length > 0 ? query(ref, ...restricoes) : ref);
+      return consultarQuery(restricoes.length > 0 ? query(ref, ...restricoes) : ref, chave);
     },
     async consultarColecaoPaginada(chave, { filtros, ordem = null, limite, cursor = null }) {
       const tamanho = Math.max(1, Math.floor(limite));
       const restricoes = montarRestricoesFirestore(filtros, ordem, tamanho + 1, cursor);
-      const docs = await consultarSnapshots(query(collection(db, caminhos.colecao(chave)), ...restricoes));
+      const docs = await consultarSnapshots(query(collection(db, caminhos.colecao(chave)), ...restricoes), chave);
       const temMais = docs.length > tamanho;
       const pagina = temMais ? docs.slice(0, tamanho) : docs;
       return {
@@ -273,6 +287,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       const q = restricoes.length > 0 ? query(ref, ...restricoes) : ref;
       try {
         const snap = await getCountFromServer(q);
+        medirContagem(chave, snap.data().count);
         return snap.data().count;
       } catch (causa) {
         const traduzido = erroDoFirebase(causa);

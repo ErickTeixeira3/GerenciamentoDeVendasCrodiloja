@@ -2429,7 +2429,12 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Aceite:**
     - relatório de custo por fluxo no REGISTRO;
     - projeção da DoD-17 refeita com os números medidos.
-  - Status: planejada.
+  - **Subtarefas**, uma por commit:
+    - **T04.a:** o medidor de custo no adaptador do Firestore, só no build do emulador, e o E2E que mede cada fluxo, com o custo de hoje como linha de base;
+    - **T04.b:** o PDV sem `Estoques`: os saldos ligados só enquanto uma tela que os mostra está aberta;
+    - **T04.c:** o lucro do período sob pedido, com o período máximo confirmado pelo usuário (D-91), e o `VendasCustos` lido só nas vendas migradas (AF-50);
+    - **T04.d:** o `ops:cota` com o custo medido e o §10 refeito (DoD-17).
+  - Status: em andamento. T04.a (R-0235) concluída.
 - **F14-T05 · Falha de leitura com motivo** (AF-31, AF-51, §4.4).
   - **Leituras:** distinguem "não existe" de "não deu para ler" (`Result`).
   - **Erros:** nenhum `catch` engole o erro sem registrar.

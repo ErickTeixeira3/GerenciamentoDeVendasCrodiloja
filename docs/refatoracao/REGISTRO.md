@@ -258,6 +258,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0232](#r-0232) | 2026-12-28 | F14-T03.b | A conferência do limite lê o `Uso/atual` no servidor (`lerDoServidor` novo no `Leitor`) e recusa sem rede com `limite.semConexao`; sem limite, não lê nada; a sessão leva os limites e ouve o uso só com limite de cadastro e permissão (AF-28) | Não |
 | [R-0233](#r-0233) | 2026-12-28 | F14-T03.c | O "N de M" do plano nos formulários do produto, da foto, do depósito, do membro novo e da loja (`UsoDoPlano` e `useLimitesDoCadastro`, com o `useOnline` na `plataforma/ui`): com o limite atingido ou sem conexão, não salvam; sem limite, nada muda; item SHELL-41 (AF-28) | Não |
 | [R-0234](#r-0234) | 2026-12-28 | F14-T03.d | E2E do limite do plano (`tests/e2e/limites.spec.ts`, `@SHELL-41`) com um plano de teste de limite baixo (opção `limites` dos dados sintéticos): o "N de M" e o plano cheio nos produtos, o depósito sem conexão e a foto que volta e conta de novo (D-87); sem limite, nada muda; F14-T03 concluída (AF-28) | Não |
+| [R-0235](#r-0235) | 2026-12-28 | F14-T04.a | Medidor de custo no adaptador do Firestore, só no build do emulador (`medidorDeCusto.ts`: leituras cobradas, pedidos e escritas por coleção), e o E2E `custoDeLeituras.spec.ts`, com o relatório de custo por fluxo de hoje: o PDV ouve `Estoques` (AF-30) e o histórico relê as vendas e os `VendasCustos` a cada venda (AF-50); subtarefas da T04 no plano | Não |
 
 ## Modelo de entrada
 
@@ -8512,3 +8513,67 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma.
+
+## R-0235
+
+**2026-12-28 · F14-T04.a · O medidor de custo no Firestore e o custo de hoje de cada fluxo (AF-30, AF-50)**
+
+- **Decisões e IDs:**
+  - F14-T04, subtarefa a;
+  - AF-30 (o PDV ouve os saldos; a projeção sem medição) e AF-50 (os custos do histórico que a projeção não conta);
+  - D-91 (o lucro sob pedido, na T04.c);
+  - plano §10 e DoD-17.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0235)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação. A contagem do volume real de vendas, abaixo, leu só o backup local `2026-12-28-pos-r11`.
+- **Subtarefas da T04, no plano:**
+  - **T04.a:** o medidor e a medição de hoje (esta entrada);
+  - **T04.b:** o PDV sem `Estoques`;
+  - **T04.c:** o lucro sob pedido, com o período máximo confirmado pelo usuário (D-91), e o `VendasCustos` só nas vendas migradas (AF-50);
+  - **T04.d:** o `ops:cota` com o custo medido e o §10 refeito.
+- **O que foi feito:**
+  1. **O medidor** (`src/plataforma/infra/firebase/medidorDeCusto.ts`, novo): conta, por coleção (a chave declarada, como `empresa/Estoques`), as leituras que o Firestore cobraria, os pedidos que abrem uma consulta e as escritas. Só no modo `emulator`: no build de produção, `MEDINDO` é `false` e as funções não fazem nada. A página do emulador expõe `window.__crodilojaCusto` (`ler` e `zerar`) para o E2E. As regras de cobrança que ele segue:
+     - consulta e leitura avulsa: o resultado que veio do servidor, no mínimo 1; o que veio do cache não custa;
+     - contagem: 1 leitura a cada 1.000 entradas, no mínimo 1;
+     - listener: o 1º retrato, do cache ou do servidor, conta o resultado inteiro. É o que o servidor cobra ao abrir o app depois de 30 minutos sem ouvir, mesmo com o cache: quando o servidor só confirma o cache, o SDK não avisa, e o medidor não veria a leitura. Os retratos seguintes contam só o que chegou ou mudou no servidor; a escrita do próprio aparelho conta na confirmação, e não no retrato local (`hasPendingWrites`);
+     - escrita: cada documento de um lote ou de uma transação confirmada;
+     - as leituras das regras (`get` e `exists`) não passam pelo aparelho: a projeção da T04.d as conta pelos pedidos.
+  2. **Ligado aos adaptadores:**
+     - o leitor (`src/plataforma/infra/leitura.ts`): consultas, leituras avulsas, a leitura no servidor, a contagem e os quatro listeners que vão ao servidor, estes pelo ajudante `medido`;
+     - as participações (`src/plataforma/infra/participacoes/firestore.ts`): os membros da conta e as empresas;
+     - a unidade de trabalho (`src/plataforma/infra/unidadeDeTrabalho/firestore.ts`): as leituras da transação e as escritas.
+  3. **O E2E da medição** (`tests/e2e/custoDeLeituras.spec.ts`, novo, 3 casos): mede cada fluxo depois que o aparelho para de ler (duas medições iguais, com 1,5 s entre elas), grava a medição em `test-results/custo-de-leituras.json` e a mostra no console. Os casos caracterizam o custo de hoje, que as próximas subtarefas mudam:
+     - **[AF-30]** a abertura do PDV ouve `empresa/Estoques`, que o PDV não mostra (a T04.b inverte);
+     - **[AF-30]** a venda chega ao PDV de outro aparelho só pelos saldos (`{ 'empresa/Estoques': 1 }`);
+     - a venda grava 5 documentos (venda, depósito, resumo, uso e auditoria), como o §10 prevê;
+     - **[AF-50]** quem vê custo lê o `VendasCustos` de cada venda do histórico, também das v2, que não o têm (a T04.c inverte);
+     - **[AF-50]** cada venda, em qualquer aparelho, faz o histórico aberto noutro aparelho reler as vendas do período, para o lucro (a T04.c muda).
+- **Relatório de custo por fluxo** (dados sintéticos do E2E: 6 produtos, 2 depósitos, 3 categorias, 2 coleções, 2 origens e 4 vendas; a conta é a titular, que vê custo):
+
+  | Fluxo | Leituras | Pedidos | Escritas | Leituras por coleção |
+  |---|---:|---:|---:|---|
+  | Abertura a frio, até o PDV pronto | 42 | 23 | 1 | Produtos 6, ProdutosCustos 6, Resumos 4, Categorias 3, Usuarios 3, Empresas 3, Membros 3, Colecoes 2, Origens 2, Depositos 2, **Estoques 2**, e 1 em Sistema, Lojas, Configuracoes/estoque, RegrasPreco, Promocoes e Configuracoes/formasPagamento |
+  | Abertura com o cache do aparelho (recarga) | 46 | 30 | 1 | as mesmas coleções, com o resultado inteiro de cada listener (depois de 30 minutos, o servidor cobra tudo de novo), em mais pedidos (30, contra 23); sem os Resumos do ranking do PDV, que fica no cache do dia |
+  | Uma venda no PDV (o aparelho que vende) | 1 | 0 | 5 | Estoques 1 (a confirmação do saldo que ele mesmo gravou) |
+  | A mesma venda no PDV de outro aparelho | 1 | 0 | 0 | **Estoques 1** |
+  | Abrir a aba Vendas (quem vê custo) | 10 | 6 | 0 | Resumos 6, Vendas 2, **VendasCustos 2** |
+  | Uma venda noutro aparelho, com a aba Vendas aberta | 11 | 5 | 0 | Resumos 4, **Vendas 4**, **VendasCustos 2**, Estoques 1 |
+
+  As medições variam um pouco de uma rodada para outra, conforme o momento em que o listener dos resumos entrega o 1º retrato (a aba Vendas teve 7 e 10 leituras em rodadas seguidas). Com o volume do §10 (500 produtos, 10 depósitos, 300 vendas no dia de pico), a T04.d escala cada linha pelo número de documentos de cada coleção.
+- **Volume real de vendas** (backup local `2026-12-28-pos-r11`, só contagens): 195 vendas ativas, todas migradas (`legado`), em 6 dias de feira, com até 55 vendas num dia. No máximo 97 vendas numa janela de 7 dias, 116 em 31 dias e 195 em 92 dias. É a base da proposta do período máximo do lucro (T04.c).
+- **Testes:**
+  - `src/plataforma/infra/firebase/medidorDeCusto.test.ts` (6 casos, novo): consulta, leitura avulsa e cache; contagem; listener com o 1º retrato inteiro, mesmo do cache, as mudanças do servidor e a escrita local; consulta vazia; escritas e zerar; fora do emulador, nada;
+  - `tests/e2e/custoDeLeituras.spec.ts` (3 casos, novo).
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho`, `check:dependencias` e `check:caminhos`: ok;
+  - `knip`: 0;
+  - `check:bundle`: ok sem subir limites: abertura 139,64 kB (de 140), depois do login 261,48 kB (de 261,5) e total 479,85 kB (de 480). O `__crodilojaCusto` não aparece no build de produção (conferido no `dist/assets`);
+  - `npm run test:e2e -- tests/e2e/custoDeLeituras.spec.ts`: 3 aprovados, com o medidor final (as duas rodadas anteriores, com versões intermediárias do medidor, também passaram);
+  - `vitest run`: 242 arquivos e 1.320 testes aprovados;
+  - `npm run test:integracao`: 9 arquivos e 57 testes aprovados;
+  - `npm run test:e2e`: na 1ª rodada, nenhum teste rodou: o `tests/e2e/fase8.spec.ts` importa `scripts/admin/empresa`, que chega ao medidor pela unidade de trabalho, e no Node não há `import.meta.env` (`TypeError: Cannot read properties of undefined (reading 'MODE')`). O mesmo derrubaria o script de admin, que roda no Node. O `MEDINDO` passou a conferir antes se `import.meta.env` existe; no Node, ele é `false` (conferido com o `tsx`), e o build de produção e o bundle não mudaram. Na 2ª rodada, 83 aprovados (6,2 min), com a mesma medição;
+  - o `verify` roda no pre-commit.
+- **MAPA:** linha nova "A medição do custo de cada fluxo no Firestore".
+- **Plano:** F14-T04 em andamento, com as subtarefas T04.a a T04.d e a T04.a concluída.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado, e o medidor não existe no build de produção.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T04.b: o PDV sem `Estoques`.
