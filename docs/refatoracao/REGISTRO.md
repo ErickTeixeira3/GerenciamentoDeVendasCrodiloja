@@ -244,6 +244,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0218](#r-0218) | 2026-12-24 | F13-T06 | Histórico e edição sobre a venda v2 (`VendaListada`, `EdicaoDaVendaV2`), `registrar` só com a venda do PDV, sem os conversores de venda e as listas do formato de tela (`vendaParaTelaV1`, `vendaDaTelaV1` e o que as migrações usam em `scripts/migrations/lib/v1/`) | Não |
 | [R-0219](#r-0219) | 2026-12-24 | F13-T07 | Remoção final do formato de tela v1 (critério do D-97, C, sem nenhum resultado no `src/`): o código v1 das migrações, do golden e dos diferenciais em `scripts/migrations/lib/v1/` (só as linhas de import mudaram nesses testes), os leitores do documento v2 na infra, o código morto do AF-34 e o que só os próprios testes usavam fora, e o `knip` 0 sem a entrada `publico/*/index.ts` | Não |
 | [R-0220](#r-0220) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`) só da F13, a pedido do usuário (D-99): `package.json` em `2.0.3`; a release final passa a ser a R12 `v2.1.0`; só o Hosting muda, e o `versaoMinimaApp` fica em `2.0.2` | Não |
+| [R-0221](#r-0221) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`): portões no `02f5299`, homologação (Hosting `586b3fed00f4cb04`, regras sem mudança) com fumaça, backup `2026-12-28-pre-r11` auditado e simulação do Hosting na produção (código `6E8BC9DE`), à espera da confirmação | Não |
 
 ## Modelo de entrada
 
@@ -7804,3 +7805,45 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum agora.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** os portões, a homologação, o backup e as auditorias da produção e, com o seu pedido do AGENTS.md §6, o deploy do Hosting na produção. Depois, a tag local `v2.0.3`, a F13-T08 concluída e o §8 do AGENTS.md.
+
+## R-0221
+
+**2026-12-28 · F13-T08 · Release R11 (`v2.0.3`): portões, homologação publicada e produção pronta, à espera da confirmação**
+
+- **Decisões e IDs:** F13-T08; D-99 (a F13 sai sozinha na R11 `v2.0.3`, só com o Hosting; o `versaoMinimaApp` fica em `2.0.2`) e D-86; plano §9 (roteiro da release); AGENTS.md §6 (confirmação) e §3, item 7.
+- **Branch e commit:** `refactor/arquitetura`; o commit publicado é o `02f5299` (R-0220), enviado ao `origin` antes da homologação. Este registro vai num commit próprio, com `(R-0221)` na mensagem e sem a linha `Co-Authored-By` (pedido do usuário, R-0200), e também vai ao `origin`, a pedido do usuário ("sim envie todas as alterações pra refactor"; D-40). A `main` e as tags não vão.
+- **Portões, no `02f5299`:**
+  - `npm run verify`: 233 arquivos, 1.253 testes, no pre-commit da R-0220;
+  - `CI=1 npm run knip`: nenhum código morto;
+  - `npm run check:registro`: 220 entradas e 185 commits desde o `e08771e`;
+  - `npm run check:segredos -- --historico`: 191 commits, nenhum vazamento;
+  - `CRODILOJA_REGRAS_COBERTURA_MINIMA=100 npm run test:rules -- --silent=false`: 14 arquivos, 239 testes, 100,0% das 5.922 expressões;
+  - `npm run test:integracao`: 8 arquivos, 54 testes;
+  - `npm run test:e2e`: 76 aprovados, em 7,1 min;
+  - `npm run rules:gerar -- --conferir`: `firestore.rules` em dia.
+  - O resultado do CI do GitHub para o `02f5299` não foi conferido aqui: o `gh` não está instalado nesta máquina.
+- **Homologação (`crodiloja-hml`):**
+  1. `npm run deploy:hml` do `02f5299`, com a cópia de trabalho limpa. A alteração não commitada do REGISTRO (R-0115, D-92) ficou no `git stash` durante o build e voltou idêntica, conferida por `cmp` com a cópia feita antes.
+     - Publicou o Hosting `586b3fed00f4cb04` (antes `d428b378d2244412`), em 2026-12-28 às 11:23:27Z.
+     - As regras compilaram, mas não foram enviadas ("latest version of firestore.rules already up to date, skipping upload"): o ruleset no ar continua o `778411c9-ef7c-4946-b23b-25b27263cedc`, da R10.
+     - Os índices foram publicados sem mudança.
+  2. Conferido pelas APIs do Hosting e das Rules, só leitura: a versão `586b3fed00f4cb04` está no ar, e o ruleset `778411c9-…` (1.571 linhas) é idêntico ao `firestore.rules` do commit.
+  3. **Fumaça sem login**, num Galaxy Tab S4 simulado pelo Playwright, em retrato e em paisagem, em `/` e `/e/crodiloja/l/principal/vendas`: ok nos 4 cenários. O login aparece com a versão `v2.0.3+02f5299`. O `/` vai com `Cache-Control: no-cache`, e o bundle, com `public, max-age=31536000, immutable`. A CSP está presente, com `X-Frame-Options: DENY`. No console, só a linha de base do App Check: `requestStorageAccess: Permission denied`.
+     - O mesmo script, antes, contra a produção atual (`v2.0.2+47fda34`), deu ok nos 4 cenários, com a mesma linha de base e, em 3 cenários, o 403 do reCAPTCHA Enterprise com o aviso de espera do App Check, como na R9 e na R10.
+     - Os scripts temporários (`fumaca.mjs` e `conferir.mjs`) ficam na pasta de rascunho da sessão, fora do repositório. O `conferir.mjs` lê pela sessão de leitura de `scripts/ops/lib/leitura.mjs`, a lista fechada de leituras.
+  4. Sem a senha da homologação no ambiente, não houve teste com login, como na R9 e na R10.
+  5. O `versaoMinimaApp` da homologação não mudou (`2.0.2`, D-99).
+- **Produção (`crodiloja-599eb`), só leitura até agora:**
+  1. Backup: `npm run backup:prod -- --rotulo pre-r11` → `C:\Users\erick\crodiloja-backups\2026-12-28-pre-r11`. São 2.368 documentos (1.910 em subcoleções), Hosting `4a59d9bed682d572`, 11 índices e 3 contas (nenhuma desabilitada), em 25 arquivos e 6.957.055 bytes. Manifesto `45661d8c1704ae66ee92d49a7b7e16070cdf545968a2bb66db078e537b0f5487`.
+  2. Auditorias sobre esse backup, sem rede:
+     - `audit:schema`: ok (a raiz v1 continua só como arquivo: `Promocoes` 3, `RegrasPreco` 2 e `Vendas` 197);
+     - `audit:invariantes`: ok;
+     - `audit:recalcular`: 0 contadores diferentes do recálculo.
+  3. Simulação, sem publicar: `npm run deploy:prod -- --so hosting`, com a cópia de trabalho limpa (o mesmo stash, devolvido idêntico, conferido por `cmp`). Código `6E8BC9DE` (projeto `crodiloja-599eb`, commit `02f5299`, alvo `hosting`). As regras e os índices ficam de fora: não mudaram desde o `47fda34` (D-99).
+  4. No ar, sem mudança: o Hosting `4a59d9bed682d572` e o ruleset `96484a9a-43fa-4a05-b4f2-c0af23208b0d`, da R10.
+- **Confirmação:** pedida ao usuário pelo AGENTS.md §6 depois deste registro, para o deploy do Hosting com o código `6E8BC9DE`. Este registro muda o `HEAD`. Para publicar exatamente o que foi confirmado, o deploy roda com a cópia de trabalho no `02f5299` (`git checkout --detach`, com só o REGISTRO no stash), como na R-0211.
+- **Mudança visível:** na homologação, a R11 (a F13). Na produção, nenhuma ainda.
+- **Impacto em dados de produção:** nenhum. Só leituras e o backup.
+- **Como verificar:** `https://crodiloja-hml.web.app` mostra `v2.0.3+02f5299` no login.
+- **Como reverter (homologação):** `firebase hosting:clone crodiloja-hml@d428b378d2244412 crodiloja-hml:live` (menos de 1 minuto). As regras e os índices não mudaram.
+- **Pendências geradas:** com a confirmação, o deploy do Hosting na produção. Depois, a conferência pelas APIs, a fumaça, a tag local `v2.0.3` no `02f5299`, a F13-T08 concluída no plano e o §8 do AGENTS.md, num registro próprio.
