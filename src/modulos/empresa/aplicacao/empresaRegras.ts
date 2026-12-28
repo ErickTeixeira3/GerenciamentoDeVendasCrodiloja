@@ -1,5 +1,6 @@
 // Regras de aplicação de empresa, lojas e assinatura (F8-T09, F8-T12; D-56, D-59, D-67, D-74).
 import { resolverPermissoes } from '@plataforma/acesso/acesso';
+import { FORMATO_DOS_DADOS } from '@plataforma/dominio/formatoDosDados';
 import {
   PLANO_INTERNO,
   resolverAssinatura,
@@ -121,7 +122,7 @@ export function montarDadosNovaEmpresa(
       },
       titularUid: entrada.titularUid.trim(),
       situacaoLojas: { [lojaId]: 'ativa' as const },
-      formatoDosDados: 2,
+      formatoDosDados: FORMATO_DOS_DADOS,
     },
   };
 }

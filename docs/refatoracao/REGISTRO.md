@@ -247,6 +247,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0221](#r-0221) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`): portões no `02f5299`, homologação (Hosting `586b3fed00f4cb04`, regras sem mudança) com fumaça, backup `2026-12-28-pre-r11` auditado e simulação do Hosting na produção (código `6E8BC9DE`), à espera da confirmação | Não |
 | [R-0222](#r-0222) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`) publicada na produção: Hosting `a279509cd8946cd4` do `02f5299` (rollback `4a59d9bed682d572`; regras, índices e versão mínima sem mudança), fumaça ok, backup `2026-12-28-pos-r11` auditado e tag local `v2.0.3`; a F13 está publicada | **Sim** (hosting) |
 | [R-0223](#r-0223) | 2026-12-28 | F14 | Liberação da F14: decisões D-100 a D-104 (esquemas no app, achados do mapeamento, leitura do uso, equivalentes do §4.2 e porta de vendas) e os achados AF-48 a AF-53 | Não |
+| [R-0224](#r-0224) | 2026-12-28 | F14-T01 | Leitura conferida: cada documento lido passa pelo formato da coleção (esquema `zod/mini` e conversão pela `schemaVersao`) antes dos mappers, e o que estiver fora dele vai uma vez para o `ErrosApp`; dados do cache só convertidos; resumos 2 → 3; empresa num `formatoDosDados` desconhecido não abre; SHELL-40; depois do login 261 kB e total 477,5 kB (D-100) | Não |
 
 ## Modelo de entrada
 
@@ -7949,3 +7950,67 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum.
 - **Como reverter:** `git revert` do commit (só documentação).
 - **Pendências geradas:** a F14-T01.
+
+## R-0224
+
+**2026-12-28 · F14-T01 · Leitura conferida: o documento lido passa pelo formato da coleção (esquema e conversão de versões), e a empresa num `formatoDosDados` desconhecido não abre**
+
+- **Decisões e IDs:** F14-T01; AF-26; D-100 (esquemas no app, com o limite medido), D-64 (versões e conversões), D-79 (limites do bundle), D-18 (nada some da tela), D-78 (`ErrosApp`); checklist SHELL-40 (novo).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0224)` na mensagem, sem a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção nem na homologação.
+- **O que foi feito:**
+  1. **Formato de leitura** (`src/plataforma/infra/esquemas/formato.ts`, novo):
+     - `formatoDeLeitura(colecao, entrada)`: o esquema da coleção, o da versão (D-75), a `schemaVersao` atual (padrão 2) e as conversões;
+     - `lerNoFormato(formato, dados, { daVersao, validar })`: converte a versão antiga até a atual (`n → n + 1`), valida pelo esquema e devolve o problema sem lançar (até 3 caminhos e motivos). Versão maior que a do app, versão ausente e versão sem conversão são problemas;
+     - a hora do servidor pendente (o `null` do aparelho, com a mensagem `instante inválido` do `INSTANTE`) não é problema, em qualquer nível.
+  2. **`EsquemasDaColecao`** (`src/plataforma/registros/colecoes.ts`): ganhou `versaoAtual` e `conversoes`, que o manifesto de cada dono declara.
+  3. **Leitura conferida** (`src/plataforma/infra/leituraConferida.ts`, novo):
+     - `criarConferenciaDeLeitura(formatos)`: confere pela chave da coleção; coleção sem formato passa igual;
+     - o documento fora do formato segue como está para o mapper tolerante (D-18). O problema vai para o destino uma vez por coleção e motivo, com a empresa e a loja da sessão, e no máximo 20 por sessão do app. Os problemas de antes do destino esperam e vão quando ele é ligado;
+     - o documento válido fica guardado pela `versao` e pela `schemaVersao` (até 5.000), e a validação não se repete a cada aviso do listener. A conversão roda sempre;
+     - `conferirLeitor` envolve os 12 métodos do `Leitor`. Em `Versoes/{n}` vale o esquema da versão, e no `lerVersaoVigente`, quando vem com `vigenteDesde`. `conferirUnidade` envolve o `ler` e o `exigirVersao` da transação, e as escritas passam direto. As participações (`Membros` e `Empresas`) também são conferidas. `conferirFonteDeDados` junta tudo;
+     - `destinoNosErrosDoApp(erros)`: grava "Documento fora do formato em <coleção>: <motivo>" no `ErrosApp`, com a coleção, o documento e o motivo no contexto.
+  4. **Dados provisórios** (`src/plataforma/infra/dadosProvisorios.ts`, novo):
+     - o leitor do Firestore (`src/plataforma/infra/leitura.ts`) marca os dados que não vieram confirmados do servidor, com gravação pendente ou vindos do cache (`dadosDoSnapshot`, num `WeakSet`). A conferência só converte esses dados, sem julgar;
+     - o motivo apareceu na integração. O contador grava por `merge` (D-74). Num documento que o aparelho nunca baixou, o cache guarda só os campos gravados, mesmo depois de o servidor confirmar, até o documento vir do servidor. O `limites.ts` lê o `Uso/atual` pelo `lerDoCache` e recebia esse documento incompleto: a primeira versão acusava "lojas, depositos, membros: Invalid input" em 3 testes. É o mesmo efeito que o AF-49 aponta, e a F14-T03 o corrige;
+     - só a marca da gravação pendente não bastava: o documento incompleto fica no cache depois da confirmação, já sem `hasPendingWrites`.
+  5. **Formatos do app** (`src/app/formatosDasColecoes.ts`, novo):
+     - os manifestos da plataforma e dos 11 módulos de dados (a lista saiu de `scripts/modelo/manifestos.ts`, que agora a repassa), `TODOS_OS_ESQUEMAS` e `FORMATOS_DAS_COLECOES`;
+     - a regra `manifesto-de-esquemas-fora-do-app` (`.dependency-cruiser.cjs`) deixa só esse arquivo do app importar os manifestos.
+  6. **Composição** (`src/app/composicao.ts`): a fonte de dados é envolvida pela conferência, e o destino é ligado ao `errosApp` dos serviços da F8 logo depois de criado.
+  7. **Resumos:** o manifesto (`src/modulos/relatorios/modulo.esquemas.ts`) declara a `versaoAtual` 3 e a conversão da 2 (`resumoDaVersao2`, em `src/modulos/relatorios/infra/esquemas.ts`). O `semRegraCentavos` que falta é o total, nos totais e em cada fatia, como o `semRegraDe` da agregação já lia: o resumo lido não muda.
+  8. **`formatoDosDados`:**
+     - `FORMATO_DOS_DADOS = 2` e `formatoConhecido` em `src/plataforma/dominio/formatoDosDados.ts` (novo). A empresa nova grava a constante (`montarDadosNovaEmpresa`, em `src/modulos/empresa/aplicacao/empresaRegras.ts`); a migração `m001m002` continua gravando o 2 dela;
+     - `entrarNaLoja` (`src/app/entradaNaLoja.ts`) recusa com `empresa.formatoDesconhecido` a empresa num formato que o app não abre, ou sem o campo;
+     - o texto novo está em `src/plataforma/i18n/textos/fase14.pt-BR.ts`, ligado ao catálogo.
+  9. **Bundle** (`.size-limit.mjs`, D-100): depois do login medido em 259,96 kB (antes 246,7 kB na R-0219, limite 252 → 261) e o total em 476,57 kB (antes 463,27 kB, limite 469 → 477,5), pelo `zod/mini`, os esquemas de todas as coleções e as conversões. A abertura não mudou (139,31 kB de 140). O comentário desatualizado da F13 foi corrigido.
+  10. **Comentários:** `src/modulos/relatorios/colecoes.ts` (a nota da F11-T06 que deixava o zod fora do app) e `src/plataforma/registros/colecoes.ts`.
+- **Testes:**
+  - `src/plataforma/infra/esquemas/formato.test.ts` (10, novo): válido sem cópia, conversão, versão sem conversão, versão mais nova e ausente, problemas com caminho e limite, carimbo pendente também aninhado, esquema da versão, `validar: false`, padrão da coleção e esquema sem motivo;
+  - `src/plataforma/infra/leituraConferida.test.ts` (10, novo): os 12 métodos do leitor convertendo, a versão vigente, o problema uma vez com a empresa e a loja (e os de antes do destino), o limite de 20, os dados provisórios, a coleção sem formato, o guardado pela `versao`, a transação, as participações e o leitor global, e o destino no `ErrosApp`;
+  - `tests/suporte/esquemas.ts` (`conferirContratoDoEsquema`): o contrato de cada esquema dos módulos e da plataforma também pela leitura do app. O neutro passa sem cópia, o campo a mais é recusado, e cada instante de primeiro nível pendente (`null`) é aceito;
+  - `tests/unidade/esquemas.test.ts`: os formatos cobrem todos os manifestos; em cada coleção, a versão mais nova e a 1 (layout `raiz`) são recusadas, e cada versão antiga tem conversão. Só os resumos gravam outra versão;
+  - `src/modulos/relatorios/infra/esquemas.test.ts`: a versão 2 convertida dá o mesmo resumo, e a conversão não inventa o que não é fatia;
+  - `src/app/composicao.test.ts`: os formatos 3, 1 e ausente recusam a entrada, o 2 entra, e a loja e a empresa da fixture, fora do formato, vão para o `ErrosApp`. As fixtures da empresa nesse teste e em `src/app/gates/EmpresaLojaGate.test.tsx` ganharam o `formatoDosDados: 2`, que toda empresa v2 tem;
+  - **integração:** `tests/integracao/formato.ts` (setup novo em `vitest.integracao.config.ts`) faz cada teste falhar se algum aparelho registrar um documento fora do formato (`problemasDeFormato`, em `tests/integracao/suporte.ts`). Em `tests/integracao/repositorios.test.ts`, um caso novo prova que o documento vindo do servidor é acusado uma vez, e a semente do `Sistema/app` no caso existente ganhou os metadados v2 (`metaV2`), sem mudar o que ele confere.
+- **Verificações:**
+  - `npm run verify`: ok (235 arquivos / 1.276 testes, 97,83% dos branches no domínio puro, abertura 139,31 kB, depois do login 259,96 kB e total 476,57 kB); antes de corrigir, o `lint:base` acusou um `expect` fora de teste no setup da integração (virou um `throw`), e 2 testes de `src/app/colecoesDaSessao.test.ts` quebraram com um snapshot falso sem `metadata` (o `dadosDoSnapshot` passou a tolerar a falta dela);
+  - `npm run test:integracao`: 55 aprovados (54 + o caso novo), nenhum documento fora do formato. A 1ª rodada falhou em 4 casos (o `Uso/atual` incompleto do cache e a semente do `Sistema/app` sem metadados), a 2ª em 3 (só a marca da gravação pendente), e a 3ª passou. O caso novo falhou uma vez porque o cache do aparelho guardava o `Sistema/app` do caso anterior; ele passou a esperar uma versão que só o servidor tem;
+  - `npm run test:e2e`: 76 aprovados (8,3 min).
+- **MAPA, matriz e checklist:**
+  - MAPA: linha nova "Conferência do documento lido" na seção do `firestoreService.js`;
+  - diagnóstico: o SHELL-40 no §9;
+  - matriz: o SHELL-40, com 219 itens.
+- **Plano:** F14-T01 concluída (R-0224), com a nota de que a conferência fica na leitura, antes de todos os mappers.
+- **Mudança visível:** só a empresa num `formatoDosDados` desconhecido, que hoje não existe: a produção tem o 2 (`audit:schema` ok no `2026-12-28-pos-r11`, R-0222). O documento fora do formato aparece na tela como antes; o que muda é o registro no `ErrosApp`.
+- **Como verificar:** os testes acima; `npm run check:bundle`; e, no emulador, gravar um documento sem `schemaVersao` numa coleção ouvida e ver o registro "Documento fora do formato" no `ErrosApp`.
+- **Impacto em dados de produção:** nenhum (nada publicado; a F14 sai na R12, D-99).
+- **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer: o `ErrosApp` só ganha registros de diagnóstico.
+- **Riscos e pontos de atenção:**
+  - um documento antigo fora do formato na produção vai aparecer no `ErrosApp` uma vez por coleção e motivo, em cada sessão do app que o ler do servidor. O `audit:schema` do `pos-r11` não acusou nenhum;
+  - a validação de cada documento custa tempo no aparelho. O documento válido não é validado de novo enquanto a `versao` não muda; contadores e registros, que não têm `versao`, são validados a cada aviso. A medição de leituras da F14-T04 deve observar isso nos tablets;
+  - a conversão roda também nas leituras da transação. Quem grava depois de ler grava pelo próprio mapper, na versão atual.
+- **Pendências geradas:**
+  - F14-T02;
+  - o AF-49 (`Uso/atual` lido do cache, incompleto depois de um `merge`) fica com a F14-T03, como planejado;
+  - o AF-40 (o R-0120 diz que os mappers importam os esquemas) fica com a F15-T04: desde esta entrada, a leitura confere pelos esquemas antes dos mappers.

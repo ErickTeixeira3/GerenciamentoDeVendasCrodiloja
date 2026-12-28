@@ -7,6 +7,10 @@ import { ESQUEMA_DO_PRODUTO } from '@modulos/catalogo/infra/esquemas';
 import { ESQUEMA_DO_ESTOQUE } from '@modulos/estoque/infra/esquemas';
 import { ESQUEMA_DO_RESUMO } from '@modulos/relatorios/infra/esquemas';
 import { ESQUEMA_DA_VENDA } from '@modulos/vendas/infra/esquemas';
+import { FORMATOS_DAS_COLECOES } from '@app/formatosDasColecoes';
+import { RESUMOS, SCHEMA_VERSAO_DO_RESUMO } from '@modulos/relatorios/colecoes';
+import { SCHEMA_VERSAO_V2 } from '@plataforma/infra/esquemas/base';
+import { lerNoFormato } from '@plataforma/infra/esquemas/formato';
 import { conferirEsquemas } from '@plataforma/registros/colecoes';
 import { MANIFESTOS_POR_DONO, TODOS_OS_ESQUEMAS } from '../../scripts/modelo/manifestos';
 import { CONTADOR_NEUTRO, INSTANTE_NEUTRO, METADADOS_NEUTROS, tamanhoNoFirestore } from '../suporte/esquemas';
@@ -29,6 +33,30 @@ describe('manifestos de esquemas', () => {
       const doDono = COLECOES_DECLARADAS.filter((d) => d.dono === dono);
       expect({ dono, problemas: conferirEsquemas(doDono, manifesto) }).toEqual({ dono, problemas: [] });
     }
+  });
+});
+
+describe('formatos de leitura do app (F14-T01; AF-26, D-100)', () => {
+  it('toda coleção com esquema tem formato, com a versão atual e a conversão de cada versão antiga', () => {
+    expect(Object.keys(FORMATOS_DAS_COLECOES).sort()).toEqual(Object.keys(TODOS_OS_ESQUEMAS).sort());
+    for (const [chave, formato] of Object.entries(FORMATOS_DAS_COLECOES)) {
+      expect(formato.colecao).toBe(chave);
+      expect(formato.esquema).toBe(TODOS_OS_ESQUEMAS[chave]?.esquema);
+      const maisNova = lerNoFormato(formato, { schemaVersao: formato.versaoAtual + 1 });
+      expect({ chave, ok: maisNova.ok }).toEqual({ chave, ok: false });
+      // A versão 1 é o layout `raiz`, só arquivo (M015): nenhuma coleção v2 a converte.
+      const v1 = lerNoFormato(formato, { schemaVersao: 1 });
+      expect({ chave, v1 }).toEqual({
+        chave,
+        v1: { ok: false, dados: { schemaVersao: 1 }, problema: 'sem conversão da schemaVersao 1' },
+      });
+      for (let v = SCHEMA_VERSAO_V2; v < formato.versaoAtual; v += 1) {
+        expect({ chave, v, conversao: typeof formato.conversoes[v] }).toEqual({ chave, v, conversao: 'function' });
+      }
+    }
+    // Só os resumos gravam outra versão (F11-T06); as outras coleções gravam a 2 (`SCHEMA_VERSAO_GRAVADA`).
+    const outras = Object.values(FORMATOS_DAS_COLECOES).filter((f) => f.versaoAtual !== SCHEMA_VERSAO_V2);
+    expect(outras.map((f) => [f.colecao, f.versaoAtual])).toEqual([[RESUMOS, SCHEMA_VERSAO_DO_RESUMO]]);
   });
 });
 

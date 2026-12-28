@@ -19,12 +19,14 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * acompanha o membro no gate, medidos em 466,57 kB e 250,03 kB; `todos` na F12-T06, R-0207, pela tela do motivo do
  * acesso da plataforma, pelos motivos da falha no gate e pelo repositório único de `Usuarios/{uid}`, medido em 467,5 kB;
  * `todos` e `depoisDoLogin` na F13-T01, R-0213, pelas coleções da sessão sobre as entidades com as listas da tela
- * calculadas delas, medidos em 468,2 kB e 251,44 kB, provisório: a conversão para o formato v1 sai da F13-T02 à T07);
- * as seções e as abas pelo arquivo da tela carregada sob demanda.
+ * calculadas delas, medidos em 468,2 kB e 251,44 kB; no fim da F13, R-0219, sem o formato v1, 463,27 kB e 246,7 kB);
+ * `todos` e `depoisDoLogin` na F14-T01, R-0224 (D-100), pela leitura conferida: o `zod/mini`, os esquemas de todas as
+ * coleções e as conversões entram no bloco de depois do login, medidos em 476,57 kB e 259,96 kB; as seções e as abas
+ * pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 140,
-  depoisDoLogin: 252,
+  depoisDoLogin: 261,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
@@ -45,7 +47,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 469,
+  todos: 477.5,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

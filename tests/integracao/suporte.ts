@@ -50,6 +50,12 @@ export interface Aparelho {
 
 let aparelhos = 0;
 
+/**
+ * Os documentos fora do formato que os aparelhos leram (F14-T01, D-100): cada registro que a leitura conferida manda ao
+ * `ErrosApp`. O `afterEach` de `formato.ts` exige que nenhum fluxo da suíte os produza.
+ */
+export const problemasDeFormato: string[] = [];
+
 export interface OpcoesDoAparelho {
   /** A conta tem a claim `plataformaAdmin` (cria empresas; F11-T07.b). */
   readonly admin?: boolean;
@@ -77,6 +83,13 @@ export function criarAparelho(porta: number = port, opcoes: OpcoesDoAparelho = {
     autenticacao: criarAutenticacaoEmMemoria([], CONTA),
     appVersao: APP_VERSAO,
   });
+  const registrar = composicao.errosApp.registrar.bind(composicao.errosApp);
+  composicao.errosApp.registrar = (erro, contexto) => {
+    if (typeof erro === 'string' && erro.startsWith('Documento fora do formato')) {
+      problemasDeFormato.push(`${erro} (${JSON.stringify(contexto?.contexto ?? {})})`);
+    }
+    return registrar(erro, contexto);
+  };
   return {
     app: composicao,
     sessao: composicao.abrirSessao(CONTA, CONTEXTO_CRODILOJA, ATOR_TITULAR, {

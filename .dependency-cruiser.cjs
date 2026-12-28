@@ -82,9 +82,9 @@ module.exports = {
     {
       name: 'manifesto-de-esquemas-fora-do-app',
       comment:
-        'modulo.esquemas.ts (manifesto de esquemas, F6-T01) é só de scripts e testes: o app importa só o esquema que usa (D-79).',
+        'modulo.esquemas.ts (manifesto de esquemas, F6-T01) é só de scripts, testes e dos formatos de leitura do app (src/app/formatosDasColecoes.ts, F14-T01, D-100): o resto do app importa só o esquema que usa (D-79).',
       severity: 'error',
-      from: { path: '^src/', pathNot: [TESTE] },
+      from: { path: '^src/', pathNot: [TESTE, '^src/app/formatosDasColecoes\\.ts$'] },
       to: { path: '^src/(plataforma|modulos/[^/]+)/modulo\\.esquemas\\.[jt]sx?$' },
     },
     {

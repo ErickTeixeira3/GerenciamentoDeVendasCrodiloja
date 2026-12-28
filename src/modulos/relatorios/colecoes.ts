@@ -8,8 +8,9 @@ export const RESUMOS = chaveDaColecao(COLECAO_DE_RESUMOS);
 
 /**
  * A versão do formato que o app grava nos resumos (D-64, plano §5 "Campo novo"): a 3 traz `semRegraCentavos` nos
- * totais e nas fatias (F11-T06, AF-07). A 2, sem ele, continua aceita até o recálculo (`audit:recalcular`), e o
- * leitor (`agregacaoResumos.ts`) a converte. Mora aqui, e não em `infra/esquemas.ts`, para quem grava não carregar
- * os esquemas (o zod) no pacote do app.
+ * totais e nas fatias (F11-T06, AF-07). A 2, sem ele, continua aceita até o recálculo (`audit:recalcular`): desde a
+ * F14-T01 (D-100), a leitura conferida a converte (`resumoDaVersao2` em `infra/esquemas.ts`), e a agregação
+ * (`agregacaoResumos.ts`) continua tolerante. Mora aqui, e não em `infra/esquemas.ts`, para quem grava não depender
+ * dos esquemas.
  */
 export const SCHEMA_VERSAO_DO_RESUMO = 3;

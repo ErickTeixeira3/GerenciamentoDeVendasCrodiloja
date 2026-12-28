@@ -13,6 +13,8 @@ import {
   criarAparelho,
   esperarAviso,
   limparEmulador,
+  metaV2,
+  problemasDeFormato,
   type Aparelho,
 } from './suporte';
 import { valoresDe } from '../suporte/contextoV2';
@@ -226,7 +228,24 @@ describe('Sistema/app pelo leitor global (F4-T03.d, D-44; desde a F4-T06.a, ante
   it('sem o documento, null; depois de gravado, a versão mínima', async () => {
     const sistema = aparelho.app.sistema;
     await expect(esperarAviso(sistema.ouvir, (c) => c === null)).resolves.toBeNull();
-    await aparelho.semear('Sistema/app', { versaoMinimaApp: '1.2.3', manutencao: { ativa: false, mensagem: '' } });
+    // No formato v2 do documento, com os metadados (F14-T01: a leitura conferida acusa o documento sem eles).
+    await aparelho.semear('Sistema/app', {
+      ...metaV2(),
+      versaoMinimaApp: '1.2.3',
+      manutencao: { ativa: false, mensagem: '' },
+    });
     await expect(esperarAviso(sistema.ouvir, (c) => c !== null)).resolves.toEqual({ versaoMinimaApp: '1.2.3' });
+  });
+
+  it('o documento fora do formato que vem do servidor é acusado uma vez, e a tela o recebe como antes (F14-T01, D-18)', async () => {
+    const sistema = aparelho.app.sistema;
+    // Uma versão que só o servidor tem: o que o cache do aparelho guarda do caso anterior não é julgado.
+    await aparelho.semear('Sistema/app', { versaoMinimaApp: '9.9.9', manutencao: { ativa: false, mensagem: '' } });
+    await expect(esperarAviso(sistema.ouvir, (c) => c?.versaoMinimaApp === '9.9.9')).resolves.toEqual({
+      versaoMinimaApp: '9.9.9',
+    });
+    expect(problemasDeFormato.splice(0)).toEqual([
+      expect.stringMatching(/^Documento fora do formato em global\/Sistema: schemaVersao ausente ou inválida /),
+    ]);
   });
 });

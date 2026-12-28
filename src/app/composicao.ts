@@ -18,6 +18,7 @@ import {
   MODULOS_DE_DADOS,
 } from './modulos';
 import { criarServicosDaSessaoF8, criarServicosGlobaisF8 } from './composicaoF8';
+import { FORMATOS_DAS_COLECOES } from './formatosDasColecoes';
 import { criarEntradaNaLoja, FUSO_PADRAO, type EmpresaELoja, type OpcoesDaSessao } from './entradaNaLoja';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, PRODUTOS } from '@modulos/catalogo/colecoes';
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
@@ -61,6 +62,11 @@ import {
 } from '@plataforma/eventos/registros';
 import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
 import type { FonteDeDados } from '@plataforma/infra/fonteDeDados';
+import {
+  criarConferenciaDeLeitura,
+  conferirFonteDeDados,
+  destinoNosErrosDoApp,
+} from '@plataforma/infra/leituraConferida';
 import { criarLimitesV2 } from '@plataforma/infra/limites';
 import { criarParticipacoesV2 } from '@plataforma/infra/participacoes/v2';
 import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
@@ -141,7 +147,9 @@ export function criarComposicaoDoApp(
   const eventos = criarRegistroDeEventos(eventosDosModulos(modulos)).congelar();
   const acoes = acoesDosModulos(modulos);
   const extensoes = criarExtensoes(eventos, registrarExtensoes);
-  const fonteDeDados = adaptadores.criarFonteDeDados(colecoes);
+  // Toda leitura passa pelo formato da coleção (F14-T01, D-100); o que estiver fora dele vai para o `ErrosApp`.
+  const conferencia = criarConferenciaDeLeitura(FORMATOS_DAS_COLECOES);
+  const fonteDeDados = conferirFonteDeDados(adaptadores.criarFonteDeDados(colecoes), conferencia);
   const servicosF8 = criarServicosGlobaisF8({
     fonteDeDados,
     autenticacao: adaptadores.autenticacao,
@@ -151,6 +159,7 @@ export function criarComposicaoDoApp(
     appVersao: adaptadores.appVersao,
     inicializadores,
   });
+  conferencia.ligar(destinoNosErrosDoApp(servicosF8.errosApp));
   const participacoes =
     adaptadores.participacoes ??
     criarParticipacoesV2(fonteDeDados.leitorDeParticipacoes({ membros: MEMBROS, empresas: EMPRESAS }), () =>

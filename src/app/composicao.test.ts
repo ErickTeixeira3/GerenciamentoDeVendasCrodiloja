@@ -93,6 +93,7 @@ describe('raiz de composição (v2)', () => {
         recursos: { lotes: true },
         testeAte: new Date('2026-12-01T00:00:00Z'),
       },
+      formatoDosDados: 2,
       situacaoLojas: { principal: 'ativa', filial: 'encerrada' },
     });
     banco.semear('Empresas/crodiloja/Lojas/principal', { localizacao: { fusoHorario: 'America/Manaus' } });
@@ -112,6 +113,7 @@ describe('raiz de composição (v2)', () => {
     banco.semear('Empresas/crodiloja', {
       situacao: 'suspensa',
       assinatura: { limites: {}, recursos: {}, testeAte: null },
+      formatoDosDados: 2,
       situacaoLojas: { principal: 'ativa' },
     });
     const suspensa = await app.entrarNaLoja(CONTA, LOJA);
@@ -121,6 +123,7 @@ describe('raiz de composição (v2)', () => {
     banco.semear('Empresas/crodiloja', {
       situacao: 'encerrada',
       assinatura: { limites: {}, recursos: {}, testeAte: null },
+      formatoDosDados: 2,
       situacaoLojas: { principal: 'ativa' },
     });
     const encerrada = await app.entrarNaLoja(CONTA, LOJA);
@@ -131,6 +134,35 @@ describe('raiz de composição (v2)', () => {
     expect(estranho.ok && estranho.valor.sessao.getState().ator.permissoes.empresa).toEqual([]);
   });
 
+  it('a empresa num formatoDosDados que o app não conhece não abre; a leitura fora do formato vai para o ErrosApp (F14-T01, AF-26)', async () => {
+    const { app, banco } = composicaoEmMemoria();
+    const empresa = { situacao: 'ativa', situacaoLojas: { principal: 'ativa' } };
+    for (const formato of [{ formatoDosDados: 3 }, { formatoDosDados: 1 }, {}]) {
+      banco.semear('Empresas/crodiloja', { ...empresa, ...formato });
+      expect(await app.entrarNaLoja(CONTA, LOJA)).toMatchObject({
+        ok: false,
+        erro: { codigo: 'empresa.formatoDesconhecido', detalhes: { empresaId: 'crodiloja' } },
+      });
+    }
+    banco.semear('Empresas/crodiloja', { ...empresa, formatoDosDados: 2 });
+    banco.semear('Empresas/crodiloja/Lojas/principal', { localizacao: { fusoHorario: 'America/Manaus' } });
+    const r = await app.entrarNaLoja(CONTA, LOJA);
+    // A empresa e a loja destas fixtures estão fora do formato: a entrada segue (D-18), e o problema vai uma vez.
+    expect(r.ok && r.valor.sessao.getState().contexto).toEqual({ uid: 'u1', ...LOJA });
+    await vi.waitFor(() => {
+      const mensagens = banco
+        .caminhos()
+        .filter((c) => c.startsWith('ErrosApp/'))
+        .map((c) => banco.ler(c)?.['mensagem']);
+      expect(mensagens).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^Documento fora do formato em global\/Empresas: /),
+          expect.stringMatching(/^Documento fora do formato em empresa\/Lojas: /),
+        ]),
+      );
+    });
+  });
+
   it('a leitura da empresa que falha não abre a sessão: o erro volta para o gate (F12-T06, AF-21)', async () => {
     const { app } = composicaoEmMemoria({ empresaQueFalha: true });
     expect(await app.entrarNaLoja(CONTA, LOJA)).toMatchObject({ ok: false, erro: { codigo: 'rede.indisponivel' } });
@@ -138,7 +170,11 @@ describe('raiz de composição (v2)', () => {
 
   it('admin numa empresa de cliente: pede o motivo, entra depois do registro e não pede de novo na mesma empresa (F12-T06, D-71)', async () => {
     const { app, banco } = composicaoEmMemoria({ admin: true });
-    banco.semear('Empresas/crodiloja', { situacao: 'ativa', situacaoLojas: { principal: 'ativa', filial: 'ativa' } });
+    banco.semear('Empresas/crodiloja', {
+      situacao: 'ativa',
+      formatoDosDados: 2,
+      situacaoLojas: { principal: 'ativa', filial: 'ativa' },
+    });
 
     const semMotivo = await app.entrarNaLoja(CONTA, LOJA);
     expect(semMotivo).toMatchObject({
@@ -168,7 +204,11 @@ describe('raiz de composição (v2)', () => {
 
   it('admin que também é membro da empresa entra sem motivo: não é acesso da plataforma (D-71)', async () => {
     const { app, banco } = composicaoEmMemoria({ admin: true, membro: true });
-    banco.semear('Empresas/crodiloja', { situacao: 'ativa', situacaoLojas: { principal: 'ativa' } });
+    banco.semear('Empresas/crodiloja', {
+      situacao: 'ativa',
+      formatoDosDados: 2,
+      situacaoLojas: { principal: 'ativa' },
+    });
     expect((await app.entrarNaLoja(CONTA, LOJA)).ok).toBe(true);
   });
 

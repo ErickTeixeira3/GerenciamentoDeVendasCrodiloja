@@ -23,6 +23,7 @@ import type { ErroApp } from '../dominio/erros';
 import type { Alvo, Dados } from '../aplicacao/unidadeDeTrabalho';
 import type { CaminhosDeLeitura } from '../tenancy/caminhos';
 import { erroDoFirebase } from './firebase/erros';
+import { dadosDoSnapshot } from './dadosProvisorios';
 import {
   casaFiltroDocumento,
   compararValores,
@@ -142,7 +143,7 @@ async function consultarSnapshots(q: Query): Promise<readonly QueryDocumentSnaps
 
 async function consultarQuery(q: Query): Promise<readonly DocumentoLido[]> {
   const docs = await consultarSnapshots(q);
-  return docs.map((d) => ({ id: d.id, dados: d.data() }));
+  return docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) }));
 }
 
 export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura): Leitor {
@@ -150,13 +151,13 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
   const lerDocumento = async (alvo: Alvo): Promise<Dados | null> => {
     try {
       const snap = await getDoc(referencia(alvo));
-      return snap.exists() ? snap.data() : null;
+      return snap.exists() ? dadosDoSnapshot(snap) : null;
     } catch (causa) {
       const traduzido = erroDoFirebase(causa);
       if (traduzido.codigo === 'rede.indisponivel') {
         try {
           const cache = await getDocFromCache(referencia(alvo));
-          return cache.exists() ? cache.data() : null;
+          return cache.exists() ? dadosDoSnapshot(cache) : null;
         } catch {
           return null;
         }
@@ -169,7 +170,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       const ref = collection(db, caminhos.colecao(chave));
       return onSnapshot(
         ordem ? query(ref, orderBy(ordem.campo, ordem.direcao)) : ref,
-        (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: d.data() }))),
+        (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) }))),
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
@@ -179,7 +180,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       const q = restricoes.length > 0 ? query(ref, ...restricoes) : ref;
       return onSnapshot(
         q,
-        (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: d.data() }))),
+        (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) }))),
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
@@ -187,7 +188,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       return onSnapshot(
         collection(db, caminhos.colecao(chave)),
         { source: 'cache' },
-        (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: d.data() }))),
+        (snap) => aoMudar(snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) }))),
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
@@ -199,7 +200,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
         { includeMetadataChanges: true },
         (snap) =>
           aoMudar(
-            snap.docs.map((d) => ({ id: d.id, dados: d.data() })),
+            snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) })),
             !snap.metadata.fromCache,
           ),
         (causa) => aoFalhar(erroDoFirebase(causa)),
@@ -208,14 +209,14 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
     ouvirDocumento(alvo, aoMudar, aoFalhar) {
       return onSnapshot(
         referencia(alvo),
-        (snap) => aoMudar(snap.exists() ? snap.data() : null),
+        (snap) => aoMudar(snap.exists() ? dadosDoSnapshot(snap) : null),
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
     async lerDoCache(alvo) {
       try {
         const snap = await getDocFromCache(referencia(alvo));
-        return snap.exists() ? snap.data() : null;
+        return snap.exists() ? dadosDoSnapshot(snap) : null;
       } catch {
         return null;
       }
@@ -247,7 +248,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       const temMais = docs.length > tamanho;
       const pagina = temMais ? docs.slice(0, tamanho) : docs;
       return {
-        documentos: pagina.map((d) => ({ id: d.id, dados: d.data() })),
+        documentos: pagina.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) })),
         proximoCursor: temMais ? (pagina[pagina.length - 1] ?? null) : null,
         temMais,
       };
@@ -275,7 +276,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
     async lerColecaoDoCache(chave) {
       try {
         const snap = await getDocsFromCache(collection(db, caminhos.colecao(chave)));
-        return snap.docs.map((d) => ({ id: d.id, dados: d.data() }));
+        return snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) }));
       } catch {
         return [];
       }

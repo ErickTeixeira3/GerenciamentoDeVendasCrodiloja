@@ -2380,7 +2380,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Aceite:**
     - teste de cada mapper com um documento válido, um inválido e um de versão antiga;
     - `check:bundle` dentro do limite (D-79).
-  - Status: planejada.
+  - Status: concluída (R-0224). A conferência fica na leitura, antes de todos os mappers, e não dentro de cada um: o leitor da sessão, o global, a transação e as participações passam pelo formato da coleção (`src/plataforma/infra/leituraConferida.ts`), montado no `app/` a partir dos manifestos (`src/app/formatosDasColecoes.ts`). O documento fora do formato segue para o mapper tolerante (D-18) e vai uma vez por coleção e motivo para o `ErrosApp`; o que não veio confirmado do servidor (cache ou gravação pendente) só é convertido, porque o cache pode guardar um contador incompleto. Os resumos gravam a `schemaVersao` 3 e convertem a 2 (`resumoDaVersao2`). A empresa num `formatoDosDados` desconhecido não abre (SHELL-40). Os testes: o contrato de cada esquema também pela leitura do app, a versão 1 e a mais nova em cada coleção, a conversão dos resumos, e a integração inteira sem nenhum documento fora do formato. Bundle depois do login medido em 259,96 kB (limite 261) e total em 476,57 kB (limite 477,5).
 - **F14-T02 · Pontos de extensão montados** (AF-29, AF-48, §4.8, D-73, DoD-27).
   - **Raiz de composição:** os registros são montados no `app/`, e não congelados nos módulos.
   - **Seções:** o `requerRecurso` chega até elas.

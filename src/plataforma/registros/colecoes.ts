@@ -22,11 +22,21 @@ export interface EsquemasDaColecao {
   readonly esquema: EsquemaDaColecao;
   /** Entidade versionada (D-75): cada escrita grava também `{id}/Versoes/{versao}`, com este esquema. */
   readonly esquemaDaVersao?: EsquemaDaColecao;
+  /** A `schemaVersao` que o app grava nesta coleção (F14-T01, D-100); padrão: 2. */
+  readonly versaoAtual?: number;
+  /**
+   * As conversões (upcasters, D-64) das versões antigas que ainda podem estar gravadas: `n` converte da versão `n`
+   * para a `n + 1`, na leitura, antes do mapper (`plataforma/infra/esquemas/formato.ts`).
+   */
+  readonly conversoes?: Readonly<
+    Record<number, (dados: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>>
+  >;
 }
 
 /**
  * Manifesto de esquemas: chave da coleção (`chaveDaColecao`) → esquemas. Fica no `modulo.esquemas.ts` do dono, que só
- * scripts e testes importam (D-79), montado por `criarManifestoDeEsquemas` a partir das próprias declarações.
+ * scripts, testes e os formatos de leitura do app importam (D-79, D-100), montado por `criarManifestoDeEsquemas` a
+ * partir das próprias declarações.
  */
 export type ManifestoDeEsquemas = Readonly<Record<string, EsquemasDaColecao>>;
 

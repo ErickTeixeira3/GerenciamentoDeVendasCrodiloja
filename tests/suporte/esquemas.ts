@@ -2,6 +2,7 @@
 // do §5.1, como um documento novo ou migrado) e recusa campo a mais, tipo errado e `schemaVersao` desconhecida.
 import { expect } from 'vitest';
 
+import { formatoDeLeitura, lerNoFormato } from '@plataforma/infra/esquemas/formato';
 import type { EsquemaDaColecao } from '@plataforma/registros/colecoes';
 
 /** Um instante gravado, como o `Timestamp` do Firestore chega serializado. */
@@ -34,7 +35,8 @@ type Documento = Readonly<Record<string, unknown>>;
 
 /**
  * Confere o contrato: aceita `neutro`; recusa um campo a mais, a `schemaVersao` 99 e cada alteração de `tipoErrado`
- * (campo → valor de outro tipo).
+ * (campo → valor de outro tipo). Desde a F14-T01 (D-100), também pela leitura do app (`lerNoFormato`), que aceita a
+ * hora do servidor ainda pendente (`null` no aparelho) em cada instante de primeiro nível.
  */
 export function conferirContratoDoEsquema(
   esquema: EsquemaDaColecao,
@@ -52,6 +54,15 @@ export function conferirContratoDoEsquema(
       esquema.safeParse({ ...neutro, [campo]: valor }).success,
       `aceitou ${campo} = ${JSON.stringify(valor)}`,
     ).toBe(false);
+  }
+
+  const versaoAtual = typeof neutro['schemaVersao'] === 'number' ? neutro['schemaVersao'] : 0;
+  const formato = formatoDeLeitura('contrato', { esquema, versaoAtual });
+  expect(lerNoFormato(formato, neutro), 'leitura do neutro pelo formato').toEqual({ ok: true, dados: neutro });
+  expect(lerNoFormato(formato, { ...neutro, campoQueNaoExiste: 1 }).ok, 'leitura com campo a mais').toBe(false);
+  for (const [campo, valor] of Object.entries(neutro)) {
+    if (valor !== INSTANTE_NEUTRO) continue;
+    expect(lerNoFormato(formato, { ...neutro, [campo]: null }).ok, `recusou ${campo} pendente`).toBe(true);
   }
 }
 

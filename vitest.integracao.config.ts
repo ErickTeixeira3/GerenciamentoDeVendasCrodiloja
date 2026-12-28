@@ -7,6 +7,8 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     include: ['tests/integracao/**/*.test.ts'],
+    // F14-T01: nenhum fluxo pode deixar um documento fora do formato.
+    setupFiles: ['tests/integracao/formato.ts'],
     environment: 'node',
     fileParallelism: false,
     testTimeout: 20_000,

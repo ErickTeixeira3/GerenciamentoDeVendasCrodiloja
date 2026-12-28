@@ -5,6 +5,7 @@
 //   o gate pede o motivo;
 // - a leitura da empresa que falha não abre a sessão (AF-21): o erro volta, e o gate mostra o motivo;
 // - a loja aberta vai para `Usuarios/{uid}.ultimoContexto` pelo repositório do usuário, sem esperar (AF-12).
+// Desde a F14-T01 (AF-26), a empresa num `formatoDosDados` que o app não conhece não abre: o gate pede a atualização.
 import { MOTIVO_NECESSARIO } from './acessosDaPlataforma';
 import type { Ator } from '@plataforma/acesso/acesso';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
@@ -20,6 +21,7 @@ import type { RepositorioDeUsuario } from '@plataforma/aplicacao/usuario';
 import { PLANO_INTERNO, type Limites, type Recursos } from '@plataforma/assinatura/assinatura';
 import { acessoPelaSituacao, type AvisoDaSituacao } from '@plataforma/assinatura/situacao';
 import { dataDoInstante } from '@plataforma/dominio/datas';
+import { formatoConhecido } from '@plataforma/dominio/formatoDosDados';
 import { ehErroApp, ERRO_INESPERADO, erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import type { DadosDaSessao } from '@plataforma/infra/fonteDeDados';
 import type { Leitor } from '@plataforma/infra/leitura';
@@ -86,6 +88,10 @@ export function criarEntradaNaLoja<S>(deps: DependenciasDaEntrada<S>) {
       let avisos: readonly AvisoDaSituacao[] = [];
       let soLeitura = false;
       if (empresaDoc) {
+        const formato = empresaDoc['formatoDosDados'];
+        if (!formatoConhecido(formato)) {
+          return falha(erroApp('empresa.formatoDesconhecido', { detalhes: { empresaId: onde.empresaId, formato } }));
+        }
         const situacao = String(empresaDoc['situacao'] ?? 'ativa');
         const situacaoLojas = (empresaDoc['situacaoLojas'] ?? {}) as Readonly<Record<string, string>>;
         const acesso = acessoPelaSituacao(

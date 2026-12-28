@@ -3,8 +3,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { CONTADOR_NEUTRO, conferirContratoDoEsquema } from '../../../../tests/suporte/esquemas';
+import { RESUMOS } from '../colecoes';
+import { resumoDeDados } from '../dominio/agregacaoResumos';
 import { diferencaDoResumo, type DeltasDoResumo } from '../dominio/resumoDoDia';
-import { ESQUEMA_DO_RESUMO, SCHEMA_VERSAO_DO_RESUMO } from './esquemas';
+import { ESQUEMAS_DE_RELATORIOS } from '../modulo.esquemas';
+import { ESQUEMA_DO_RESUMO, resumoDaVersao2, SCHEMA_VERSAO_DO_RESUMO } from './esquemas';
+import { formatoDeLeitura, lerNoFormato } from '@plataforma/infra/esquemas/formato';
 
 const FATIA = { vendas: 1, itensQtd: 2, totalCentavos: 7000, subtotalTabelaCentavos: 10000, semRegraCentavos: 8000 };
 const VAZIA = { vendas: 0, itensQtd: 0, totalCentavos: 0, subtotalTabelaCentavos: 0, semRegraCentavos: 0 };
@@ -66,6 +70,30 @@ describe('esquema v2 dos resumos (contrato)', () => {
       semColecao: FATIA_V2,
     };
     expect(ESQUEMA_DO_RESUMO.safeParse(v2).success).toBe(true);
+
+    // F14-T01 (D-100): a leitura converte a 2 na 3, com o "sem regra" igual ao total, e o resumo lido não muda.
+    const formato = formatoDeLeitura(RESUMOS, ESQUEMAS_DE_RELATORIOS[RESUMOS] ?? { esquema: ESQUEMA_DO_RESUMO });
+    expect(formato.versaoAtual).toBe(SCHEMA_VERSAO_DO_RESUMO);
+    const lido = lerNoFormato(formato, v2);
+    expect(lido.ok).toBe(true);
+    expect(lido.dados).toMatchObject({
+      schemaVersao: SCHEMA_VERSAO_DO_RESUMO,
+      semRegraCentavos: 7000,
+      porOrigem: { o1: { ...FATIA_V2, semRegraCentavos: 7000 } },
+      semCategoria: { semRegraCentavos: 0 },
+      semColecao: { semRegraCentavos: 7000 },
+    });
+    expect(resumoDeDados(lido.dados)).toEqual(resumoDeDados(v2));
+  });
+
+  it('a conversão da schemaVersao 2 mantém o "sem regra" que já existe e não inventa o que não é fatia (D-64)', () => {
+    expect(resumoDaVersao2({ schemaVersao: 2, totalCentavos: 10, semRegraCentavos: 5 })).toEqual({
+      schemaVersao: 3,
+      totalCentavos: 10,
+      semRegraCentavos: 5,
+    });
+    const estranho = { schemaVersao: 2, totalCentavos: 'x', semCategoria: null, porOrigem: { o1: 3 }, porEdicao: 'y' };
+    expect(resumoDaVersao2(estranho)).toEqual({ ...estranho, schemaVersao: 3 });
   });
 
   it('a primeira venda de R$ 0 de uma categoria no dia cria um resumo dentro do esquema (AF-38)', () => {

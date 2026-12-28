@@ -169,7 +169,7 @@ describe('EmpresaLojaGate (F4-T06.a)', () => {
       permissoes: resolverPermissoes(null, lojas),
       ativo,
     });
-    banco.semear('Empresas/e1', { situacao: 'ativa', situacaoLojas: { l1: 'ativa', l2: 'ativa' } });
+    banco.semear('Empresas/e1', { situacao: 'ativa', formatoDosDados: 2, situacaoLojas: { l1: 'ativa', l2: 'ativa' } });
     banco.semear('Empresas/e1/Membros/u1', membro({ l1: 'vendedor', l2: 'vendedor' }));
     const entrar = vi.spyOn(app, 'entrarNaLoja');
     renderizar(app, armazenamento, '/e/e1/l/l1/pdv');
@@ -254,7 +254,7 @@ describe('EmpresaLojaGate (F4-T06.a)', () => {
   it('admin numa empresa de cliente: informa o motivo, que vai para a auditoria, e a loja abre (F12-T06, D-71)', async () => {
     const admin: ParticipacoesDaConta = { admin: true, participacoes: [], lojasPorEmpresa: { e1: ['l1'] } };
     const { app, armazenamento, banco } = montar({ u1: admin }, true);
-    banco.semear('Empresas/e1', { situacao: 'ativa', situacaoLojas: { l1: 'ativa' } });
+    banco.semear('Empresas/e1', { situacao: 'ativa', formatoDosDados: 2, situacaoLojas: { l1: 'ativa' } });
     renderizar(app, armazenamento, '/e/e1/l/l1/pdv', 'u1', vi.fn<() => void>(), { admin: app.admin });
     await screen.findByText('Acesso da plataforma');
     fireEvent.click(screen.getByRole('button', { name: 'Registrar e acessar' }));

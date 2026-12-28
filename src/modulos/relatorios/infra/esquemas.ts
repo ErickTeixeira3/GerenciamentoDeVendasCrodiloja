@@ -55,3 +55,36 @@ export const ESQUEMA_DO_RESUMO = contador(
   },
   { versoes: [SCHEMA_VERSAO_V2, SCHEMA_VERSAO_DO_RESUMO] },
 );
+
+type DadosDoResumo = Readonly<Record<string, unknown>>;
+
+const MAPAS_DE_FATIAS = ['porOrigem', 'porEdicao', 'porPagamento', 'porCategoria', 'porColecao', 'porVendedor'];
+
+const ehObjeto = (v: unknown): v is DadosDoResumo => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** O "sem regra" que falta na versão 2 é o próprio total (sem a informação, nenhuma diferença; F11-T06). */
+const comSemRegra = (v: unknown): unknown =>
+  ehObjeto(v) && typeof v['semRegraCentavos'] !== 'number' && typeof v['totalCentavos'] === 'number'
+    ? { ...v, semRegraCentavos: v['totalCentavos'] }
+    : v;
+
+/**
+ * Conversão da `schemaVersao` 2 para a 3 (F14-T01, D-64, D-100): `semRegraCentavos` igual ao total, nos totais e em
+ * cada fatia, como o `semRegraDe` da agregação já lia. Só na leitura: o documento gravado muda no `audit:recalcular`.
+ */
+export function resumoDaVersao2(dados: DadosDoResumo): DadosDoResumo {
+  const convertido: Record<string, unknown> = { ...(comSemRegra(dados) as DadosDoResumo), schemaVersao: 3 };
+  for (const campo of ['semCategoria', 'semColecao']) {
+    if (campo in dados) convertido[campo] = comSemRegra(dados[campo]);
+  }
+  for (const campo of MAPAS_DE_FATIAS) {
+    const mapa = dados[campo];
+    if (ehObjeto(mapa)) {
+      convertido[campo] = Object.fromEntries(Object.entries(mapa).map(([id, fatia]) => [id, comSemRegra(fatia)]));
+    }
+  }
+  return convertido;
+}
+
+/** As conversões do resumo, para o manifesto (`../modulo.esquemas.ts`). */
+export const CONVERSOES_DO_RESUMO = { [SCHEMA_VERSAO_V2]: resumoDaVersao2 } as const;
