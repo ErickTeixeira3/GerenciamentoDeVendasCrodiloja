@@ -2400,7 +2400,13 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T02.d:** o `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui` e são usados nas telas;
     - **T02.e:** os provedores do `AppShell` entram por um ponto de extensão;
     - **T02.f:** o módulo de `tests/extensao/` passa pelo app montado.
-  - Status: em andamento. T02.a (R-0225), T02.b (R-0226), T02.c (R-0227), T02.d (R-0228) e T02.e (R-0229) concluídas.
+  - Status: concluída (R-0225 a R-0230), uma subtarefa por commit:
+    - T02.a (R-0225): as operações da empresa sem loja inventada;
+    - T02.b (R-0226): os registros do domínio montados em `src/app/registrosDoDominio.ts`. Ficam congeladas a composição de cada motor (D-73) e as formas das migrações;
+    - T02.c (R-0227): o `requerRecurso` nas seções, nas abas e nos módulos de interface, e as fontes de alerta montadas na faixa de avisos do shell, sem leitura enquanto não houver fonte;
+    - T02.d (R-0228): o `PermissaoGate` e o `RecursoGate` na `plataforma/ui/sessao`;
+    - T02.e (R-0229): os provedores do `AppShell` num registro;
+    - T02.f (R-0230): o módulo de `tests/extensao/` pela montagem do app (`montarInterfaceDoApp`, a raiz de composição e o registro dos provedores), com o `check:dependencias` verde.
 - **F14-T03 · Limites do plano na tela** (AF-28, AF-49, §4.6, D-59, D-102).
   - **Sessão:** carrega `Uso/atual`, que as regras passam a deixar ler a quem pode criar um cadastro com limite (D-102).
   - **Formulários com limite:** mostram "N de M" antes de salvar e exigem conexão.

@@ -1,26 +1,33 @@
 // @vitest-environment jsdom
-// Teste de extensibilidade (F4-T08.d; DoD-27): o módulo de exemplo entra no app sem editar `src/modulos/`.
+// Teste de extensibilidade (F4-T08.d; DoD-27): o módulo de exemplo entra no app sem editar `src/modulos/`. Desde a
+// F14-T02.f (AF-29), tudo passa pela montagem do app: os registros pela raiz de composição, a interface pela
+// `montarInterfaceDoApp`, a visibilidade pelas regras do shell e o provedor pelo registro dos provedores.
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
-  CONTRIBUICAO_DE_SLOT,
   DADOS_DO_EXEMPLO,
-  FONTE_DE_ALERTA,
   LEVE_N_PAGUE_MENOS_UM,
   registrarExtensoesDoExemplo,
+  registrarProvedorDoExemplo,
   UI_DO_EXEMPLO,
 } from './moduloDeExemplo';
 import { TelaDoExemplo } from './TelaDoExemplo';
+import { observarAlertas } from '@app/alertasDaSessao';
 import { criarComposicaoDoApp } from '@app/composicao';
+import { podeVerAba, podeVerSecao } from '@app/layout/permissoesDeTela';
+import { ComProvedoresDoShell } from '@app/layout/provedoresDoShell';
+import { montarProvedoresDoShell } from '@app/layout/registroDosProvedores';
 import { MODULOS_DE_DADOS } from '@app/modulos';
-import { MODULOS_DE_UI } from '@app/modulos.ui';
+import { MODULOS_DE_UI, montarInterfaceDoApp } from '@app/modulos.ui';
+import { ContextoDaConexao } from '@app/providers/conexao';
 import { configDePagamentosDasFormas } from '@modulos/pagamentos/publico/dominio';
-import { calcularPromocoesV1, criarEstrategiasV1 } from '@modulos/promocoes/publico/dominio';
-import { conferirContratoDeRelatorios, criarRegistroDeRelatorios } from '@modulos/relatorios/publico/dominio';
+import { calcularPromocoesV1 } from '@modulos/promocoes/publico/dominio';
+import { conferirContratoDeRelatorios } from '@modulos/relatorios/publico/dominio';
 import { aplicarDescontoNosItens, calcularCheckoutV2, criarEtapasDoCheckoutV2 } from '@modulos/vendas/publico/dominio';
 import { resolverPermissoes } from '@plataforma/acesso/acesso';
-import { avaliarAlertas, criarFontesDeAlerta } from '@plataforma/alertas/alertas';
+import type { Alerta } from '@plataforma/alertas/alertas';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
 import { criarArmazenamentoEmMemoria, criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/adaptadores';
@@ -28,12 +35,9 @@ import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
 import { criarParticipacoesEmMemoria } from '@plataforma/infra/participacoes/memoria';
 import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
-import { montarAbas, montarSecoes, montarSlots, type ModuloUiDef } from '@plataforma/registros/modulo';
-import { criarPontosDeSlot } from '@plataforma/registros/slots';
-import { ProvedorDeSlots, Slot, type ComponenteDeSlot } from '@plataforma/ui/layout/Slots';
-import { PermissaoGate } from '@plataforma/ui/sessao/PermissaoGate';
+import { conferirPartesDeUi } from '@plataforma/registros/modulo';
+import { ProvedorDeSlots, Slot } from '@plataforma/ui/layout/Slots';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
-import { RecursoGate } from '@plataforma/ui/sessao/RecursoGate';
 import { vendaDoPdvDeTeste } from '../suporte/vendaDoPdv';
 import { REGISTROS, REGISTROS_DO_CHECKOUT } from '../suporte/registros';
 
@@ -41,6 +45,9 @@ const CONTA = { uid: 'u1', email: 'u1@teste.local' };
 const LOJA = { empresaId: 'crodiloja', lojaId: 'principal' };
 const GERENTE = { admin: false, permissoes: resolverPermissoes('gerente', {}) };
 const SEM_ACESSO_A_VENDAS = { admin: false, permissoes: { empresa: [], lojas: { principal: ['pdv.vender'] } } };
+
+/** A interface do app com o exemplo, montada como o app monta a dele. */
+const INTERFACE = montarInterfaceDoApp([...MODULOS_DE_UI, UI_DO_EXEMPLO]);
 
 function appComExemplo(recebidos: string[]) {
   const relogio = criarRelogioManual(new Date('2026-12-11T12:00:00Z'));
@@ -62,10 +69,17 @@ function appComExemplo(recebidos: string[]) {
   return { app, banco };
 }
 
+/** Uma sessão do app com o exemplo, para o ator e os recursos do plano dados. */
+function sessaoCom(ator: typeof GERENTE, recursos: Record<string, boolean>) {
+  const { app, banco } = appComExemplo([]);
+  const sessao = app.abrirSessao(CONTA, LOJA, ator);
+  sessao.sessao.setState({ recursos });
+  return { sessao, banco };
+}
+
 describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => {
-  it('rota e menu: a seção do exemplo entra depois das de hoje, com a tela dele', () => {
-    const secoes = montarSecoes([...MODULOS_DE_UI, UI_DO_EXEMPLO]);
-    expect(secoes.map((s) => s.id)).toEqual([
+  it('rota, menu e aba: a montagem da interface do app junta a seção e a aba do exemplo, com o recurso do módulo', () => {
+    expect(INTERFACE.secoes.map((s) => s.id)).toEqual([
       'pdv',
       'vendas',
       'produtos',
@@ -75,13 +89,11 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
       'admin',
       'exemplo',
     ]);
-    expect(secoes.at(-1)?.Tela).toBe(TelaDoExemplo);
-  });
-
-  it('aba: o exemplo põe uma aba na seção Produtos, depois das de hoje (F5-T05.a)', () => {
-    const modulos = [...MODULOS_DE_UI, UI_DO_EXEMPLO];
-    const abas = montarAbas(modulos, montarSecoes(modulos)).get('produtos') ?? [];
-    expect(abas.at(-1)?.sub).toBe('exemplo');
+    const secao = INTERFACE.secoes.at(-1);
+    expect([secao?.Tela, secao?.requerRecurso]).toEqual([TelaDoExemplo, 'exemplo']);
+    const aba = INTERFACE.abas.get('produtos')?.at(-1);
+    expect([aba?.sub, aba?.requerRecurso]).toEqual(['exemplo', 'exemplo']);
+    expect(conferirPartesDeUi([...MODULOS_DE_DADOS, DADOS_DO_EXEMPLO], [...MODULOS_DE_UI, UI_DO_EXEMPLO])).toEqual([]);
   });
 
   it('coleção, contribuidor do lote e assinante: a venda grava o resumo no mesmo lote e avisa o exemplo', async () => {
@@ -111,55 +123,40 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
     expect(recebidos).toEqual([r.valor.id]);
   });
 
-  it('ação e recurso: a tela aparece só com a permissão do exemplo e o recurso ligado no plano', () => {
-    const { app } = appComExemplo([]);
-    const tela = (ator: typeof GERENTE, recursos: Record<string, boolean>) => {
-      const sessao = app.abrirSessao(CONTA, LOJA, ator);
-      sessao.sessao.setState({ recursos });
-      return (
-        <ProvedorDaSessao store={sessao.sessao}>
-          <PermissaoGate acao="exemplo.ver">
-            <RecursoGate recurso={DADOS_DO_EXEMPLO.requerRecurso ?? ''}>
+  it('ação, recurso e provedor: o shell mostra a seção e a aba só com a permissão e o recurso, e o provedor chega à tela', () => {
+    const secao = INTERFACE.secoes.find((s) => s.id === 'exemplo');
+    const aba = INTERFACE.abas.get('produtos')?.find((a) => a.sub === 'exemplo');
+    if (!secao || !aba) throw new Error('o exemplo não entrou na interface');
+    const estado = (ator: typeof GERENTE, recursos: Record<string, boolean>) =>
+      sessaoCom(ator, recursos).sessao.sessao.getState();
+    expect(podeVerSecao(secao, estado(GERENTE, { exemplo: true }))).toBe(true);
+    expect(podeVerSecao(secao, estado(GERENTE, {}))).toBe(false);
+    expect(podeVerSecao(secao, estado(SEM_ACESSO_A_VENDAS, { exemplo: true }))).toBe(false);
+    expect(podeVerAba(aba, estado(GERENTE, { exemplo: true }))).toBe(true);
+    expect(podeVerAba(aba, estado(GERENTE, {}))).toBe(false);
+
+    // O provedor do exemplo, registrado no shell, chega à tela, por dentro dos provedores de hoje montados da sessão.
+    const { sessao } = sessaoCom(GERENTE, { exemplo: true });
+    const contexto = { sessao, onde: LOJA, errosApp: undefined, admin: undefined, abrirOrigens: () => undefined };
+    render(
+      <MemoryRouter>
+        <ContextoDaConexao.Provider value={{ online: true, relogioDesajustado: false, desvioMs: 0 }}>
+          <ProvedorDaSessao store={sessao.sessao}>
+            <ComProvedoresDoShell provedores={montarProvedoresDoShell(registrarProvedorDoExemplo)} contexto={contexto}>
               <TelaDoExemplo />
-            </RecursoGate>
-          </PermissaoGate>
-        </ProvedorDaSessao>
-      );
-    };
-    const { rerender } = render(tela(GERENTE, { exemplo: true }));
-    expect(screen.queryByText('Resumo de exemplo')).not.toBeNull();
-    rerender(tela(GERENTE, {}));
-    expect(screen.queryByText('Resumo de exemplo')).toBeNull();
-    rerender(tela(SEM_ACESSO_A_VENDAS, { exemplo: true }));
-    expect(screen.queryByText('Resumo de exemplo')).toBeNull();
+            </ComProvedoresDoShell>
+          </ProvedorDaSessao>
+        </ContextoDaConexao.Provider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Resumo de exemplo da loja principal')).toBeTruthy();
   });
 
-  it('slot: o exemplo contribui no slot de outro módulo e o app monta a lista com montarSlots, só com recurso ligado', () => {
-    const slots = criarPontosDeSlot<string>('catalogo', ['catalogo.produto.card'])
-      .contribuir('catalogo.produto.card', CONTRIBUICAO_DE_SLOT)
-      .congelar();
-    expect(slots.doSlot('catalogo.produto.card', (r) => r === 'exemplo').map((c) => c.componente)).toEqual([
-      'ResumoNoCard',
-    ]);
-    expect(slots.doSlot('catalogo.produto.card', () => false)).toEqual([]);
-
-    const SlotExemplo: ComponenteDeSlot = ({ dados }) => <span>{`Extra:${String(dados['id'])}`}</span>;
-    const modExemplo: ModuloUiDef<(typeof MODULOS_DE_UI)[number]['secoes'][number]['icone'], ComponenteDeSlot> = {
-      ...UI_DO_EXEMPLO,
-      contribuicoesDeSlot: [
-        {
-          slot: 'catalogo.produto.card',
-          contribuicao: { id: 'exemplo.extra', ordem: 99, componente: SlotExemplo, requerRecurso: 'exemplo' },
-        },
-      ],
-    };
-    const pontos = montarSlots([...MODULOS_DE_UI, modExemplo]);
-    const { app } = appComExemplo([]);
-    const sessao = app.abrirSessao(CONTA, LOJA, GERENTE);
-    sessao.sessao.setState({ recursos: { exemplo: true } });
+  it('slot: o exemplo contribui no slot de outro módulo pela montagem do app, só com o recurso ligado', () => {
+    const { sessao } = sessaoCom(GERENTE, { exemplo: true });
     const arvore = (
       <ProvedorDaSessao store={sessao.sessao}>
-        <ProvedorDeSlots valor={pontos}>
+        <ProvedorDeSlots valor={INTERFACE.slots}>
           <Slot nome="catalogo.produto.card" dados={{ id: 'p1' }} />
         </ProvedorDeSlots>
       </ProvedorDaSessao>
@@ -171,20 +168,38 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
     expect(screen.queryByText('Extra:p1')).toBeNull();
   });
 
-  it('fonte de alerta: roda ligada na configuração e com o recurso do plano', () => {
-    const fontes = criarFontesDeAlerta<{ vendasDoDia: number }>()
-      .registrar('exemplo.movimento', FONTE_DE_ALERTA)
-      .congelar();
-    const ligada = { 'exemplo.movimento': true };
-    expect(avaliarAlertas(fontes, ligada, { vendasDoDia: 120 }, (r) => r === 'exemplo')).toEqual([
-      { fonte: 'exemplo.movimento', nivel: 'info', mensagem: '120 vendas hoje' },
-    ]);
-    expect(avaliarAlertas(fontes, ligada, { vendasDoDia: 120 }, () => false)).toEqual([]);
-    expect(avaliarAlertas(fontes, {}, { vendasDoDia: 120 })).toEqual([]);
+  it('fonte de alerta: registrada na montagem, roda na sessão quando a configuração da empresa a liga e com o recurso', async () => {
+    const produtos = [
+      { id: 'a', excluido: false },
+      { id: 'b', excluido: false },
+      { id: 'c', excluido: true },
+    ] as never;
+    const avaliar = (recursos: Record<string, boolean>) => {
+      const { sessao, banco } = sessaoCom(GERENTE, recursos);
+      banco.semear('Empresas/crodiloja/Configuracoes/alertas', { 'exemplo.produtos': { ativo: true, acimaDe: 1 } });
+      expect(sessao.alertas.fontes.chaves()).toEqual(['exemplo.produtos']);
+      sessao.colecoes.produtos.receber(produtos);
+      const recebidos: (readonly Alerta[])[] = [];
+      const parar = observarAlertas(sessao.alertas, sessao.colecoes, (a) => recebidos.push(a), vi.fn());
+      return { recebidos, parar };
+    };
+    const ligada = avaliar({ exemplo: true });
+    await vi.waitFor(() =>
+      expect(ligada.recebidos).toEqual([
+        [{ fonte: 'exemplo.produtos', nivel: 'info', mensagem: '2 produtos no catálogo' }],
+      ]),
+    );
+    ligada.parar();
+    const semRecurso = avaliar({});
+    await new Promise((r) => setTimeout(r, 0));
+    expect(semRecurso.recebidos).toEqual([]);
+    semRecurso.parar();
   });
 
-  it('tipo de promoção: "leve 3, pague 2" entra no registro de estratégias e o cálculo de hoje o usa', () => {
-    const estrategias = criarEstrategiasV1().registrar('exemplo.leveNPagueMenosUm', LEVE_N_PAGUE_MENOS_UM).congelar();
+  it('tipo de promoção: "leve 3, pague 2" entra pela montagem, e o cálculo de hoje o usa com o registro da sessão', () => {
+    const { sessao } = sessaoCom(GERENTE, {});
+    const estrategias = sessao.registros.estrategiasDePromocao;
+    expect(estrategias.congelado).toBe(true);
     const promocao = {
       id: 'p1',
       nome: 'Leve 3, pague 2',
@@ -285,18 +300,9 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
     expect(r.totalCentavos).toBe(4200);
   });
 
-  it('relatórios (E-14 / F9-T02): relatório customizado entra pelo registro sem editar relatorios/', () => {
-    const registro = criarRegistroDeRelatorios()
-      .registrar('exemplo.margemPorLoja', {
-        id: 'exemplo.margemPorLoja',
-        titulo: 'Margem por loja',
-        escopo: 'empresa',
-        permissao: 'auditoria.empresa',
-        fonte: 'resumos',
-        requerRecurso: 'relatoriosAvancados',
-      })
-      .congelar();
-    expect(conferirContratoDeRelatorios(registro)).toEqual([]);
-    expect(registro.tem('exemplo.margemPorLoja')).toBe(true);
+  it('relatórios (E-14 / F9-T02): relatório customizado entra pela montagem, com a permissão de uma ação declarada', () => {
+    const { sessao } = sessaoCom(GERENTE, {});
+    expect(conferirContratoDeRelatorios(sessao.registros.relatorios)).toEqual([]);
+    expect(sessao.registros.relatorios.tem('exemplo.margemPorLoja')).toBe(true);
   });
 });

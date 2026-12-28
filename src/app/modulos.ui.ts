@@ -41,14 +41,29 @@ export const MODULOS_DE_UI: readonly ModuloUiDef<ComponenteDaSecao, ComponenteDe
   UI_DO_ADMIN,
 ];
 
-/** As seções, com o recurso do plano herdado do módulo (F14-T02.c). */
-export const SECOES_DECLARADAS: readonly SecaoDoApp[] = montarSecoes(MODULOS_DE_UI);
+/** A interface montada: as seções, as abas e os slots de uma lista de módulos. */
+export interface InterfaceDoApp {
+  /** As seções, na ordem do menu, com o recurso do plano herdado do módulo (F14-T02.c). */
+  readonly secoes: readonly SecaoDoApp[];
+  /** As abas das seções, declaradas pelos módulos (F5-T05.a), por seção e na ordem da barra. */
+  readonly abas: ReadonlyMap<string, readonly AbaDef<ComponenteDaSecao>[]>;
+  /** Os slots declarados pelos módulos e preenchidos por quem está acima no grafo (F7-T08; D-73). */
+  readonly slots: PontosDeSlot<ComponenteDeSlot>;
+}
 
-/** As abas das seções, declaradas pelos módulos (F5-T05.a), por seção e na ordem da barra. */
-export const ABAS_DECLARADAS: ReadonlyMap<string, readonly AbaDef<ComponenteDaSecao>[]> = montarAbas(
-  MODULOS_DE_UI,
-  SECOES_DECLARADAS,
-);
+/**
+ * Monta a interface de uma lista de módulos, como o app monta a dele (F14-T02.f): o teste de extensibilidade passa o
+ * módulo de exemplo pela mesma montagem.
+ */
+export function montarInterfaceDoApp(
+  modulos: readonly ModuloUiDef<ComponenteDaSecao, ComponenteDeSlot>[],
+): InterfaceDoApp {
+  const secoes = montarSecoes(modulos);
+  return { secoes, abas: montarAbas(modulos, secoes), slots: montarSlots(modulos) };
+}
 
-/** Os slots declarados pelos módulos e preenchidos por quem está acima no grafo (F7-T08; D-73). */
-export const SLOTS_DECLARADOS: PontosDeSlot<ComponenteDeSlot> = montarSlots(MODULOS_DE_UI);
+const INTERFACE_DO_APP = montarInterfaceDoApp(MODULOS_DE_UI);
+
+export const SECOES_DECLARADAS: readonly SecaoDoApp[] = INTERFACE_DO_APP.secoes;
+export const ABAS_DECLARADAS: ReadonlyMap<string, readonly AbaDef<ComponenteDaSecao>[]> = INTERFACE_DO_APP.abas;
+export const SLOTS_DECLARADOS: PontosDeSlot<ComponenteDeSlot> = INTERFACE_DO_APP.slots;

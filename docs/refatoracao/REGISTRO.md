@@ -253,6 +253,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0227](#r-0227) | 2026-12-28 | F14-T02.c | O recurso do plano chega às seções e às abas, herdado do módulo de interface e conferido contra a parte de dados, e a visibilidade pergunta por ele; as fontes de alerta são montadas na composição e rodam na faixa de avisos do shell quando `Configuracoes/alertas` as liga, sem leitura a mais enquanto não houver fonte (AF-29, D-103); limite total do bundle a 478,5 kB (D-79) | Não |
 | [R-0228](#r-0228) | 2026-12-28 | F14-T02.d | O `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui/sessao` (o `PermissaoGate` com `escrita` e lista de ações) e são usados nas telas da empresa, de produtos e de estoque onde a permissão só decide o que aparece; onde ela vira valor, fica o `usePodeOpcional` (AF-29) | Não |
 | [R-0229](#r-0229) | 2026-12-28 | F14-T02.e | Os provedores das telas dos módulos saem do `AppShell` para um registro do `app/` (`provedoresDoShell.tsx` e `registroDosProvedores.ts`), que um módulo novo estende sem editar o shell (AF-29); o `knip` volta a 0 com o `setupFiles` da integração declarado (correção da R-0224); corrida do E2E de edição registrada | Não |
+| [R-0230](#r-0230) | 2026-12-28 | F14-T02.f | O módulo de exemplo de `tests/extensao/` passa pela montagem do app (`montarInterfaceDoApp`, raiz de composição e registro dos provedores), com fonte de alerta, tipo de promoção, relatório, slot e provedor, sem editar `src/modulos/`; F14-T02 concluída (AF-29) | Não |
 
 ## Modelo de entrada
 
@@ -8285,3 +8286,64 @@ Copie o bloco abaixo para cada entrada nova.
 - **Pendências geradas:**
   - F14-T02.f: o módulo de `tests/extensao/` passa pelo app montado, inclusive pelo registro dos provedores;
   - sugestão fora do escopo (AGENTS §2.12): o E2E "editar: adicionar produto e observação" passaria a esperar a linha do produto antes de salvar. Pela §9, o caso existente só muda com uma tarefa própria.
+
+## R-0230
+
+**2026-12-28 · F14-T02.f · O módulo de exemplo de `tests/extensao/` passa pela montagem do app; F14-T02 concluída (AF-29)**
+
+- **Decisões e IDs:**
+  - F14-T02, subtarefa f, que fecha a tarefa;
+  - AF-29: o aceite é "o módulo de `tests/extensao/` passa pelo app montado, sem editar `modulos/`; `check:dependencias` verde";
+  - plano §4.8;
+  - D-62, D-63 e D-73;
+  - DoD-27: o teste de extensibilidade.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0230)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **A montagem da interface como função** (`src/app/modulos.ui.ts`):
+     - `montarInterfaceDoApp(modulos)` monta as seções, as abas e os slots de uma lista de módulos, e devolve a `InterfaceDoApp` (`secoes`, `abas` e `slots`);
+     - `SECOES_DECLARADAS`, `ABAS_DECLARADAS` e `SLOTS_DECLARADOS` saem da `montarInterfaceDoApp(MODULOS_DE_UI)`, com o mesmo valor de antes;
+     - o teste de extensibilidade passa o módulo de exemplo pela mesma função.
+  2. **O módulo de exemplo** (`tests/extensao/moduloDeExemplo.ts`, `TelaDoExemplo.tsx` e `contextoDoExemplo.ts`, novo):
+     - a parte de interface declara o `requerRecurso` do módulo (`exemplo`), a seção com `acoesQualquer: ['exemplo.ver']`, a aba `produtos/exemplo` e a contribuição para o slot `catalogo.produto.card`, que antes era montada à mão (`CONTRIBUICAO_DE_SLOT` saiu);
+     - `registrarExtensoesDoExemplo` passa a registrar também, na raiz de composição, a fonte de alerta `exemplo.produtos`, o tipo de promoção `exemplo.leveNPagueMenosUm` e o relatório `exemplo.margemPorLoja`, com a permissão `exemplo.ver` conferida na montagem;
+     - `registrarProvedorDoExemplo` registra o provedor das telas do exemplo no registro do shell (R-0229). A tela lê o contexto do provedor e mostra a loja ("Resumo de exemplo da loja …").
+  3. **O teste** (`tests/extensao/extensao.test.tsx`, 9 casos):
+     - "rota, menu e aba": `montarInterfaceDoApp([...MODULOS_DE_UI, UI_DO_EXEMPLO])` junta a seção e a aba do exemplo, que herdam o recurso do módulo, e a `conferirPartesDeUi` não acha problema. Os casos de rota e de aba viraram um só;
+     - "ação, recurso e provedor": `podeVerSecao` e `podeVerAba`, do shell, mostram a seção e a aba só com a permissão e o recurso; a tela, montada com o `ProvedorDaSessao` e o `ComProvedoresDoShell`, recebe o contexto do provedor;
+     - "slot": a contribuição chega pela `INTERFACE.slots`, só com o recurso ligado;
+     - "fonte de alerta": a sessão montada com o registro avalia a fonte pela `observarAlertas` quando a configuração da empresa a liga, e só com o recurso;
+     - "tipo de promoção" e "relatórios": pelos registros da sessão montada (`sessao.registros`);
+     - coleção, contribuidor e assinante, a dependência inexistente e a etapa da cascata ficam como estavam. A etapa da cascata continua num motor novo, porque a composição do motor é congelada (D-73, R-0226).
+- **`src/modulos/` não foi editado.** Nenhum arquivo do app mudou além da `montarInterfaceDoApp`.
+- **Nada muda para quem usa:** as constantes da interface têm o mesmo valor. Checklist e matriz ficam sem mudança.
+- **Verificações:**
+  - `tsc`, `lint:base`, `format:check` e `check:tamanho`: ok;
+  - `check:dependencias`: 758 módulos, 0 violações;
+  - `knip`: 0;
+  - `check:bundle`: dentro dos limites:
+    - abertura: 139,45 kB;
+    - depois do login: 261 kB, no limite de 261;
+    - total: 478,12 kB, de 478,5;
+  - `vitest run`: `239` arquivos e `1.298` testes aprovados (`tests/extensao`: 4 arquivos e 30 testes). Um a menos que na R-0229, pela fusão dos casos de rota e aba;
+  - `npm run test:e2e`:
+    - na rodada completa, `75` aprovados e 1 falha (9,2 min): "[F11-T03] depois de recarregar a página, a venda pendente continua pendente e se resolve quando o servidor confirma" (PDVVEN-22) passou do tempo do teste (30 s) esperando o reenvio da venda, com 0 vendas novas no banco;
+    - o caso sozinho, repetido 6 vezes (`-g recarregar --repeat-each=6`): 6 aprovados, de 6 a 7 s cada;
+    - a causa provável é o intervalo de reenvio do SDK do Firestore depois que o teste solta a rota bloqueada: o caso espera até 60 s, mas o tempo do teste é de 30 s. Esta tarefa não mexe no PDV nem nos envios;
+  - o `verify` roda no pre-commit.
+- **Fechamento da F14-T02:** com as subtarefas T02.a a T02.f (R-0225 a R-0230), os itens do AF-29 estão feitos:
+  - as operações da empresa sem loja inventada;
+  - os registros do domínio montados na raiz de composição;
+  - o recurso do plano nas seções e nas abas;
+  - as fontes de alerta na faixa de avisos;
+  - os gates nas telas;
+  - os provedores num registro;
+  - o módulo de exemplo pela montagem.
+- **MAPA:** linha nova "`tests/extensao/extensao.test.tsx` (F4-T08.d, R-0096)".
+- **Plano:** F14-T02 concluída (R-0225 a R-0230), com a lista das subtarefas.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado: a F14 sai na R12 (D-99).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:**
+  - F14-T03: os limites do plano na tela;
+  - sugestão fora do escopo (AGENTS §2.12): o caso "depois de recarregar a página…" (PDVVEN-22) ganharia um tempo de teste coerente com a espera de 60 s que ele mesmo usa (`test.setTimeout`). Pela §9, o caso existente só muda com uma tarefa própria;
+  - sugestão fora do escopo (AGENTS §2.12): a `observarAlertas` lê o recurso do plano a cada avaliação, mas uma mudança só no recurso, sem mudança na configuração ou numa coleção, não dispara uma avaliação nova. A faixa de avisos acompanha o recurso na próxima mudança de dados. Hoje nenhum plano liga recurso (`PLANO_INTERNO.recursos` vazio), então não há efeito.
