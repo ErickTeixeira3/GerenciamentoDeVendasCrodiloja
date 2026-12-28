@@ -6,12 +6,15 @@ import { describe, expect, it } from 'vitest';
 
 import { configDeTeste, formasGravadas, pct, reais } from '../../../../tests/suporte/entidades';
 import { configDePagamentosDasFormas } from './configuracao';
-import { criarFormasV1, FORMAS_V1 } from './formas';
+import { criarFormasV1 } from './formas';
+
+/** As formas do módulo, congeladas como o app as monta (F14-T02.b). */
+const FORMAS_V1 = criarFormasV1().congelar();
 
 describe('configDePagamentosDasFormas', () => {
   it('sem documento, as 4 formas desligadas (o padrão de hoje)', () => {
-    expect(configDePagamentosDasFormas(null)).toEqual(configDeTeste());
-    expect(Object.keys(configDePagamentosDasFormas(null))).toEqual(FORMAS_V1.chaves());
+    expect(configDePagamentosDasFormas(null, FORMAS_V1)).toEqual(configDeTeste());
+    expect(Object.keys(configDePagamentosDasFormas(null, FORMAS_V1))).toEqual(FORMAS_V1.chaves());
   });
 
   it('com documento: as gravadas como estão, as que faltam desligadas; ligado só com valor maior que zero', () => {
@@ -21,6 +24,7 @@ describe('configDePagamentosDasFormas', () => {
         debito: { taxa: { ativo: true, ajuste: pct(0) }, desconto: { ativo: false, ajuste: pct(3) } },
         credito: { taxa: { ativo: true, ajuste: pct(3.49) } },
       }),
+      FORMAS_V1,
     );
     expect(config).toEqual(
       configDeTeste({

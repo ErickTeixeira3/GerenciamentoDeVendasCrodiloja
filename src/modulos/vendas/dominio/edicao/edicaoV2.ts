@@ -8,14 +8,13 @@
 import { ajusteLigado } from '@modulos/pagamentos/publico/dominio';
 import type { OrigemPreco } from '@modulos/precificacao/publico/dominio';
 import { alocarPeloMaiorResto, centavos, naoNegativo, subtrair, ZERO } from '@plataforma/dominio/dinheiro';
-import type { Registro } from '@plataforma/registros/registro';
 import type { CampoDeDesconto } from '../checkout/campoDeDesconto';
 import { subtotalDoItem, type ItemDoCarrinho } from '../checkout/carrinho';
 import { calcularDescontoAutomaticoV1, type ContextoDoCheckout } from '../checkout/checkoutV1';
 import { calcularCheckoutV2, type ComissaoCalculadaV2 } from '../checkout/checkoutV2';
-import { chaveDoAjusteV2, ETAPAS_CHECKOUT_V2, type EtapaDoCheckout } from '../checkout/etapas';
+import { chaveDoAjusteV2 } from '../checkout/etapas';
 import type { ItemDaVendaListada } from '../historicoV2';
-import { MOTORES, motorDaVenda, type MotorDeCheckout } from '../registrosDeVendas';
+import { motorDaVenda, type RegistrosDaVenda } from '../registrosDeVendas';
 import type { AjusteDaVendaV2, ComissaoDaVendaV2, ItemDaVendaV2 } from '../vendaV2';
 import {
   calcularModoLegado,
@@ -126,15 +125,20 @@ function resultadoV2ParaEdicao(
   };
 }
 
-/** Recalcula a venda editada pelo modo legado (`S-04`/`D-75`) ou pelo motor da venda (`checkout@1` / `checkout@2`). */
-export function calcularEdicaoV2(
-  entrada: EntradaDaEdicaoV2,
-  motores: Registro<MotorDeCheckout> = MOTORES,
-  etapas: Registro<EtapaDoCheckout> = ETAPAS_CHECKOUT_V2,
-): ResultadoDaEdicaoV2 {
+/** Os registros que a edição usa, montados na raiz de composição (F14-T02.b). */
+export type RegistrosDaEdicao = Pick<
+  RegistrosDaVenda,
+  'motoresDeCheckout' | 'estrategiasDePromocao' | 'formasDePagamento'
+>;
+
+/**
+ * Recalcula a venda editada pelo modo legado (`S-04`/`D-75`) ou pelo motor da venda (`checkout@1` / `checkout@2`), cada
+ * um com a sua composição congelada (D-73).
+ */
+export function calcularEdicaoV2(entrada: EntradaDaEdicaoV2, registros: RegistrosDaEdicao): ResultadoDaEdicaoV2 {
   if (entrada.legado || entrada.semContextoHistorico) return calcularModoLegado(entrada);
 
-  const motor = motorDaVenda(entrada.versaoMotor, motores);
+  const motor = motorDaVenda(entrada.versaoMotor, registros.motoresDeCheckout);
   const itensCarrinho = toItensCarrinho(entrada.itens, entrada.contexto.regra?.id ?? null);
   const contexto: ContextoDoCheckout = {
     origemId: entrada.origemId,
@@ -145,15 +149,13 @@ export function calcularEdicaoV2(
   };
 
   if (motor.versao === 'checkout@2') {
-    const r = motor.calcular(
-      itensCarrinho,
-      {
-        contexto,
-        descontoManual: entrada.descontoManual,
-        descontosDesligados: entrada.descontosDesligados,
-      },
-      etapas,
-    );
+    const r = motor.calcular(itensCarrinho, {
+      contexto,
+      descontoManual: entrada.descontoManual,
+      descontosDesligados: entrada.descontosDesligados,
+      estrategiasDePromocao: registros.estrategiasDePromocao,
+      formas: registros.formasDePagamento,
+    });
     return resultadoV2ParaEdicao(entrada.itens, r);
   }
 

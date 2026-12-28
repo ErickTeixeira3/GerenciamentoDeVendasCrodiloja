@@ -10,7 +10,7 @@ import {
   type Centavos,
 } from '@plataforma/dominio/dinheiro';
 import type { Registro } from '@plataforma/registros/registro';
-import { FORMAS_V1, type FormaDePagamento } from './formas';
+import type { FormaDePagamento } from './formas';
 
 /** Um ajuste da forma, ligado ou não. */
 export interface AjusteDaForma {
@@ -42,7 +42,7 @@ export type ConfiguracaoDasFormas = Readonly<Record<string, FormaConfigurada>>;
 /** Documento v2 de `Configuracoes/formasPagamento` ou `Versoes/{n}` (`metodos`) → `ConfigDePagamentos`. */
 export function configDePagamentosDeDocumentoV2(
   doc: Readonly<Record<string, unknown>> | null | undefined,
-  formas: Registro<FormaDePagamento> = FORMAS_V1,
+  formas: Registro<FormaDePagamento>,
 ): ConfigDePagamentos {
   const metodos = (doc?.['metodos'] && typeof doc['metodos'] === 'object' ? doc['metodos'] : {}) as Readonly<
     Record<string, Readonly<Record<string, unknown>>>
@@ -79,7 +79,7 @@ const ligadoComValor = ({ ativo, ajuste }: AjusteDaForma): AjusteDaForma => ({
  */
 export function configDePagamentosDasFormas(
   gravadas: ConfiguracaoDasFormas | null,
-  formas: Registro<FormaDePagamento> = FORMAS_V1,
+  formas: Registro<FormaDePagamento>,
 ): ConfigDePagamentos {
   const saida: Record<string, ConfigDaForma> = {};
   for (const id of formas.chaves()) {

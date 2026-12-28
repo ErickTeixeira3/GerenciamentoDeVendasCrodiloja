@@ -12,6 +12,7 @@ import { diaNoFuso } from '@plataforma/dominio/datas';
 import { quantidade, type Quantidade } from '@plataforma/dominio/quantidade';
 import { criarRegistroDeAssinantes } from '@plataforma/eventos/registros';
 import { criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/adaptadores';
+import { REGISTROS } from './registros';
 import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
 import { criarLeitorEmMemoria } from '@plataforma/infra/leitura';
 import { criarContadoresV2, criarEntidadesV2 } from '@plataforma/infra/repositorioBaseV2';
@@ -20,7 +21,7 @@ import { criarRegistroDeColecoes, declararColecao } from '@plataforma/registros/
 import { criarCaminhos } from '@plataforma/tenancy/caminhos';
 
 export function criarAmbienteVendaV2(
-  extras: Partial<Pick<DependenciasDeVendasV2, 'tipos' | 'lotes' | 'status'>> & {
+  extras: Partial<Pick<DependenciasDeVendasV2, 'tipos' | 'politicas' | 'lotes' | 'status'>> & {
     readonly contribuidoresExtras?: Readonly<Record<string, ContribuidorDoLoteDeVendaV2>>;
   } = {},
 ) {
@@ -93,6 +94,9 @@ export function criarAmbienteVendaV2(
     contribuidores,
     assinantes: criarRegistroDeAssinantes(),
     aoFalharAssinante: () => undefined,
+    tipos: REGISTROS.tiposDeProduto,
+    politicas: REGISTROS.politicasDeLote,
+    status: REGISTROS.statusDaVenda,
     ...depsExtras,
   };
   return { banco, deps };

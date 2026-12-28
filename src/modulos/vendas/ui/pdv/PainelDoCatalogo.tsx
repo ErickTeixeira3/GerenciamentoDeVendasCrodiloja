@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState } from 'react';
 
 import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
-import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
+import type { ElosDePreco, RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import { Lightbox, type FotoAmpliada } from '@plataforma/ui/componentes/Lightbox';
@@ -22,6 +22,8 @@ export interface PropsDoPainelDoCatalogo {
   /** Unidades vendidas por categoria nos últimos 6 meses (`Resumos`, F9-T03); sem ele, as categorias vão por nome. */
   readonly rankingCategorias?: Readonly<Record<string, number>>;
   readonly regra: RegraDePreco | null;
+  /** A cadeia de preço montada na raiz de composição (F14-T02.b). */
+  readonly elos: ElosDePreco;
   /** Quantas unidades de cada produto estão no carrinho. */
   readonly quantidades: ReadonlyMap<string, number>;
   readonly aoAdicionar: (produto: Produto) => void;
@@ -39,6 +41,7 @@ export function PainelDoCatalogo({
   categorias,
   rankingCategorias = SEM_RANKING,
   regra,
+  elos,
   quantidades,
   aoAdicionar,
   aoRemoverUm,
@@ -100,6 +103,7 @@ export function PainelDoCatalogo({
         semProdutos={doPdv.length === 0}
         grupos={grupos}
         regra={regra}
+        elos={elos}
         quantidades={quantidades}
         eventos={eventos}
         aoAdicionar={aoAdicionar}

@@ -10,6 +10,7 @@ import { classificacaoDeTeste, produtoDeTeste, regraDeTeste } from '../../../../
 import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
 import { regrasDaVenda } from '@modulos/precificacao/publico/dominio';
 import { PainelDoCatalogo, type PropsDoPainelDoCatalogo } from './PainelDoCatalogo';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 const PRODUTOS: readonly Produto[] = [
   produtoDeTeste({ id: 'p1', nome: 'Botton Azul', categoriaId: 'bottons', precoCentavos: 1000 }),
@@ -52,6 +53,7 @@ function renderizar(props: Partial<PropsDoPainelDoCatalogo> = {}) {
       categorias={CATEGORIAS}
       rankingCategorias={RANKING}
       regra={null}
+      elos={REGISTROS.elosDePreco}
       quantidades={new Map()}
       aoAdicionar={(p) => void adicionados.push(p)}
       aoRemoverUm={(id) => void removidos.push(id)}

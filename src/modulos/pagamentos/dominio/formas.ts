@@ -34,7 +34,11 @@ export function criarFormasV1(): Registro<FormaDePagamento> {
     .registrar('credito', forma('Crédito', 'Cartão de Crédito', 'var(--cor-forma-credito)'));
 }
 
-export const FORMAS_V1 = criarFormasV1().congelar();
+/**
+ * O registro das formas, montado na raiz de composição (F14-T02.b, plano §4.8) com as que as extensões registraram. O
+ * nome serve às telas, que não importam os registros da plataforma.
+ */
+export type FormasDePagamento = Registro<FormaDePagamento>;
 
 /** Rótulo curto da forma com acentuação ("Débito", "Crédito"), caindo no próprio id se desconhecida. */
-export const rotuloDaForma = (id: string): string => FORMAS_V1.obter(id)?.rotulo ?? id;
+export const rotuloDaForma = (id: string, formas: FormasDePagamento): string => formas.obter(id)?.rotulo ?? id;

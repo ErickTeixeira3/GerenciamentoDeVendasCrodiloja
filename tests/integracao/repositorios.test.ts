@@ -19,6 +19,7 @@ import {
 } from './suporte';
 import { valoresDe } from '../suporte/contextoV2';
 import { configDeTeste, dadosDaPromocao, dadosDaRegra, pct } from '../suporte/entidades';
+import { REGISTROS } from '../suporte/registros';
 
 let aparelho: Aparelho;
 beforeAll(() => {
@@ -216,7 +217,7 @@ describe('repositórios v2 no layout empresas (emulador)', () => {
       return desconto?.modo === 'percentual' && desconto.bp === 500;
     });
     // F13-T05: a configuração da venda sai das formas gravadas, sem o formato de tela v1.
-    expect(configDePagamentosDasFormas(gravadas)).toEqual(config);
+    expect(configDePagamentosDasFormas(gravadas, REGISTROS.formasDePagamento)).toEqual(config);
     expect(await aparelho.ler(`${LOJA}/Configuracoes/formasPagamento/Versoes/1`)).toMatchObject({ versao: 1 });
     expect(await aparelho.ler(`${EMPRESA}/Auditoria/FormasPagamento-principal-1`)).toMatchObject({
       lojaId: 'principal',

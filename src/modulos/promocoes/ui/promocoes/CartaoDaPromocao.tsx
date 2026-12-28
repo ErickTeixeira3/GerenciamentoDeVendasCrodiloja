@@ -6,7 +6,7 @@ import { Edit3, Sparkles, Trash2 } from 'lucide-react';
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import { descreverPromocao } from '../../dominio/descricao';
-import type { PromocaoCadastrada } from '../../dominio/promocao';
+import type { EstrategiasDePromocao, PromocaoCadastrada } from '../../dominio/promocao';
 import { emTodasAsOrigens, nomesDosAlvos, quantasOrigens, type ListasDosAlvos } from './promocoesDaTela';
 import css from './CartaoDaPromocao.module.css';
 
@@ -15,15 +15,17 @@ const ITENS_VISIVEIS = 4;
 interface Props {
   readonly promocao: PromocaoCadastrada;
   readonly listas: ListasDosAlvos;
+  /** O registro montado na raiz de composição (F14-T02.b), que descreve a condição de cada tipo. */
+  readonly estrategias: EstrategiasDePromocao;
   /** Sem as ações, os botões não aparecem: sem permissão ou em modo somente leitura (F12-T04). */
   readonly aoAlternar?: (() => void) | undefined;
   readonly aoEditar?: (() => void) | undefined;
   readonly aoExcluir?: (() => void) | undefined;
 }
 
-export function CartaoDaPromocao({ promocao, listas, aoAlternar, aoEditar, aoExcluir }: Props) {
+export function CartaoDaPromocao({ promocao, listas, estrategias, aoAlternar, aoEditar, aoExcluir }: Props) {
   const ligada = promocao.ativo;
-  const descricao = descreverPromocao(promocao);
+  const descricao = descreverPromocao(promocao, estrategias);
   const alvos = nomesDosAlvos(promocao, listas);
 
   return (

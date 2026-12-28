@@ -39,6 +39,7 @@ import { vendaDoPdvV2 } from '../../dominio/checkout/vendaDoPdvV2';
 import { DESCONTO_MANUAL_ZERADO, type StoreDoCarrinho } from '../carrinho';
 import type { StoreDeVendasPendentes } from '../vendasPendentes';
 import { useParteDoCarrinho } from '../useCarrinho';
+import type { RegistrosDoPdv } from './dependencias';
 import { useFinalizarVenda, type RegistrarVenda } from './useFinalizarVenda';
 
 /** A origem do topo (a entidade). */
@@ -55,6 +56,7 @@ export interface EntradaDaVendaDoPdv {
   readonly origemAtualId: string;
   readonly carrinho: StoreDoCarrinho;
   readonly registrar: RegistrarVenda;
+  readonly registros: RegistrosDoPdv;
   /** O e-mail de quem vende, gravado em `criadoPor`. */
   readonly criadoPor: string;
   readonly vendasPendentes?: StoreDeVendasPendentes;
@@ -107,9 +109,11 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
     origemAtualId,
     carrinho,
     registrar,
+    registros,
     vendasPendentes,
     registrarErro,
   } = entrada;
+  const { formasDePagamento, elosDePreco, estrategiasDePromocao } = registros;
 
   const listaDeOrigens = useMemo(() => origensEmOrdem(origens), [origens]);
   const origem = listaDeOrigens.find((o) => o.id === origemAtualId) ?? listaDeOrigens[0];
@@ -133,7 +137,7 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
     ...(registrarErro ? { registrarErro } : {}),
   });
 
-  const pagamentos = useMemo(() => configDePagamentosDasFormas(formas), [formas]);
+  const pagamentos = useMemo(() => configDePagamentosDasFormas(formas, formasDePagamento), [formas, formasDePagamento]);
   const promocoesDoDominio = useMemo(() => promocoesDaVenda(promocoes), [promocoes]);
   const checkout = useMemo(
     () =>
@@ -141,8 +145,21 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
         contexto: { origemId, regra, promocoes: promocoesDoDominio, pagamentos, formaId: forma },
         descontoManual,
         descontosDesligados,
+        estrategiasDePromocao,
+        formas: formasDePagamento,
       }),
-    [itens, origemId, regra, promocoesDoDominio, pagamentos, forma, descontoManual, descontosDesligados],
+    [
+      itens,
+      origemId,
+      regra,
+      promocoesDoDominio,
+      pagamentos,
+      forma,
+      descontoManual,
+      descontosDesligados,
+      estrategiasDePromocao,
+      formasDePagamento,
+    ],
   );
 
   // Recalcula os preços quando a regra muda e, uma vez, quando os produtos chegam (carrinho restaurado, F4-T01.d).
@@ -150,7 +167,7 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
   const reprecificar = useEffectEvent(() => {
     if (itens.length === 0) return;
     const atuais = new Map(produtos.filter((p) => !p.excluido).map((p) => [p.id, itemPrecificavelDoProduto(p)]));
-    setItens((anteriores) => reprecificarCarrinho(anteriores, atuais, regra));
+    setItens((anteriores) => reprecificarCarrinho(anteriores, atuais, regra, elosDePreco));
   });
   useEffect(() => reprecificar(), [regra, produtosCarregados]);
 
@@ -177,7 +194,7 @@ export function useVendaDoPdv(entrada: EntradaDaVendaDoPdv): VendaDoPdv {
     depositoDaOrigem,
     gravando,
     adicionar: seLivre((produto: Produto) =>
-      setItens((anteriores) => adicionarAoCarrinho(anteriores, produtoDoCarrinho(produto), regra)),
+      setItens((anteriores) => adicionarAoCarrinho(anteriores, produtoDoCarrinho(produto), regra, elosDePreco)),
     ),
     alterarQuantidade: seLivre((produtoId: string, delta: number) =>
       setItens((anteriores) => alterarQuantidadeNoCarrinho(anteriores, produtoId, delta)),

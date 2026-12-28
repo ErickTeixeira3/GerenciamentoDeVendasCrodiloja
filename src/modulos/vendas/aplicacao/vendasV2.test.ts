@@ -16,6 +16,7 @@ import { VENDA_CANCELADA, VENDA_EDITADA, VENDA_REGISTRADA } from '../dominio/eve
 import type { VendaV2 } from '../dominio/vendaV2';
 import { vendaDeDocumentoV2, vendaParaDocumentoV2 } from '../infra/mapperV2';
 import { cancelarVendaV2, editarVendaV2, registrarVendaV2, type DependenciasDeVendasV2 } from './vendasV2';
+import { REGISTROS } from '../../../../tests/suporte/registros';
 
 const COLECOES = criarRegistroDeColecoes([
   declararColecao('empresa', 'Auditoria', { dono: 'plataforma' }),
@@ -59,6 +60,9 @@ function criarAmbiente() {
   const assinantes = criarRegistroDeAssinantes();
   const falhas: unknown[] = [];
   const deps: DependenciasDeVendasV2 = {
+    tipos: REGISTROS.tiposDeProduto,
+    politicas: REGISTROS.politicasDeLote,
+    status: REGISTROS.statusDaVenda,
     unidadeDeTrabalho: ut,
     relogio,
     uid: () => 'u1',

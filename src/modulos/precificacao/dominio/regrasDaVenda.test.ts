@@ -7,6 +7,7 @@ import { origemDeTeste, pct, produtoDeTeste, reais, regraDeTeste } from '../../.
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { itemPrecificavelDoProduto, resolverPrecoUnitario } from './cadeiaDePreco';
 import { regrasDaVenda, resolverRegraAtiva } from './regra';
+import { REGISTROS } from '../../../../tests/suporte/registros';
 
 const ORIGENS = [
   origemDeTeste('o1', 'Feira'),
@@ -66,7 +67,7 @@ describe('regrasDaVenda', () => {
     const regras = regrasDaVenda([regraDeTeste('o1', { precosPorProduto: { p1: 750 } })], ORIGENS);
     const regra = resolverRegraAtiva(regras, 'o1');
     const produto = produtoDeTeste({ id: 'p1', precoCentavos: 1000, categoriaId: 'c1' });
-    expect(resolverPrecoUnitario(itemPrecificavelDoProduto(produto), regra)).toMatchObject({
+    expect(resolverPrecoUnitario(itemPrecificavelDoProduto(produto), regra, REGISTROS.elosDePreco)).toMatchObject({
       precoUnitarioCentavos: 750,
       precoTabelaCentavos: 1000,
       origemPreco: 'REGRA_PRODUTO',

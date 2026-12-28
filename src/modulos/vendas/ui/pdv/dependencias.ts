@@ -12,6 +12,7 @@ import type { PromocaoCadastrada } from '@modulos/promocoes/publico/dominio';
 import type { ErroApp } from '@plataforma/dominio/erros';
 import type { StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 import type { FonteDeRankingDeCategorias } from '../../aplicacao/relatoriosPortas';
+import type { RegistrosDaVenda } from '../../dominio/registrosDeVendas';
 import type { StoreDoCarrinho } from '../carrinho';
 import type { StoreDeVendasPendentes } from '../vendasPendentes';
 import type { RegistrarVenda } from './useFinalizarVenda';
@@ -31,8 +32,12 @@ export type ListasDoPdv = {
   readonly formas: StoreDeColecao<ConfiguracaoDasFormas | null>;
 };
 
+/** Os registros que o PDV usa (as formas, a cadeia de preço e os tipos de promoção), montados pelo `app/` (F14-T02.b). */
+export type RegistrosDoPdv = Pick<RegistrosDaVenda, 'formasDePagamento' | 'elosDePreco' | 'estrategiasDePromocao'>;
+
 export interface DependenciasDoPdv {
   readonly listas: ListasDoPdv;
+  readonly registros: RegistrosDoPdv;
   /** O id da origem escolhida no topo (validado contra a lista pela sessão). */
   readonly origemAtual: StoreDeColecao<string>;
   readonly carrinho: StoreDoCarrinho;

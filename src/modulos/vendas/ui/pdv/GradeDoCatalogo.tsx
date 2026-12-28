@@ -4,7 +4,7 @@
 import { Tag } from 'lucide-react';
 import { useMemo } from 'react';
 
-import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
+import type { ElosDePreco, RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import { t } from '@plataforma/i18n/t';
 import { ListaVirtualizada } from '@plataforma/ui/componentes/ListaVirtualizada';
 import type { GrupoDoPdv, ProdutoDoPdv } from './catalogoDoPdv';
@@ -17,6 +17,8 @@ interface Props {
   readonly semProdutos: boolean;
   readonly grupos: readonly GrupoDoPdv[];
   readonly regra: RegraDePreco | null;
+  /** A cadeia de preço montada na raiz de composição (F14-T02.b). */
+  readonly elos: ElosDePreco;
   readonly quantidades: ReadonlyMap<string, number>;
   readonly eventos: EventosDaLista;
   readonly aoAdicionar: (produto: ProdutoDoPdv) => void;
@@ -29,6 +31,7 @@ export function GradeDoCatalogo({
   semProdutos,
   grupos,
   regra,
+  elos,
   quantidades,
   eventos,
   aoAdicionar,
@@ -40,9 +43,9 @@ export function GradeDoCatalogo({
     () =>
       grupos.map((grupo) => ({
         ...grupo,
-        cards: grupo.produtos.map((produto) => ({ produto, card: produtoDoCard(produto, regra) })),
+        cards: grupo.produtos.map((produto) => ({ produto, card: produtoDoCard(produto, regra, elos) })),
       })),
-    [grupos, regra],
+    [grupos, regra, elos],
   );
 
   return (

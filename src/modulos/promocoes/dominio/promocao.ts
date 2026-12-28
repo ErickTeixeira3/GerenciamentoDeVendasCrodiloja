@@ -137,7 +137,11 @@ export function criarEstrategiasV1(): Registro<EstrategiaDePromocao> {
     .registrar('atingiu', atingiu);
 }
 
-export const ESTRATEGIAS_V1 = criarEstrategiasV1().congelar();
+/**
+ * O registro das estratégias, montado na raiz de composição (F14-T02.b, plano §4.8) com os tipos que as extensões
+ * registraram. O nome serve às telas, que não importam os registros da plataforma.
+ */
+export type EstrategiasDePromocao = Registro<EstrategiaDePromocao>;
 
 type AlvoDaLinha = Pick<LinhaParaPromocao, 'produtoId' | 'categoriaId' | 'colecaoId'>;
 
@@ -178,7 +182,7 @@ export function calcularPromocoesV1(
   linhas: readonly LinhaParaPromocao[],
   promocoes: readonly Promocao[],
   origemId: string | null,
-  estrategias: Registro<EstrategiaDePromocao> = ESTRATEGIAS_V1,
+  estrategias: EstrategiasDePromocao,
 ): { totalCentavos: Centavos; aplicadas: PromocaoAplicada[] } {
   const aplicadas: PromocaoAplicada[] = [];
   for (const promo of promocoes) {

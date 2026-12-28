@@ -5,6 +5,7 @@ import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import type { ItemDoCarrinho } from './carrinho';
 import { calcularCheckoutV2 } from './checkoutV2';
 import { vendaDoPdvV2 } from './vendaDoPdvV2';
+import { REGISTROS_DO_CHECKOUT } from '../../../../../tests/suporte/registros';
 
 describe('vendaDoPdvV2', () => {
   it('monta payload checkout@2 removendo desligados da lista de ajustes e mapeando origemPreco', () => {
@@ -41,6 +42,7 @@ describe('vendaDoPdvV2', () => {
       },
     ];
     const checkout = calcularCheckoutV2(itens, {
+      ...REGISTROS_DO_CHECKOUT,
       contexto: {
         origemId: 'o1',
         regra: {

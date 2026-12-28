@@ -92,14 +92,17 @@ export function criarElosDePrecoV1(): Registro<EloDePreco> {
     });
 }
 
-/** Cadeia montada com os elos de hoje, congelada. Até a raiz de composição existir (F4), as telas usam esta. */
-export const ELOS_DE_PRECO_V1 = criarElosDePrecoV1().congelar();
+/**
+ * A cadeia de preço, montada na raiz de composição (F14-T02.b, plano §4.8) com os elos que as extensões registraram. O
+ * nome serve às telas, que não importam os registros da plataforma.
+ */
+export type ElosDePreco = Registro<EloDePreco>;
 
 /** Preço unitário do item pela regra da origem (PDVVEN-10). Sem regra, ou com regra inativa, vale a tabela. */
 export function resolverPrecoUnitario(
   item: ItemPrecificavel,
   regra: RegraDePreco | null,
-  elos: Registro<EloDePreco> = ELOS_DE_PRECO_V1,
+  elos: ElosDePreco,
 ): PrecoResolvido {
   const tabela: PrecoResolvido = {
     precoUnitarioCentavos: item.precoTabelaCentavos,

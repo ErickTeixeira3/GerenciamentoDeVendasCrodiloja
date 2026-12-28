@@ -26,8 +26,6 @@ export function criarTiposDeMovimentoV1(): Registro<TipoDeMovimento> {
     .registrar('MIGRACAO', { sinal: 'absoluto', exigeMotivo: false, acao: null });
 }
 
-export const TIPOS_DE_MOVIMENTO = criarTiposDeMovimentoV1().congelar();
-
 /** A quantidade combina com o sinal do tipo? (`absoluto` não aceita negativo; `entrada`/`saida`, só o sinal certo.) */
 export function quantidadeValidaParaMovimento(tipo: TipoDeMovimento, quantidade: number): boolean {
   if (!Number.isInteger(quantidade)) return false;

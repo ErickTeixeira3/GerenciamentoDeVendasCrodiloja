@@ -18,9 +18,20 @@ import {
 } from '@plataforma/dominio/dinheiro';
 import { ajusteLigado, descontoDaForma, type ConfigDePagamentos } from '@modulos/pagamentos/publico/dominio';
 import type { RegraDePreco } from '@modulos/precificacao/publico/dominio';
-import { calcularPromocoesV1, type Promocao, type PromocaoAplicada } from '@modulos/promocoes/publico/dominio';
+import {
+  calcularPromocoesV1,
+  criarEstrategiasV1,
+  type Promocao,
+  type PromocaoAplicada,
+} from '@modulos/promocoes/publico/dominio';
 import { linhaParaPromocao, subtotalDoCarrinho, type ItemDoCarrinho } from './carrinho';
 import type { CampoDeDesconto } from './campoDeDesconto';
+
+/**
+ * As estratégias que o `checkout@1` conhece (lote e atingiu). O motor tem a composição congelada (D-73): recalcula as
+ * vendas antigas como eram, e um tipo de promoção novo vale só no `checkout@2`, pelo registro montado (F14-T02.b).
+ */
+const ESTRATEGIAS_DO_CHECKOUT_V1 = criarEstrategiasV1().congelar();
 
 export const VERSAO_CHECKOUT_V1 = 'checkout@1';
 
@@ -65,7 +76,12 @@ export function calcularDescontoAutomaticoV1(
   contexto: ContextoDoCheckout,
 ): DescontoAutomatico {
   const subtotalCentavos = subtotalDoCarrinho(itens);
-  const promo = calcularPromocoesV1(itens.map(linhaParaPromocao), contexto.promocoes, contexto.origemId);
+  const promo = calcularPromocoesV1(
+    itens.map(linhaParaPromocao),
+    contexto.promocoes,
+    contexto.origemId,
+    ESTRATEGIAS_DO_CHECKOUT_V1,
+  );
   const restante = naoNegativo(subtrair(subtotalCentavos, promo.totalCentavos));
   const formaCentavos = descontoDaForma(contexto.pagamentos, contexto.formaId, restante);
   return {

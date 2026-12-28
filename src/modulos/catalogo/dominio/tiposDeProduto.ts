@@ -38,10 +38,9 @@ export function criarTiposDeProdutoV1(): Registro<TipoDeProduto> {
   });
 }
 
-export const TIPOS_DE_PRODUTO = criarTiposDeProdutoV1().congelar();
-
-/** O tipo do produto; tipo desconhecido é um erro de configuração (o registro diz qual falta). */
-export const tipoDoProduto = (
-  produto: ProdutoParaBaixa,
-  tipos: Registro<TipoDeProduto> = TIPOS_DE_PRODUTO,
-): TipoDeProduto => tipos.exigir(produto.tipo || TIPO_PADRAO);
+/**
+ * O tipo do produto; tipo desconhecido é um erro de configuração (o registro diz qual falta). O registro vem montado
+ * da raiz de composição (F14-T02.b, plano §4.8), com os tipos que as extensões registraram.
+ */
+export const tipoDoProduto = (produto: ProdutoParaBaixa, tipos: Registro<TipoDeProduto>): TipoDeProduto =>
+  tipos.exigir(produto.tipo || TIPO_PADRAO);

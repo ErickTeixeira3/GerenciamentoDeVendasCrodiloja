@@ -3,6 +3,7 @@ import { multiplicar, somar, ZERO, type Centavos } from '@plataforma/dominio/din
 import {
   itemPrecificavelDoProduto,
   resolverPrecoUnitario,
+  type ElosDePreco,
   type ProdutoPrecificavel,
   type ItemPrecificavel,
   type PrecoResolvido,
@@ -52,8 +53,9 @@ export function adicionarAoCarrinho(
   itens: readonly ItemDoCarrinho[],
   produto: ProdutoDoCarrinho,
   regra: RegraDePreco | null,
+  elos: ElosDePreco,
 ): ItemDoCarrinho[] {
-  const preco = resolverPrecoUnitario(produto, regra);
+  const preco = resolverPrecoUnitario(produto, regra, elos);
   if (itens.some((i) => i.produtoId === produto.produtoId)) {
     return itens.map((i) => (i.produtoId === produto.produtoId ? { ...i, preco, quantidade: i.quantidade + 1 } : i));
   }
@@ -107,10 +109,11 @@ export function reprecificarCarrinho(
   itens: readonly ItemDoCarrinho[],
   produtos: ReadonlyMap<string, ItemPrecificavel>,
   regra: RegraDePreco | null,
+  elos: ElosDePreco,
 ): ItemDoCarrinho[] {
   return itens.map((i) => {
     const produto = produtos.get(i.produtoId);
-    return produto ? { ...i, preco: resolverPrecoUnitario(produto, regra) } : i;
+    return produto ? { ...i, preco: resolverPrecoUnitario(produto, regra, elos) } : i;
   });
 }
 

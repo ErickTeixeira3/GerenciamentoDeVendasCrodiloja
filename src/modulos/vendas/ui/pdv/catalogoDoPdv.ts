@@ -11,6 +11,7 @@ import {
 import {
   itemPrecificavelDoProduto,
   resolverPrecoUnitario,
+  type ElosDePreco,
   type RegraDePreco,
 } from '@modulos/precificacao/publico/dominio';
 import { naoExcluidosPorNome } from '@plataforma/dominio/ordenacao';
@@ -29,8 +30,8 @@ export interface GrupoDoPdv {
 /** Os produtos que o PDV mostra: os não excluídos, por nome (os inativos ficam de fora em `categoriasDoPdv`). */
 export const produtosDoPdv = (produtos: readonly Produto[]): ProdutoDoPdv[] => naoExcluidosPorNome(produtos);
 
-export const produtoDoCard = (produto: ProdutoDoPdv, regra: RegraDePreco | null): ProdutoDoCard => {
-  const preco = resolverPrecoUnitario(itemPrecificavelDoProduto(produto), regra);
+export const produtoDoCard = (produto: ProdutoDoPdv, regra: RegraDePreco | null, elos: ElosDePreco): ProdutoDoCard => {
+  const preco = resolverPrecoUnitario(itemPrecificavelDoProduto(produto), regra, elos);
   return {
     id: produto.id,
     nome: produto.nome,

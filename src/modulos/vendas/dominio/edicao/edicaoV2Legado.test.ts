@@ -5,6 +5,7 @@ import { configDeTeste, pct } from '../../../../../tests/suporte/entidades';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import type { AjusteDaVendaV2 } from '../vendaV2';
 import { calcularEdicaoV2, type EntradaDaEdicaoV2, type ItemEditavelV2 } from './edicaoV2';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 const pagamentos = configDeTeste({ pix: { desconto: { ativo: true, ajuste: pct(10) } } });
 
@@ -70,7 +71,7 @@ const fecha = (r: ReturnType<typeof calcularEdicaoV2>) => {
 
 describe('calcularModoLegado (F11-T04.a, AF-04)', () => {
   it('sem remover itens: preserva os ajustes gravados como estão', () => {
-    const r = calcularEdicaoV2(entrada());
+    const r = calcularEdicaoV2(entrada(), REGISTROS);
     expect(r).toMatchObject({ subtotalCentavos: 1800, descontoCentavos: 300, totalCentavos: 1500 });
     expect(r.ajustes).toEqual(ORIGINAIS);
     expect(r.ajustes).not.toBe(ORIGINAIS);
@@ -78,7 +79,7 @@ describe('calcularModoLegado (F11-T04.a, AF-04)', () => {
   });
 
   it('ao remover itens, limita o desconto ao subtotal e encolhe os ajustes na proporção', () => {
-    const r = calcularEdicaoV2(entrada({ itens: [item('p2', 1, 200)] }));
+    const r = calcularEdicaoV2(entrada({ itens: [item('p2', 1, 200)] }), REGISTROS);
     expect(r).toMatchObject({ subtotalCentavos: 200, descontoCentavos: 200, totalCentavos: 0 });
     // 200 dividido entre 200 e 100 pelo maior resto: 133 e 67. Os outros campos ficam como estavam.
     expect(r.ajustes).toEqual([
@@ -89,7 +90,7 @@ describe('calcularModoLegado (F11-T04.a, AF-04)', () => {
   });
 
   it('o desconto ainda cabe no subtotal menor: nada muda nos ajustes', () => {
-    const r = calcularEdicaoV2(entrada({ itens: [item('p1', 2, 800)] }));
+    const r = calcularEdicaoV2(entrada({ itens: [item('p1', 2, 800)] }), REGISTROS);
     expect(r).toMatchObject({ subtotalCentavos: 1600, descontoCentavos: 300, totalCentavos: 1300 });
     expect(r.ajustes).toEqual(ORIGINAIS);
     fecha(r);
@@ -102,6 +103,7 @@ describe('calcularModoLegado (F11-T04.a, AF-04)', () => {
         descontoManual: { modo: 'valor', centavos: centavos(500) },
         descontoEditadoManualmente: true,
       }),
+      REGISTROS,
     );
     expect(r).toMatchObject({ subtotalCentavos: 200, descontoCentavos: 200, totalCentavos: 0 });
     expect(r.ajustes).toMatchObject([{ tipo: 'MANUAL', baseCentavos: 200, valorCentavos: 200 }]);

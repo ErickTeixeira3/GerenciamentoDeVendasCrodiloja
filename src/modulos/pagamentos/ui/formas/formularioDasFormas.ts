@@ -9,10 +9,7 @@ import type {
   ConfigDePagamentos,
   ConfiguracaoDasFormas,
 } from '../../dominio/configuracao';
-import { FORMAS_V1 } from '../../dominio/formas';
-
-/** O registro das formas (o `Registro` da plataforma fica fora do alcance da `ui`). */
-type FormasRegistradas = typeof FORMAS_V1;
+import type { FormasDePagamento } from '../../dominio/formas';
 
 export type TipoDoAjusteDaForma = 'pct' | 'val';
 
@@ -38,10 +35,7 @@ const ajusteDigitado = ({ ativo, ajuste }: AjusteDaForma): AjusteDigitadoDaForma
     : { ativo, tipo: 'val', valor: reaisDeCentavos(ajuste.centavos) };
 
 /** As formas registradas, como estão gravadas (a chave `ativo` mesmo com valor zero); sem documento, desligadas. */
-export function formasDigitadas(
-  gravadas: ConfiguracaoDasFormas | null,
-  formas: FormasRegistradas = FORMAS_V1,
-): FormasDigitadas {
+export function formasDigitadas(gravadas: ConfiguracaoDasFormas | null, formas: FormasDePagamento): FormasDigitadas {
   const saida: Record<string, FormaDigitada> = {};
   for (const id of formas.chaves()) {
     const f = gravadas?.[id];
@@ -62,10 +56,7 @@ const ajusteParaGravar = ({ ativo, tipo, valor }: AjusteDigitadoDaForma): Ajuste
 });
 
 /** O que foi digitado → a configuração a gravar, de todas as formas registradas. */
-export function formasParaGravar(
-  digitadas: FormasDigitadas,
-  formas: FormasRegistradas = FORMAS_V1,
-): ConfigDePagamentos {
+export function formasParaGravar(digitadas: FormasDigitadas, formas: FormasDePagamento): ConfigDePagamentos {
   const saida: Record<string, ConfigDaForma> = {};
   for (const id of formas.chaves()) {
     const f = digitadas[id];

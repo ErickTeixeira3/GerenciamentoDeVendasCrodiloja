@@ -43,6 +43,7 @@ export function TelaDoPdv() {
     origemAtual,
     carrinho,
     registrar,
+    registros,
     rankingCategorias,
     lerFoto,
     vendasPendentes,
@@ -80,6 +81,7 @@ export function TelaDoPdv() {
     origemAtualId,
     carrinho,
     registrar,
+    registros,
     criadoPor,
     ...(vendasPendentes ? { vendasPendentes } : {}),
     ...(registrarErro ? { registrarErro } : {}),
@@ -122,6 +124,7 @@ export function TelaDoPdv() {
           }
           checkout={venda.checkout}
           pagamentos={venda.pagamentos}
+          formas={registros.formasDePagamento}
           forma={venda.forma}
           aoEscolherForma={venda.escolherForma}
           gravando={venda.gravando}
@@ -139,6 +142,7 @@ export function TelaDoPdv() {
         categorias={categorias}
         {...(ranking ? { rankingCategorias: ranking } : {})}
         regra={venda.regra}
+        elos={registros.elosDePreco}
         quantidades={venda.quantidades}
         aoAdicionar={venda.adicionar}
         aoRemoverUm={(produtoId) => venda.alterarQuantidade(produtoId, -1)}
@@ -169,6 +173,7 @@ export function TelaDoPdv() {
 
       <VendaRegistradaModal
         venda={registrada}
+        formas={registros.formasDePagamento}
         pendenteDeEnvio={registradaPendente}
         aoFechar={() => setRegistrada(null)}
       />

@@ -3,7 +3,12 @@
 import { ArrowRight, Banknote, CreditCard, QrCode, type LucideIcon } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { ajusteLigado, FORMAS_V1, textoDoAjusteV1, type ConfigDePagamentos } from '@modulos/pagamentos/publico/dominio';
+import {
+  ajusteLigado,
+  textoDoAjusteV1,
+  type ConfigDePagamentos,
+  type FormasDePagamento,
+} from '@modulos/pagamentos/publico/dominio';
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import type { ResultadoDoCheckoutV2 } from '../../../dominio/checkout/checkoutV2';
@@ -17,6 +22,8 @@ interface Props {
   readonly descontos: ReactNode;
   readonly checkout: ResultadoDoCheckoutV2;
   readonly pagamentos: ConfigDePagamentos;
+  /** As formas registradas, um botão por forma: o registro montado na raiz de composição (F14-T02.b). */
+  readonly formas: FormasDePagamento;
   readonly forma: string;
   readonly aoEscolherForma: (forma: string) => void;
   readonly gravando: boolean;
@@ -29,6 +36,7 @@ export function FechamentoDaVenda({
   descontos,
   checkout,
   pagamentos,
+  formas,
   forma,
   aoEscolherForma,
   gravando,
@@ -43,7 +51,7 @@ export function FechamentoDaVenda({
       <div>
         <div className={css.tituloDoPagamento}>{t('pdv.pagamento.titulo')}</div>
         <div className={css.formas}>
-          {FORMAS_V1.entradas().map(([id, dados]) => {
+          {formas.entradas().map(([id, dados]) => {
             const Icone = ICONES[id] ?? CreditCard;
             const escolhida = forma === id;
             const desconto = ajusteLigado(pagamentos, id, 'desconto');

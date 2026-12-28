@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { criarComposicaoDoApp } from './composicao';
+import { criarFormasV1 } from '@modulos/pagamentos/publico/dominio';
+import { centavos } from '@plataforma/dominio/dinheiro';
 import { SEM_CONTAGEM_DE_USO } from '@plataforma/aplicacao/portas';
 import { erroApp, falha } from '@plataforma/dominio/erros';
 import { criarArmazenamentoEmMemoria, criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/adaptadores';
@@ -301,5 +303,44 @@ describe('raiz de composição: eventos e extensões (F3-T10)', () => {
         r.assinantesDeEventos.registrar('errado', { tipos: ['VendaSumiu'], reagir: () => undefined });
       }),
     ).toThrow('errado: VendaSumiu');
+  });
+
+  it('monta os registros do domínio: a extensão registra antes de congelar, e a sessão usa os mesmos (F14-T02.b, AF-29)', async () => {
+    const adaptadores = composicaoEmMemoria().app.adaptadores;
+    const app = criarComposicaoDoApp(adaptadores, (r) => {
+      r.formasDePagamento.registrar('vale', { ...criarFormasV1().exigir('pix'), rotulo: 'Vale' });
+      r.estrategiasDePromocao.registrar('leve3', {
+        calcular: () => ({ descontoCentavos: centavos(0), multiplicador: 0 }),
+        descreverCondicao: () => 'Leve 3',
+      });
+    });
+    const sessao = app.abrirSessao(CONTA, LOJA);
+    expect(sessao.registros.formasDePagamento.chaves()).toEqual(['pix', 'dinheiro', 'debito', 'credito', 'vale']);
+    expect(sessao.registros.estrategiasDePromocao.chaves()).toEqual(['lote', 'atingiu', 'leve3']);
+    expect(sessao.registros.relatorios.chaves()).toEqual(['relatorios.kpisPeriodo', 'relatorios.rankingCategoriasPdv']);
+    for (const registro of Object.values(sessao.registros)) expect(registro.congelado).toBe(true);
+    expect(() => sessao.registros.tiposDeProduto.registrar('kit', { baixa: () => [] })).toThrow('congelado');
+    // O repositório das formas lê a configuração com o registro montado: a forma da extensão já vem (desligada).
+    expect(Object.keys(await sessao.repositorios.formas.lerVigenteEm(new Date()))).toContain('vale');
+  });
+
+  it('recusa na montagem um relatório ou um tipo de movimento com uma ação que não foi declarada (F14-T02.b, D-47)', () => {
+    const adaptadores = composicaoEmMemoria().app.adaptadores;
+    expect(() =>
+      criarComposicaoDoApp(adaptadores, (r) => {
+        r.relatorios.registrar('exemplo.r', {
+          id: 'exemplo.r',
+          titulo: 'Exemplo',
+          escopo: 'loja',
+          permissao: 'exemplo.naoExiste',
+          fonte: 'resumos',
+        });
+      }),
+    ).toThrow('exemplo.r: permissão "exemplo.naoExiste" não é uma ação declarada');
+    expect(() =>
+      criarComposicaoDoApp(adaptadores, (r) => {
+        r.tiposDeMovimento.registrar('PERDA', { sinal: 'saida', exigeMotivo: true, acao: 'estoque.perder' });
+      }),
+    ).toThrow('movimento PERDA: ação "estoque.perder" não declarada');
   });
 });

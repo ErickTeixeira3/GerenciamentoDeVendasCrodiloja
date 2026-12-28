@@ -20,6 +20,7 @@ import {
 import { criarServicosDaSessaoF8, criarServicosGlobaisF8 } from './composicaoF8';
 import { FORMATOS_DAS_COLECOES } from './formatosDasColecoes';
 import { criarEntradaNaLoja, FUSO_PADRAO, type EmpresaELoja, type OpcoesDaSessao } from './entradaNaLoja';
+import { congelarRegistrosDoDominio, criarRegistrosDoDominio, type RegistrosDoDominio } from './registrosDoDominio';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, PRODUTOS } from '@modulos/catalogo/colecoes';
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
 import { DEPOSITOS } from '@modulos/estoque/colecoes';
@@ -46,7 +47,7 @@ import {
   criarStoreDeVendasPendentes,
   reconciliarVendasPendentes,
 } from '@modulos/vendas/publico/ui';
-import type { Ator } from '@plataforma/acesso/acesso';
+import type { AcaoDef, Ator } from '@plataforma/acesso/acesso';
 import { criarArmazenamentoDaSessao, type ArmazenamentoLocal } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { CacheDoAparelho } from '@plataforma/aplicacao/aparelho';
 import type { Autenticacao, ContaLogada } from '@plataforma/aplicacao/autenticacao';
@@ -104,8 +105,11 @@ export interface AdaptadoresDoApp {
 
 export type { EmpresaELoja, OpcoesDaSessao };
 
-/** Pontos de extensão abertos ao app (D-73): recebem as entradas antes de congelar. */
-export interface RegistrosDeExtensao {
+/**
+ * Pontos de extensão abertos ao app (D-73): recebem as entradas antes de congelar. Desde a F14-T02.b, também os
+ * registros do domínio (`registrosDoDominio.ts`), que a sessão passa à venda, aos repositórios e às telas.
+ */
+export interface RegistrosDeExtensao extends RegistrosDoDominio {
   readonly assinantesDeEventos: Registro<AssinanteDeEvento>;
   readonly contribuidoresDoLoteDeVenda: Registro<ContribuidorDoLoteDeVendaV2>;
 }
@@ -119,15 +123,19 @@ const USO_DO_MES = chaveDaColecao(COLECAO_DO_USO_DO_MES);
 
 function criarExtensoes(
   eventos: Registro<IdentidadeDoEvento>,
+  acoes: Registro<AcaoDef>,
   registrar: (registros: RegistrosDeExtensao) => void,
 ): RegistrosDeExtensao {
+  const dominio = criarRegistrosDoDominio();
   const extensoes: RegistrosDeExtensao = {
+    ...dominio,
     assinantesDeEventos: criarRegistroDeAssinantes(),
     contribuidoresDoLoteDeVenda: criarRegistroDeContribuidoresDoLoteV2(),
   };
   registrar(extensoes);
   const semEvento = assinantesSemEvento(extensoes.assinantesDeEventos, eventos);
   if (semEvento.length > 0) throw new Error(`Assinantes de eventos que não existem: ${semEvento.join('; ')}`);
+  congelarRegistrosDoDominio(dominio, acoes);
   extensoes.assinantesDeEventos.congelar();
   extensoes.contribuidoresDoLoteDeVenda.congelar();
   return extensoes;
@@ -146,7 +154,8 @@ export function criarComposicaoDoApp(
   const inicializadores = inicializadoresDosModulos(modulos);
   const eventos = criarRegistroDeEventos(eventosDosModulos(modulos)).congelar();
   const acoes = acoesDosModulos(modulos);
-  const extensoes = criarExtensoes(eventos, registrarExtensoes);
+  const extensoes = criarExtensoes(eventos, acoes, registrarExtensoes);
+  const registrosDoDominio: RegistrosDoDominio = extensoes;
   // Toda leitura passa pelo formato da coleção (F14-T01, D-100); o que estiver fora dele vai para o `ErrosApp`.
   const conferencia = criarConferenciaDeLeitura(FORMATOS_DAS_COLECOES);
   const fonteDeDados = conferirFonteDeDados(adaptadores.criarFonteDeDados(colecoes), conferencia);
@@ -216,7 +225,7 @@ export function criarComposicaoDoApp(
     participantesDaExclusao.registrar('origens', origensParaOEstoque).congelar();
     const precificacao = criarRepositoriosDaPrecificacaoV2(ctxV2);
     const promocoes = criarRepositoriosDePromocoesV2(ctxV2);
-    const pagamentos = criarRepositoriosDePagamentosV2(ctxV2);
+    const pagamentos = criarRepositoriosDePagamentosV2(ctxV2, extensoes.formasDePagamento);
 
     const contribuidores = criarRegistroDeContribuidoresDoLoteV2();
     for (const [chave, c] of extensoes.contribuidoresDoLoteDeVenda.entradas()) contribuidores.registrar(chave, c);
@@ -247,6 +256,9 @@ export function criarComposicaoDoApp(
       fusoHorario,
       veCusto,
       contribuidores,
+      tipos: extensoes.tiposDeProduto,
+      politicas: extensoes.politicasDeLote,
+      status: extensoes.statusDaVenda,
       assinantes: extensoes.assinantesDeEventos,
       aoFalharAssinante: (erro, assinante, evento) =>
         console.error(`Assinante "${assinante}" falhou em ${evento.tipo}:`, erro),
@@ -285,6 +297,8 @@ export function criarComposicaoDoApp(
     const stores = criarColecoesDaSessao();
     return {
       repositorios,
+      /** Os registros do domínio montados (F14-T02.b), para as telas. */
+      registros: registrosDoDominio,
       vendasConsulta: vendas.consultaPaginada,
       relatorios,
       casosDeUso,

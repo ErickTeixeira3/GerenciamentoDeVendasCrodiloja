@@ -10,6 +10,7 @@ import { calcularPromocoesV1 } from '../../../src/modulos/promocoes/publico/domi
 import { linhaDeItemV1, promocaoDeLegado } from '../../../scripts/migrations/lib/v1/promocoes';
 import { calculateCartPromotions } from '../../referencia/v1/promocoes.js';
 import { caiEmMeioCentavo } from './suporte/meioCentavo';
+import { REGISTROS } from '../../suporte/registros';
 
 const ids = fc.constantFrom('a', 'b', 'c');
 const item = fc
@@ -55,7 +56,7 @@ describe('promoções: domínio × código de hoje', () => {
           const antigo = calculateCartPromotions(carrinho, comIds, origem);
           const linhas = carrinho.map(linhaDeItemV1);
           const promocoes = comIds.map(promocaoDeLegado);
-          const novo = calcularPromocoesV1(linhas, promocoes, origem || null);
+          const novo = calcularPromocoesV1(linhas, promocoes, origem || null, REGISTROS.estrategiasDePromocao);
           let diferencaTotal = 0;
           const problemas: string[] = [];
           for (const p of promocoes) {
@@ -93,6 +94,9 @@ describe('promoções: domínio × código de hoje', () => {
       valorDesconto: 10,
     };
     expect(calculateCartPromotions(carrinho, [doc]).totalDiscount).toBe(0.03);
-    expect(calcularPromocoesV1(carrinho.map(linhaDeItemV1), [promocaoDeLegado(doc)], null).totalCentavos).toBe(4);
+    expect(
+      calcularPromocoesV1(carrinho.map(linhaDeItemV1), [promocaoDeLegado(doc)], null, REGISTROS.estrategiasDePromocao)
+        .totalCentavos,
+    ).toBe(4);
   });
 });

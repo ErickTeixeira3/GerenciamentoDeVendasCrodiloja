@@ -14,6 +14,7 @@ import type { ConfiguracaoDasFormas } from '../../dominio/configuracao';
 import { AbaDeFormas } from './AbaDeFormas';
 import type { DependenciasDePagamentos } from './dependencias';
 import { ProvedorDePagamentos } from './ProvedorDePagamentos';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 type Acao = (...argumentos: unknown[]) => Promise<Result<unknown>>;
 let dependencias: DependenciasDePagamentos;
@@ -22,7 +23,11 @@ let avisos: string[];
 const montar = (inicial: ConfiguracaoDasFormas | null) => {
   const formas = criarStoreDeColecao<ConfiguracaoDasFormas | null>(null);
   formas.receber(inicial);
-  dependencias = { formas, salvar: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))) };
+  dependencias = {
+    formas,
+    formasRegistradas: REGISTROS.formasDePagamento,
+    salvar: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
+  };
   render(
     <ProvedorDePagamentos valor={dependencias}>
       <AbaDeFormas />
@@ -96,7 +101,11 @@ describe('AbaDeFormas', () => {
 
   it('mantém salvar desabilitado antes do 1º snapshot para não sobrescrever com padrões vazios', async () => {
     const formas = criarStoreDeColecao<ConfiguracaoDasFormas | null>(null);
-    dependencias = { formas, salvar: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))) };
+    dependencias = {
+      formas,
+      formasRegistradas: REGISTROS.formasDePagamento,
+      salvar: vi.fn<Acao>(() => Promise.resolve(sucesso(undefined))),
+    };
     render(
       <ProvedorDePagamentos valor={dependencias}>
         <AbaDeFormas />

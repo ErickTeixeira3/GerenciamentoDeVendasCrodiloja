@@ -13,6 +13,7 @@ import {
   reaplicarPrecosDaOrigem,
   type ItemEditavelV2,
 } from './edicaoV2';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 const regraFeira: RegraDePreco = {
   id: 'o1',
@@ -98,6 +99,7 @@ describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
         custoUnitarioCentavos: centavos(100),
       },
       regraFeira,
+      REGISTROS.elosDePreco,
       { categoriaNome: 'Adesivos' },
     );
     expect(novo).toMatchObject({
@@ -114,29 +116,37 @@ describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
 
   it('S-03: trocar de origem mantém preços dos itens até reaplicarPrecosDaOrigem', () => {
     const itens = [itemGravado()];
-    const r = calcularEdicaoV2({
-      legado: false,
-      versaoMotor: 'checkout@2',
-      semContextoHistorico: false,
-      origemId: 'o2',
-      origemOriginalId: 'o1',
-      formaId: 'debito',
-      formaOriginalId: 'debito',
-      itens,
-      descontoManual: null,
-      descontoOriginalCentavos: centavos(0),
-      taxaOriginalCentavos: centavos(0),
-      comissaoOriginalCentavos: centavos(0),
-      descontosDesligados: [],
-      descontoEditadoManualmente: false,
-      contexto: { regra: regraLoja, promocoes: [], pagamentos },
-    });
+    const r = calcularEdicaoV2(
+      {
+        legado: false,
+        versaoMotor: 'checkout@2',
+        semContextoHistorico: false,
+        origemId: 'o2',
+        origemOriginalId: 'o1',
+        formaId: 'debito',
+        formaOriginalId: 'debito',
+        itens,
+        descontoManual: null,
+        descontoOriginalCentavos: centavos(0),
+        taxaOriginalCentavos: centavos(0),
+        comissaoOriginalCentavos: centavos(0),
+        descontosDesligados: [],
+        descontoEditadoManualmente: false,
+        contexto: { regra: regraLoja, promocoes: [], pagamentos },
+      },
+      REGISTROS,
+    );
     // Preço unitário continua 800 (S-03); comissão passa a ser a da nova origem (R$ 1,50)
     expect(r.itens[0]?.precoUnitarioCentavos).toBe(800);
     expect(r.subtotalCentavos).toBe(1600);
     expect(r.comissaoCentavos).toBe(150);
 
-    const reaplicados = reaplicarPrecosDaOrigem(itens, regraLoja, new Map([['p1', centavos(1100)]]));
+    const reaplicados = reaplicarPrecosDaOrigem(
+      itens,
+      regraLoja,
+      REGISTROS.elosDePreco,
+      new Map([['p1', centavos(1100)]]),
+    );
     expect(reaplicados[0]).toMatchObject({
       precoTabelaCentavos: 1100,
       precoUnitarioCentavos: 900,
@@ -145,23 +155,26 @@ describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
   });
 
   it('checkout@2: recalcula promoções ao mudar quantidade, troca de forma (A9) e respeita desligados', () => {
-    const r = calcularEdicaoV2({
-      legado: false,
-      versaoMotor: 'checkout@2',
-      semContextoHistorico: false,
-      origemId: 'o1',
-      origemOriginalId: 'o1',
-      formaId: 'pix',
-      formaOriginalId: 'debito',
-      itens: [itemGravado({ quantidade: 3 })], // subtotal 2400 -> promo -500 (1900) -> regra 10% (-190 -> 1710) -> pix desligado -> manual 10 = 1700
-      descontoManual: { modo: 'valor', centavos: centavos(10) },
-      descontoOriginalCentavos: centavos(0),
-      taxaOriginalCentavos: centavos(32),
-      comissaoOriginalCentavos: centavos(0),
-      descontosDesligados: ['forma:pix'],
-      descontoEditadoManualmente: false,
-      contexto: { regra: regraFeira, promocoes: promos, pagamentos },
-    });
+    const r = calcularEdicaoV2(
+      {
+        legado: false,
+        versaoMotor: 'checkout@2',
+        semContextoHistorico: false,
+        origemId: 'o1',
+        origemOriginalId: 'o1',
+        formaId: 'pix',
+        formaOriginalId: 'debito',
+        itens: [itemGravado({ quantidade: 3 })], // subtotal 2400 -> promo -500 (1900) -> regra 10% (-190 -> 1710) -> pix desligado -> manual 10 = 1700
+        descontoManual: { modo: 'valor', centavos: centavos(10) },
+        descontoOriginalCentavos: centavos(0),
+        taxaOriginalCentavos: centavos(32),
+        comissaoOriginalCentavos: centavos(0),
+        descontosDesligados: ['forma:pix'],
+        descontoEditadoManualmente: false,
+        contexto: { regra: regraFeira, promocoes: promos, pagamentos },
+      },
+      REGISTROS,
+    );
     expect(r.subtotalCentavos).toBe(2400);
     expect(r.descontoCentavos).toBe(700);
     expect(r.totalCentavos).toBe(1700);
@@ -171,23 +184,26 @@ describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
   });
 
   it('checkout@1 não-legado também recalcula promoções, forma, taxa e comissão', () => {
-    const r = calcularEdicaoV2({
-      legado: false,
-      versaoMotor: 'checkout@1',
-      semContextoHistorico: false,
-      origemId: 'o1',
-      origemOriginalId: 'o1',
-      formaId: 'pix',
-      formaOriginalId: 'pix',
-      itens: [itemGravado({ quantidade: 3 })],
-      descontoManual: null,
-      descontoOriginalCentavos: centavos(0),
-      taxaOriginalCentavos: centavos(0),
-      comissaoOriginalCentavos: centavos(0),
-      descontosDesligados: [],
-      descontoEditadoManualmente: false,
-      contexto: { regra: regraFeira, promocoes: promos, pagamentos },
-    });
+    const r = calcularEdicaoV2(
+      {
+        legado: false,
+        versaoMotor: 'checkout@1',
+        semContextoHistorico: false,
+        origemId: 'o1',
+        origemOriginalId: 'o1',
+        formaId: 'pix',
+        formaOriginalId: 'pix',
+        itens: [itemGravado({ quantidade: 3 })],
+        descontoManual: null,
+        descontoOriginalCentavos: centavos(0),
+        taxaOriginalCentavos: centavos(0),
+        comissaoOriginalCentavos: centavos(0),
+        descontosDesligados: [],
+        descontoEditadoManualmente: false,
+        contexto: { regra: regraFeira, promocoes: promos, pagamentos },
+      },
+      REGISTROS,
+    );
     // subtotal 2400 -> promo 500 (1900) -> pix 10% (190) -> total 1710, comissao 5% = 86
     expect(r.totalCentavos).toBe(1710);
     expect(r.comissaoCentavos).toBe(86);
@@ -195,23 +211,26 @@ describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
   });
 
   it('S-04/A9 legado ou semContextoHistorico: mantém desconto gravado e recalcula taxa só ao trocar forma', () => {
-    const semTroca = calcularEdicaoV2({
-      legado: true,
-      versaoMotor: 'checkout@1',
-      semContextoHistorico: true,
-      origemId: 'o1',
-      origemOriginalId: 'o1',
-      formaId: 'pix',
-      formaOriginalId: 'pix',
-      itens: [itemGravado()],
-      descontoManual: null,
-      descontoOriginalCentavos: centavos(300),
-      taxaOriginalCentavos: centavos(50),
-      comissaoOriginalCentavos: centavos(80),
-      descontosDesligados: [],
-      descontoEditadoManualmente: false,
-      contexto: { regra: null, promocoes: [], pagamentos },
-    });
+    const semTroca = calcularEdicaoV2(
+      {
+        legado: true,
+        versaoMotor: 'checkout@1',
+        semContextoHistorico: true,
+        origemId: 'o1',
+        origemOriginalId: 'o1',
+        formaId: 'pix',
+        formaOriginalId: 'pix',
+        itens: [itemGravado()],
+        descontoManual: null,
+        descontoOriginalCentavos: centavos(300),
+        taxaOriginalCentavos: centavos(50),
+        comissaoOriginalCentavos: centavos(80),
+        descontosDesligados: [],
+        descontoEditadoManualmente: false,
+        contexto: { regra: null, promocoes: [], pagamentos },
+      },
+      REGISTROS,
+    );
     expect(semTroca).toMatchObject({
       subtotalCentavos: 1600,
       descontoCentavos: 300,
@@ -220,23 +239,26 @@ describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
       comissaoCentavos: 80,
     });
 
-    const comTrocaFormaEDesconto = calcularEdicaoV2({
-      legado: true,
-      versaoMotor: 'checkout@1',
-      semContextoHistorico: true,
-      origemId: 'o2',
-      origemOriginalId: 'o1',
-      formaId: 'debito',
-      formaOriginalId: 'pix',
-      itens: [itemGravado()],
-      descontoManual: { modo: 'valor', centavos: centavos(100) },
-      descontoOriginalCentavos: centavos(300),
-      taxaOriginalCentavos: centavos(50),
-      comissaoOriginalCentavos: centavos(80),
-      descontosDesligados: [],
-      descontoEditadoManualmente: true,
-      contexto: { regra: regraLoja, promocoes: [], pagamentos },
-    });
+    const comTrocaFormaEDesconto = calcularEdicaoV2(
+      {
+        legado: true,
+        versaoMotor: 'checkout@1',
+        semContextoHistorico: true,
+        origemId: 'o2',
+        origemOriginalId: 'o1',
+        formaId: 'debito',
+        formaOriginalId: 'pix',
+        itens: [itemGravado()],
+        descontoManual: { modo: 'valor', centavos: centavos(100) },
+        descontoOriginalCentavos: centavos(300),
+        taxaOriginalCentavos: centavos(50),
+        comissaoOriginalCentavos: centavos(80),
+        descontosDesligados: [],
+        descontoEditadoManualmente: true,
+        contexto: { regra: regraLoja, promocoes: [], pagamentos },
+      },
+      REGISTROS,
+    );
     expect(comTrocaFormaEDesconto).toMatchObject({
       subtotalCentavos: 1600,
       descontoCentavos: 100,
@@ -260,6 +282,7 @@ describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
         unidade: '',
       },
       null,
+      REGISTROS.elosDePreco,
       { categoriaNome: 'Avulso', colecaoNome: 'Verão' },
     );
     expect(novo).toMatchObject({
@@ -270,75 +293,84 @@ describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
     });
     expect(alterarQuantidadeEditavel(novo, 0).quantidade).toBe(1);
     expect(alterarPrecoEditavel(novo, centavos(450)).origemPreco).toBe('MANUAL');
-    expect(reaplicarPrecosDaOrigem([novo], regraFeira)[0]!.precoTabelaCentavos).toBe(500);
+    expect(reaplicarPrecosDaOrigem([novo], regraFeira, REGISTROS.elosDePreco)[0]!.precoTabelaCentavos).toBe(500);
 
-    const v1ManualPositivo = calcularEdicaoV2({
-      legado: false,
-      versaoMotor: 'checkout@1',
-      semContextoHistorico: false,
-      origemId: 'o1',
-      origemOriginalId: 'o1',
-      formaId: 'debito',
-      formaOriginalId: 'debito',
-      itens: [itemGravado({ quantidade: 2 })],
-      descontoManual: { modo: 'valor', centavos: centavos(200) },
-      descontoOriginalCentavos: centavos(0),
-      taxaOriginalCentavos: centavos(0),
-      comissaoOriginalCentavos: centavos(0),
-      descontosDesligados: [],
-      descontoEditadoManualmente: true,
-      contexto: { regra: null, promocoes: [], pagamentos },
-    });
+    const v1ManualPositivo = calcularEdicaoV2(
+      {
+        legado: false,
+        versaoMotor: 'checkout@1',
+        semContextoHistorico: false,
+        origemId: 'o1',
+        origemOriginalId: 'o1',
+        formaId: 'debito',
+        formaOriginalId: 'debito',
+        itens: [itemGravado({ quantidade: 2 })],
+        descontoManual: { modo: 'valor', centavos: centavos(200) },
+        descontoOriginalCentavos: centavos(0),
+        taxaOriginalCentavos: centavos(0),
+        comissaoOriginalCentavos: centavos(0),
+        descontosDesligados: [],
+        descontoEditadoManualmente: true,
+        contexto: { regra: null, promocoes: [], pagamentos },
+      },
+      REGISTROS,
+    );
     expect(v1ManualPositivo.ajustes.map((a) => a.tipo)).toEqual(['MANUAL']);
 
-    const v1ManualZero = calcularEdicaoV2({
-      legado: false,
-      versaoMotor: 'checkout@1',
-      semContextoHistorico: false,
-      origemId: 'o1',
-      origemOriginalId: 'o1',
-      formaId: 'debito',
-      formaOriginalId: 'debito',
-      itens: [itemGravado({ quantidade: 2 })],
-      descontoManual: { modo: 'valor', centavos: centavos(0) },
-      descontoOriginalCentavos: centavos(0),
-      taxaOriginalCentavos: centavos(0),
-      comissaoOriginalCentavos: centavos(0),
-      descontosDesligados: [],
-      descontoEditadoManualmente: true,
-      contexto: { regra: null, promocoes: [], pagamentos },
-    });
+    const v1ManualZero = calcularEdicaoV2(
+      {
+        legado: false,
+        versaoMotor: 'checkout@1',
+        semContextoHistorico: false,
+        origemId: 'o1',
+        origemOriginalId: 'o1',
+        formaId: 'debito',
+        formaOriginalId: 'debito',
+        itens: [itemGravado({ quantidade: 2 })],
+        descontoManual: { modo: 'valor', centavos: centavos(0) },
+        descontoOriginalCentavos: centavos(0),
+        taxaOriginalCentavos: centavos(0),
+        comissaoOriginalCentavos: centavos(0),
+        descontosDesligados: [],
+        descontoEditadoManualmente: true,
+        contexto: { regra: null, promocoes: [], pagamentos },
+      },
+      REGISTROS,
+    );
     expect(v1ManualZero.ajustes).toEqual([]);
 
-    const legadoManualZerado = calcularEdicaoV2({
-      legado: true,
-      versaoMotor: 'checkout@1',
-      semContextoHistorico: true,
-      origemId: 'o2',
-      origemOriginalId: 'o1',
-      formaId: 'pix',
-      formaOriginalId: 'pix',
-      itens: [itemGravado()],
-      descontoManual: null,
-      descontoOriginalCentavos: centavos(300),
-      taxaOriginalCentavos: centavos(10),
-      comissaoOriginalCentavos: centavos(50),
-      descontosDesligados: [],
-      descontoEditadoManualmente: true,
-      ajustesOriginais: [
-        {
-          chave: 'manual',
-          tipo: 'MANUAL',
-          refId: null,
-          nome: 'Manual',
-          config: null,
-          baseCentavos: 1600,
-          valorCentavos: 300,
-          automatico: false,
-        },
-      ],
-      contexto: { regra: null, promocoes: [], pagamentos },
-    });
+    const legadoManualZerado = calcularEdicaoV2(
+      {
+        legado: true,
+        versaoMotor: 'checkout@1',
+        semContextoHistorico: true,
+        origemId: 'o2',
+        origemOriginalId: 'o1',
+        formaId: 'pix',
+        formaOriginalId: 'pix',
+        itens: [itemGravado()],
+        descontoManual: null,
+        descontoOriginalCentavos: centavos(300),
+        taxaOriginalCentavos: centavos(10),
+        comissaoOriginalCentavos: centavos(50),
+        descontosDesligados: [],
+        descontoEditadoManualmente: true,
+        ajustesOriginais: [
+          {
+            chave: 'manual',
+            tipo: 'MANUAL',
+            refId: null,
+            nome: 'Manual',
+            config: null,
+            baseCentavos: 1600,
+            valorCentavos: 300,
+            automatico: false,
+          },
+        ],
+        contexto: { regra: null, promocoes: [], pagamentos },
+      },
+      REGISTROS,
+    );
     expect(legadoManualZerado).toMatchObject({ descontoCentavos: 0, comissaoCentavos: 0, ajustes: [] });
   });
 });

@@ -22,6 +22,7 @@ import type { CancelarVenda, DependenciasDoHistorico } from './dependencias';
 import type { EditarVenda } from './editar/useEditarVenda';
 import { ProvedorDoHistorico } from './ProvedorDoHistorico';
 import { TelaDoHistorico } from './TelaDoHistorico';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 const AGORA = new Date(2026, 11, 11, 15, 0);
 
@@ -106,6 +107,7 @@ afterEach(() => {
 
 function abrir(vendas: readonly VendaListada[] = VENDAS, origemAtual = '', veCusto = true) {
   const valor: DependenciasDoHistorico = {
+    registros: REGISTROS,
     listas: {
       vendas: criarStoreDeColecao<readonly VendaListada[]>(vendas),
       origens: storeCarregada([origemDeTeste('o2', 'Loja'), origemDeTeste('o1', 'Feira')]),

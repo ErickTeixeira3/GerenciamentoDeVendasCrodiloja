@@ -9,7 +9,10 @@ import {
   textoDoAjusteV1,
   type ConfigDePagamentos,
 } from './configuracao';
-import { criarFormasV1, FORMAS_V1, rotuloDaForma, type FormaDePagamento } from './formas';
+import { criarFormasV1, rotuloDaForma, type FormaDePagamento } from './formas';
+
+/** As formas do módulo, congeladas como o app as monta (F14-T02.b). */
+const FORMAS_V1 = criarFormasV1().congelar();
 
 describe('formas de pagamento (PDVVEN-18)', () => {
   it('as 4 de hoje, na ordem das telas, com os rótulos curtos e completos', () => {
@@ -20,9 +23,9 @@ describe('formas de pagamento (PDVVEN-18)', () => {
       cor: 'var(--cor-forma-debito)',
     });
     expect(FORMAS_V1.congelado).toBe(true);
-    expect(rotuloDaForma('debito')).toBe('Débito');
-    expect(rotuloDaForma('credito')).toBe('Crédito');
-    expect(rotuloDaForma('fiado')).toBe('fiado');
+    expect(rotuloDaForma('debito', FORMAS_V1)).toBe('Débito');
+    expect(rotuloDaForma('credito', FORMAS_V1)).toBe('Crédito');
+    expect(rotuloDaForma('fiado', FORMAS_V1)).toBe('fiado');
   });
 
   it('contrato: rótulos e cor preenchidos', () => {
@@ -84,28 +87,31 @@ describe('cálculo', () => {
 
 describe('configDePagamentosDeDocumentoV2', () => {
   it('converte metodos v2 (bp, centavos e habilitado)', () => {
-    const cfg = configDePagamentosDeDocumentoV2({
-      metodos: {
-        pix: {
-          habilitado: true,
-          taxa: { ativo: false, modo: 'percentual', bp: 0 },
-          desconto: { ativo: true, modo: 'percentual', bp: 1000 },
-        },
-        debito: {
-          habilitado: true,
-          taxa: { ativo: true, modo: 'valor', centavos: 50 },
-          desconto: { ativo: false, modo: 'valor', centavos: 0 },
-        },
-        credito: {
-          habilitado: false,
-          taxa: { ativo: true, modo: 'percentual', bp: 300 },
-          desconto: { ativo: true, modo: 'valor', centavos: 100 },
+    const cfg = configDePagamentosDeDocumentoV2(
+      {
+        metodos: {
+          pix: {
+            habilitado: true,
+            taxa: { ativo: false, modo: 'percentual', bp: 0 },
+            desconto: { ativo: true, modo: 'percentual', bp: 1000 },
+          },
+          debito: {
+            habilitado: true,
+            taxa: { ativo: true, modo: 'valor', centavos: 50 },
+            desconto: { ativo: false, modo: 'valor', centavos: 0 },
+          },
+          credito: {
+            habilitado: false,
+            taxa: { ativo: true, modo: 'percentual', bp: 300 },
+            desconto: { ativo: true, modo: 'valor', centavos: 100 },
+          },
         },
       },
-    });
+      FORMAS_V1,
+    );
     expect(descontoDaForma(cfg, 'pix', centavos(1000))).toBe(100);
     expect(taxaDaForma(cfg, 'debito', centavos(1000))).toBe(50);
     expect(taxaDaForma(cfg, 'credito', centavos(1000))).toBe(0);
-    expect(taxaDaForma(configDePagamentosDeDocumentoV2(null), 'pix', centavos(1000))).toBe(0);
+    expect(taxaDaForma(configDePagamentosDeDocumentoV2(null, FORMAS_V1), 'pix', centavos(1000))).toBe(0);
   });
 });

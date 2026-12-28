@@ -15,6 +15,7 @@ import type { VendaListada } from '../../../dominio/historicoV2';
 import type { FonteDeEdicaoV2 } from '../dependencias';
 import { EditarVendaModal, type PropsDoEditarVendaModal } from './EditarVendaModal';
 import type { EditarVenda } from './useEditarVenda';
+import { REGISTROS } from '../../../../../../tests/suporte/registros';
 
 const ITEM = itemListadoDeTeste({
   produtoId: 'p1',
@@ -112,6 +113,7 @@ const abrir = async (venda: VendaListada, extra: Partial<PropsDoEditarVendaModal
     render(
       <EditarVendaModal
         venda={venda}
+        registros={REGISTROS}
         origens={ORIGENS}
         produtos={PRODUTOS}
         editar={editar}

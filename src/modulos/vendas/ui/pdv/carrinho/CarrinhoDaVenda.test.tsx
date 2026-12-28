@@ -14,6 +14,7 @@ import { calcularCheckoutV2 } from '../../../dominio/checkout/checkoutV2';
 import { BlocoDeDescontos } from './BlocoDeDescontos';
 import { CarrinhoDaVenda } from './CarrinhoDaVenda';
 import { FechamentoDaVenda } from './FechamentoDaVenda';
+import { REGISTROS, REGISTROS_DO_CHECKOUT } from '../../../../../../tests/suporte/registros';
 
 const c = centavos;
 const botton: ProdutoDoCarrinho = {
@@ -26,7 +27,7 @@ const botton: ProdutoDoCarrinho = {
 };
 const adesivo: ProdutoDoCarrinho = { ...botton, produtoId: 'p2', nome: 'Adesivo', precoTabelaCentavos: c(250) };
 const ITENS: readonly ItemDoCarrinho[] = [botton, botton, adesivo].reduce<ItemDoCarrinho[]>(
-  (itens, p) => adicionarAoCarrinho(itens, p, null),
+  (itens, p) => adicionarAoCarrinho(itens, p, null, REGISTROS.elosDePreco),
   [],
 );
 const PAGAMENTOS = configDeTeste({ pix: { desconto: { ativo: true, ajuste: pct(10) } } });
@@ -66,6 +67,7 @@ function Carrinho({
   const [descontoManual, setDescontoManual] = useState<Ajuste>(descontoManualInicial);
   const [desligados, setDesligados] = useState<readonly string[]>([]);
   const checkout = calcularCheckoutV2(itens, {
+    ...REGISTROS_DO_CHECKOUT,
     contexto: { origemId: 'o1', regra, promocoes: [], pagamentos: PAGAMENTOS, formaId: forma },
     descontoManual,
     descontosDesligados: desligados,
@@ -85,6 +87,7 @@ function Carrinho({
       aoLimpar={() => setItens([])}
       fechamento={
         <FechamentoDaVenda
+          formas={REGISTROS.formasDePagamento}
           descontos={
             <BlocoDeDescontos
               descontoManual={descontoManual}

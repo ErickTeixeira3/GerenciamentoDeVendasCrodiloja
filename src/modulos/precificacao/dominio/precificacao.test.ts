@@ -3,6 +3,7 @@ import { centavos } from '@plataforma/dominio/dinheiro';
 import { criarRegistro } from '@plataforma/registros/registro';
 import { criarElosDePrecoV1, resolverPrecoUnitario, type EloDePreco, type ItemPrecificavel } from './cadeiaDePreco';
 import { resolverRegraAtiva, type RegraDePreco } from './regra';
+import { REGISTROS } from '../../../../tests/suporte/registros';
 
 const regra = (extra: Partial<RegraDePreco> = {}): RegraDePreco => ({
   id: 'r1',
@@ -51,18 +52,27 @@ describe('resolverPrecoUnitario (PDVVEN-10)', () => {
   });
 
   it('produto > coleção > categoria > tabela', () => {
-    expect(resolverPrecoUnitario(item, comTudo)).toEqual({
+    expect(resolverPrecoUnitario(item, comTudo, REGISTROS.elosDePreco)).toEqual({
       precoUnitarioCentavos: 700,
       precoTabelaCentavos: 1000,
       origemPreco: 'REGRA_PRODUTO',
       regraId: 'r1',
       regraNome: 'Feira',
     });
-    expect(resolverPrecoUnitario({ ...item, produtoId: 'p2' }, comTudo).origemPreco).toBe('REGRA_COLECAO');
-    expect(resolverPrecoUnitario({ ...item, produtoId: 'p2', colecaoId: null }, comTudo).precoUnitarioCentavos).toBe(
-      900,
+    expect(resolverPrecoUnitario({ ...item, produtoId: 'p2' }, comTudo, REGISTROS.elosDePreco).origemPreco).toBe(
+      'REGRA_COLECAO',
     );
-    expect(resolverPrecoUnitario({ ...item, produtoId: 'p2', colecaoId: null, categoriaId: null }, comTudo)).toEqual({
+    expect(
+      resolverPrecoUnitario({ ...item, produtoId: 'p2', colecaoId: null }, comTudo, REGISTROS.elosDePreco)
+        .precoUnitarioCentavos,
+    ).toBe(900);
+    expect(
+      resolverPrecoUnitario(
+        { ...item, produtoId: 'p2', colecaoId: null, categoriaId: null },
+        comTudo,
+        REGISTROS.elosDePreco,
+      ),
+    ).toEqual({
       precoUnitarioCentavos: 1000,
       precoTabelaCentavos: 1000,
       origemPreco: 'TABELA',
@@ -72,12 +82,14 @@ describe('resolverPrecoUnitario (PDVVEN-10)', () => {
   });
 
   it('preço 0 na regra vale; regra sem id grava null; regra inativa ou ausente → tabela', () => {
-    expect(resolverPrecoUnitario(item, regra({ id: '', precosPorProduto: { p1: centavos(0) } }))).toMatchObject({
+    expect(
+      resolverPrecoUnitario(item, regra({ id: '', precosPorProduto: { p1: centavos(0) } }), REGISTROS.elosDePreco),
+    ).toMatchObject({
       precoUnitarioCentavos: 0,
       regraId: null,
     });
-    expect(resolverPrecoUnitario(item, { ...comTudo, ativo: false }).origemPreco).toBe('TABELA');
-    expect(resolverPrecoUnitario(item, null).origemPreco).toBe('TABELA');
+    expect(resolverPrecoUnitario(item, { ...comTudo, ativo: false }, REGISTROS.elosDePreco).origemPreco).toBe('TABELA');
+    expect(resolverPrecoUnitario(item, null, REGISTROS.elosDePreco).origemPreco).toBe('TABELA');
   });
 
   it('um elo novo entra pelo registro, sem mudar os outros (plano §4.8)', () => {

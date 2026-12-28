@@ -3,8 +3,7 @@
 // "A partir de", mas o motor aplica "lote"; quantidade ausente aparecia como "undefined"; alvo ausente quebrava).
 import { percentualDeBp } from '@plataforma/dominio/dinheiro';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
-import type { Registro } from '@plataforma/registros/registro';
-import { ESTRATEGIAS_V1, type EstrategiaDePromocao, type Promocao } from './promocao';
+import type { EstrategiasDePromocao, Promocao } from './promocao';
 
 export interface DescricaoDePromocao {
   readonly condicao: string;
@@ -19,10 +18,7 @@ const ROTULOS_DO_ALVO: Readonly<Record<string, string>> = {
   produto: 'PRODUTO',
 };
 
-export function descreverPromocao(
-  promo: Promocao,
-  estrategias: Registro<EstrategiaDePromocao> = ESTRATEGIAS_V1,
-): DescricaoDePromocao {
+export function descreverPromocao(promo: Promocao, estrategias: EstrategiasDePromocao): DescricaoDePromocao {
   const estrategia = estrategias.obter(promo.modoAplicacao);
   return {
     condicao: estrategia ? estrategia.descreverCondicao(promo.quantidadeMinima) : '',

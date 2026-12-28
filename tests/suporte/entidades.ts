@@ -5,7 +5,6 @@ import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico
 import type { Deposito } from '@modulos/estoque/publico/dominio';
 import type { Origem } from '@modulos/origens/publico/dominio';
 import {
-  FORMAS_V1,
   type AjusteDaForma,
   type ConfigDaForma,
   type ConfigDePagamentos,
@@ -15,6 +14,7 @@ import type { DadosDaRegra, RegraCadastrada } from '@modulos/precificacao/public
 import type { DadosDaPromocao, PromocaoCadastrada } from '@modulos/promocoes/publico/dominio';
 import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { criarStoreDeColecao, type StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import { REGISTROS } from './registros';
 
 type ProdutoDeTeste = Partial<Omit<Produto, 'precoCentavos' | 'custoCentavos'>> & {
   readonly id: string;
@@ -127,7 +127,9 @@ const DESLIGADO: AjusteDaForma = { ativo: false, ajuste: pct(0) };
 
 /** A configuração das formas que a aba grava (F13-T04): as 4 formas, desligadas salvo as dadas. */
 export const configDeTeste = (formas: Readonly<Record<string, Partial<ConfigDaForma>>> = {}): ConfigDePagamentos =>
-  Object.fromEntries(FORMAS_V1.chaves().map((id) => [id, { taxa: DESLIGADO, desconto: DESLIGADO, ...formas[id] }]));
+  Object.fromEntries(
+    REGISTROS.formasDePagamento.chaves().map((id) => [id, { taxa: DESLIGADO, desconto: DESLIGADO, ...formas[id] }]),
+  );
 
 /** As formas como a sessão as guarda (habilitadas), só as dadas. */
 export const formasGravadas = (formas: Readonly<Record<string, Partial<ConfigDaForma>>>): ConfiguracaoDasFormas =>

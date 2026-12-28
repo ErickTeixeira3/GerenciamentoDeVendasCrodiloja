@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { configDeTeste, formasGravadas, pct, reais } from '../../../../tests/suporte/entidades';
 import { configDePagamentosDasFormas } from '@modulos/pagamentos/publico/dominio';
+import { REGISTROS } from '../../../../tests/suporte/registros';
 import { configDePagamentosDeLegado, normalizarFormasV1 } from './pagamentos';
 
 const desligado = { ativo: false, tipo: 'pct', valor: 0 };
@@ -59,6 +60,8 @@ describe('configDePagamentosDeLegado', () => {
       pix: { desconto: { ativo: true, ajuste: reais(2.5) } },
       credito: { taxa: { ativo: true, ajuste: pct(3.49) }, desconto: { ativo: true, ajuste: reais(0) } },
     });
-    expect(configDePagamentosDasFormas(gravadas)).toEqual(configDePagamentosDeLegado(daTela));
+    expect(configDePagamentosDasFormas(gravadas, REGISTROS.formasDePagamento)).toEqual(
+      configDePagamentosDeLegado(daTela),
+    );
   });
 });

@@ -7,6 +7,10 @@ import { quantidade } from '@plataforma/dominio/quantidade';
 import { criarRegistro } from '@plataforma/registros/registro';
 import { diferencaDeEstoqueV2, estoqueAplicadoDaVendaV2, previaDaEdicaoV2, produtoDaLinhaV2 } from './estoqueDaVendaV2';
 import type { ItemDaVendaV2 } from './vendaV2';
+import { REGISTROS } from '../../../../tests/suporte/registros';
+
+/** Os registros da baixa montados como no app (F14-T02.b). */
+const BAIXA = { tipos: REGISTROS.tiposDeProduto, politicas: REGISTROS.politicasDeLote };
 
 const item = (produtoId: string, quantidade: number, tipoProduto = 'simples'): ItemDaVendaV2 => ({
   produtoId,
@@ -59,25 +63,27 @@ describe('estoqueDaVendaV2', () => {
         p.componentes.map((c) => ({ varianteId: c.varianteId, quantidade: quantidade(qtd * c.quantidade) })),
     });
 
-    expect(estoqueAplicadoDaVendaV2([item('p1', 3), item('p2', 5)], 'd1', produtos)).toEqual([
+    expect(estoqueAplicadoDaVendaV2([item('p1', 3), item('p2', 5)], 'd1', produtos, BAIXA)).toEqual([
       { varianteId: 'p1', depositoId: 'd1', loteId: null, quantidade: 3 },
     ]);
-    expect(estoqueAplicadoDaVendaV2([item('k1', 2, 'kit')], 'd1', produtos, tipos)).toEqual([
+    expect(estoqueAplicadoDaVendaV2([item('k1', 2, 'kit')], 'd1', produtos, { ...BAIXA, tipos })).toEqual([
       { varianteId: 'c1', depositoId: 'd1', loteId: null, quantidade: 4 },
       { varianteId: 'c2', depositoId: 'd1', loteId: null, quantidade: 2 },
     ]);
-    expect(estoqueAplicadoDaVendaV2([item('p1', 2)], 'd2')).toEqual([
+    expect(estoqueAplicadoDaVendaV2([item('p1', 2)], 'd2', new Map(), BAIXA)).toEqual([
       { varianteId: 'p1', depositoId: 'd2', loteId: null, quantidade: 2 },
     ]);
     const politicas = criarPoliticasDeLoteV1().registrar('pega-lote', {
       escolher: (q) => [{ loteId: 'L-1', quantidade: q }],
     });
     expect(
-      estoqueAplicadoDaVendaV2([item('p1', 2)], 'd1', produtos, undefined, {
-        controlaLote: () => true,
-        politica: 'pega-lote',
-        politicas,
-      }),
+      estoqueAplicadoDaVendaV2(
+        [item('p1', 2)],
+        'd1',
+        produtos,
+        { ...BAIXA, politicas },
+        { controlaLote: () => true, politica: 'pega-lote' },
+      ),
     ).toEqual([{ varianteId: 'p1', depositoId: 'd1', loteId: 'L-1', quantidade: 2 }]);
   });
 
@@ -111,13 +117,13 @@ describe('estoqueDaVendaV2', () => {
       { varianteId: 'p2', depositoId: 'd1', loteId: 'l2', quantidade: 1 },
     ];
     // Mesmo depósito: p1 de 3 para 1, p2 sem mudança (os lotes somam 2), p3 novo.
-    const mesmo = estoqueAplicadoDaVendaV2([item('p1', 1), item('p2', 2), item('p3', 4)], 'd1');
+    const mesmo = estoqueAplicadoDaVendaV2([item('p1', 1), item('p2', 2), item('p3', 4)], 'd1', new Map(), BAIXA);
     expect(previaDaEdicaoV2(gravado, mesmo)).toEqual([
       { varianteId: 'p1', depositoId: 'd1', quantidadeOriginal: 3, quantidadeNova: 1, delta: 2 },
       { varianteId: 'p3', depositoId: 'd1', quantidadeOriginal: 0, quantidadeNova: 4, delta: -4 },
     ]);
     // Outro depósito (a origem trocou): tudo volta ao d1 e sai do d2, como a gravação faz.
-    const outro = estoqueAplicadoDaVendaV2([item('p1', 3)], 'd2');
+    const outro = estoqueAplicadoDaVendaV2([item('p1', 3)], 'd2', new Map(), BAIXA);
     const previa = previaDaEdicaoV2(gravado, outro);
     expect(previa).toEqual([
       { varianteId: 'p1', depositoId: 'd1', quantidadeOriginal: 3, quantidadeNova: 0, delta: 3 },

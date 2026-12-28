@@ -9,6 +9,7 @@ import {
   regraDeLegado,
 } from '../../../scripts/migrations/lib/v1/precificacao';
 import { getEffectiveProductPriceDetails } from '../../referencia/v1/precos.js';
+import { REGISTROS } from '../../suporte/registros';
 
 const ids = fc.constantFrom('a', 'b', 'c');
 const reais = fc.integer({ min: 0, max: 100_000 }).map((c) => c / 100);
@@ -37,7 +38,11 @@ describe('preço unitário: domínio × código de hoje', () => {
     fc.assert(
       fc.property(produto, regra, (p, r) => {
         const antigo = getEffectiveProductPriceDetails(p, r);
-        const novo = resolverPrecoUnitario(itemPrecificavelDeProdutoV1(p), r ? regraDeLegado(r) : null);
+        const novo = resolverPrecoUnitario(
+          itemPrecificavelDeProdutoV1(p),
+          r ? regraDeLegado(r) : null,
+          REGISTROS.elosDePreco,
+        );
         expect(novo.precoUnitarioCentavos).toBe(Math.round(antigo.precoEfetivo * 100));
         expect(novo.precoTabelaCentavos).toBe(Math.round(antigo.precoOriginal * 100));
         expect(origemPrecoV1(novo.origemPreco)).toBe(antigo.origemPreco);

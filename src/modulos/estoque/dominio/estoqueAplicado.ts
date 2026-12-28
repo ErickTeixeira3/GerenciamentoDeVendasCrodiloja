@@ -7,12 +7,7 @@
 // Só o ponto de encaixe: a venda v2 usa isto a partir da F6.
 import { criarRegistro, type Registro } from '@plataforma/registros/registro';
 import { quantidade, type Quantidade } from '@plataforma/dominio/quantidade';
-import {
-  tipoDoProduto,
-  TIPOS_DE_PRODUTO,
-  type ProdutoParaBaixa,
-  type TipoDeProduto,
-} from '@modulos/catalogo/publico/dominio';
+import { tipoDoProduto, type ProdutoParaBaixa, type TipoDeProduto } from '@modulos/catalogo/publico/dominio';
 
 export interface ItemDoEstoqueAplicado {
   readonly varianteId: string;
@@ -43,22 +38,27 @@ export function criarPoliticasDeLoteV1(): Registro<PoliticaDeSaidaDeLote> {
   });
 }
 
-export const POLITICAS_DE_LOTE = criarPoliticasDeLoteV1().congelar();
-
 export interface LinhaParaBaixa {
   readonly produto: ProdutoParaBaixa;
   readonly varianteId: string;
   readonly quantidade: Quantidade;
 }
 
-export interface ContextoDaBaixa {
+/**
+ * Os registros da baixa, montados na raiz de composição (F14-T02.b, plano §4.8): um tipo de produto ou uma política
+ * de lote nova entra registrando-se lá.
+ */
+export interface RegistrosDaBaixa {
+  readonly tipos: Registro<TipoDeProduto>;
+  readonly politicas: Registro<PoliticaDeSaidaDeLote>;
+}
+
+export interface ContextoDaBaixa extends RegistrosDaBaixa {
   readonly depositoId: string;
   /** A variante controla lote? (`variantes[].controlaLote`; hoje sempre `false`). */
   readonly controlaLote: (varianteId: string) => boolean;
   readonly lotesDisponiveis?: (varianteId: string) => readonly LoteDisponivel[];
   readonly politica?: string;
-  readonly tipos?: Registro<TipoDeProduto>;
-  readonly politicas?: Registro<PoliticaDeSaidaDeLote>;
 }
 
 /**
@@ -69,8 +69,7 @@ export function planejarEstoqueAplicado(
   linhas: readonly LinhaParaBaixa[],
   contexto: ContextoDaBaixa,
 ): ItemDoEstoqueAplicado[] {
-  const tipos = contexto.tipos ?? TIPOS_DE_PRODUTO;
-  const politicas = contexto.politicas ?? POLITICAS_DE_LOTE;
+  const { tipos, politicas } = contexto;
   const politica = politicas.exigir(contexto.politica ?? POLITICA_PADRAO);
   const semLote = politicas.exigir(POLITICA_PADRAO);
   const itens = new Map<string, ItemDoEstoqueAplicado>();

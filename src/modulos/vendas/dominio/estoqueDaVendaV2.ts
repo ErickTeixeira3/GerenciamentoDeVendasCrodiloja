@@ -3,10 +3,9 @@
 // os componentes); o registro, a edição e o cancelamento gravam só a diferença entre o aplicado antes e o de agora,
 // por (variante, depósito, lote). A mesma conta serve à prévia da tela (`previaDaEdicaoV2`, que a edição usa desde a
 // F11-T04; VENEDI-09).
-import { planejarEstoqueAplicado, type ContextoDaBaixa } from '@modulos/estoque/publico/dominio';
-import type { ProdutoParaBaixa, TipoDeProduto } from '@modulos/catalogo/publico/dominio';
+import { planejarEstoqueAplicado, type ContextoDaBaixa, type RegistrosDaBaixa } from '@modulos/estoque/publico/dominio';
+import type { ProdutoParaBaixa } from '@modulos/catalogo/publico/dominio';
 import { quantidade } from '@plataforma/dominio/quantidade';
-import type { Registro } from '@plataforma/registros/registro';
 import type { EstoqueAplicadoV2, ItemDaVendaV2 } from './vendaV2';
 
 /** O efeito de uma operação num (variante, depósito, lote): negativo baixa, positivo devolve. */
@@ -25,7 +24,7 @@ export const produtoDaLinhaV2 = (item: Pick<ItemDaVendaV2, 'tipoProduto'>): Prod
 });
 
 /** Opções de controle e política de saída de lote (E-13), opcionais até o módulo de lotes existir. */
-export type ContextoDeLoteDaVendaV2 = Omit<ContextoDaBaixa, 'depositoId' | 'tipos'>;
+export type ContextoDeLoteDaVendaV2 = Omit<ContextoDaBaixa, 'depositoId' | keyof RegistrosDaBaixa>;
 
 /**
  * O `estoqueAplicado` das linhas no depósito da venda: cada linha passa pelo tipo do produto (`produtos`, do cache;
@@ -34,8 +33,8 @@ export type ContextoDeLoteDaVendaV2 = Omit<ContextoDaBaixa, 'depositoId' | 'tipo
 export function estoqueAplicadoDaVendaV2(
   itens: readonly Pick<ItemDaVendaV2, 'produtoId' | 'varianteId' | 'quantidade' | 'tipoProduto'>[],
   depositoId: string,
-  produtos: ReadonlyMap<string, ProdutoParaBaixa> = new Map(),
-  tipos?: Registro<TipoDeProduto>,
+  produtos: ReadonlyMap<string, ProdutoParaBaixa>,
+  registros: RegistrosDaBaixa,
   lotes?: ContextoDeLoteDaVendaV2,
 ): EstoqueAplicadoV2[] {
   return planejarEstoqueAplicado(
@@ -44,7 +43,7 @@ export function estoqueAplicadoDaVendaV2(
       varianteId: item.varianteId,
       quantidade: quantidade(item.quantidade),
     })),
-    { depositoId, controlaLote: () => false, ...lotes, ...(tipos ? { tipos } : {}) },
+    { depositoId, controlaLote: () => false, ...lotes, ...registros },
   );
 }
 

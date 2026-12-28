@@ -7,6 +7,7 @@ import { bp, centavos } from '@plataforma/dominio/dinheiro';
 import type { ItemDoCarrinho } from './carrinho';
 import { calcularCheckoutV2 } from './checkoutV2';
 import { aplicarDescontoNosItens, chaveDoAjusteV2, criarEtapasDoCheckoutV2, estadoInicialDaCascata } from './etapas';
+import { REGISTROS_DO_CHECKOUT } from '../../../../../tests/suporte/registros';
 
 const item = (extra: Partial<ItemDoCarrinho> = {}): ItemDoCarrinho => ({
   produtoId: 'p1',
@@ -62,6 +63,7 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
     const r = calcularCheckoutV2(
       [item({ quantidade: 1, preco: { ...item().preco, precoUnitarioCentavos: centavos(10_000) } })],
       {
+        ...REGISTROS_DO_CHECKOUT,
         contexto: {
           origemId: 'orig-1',
           regra: null,
@@ -88,6 +90,7 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
     // 3. Forma pix 10% (-8,10 -> sobra 72,90)
     // 4. Desconto manual R$ 2,90 (-2,90 -> total 70,00)
     const r = calcularCheckoutV2([item({ quantidade: 2 })], {
+      ...REGISTROS_DO_CHECKOUT,
       contexto: {
         origemId: 'orig-1',
         regra: regraBase(),
@@ -134,6 +137,7 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
       preco: { ...item().preco, precoUnitarioCentavos: centavos(4000) },
     });
     const r = calcularCheckoutV2([itA, itB], {
+      ...REGISTROS_DO_CHECKOUT,
       contexto: {
         origemId: 'orig-1',
         regra: null,
@@ -160,6 +164,7 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
 
   it('D-12: desligar ajustes individuais os mantém com valor 0 e desligado: true', () => {
     const r = calcularCheckoutV2([item({ quantidade: 2 })], {
+      ...REGISTROS_DO_CHECKOUT,
       contexto: {
         origemId: 'orig-1',
         regra: regraBase(),
@@ -187,6 +192,7 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
     const r = calcularCheckoutV2(
       [item({ quantidade: 1, preco: { ...item().preco, precoUnitarioCentavos: centavos(100) } })],
       {
+        ...REGISTROS_DO_CHECKOUT,
         contexto: {
           origemId: 'orig-1',
           regra: regraBase({ descontoPadrao: null, comissao: null }),
@@ -218,6 +224,7 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
     const r2 = calcularCheckoutV2(
       [item({ quantidade: 1, preco: { ...item().preco, precoUnitarioCentavos: centavos(100) } })],
       {
+        ...REGISTROS_DO_CHECKOUT,
         contexto: {
           origemId: null,
           regra: null,
@@ -298,8 +305,14 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
             },
             formaId: 'pix',
           };
-          const ligados = calcularCheckoutV2(itens, { contexto, descontoManual: manual, descontosDesligados: [] });
+          const ligados = calcularCheckoutV2(itens, {
+            ...REGISTROS_DO_CHECKOUT,
+            contexto,
+            descontoManual: manual,
+            descontosDesligados: [],
+          });
           const ligadosRepetido = calcularCheckoutV2(itens, {
+            ...REGISTROS_DO_CHECKOUT,
             contexto,
             descontoManual: manual,
             descontosDesligados: [],
@@ -319,6 +332,7 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
           const chavesAuto = ligados.ajustes.filter((a) => a.automatico).map((a) => a.chave);
           const desligados = chavesAuto.filter((_, i) => (maskDesligados & (1 << i)) !== 0);
           const comDesligados = calcularCheckoutV2(itens, {
+            ...REGISTROS_DO_CHECKOUT,
             contexto,
             descontoManual: manual,
             descontosDesligados: desligados,

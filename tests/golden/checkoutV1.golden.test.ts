@@ -22,6 +22,7 @@ import {
   type ItemDoCarrinho,
 } from '../../src/modulos/vendas/publico/dominio';
 import { abrirSemente, pastaDosDados, sementePadrao } from '../../scripts/seed/lib/arquivos.mjs';
+import { REGISTROS } from '../suporte/registros';
 
 type Doc = Record<string, any>;
 
@@ -109,7 +110,7 @@ describe.skipIf(pasta === null)('golden master: checkout@1 nas vendas da semente
         comparar(codigo, `itens[${n}].subtotal`, reais(gravado.subtotal), subtotalDoItem(item));
         const produto = produtos.get(item.produtoId);
         if (produto && item.preco.origemPreco !== 'MANUAL') {
-          const hoje = resolverPrecoUnitario(produto, regra);
+          const hoje = resolverPrecoUnitario(produto, regra, REGISTROS.elosDePreco);
           if (hoje.precoUnitarioCentavos === item.preco.precoUnitarioCentavos) contagem.precoIgualAoDeHoje++;
         }
       });

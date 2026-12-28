@@ -24,6 +24,7 @@ import {
 import { valoresDe } from '../suporte/contextoV2';
 import { configDeTeste, pct } from '../suporte/entidades';
 import { edicaoDeTeste, vendaDoPdvDeTeste, type EdicaoDeTeste, type LinhaDeTeste } from '../suporte/vendaDoPdv';
+import { REGISTROS_DO_CHECKOUT } from '../suporte/registros';
 
 let a: Aparelho;
 let b: Aparelho;
@@ -253,6 +254,7 @@ describe('registrarVenda (v2)', () => {
       precosPorCategoria: {},
     };
     const checkout = calcularCheckoutV2(itens, {
+      ...REGISTROS_DO_CHECKOUT,
       contexto: {
         origemId: 'o1',
         regra,

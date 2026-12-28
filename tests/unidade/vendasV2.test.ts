@@ -55,6 +55,7 @@ import { criarRegistroDeAssinantes } from '@plataforma/eventos/registros';
 import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
 import { ESQUEMAS_DA_PLATAFORMA } from '@plataforma/modulo.esquemas';
 import { DA_EMPRESA, DA_LOJA, criarContextoV2EmMemoria, errosDosEsquemas } from '../suporte/contextoV2';
+import { REGISTROS } from '../suporte/registros';
 
 function criarSessaoV2(veCusto = true) {
   const { banco, ctx, relogio } = criarContextoV2EmMemoria(
@@ -83,7 +84,7 @@ function criarSessaoV2(veCusto = true) {
   const origens = criarRepositoriosDeOrigensV2(ctx);
   const precificacao = criarRepositoriosDaPrecificacaoV2(ctx);
   const promocoes = criarRepositoriosDePromocoesV2(ctx);
-  const pagamentos = criarRepositoriosDePagamentosV2(ctx);
+  const pagamentos = criarRepositoriosDePagamentosV2(ctx, REGISTROS.formasDePagamento);
   const contribuidores = criarRegistroDeContribuidoresDoLoteV2();
   contribuidores.registrar(
     'resumos.diario',
@@ -91,6 +92,9 @@ function criarSessaoV2(veCusto = true) {
   );
   const assinantes = criarRegistroDeAssinantes();
   const vendas = criarRepositoriosDeVendasV2(ctx, {
+    tipos: REGISTROS.tiposDeProduto,
+    politicas: REGISTROS.politicasDeLote,
+    status: REGISTROS.statusDaVenda,
     estoque: estoque.paraAVenda,
     colecoes: {
       categorias: CATEGORIAS,

@@ -249,6 +249,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0223](#r-0223) | 2026-12-28 | F14 | Liberação da F14: decisões D-100 a D-104 (esquemas no app, achados do mapeamento, leitura do uso, equivalentes do §4.2 e porta de vendas) e os achados AF-48 a AF-53 | Não |
 | [R-0224](#r-0224) | 2026-12-28 | F14-T01 | Leitura conferida: cada documento lido passa pelo formato da coleção (esquema `zod/mini` e conversão pela `schemaVersao`) antes dos mappers, e o que estiver fora dele vai uma vez para o `ErrosApp`; dados do cache só convertidos; resumos 2 → 3; empresa num `formatoDosDados` desconhecido não abre; SHELL-40; depois do login 261 kB e total 477,5 kB (D-100) | Não |
 | [R-0225](#r-0225) | 2026-12-28 | F14-T02.a | Operações da empresa sem loja inventada: o admin e o aceite do convite abrem a sessão da empresa (`abrirEmpresa`, sem loja; coleção de loja recusada) no lugar da loja `'principal'`, e o contador de uso sem fuso recusa as vendas do mês (AF-48); divisão da T02 em T02.a a T02.f | Não |
+| [R-0226](#r-0226) | 2026-12-28 | F14-T02.b | Registros do domínio montados no `app/` (`registrosDoDominio.ts`): saem as 9 constantes congeladas nos módulos, o registro vira parâmetro do domínio e das telas, o de relatórios é instanciado e a montagem confere as ações citadas (AF-29); ficam congelados a composição dos motores (D-73), o `checkout@1` e as formas das migrações | Não |
 
 ## Modelo de entrada
 
@@ -8051,3 +8052,58 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum (nada publicado; a F14 sai na R12, D-99).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T02.b.
+
+## R-0226
+
+**2026-12-28 · F14-T02.b · Registros do domínio montados no `app/`, e não congelados nos módulos (AF-29)**
+
+- **Decisões e IDs:** F14-T02 (subtarefa b); AF-29 (os registros congelados dentro dos módulos e o registro de relatórios nunca instanciado); plano §4.8 ("os registros são montados uma vez, na raiz de composição do app, e ficam imutáveis; o domínio os recebe por parâmetro"); D-63, D-73 (motores do checkout com composição congelada), D-47.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0226)` na mensagem, sem a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção nem na homologação.
+- **O que foi feito:**
+  1. **Montagem no `app/`** (`src/app/registrosDoDominio.ts`, novo):
+     - `RegistrosDoDominio`, com 10 registros: `tiposDeProduto`, `politicasDeLote`, `tiposDeMovimento`, `formasDePagamento`, `elosDePreco`, `estrategiasDePromocao`, `motoresDeCheckout`, `statusDaVenda`, `canaisDeVenda` e `relatorios`;
+     - `criarRegistrosDoDominio()` cria cada um pela fábrica do módulo dono (`criar…V1`, `criarMotoresV2`, `criarRegistroDeRelatorios`);
+     - `congelarRegistrosDoDominio(registros, acoes)` confere e congela. A montagem falha se um relatório sair do contrato, ou se um relatório ou um tipo de movimento citar uma ação que não foi declarada (D-47).
+  2. **Composição** (`src/app/composicao.ts`):
+     - `RegistrosDeExtensao` passa a estender `RegistrosDoDominio`. A extensão registra nos mesmos objetos antes de congelar, como já fazia com os assinantes e os contribuidores;
+     - o repositório de pagamentos recebe as formas montadas, e o de vendas, os tipos de produto, as políticas de lote e os status;
+     - a sessão devolve os `registros`, que as dependências das telas repassam (`src/app/layout/dependenciasDeVendas.ts` e `dependenciasDePrecos.ts`).
+  3. **Módulos:** saíram 9 constantes congeladas, que serviam de valor padrão: `TIPOS_DE_PRODUTO`, `POLITICAS_DE_LOTE`, `TIPOS_DE_MOVIMENTO`, `FORMAS_V1`, `ELOS_DE_PRECO_V1`, `ESTRATEGIAS_V1`, `STATUS_DA_VENDA`, `CANAIS` e `MOTORES`. O registro passou a ser parâmetro obrigatório em:
+     - `tipoDoProduto` e `planejarEstoqueAplicado` (`ContextoDaBaixa` estende `RegistrosDaBaixa`);
+     - `configDePagamentosDeDocumentoV2`, `configDePagamentosDasFormas` e `rotuloDaForma`;
+     - `resolverPrecoUnitario`, `calcularPromocoesV1` e `descreverPromocao`;
+     - a entrada do `checkout@2` (`estrategiasDePromocao` e `formas`), `podeTransitar` e `motorDaVenda`;
+     - `calcularEdicaoV2(entrada, registros)`, `itemEditavelNovo` e `reaplicarPrecosDaOrigem`;
+     - `adicionarAoCarrinho` e `reprecificarCarrinho`;
+     - `estoqueAplicadoDaVendaV2` e as dependências do caso de uso de vendas (`tipos`, `politicas` e `status`).
+
+     Tipos novos: `RegistrosDaVenda` (vendas) e `RegistrosDaBaixa` (estoque). As telas não importam os registros da plataforma, então usam os nomes `FormasDePagamento`, `ElosDePreco` e `EstrategiasDePromocao`, exportados pelo domínio de cada módulo.
+  4. **Telas:** os registros chegam pelas dependências:
+     - `registros` no PDV e no histórico (`RegistrosDoPdv` e `RegistrosDoHistorico`);
+     - `formasRegistradas` nas formas de pagamento;
+     - `estrategias` nas promoções.
+
+     Daí seguem para os componentes que os usavam: o fechamento, o modal da venda registrada, a grade do catálogo, o cartão da venda, o modal e a prévia da edição, o cartão da promoção e a aba das formas.
+  5. **Antes, sem extensões:** a edição pelo `checkout@2`, a prévia do estoque da edição e o rótulo da forma calculavam sempre com os registros padrão, mesmo que o PDV recebesse outros. Agora usam os montados, como o PDV.
+- **Ficam congelados, por desenho:**
+  - **`ETAPAS_CHECKOUT_V2`:** é a composição do motor `checkout@2`. A D-73 congela a composição de cada motor: uma etapa nova entra num motor novo. Por isso as etapas não viraram registro montado.
+  - **As estratégias do `checkout@1`** (`ESTRATEGIAS_DO_CHECKOUT_V1`, privada em `checkoutV1.ts`): o motor recalcula as vendas antigas como eram, e um tipo de promoção novo vale só no `checkout@2`.
+  - **As formas do formato v1** (`scripts/migrations/lib/v1/pagamentos.ts`), usadas só pelas migrações, pelo golden master e pelos diferenciais.
+  - **`GRUPOS`** (`src/plataforma/acesso/acesso.ts`): é da plataforma, não de um módulo, e o AF-29 trata dos módulos. Os grupos são o vocabulário das regras do Firestore, geradas a partir deles (`scripts/rules/montar.ts`), e um grupo novo exige regras novas (papéis personalizados, E-19).
+- **Testes:**
+  - `tests/suporte/registros.ts` (novo): `REGISTROS`, montados como no app, e `REGISTROS_DO_CHECKOUT`. Os testes passam os registros onde antes valia o padrão: 47 arquivos de teste ajustados, nenhum caso apagado;
+  - `src/app/composicao.test.ts` (2, novos):
+    - a extensão registra uma forma e um tipo de promoção antes de congelar; a sessão recebe os mesmos registros, todos congelados; e o repositório das formas já devolve a forma da extensão;
+    - a montagem recusa um relatório e um tipo de movimento com uma ação não declarada.
+- **Verificações:**
+  - `tsc`, `lint:base`, `format:check` dos alterados, `check:dependencias` (751 módulos, 0 violações) e `check:tamanho`: ok;
+  - `vitest run`: `235` arquivos e `1.281` testes antes dos 2 novos; `src/app/composicao.test.ts`: 16 aprovados;
+  - `npm run test:integracao`: `55` aprovados;
+  - `npm run test:e2e`: `76` aprovados (8,6 min);
+  - o `verify` roda no pre-commit.
+- **MAPA:** linha nova "Registros congelados dentro dos módulos". Matriz e checklist sem mudança: nada muda para quem usa.
+- **Plano:** F14-T02 em andamento; T02.a (R-0225) e T02.b (R-0226) concluídas.
+- **Impacto em dados de produção:** nenhum (nada publicado; a F14 sai na R12, D-99).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T02.c (o `requerRecurso` nas seções, nas abas e nos módulos de interface, e as fontes de alerta montadas).

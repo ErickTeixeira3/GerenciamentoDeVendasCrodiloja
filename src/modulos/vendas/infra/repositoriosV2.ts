@@ -48,7 +48,7 @@ export interface ColecoesParaVendasV2 {
 
 export interface OpcoesDeVendasV2 extends Pick<
   DependenciasDeVendasV2,
-  'contribuidores' | 'assinantes' | 'aoFalharAssinante' | 'tipos'
+  'contribuidores' | 'assinantes' | 'aoFalharAssinante' | 'tipos' | 'politicas' | 'status'
 > {
   /** O `paraAVenda` do módulo de estoque: contador `Estoques` e depósito padrão da loja. */
   readonly estoque: {
@@ -124,7 +124,9 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
     contribuidores: opcoes.contribuidores,
     assinantes: opcoes.assinantes,
     aoFalharAssinante: opcoes.aoFalharAssinante,
-    ...(opcoes.tipos ? { tipos: opcoes.tipos } : {}),
+    tipos: opcoes.tipos,
+    politicas: opcoes.politicas,
+    status: opcoes.status,
   };
 
   /** Lê categorias, coleções e produtos das linhas só do cache do aparelho (sem rede). */

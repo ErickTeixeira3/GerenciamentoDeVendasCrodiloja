@@ -21,6 +21,7 @@ export function dependenciasDePdvDaSessao(
       promocoes: sessao.colecoes.promocoes,
       formas: sessao.colecoes.formas,
     },
+    registros: sessao.registros,
     origemAtual: sessao.selecoes.origemAtual,
     carrinho: sessao.carrinho,
     registrar: sessao.casosDeUso.vendas.registrar,
@@ -65,6 +66,7 @@ export function dependenciasDoHistoricoDaSessao(sessao: ComposicaoDaSessao, veCu
   return {
     // As coleções da sessão como entidades (F13-T06; antes, as listas no formato da tela).
     listas: { origens, produtos, saldos, categorias, colecoes },
+    registros: sessao.registros,
     origemAtual: sessao.selecoes.origemAtual,
     editar: sessao.casosDeUso.vendas.editar,
     cancelar: sessao.casosDeUso.vendas.cancelar,

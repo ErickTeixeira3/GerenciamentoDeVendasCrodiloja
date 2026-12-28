@@ -34,6 +34,7 @@ import type { DependenciasDoPdv } from './dependencias';
 import { ProvedorDoPdv } from './ProvedorDoPdv';
 import { TelaDoPdv } from './TelaDoPdv';
 import type { RegistrarVenda } from './useFinalizarVenda';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 const CONTEXTO = { uid: 'u1', empresaId: 'e1', lojaId: 'l1' };
 /** O vendedor da loja e a ação de vender (F12-T04: "Finalizar" pergunta "pode registrar a venda?"). */
@@ -80,6 +81,7 @@ function renderizar({
     () => 'venda-1',
   );
   const dependencias: DependenciasDoPdv = {
+    registros: REGISTROS,
     listas: {
       produtos: storeCarregada(produtos),
       categorias: storeCarregada([]),

@@ -15,7 +15,7 @@ export interface DependenciasDePrecos {
 
 export function dependenciasDePrecos(sessao: ComposicaoDaSessao, abrirOrigens: () => void): DependenciasDePrecos {
   const { regras, promocoes, formas, origens, produtos, categorias, colecoes } = sessao.colecoes;
-  const { repositorios } = sessao;
+  const { repositorios, registros } = sessao;
   return {
     precificacao: {
       listas: { regras, origens, produtos, categorias, colecoes },
@@ -36,7 +36,12 @@ export function dependenciasDePrecos(sessao: ComposicaoDaSessao, abrirOrigens: (
         alternarAtivo: (id, ativoAtual) => repositorios.promocoes.alternarAtivo(id, ativoAtual),
         excluir: (id) => repositorios.promocoes.excluir(id),
       },
+      estrategias: registros.estrategiasDePromocao,
     },
-    pagamentos: { formas, salvar: (config) => repositorios.formas.salvar(config) },
+    pagamentos: {
+      formas,
+      formasRegistradas: registros.formasDePagamento,
+      salvar: (config) => repositorios.formas.salvar(config),
+    },
   };
 }

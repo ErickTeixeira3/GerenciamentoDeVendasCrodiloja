@@ -1,14 +1,13 @@
 // Registro de etapas da cascata do checkout@2 (F7-T01; D-09 a D-12, D-31, D-73; plano §4.8 e §5.6).
 // Uma etapa nova (como desconto de cliente, E-01) entra registrando uma entrada com a posição (`ordem`) numa versão
 // nova do motor, sem editar as etapas existentes.
-import { FORMAS_V1, ajusteLigado, type FormaDePagamento } from '@modulos/pagamentos/publico/dominio';
+import { ajusteLigado, type FormasDePagamento } from '@modulos/pagamentos/publico/dominio';
 import {
-  ESTRATEGIAS_V1,
   itensDoAlvoDaPromocao,
   ordenarPromocoes,
   promocaoTemDesconto,
   promocaoValeNaOrigem,
-  type EstrategiaDePromocao,
+  type EstrategiasDePromocao,
 } from '@modulos/promocoes/publico/dominio';
 import {
   alocarPeloMaiorResto,
@@ -50,8 +49,9 @@ export interface EntradaDoCheckoutV2 {
   readonly contexto: ContextoDoCheckout;
   readonly descontoManual: Ajuste | null;
   readonly descontosDesligados: readonly string[];
-  readonly estrategiasDePromocao?: Registro<EstrategiaDePromocao>;
-  readonly formas?: Registro<FormaDePagamento>;
+  /** Os registros montados na raiz de composição (F14-T02.b, plano §4.8): um tipo de promoção ou uma forma nova vale. */
+  readonly estrategiasDePromocao: EstrategiasDePromocao;
+  readonly formas: FormasDePagamento;
 }
 
 export interface EtapaDoCheckout {
@@ -128,7 +128,7 @@ const etapaPromocoes: EtapaDoCheckout = {
   id: 'promocoes@2',
   ordem: 100,
   executar(estado, entrada) {
-    const estrategias = entrada.estrategiasDePromocao ?? ESTRATEGIAS_V1;
+    const estrategias = entrada.estrategiasDePromocao;
     let atual = estado;
     for (const promo of ordenarPromocoes(entrada.contexto.promocoes)) {
       if (
@@ -228,8 +228,7 @@ const etapaFormaPagamento: EtapaDoCheckout = {
     const { pagamentos, formaId } = entrada.contexto;
     const config = ajusteLigado(pagamentos, formaId, 'desconto');
     if (!config) return estado;
-    const formas = entrada.formas ?? FORMAS_V1;
-    const nome = formas.obter(formaId)?.rotulo ?? formaId.toUpperCase();
+    const nome = entrada.formas.obter(formaId)?.rotulo ?? formaId.toUpperCase();
     return aplicarAjusteGlobal(estado, entrada, {
       chave: chaveDoAjusteV2('FORMA_PAGAMENTO', formaId),
       tipo: 'FORMA_PAGAMENTO',
@@ -256,7 +255,10 @@ const etapaManual: EtapaDoCheckout = {
   },
 };
 
-/** Etapas congeladas do motor `checkout@2` na ordem da D-31. */
+/**
+ * A composição do motor `checkout@2`, na ordem da D-31. Não é um registro aberto às extensões: um motor tem a
+ * composição congelada (D-73), e uma etapa nova entra num motor novo, sem mudar o cálculo das vendas que já existem.
+ */
 export function criarEtapasDoCheckoutV2(): Registro<EtapaDoCheckout> {
   return criarRegistro<EtapaDoCheckout>('vendas.etapasDoCheckout')
     .registrar(etapaPromocoes.id, etapaPromocoes)

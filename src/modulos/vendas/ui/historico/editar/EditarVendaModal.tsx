@@ -16,10 +16,12 @@ import { ItensDaEdicao } from './ItensDaEdicao';
 import { PreviaDoEstoque } from './PreviaDoEstoque';
 import { TotaisDaEdicao } from './TotaisDaEdicao';
 import { useEditarVenda, type EditarVenda, type NomesDoCatalogo, type OrigemDaEdicao } from './useEditarVenda';
+import type { RegistrosDoHistorico } from '../dependencias';
 import css from './EditarVendaModal.module.css';
 
 export interface PropsDoEditarVendaModal {
   readonly venda: VendaListada;
+  readonly registros: RegistrosDoHistorico;
   /** As origens ativas, em A-Z (VENEDI-02): quem abre o modal as ordena. */
   readonly origens: readonly OrigemDaEdicao[];
   readonly produtos: readonly ProdutoDaTela[];
@@ -33,6 +35,7 @@ export interface PropsDoEditarVendaModal {
 
 export function EditarVendaModal({
   venda,
+  registros,
   origens,
   produtos,
   editar,
@@ -42,7 +45,7 @@ export function EditarVendaModal({
   nomes,
 }: PropsDoEditarVendaModal) {
   const titulo = useId();
-  const edicao = useEditarVenda(venda, origens, editar, aoFechar, edicaoV2, veCusto, nomes);
+  const edicao = useEditarVenda(venda, origens, editar, aoFechar, registros, edicaoV2, veCusto, nomes);
   return (
     <Modal
       aberto

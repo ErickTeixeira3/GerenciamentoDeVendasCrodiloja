@@ -15,6 +15,7 @@ import type { FonteDeIndicadoresDeVendas } from '../../aplicacao/relatoriosPorta
 import type { EdicaoDaVendaV2 } from '../../aplicacao/vendasV2';
 import type { ProdutoParaEdicaoV2 } from '../../dominio/edicao/edicaoV2';
 import type { VendaListada } from '../../dominio/historicoV2';
+import type { RegistrosDaVenda } from '../../dominio/registrosDeVendas';
 
 /** O caso de uso `vendas.editar` da sessão: recebe a edição v2 (F13-T06). */
 export type EditarVenda = (vendaId: string, edicao: EdicaoDaVendaV2) => Promise<Result<void>>;
@@ -59,8 +60,20 @@ export interface FonteDeEdicaoV2 {
 /** O caso de uso `vendas.cancelar` da sessão. */
 export type CancelarVenda = (vendaId: string) => Promise<Result<void>>;
 
+/** Os registros que o histórico e a edição usam, montados pelo `app/` (F14-T02.b). */
+export type RegistrosDoHistorico = Pick<
+  RegistrosDaVenda,
+  | 'motoresDeCheckout'
+  | 'estrategiasDePromocao'
+  | 'formasDePagamento'
+  | 'elosDePreco'
+  | 'tiposDeProduto'
+  | 'politicasDeLote'
+>;
+
 export interface DependenciasDoHistorico {
   readonly listas: ListasDoHistorico;
+  readonly registros: RegistrosDoHistorico;
   readonly origemAtual: StoreDeColecao<string>;
   readonly editar: EditarVenda;
   readonly cancelar: CancelarVenda;

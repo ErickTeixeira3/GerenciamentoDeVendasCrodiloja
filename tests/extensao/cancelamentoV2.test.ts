@@ -113,6 +113,7 @@ describe('F7-T05 · encaixes passando por cancelarVendaV2 (DoD-26)', () => {
 
   it('E-13: cancelar venda com lotes FEFO devolve exatamente para cada loteId em porLote', async () => {
     const { banco, deps } = criarAmbienteVendaV2({
+      politicas: politicasFefoTeste(),
       lotes: {
         controlaLote: (v) => v === 'p1',
         lotesDisponiveis: () => [
@@ -120,7 +121,6 @@ describe('F7-T05 · encaixes passando por cancelarVendaV2 (DoD-26)', () => {
           { loteId: 'L1', validade: new Date('2027-01-01'), disponivel: quantidade(2) },
         ],
         politica: 'fefo',
-        politicas: politicasFefoTeste(),
       },
     });
     const res = registrarVendaV2(deps, {

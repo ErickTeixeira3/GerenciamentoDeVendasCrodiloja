@@ -1,7 +1,7 @@
 // Tipos, conversores e modo legado da edição de venda v2 (F7-T04; §5.7, S-03, S-04, D-30, E-06).
 import type { ConfigDePagamentos } from '@modulos/pagamentos/publico/dominio';
 import { taxaDaForma } from '@modulos/pagamentos/publico/dominio';
-import { resolverPrecoUnitario, type RegraDePreco } from '@modulos/precificacao/publico/dominio';
+import { resolverPrecoUnitario, type ElosDePreco, type RegraDePreco } from '@modulos/precificacao/publico/dominio';
 import type { Promocao } from '@modulos/promocoes/publico/dominio';
 import {
   alocarPeloMaiorResto,
@@ -116,6 +116,7 @@ export const normalizarOrigemPrecoV2 = (origem: unknown): string => {
 export function itemEditavelNovo(
   produto: ProdutoParaEdicaoV2,
   regra: RegraDePreco | null,
+  elos: ElosDePreco,
   nomes: { readonly categoriaNome?: string | null; readonly colecaoNome?: string | null } = {},
 ): ItemEditavelV2 {
   const resolvido = resolverPrecoUnitario(
@@ -126,6 +127,7 @@ export function itemEditavelNovo(
       colecaoId: produto.colecaoId,
     },
     regra,
+    elos,
   );
   return {
     produtoId: produto.produtoId,
@@ -162,6 +164,7 @@ export const alterarPrecoEditavel = (item: ItemEditavelV2, precoCentavos: Centav
 export function reaplicarPrecosDaOrigem(
   itens: readonly ItemEditavelV2[],
   regraNova: RegraDePreco | null,
+  elos: ElosDePreco,
   tabelaPorProduto?: ReadonlyMap<string, Centavos>,
 ): ItemEditavelV2[] {
   return itens.map((item) => {
@@ -174,6 +177,7 @@ export function reaplicarPrecosDaOrigem(
         colecaoId: item.colecaoId,
       },
       regraNova,
+      elos,
     );
     return {
       ...item,

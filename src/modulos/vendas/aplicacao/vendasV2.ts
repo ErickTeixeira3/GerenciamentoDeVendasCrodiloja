@@ -17,6 +17,7 @@ import type { EventoDeDominio } from '@plataforma/dominio/eventos';
 import { publicarEventos, type AssinanteDeEvento } from '@plataforma/eventos/registros';
 import type { Registro } from '@plataforma/registros/registro';
 import type { ProdutoParaBaixa, TipoDeProduto } from '@modulos/catalogo/publico/dominio';
+import type { PoliticaDeSaidaDeLote } from '@modulos/estoque/publico/dominio';
 import { aplicarDeltasDeEstoqueV2, SEM_DEPOSITO } from '@modulos/estoque/publico/aplicacao';
 import {
   diferencaDeEstoqueV2,
@@ -27,7 +28,7 @@ import {
 import type { ResultadoDaEdicaoV2 } from '../dominio/edicao/edicaoV2';
 import { VENDA_CANCELADA, VENDA_EDITADA, VENDA_REGISTRADA } from '../dominio/eventos';
 import { vendaEditadaDeV2, vendaRegistradaDeV2 } from '../dominio/eventosV2';
-import { podeTransitar, STATUS_DA_VENDA, type StatusDaVenda } from '../dominio/registrosDeVendas';
+import { podeTransitar, type StatusDaVenda } from '../dominio/registrosDeVendas';
 import type { ContextoPrecoV2, VendaV2 } from '../dominio/vendaV2';
 import { aplicarContribuidoresV2, type ContribuidorDoLoteDeVendaV2 } from './contribuidoresV2';
 
@@ -109,24 +110,34 @@ export interface DependenciasDeVendasV2 {
   readonly assinantes: Registro<AssinanteDeEvento>;
   /** A falha de um assinante não desfaz a venda; o app a mostra no console. */
   readonly aoFalharAssinante: (erro: unknown, assinante: string, evento: EventoDeDominio) => void;
-  /** Os tipos de produto (E-11): um tipo novo registrado aqui muda o que a venda baixa, sem mudar o caso de uso. */
-  readonly tipos?: Registro<TipoDeProduto>;
+  /**
+   * Os registros montados na raiz de composição (F14-T02.b, plano §4.8). Os tipos de produto (E-11): um tipo novo
+   * registrado lá muda o que a venda baixa, sem mudar o caso de uso.
+   */
+  readonly tipos: Registro<TipoDeProduto>;
+  /** As políticas de saída de lote (E-13). */
+  readonly politicas: Registro<PoliticaDeSaidaDeLote>;
   /** Política e lotes disponíveis (E-13): uma variante com controle de lote reparte a baixa sem mudar o caso de uso. */
   readonly lotes?: ContextoDeLoteDaVendaV2;
   /** Máquina de estados da venda (E-06, E-07): controla quais status consomem estoque e podem cancelar. */
-  readonly status?: Registro<StatusDaVenda>;
+  readonly status: Registro<StatusDaVenda>;
 }
 
 /** Os produtos das linhas, como estão no cache (o tipo decide a baixa); o que faltar vale como produto simples. */
 export type ProdutosDaVendaV2 = ReadonlyMap<string, ProdutoParaBaixa>;
 
 const comEstoque = (deps: DependenciasDeVendasV2, venda: VendaV2, produtos: ProdutosDaVendaV2): VendaV2 => {
-  const statusReg = deps.status ?? STATUS_DA_VENDA;
-  const consome = statusReg.obter(venda.status)?.consomeEstoque ?? venda.status !== 'cancelada';
+  const consome = deps.status.obter(venda.status)?.consomeEstoque ?? venda.status !== 'cancelada';
   return {
     ...venda,
     estoqueAplicado: consome
-      ? estoqueAplicadoDaVendaV2(venda.itens, venda.depositoId, produtos, deps.tipos, deps.lotes)
+      ? estoqueAplicadoDaVendaV2(
+          venda.itens,
+          venda.depositoId,
+          produtos,
+          { tipos: deps.tipos, politicas: deps.politicas },
+          deps.lotes,
+        )
       : [],
   };
 };
@@ -275,7 +286,6 @@ export function editarVendaV2(
  * aparelhos: o segundo recebe `vendas.jaCancelada` e nada é estornado de novo.
  */
 export function cancelarVendaV2(deps: DependenciasDeVendasV2, vendaId: string, motivo = ''): Promise<Result<void>> {
-  const statusReg = deps.status ?? STATUS_DA_VENDA;
   return operarNaVenda(
     deps,
     vendaId,
@@ -284,7 +294,7 @@ export function cancelarVendaV2(deps: DependenciasDeVendasV2, vendaId: string, m
       evento: (id) => VENDA_CANCELADA.criar(id, {}),
       recusar: (lida) => {
         if (lida.venda.status === 'cancelada') return 'vendas.jaCancelada';
-        return podeTransitar(lida.venda.status, 'cancelada', statusReg) ? null : 'vendas.jaCancelada';
+        return podeTransitar(lida.venda.status, 'cancelada', deps.status) ? null : 'vendas.jaCancelada';
       },
       mudar: (atual) =>
         sucesso({

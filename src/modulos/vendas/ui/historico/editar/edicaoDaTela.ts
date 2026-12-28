@@ -2,6 +2,7 @@
 // gravados, a prévia do estoque com a conta da gravação e a edição que vai para `vendas.editar`. Desde a F13-T06
 // (AF-25), sobre a `VendaListada`, e a edição é a `EdicaoDaVendaV2` (o cálculo em centavos), sem o documento no
 // formato da tela de hoje (reais, `auditoriaDesconto`, `eventoId`).
+import type { RegistrosDaBaixa } from '@modulos/estoque/publico/dominio';
 import { centavos, reaisDeCentavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import type { EdicaoDaVendaV2 } from '../../../aplicacao/vendasV2';
 import type { ItemEditavelV2, ResultadoDaEdicaoV2 } from '../../../dominio/edicao/edicaoV2';
@@ -68,10 +69,12 @@ export function previaDaTela(
   venda: VendaListada,
   itens: readonly ItemEditavelV2[],
   depositoNovoId: string | null | undefined,
+  /** Os tipos de produto e as políticas de lote montados na raiz de composição (F14-T02.b), como na gravação. */
+  baixa: RegistrosDaBaixa,
 ): LinhaDaPreviaDaTela[] {
   const depositoDaVenda = venda.depositoId;
   const destino = depositoNovoId || depositoDaVenda;
-  const linhas = previaDaEdicaoV2(estoqueGravado(venda), estoqueAplicadoDaVendaV2(itens, destino));
+  const linhas = previaDaEdicaoV2(estoqueGravado(venda), estoqueAplicadoDaVendaV2(itens, destino, new Map(), baixa));
   const nomes = new Map<string, string>();
   for (const i of venda.itens) nomes.set(i.varianteId || i.produtoId, i.nome);
   for (const i of itens) nomes.set(i.varianteId, i.nome);

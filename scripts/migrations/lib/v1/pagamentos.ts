@@ -2,7 +2,7 @@
 // saiu do `src/modulos/pagamentos/dominio/configuracao.ts`, D-97, C). Só as migrações (M011 e o `checkoutLegado.ts`), o
 // golden master e os testes do formato v1 o usam; o app lê o documento v2 e as formas gravadas.
 import {
-  FORMAS_V1,
+  criarFormasV1,
   type AjusteDaForma,
   type ConfigDaForma,
   type ConfigDePagamentos,
@@ -10,6 +10,9 @@ import {
 } from '@modulos/pagamentos/publico/dominio';
 import type { Registro } from '@plataforma/registros/registro';
 import { ajusteDeLegado } from './dinheiro';
+
+/** As formas da v1, congeladas: o formato v1 só conhece estas (F14-T02.b: o app usa o registro montado). */
+const FORMAS_V1 = criarFormasV1().congelar();
 
 /** `{ ativo, tipo, valor }`, como a tela de configuração edita e grava hoje. */
 export interface AjusteV1 {

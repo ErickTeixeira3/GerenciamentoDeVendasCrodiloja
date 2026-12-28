@@ -16,17 +16,21 @@ import { DOCUMENTO_DAS_FORMAS, FORMAS_DE_PAGAMENTO } from '../colecoes';
 import { configDePagamentosDasFormas } from '../dominio/configuracao';
 import { ESQUEMAS_DE_PAGAMENTOS } from '../modulo.esquemas';
 import { criarRepositoriosDePagamentosV2 } from './repositoriosV2';
+import { REGISTROS } from '../../../../tests/suporte/registros';
 
 const CAMINHO = `${DA_LOJA}/Configuracoes/formasPagamento`;
 
 function preparar() {
   const tudo = criarContextoV2EmMemoria([DOCUMENTO_DAS_FORMAS]);
-  return { ...tudo, repos: criarRepositoriosDePagamentosV2(tudo.ctx) };
+  return { ...tudo, repos: criarRepositoriosDePagamentosV2(tudo.ctx, REGISTROS.formasDePagamento) };
 }
 
 // F13-T01: o listener entrega as formas gravadas (ou `null`); a configuração da venda sai delas (F13-T05).
 const configDaVenda = async () =>
-  configDePagamentosDasFormas(await primeiraLista(valoresDe(preparado.repos.formas.ouvir)));
+  configDePagamentosDasFormas(
+    await primeiraLista(valoresDe(preparado.repos.formas.ouvir)),
+    REGISTROS.formasDePagamento,
+  );
 let preparado = preparar();
 
 describe('formas de pagamento v2', () => {

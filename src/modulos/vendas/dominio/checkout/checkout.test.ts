@@ -14,6 +14,7 @@ import {
 } from './carrinho';
 import type { CampoDeDesconto } from './campoDeDesconto';
 import { calcularCheckoutV1, depositoDaVendaV1, naturezaDoDescontoV1, type ContextoDoCheckout } from './checkoutV1';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 const c = centavos;
 const pct = (n: number): Ajuste => ({ modo: 'percentual', bp: bp(n * 100) });
@@ -67,10 +68,10 @@ const promo = (extra: Partial<Promocao> = {}): Promocao => ({
 
 describe('carrinho (PDVVEN-04, PDVVEN-05, PDVVEN-10)', () => {
   it('adiciona, soma quantidade reaplicando o preço de agora e remove ao chegar a 0', () => {
-    let itens = adicionarAoCarrinho([], camiseta, null);
-    itens = adicionarAoCarrinho(itens, bone, null);
+    let itens = adicionarAoCarrinho([], camiseta, null, REGISTROS.elosDePreco);
+    itens = adicionarAoCarrinho(itens, bone, null, REGISTROS.elosDePreco);
     const comRegra = regra({ precosPorProduto: { p1: c(4500) } });
-    itens = adicionarAoCarrinho(itens, camiseta, comRegra);
+    itens = adicionarAoCarrinho(itens, camiseta, comRegra, REGISTROS.elosDePreco);
     expect(itens.map((i) => [i.produtoId, i.quantidade, i.preco.precoUnitarioCentavos, i.preco.origemPreco])).toEqual([
       ['p1', 2, 4500, 'REGRA_PRODUTO'],
       ['p2', 1, 3000, 'TABELA'],
@@ -84,12 +85,18 @@ describe('carrinho (PDVVEN-04, PDVVEN-05, PDVVEN-10)', () => {
   });
 
   it('[M10] depois da venda, sai só o que foi vendido: o que entrou durante a gravação fica', () => {
-    const enviados = adicionarAoCarrinho(adicionarAoCarrinho([], camiseta, null), bone, null);
+    const enviados = adicionarAoCarrinho(
+      adicionarAoCarrinho([], camiseta, null, REGISTROS.elosDePreco),
+      bone,
+      null,
+      REGISTROS.elosDePreco,
+    );
     expect(descartarVendaEnviada(enviados, enviados)).toEqual([]);
     const depois = adicionarAoCarrinho(
-      adicionarAoCarrinho(enviados, camiseta, null),
+      adicionarAoCarrinho(enviados, camiseta, null, REGISTROS.elosDePreco),
       { ...bone, produtoId: 'p3' },
       null,
+      REGISTROS.elosDePreco,
     );
     const sobra = descartarVendaEnviada(depois, enviados);
     expect(sobra.map((i) => [i.produtoId, i.quantidade])).toEqual([
@@ -99,9 +106,19 @@ describe('carrinho (PDVVEN-04, PDVVEN-05, PDVVEN-10)', () => {
   });
 
   it('a troca de regra reprecifica pelo produto atual; produto que saiu da lista fica como está', () => {
-    const itens = adicionarAoCarrinho(adicionarAoCarrinho([], camiseta, null), bone, null);
+    const itens = adicionarAoCarrinho(
+      adicionarAoCarrinho([], camiseta, null, REGISTROS.elosDePreco),
+      bone,
+      null,
+      REGISTROS.elosDePreco,
+    );
     const produtos = new Map<string, ItemPrecificavel>([['p1', camiseta]]);
-    const novo = reprecificarCarrinho(itens, produtos, regra({ precosPorCategoria: { cat: c(1000) } }));
+    const novo = reprecificarCarrinho(
+      itens,
+      produtos,
+      regra({ precosPorCategoria: { cat: c(1000) } }),
+      REGISTROS.elosDePreco,
+    );
     expect(novo.map((i) => i.preco.precoUnitarioCentavos)).toEqual([1000, 3000]);
   });
 });
@@ -119,7 +136,12 @@ describe('checkout@1', () => {
     formaId: 'pix',
     ...extra,
   });
-  const itens = adicionarAoCarrinho(adicionarAoCarrinho([], camiseta, null), bone, null);
+  const itens = adicionarAoCarrinho(
+    adicionarAoCarrinho([], camiseta, null, REGISTROS.elosDePreco),
+    bone,
+    null,
+    REGISTROS.elosDePreco,
+  );
 
   it('promoção, forma sobre o que sobrou, automático no campo, taxa e líquido (PDVVEN-11, 12, 20)', () => {
     const campo: CampoDeDesconto = { ...CAMPO_INICIAL, entrada: reais(17), automaticoAnterior: c(1700) };

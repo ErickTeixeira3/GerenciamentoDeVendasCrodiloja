@@ -14,6 +14,7 @@ import {
   type ConfigDePagamentos,
   type ConfiguracaoDasFormas,
 } from '../dominio/configuracao';
+import type { FormasDePagamento } from '../dominio/formas';
 
 const ajusteAtivavel = (a: AjusteDaForma): Dados => {
   const ajuste: Ajuste = a.ajuste;
@@ -43,7 +44,8 @@ const configuracaoDasFormasDeV2 = (dados: Dados): ConfiguracaoDasFormas =>
     ]),
   );
 
-export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2) {
+/** `formas`: o registro montado na raiz de composição (F14-T02.b), com as formas que as extensões registraram. */
+export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2, formas: FormasDePagamento) {
   const base = criarRepositorioDeTelaV2(FORMAS_DE_PAGAMENTO, ctx, {
     entidade: 'FormasPagamento',
     versionada: true,
@@ -86,12 +88,12 @@ export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2) {
       /** Lê a versão `versao` das formas de pagamento em `Versoes/{versao}` (D-75, F7-T04). */
       async lerVersao(versao: number) {
         const dados = await ctx.leitor.lerDocumento({ colecao: FORMAS_DE_PAGAMENTO, versao });
-        return dados ? configDePagamentosDeDocumentoV2(dados) : {};
+        return dados ? configDePagamentosDeDocumentoV2(dados, formas) : {};
       },
       /** Lê a configuração de pagamento vigente em `em` (A9, §5.7). */
       async lerVigenteEm(em: Date) {
         const dados = await ctx.leitor.lerVersaoVigente({ colecao: FORMAS_DE_PAGAMENTO }, em);
-        return configDePagamentosDeDocumentoV2(dados);
+        return configDePagamentosDeDocumentoV2(dados, formas);
       },
     },
   };

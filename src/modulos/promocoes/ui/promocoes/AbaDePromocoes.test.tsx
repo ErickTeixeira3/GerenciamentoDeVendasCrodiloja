@@ -23,6 +23,7 @@ import { AbaDePromocoes } from './AbaDePromocoes';
 import type { DependenciasDasPromocoes } from './dependencias';
 import { PromocaoFormModal } from './formulario/PromocaoFormModal';
 import { ProvedorDasPromocoes } from './ProvedorDasPromocoes';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 type Acao = (...argumentos: unknown[]) => Promise<Result<unknown>>;
 const PROMO = promocaoDeTeste('pr1', { nome: 'Combo Bottons', desconto: reais(5), origemIds: ['o1'] });
@@ -34,6 +35,7 @@ let avisos: string[];
 
 const montar = (promocoes: readonly PromocaoCadastrada[] = [PROMO]) => {
   dependencias = {
+    estrategias: REGISTROS.estrategiasDePromocao,
     listas: {
       promocoes: storeCarregada(promocoes),
       origens: storeCarregada(ORIGENS),

@@ -1,18 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { quantidade, type Quantidade } from '@plataforma/dominio/quantidade';
-import { criarTiposDeProdutoV1, TIPOS_DE_PRODUTO, type ProdutoParaBaixa } from '@modulos/catalogo/publico/dominio';
-import {
-  criarPoliticasDeLoteV1,
-  planejarEstoqueAplicado,
-  POLITICAS_DE_LOTE,
-  type LoteDisponivel,
-} from './estoqueAplicado';
+import { criarTiposDeProdutoV1, type ProdutoParaBaixa } from '@modulos/catalogo/publico/dominio';
+import { criarPoliticasDeLoteV1, planejarEstoqueAplicado, type LoteDisponivel } from './estoqueAplicado';
+
+/** Os registros dos módulos donos, congelados como o app os monta (F14-T02.b). */
+const TIPOS_DE_PRODUTO = criarTiposDeProdutoV1().congelar();
+const POLITICAS_DE_LOTE = criarPoliticasDeLoteV1().congelar();
 
 const q = quantidade;
 const simples: ProdutoParaBaixa = { tipo: 'simples', controlaEstoque: true, componentes: [] };
 const semTipo: ProdutoParaBaixa = { tipo: '', controlaEstoque: true, componentes: [] };
 const servico: ProdutoParaBaixa = { tipo: 'simples', controlaEstoque: false, componentes: [] };
-const semLote = { depositoId: 'loja', controlaLote: () => false };
+const semLote = {
+  depositoId: 'loja',
+  controlaLote: () => false,
+  tipos: TIPOS_DE_PRODUTO,
+  politicas: POLITICAS_DE_LOTE,
+};
 
 describe('estoqueAplicado (D-43, D-61; E-11 e E-13 preparadas)', () => {
   it('hoje: produto simples baixa a própria variante, sem lote; linhas da mesma variante se juntam', () => {
@@ -84,6 +88,7 @@ describe('estoqueAplicado (D-43, D-61; E-11 e E-13 preparadas)', () => {
       controlaLote: (v: string) => v === 'creme',
       lotesDisponiveis: (v: string) => (v === 'creme' ? lotes : []),
       politica: 'fefo',
+      tipos: TIPOS_DE_PRODUTO,
       politicas,
     };
     const linhas = [
@@ -95,7 +100,13 @@ describe('estoqueAplicado (D-43, D-61; E-11 e E-13 preparadas)', () => {
       { varianteId: 'creme', depositoId: 'loja', loteId: 'L2', quantidade: 2 },
       { varianteId: 'anel', depositoId: 'loja', loteId: null, quantidade: 1 },
     ]);
-    const semLotesCadastrados = { depositoId: 'loja', controlaLote: () => true, politica: 'fefo', politicas };
+    const semLotesCadastrados = {
+      depositoId: 'loja',
+      controlaLote: () => true,
+      politica: 'fefo',
+      tipos: TIPOS_DE_PRODUTO,
+      politicas,
+    };
     expect(planejarEstoqueAplicado(linhas.slice(0, 1), semLotesCadastrados)).toEqual([
       { varianteId: 'creme', depositoId: 'loja', loteId: null, quantidade: 4 },
     ]);

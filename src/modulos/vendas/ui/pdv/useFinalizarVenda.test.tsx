@@ -16,6 +16,7 @@ import { criarCarrinhoDaSessao, DESCONTO_MANUAL_ZERADO, type StoreDoCarrinho } f
 import { criarStoreDeVendasPendentes } from '../vendasPendentes';
 import { useFinalizarVenda, type RegistrarVenda } from './useFinalizarVenda';
 import { vendaDoPdvDeTeste } from '../../../../../tests/suporte/vendaDoPdv';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 const botton: ProdutoDoCarrinho = {
   produtoId: 'p1',
@@ -37,7 +38,8 @@ let carrinho: StoreDoCarrinho;
 let sucessos: string[];
 let erros: string[];
 let infos: string[];
-const por = (p: ProdutoDoCarrinho) => carrinho.alterar('itens', (itens) => adicionarAoCarrinho(itens, p, null));
+const por = (p: ProdutoDoCarrinho) =>
+  carrinho.alterar('itens', (itens) => adicionarAoCarrinho(itens, p, null, REGISTROS.elosDePreco));
 const quantidades = () => carrinho.getState().itens.map((i) => [i.produtoId, i.quantidade]);
 
 beforeEach(() => {

@@ -28,7 +28,7 @@ import {
 } from '../../../dominio/edicao/edicaoV2';
 import type { VendaListada } from '../../../dominio/historicoV2';
 import type { ReferenciaVersionadaV2 } from '../../../dominio/vendaV2';
-import type { EditarVenda, FonteDeEdicaoV2 } from '../dependencias';
+import type { EditarVenda, FonteDeEdicaoV2, RegistrosDoHistorico } from '../dependencias';
 import { ajustesGravados, descontoInicialDoCampo, edicaoDaTela, previaDaTela, texto } from './edicaoDaTela';
 
 export type { EditarVenda };
@@ -64,6 +64,7 @@ export function useEditarVenda(
   origens: readonly OrigemDaEdicao[],
   editar: EditarVenda,
   aoFechar: () => void,
+  registros: RegistrosDoHistorico,
   edicaoV2?: FonteDeEdicaoV2,
   veCusto = true,
   nomes?: NomesDoCatalogo,
@@ -133,24 +134,27 @@ export function useEditarVenda(
 
   const calcular = useMemo(
     () =>
-      calcularEdicaoV2({
-        legado,
-        versaoMotor,
-        semContextoHistorico,
-        origemId,
-        origemOriginalId,
-        formaId: forma,
-        formaOriginalId,
-        itens,
-        descontoManual,
-        descontoOriginalCentavos,
-        taxaOriginalCentavos,
-        comissaoOriginalCentavos,
-        descontosDesligados,
-        descontoEditadoManualmente,
-        ajustesOriginais,
-        contexto: { regra: regraAtual, promocoes, pagamentos },
-      }),
+      calcularEdicaoV2(
+        {
+          legado,
+          versaoMotor,
+          semContextoHistorico,
+          origemId,
+          origemOriginalId,
+          formaId: forma,
+          formaOriginalId,
+          itens,
+          descontoManual,
+          descontoOriginalCentavos,
+          taxaOriginalCentavos,
+          comissaoOriginalCentavos,
+          descontosDesligados,
+          descontoEditadoManualmente,
+          ajustesOriginais,
+          contexto: { regra: regraAtual, promocoes, pagamentos },
+        },
+        registros,
+      ),
     [
       legado,
       versaoMotor,
@@ -170,11 +174,19 @@ export function useEditarVenda(
       regraAtual,
       promocoes,
       pagamentos,
+      registros,
     ],
   );
 
   // A prévia do estoque usa a conta da gravação: o `estoqueAplicado` gravado contra o das linhas editadas (VENEDI-09).
-  const previa = useMemo(() => previaDaTela(venda, itens, depositoNovoId), [venda, itens, depositoNovoId]);
+  const previa = useMemo(
+    () =>
+      previaDaTela(venda, itens, depositoNovoId, {
+        tipos: registros.tiposDeProduto,
+        politicas: registros.politicasDeLote,
+      }),
+    [venda, itens, depositoNovoId, registros],
+  );
   const erro = erroDoContexto ?? erroDaOrigem;
   const bloqueado = carregandoContexto || origemPendente || erro !== null;
 
@@ -207,7 +219,7 @@ export function useEditarVenda(
     const tabelaPorProduto = new Map<string, Centavos>(
       [...produtosHistoricos.entries()].map(([id, p]) => [id, p.precoTabelaCentavos]),
     );
-    setItens((atuais) => reaplicarPrecosDaOrigem(atuais, regraAtual, tabelaPorProduto));
+    setItens((atuais) => reaplicarPrecosDaOrigem(atuais, regraAtual, registros.elosDePreco, tabelaPorProduto));
     toast.success(t('vendas.editar.reaplicarFeito'));
   };
 
@@ -220,7 +232,7 @@ export function useEditarVenda(
       return;
     }
     const inserir = (hist: ProdutoParaEdicaoV2) => {
-      const novo = itemEditavelNovo(hist, regraAtual, {
+      const novo = itemEditavelNovo(hist, regraAtual, registros.elosDePreco, {
         categoriaNome: hist.categoriaId ? (nomes?.categoria(hist.categoriaId) ?? null) : null,
         colecaoNome: hist.colecaoId ? (nomes?.colecao(hist.colecaoId) ?? null) : null,
       });
@@ -338,6 +350,8 @@ export function useEditarVenda(
     remover: (posicao: number) => setItens((atuais) => atuais.filter((_, i) => i !== posicao)),
     adicionar,
     totais: calcular,
+    /** As formas registradas, um botão por forma (o registro montado, F14-T02.b). */
+    formas: registros.formasDePagamento,
     veCusto,
     previa,
     erro,

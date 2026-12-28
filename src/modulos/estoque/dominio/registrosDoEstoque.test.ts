@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { conferirContrato } from '@plataforma/registros/registro';
-import {
-  criarTiposDeMovimentoV1,
-  quantidadeValidaParaMovimento,
-  TIPOS_DE_MOVIMENTO,
-  type TipoDeMovimento,
-} from './registrosDoEstoque';
+import { criarTiposDeMovimentoV1, quantidadeValidaParaMovimento, type TipoDeMovimento } from './registrosDoEstoque';
 import { DADOS_DO_ESTOQUE } from '../modulo.dados';
+
+/** Os tipos do módulo, congelados como o app os monta (F14-T02.b). */
+const TIPOS_DE_MOVIMENTO = criarTiposDeMovimentoV1().congelar();
 
 const acaoExiste = (_: string, t: TipoDeMovimento) =>
   t.acao === null || Object.hasOwn(DADOS_DO_ESTOQUE.acoes ?? {}, t.acao) ? null : `ação desconhecida (${t.acao})`;

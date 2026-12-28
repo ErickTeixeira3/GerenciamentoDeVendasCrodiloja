@@ -18,6 +18,7 @@ import type { VendaListada } from '../../../dominio/historicoV2';
 import type { FonteDeEdicaoV2 } from '../dependencias';
 import { EditarVendaModal } from './EditarVendaModal';
 import type { EditarVenda } from './useEditarVenda';
+import { REGISTROS } from '../../../../../../tests/suporte/registros';
 
 const VENDA: VendaListada = vendaListadaDeTeste({
   id: 'v1',
@@ -84,6 +85,7 @@ const abrir = (venda: VendaListada = VENDA, edicaoV2?: FonteDeEdicaoV2, veCusto 
   render(
     <EditarVendaModal
       venda={venda}
+      registros={REGISTROS}
       origens={ORIGENS}
       produtos={PRODUTOS}
       editar={editar}
@@ -207,6 +209,7 @@ describe('EditarVendaModal', () => {
     rerender(
       <EditarVendaModal
         venda={{ ...VENDA, observacoes: 'de outro aparelho' }}
+        registros={REGISTROS}
         origens={ORIGENS}
         produtos={PRODUTOS}
         editar={editar}
@@ -270,6 +273,7 @@ describe('EditarVendaModal', () => {
     render(
       <EditarVendaModal
         venda={vendaV2}
+        registros={REGISTROS}
         origens={ORIGENS}
         produtos={[...PRODUTOS, produto({ id: 'p3', nome: 'Descontinuado', precoCentavos: 400, ativo: false }, 1)]}
         editar={editar}

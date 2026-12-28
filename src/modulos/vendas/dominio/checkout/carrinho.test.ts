@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { produtoDeTeste } from '../../../../../tests/suporte/entidades';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { adicionarAoCarrinho, produtoDoCarrinho } from './carrinho';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 describe('produtoDoCarrinho', () => {
   it('o preço de tabela e o custo em centavos; categoria e coleção como estão', () => {
@@ -29,7 +30,7 @@ describe('produtoDoCarrinho', () => {
   it('sem custo, zero; sem categoria nem coleção, null; entra no carrinho pelo preço de tabela', () => {
     const p = produtoDoCarrinho(produtoDeTeste({ id: 'p2', nome: 'Adesivo', precoCentavos: 500 }));
     expect(p).toMatchObject({ precoCustoCentavos: 0, categoriaId: null, colecaoId: null });
-    const [item] = adicionarAoCarrinho([], p, null);
+    const [item] = adicionarAoCarrinho([], p, null, REGISTROS.elosDePreco);
     expect(item).toMatchObject({ produtoId: 'p2', quantidade: 1, preco: { precoUnitarioCentavos: 500 } });
   });
 });

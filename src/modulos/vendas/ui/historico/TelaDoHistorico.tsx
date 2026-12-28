@@ -35,6 +35,7 @@ const unidadesDe = (venda: VendaListada) => venda.itens.reduce((soma, i) => soma
 export function TelaDoHistorico() {
   const {
     listas,
+    registros,
     origemAtual,
     editar,
     cancelar,
@@ -150,6 +151,7 @@ export function TelaDoHistorico() {
               <CartaoDaVenda
                 key={venda.id}
                 venda={venda}
+                formas={registros.formasDePagamento}
                 nomeDaCategoria={nomeDaCategoria}
                 nomeDaColecao={nomeDaColecao}
                 agora={agora}
@@ -179,6 +181,7 @@ export function TelaDoHistorico() {
         <EditarVendaModal
           key={editando.id}
           venda={editando}
+          registros={registros}
           origens={h.origensEmOrdem}
           produtos={produtos}
           editar={salvarEdicao}

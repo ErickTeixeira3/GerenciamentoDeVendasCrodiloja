@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { configDeTeste, formasGravadas, pct, reais } from '../../../../../tests/suporte/entidades';
 import { formasDigitadas, formasParaGravar, type FormasDigitadas } from './formularioDasFormas';
+import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 const GRAVADAS = formasGravadas({
   pix: { desconto: { ativo: true, ajuste: pct(12.5) } },
@@ -17,18 +18,18 @@ const NADA = { ativo: false, tipo: 'pct', valor: 0 };
 describe('formulário das formas', () => {
   it('ao abrir, o mesmo que o caminho v1: sem documento, as 4 desligadas; as que faltam, desligadas', () => {
     const desligada = { taxa: NADA, desconto: NADA };
-    expect(formasDigitadas(null)).toEqual({
+    expect(formasDigitadas(null, REGISTROS.formasDePagamento)).toEqual({
       pix: desligada,
       dinheiro: desligada,
       debito: desligada,
       credito: desligada,
     });
-    expect(formasDigitadas(GRAVADAS)).toMatchObject({
+    expect(formasDigitadas(GRAVADAS, REGISTROS.formasDePagamento)).toMatchObject({
       pix: { taxa: NADA, desconto: { ativo: true, tipo: 'pct', valor: 12.5 } },
       dinheiro: desligada,
       credito: desligada,
     });
-    expect(formasDigitadas(GRAVADAS)['debito']).toEqual({
+    expect(formasDigitadas(GRAVADAS, REGISTROS.formasDePagamento)['debito']).toEqual({
       taxa: { ativo: true, tipo: 'val', valor: 1.5 },
       desconto: { ativo: false, tipo: 'val', valor: 0.05 },
     });
@@ -36,10 +37,10 @@ describe('formulário das formas', () => {
 
   it('ao gravar, o mesmo que o caminho v1: ligado só com valor maior que zero, em centavos e bp', () => {
     const digitadas: FormasDigitadas = {
-      ...formasDigitadas(GRAVADAS),
+      ...formasDigitadas(GRAVADAS, REGISTROS.formasDePagamento),
       credito: { taxa: { ativo: true, tipo: 'pct', valor: 3.49 }, desconto: { ativo: true, tipo: 'val', valor: 0 } },
     };
-    const config = formasParaGravar(digitadas);
+    const config = formasParaGravar(digitadas, REGISTROS.formasDePagamento);
     expect(config).toEqual(
       configDeTeste({
         pix: { desconto: { ativo: true, ajuste: pct(12.5) } },
@@ -55,6 +56,6 @@ describe('formulário das formas', () => {
       taxa: { ativo: false, ajuste: pct(0) },
       desconto: { ativo: true, ajuste: pct(12.5) },
     });
-    expect(formasParaGravar({})).toEqual(configDeTeste());
+    expect(formasParaGravar({}, REGISTROS.formasDePagamento)).toEqual(configDeTeste());
   });
 });

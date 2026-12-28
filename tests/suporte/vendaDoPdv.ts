@@ -15,6 +15,7 @@ import {
   type VendaDoPdvV2,
 } from '@modulos/vendas/publico/dominio';
 import { centavos, ZERO, type Ajuste } from '@plataforma/dominio/dinheiro';
+import { REGISTROS } from './registros';
 
 /** Uma linha do carrinho ou da edição: o produto, a quantidade e o preço de tabela em centavos. */
 export interface LinhaDeTeste {
@@ -77,6 +78,8 @@ export function vendaDoPdvDeTeste(v: VendaDoPdvDeTeste): VendaDoPdvV2 {
     },
     descontoManual: v.descontoManual ?? null,
     descontosDesligados,
+    estrategiasDePromocao: REGISTROS.estrategiasDePromocao,
+    formas: REGISTROS.formasDePagamento,
   });
   return vendaDoPdvV2(checkout, {
     origem: { id: v.origem.id, nome: v.origem.nome ?? '' },
@@ -138,24 +141,27 @@ export function edicaoDeTeste(e: EdicaoDeTeste): EdicaoDaVendaV2 {
   const formaPagamento = e.formaPagamento ?? 'pix';
   const origemOriginalId = e.origemOriginalId ?? e.origem.id;
   const descontosDesligados = e.descontosDesligados ?? [];
-  const calculo = calcularEdicaoV2({
-    legado: true,
-    versaoMotor: 'checkout@1',
-    semContextoHistorico: true,
-    origemId: e.origem.id,
-    origemOriginalId,
-    formaId: formaPagamento,
-    formaOriginalId: e.formaOriginal ?? formaPagamento,
-    itens: e.linhas.map(itemEditavel),
-    descontoManual: e.descontoManual ?? null,
-    descontoOriginalCentavos: centavos(e.descontoOriginalCentavos ?? 0),
-    taxaOriginalCentavos: centavos(e.taxaOriginalCentavos ?? 0),
-    comissaoOriginalCentavos: centavos(e.comissaoOriginalCentavos ?? 0),
-    descontosDesligados,
-    descontoEditadoManualmente: e.descontoManual !== undefined,
-    ajustesOriginais: [],
-    contexto: { regra: e.regra ?? null, promocoes: [], pagamentos: e.pagamentos ?? {} },
-  });
+  const calculo = calcularEdicaoV2(
+    {
+      legado: true,
+      versaoMotor: 'checkout@1',
+      semContextoHistorico: true,
+      origemId: e.origem.id,
+      origemOriginalId,
+      formaId: formaPagamento,
+      formaOriginalId: e.formaOriginal ?? formaPagamento,
+      itens: e.linhas.map(itemEditavel),
+      descontoManual: e.descontoManual ?? null,
+      descontoOriginalCentavos: centavos(e.descontoOriginalCentavos ?? 0),
+      taxaOriginalCentavos: centavos(e.taxaOriginalCentavos ?? 0),
+      comissaoOriginalCentavos: centavos(e.comissaoOriginalCentavos ?? 0),
+      descontosDesligados,
+      descontoEditadoManualmente: e.descontoManual !== undefined,
+      ajustesOriginais: [],
+      contexto: { regra: e.regra ?? null, promocoes: [], pagamentos: e.pagamentos ?? {} },
+    },
+    REGISTROS,
+  );
   return {
     versaoEsperada: e.versaoEsperada ?? null,
     origemId: e.origem.id,

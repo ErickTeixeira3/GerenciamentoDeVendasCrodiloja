@@ -2,7 +2,6 @@
 import { Banknote, CreditCard, QrCode, type LucideIcon } from 'lucide-react';
 import { useId } from 'react';
 
-import { FORMAS_V1 } from '@modulos/pagamentos/publico/dominio';
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import type { EdicaoDaVenda, OrigemDaEdicao } from './useEditarVenda';
@@ -46,7 +45,7 @@ export function DadosDaEdicao({ edicao, origens }: Props) {
       <fieldset className={css.grupo}>
         <legend className={classes(css.rotulo, css.legenda)}>{t('vendas.editar.forma')}</legend>
         <div className={css.formas}>
-          {FORMAS_V1.entradas().map(([formaId, forma]) => {
+          {edicao.formas.entradas().map(([formaId, forma]) => {
             const Icone = ICONES[formaId] ?? CreditCard;
             const escolhida = edicao.forma === formaId;
             return (

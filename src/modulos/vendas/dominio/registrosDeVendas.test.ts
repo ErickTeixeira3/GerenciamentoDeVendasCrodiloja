@@ -5,16 +5,20 @@ import { configDeTeste } from '../../../../tests/suporte/entidades';
 import type { CampoDeDesconto } from './checkout/campoDeDesconto';
 import { calcularCheckoutV1, VERSAO_CHECKOUT_V1 } from './checkout/checkoutV1';
 import { calcularCheckoutV2, VERSAO_CHECKOUT_V2 } from './checkout/checkoutV2';
+import { REGISTROS_DO_CHECKOUT } from '../../../../tests/suporte/registros';
 import {
-  CANAIS,
+  criarCanaisV1,
   criarMotoresV2,
   criarStatusDaVendaV1,
-  MOTORES,
   motorDaVenda,
   podeTransitar,
-  STATUS_DA_VENDA,
   type StatusDaVenda,
 } from './registrosDeVendas';
+
+/** Os registros do módulo, congelados como o app os monta (F14-T02.b). */
+const STATUS_DA_VENDA = criarStatusDaVendaV1().congelar();
+const CANAIS = criarCanaisV1().congelar();
+const MOTORES = criarMotoresV2().congelar();
 
 const transicoesConhecidas = (status: typeof STATUS_DA_VENDA) => (chave: string, s: StatusDaVenda) =>
   s.transicoes.every((t) => status.tem(t)) ? null : `${chave}: transição para estado desconhecido`;
@@ -30,9 +34,9 @@ describe('registros de vendas (D-63; E-06, E-07, E-08 preparadas)', () => {
   it('status de hoje: ativa → cancelada; cancelada é final e não consome estoque', () => {
     expect(STATUS_DA_VENDA.chaves()).toEqual(['ativa', 'cancelada']);
     expect(conferirContrato(STATUS_DA_VENDA, [transicoesConhecidas(STATUS_DA_VENDA)])).toEqual([]);
-    expect(podeTransitar('ativa', 'cancelada')).toBe(true);
-    expect(podeTransitar('cancelada', 'ativa')).toBe(false);
-    expect(podeTransitar('orcamento', 'ativa')).toBe(false);
+    expect(podeTransitar('ativa', 'cancelada', STATUS_DA_VENDA)).toBe(true);
+    expect(podeTransitar('cancelada', 'ativa', STATUS_DA_VENDA)).toBe(false);
+    expect(podeTransitar('orcamento', 'ativa', STATUS_DA_VENDA)).toBe(false);
     expect(STATUS_DA_VENDA.exigir('cancelada').consomeEstoque).toBe(false);
   });
 
@@ -52,7 +56,7 @@ describe('registros de vendas (D-63; E-06, E-07, E-08 preparadas)', () => {
   it('canal pdv e motores: venda sem versão usa checkout@1; checkout@2 está registrado', () => {
     expect(CANAIS.chaves()).toEqual(['pdv']);
     expect(MOTORES.chaves()).toEqual(['checkout@1', 'checkout@2']);
-    const m1 = motorDaVenda(undefined);
+    const m1 = motorDaVenda(undefined, MOTORES);
     expect(m1.versao).toBe('checkout@1');
     expect(m1.calcular).toBe(calcularCheckoutV1);
     if (m1.versao !== 'checkout@1') throw new Error('Esperado checkout@1');
@@ -69,12 +73,13 @@ describe('registros de vendas (D-63; E-06, E-07, E-08 preparadas)', () => {
         CAMPO_SEM_EDICAO,
       ).totalCentavos,
     ).toBe(0);
-    const m2 = motorDaVenda(VERSAO_CHECKOUT_V2);
+    const m2 = motorDaVenda(VERSAO_CHECKOUT_V2, MOTORES);
     expect(m2.versao).toBe('checkout@2');
     expect(m2.calcular).toBe(calcularCheckoutV2);
     if (m2.versao !== 'checkout@2') throw new Error('Esperado checkout@2');
     expect(
       m2.calcular([], {
+        ...REGISTROS_DO_CHECKOUT,
         contexto: {
           origemId: null,
           regra: null,
@@ -86,7 +91,7 @@ describe('registros de vendas (D-63; E-06, E-07, E-08 preparadas)', () => {
         descontosDesligados: [],
       }).totalCentavos,
     ).toBe(0);
-    expect(() => motorDaVenda('checkout@9')).toThrow(/checkout@9/);
+    expect(() => motorDaVenda('checkout@9', MOTORES)).toThrow(/checkout@9/);
     expect(() =>
       criarMotoresV2().registrar('checkout@1', { versao: VERSAO_CHECKOUT_V1, calcular: calcularCheckoutV1 }),
     ).toThrow(/chave repetida/);

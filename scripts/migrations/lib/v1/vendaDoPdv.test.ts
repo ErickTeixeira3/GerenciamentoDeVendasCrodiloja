@@ -12,7 +12,10 @@ import {
   type ProdutoDoCarrinho,
 } from '@modulos/vendas/publico/dominio';
 import { configDePagamentosDeLegado } from './pagamentos';
+import { REGISTROS } from '../../../../tests/suporte/registros';
 import { ajusteGravadoV1, itemDaVendaV1, vendaDoPdvV1 } from './vendaDoPdv';
+
+const ELOS = REGISTROS.elosDePreco;
 
 /** O campo de desconto sem edição, como o PDV abre. */
 const CAMPO_INICIAL: CampoDeDesconto = {
@@ -61,7 +64,7 @@ describe('venda do PDV no formato v1 (F2-T10a)', () => {
 
   it('linha do carrinho vira o item gravado hoje, com o preço da regra e o de tabela', () => {
     const comCusto = produto({ precoCustoCentavos: centavos(2000) });
-    const [item] = adicionarAoCarrinho(adicionarAoCarrinho([], comCusto, regra), comCusto, regra);
+    const [item] = adicionarAoCarrinho(adicionarAoCarrinho([], comCusto, regra, ELOS), comCusto, regra, ELOS);
     expect(itemDaVendaV1(item!)).toEqual({
       produtoId: 'p1',
       nome: 'Camiseta',
@@ -79,7 +82,7 @@ describe('venda do PDV no formato v1 (F2-T10a)', () => {
   });
 
   it('documento com desconto da regra, forma com desconto e taxa, comissão e depósito', () => {
-    const itens = adicionarAoCarrinho([], produto({ categoriaId: 'c1' }), regra);
+    const itens = adicionarAoCarrinho([], produto({ categoriaId: 'c1' }), regra, ELOS);
     // "⚡ Aplicar": o desconto padrão da regra no campo, que conta como edição.
     const campo: CampoDeDesconto = {
       ...CAMPO_INICIAL,
@@ -121,7 +124,7 @@ describe('venda do PDV no formato v1 (F2-T10a)', () => {
   });
 
   it('sem regra, sem forma configurada e com quem registrou', () => {
-    const itens = adicionarAoCarrinho([], produto(), null);
+    const itens = adicionarAoCarrinho([], produto(), null, ELOS);
     const r = calcularCheckoutV1(
       itens,
       { origemId: 'o1', regra: null, promocoes: [], pagamentos: {}, formaId: 'pix' },

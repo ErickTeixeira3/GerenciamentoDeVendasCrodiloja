@@ -35,6 +35,7 @@ import { criarPontosDeSlot } from '@plataforma/registros/slots';
 import { ProvedorDeSlots, Slot, type ComponenteDeSlot } from '@plataforma/ui/layout/Slots';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
 import { vendaDoPdvDeTeste } from '../suporte/vendaDoPdv';
+import { REGISTROS, REGISTROS_DO_CHECKOUT } from '../suporte/registros';
 
 const CONTA = { uid: 'u1', email: 'u1@teste.local' };
 const LOJA = { empresaId: 'crodiloja', lojaId: 'principal' };
@@ -264,11 +265,12 @@ describe('extensibilidade: um módulo novo sem editar modulos/ (DoD-27)', () => 
         },
       ],
       {
+        ...REGISTROS_DO_CHECKOUT,
         contexto: {
           origemId: null,
           regra: null,
           promocoes: [],
-          pagamentos: configDePagamentosDasFormas({}),
+          pagamentos: configDePagamentosDasFormas({}, REGISTROS.formasDePagamento),
           formaId: 'pix',
         },
         descontoManual: { modo: 'valor', centavos: centavos(300) },

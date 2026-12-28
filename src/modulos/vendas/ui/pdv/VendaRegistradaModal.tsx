@@ -4,7 +4,7 @@
 import { CheckCircle2 } from 'lucide-react';
 import { useId } from 'react';
 
-import { rotuloDaForma } from '@modulos/pagamentos/publico/dominio';
+import { rotuloDaForma, type FormasDePagamento } from '@modulos/pagamentos/publico/dominio';
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import { reaisV1 } from './carrinho/formato';
@@ -13,11 +13,12 @@ import css from './VendaRegistradaModal.module.css';
 
 interface Props {
   readonly venda: VendaRegistrada | null;
+  readonly formas: FormasDePagamento;
   readonly pendenteDeEnvio?: boolean;
   readonly aoFechar: () => void;
 }
 
-export function VendaRegistradaModal({ venda, pendenteDeEnvio = false, aoFechar }: Props) {
+export function VendaRegistradaModal({ venda, formas, pendenteDeEnvio = false, aoFechar }: Props) {
   const titulo = useId();
   return (
     <Modal
@@ -43,7 +44,7 @@ export function VendaRegistradaModal({ venda, pendenteDeEnvio = false, aoFechar 
           <div className={css.resumo}>
             <span className={css.forma}>
               {t('pdv.registrada.resumo', {
-                forma: rotuloDaForma(venda.forma).toUpperCase(),
+                forma: rotuloDaForma(venda.forma, formas).toUpperCase(),
                 unidades: venda.unidades,
               })}
             </span>

@@ -5,7 +5,7 @@
 import { Edit2, Trash2 } from 'lucide-react';
 import { memo } from 'react';
 
-import { rotuloDaForma } from '@modulos/pagamentos/publico/dominio';
+import { rotuloDaForma, type FormasDePagamento } from '@modulos/pagamentos/publico/dominio';
 import { formatarMomentoDaVenda } from '@plataforma/dominio/datas';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
@@ -19,6 +19,8 @@ const moeda = (valor: number): string => formatarCentavosV1(centavos(Math.round(
 
 interface Props {
   readonly venda: VendaListada;
+  /** As formas registradas, para o rótulo da forma da venda (o registro montado, F14-T02.b). */
+  readonly formas: FormasDePagamento;
   /** Nome de categoria/coleção pelo id gravado na venda quando o snapshot nominal não veio salvo. */
   readonly nomeDaCategoria: (id: string) => string | undefined;
   readonly nomeDaColecao: (id: string) => string | undefined;
@@ -32,6 +34,7 @@ interface Props {
 
 export const CartaoDaVenda = memo(function CartaoDaVenda({
   venda,
+  formas,
   nomeDaCategoria,
   nomeDaColecao,
   agora,
@@ -39,7 +42,7 @@ export const CartaoDaVenda = memo(function CartaoDaVenda({
   aoEditar,
   aoCancelar,
 }: Props) {
-  const forma = rotuloDaForma(texto(venda.pagamentos[0]?.forma)).toUpperCase();
+  const forma = rotuloDaForma(texto(venda.pagamentos[0]?.forma), formas).toUpperCase();
   const taxa = venda.taxaCentavos;
   const desconto = venda.descontoCentavos;
   const diferenca = diferencaGravadaDaVenda(venda);

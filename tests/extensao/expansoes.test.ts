@@ -367,6 +367,7 @@ describe('F6-T09.b · encaixes pelos casos de uso v2', () => {
 
   it('E-13: política FEFO repartindo entre lotes grava estoqueAplicado e porLote na venda', () => {
     const { banco, deps } = criarAmbienteVendaV2({
+      politicas: politicasFefoTeste(),
       lotes: {
         controlaLote: (v) => v === 'p1',
         lotesDisponiveis: () => [
@@ -374,7 +375,6 @@ describe('F6-T09.b · encaixes pelos casos de uso v2', () => {
           { loteId: 'L1', validade: new Date('2027-01-01'), disponivel: quantidade(2) },
         ],
         politica: 'fefo',
-        politicas: politicasFefoTeste(),
       },
     });
     const res = registrarVendaV2(deps, {

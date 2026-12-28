@@ -1,7 +1,8 @@
 // Base de todos os pontos de extensão (F2-T14; D-63, D-73; plano §4.8).
 //
 // Um registro é um mapa tipado: cada entrada tem uma chave única. Ele é montado uma vez, na raiz de composição
-// (ou, até a F4, no módulo dono, com as entradas de hoje), e depois congelado. O domínio o recebe por parâmetro.
+// (`app/registrosDoDominio.ts` desde a F14-T02.b), e depois congelado: o módulo dono dá só a fábrica com as próprias
+// entradas, e as extensões registram antes de congelar. O domínio o recebe por parâmetro.
 
 export interface Registro<T> {
   /** Nome do ponto de extensão, para as mensagens de erro (ex.: `promocoes.estrategias`). */

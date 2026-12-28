@@ -7,7 +7,7 @@ import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico
 import type { Origem } from '@modulos/origens/publico/dominio';
 import type { Result } from '@plataforma/dominio/erros';
 import type { StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
-import type { DadosDaPromocao, PromocaoCadastrada } from '../../dominio/promocao';
+import type { DadosDaPromocao, EstrategiasDePromocao, PromocaoCadastrada } from '../../dominio/promocao';
 
 export interface AcoesDasPromocoes {
   readonly criar: (promocao: DadosDaPromocao) => Promise<Result<unknown>>;
@@ -28,6 +28,8 @@ export type ListasDasPromocoes = {
 export interface DependenciasDasPromocoes {
   readonly listas: ListasDasPromocoes;
   readonly acoes: AcoesDasPromocoes;
+  /** Os tipos de promoção: o registro montado na raiz de composição (F14-T02.b). */
+  readonly estrategias: EstrategiasDePromocao;
 }
 
 export const ContextoDasPromocoes = createContext<DependenciasDasPromocoes | null>(null);

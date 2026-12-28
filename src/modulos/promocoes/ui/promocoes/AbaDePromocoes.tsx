@@ -26,7 +26,7 @@ const SEM_DADOS = Object.freeze({ promocoes: [], origens: [], produtos: [], cate
 type Edicao = { readonly promocao: PromocaoCadastrada | null } | null;
 
 export function AbaDePromocoes() {
-  const { listas, acoes } = useDependenciasDasPromocoes();
+  const { listas, acoes, estrategias } = useDependenciasDasPromocoes();
   const dados = useValores(listas, SEM_DADOS);
   const promocoes = useMemo(() => promocoesEmOrdem(dados.promocoes), [dados.promocoes]);
   const origens = useMemo(() => naoExcluidosPorNome(dados.origens), [dados.origens]);
@@ -115,6 +115,7 @@ export function AbaDePromocoes() {
               key={promocao.id}
               promocao={promocao}
               listas={alvos}
+              estrategias={estrategias}
               aoAlternar={podeEditar ? () => void alternar(promocao) : undefined}
               aoEditar={podeEditar ? () => setEdicao({ promocao }) : undefined}
               aoExcluir={podeEditar ? () => void excluir(promocao) : undefined}
