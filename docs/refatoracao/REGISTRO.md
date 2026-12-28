@@ -243,6 +243,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0217](#r-0217) | 2026-12-23 | F13-T05 | PDV sobre as entidades: regras, promoções, formas, origens, produtos e categorias pelo domínio dos módulos donos, em centavos e bp, sem os `*DeLegado`; saem o `promocoesParaTelaV1` e o `formasParaTelaV1`; o rascunho do carrinho guarda o `vendaId` desde o 1º item, e reenviar a mesma venda não cria outra (AF-27, PDVVEN-36) | Não |
 | [R-0218](#r-0218) | 2026-12-24 | F13-T06 | Histórico e edição sobre a venda v2 (`VendaListada`, `EdicaoDaVendaV2`), `registrar` só com a venda do PDV, sem os conversores de venda e as listas do formato de tela (`vendaParaTelaV1`, `vendaDaTelaV1` e o que as migrações usam em `scripts/migrations/lib/v1/`) | Não |
 | [R-0219](#r-0219) | 2026-12-24 | F13-T07 | Remoção final do formato de tela v1 (critério do D-97, C, sem nenhum resultado no `src/`): o código v1 das migrações, do golden e dos diferenciais em `scripts/migrations/lib/v1/` (só as linhas de import mudaram nesses testes), os leitores do documento v2 na infra, o código morto do AF-34 e o que só os próprios testes usavam fora, e o `knip` 0 sem a entrada `publico/*/index.ts` | Não |
+| [R-0220](#r-0220) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`) só da F13, a pedido do usuário (D-99): `package.json` em `2.0.3`; a release final passa a ser a R12 `v2.1.0`; só o Hosting muda, e o `versaoMinimaApp` fica em `2.0.2` | Não |
 
 ## Modelo de entrada
 
@@ -7781,3 +7782,25 @@ Copie o bloco abaixo para cada entrada nova.
   - coordenador: o `check:bundle` mede o "depois do login" em 246,7 de 252 kB e o total em 463,27 de 469 (na R-0218, 247,23 e 463,88); os limites não foram baixados nesta tarefa;
   - coordenador: a captura `precos-promocao-tablet` da `f13-base` continua instável (falhou 4 de 12 vezes no HEAD sem a T07, com 5.021 e 3.584 pixels); não foi regravada nesta tarefa. Se incomodar na integração, regravar só ela (`-g promoção -u`), como na R-0213;
   - nada para a F15.
+
+## R-0220
+
+**2026-12-28 · F13-T08 · Release R11 (`v2.0.3`) só da F13 (D-99): o `package.json` passa a `2.0.3`**
+
+- **Decisões e IDs:** F13-T08 (nova); D-99 (nova), D-85, D-86, D-80 e D-98; plano §9 (roteiro da release); runbook `docs/runbooks/deploy-e-rollback.md` §3 ("no commit da release, o `version` do `package.json` leva a versão da release").
+- **Pedido do usuário:** na conversa de 2026-12-28, depois da F13: "publique tudo da f13. deixe 100% pra ir pra fase 14. Não inicie a fase 14, só publique o que falta em homologação, produção e etc". Antes, a F13 só sairia na R11 `v2.1.0`, com a F14 e a F15 (D-85). Isso é um pedido de release, e não a confirmação de uma escrita na produção: cada escrita na produção continua com o seu pedido do AGENTS.md §6.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0220)` na mensagem, sem a linha `Co-Authored-By` (pedido do usuário, R-0200). Este commit é o da release: a homologação e a produção publicam o build dele. A tag `v2.0.3` é criada depois do deploy na produção.
+- **Ambiente:** local. Nada foi lido nem gravado na produção nem na homologação neste passo.
+- **O que foi feito:**
+  - plano:
+    - a D-99 na tabela de decisões. A F13 sai sozinha na R11 `v2.0.3`, sem UAT, e a release final passa a ser a R12 `v2.1.0` (F14 e F15, com UAT). Só o Hosting muda. Desde a R10 (`47fda34`), `git diff 47fda34 HEAD -- firestore.rules firestore.indexes.json firebase.json` não mostra nada, e as fontes das regras (`src/**/regras.rules`) também não mudaram. O formato gravado é o mesmo, então o `versaoMinimaApp` fica em `2.0.2` (D-86);
+    - a tarefa nova F13-T08, depois da T07;
+    - a R11 passou a R12 nas fases F14 e F15: §2.1 (tabela das fases), §7.0 (entrada da F15 e o UAT da F10-T05), F15-T06, §9 ("Releases das fases de correção") e RSK-23 (a homologação antes da R11 e a UAT na R12);
+    - o status da F13-T07, que dizia que a F13 sairia na R11 `v2.1.0`;
+  - `npm version 2.0.3 --no-git-tag-version`: o `version` do `package.json` e as duas posições do `package-lock.json` (a raiz e o pacote `""`) passaram de `2.0.2` para `2.0.3`. As dependências não mudaram. O build passa a mostrar e gravar `2.0.3+<SHA>` (`scripts/build/versao.mjs` → `VITE_APP_VERSION`) no login, na barra, no `appVersao` das vendas e da auditoria e no `VersionGate`;
+  - MAPA: a linha do `package.json` cita a R11 e a F13-T08.
+- **Testes:** o pre-commit roda o `verify`, que inclui o `scripts/build/versao.test.ts` (o `package.json` e o lock com a mesma versão, diferente de `0.0.0`). Os portões da release (`knip`, `check:registro`, `check:segredos -- --historico`, `test:rules` com 100%, `test:integracao`, `test:e2e` e `rules:gerar -- --conferir`) rodam neste commit. O resultado vai na entrada da publicação.
+- **Como verificar:** `node -p "require('./package.json').version"` dá `2.0.3`; o build local mostra `v2.0.3+<SHA>` no login.
+- **Impacto em dados de produção:** nenhum agora.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** os portões, a homologação, o backup e as auditorias da produção e, com o seu pedido do AGENTS.md §6, o deploy do Hosting na produção. Depois, a tag local `v2.0.3`, a F13-T08 concluída e o §8 do AGENTS.md.

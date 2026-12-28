@@ -279,6 +279,7 @@ A coluna "Origem" indica quem decidiu:
 | D-96 | **O padrão excluído passa a outro depósito ativo** (2026-12-21, F11-T07.a, AF-08):<br>• com transferência, o padrão vai para o destino;<br>• sem ela, para o primeiro dos outros depósitos ativos da loja, em ordem alfabética;<br>• sem nenhum outro, a exclusão é recusada com um aviso (a loja precisa de um depósito) | Usuário (recomendação da IA aceita) | F11-T07.a, R-0199 |
 | D-97 | **Como a F13 tira o formato de tela v1** (2026-12-22, na liberação da F13; revisa a ordem da D-84 para a F13):<br>• **A:** a F13-T01 troca de uma vez os listeners e as stores da sessão para as entidades, porque as stores são compartilhadas entre os módulos; as telas que ainda leem o formato de hoje recebem listas calculadas das entidades por conversores provisórios no `ui/` do módulo dono (exportados pelo `publico/ui`), que o `app/` junta quando a lista vem de dois módulos; da F13-T02 à T06, cada módulo tira a sua conversão, e a T07 confere que não sobrou nenhuma;<br>• **B:** os testes E2E, visuais, de golden master e diferenciais ficam intactos; os de integração e de unidade passam para o listener tipado, com os mesmos cenários e valores, e cada troca fica listada no REGISTRO;<br>• **C:** o critério da F13-T07 pega todos os tipos e conversores do formato v1 (`ObjetoDeTelaV1`, `ListaDeTelaV1`, `ObjetoDaTelaV1`, `*ParaTelaV1`, `*ParaTelaV2`, `*DeLegado` e os `legado.ts`), não só os nomes da ficha; o código v1 que só as migrações e os testes usam vai para `scripts/migrations/lib/v1/`; o `formatarReaisV1` e a digitação em reais continuam (D-81);<br>• **D:** o sentinela `'all'` do depósito (`TODOS_OS_DEPOSITOS`, proibido pelo AGENTS §2.15) sai na F13-T03, convertendo o valor já guardado no aparelho | Usuário (propostas da IA aceitas: "pode começar a F13 pela T01 com as propostas") | F13, R-0213 |
 | D-98 | **Base do `test:visual` na F13 e a fase sem pausa entre as tarefas** (2026-12-23, na liberação da F13-T02):<br>• a F13 compara as telas com as capturas de `crodiloja-dados\capturas\f13-base` (172 capturas do `1d98423`, gravadas na F13-T01, R-0213), com `CRODILOJA_CAPTURAS=f13-base npm run test:visual`; as capturas "antes" não são refeitas;<br>• o teste visual "PDV › descontos" (`tests/visual/telas.spec.ts`), que espera o texto da promoção de antes da F7 e falha também no `1d98423`, é corrigido na F15-T03;<br>• a F13 segue da T02 à T07 sem parar entre as tarefas, com um commit e uma entrada do REGISTRO por tarefa | Usuário ("Nao precisa refazer as capturas e siga como voce recomentou. Execute a fase 13 por completo") | F13, F15-T03, R-0214 |
+| D-99 | **A F13 vai para a produção sozinha, na R11 `v2.0.3`** (2026-12-28, pedido do usuário depois da F13: "publique tudo da f13. deixe 100% pra ir pra fase 14. Não inicie a fase 14, só publique o que falta em homologação, produção e etc"; revisa as releases da D-85 e da D-86):<br>• a F13 sai sozinha na R11 `v2.0.3` (F13-T08), pelo roteiro do §9 e com o protocolo do AGENTS §6, sem UAT;<br>• a release final das fases de correção passa a ser a R12 `v2.1.0` (F14 e F15, com a UAT; F15-T06);<br>• só o Hosting muda: desde a R10 (`47fda34`), a F13 não mexe no `firestore.rules`, no `firestore.indexes.json` nem no formato gravado, e o `versaoMinimaApp` fica em `2.0.2` (D-86: só sobe quando a versão anterior deixa de ser aceita);<br>• a versão `2.0.3` (correção, como a R9 e a R10) é escolha técnica da IA | Usuário (versão: IA, técnica) | §2.1, §7.0, §9, F13-T08, F15-T06 |
 
 ### 2.2 Correção dos bugs do diagnóstico
 
@@ -1311,9 +1312,9 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
 | F10 | Contração, auditoria final e aceite | Dados (M015) | v2.0.0 |
 | F11 | Correções de dados e vendas (relâmpago, D-85) | Deploy do app e das regras; dados só se a F11-T06 exigir recálculo dos resumos | R9 (`v2.0.1`) |
 | F12 | Regras, acesso e sessão (relâmpago) | Deploy do app e das regras | R10 (`v2.0.2`) |
-| F13 | Fim do formato de tela v1 (D-84, DoD-04) | Não (homologação; produção na R11) | junto com a R11 |
-| F14 | Plataforma: esquemas, extensões, limites e custo de leituras | Não (homologação; produção na R11) | junto com a R11 |
-| F15 | Testes, operação, documentos e fechamento | Deploy do app e das regras | R11 (`v2.1.0`) + UAT |
+| F13 | Fim do formato de tela v1 (D-84, DoD-04) | Deploy do app (só o Hosting; D-99) | R11 (`v2.0.3`) |
+| F14 | Plataforma: esquemas, extensões, limites e custo de leituras | Não (homologação; produção na R12) | junto com a R12 |
+| F15 | Testes, operação, documentos e fechamento | Deploy do app e das regras | R12 (`v2.1.0`) + UAT |
 
 **Dependências**
 
@@ -1325,7 +1326,7 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
 - **Fases de correção (D-85):** F11 → F12 → F13 → F14 → F15.
   - A F11 e a F12 corrigem defeitos no código de hoje, com testes que a F13 preserva (RSK-25).
   - Dentro de cada fase, as tarefas sem dependência entre si podem andar em paralelo (D-77).
-  - A F10-T05 (UAT da v2.0.0) continua em aberto e pode ser feita a qualquer momento. Se você preferir, ela se junta à UAT da R11 (F15-T06).
+  - A F10-T05 (UAT da v2.0.0) continua em aberto e pode ser feita a qualquer momento. Se você preferir, ela se junta à UAT da R12 (F15-T06; D-99).
 - A F6-T03 (conferência de estoque) tem data e hora, e a M008 aplica por cima o que foi registrado depois dela. O mais simples é contar no dia da janela (§6.4).
 
 **Entrada, saída e ordem de cada fase** (D-77)
@@ -1349,7 +1350,7 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
 | F12 | R9 | R10 publicada; `test:rules` com 100% e os casos novos de outra empresa e de outra loja negados | Regras em sequência, porque dividem o limite de acessos (RSK-24): T02 → T01 → T03 → T07. Em paralelo: T04 → T06 → T05. T08 por último. T01, T03, T05 e T07 seguem as D-89, D-93, D-90 e D-94 |
 | F13 | R10 | Nenhum `telaV1`, `ParaTelaV1`, `DaTelaV1` ou `*DeLegado` em `src/`; E2E, `test:visual` e `test:golden` sem diferença não explicada; homologação atualizada | T01 → T02 → T03 → T04 → T05 → T06 → T07, um módulo por vez (D-81) |
 | F14 | F13 (a T03 e a T06 podem começar junto com ela) | DoD-17 e DoD-27 com evidência; `check:bundle` dentro dos limites (D-79); homologação atualizada | T01 → T02 → (T03 ∥ T04 ∥ T05 ∥ T06) → T07 |
-| F15 | F14 | R11 (`v2.1.0`) publicada, o seu aceite e a DoD-29 | (T01 ∥ T02 ∥ T03 ∥ T04) → T05 → T06 |
+| F15 | F14 | R12 (`v2.1.0`) publicada, o seu aceite e a DoD-29 | (T01 ∥ T02 ∥ T03 ∥ T04) → T05 → T06 |
 
 **Arquivos grandes** (faixas do MAPA, no commit `e08771e`)
 - **Explorar** é só leitura e pode acontecer a qualquer momento: 2 ou 3 agentes por arquivo, um por faixa. Cada um entrega uma ficha com estado, efeitos, handlers, IDs do checklist e ligações com as outras faixas.
@@ -2357,7 +2358,11 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - O `knip.json` volta a ter só entradas reais, e o `knip` dá 0 sem máscara.
   - Cada linha do MAPA tocada ganha o destino real.
   - Status: concluída (R-0219). Nenhum tipo nem conversor do formato de tela v1 sobrou no `src/`, nem em comentário (`ObjetoDeTelaV1`, `ListaDeTelaV1`, `*ParaTelaV1`, `*DaTelaV1`, `*ParaTelaV2`, `*DeLegado` e os `legado.ts`). O código v1 que as migrações, o golden master e os diferenciais usam foi para `scripts/migrations/lib/v1/` (`dinheiro`, `precificacao`, `promocoes`, `pagamentos`, `estoque` e `vendaDoPdv`, com os testes), e esses testes mudaram só as linhas de import; os leitores do documento v2 gravado foram para a infra (`precificacao/infra/regraDoDocumento.ts` e `promocoes/infra/promocaoDoDocumento.ts`); o que só os próprios testes usavam saiu com os casos (os planejadores e a consulta v1 do estoque, a edição v1, a máquina do campo de desconto do `checkout@1`, os inicializadores de teste, o `resolverRegraAtivaPelaUltima`, a `VendaGravada`, o `ajusteDaTelaV1.ts`, o `listasDeTela.ts` e as listas de tela da `storeDeColecao`); o PDV recebe só o ranking dos `Resumos`, o depósito novo chega como objeto e o histórico lê só centavos. O `knip.json` perdeu a entrada `src/modulos/*/publico/*/index.ts`, e o `knip` dá 0: saíram 3 `publico/*/index.ts` sem importador e as reexportações e os tipos sem uso; ficaram com `@public` só o `MotivoDaEdicaoV2` (E-06) e o `ImportadorDePlanilha` (E-28). Divergências da ficha: o `depositoPadraoV1` e o `planejarAjusteV1` não eram usados pela reversão (só citados em comentário) e saíram como código morto; o `digitarDesconto` e o `CAMPO_INICIAL` do domínio só tinham uso nos testes (o `digitarDesconto` da edição é outro) e saíram também; fora do inventário, saíram pela mesma regra o `filtrarVendasV1` e o `vendaRegistradaDeV1` (só os próprios testes); o `extensao.test.tsx` usa o `configDePagamentosDasFormas`, e os demais testes de unidade e de integração, o `configDeTeste`.
-    - Com ela, a F13 está concluída (R-0213 a R-0219): nenhuma tela, store ou repositório usa o formato de tela v1 (DoD-04), e o `knip` dá 0 sem máscara (DoD-14). Nada foi publicado: a F13 sai na R11 (`v2.1.0`), com a F15 (D-98).
+    - Com ela, a F13 está concluída (R-0213 a R-0219): nenhuma tela, store ou repositório usa o formato de tela v1 (DoD-04), e o `knip` dá 0 sem máscara (DoD-14). Nada foi publicado na T07: a F13 sai na R11 (`v2.0.3`), na F13-T08 (D-99).
+- **F13-T08 · Release R11 (`v2.0.3`)** (D-99).
+  - Roteiro do §9 com o AGENTS §6: os portões no commit da release, a homologação com fumaça, o backup e as auditorias da produção, e o deploy só do Hosting na produção, com a sua confirmação. As regras, os índices e o `versaoMinimaApp` não mudam (D-99).
+  - Depois: a tag local `v2.0.3` no commit publicado e o §8 do AGENTS.md.
+  - Status: em andamento (R-0220: a versão `2.0.3`).
 
 ### F14. Plataforma: esquemas, extensões, limites e custo de leituras
 
@@ -2484,7 +2489,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - nenhum desvio sem registro;
     - o que aparecer de novo vira um `AF` novo, com tarefa, antes da T06.
   - Status: planejada.
-- **F15-T06 · Release R11 (`v2.1.0`), UAT e fechamento** (DoD-24).
+- **F15-T06 · Release R12 (`v2.1.0`), UAT e fechamento** (DoD-24; R11 até a D-99).
   - Roteiro do §9:
     1. roteiro de UAT (`07-roteiro-uat-final.md`) atualizado com os fluxos corrigidos;
     2. homologação e o seu teste nos tablets;
@@ -2531,7 +2536,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 7. Registro: versão publicada, versão anterior (para rollback), regras anteriores e backup usado.
 8. `main` avança até o commit publicado (merge local, sem conflito) e recebe a tag `prod-AAAAMMDD-n`. Push de `main` e das tags só com seu pedido (D-40).
 
-**Releases das fases de correção** (D-85, D-86): R9 `v2.0.1` (F11), R10 `v2.0.2` (F12) e R11 `v2.1.0` (F13 a F15, com UAT). Cada uma segue o roteiro acima.
+**Releases das fases de correção** (D-85, D-86, D-99): R9 `v2.0.1` (F11), R10 `v2.0.2` (F12), R11 `v2.0.3` (F13) e R12 `v2.1.0` (F14 e F15, com UAT). Cada uma segue o roteiro acima.
 
 **Rollback**
 - **Hosting:** republicar a versão anterior pela API de releases (a IA faz, com confirmação) ou pelo console (Hosting → histórico → Reverter). A versão anterior fica sempre no REGISTRO.
@@ -2609,7 +2614,7 @@ A meta da DoD-17 é usar no máximo 40% da cota. No pico, uma loja do porte da C
 | RSK-20 | A troca de conta no tablet apaga vendas feitas sem rede (o cache leva junto o que não foi enviado) | Troca só sem envios pendentes, bloqueio sem rede e teste E2E (§4.6, F4-T06) |
 | RSK-21 | Vários agentes ao mesmo tempo geram conflitos no registro, nos arquivos ou no emulador | Protocolo do AGENTS.md §9: um coordenador, worktrees, arquivos exclusivos, emuladores separados e registros numerados na integração (D-77) |
 | RSK-22 | Os dados reais mudam entre a semente, a contagem e a janela | Semente de ensaio posterior à R4, `--dry-run` na véspera e M008 com o que foi registrado depois da contagem (§6.4, D-75) |
-| RSK-23 | Tirar o formato de tela v1 (F13) muda o comportamento sem querer | Um módulo por subtarefa (D-81); E2E, `test:visual`, `test:golden` e caracterização intactos; homologação e UAT antes da R11 |
+| RSK-23 | Tirar o formato de tela v1 (F13) muda o comportamento sem querer | Um módulo por subtarefa (D-81); E2E, `test:visual`, `test:golden` e caracterização intactos; homologação antes da R11 (D-99) e UAT na R12 |
 | RSK-24 | As correções de regras (F11-T01, F11-T02 e F12) estouram o limite de 20 acessos por lote (hoje 17 no pior caso) | Medir antes de cada mudança, com o maior lote real; o cabeçalho gerado do `firestore.rules` mostra o pior caso; o que não couber vira decisão registrada. **F11-T02 (R-0198):** o teto do `estoqueDelta` não muda os acessos (17 estáticos, 3 no emulador); o limite que o teto encontra é o de expressões por documento, medido por `tests/rules/v2/tetoDoEstoque.test.ts` (17 entradas num depósito, contra o teto de 15). **F12-T02 (R-0202):** a conferência da auditoria passa a um acesso só, registrado por entidade; o lote da venda cai para 13 de 20 na conta estática (3 no emulador), e o cabeçalho do `firestore.rules` mostra a soma do lote de referência. As entidades do estoque ficam na frente da escolha, para o teto continuar em 17 entradas medidas. **F12-T01 (R-0203):** a conferência da cópia `situacaoLojas` leva a empresa de 2 para 5 acessos e a loja de 5 para 6; o lote que cria ou encerra a loja fica em 17 de 20 na conta estática (loja 6, empresa 5, uso 4 e duas auditorias), também no cabeçalho, e passa no emulador |
 | RSK-25 | Corrigir na F11 e na F12 um código que a F13 reescreve gera retrabalho | As correções ficam no domínio, no caso de uso e nas regras, com o teste no nível mais baixo possível; a F13 preserva esses testes como caracterização |
 
