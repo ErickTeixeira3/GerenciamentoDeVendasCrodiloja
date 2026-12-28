@@ -35,8 +35,13 @@ const MATRIZ: readonly (readonly [string, Linha, readonly (readonly [string, (ui
   [
     ['Criar empresas', [S, N, N, N, N], [['empresa', (uid) => op.criarEmpresa(uid)]]],
     [
-      'Ver o plano e o uso da empresa',
+      'Ver o plano e o uso do mês da empresa',
       [S, S, S, N, N],
+      [['ler Uso/{mes}', (uid) => ler(uid, `Empresas/${A}/Uso/2026-12`)]],
+    ],
+    [
+      'Ver o uso atual, para o "N de M" de um cadastro com limite (D-102)',
+      [S, S, S, S, N],
       [['ler Uso/atual', (uid) => ler(uid, `Empresas/${A}/Uso/atual`)]],
     ],
     [

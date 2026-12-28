@@ -1118,10 +1118,19 @@ service cloud.firestore {
     // ——— Uso (D-59): contadores do plano, lidos por quem vê o plano ———
     function leitorDoUso(e) { return ehAdmin() || leitorDoPlano(membroDe(e), empresaDe(e)); }
     function leitorDoPlano(m, emp) { return leNaEmpresa(m, emp) && temGrupoEmpresa(m, 'assinatura.ver'); }
+    // `Uso/atual` também é lido por quem cria um cadastro com limite, para a tela mostrar "N de M" antes de salvar
+    // (D-102, F14-T03): lojas, a equipe da empresa e das lojas e os vendedores de uma loja (o gerente da loja). Produtos,
+    // fotos e depósitos são do `catalogo.gerir`, que só existe com papel na empresa, junto com o `assinatura.ver`.
+    function leitorDoUsoAtual(e) { return ehAdmin() || criadorComLimite(membroDe(e), empresaDe(e)); }
+    function criadorComLimite(m, emp) {
+      return leNaEmpresa(m, emp) && (temGrupoEmpresa(m, 'assinatura.ver') || temGrupoEmpresa(m, 'lojas.gerir')
+        || temGrupoEmpresa(m, 'equipe.empresa') || temGrupoEmpresa(m, 'equipe.lojas')
+        || temGrupoEmAlgumaLoja(m, 'equipe.vendedores'));
+    }
     // `Uso/atual` nasce com a empresa (admin ou script) e só muda em 1, num só contador, com a entidade contada gravada
     // no mesmo lote (a regra dela confere o contador e o limite).
     match /Empresas/{e}/Uso/atual {
-      allow read: if leitorDoUso(e);
+      allow read: if leitorDoUsoAtual(e);
       allow create: if ehAdmin() && esquemaEmpresaUsoAtual(request.resource.data)
         && request.resource.data.ultimaOperacao == idDaAuditoria('Empresa', e, 1)
         && request.resource.data.atualizadoEm == request.time;

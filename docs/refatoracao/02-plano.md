@@ -1123,7 +1123,8 @@ O papel efetivo numa loja é o maior entre o papel na empresa e o papel naquela 
 | Ação | admin | titular | gerente da empresa | gerente da loja | vendedor |
 |---|---|---|---|---|---|
 | Ver todas as empresas; criar empresas; definir planos; mudar situação e plano | sim | não | não | não | não |
-| Ver o plano e o uso da empresa | sim | sim | sim | não | não |
+| Ver o plano e o uso do mês da empresa | sim | sim | sim | não | não |
+| Ver o uso atual, para o "N de M" de um cadastro com limite (D-102) | sim | sim | sim | sim | não |
 | Criar e encerrar lojas da empresa, dentro do limite | sim | sim | não | não | não |
 | Equipe: gerentes da empresa | sim | sim | não | não | não |
 | Equipe: o titular (criar, mudar, desativar ou transferir; D-93) | sim | não | não | não | não |
@@ -2414,7 +2415,12 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Aceite:**
     - E2E com um plano de teste de limite baixo;
     - sem limite (plano `interno`), nada muda.
-  - Status: planejada.
+  - **Subtarefas**, uma por commit:
+    - **T03.a:** a regra de leitura do `Uso/atual` (D-102);
+    - **T03.b:** a sessão com os limites e o uso, e a conferência do caso de uso no servidor, que exige conexão;
+    - **T03.c:** o "N de M" nos formulários com limite, sem salvar sem conexão;
+    - **T03.d:** o E2E com um plano de limite baixo, também na restauração.
+  - Status: em andamento. T03.a (R-0231) concluída.
 - **F14-T04 · Custo de leituras** (AF-30, AF-50, D-91, §10, DoD-17).
   - **Decisão:** D-91 (resposta à Q-35).
   - **Lucro do período:** calculado só sob pedido, num botão, com o período limitado (D-91). A tarefa propõe o tamanho máximo do período, com a medição de custo, e o confirma com o usuário. Mudança visível: checklist e matriz atualizados.

@@ -254,6 +254,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0228](#r-0228) | 2026-12-28 | F14-T02.d | O `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui/sessao` (o `PermissaoGate` com `escrita` e lista de ações) e são usados nas telas da empresa, de produtos e de estoque onde a permissão só decide o que aparece; onde ela vira valor, fica o `usePodeOpcional` (AF-29) | Não |
 | [R-0229](#r-0229) | 2026-12-28 | F14-T02.e | Os provedores das telas dos módulos saem do `AppShell` para um registro do `app/` (`provedoresDoShell.tsx` e `registroDosProvedores.ts`), que um módulo novo estende sem editar o shell (AF-29); o `knip` volta a 0 com o `setupFiles` da integração declarado (correção da R-0224); corrida do E2E de edição registrada | Não |
 | [R-0230](#r-0230) | 2026-12-28 | F14-T02.f | O módulo de exemplo de `tests/extensao/` passa pela montagem do app (`montarInterfaceDoApp`, raiz de composição e registro dos provedores), com fonte de alerta, tipo de promoção, relatório, slot e provedor, sem editar `src/modulos/`; F14-T02 concluída (AF-29) | Não |
+| [R-0231](#r-0231) | 2026-12-28 | F14-T03.a | O `Uso/atual` passa a ser lido por quem cria um cadastro com limite, como o gerente de uma loja (D-102, AF-49); o `Uso/{AAAA-MM}` continua só com quem vê o plano; matriz do §5.5 e testes de regras | Não |
 
 ## Modelo de entrada
 
@@ -8347,3 +8348,42 @@ Copie o bloco abaixo para cada entrada nova.
   - F14-T03: os limites do plano na tela;
   - sugestão fora do escopo (AGENTS §2.12): o caso "depois de recarregar a página…" (PDVVEN-22) ganharia um tempo de teste coerente com a espera de 60 s que ele mesmo usa (`test.setTimeout`). Pela §9, o caso existente só muda com uma tarefa própria;
   - sugestão fora do escopo (AGENTS §2.12): a `observarAlertas` lê o recurso do plano a cada avaliação, mas uma mudança só no recurso, sem mudança na configuração ou numa coleção, não dispara uma avaliação nova. A faixa de avisos acompanha o recurso na próxima mudança de dados. Hoje nenhum plano liga recurso (`PLANO_INTERNO.recursos` vazio), então não há efeito.
+
+## R-0231
+
+**2026-12-28 · F14-T03.a · O `Uso/atual` passa a ser lido por quem cria um cadastro com limite (D-102, AF-49)**
+
+- **Decisões e IDs:**
+  - F14-T03, subtarefa a;
+  - AF-49: "Quem cria um cadastro com limite não lê o uso";
+  - D-102: o `Uso/atual` passa a ser lido também por quem pode criar um cadastro com limite; o `Uso/{AAAA-MM}` continua só com quem vê o plano;
+  - D-25, D-56 e D-57: cada empresa só nos próprios dados;
+  - plano §4.6 ("Cadastro com limite do plano", passo 1) e §5.5 (matriz de permissões).
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0231)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação. As regras só vão para a homologação no fim da F14 e para a produção na R12 (D-99).
+- **O que foi feito:**
+  1. **A regra** (`src/plataforma/regras.rules`, gerada em `firestore.rules` pelo `npm run rules:gerar`, 1.580 linhas):
+     - `match /Empresas/{e}/Uso/atual`: o `read` passa do `leitorDoUso(e)` para o `leitorDoUsoAtual(e)`;
+     - `leitorDoUsoAtual(e)`: o admin, ou um membro ativo de empresa legível (`leNaEmpresa`) que pode ver o plano (`assinatura.ver`), criar lojas (`loja.criar`), gerir a equipe da empresa (`equipe.gerirEmpresa`) ou das lojas (`equipe.gerirLojas`), ou gerir os vendedores de alguma loja (`equipe.gerirVendedores`, por `podeEmAlgumaLoja`);
+     - produtos, fotos e depósitos são do grupo `catalogo.gerir`, que só existe com papel na empresa (titular e gerente da empresa), junto com o `assinatura.ver`. As regras da plataforma não citam ações de módulo;
+     - nenhuma leitura a mais: a regra usa o membro e a empresa, que o `leitorDoUso` já lia (2 acessos);
+     - o `Uso/{AAAA-MM}` continua com o `leitorDoUso` (só `assinatura.ver`).
+  2. **Matriz do plano §5.5:** a linha "Ver o plano e o uso da empresa" virou duas:
+     - "Ver o plano e o uso do mês da empresa": admin, titular e gerente da empresa;
+     - "Ver o uso atual, para o "N de M" de um cadastro com limite (D-102)": também o gerente da loja.
+- **Nada muda para quem usa ainda:** o app só passa a ler o `Uso/atual` na T03.b. Checklist e matriz de verificação ficam sem mudança.
+- **Testes:**
+  - `tests/rules/v2/usoDoPlano.test.ts` (3 casos, novo):
+    - o gerente da loja 1 lê o `Uso/atual`, mas não o `Uso/{mes}`;
+    - os vendedores da loja 1 e da loja 2, e o titular e o vendedor da empresa B, não leem o `Uso/atual` da empresa A; o titular da B lê o da própria empresa;
+    - com a empresa encerrada, o gerente da loja não lê;
+  - `tests/rules/v2/matriz.test.ts`: a linha do uso virou duas, como no plano. A do mês lê o `Uso/2026-12`; a do uso atual lê o `Uso/atual`, com o gerente da loja em "sim".
+- **Verificações:**
+  - `npm run test:rules`: `15` arquivos e `243` testes aprovados (eram `239`: 3 casos novos e 1 linha nova na matriz), com 100,0% das `5.947` expressões cobertas. Na 1ª rodada, o arquivo novo falhou ao subir o ambiente (erro 500 do emulador) por causa do id do projeto com maiúsculas (`usoDoPlano`); com `uso-do-plano`, como os outros arquivos, passou;
+  - `npm run rules:gerar -- --conferir`: em dia;
+  - o `verify` roda no pre-commit.
+- **MAPA:** linha nova "`src/plataforma/regras.rules`: o `Uso/atual` lido só por quem vê o plano".
+- **Plano:** F14-T03 em andamento, com as subtarefas T03.a a T03.d; matriz do §5.5 atualizada.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit e `npm run rules:gerar`.
+- **Pendências geradas:** F14-T03.b: a sessão com os limites e o uso, e a conferência do caso de uso no servidor.
