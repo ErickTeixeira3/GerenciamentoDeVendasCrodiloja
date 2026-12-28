@@ -3,7 +3,7 @@
 **Data:** 2026-12-07
 **Base:** commit `e08771e`, em produção desde o registro R-0003
 **Branch de trabalho:** `refactor/arquitetura`
-**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório), R-0008 (segunda rodada de respostas e expansões futuras), R-0009 (terceira rodada: empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível), R-0010 (quarta rodada: catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja), R-0011 (revisão final antes da F0: fases, trabalho com vários agentes, camadas, contadores, virada e custo), R-0012 (descontos das vendas legadas confirmados e início da F0), R-0183 (auditoria de conformidade de 2026-12-21 e fases de correção F11 a F15) e R-0184 (Q-32 a Q-38 respondidas: D-88 a D-94)
+**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório), R-0008 (segunda rodada de respostas e expansões futuras), R-0009 (terceira rodada: empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível), R-0010 (quarta rodada: catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja), R-0011 (revisão final antes da F0: fases, trabalho com vários agentes, camadas, contadores, virada e custo), R-0012 (descontos das vendas legadas confirmados e início da F0), R-0183 (auditoria de conformidade de 2026-12-21 e fases de correção F11 a F15), R-0184 (Q-32 a Q-38 respondidas: D-88 a D-94) e R-0223 (liberação da F14: D-100 a D-104 e os achados AF-48 a AF-53)
 
 **Documentos relacionados**
 
@@ -280,6 +280,11 @@ A coluna "Origem" indica quem decidiu:
 | D-97 | **Como a F13 tira o formato de tela v1** (2026-12-22, na liberação da F13; revisa a ordem da D-84 para a F13):<br>• **A:** a F13-T01 troca de uma vez os listeners e as stores da sessão para as entidades, porque as stores são compartilhadas entre os módulos; as telas que ainda leem o formato de hoje recebem listas calculadas das entidades por conversores provisórios no `ui/` do módulo dono (exportados pelo `publico/ui`), que o `app/` junta quando a lista vem de dois módulos; da F13-T02 à T06, cada módulo tira a sua conversão, e a T07 confere que não sobrou nenhuma;<br>• **B:** os testes E2E, visuais, de golden master e diferenciais ficam intactos; os de integração e de unidade passam para o listener tipado, com os mesmos cenários e valores, e cada troca fica listada no REGISTRO;<br>• **C:** o critério da F13-T07 pega todos os tipos e conversores do formato v1 (`ObjetoDeTelaV1`, `ListaDeTelaV1`, `ObjetoDaTelaV1`, `*ParaTelaV1`, `*ParaTelaV2`, `*DeLegado` e os `legado.ts`), não só os nomes da ficha; o código v1 que só as migrações e os testes usam vai para `scripts/migrations/lib/v1/`; o `formatarReaisV1` e a digitação em reais continuam (D-81);<br>• **D:** o sentinela `'all'` do depósito (`TODOS_OS_DEPOSITOS`, proibido pelo AGENTS §2.15) sai na F13-T03, convertendo o valor já guardado no aparelho | Usuário (propostas da IA aceitas: "pode começar a F13 pela T01 com as propostas") | F13, R-0213 |
 | D-98 | **Base do `test:visual` na F13 e a fase sem pausa entre as tarefas** (2026-12-23, na liberação da F13-T02):<br>• a F13 compara as telas com as capturas de `crodiloja-dados\capturas\f13-base` (172 capturas do `1d98423`, gravadas na F13-T01, R-0213), com `CRODILOJA_CAPTURAS=f13-base npm run test:visual`; as capturas "antes" não são refeitas;<br>• o teste visual "PDV › descontos" (`tests/visual/telas.spec.ts`), que espera o texto da promoção de antes da F7 e falha também no `1d98423`, é corrigido na F15-T03;<br>• a F13 segue da T02 à T07 sem parar entre as tarefas, com um commit e uma entrada do REGISTRO por tarefa | Usuário ("Nao precisa refazer as capturas e siga como voce recomentou. Execute a fase 13 por completo") | F13, F15-T03, R-0214 |
 | D-99 | **A F13 vai para a produção sozinha, na R11 `v2.0.3`** (2026-12-28, pedido do usuário depois da F13: "publique tudo da f13. deixe 100% pra ir pra fase 14. Não inicie a fase 14, só publique o que falta em homologação, produção e etc"; revisa as releases da D-85 e da D-86):<br>• a F13 sai sozinha na R11 `v2.0.3` (F13-T08), pelo roteiro do §9 e com o protocolo do AGENTS §6, sem UAT;<br>• a release final das fases de correção passa a ser a R12 `v2.1.0` (F14 e F15, com a UAT; F15-T06);<br>• só o Hosting muda: desde a R10 (`47fda34`), a F13 não mexe no `firestore.rules`, no `firestore.indexes.json` nem no formato gravado, e o `versaoMinimaApp` fica em `2.0.2` (D-86: só sobe quando a versão anterior deixa de ser aceita);<br>• a versão `2.0.3` (correção, como a R9 e a R10) é escolha técnica da IA | Usuário (versão: IA, técnica) | §2.1, §7.0, §9, F13-T08, F15-T06 |
+| D-100 | **Validação de esquema no app** (2026-12-28, na liberação da F14: "Execute a fase 14", depois do resumo da IA com as recomendações; revisa a nota da F11-T06 em `relatorios/colecoes.ts`, que deixava o zod fora do app):<br>• os mappers v2 validam o documento lido com o esquema `zod/mini` da coleção e convertem as versões antigas (upcasters) pela `schemaVersao`, que passa a ser declarada por coleção;<br>• os esquemas entram no pacote carregado depois do login; o limite dessa parte no `check:bundle` sobe só o que for medido, com folga de até 1,5 kB e registro (D-79); a abertura não muda | Usuário (recomendação da IA aceita) | F14-T01, D-64, D-79 |
+| D-101 | **Achados do mapeamento da F14** (2026-12-28, mesma liberação):<br>• o mapeamento do código feito antes da F14 achou defeitos que a auditoria não lista; eles viram os achados AF-48 a AF-53 do `08-auditoria-de-conformidade.md` (D-85);<br>• cada um é corrigido, com teste, na tarefa da F14 que já mexe nos mesmos arquivos;<br>• o `disponivelEm` (AF-32), que a ficha da F14-T06 não cita, entra nela | Usuário (recomendação da IA aceita) | F14, D-85, DoD-29 |
+| D-102 | **Quem lê o uso do plano** (F14-T03, AF-28, AF-49):<br>• `Uso/atual` passa a ser lido também por quem pode criar um cadastro com limite (produto, foto, depósito, membro ou loja), para a tela mostrar "N de M" antes de salvar;<br>• o `Uso/{AAAA-MM}` continua só com quem vê o plano (`assinatura.ver`) | Usuário (recomendação da IA aceita) | F14-T03, §4.6, §5.5 |
+| D-103 | **Peças do §4.2 que já têm equivalente** (F14-T06, AF-32):<br>• a `CentralDeAvisos` (reservada, D-61) é a faixa de avisos do shell (`BannersDoShell`), que passa a mostrar também os alertas das fontes montadas (F14-T02); o `SeletorEmpresaLoja` é a escolha do `EmpresaLojaGate` (`TelaDeEscolha`, rota `/escolher`); o `AuthProvider` é a porta `Autenticacao`, com o `observarConta` no `App.tsx`. Não se criam componentes com esses nomes (AGENTS §2.12 e §2.14), e o §4.2 passa a citar os equivalentes;<br>• o `plataforma/i18n/formatacao.ts` sai: usá-lo mudaria o jeito de escrever o dinheiro, que a D-81 mantém. A formatação pela localidade volta como decisão própria, quando for pedida | Usuário (recomendação da IA aceita) | F14-T06, §4.2, D-61, D-81 |
+| D-104 | **Vendas lê os outros módulos por porta** (F14-T07, AF-33, AF-53; revisa o texto da F14-T07):<br>• a regra `infra-nao-usa-outros-modulos` do dependency-cruiser proíbe a `infra` de importar outro módulo, até pelo `publico/`;<br>• o que a venda precisa ler do catálogo, da precificação, das promoções, dos pagamentos e do estoque passa a ser uma porta em `vendas/aplicacao`, implementada pela infra de cada módulo dono e ligada no `app/`;<br>• a `vendas/infra` deixa de ler os campos gravados das coleções dos outros módulos | Usuário (recomendação da IA aceita) | F14-T07, §4.3, D-72 |
 
 ### 2.2 Correção dos bugs do diagnóstico
 
@@ -2366,7 +2371,9 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 
 ### F14. Plataforma: esquemas, extensões, limites e custo de leituras
 
-- **F14-T01 · Validação de esquema e conversão de versões** (AF-26, §4.4, §4.5, §5.1, D-64).
+**Regras da fase** (D-100 a D-104, R-0223): a fase segue em sequência, com um agente só e um commit por tarefa ou subtarefa. Os achados AF-48 a AF-53, do mapeamento feito antes dela, entram nas tarefas que mexem nos mesmos arquivos (D-101). Nada vai para a produção: a F14 sai na R12, com a F15 (D-99).
+
+- **F14-T01 · Validação de esquema e conversão de versões** (AF-26, §4.4, §4.5, §5.1, D-64, D-100).
   - **Mappers v2:** validam o documento lido com os esquemas (`zod/mini`) e convertem as versões antigas pela `schemaVersao` (upcasters).
   - **Documento inválido:** vira erro registrado em `ErrosApp`, sem derrubar a tela.
   - **`formatoDosDados`:** o app o lê e só abre uma empresa num formato que conhece.
@@ -2374,26 +2381,26 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - teste de cada mapper com um documento válido, um inválido e um de versão antiga;
     - `check:bundle` dentro do limite (D-79).
   - Status: planejada.
-- **F14-T02 · Pontos de extensão montados** (AF-29, §4.8, D-73, DoD-27).
+- **F14-T02 · Pontos de extensão montados** (AF-29, AF-48, §4.8, D-73, DoD-27).
   - **Raiz de composição:** os registros são montados no `app/`, e não congelados nos módulos.
   - **Seções:** o `requerRecurso` chega até elas.
   - **Alertas:** as fontes são montadas.
   - **Telas:** usam o `PermissaoGate` e o `RecursoGate`.
   - **Shell:** o `AppShell` deixa de conhecer cada provedor e passa a usar slots.
-  - **`composicaoF8.ts`:** sem `lojaId: 'principal'` fixo.
+  - **`composicaoF8.ts`:** sem `lojaId: 'principal'` fixo. O mesmo vale para o admin e para o fuso do aceite do convite (AF-48).
   - **Aceite:**
     - o módulo de `tests/extensao/` passa pelo app montado, sem editar `modulos/`;
     - `check:dependencias` verde.
   - Status: planejada.
-- **F14-T03 · Limites do plano na tela** (AF-28, §4.6, D-59).
-  - **Sessão:** carrega `Uso/atual`.
+- **F14-T03 · Limites do plano na tela** (AF-28, AF-49, §4.6, D-59, D-102).
+  - **Sessão:** carrega `Uso/atual`, que as regras passam a deixar ler a quem pode criar um cadastro com limite (D-102).
   - **Formulários com limite:** mostram "N de M" antes de salvar e exigem conexão.
   - **Restaurar:** consome de novo (D-87).
   - **Aceite:**
     - E2E com um plano de teste de limite baixo;
     - sem limite (plano `interno`), nada muda.
   - Status: planejada.
-- **F14-T04 · Custo de leituras** (AF-30, D-91, §10, DoD-17).
+- **F14-T04 · Custo de leituras** (AF-30, AF-50, D-91, §10, DoD-17).
   - **Decisão:** D-91 (resposta à Q-35).
   - **Lucro do período:** calculado só sob pedido, num botão, com o período limitado (D-91). A tarefa propõe o tamanho máximo do período, com a medição de custo, e o confirma com o usuário. Mudança visível: checklist e matriz atualizados.
   - **PDV:** deixa de escutar `Estoques` sem perder o que mostra hoje (D-18). Se não der, o §10 passa a contar esse listener, com decisão registrada.
@@ -2402,7 +2409,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - relatório de custo por fluxo no REGISTRO;
     - projeção da DoD-17 refeita com os números medidos.
   - Status: planejada.
-- **F14-T05 · Falha de leitura com motivo** (AF-31, §4.4).
+- **F14-T05 · Falha de leitura com motivo** (AF-31, AF-51, §4.4).
   - **Leituras:** distinguem "não existe" de "não deu para ler" (`Result`).
   - **Erros:** nenhum `catch` engole o erro sem registrar.
   - **Telas:** o histórico, os indicadores, a exportação e a entrada na loja mostram o erro.
@@ -2410,20 +2417,21 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - teste de cada leitor com falha simulada;
     - a busca por `catch` que descarta o erro, registrada no REGISTRO, não acha nenhum.
   - Status: planejada.
-- **F14-T06 · Expansões preparadas e peças previstas** (AF-32, §2.6, DoD-26).
+- **F14-T06 · Expansões preparadas e peças previstas** (AF-32, AF-52, §2.6, DoD-26, D-101, D-103).
   - **E-27:** `estoqueMinimo` opcional nos esquemas, com `schemaVersao` nova e regras que o aceitam.
   - **E-28:** teste do `ImportadorDePlanilha`.
   - **E-06:** `editarVendaV2` consulta o registro de status.
   - **Consulta por edição.**
   - **D-53:** `aplicarCorDaLoja` ligado a `marca.tema`.
   - **`formatacao.ts`:** passa a ser usado ou sai.
-  - **`CentralDeAvisos`, `SeletorEmpresaLoja` e `AuthProvider`:** criados como o §4.2 prevê ou trocados pelo equivalente que já existe, com decisão registrada.
+  - **`CentralDeAvisos`, `SeletorEmpresaLoja` e `AuthProvider`:** criados como o §4.2 prevê ou trocados pelo equivalente que já existe, com decisão registrada. Decidido na D-103: os equivalentes que já existem, e o `formatacao.ts` sai.
+  - **`disponivelEm`** (AF-32, D-101): o catálogo da loja passa a respeitá-lo (`null` = todas as lojas).
   - Em tudo, só o ponto de encaixe e o teste (AGENTS §2.14).
   - **Aceite:** um teste por expansão (DoD-26).
   - Status: planejada.
-- **F14-T07 · Regras de negócio fora da `infra`** (AF-33, §4.1 a §4.3, D-72).
+- **F14-T07 · Regras de negócio fora da `infra`** (AF-33, AF-53, §4.1 a §4.3, D-72, D-104).
   - **Camada `aplicacao/`:** `catalogo`, `pagamentos`, `precificacao` e `promocoes` a ganham, com as regras que hoje estão na `infra` (por exemplo, o `criar()` do catálogo). As regras de empresa e de admin vão para a mesma camada desses módulos.
-  - **`vendas/infra`:** usa só o `publico/` do catálogo e da precificação.
+  - **`vendas/infra`:** ~~usa só o `publico/` do catálogo e da precificação~~ (revisto pela D-104: a regra `infra-nao-usa-outros-modulos` não deixa). Deixa de ler o formato gravado dos outros módulos e passa a lê-los por uma porta em `vendas/aplicacao`, implementada pela infra de cada dono e ligada no `app/`.
   - **Um lugar só:** o documento `Empresas` é interpretado num lugar só, e o `Usuarios/{uid}` é montado num lugar só (junto com a F12-T06).
   - **Subtarefas:** uma por módulo.
   - **Aceite:**

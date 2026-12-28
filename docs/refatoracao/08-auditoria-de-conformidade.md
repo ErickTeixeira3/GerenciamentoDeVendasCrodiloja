@@ -491,6 +491,60 @@ Um achado só fecha quando essa tarefa é concluída com um teste que falhava an
   - o AGENTS §5 diz que o `test:integracao` usa o layout `raiz`.
 - **Tarefa:** F15-T04.
 
+### 3.5 Achados do mapeamento da F14 (2026-12-28, D-101, R-0223)
+
+Antes da F14, quatro análises só de leitura conferiram no código (HEAD `14af054`) cada achado da fase. Os pontos abaixo não estavam na auditoria; cada um entra na tarefa da F14 que mexe nos mesmos arquivos. Fatos que mudaram desde a auditoria:
+- a segunda escuta de `Origens` (AF-30) saiu na F13-T01 (R-0213), e o caminho `ouvirParaTelaV1` → `ouvirSaldos` não existe mais; o efeito continua por outro caminho, que o AF-30 cobre: os saldos (`Estoques`) viraram uma coleção da sessão, ligada para todos;
+- o `escopo.lojaIds` (AF-32) foi corrigido na F13-T04 (R-0216), e o `precificacao/dominio/legado.ts` (AF-33) saiu na F13-T07 (R-0219).
+
+**AF-48 · Loja e fuso fixos fora do `composicaoF8.ts`.**
+- **Onde:** `src/modulos/admin/infra/repositoriosV2.ts:107` (`abrirEmpresa`) e `:238` (`registrarAcessoDaPlataforma`) abrem a sessão com `lojaId: 'principal'`; o aceite do convite conta o uso com o fuso `America/Sao_Paulo` fixo (`src/app/composicaoF8.ts:124`).
+- **Contraria:** §4.7 (ids gerados, sem depender do nome), D-67 (fuso da loja) e AGENTS §2.15.
+- **Efeito:** as operações da empresa abrem uma sessão de uma loja que só existe na Crodiloja; hoje elas só gravam na empresa, mas um caminho de loja aberto por elas iria para uma loja inexistente.
+- **Tarefa:** F14-T02.
+
+**AF-49 · Quem cria um cadastro com limite não lê o uso.**
+- **Onde:** `src/plataforma/regras.rules:199-205` só deixa ler `Uso/atual` quem tem `assinatura.ver` (titular e gerente da empresa). O gerente de uma loja cria vendedores (limite de membros) e não lê o uso. No adaptador em memória, o `lerDoCache` lê o banco (`src/plataforma/infra/leitura.ts:319`), o que esconde nos testes a falta do documento no cache (AF-28).
+- **Contraria:** §4.6, passo 1.
+- **Efeito:** mesmo com o `Uso/atual` carregado na sessão (AF-28), o gerente de loja não veria o "N de M".
+- **Tarefa:** F14-T03 (D-102).
+
+**AF-50 · Custos do histórico que a projeção não conta.**
+- **Onde:**
+  - `src/modulos/vendas/infra/consultaVendasV2.ts:86-97` lê `VendasCustos/{vendaId}` no servidor para cada venda, mas esse documento só existe nas vendas migradas (`src/modulos/vendas/infra/esquemas.ts:148-150`): nas vendas v2, a leitura volta vazia e é cobrada;
+  - o histórico recalcula a página e os indicadores, inclusive o lucro, a cada mudança nos `Resumos` do período, ou seja, a cada venda em qualquer aparelho (`src/modulos/vendas/ui/historico/useHistorico.ts:149-188`);
+  - com a data inicial vazia, a consulta do lucro não tem limite de período (`consultaVendasV2.ts:33-38`).
+- **Contraria:** §10 e DoD-17 (premissas da projeção).
+- **Efeito:** com o histórico aberto por quem vê custo, cada venda feita em qualquer aparelho custa de novo a leitura de todas as vendas do período, dos resumos do período e da página, mais um `VendasCustos` por venda ainda não lida.
+- **Tarefa:** F14-T04.
+
+**AF-51 · Falhas de leitura que a auditoria não lista.**
+- **Onde:**
+  - sem rede e sem cache, o leitor devolve vazio (`[]`, `null` ou `0`) em vez de falhar (`src/plataforma/infra/leitura.ts:135-137`, `160-162` e `268-270`);
+  - por isso, `vendas.existe` (`src/modulos/vendas/infra/repositoriosV2.ts:252`) devolve `false` sem rede, e uma venda pendente que já existe pode ser recusada (`src/modulos/vendas/ui/vendasPendentes.ts:160-170`);
+  - a exportação sai só com a loja atual, sem aviso, quando a empresa não pode ser lida (`src/modulos/empresa/infra/repositoriosV2.ts:260`);
+  - a falha ao ler o token da conta vira "não é admin" (`src/plataforma/infra/auth/firebase.ts:44`);
+  - na equipe, o link aparece como copiado mesmo quando a cópia falha (`src/modulos/equipe/ui/TelaDeEquipe.tsx:121`);
+  - leituras sem tratamento nenhum, que só chegam ao `unhandledrejection`: `src/modulos/estoque/ui/estoque/MovimentosProdutoModal.tsx:38-43` e `src/modulos/vendas/ui/historico/editar/useEditarVenda.ts:250-252`.
+- **Contraria:** §4.4 (erros como `Result`, com motivo).
+- **Efeito:** o mesmo do AF-31: a falha some ou vira um dado errado.
+- **Tarefa:** F14-T05.
+
+**AF-52 · O registro de status não diz o que é editável.**
+- **Onde:** o `StatusDaVenda` (`src/modulos/vendas/dominio/registrosDeVendas.ts:7-13`) só tem `rotulo`, `consomeEstoque` e `transicoes`; a edição recusa pelo status fixo `'cancelada'` (`src/modulos/vendas/aplicacao/vendasV2.ts:264`). O teste "devolvida recusa se status não permite" (`tests/extensao/edicaoV2.test.ts:153`) não confere nenhuma recusa.
+- **Contraria:** §4.8 (status da venda como máquina de estados) e E-06.
+- **Efeito:** um status novo (por exemplo, `devolvida`) exigiria editar o caso de uso.
+- **Tarefa:** F14-T06.
+
+**AF-53 · Acoplamento que a auditoria contou a menos.**
+- **Onde:**
+  - a `vendas/infra` lê os campos gravados de 7 coleções de 5 módulos: `Produtos`, `Categorias`, `Colecoes` e `ProdutosCustos` (catálogo), `RegrasPreco` (precificação), `Promocoes`, `Configuracoes/formasPagamento` e `Depositos` (`src/modulos/vendas/infra/repositoriosV2.ts:69-89`, `137-139`, `172-189`, `226`, `238`; `consultaVendasV2.ts:78-83`; `vendaDoHistorico.ts:31-39`);
+  - o documento `Empresas` é interpretado em 5 lugares: `empresa/infra/repositoriosV2.ts:38-59`, `admin/infra/repositoriosV2.ts:57-78`, `src/app/entradaNaLoja.ts:41-47` e `89-90`, `src/plataforma/infra/participacoes/v2.ts:53-56` e `empresa/infra/criadorDeEmpresaV2.ts:193`;
+  - a regra do `testeAte` está copiada no admin (`admin/infra/repositoriosV2.ts:211-222`), e a versão do domínio (`aplicarPlanoNaAssinatura`, `empresa/aplicacao/empresaRegras.ts:152-168`) só é usada no teste.
+- **Contraria:** §4.3 e D-72. O texto da F14-T07 ("a `vendas/infra` usa só o `publico/`") também contraria a regra `infra-nao-usa-outros-modulos` do dependency-cruiser; a D-104 o revê.
+- **Efeito:** o mesmo do AF-33.
+- **Tarefa:** F14-T07 (D-104).
+
 ## 4. Interpretações registradas
 
 São fatos confirmados cuja leitura varia. Ficam registrados para a tarefa indicada decidir, sem virar achado por si.
@@ -547,12 +601,12 @@ Não reabra estes pontos sem um fato novo:
 | F12-T07 | AF-22, AF-23, AF-24 |
 | F13-T01 a T07 | AF-25, AF-27, AF-34; partes do AF-32 e do AF-33 |
 | F14-T01 | AF-26 |
-| F14-T02 | AF-29 |
-| F14-T03 | AF-28 |
-| F14-T04 | AF-30 |
-| F14-T05 | AF-31 |
-| F14-T06 | AF-32 |
-| F14-T07 | AF-33 |
+| F14-T02 | AF-29, AF-48 |
+| F14-T03 | AF-28, AF-49 |
+| F14-T04 | AF-30, AF-50 |
+| F14-T05 | AF-31, AF-51 |
+| F14-T06 | AF-32, AF-52 |
+| F14-T07 | AF-33, AF-53 |
 | F15-T01 | AF-35 |
 | F15-T02 | AF-36 |
 | F15-T03 | AF-37 |

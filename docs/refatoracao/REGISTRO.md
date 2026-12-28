@@ -246,6 +246,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0220](#r-0220) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`) só da F13, a pedido do usuário (D-99): `package.json` em `2.0.3`; a release final passa a ser a R12 `v2.1.0`; só o Hosting muda, e o `versaoMinimaApp` fica em `2.0.2` | Não |
 | [R-0221](#r-0221) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`): portões no `02f5299`, homologação (Hosting `586b3fed00f4cb04`, regras sem mudança) com fumaça, backup `2026-12-28-pre-r11` auditado e simulação do Hosting na produção (código `6E8BC9DE`), à espera da confirmação | Não |
 | [R-0222](#r-0222) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`) publicada na produção: Hosting `a279509cd8946cd4` do `02f5299` (rollback `4a59d9bed682d572`; regras, índices e versão mínima sem mudança), fumaça ok, backup `2026-12-28-pos-r11` auditado e tag local `v2.0.3`; a F13 está publicada | **Sim** (hosting) |
+| [R-0223](#r-0223) | 2026-12-28 | F14 | Liberação da F14: decisões D-100 a D-104 (esquemas no app, achados do mapeamento, leitura do uso, equivalentes do §4.2 e porta de vendas) e os achados AF-48 a AF-53 | Não |
 
 ## Modelo de entrada
 
@@ -7913,3 +7914,38 @@ Copie o bloco abaixo para cada entrada nova.
 - **Pendências geradas:**
   - a F14 (plataforma: esquemas, extensões, limites e custo de leituras), com o "pode começar" do usuário. Ela não foi iniciada;
   - o push da `main` e das tags locais (`v2.0.3` e anteriores) só com pedido (D-40).
+
+## R-0223
+
+**2026-12-28 · F14 · Liberação da fase: decisões D-100 a D-104 e os achados AF-48 a AF-53 do mapeamento**
+
+- **Decisões e IDs:** F14 (T01 a T07); D-100, D-101, D-102, D-103 e D-104 (novas); D-85, D-91, D-99, D-64, D-79, D-81 e D-72; AF-26 a AF-33 e AF-48 a AF-53 (novos); AGENTS §2.12, §2.14 e §9.
+- **Pedido do usuário:** na conversa de 2026-12-28, o usuário pediu a leitura do plano, do REGISTRO e do código da F14, com um resumo curto e as divergências, sem editar nada. A IA mapeou o código com quatro agentes só de leitura (AGENTS §9: o coordenador conferiu no código os pontos principais de cada um) e apresentou o que muda por tarefa, sete divergências e seis decisões, cada uma com a recomendação. O usuário respondeu: "Execute a fase 14". A resposta foi tomada como o aceite das recomendações, como na D-97 ("pode começar a F13 pela T01 com as propostas").
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0223)` na mensagem, sem a linha `Co-Authored-By` (R-0200). Só documentação.
+- **Ambiente:** local. Nada foi lido nem gravado na produção nem na homologação.
+- **O que foi feito:**
+  1. **Plano** (`02-plano.md`):
+     - D-100 a D-104 no §2.1:
+       - **D-100:** os mappers v2 validam com o `zod/mini` e convertem versões antigas pela `schemaVersao` declarada por coleção; os esquemas entram no pacote carregado depois do login, e o limite dele sobe só o medido, com registro (D-79). Revê a nota da F11-T06 em `src/modulos/relatorios/colecoes.ts`, que deixava o zod fora do app;
+       - **D-101:** os achados do mapeamento viram AF-48 a AF-53 e são corrigidos nas tarefas da F14 que mexem nos mesmos arquivos; o `disponivelEm` (AF-32, fora da ficha) entra na T06;
+       - **D-102:** `Uso/atual` também é lido por quem pode criar um cadastro com limite;
+       - **D-103:** os equivalentes da `CentralDeAvisos` (`BannersDoShell`), do `SeletorEmpresaLoja` (`TelaDeEscolha` do `EmpresaLojaGate`) e do `AuthProvider` (porta `Autenticacao` com o `observarConta`) ficam registrados no lugar de componentes novos, e o `formatacao.ts` sai (D-81);
+       - **D-104:** a `vendas/infra` lê os outros módulos por uma porta em `vendas/aplicacao`, porque a regra `infra-nao-usa-outros-modulos` do dependency-cruiser não deixa a infra importar o `publico/` de outro módulo;
+     - F14: as "Regras da fase", e as fichas das 7 tarefas citando os AF novos e as decisões; o texto da T07 sobre a `vendas/infra` fica riscado e revisto pela D-104;
+     - cabeçalho com a R-0223.
+  2. **Auditoria** (`08-auditoria-de-conformidade.md`): o §3.5, com os fatos que mudaram desde a auditoria (a 2ª escuta de `Origens` e o caminho `ouvirParaTelaV1` → `ouvirSaldos` saíram na F13-T01; o `escopo.lojaIds` e o `legado.ts` da precificação, na F13-T04 e na T07) e os achados AF-48 a AF-53, com a tarefa de cada um; a tabela do §6 com eles.
+- **Divergências apontadas ao usuário e o que cada uma virou:**
+  - o R-0120 afirma que os mappers importam os esquemas, e nenhum importa (já é o AF-40, F15-T04); o zod está fora do app desde a F11-T06: D-100;
+  - o AF-30 está em parte desatualizado (acima); os custos que ele não viu: AF-50;
+  - o AF-29 é parcial: coleções, eventos, contribuidores, ações, inicializadores e slots já são montados no `app/`; os módulos não podem importar `src/app` (os gates vão para a `plataforma/ui`), e os slots de hoje não levam provedores (o `AppShell` precisa de um ponto de extensão novo): ficam para a F14-T02; o `'principal'` no admin e o fuso fixo no convite: AF-48;
+  - o AF-28 e a leitura de `Uso/atual`: AF-49 e D-102. O "aceite do convite sem conferir o limite" não virou achado: o §5 da auditoria já o descartou (as regras conferem no aceite);
+  - falhas de leitura não listadas: AF-51;
+  - o registro de status sem "editável" e o teste que não testa a recusa: AF-52;
+  - a `vendas/infra` e o `Empresas`: AF-53 e D-104.
+- **Pendência de decisão (D-91):** o período máximo do lucro sob pedido é proposto na F14-T04, com a medição, e confirmado pelo usuário antes da R12.
+- **Arquivos:** `docs/refatoracao/02-plano.md`, `docs/refatoracao/08-auditoria-de-conformidade.md` e este registro.
+- **MAPA e matriz:** sem mudança (só documentação).
+- **Como verificar:** `grep -n "D-10[0-4]" docs/refatoracao/02-plano.md`; `grep -n "AF-4[89]\|AF-5[0-3]" docs/refatoracao/08-auditoria-de-conformidade.md`; `npm run check:registro`.
+- **Impacto em dados de produção:** nenhum.
+- **Como reverter:** `git revert` do commit (só documentação).
+- **Pendências geradas:** a F14-T01.
