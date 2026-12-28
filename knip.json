@@ -10,6 +10,7 @@
     "tests/rules/**/*.test.ts",
     "tests/rules/v2/cobertura.global.ts",
     "tests/integracao/**/*.test.ts",
+    "tests/integracao/formato.ts",
     "tests/migracoes/**/*.test.ts",
     "tests/visual/**/*.spec.ts",
     "tests/golden/**/*.test.ts",

@@ -252,6 +252,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0226](#r-0226) | 2026-12-28 | F14-T02.b | Registros do domínio montados no `app/` (`registrosDoDominio.ts`): saem as 9 constantes congeladas nos módulos, o registro vira parâmetro do domínio e das telas, o de relatórios é instanciado e a montagem confere as ações citadas (AF-29); ficam congelados a composição dos motores (D-73), o `checkout@1` e as formas das migrações | Não |
 | [R-0227](#r-0227) | 2026-12-28 | F14-T02.c | O recurso do plano chega às seções e às abas, herdado do módulo de interface e conferido contra a parte de dados, e a visibilidade pergunta por ele; as fontes de alerta são montadas na composição e rodam na faixa de avisos do shell quando `Configuracoes/alertas` as liga, sem leitura a mais enquanto não houver fonte (AF-29, D-103); limite total do bundle a 478,5 kB (D-79) | Não |
 | [R-0228](#r-0228) | 2026-12-28 | F14-T02.d | O `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui/sessao` (o `PermissaoGate` com `escrita` e lista de ações) e são usados nas telas da empresa, de produtos e de estoque onde a permissão só decide o que aparece; onde ela vira valor, fica o `usePodeOpcional` (AF-29) | Não |
+| [R-0229](#r-0229) | 2026-12-28 | F14-T02.e | Os provedores das telas dos módulos saem do `AppShell` para um registro do `app/` (`provedoresDoShell.tsx` e `registroDosProvedores.ts`), que um módulo novo estende sem editar o shell (AF-29); o `knip` volta a 0 com o `setupFiles` da integração declarado (correção da R-0224); corrida do E2E de edição registrada | Não |
 
 ## Modelo de entrada
 
@@ -8220,3 +8221,67 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado: a F14 sai na R12 (D-99).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T02.e (os provedores do `AppShell` entram por um ponto de extensão).
+
+## R-0229
+
+**2026-12-28 · F14-T02.e · Os provedores do `AppShell` entram por um registro; correção do `knip` da R-0224 (AF-29)**
+
+- **Decisões e IDs:**
+  - F14-T02, subtarefa e;
+  - AF-29: "`src/app/layout/AppShell.tsx` conhece cada provedor de módulo";
+  - plano §4.8;
+  - D-62: proibido o "puxadinho";
+  - D-73;
+  - DoD-14: o `knip` sem código morto.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0229)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Os provedores como componentes do `app/`** (`src/app/layout/provedoresDoShell.tsx`, novo):
+     - cada provedor recebe o `ContextoDoShell` e monta as dependências do módulo a partir da sessão, com o mesmo `useMemo` que o shell usava:
+       - `PdvNoShell`, `HistoricoNoShell` e `PrecosNoShell`;
+       - `ProdutosNoShell`, que junta o catálogo e o estoque;
+       - `EquipeNoShell`, `EmpresaNoShell` e `AdminNoShell`;
+     - o `ContextoDoShell` traz a sessão, a loja, o registrador de erros, o repositório do admin e a abertura das origens;
+     - o que cada provedor pode ler sozinho ele lê sozinho: a conexão (o PDV), o `custo.ver` da sessão (o histórico) e a navegação (o admin);
+     - `ComProvedoresDoShell` envolve o conteúdo com os provedores do registro, e o primeiro registrado fica por fora.
+  2. **O registro** (`src/app/layout/registroDosProvedores.ts`, novo):
+     - `montarProvedoresDoShell(registrar?)` registra os provedores de hoje na ordem em que o shell os aninhava, deixa um módulo novo registrar o seu e congela o registro;
+     - `PROVEDORES_DO_SHELL` são os do app;
+     - o registro fica num arquivo `.ts` à parte, porque o lint (`only-export-components`) pede só componentes num `.tsx`.
+  3. **O `AppShell`:**
+     - recebe o `provedores` (padrão: os do app) e envolve as seções com ele;
+     - saíram os imports dos 8 provedores de módulo, as dependências de cada um e o caso especial do admin;
+     - o `ProvedorDoAdmin` envolvia só a tela do admin e agora envolve as seções, como os outros. As outras telas não o leem, e a seção do admin só existe para ele (`soAdmin`);
+     - o shell mantém o que é dele: o layout, os slots, o modal das origens e a faixa de avisos.
+  4. **Correção da R-0224 (F14-T01):**
+     - o `npm run knip` falhava desde a R-0224 ("Unused files: `tests/integracao/formato.ts`"). O arquivo é o `setupFiles` de `vitest.integracao.config.ts`, e o `knip` não lê esse campo numa configuração de vitest que não é a padrão;
+     - o `knip.json` passa a declarar o arquivo como entrada, e o `knip` volta a 0;
+     - os commits da F14 ainda não tinham ido para o `origin`, então o CI não chegou a falhar.
+- **Nada muda para quem usa:** as mesmas dependências, montadas a partir da mesma sessão, chegam às mesmas telas. Checklist e matriz ficam sem mudança.
+- **Testes:** `src/app/layout/provedoresDoShell.test.tsx` (3 casos, novo):
+  - os provedores do app são os de hoje, na ordem, e ficam congelados;
+  - um módulo novo registra o seu antes de congelar;
+  - `ComProvedoresDoShell` envolve o conteúdo com o contexto do shell, com o primeiro registrado por fora.
+
+  As telas de verdade, com a sessão, ficam com o E2E e com o teste do `EmpresaLojaGate`, que monta o app inteiro.
+- **Verificações:**
+  - `tsc`, `lint:base`, `format:check`, `check:tamanho` e `check:dependencias` (758 módulos, 0 violações): ok;
+  - `knip`: 0;
+  - `check:bundle`: dentro dos limites:
+    - abertura: 139,42 kB;
+    - depois do login: 261 kB, no limite de 261;
+    - total: 478,1 kB, de 478,5;
+  - `vitest run`: `239` arquivos e `1.299` testes aprovados, com 3 casos novos;
+  - `npm run test:e2e`:
+    - na 1ª rodada, 75 aprovados e 1 falha: "editar: adicionar produto e observação" (VENEDI-01), com total de 2.300 em vez de 3.100;
+    - o teste sozinho, repetido 8 vezes (`-g VENEDI-04 --repeat-each=8`): 8 aprovados;
+    - na 2ª rodada completa: `76` aprovados (8,3 min);
+    - a causa é uma corrida do próprio teste, anterior a esta tarefa: na edição v2, adicionar um produto é assíncrono (`useEditarVenda.adicionar` lê a versão vigente do produto, `carregarProdutoVigente`, antes de inserir o item), e o teste clica em "Salvar Alterações" sem esperar a linha do produto aparecer. Quando a leitura demora, a venda é salva sem o item. Nada nesta tarefa mexe na edição;
+  - o `verify` roda no pre-commit.
+- **MAPA:** linha nova "`src/app/layout/AppShell.tsx`: os provedores de cada módulo".
+- **Plano:** F14-T02 em andamento, com as subtarefas T02.a a T02.e concluídas.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado: a F14 sai na R12 (D-99).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:**
+  - F14-T02.f: o módulo de `tests/extensao/` passa pelo app montado, inclusive pelo registro dos provedores;
+  - sugestão fora do escopo (AGENTS §2.12): o E2E "editar: adicionar produto e observação" passaria a esperar a linha do produto antes de salvar. Pela §9, o caso existente só muda com uma tarefa própria.

@@ -1,12 +1,12 @@
 // O layout da loja (F4-T02.d; antes a 2ª metade de `src/App.jsx`): barra, as seções e os modais globais. As seções vêm
 // dos módulos (`modulos.ui.ts`, F4-T08.b): uma seção com `Tela` ou `carregarTela` a monta, e a tela lê a sessão
-// sozinha: o PDV pelo `ProvedorDoPdv` e o layout pelo `ProvedorDoLayout` (F5-T03.b2), Vendas pelo
-// `ProvedorDoHistorico` (F5-T04.a), Produtos pelos provedores do catálogo e do estoque (F5-T05) e Regras de Preço pelos
-// `ProvedoresDePrecos` (F5-T06). As telas antigas saíram na F5-T08.
+// sozinha, pelo provedor do módulo dela. Desde a F14-T02.e, o shell não conhece esses provedores: ele envolve as seções
+// com os do registro (`provedoresDoShell.tsx`), e o layout pelo `ProvedorDoLayout` (F5-T03.b2). As telas antigas
+// saíram na F5-T08.
 // A seção e a aba interna vêm da URL (F4-T02.a e T02.c); cada seção monta na 1ª visita e depois só se esconde
 // (`<Activity>`, F4-T02.b, M7), sem perder filtros e formulários. Desde a F4-T04, as telas das seções vêm sob demanda
 // (`telasDasSecoes.ts`), com o carregamento enquanto chegam.
-import { Activity, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Activity, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useStore } from 'zustand';
 
@@ -20,21 +20,15 @@ import { ErrorBoundary } from '../gates/ErrorBoundary';
 import { SECOES_DECLARADAS, SLOTS_DECLARADOS } from '../modulos.ui';
 import { BannersDoShell } from './BannersDoShell';
 import { Navbar } from './Navbar';
-import { ProvedorDoAdmin } from '@modulos/admin/publico/ui';
 import type { RepositorioDoAdmin } from '@modulos/admin/publico/aplicacao';
-import { ProvedorDoCatalogo } from '@modulos/catalogo/publico/ui';
-import { ProvedorDaEmpresa } from '@modulos/empresa/publico/ui';
-import { ProvedorDaEquipe } from '@modulos/equipe/publico/ui';
-import { ProvedorDoEstoque } from '@modulos/estoque/publico/ui';
 import { depositosEmOrdem } from '@modulos/estoque/publico/dominio';
 import { origensEmOrdem } from '@modulos/origens/publico/dominio';
 import { OrigensModal } from '@modulos/origens/publico/ui';
-import { ProvedorDoHistorico, ProvedorDoPdv, restaurarRascunhoNoCarrinho } from '@modulos/vendas/publico/ui';
+import { restaurarRascunhoNoCarrinho } from '@modulos/vendas/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { RegistradorDeErros } from '@plataforma/aplicacao/registradorDeErros';
 import { t } from '@plataforma/i18n/t';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
-import { podeNaSessao } from '@plataforma/ui/sessao/store';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { useCelularDeitado } from '@plataforma/ui/hooks/useMediaQuery';
 import type { LayoutDoApp } from '@plataforma/ui/layout/layout';
@@ -43,16 +37,11 @@ import { ProvedorDasAbas } from '@plataforma/ui/layout/ProvedorDasAbas';
 import { ProvedorDoLayout } from '@plataforma/ui/layout/ProvedorDoLayout';
 import { ProvedorDeSlots } from '@plataforma/ui/layout/Slots';
 
-import {
-  dependenciasDePdvDaSessao,
-  dependenciasDoHistoricoDaSessao,
-  reconciliarPendentesDaSessao,
-} from './dependenciasDeVendas';
-import { dependenciasDePrecos } from './dependenciasDePrecos';
+import { reconciliarPendentesDaSessao } from './dependenciasDeVendas';
 import { podeVerAba, podeVerSecao } from './permissoesDeTela';
-import { ProvedoresDePrecos } from './ProvedoresDePrecos';
+import { ComProvedoresDoShell, type ContextoDoShell, type ProvedoresDoShell } from './provedoresDoShell';
+import { PROVEDORES_DO_SHELL } from './registroDosProvedores';
 import { abasDaSecao, precarregarTelas, telaDoModulo } from './telasDasSecoes';
-import { useDependenciasDeProdutos } from './dependenciasDeProdutos';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
 import css from './AppShell.module.css';
 
@@ -66,9 +55,11 @@ interface Props {
   readonly user: ContaLogada;
   readonly admin?: RepositorioDoAdmin;
   readonly errosApp?: RegistradorDeErros;
+  /** Os provedores das telas dos módulos (F14-T02.e); padrão: os do app. */
+  readonly provedores?: ProvedoresDoShell;
 }
 
-export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
+export function AppShell({ sessao, onde, user, admin, errosApp, provedores = PROVEDORES_DO_SHELL }: Props) {
   const rota = lerRota(useLocation().pathname);
   const navegar = useNavigate();
   const secaoAtual: Secao = rota.tipo === 'loja' && rota.secao ? rota.secao : SECAO_INICIAL;
@@ -90,7 +81,7 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
   const events = useMemo(() => origensEmOrdem(origens), [origens]);
   const contagens = useContagensDasColecoes(sessao.colecoes);
   const alertas = useAlertasDaSessao(sessao);
-  const { online, relogioDesajustado } = useConexao();
+  const { relogioDesajustado } = useConexao();
   const temAtualizacao = useSyncExternalStore(observarAtualizacaoPwa, atualizacaoDisponivel);
   const pendentesCount = useStore(sessao.vendasPendentes, (s) => s.pendentes.length);
   const rejeitadas = useStore(sessao.vendasPendentes, (s) => s.rejeitadas);
@@ -127,33 +118,16 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
   };
   const estadoSessao = useStore(sessao.sessao, (s) => s);
   const avisosDaSituacao = estadoSessao.avisos;
-  const veCusto = podeNaSessao('custo.ver')(estadoSessao);
   const secoesPermitidas = useMemo(
     () => SECOES_DECLARADAS.filter((s) => podeVerSecao(s, estadoSessao)),
     [estadoSessao],
   );
   const secoesVisiveisIds = useMemo(() => secoesPermitidas.map((s) => s.id), [secoesPermitidas]);
-  const dependenciasDaEquipe = useMemo(() => ({ repositorio: sessao.repositorios.equipe }), [sessao]);
-  const dependenciasDaEmpresa = useMemo(() => ({ repositorio: sessao.repositorios.empresa }), [sessao]);
-  const dependenciasDoAdmin = useMemo(
-    () =>
-      admin
-        ? {
-            repositorio: admin,
-            navegarParaEmpresa: (empresaId: string, lojaId: string) =>
-              void navegar(caminhoDaSecao({ empresaId, lojaId }, SECAO_INICIAL)),
-          }
-        : null,
-    [admin, navegar],
+  const abrirOrigens = useCallback(() => setIsEventModalOpen(true), []);
+  const contextoDosProvedores: ContextoDoShell = useMemo(
+    () => ({ sessao, onde, errosApp, admin, abrirOrigens }),
+    [sessao, onde, errosApp, admin, abrirOrigens],
   );
-  const dependenciasDoPdv = useMemo(
-    () => dependenciasDePdvDaSessao(sessao, onde, online, errosApp),
-    [sessao, onde, online, errosApp],
-  );
-  const dependenciasDoHistorico = useMemo(() => dependenciasDoHistoricoDaSessao(sessao, veCusto), [sessao, veCusto]);
-  const dependenciasDosPrecos = useMemo(() => dependenciasDePrecos(sessao, () => setIsEventModalOpen(true)), [sessao]);
-
-  const dependenciasDeProdutos = useDependenciasDeProdutos(sessao);
 
   // As abas de uma seção (F5-T05.a): as declaradas pelos módulos, a ativa pela URL (ou a última, ou a 1ª).
   const tamanhoDaColecao = (colecao: string) => contagens[colecao];
@@ -217,49 +191,31 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
           aoDispensarRejeitada={dispensarPrimeiraRejeitada}
         />
         <ProvedorDoLayout valor={layout}>
-          <ProvedorDoPdv valor={dependenciasDoPdv}>
-            <ProvedorDoHistorico valor={dependenciasDoHistorico}>
-              <ProvedoresDePrecos valor={dependenciasDosPrecos}>
-                <ProvedorDoCatalogo valor={dependenciasDeProdutos.catalogo}>
-                  <ProvedorDoEstoque valor={dependenciasDeProdutos.estoque}>
-                    <ProvedorDaEquipe valor={dependenciasDaEquipe}>
-                      <ProvedorDaEmpresa valor={dependenciasDaEmpresa}>
-                        <ProvedorDeSlots valor={SLOTS_DECLARADOS}>
-                          {secoesPermitidas.map((s) => {
-                            const Tela = s.Tela ?? telaDoModulo(s.id);
-                            const abas = abasDe(s.id);
-                            const telaBase = Tela ? <Tela /> : null;
-                            const tela =
-                              s.id === 'admin' && dependenciasDoAdmin ? (
-                                <ProvedorDoAdmin valor={dependenciasDoAdmin}>{telaBase}</ProvedorDoAdmin>
-                              ) : (
-                                telaBase
-                              );
-                            return (
-                              visitadas.includes(s.id) && (
-                                <Activity key={s.id} mode={modo(s.id)}>
-                                  <ErrorBoundary secao={t(s.rotulo)} aoCapturar={registrarErroDeSecao(s.id)}>
-                                    <Suspense fallback={<TelaDeCarregamento />}>
-                                      {abas ? <ProvedorDasAbas valor={abas}>{tela}</ProvedorDasAbas> : tela}
-                                    </Suspense>
-                                  </ErrorBoundary>
-                                </Activity>
-                              )
-                            );
-                          })}
-                          {!secoesVisiveisIds.includes(secaoAtual) && (
-                            <div role="alert" className={css.avisoSituacao}>
-                              {t('shell.semPermissao')}
-                            </div>
-                          )}
-                        </ProvedorDeSlots>
-                      </ProvedorDaEmpresa>
-                    </ProvedorDaEquipe>
-                  </ProvedorDoEstoque>
-                </ProvedorDoCatalogo>
-              </ProvedoresDePrecos>
-            </ProvedorDoHistorico>
-          </ProvedorDoPdv>
+          <ComProvedoresDoShell provedores={provedores} contexto={contextoDosProvedores}>
+            <ProvedorDeSlots valor={SLOTS_DECLARADOS}>
+              {secoesPermitidas.map((s) => {
+                const Tela = s.Tela ?? telaDoModulo(s.id);
+                const abas = abasDe(s.id);
+                const tela = Tela ? <Tela /> : null;
+                return (
+                  visitadas.includes(s.id) && (
+                    <Activity key={s.id} mode={modo(s.id)}>
+                      <ErrorBoundary secao={t(s.rotulo)} aoCapturar={registrarErroDeSecao(s.id)}>
+                        <Suspense fallback={<TelaDeCarregamento />}>
+                          {abas ? <ProvedorDasAbas valor={abas}>{tela}</ProvedorDasAbas> : tela}
+                        </Suspense>
+                      </ErrorBoundary>
+                    </Activity>
+                  )
+                );
+              })}
+              {!secoesVisiveisIds.includes(secaoAtual) && (
+                <div role="alert" className={css.avisoSituacao}>
+                  {t('shell.semPermissao')}
+                </div>
+              )}
+            </ProvedorDeSlots>
+          </ComProvedoresDoShell>
         </ProvedorDoLayout>
       </main>
 

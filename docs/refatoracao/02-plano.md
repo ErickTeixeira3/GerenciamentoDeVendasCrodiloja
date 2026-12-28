@@ -2400,7 +2400,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T02.d:** o `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui` e são usados nas telas;
     - **T02.e:** os provedores do `AppShell` entram por um ponto de extensão;
     - **T02.f:** o módulo de `tests/extensao/` passa pelo app montado.
-  - Status: em andamento. T02.a (R-0225), T02.b (R-0226), T02.c (R-0227) e T02.d (R-0228) concluídas.
+  - Status: em andamento. T02.a (R-0225), T02.b (R-0226), T02.c (R-0227), T02.d (R-0228) e T02.e (R-0229) concluídas.
 - **F14-T03 · Limites do plano na tela** (AF-28, AF-49, §4.6, D-59, D-102).
   - **Sessão:** carrega `Uso/atual`, que as regras passam a deixar ler a quem pode criar um cadastro com limite (D-102).
   - **Formulários com limite:** mostram "N de M" antes de salvar e exigem conexão.
