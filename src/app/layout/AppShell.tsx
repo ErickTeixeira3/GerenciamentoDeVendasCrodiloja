@@ -10,6 +10,7 @@ import { Activity, Suspense, useEffect, useMemo, useState, useSyncExternalStore 
 import { useLocation, useNavigate } from 'react-router';
 import { useStore } from 'zustand';
 
+import { useAlertasDaSessao } from '../alertasDaSessao';
 import { useContagensDasColecoes } from '../colecoesDaSessao';
 import type { ComposicaoDaSessao, EmpresaELoja } from '../composicao';
 import { useConexao } from '../providers/conexao';
@@ -88,6 +89,7 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
   const { origens, depositos: deposits } = useValores(storesTopo, SEM_ORIGENS_E_DEPOSITOS);
   const events = useMemo(() => origensEmOrdem(origens), [origens]);
   const contagens = useContagensDasColecoes(sessao.colecoes);
+  const alertas = useAlertasDaSessao(sessao);
   const { online, relogioDesajustado } = useConexao();
   const temAtualizacao = useSyncExternalStore(observarAtualizacaoPwa, atualizacaoDisponivel);
   const pendentesCount = useStore(sessao.vendasPendentes, (s) => s.pendentes.length);
@@ -206,6 +208,7 @@ export function AppShell({ sessao, onde, user, admin, errosApp }: Props) {
       <main id="conteudo-principal" tabIndex={-1} className={css.conteudo}>
         <BannersDoShell
           avisosDaSituacao={avisosDaSituacao}
+          alertas={alertas}
           atualizacaoDisponivel={temAtualizacao}
           aoAtualizarPwa={() => void aplicarAtualizacao()}
           relogioDesajustado={relogioDesajustado}

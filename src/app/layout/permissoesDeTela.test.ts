@@ -42,4 +42,22 @@ describe('permissoesDeTela (F8-T03)', () => {
     expect(podeVerAba(abaOrigens, gerLoja)).toBe(true);
     expect(podeVerAba(abaOrigens, vendedor)).toBe(false);
   });
+
+  it('esconde a seção e a aba cujo recurso do plano está desligado, também para o admin (F14-T02.c, D-59)', () => {
+    const comRecurso = (admin: boolean, recursos: Record<string, boolean>) =>
+      criarStoreDaSessao(
+        { uid: 'u1', email: 'u1@teste.local' },
+        { uid: 'u1', empresaId: 'crodiloja', lojaId: 'principal' },
+        { admin, permissoes: resolverPermissoes(admin ? null : 'titular', {}) },
+        ACOES_DECLARADAS,
+        recursos,
+      ).getState();
+    const secaoDeLotes = { requerRecurso: 'lotes', acoesQualquer: ['estoque.ajustar'] };
+    expect(podeVerSecao(secaoDeLotes, comRecurso(false, { lotes: true }))).toBe(true);
+    expect(podeVerSecao(secaoDeLotes, comRecurso(false, {}))).toBe(false);
+    expect(podeVerSecao(secaoDeLotes, comRecurso(true, { lotes: false }))).toBe(false);
+    expect(podeVerSecao({ soAdmin: true, requerRecurso: 'lotes' }, comRecurso(true, {}))).toBe(true);
+    expect(podeVerAba({ requerRecurso: 'fotos' }, comRecurso(false, { fotos: true }))).toBe(true);
+    expect(podeVerAba({ requerRecurso: 'fotos' }, comRecurso(false, {}))).toBe(false);
+  });
 });

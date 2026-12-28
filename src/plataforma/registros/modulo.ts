@@ -94,6 +94,11 @@ export interface SecaoDef<Componente = unknown> {
   readonly acoesQualquer?: readonly string[];
   /** Se `true`, visível apenas ao admin da plataforma (F8-T12). */
   readonly soAdmin?: boolean;
+  /**
+   * Recurso do plano que liga a seção (D-59); ausente = o do módulo, ou sempre ligada. Na montagem, a seção herda o
+   * recurso do módulo (F14-T02.c).
+   */
+  readonly requerRecurso?: string;
   /** A tela, que lê a sessão sozinha; ausente = `carregarTela`. As sub-rotas da seção são as abas (`AbaDef`). */
   readonly Tela?: Componente;
   /**
@@ -122,6 +127,8 @@ export interface AbaDef<Componente = unknown> {
   readonly contagem?: string;
   /** Ações aceitas para exibir/acessar esta aba (qualquer uma basta; ausente = todos, F8-T03). */
   readonly acoesQualquer?: readonly string[];
+  /** Recurso do plano que liga a aba (D-59); ausente = o do módulo que a declara, ou sempre ligada (F14-T02.c). */
+  readonly requerRecurso?: string;
   /** A tela da aba, carregada sob demanda; lê a sessão sozinha. */
   readonly carregarTela: () => Promise<{ readonly default: Componente }>;
 }
@@ -137,6 +144,8 @@ export interface ContribuicaoDeSlot<SlotComp = unknown> {
 export interface ModuloUiDef<Componente = unknown, SlotComp = never> {
   /** O mesmo id da parte de dados. */
   readonly id: string;
+  /** O mesmo recurso da parte de dados (`conferirPartesDeUi`); as seções e as abas do módulo o herdam (F14-T02.c). */
+  readonly requerRecurso?: string;
   readonly secoes: readonly SecaoDef<Componente>[];
   /** Abas de seções (deste ou de outro módulo abaixo dele). */
   readonly abas?: readonly AbaDef<Componente>[];
@@ -146,9 +155,47 @@ export interface ModuloUiDef<Componente = unknown, SlotComp = never> {
   readonly contribuicoesDeSlot?: readonly ContribuicaoDeSlot<SlotComp>[];
 }
 
-/** As seções dos módulos, na ordem do menu; id repetido é erro na montagem. */
+/**
+ * Confere as partes de interface contra as de dados (F14-T02.c; D-59, D-72): cada parte de interface tem a de dados do
+ * mesmo id, com o mesmo `requerRecurso`, para a tela não aparecer com o módulo desligado. Devolve os problemas (vazio = ok).
+ */
+export function conferirPartesDeUi(
+  dados: readonly ModuloDef[],
+  ui: readonly Pick<ModuloUiDef, 'id' | 'requerRecurso'>[],
+): string[] {
+  const porId = new Map(dados.map((m) => [m.id, m]));
+  return ui.flatMap((m) => {
+    const dadosDoModulo = porId.get(m.id);
+    if (!dadosDoModulo) return [`${m.id}: parte de interface sem a parte de dados`];
+    if (dadosDoModulo.requerRecurso === m.requerRecurso) return [];
+    const nome = (r: string | undefined) => r ?? 'nenhum';
+    return [
+      `${m.id}: a parte de interface pede o recurso "${nome(m.requerRecurso)}", e a de dados "${nome(dadosDoModulo.requerRecurso)}"`,
+    ];
+  });
+}
+
+/**
+ * O recurso de uma seção ou aba, herdado do módulo (F14-T02.c). Os dois diferentes é erro na montagem: um campo só não
+ * pede os dois, e ignorar um deles mostraria a tela com o recurso desligado.
+ */
+function comRecursoDoModulo<T extends { readonly requerRecurso?: string }>(
+  item: T,
+  modulo: { readonly id: string; readonly requerRecurso?: string },
+  onde: string,
+): T {
+  const proprio = item.requerRecurso;
+  const doModulo = modulo.requerRecurso;
+  if (doModulo === undefined || proprio === doModulo) return item;
+  if (proprio !== undefined) {
+    throw new Error(`${onde} pede o recurso "${proprio}", e o módulo "${modulo.id}" pede "${doModulo}"`);
+  }
+  return { ...item, requerRecurso: doModulo };
+}
+
+/** As seções dos módulos, na ordem do menu, com o recurso do módulo; id repetido é erro na montagem. */
 export function montarSecoes<C>(modulos: readonly ModuloUiDef<C, unknown>[]): SecaoDef<C>[] {
-  const secoes = modulos.flatMap((m) => m.secoes);
+  const secoes = modulos.flatMap((m) => m.secoes.map((s) => comRecursoDoModulo(s, m, `Seção "${s.id}"`)));
   const vistos = new Set<string>();
   for (const s of secoes) {
     if (vistos.has(s.id)) throw new Error(`Seção com id repetido: "${s.id}"`);
@@ -158,15 +205,16 @@ export function montarSecoes<C>(modulos: readonly ModuloUiDef<C, unknown>[]): Se
 }
 
 /**
- * As abas dos módulos, por seção e na ordem da barra (F5-T05.a). Erro na montagem: aba de seção que não existe ou a
- * mesma sub declarada duas vezes.
+ * As abas dos módulos, por seção e na ordem da barra (F5-T05.a), com o recurso do módulo (F14-T02.c). Erro na montagem:
+ * aba de seção que não existe ou a mesma sub declarada duas vezes.
  */
 export function montarAbas<C>(
   modulos: readonly ModuloUiDef<C, unknown>[],
   secoes: readonly SecaoDef<C>[],
 ): ReadonlyMap<string, readonly AbaDef<C>[]> {
   const porSecao = new Map<string, AbaDef<C>[]>();
-  for (const aba of modulos.flatMap((m) => m.abas ?? [])) {
+  const abas = modulos.flatMap((m) => (m.abas ?? []).map((a) => comRecursoDoModulo(a, m, `Aba "${a.secao}/${a.sub}"`)));
+  for (const aba of abas) {
     if (!secoes.some((s) => s.id === aba.secao)) throw new Error(`Aba de seção desconhecida: "${aba.secao}"`);
     const lista = porSecao.get(aba.secao) ?? [];
     if (lista.some((a) => a.sub === aba.sub)) throw new Error(`Aba repetida: "${aba.secao}/${aba.sub}"`);

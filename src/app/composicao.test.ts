@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { observarAlertas } from './alertasDaSessao';
 import { criarComposicaoDoApp } from './composicao';
 import { criarFormasV1 } from '@modulos/pagamentos/publico/dominio';
 import { centavos } from '@plataforma/dominio/dinheiro';
@@ -342,5 +343,32 @@ describe('raiz de composição: eventos e extensões (F3-T10)', () => {
         r.tiposDeMovimento.registrar('PERDA', { sinal: 'saida', exigeMotivo: true, acao: 'estoque.perder' });
       }),
     ).toThrow('movimento PERDA: ação "estoque.perder" não declarada');
+  });
+
+  it('monta as fontes de alerta: a extensão registra, e a sessão as roda pela configuração da empresa (F14-T02.c, D-61)', async () => {
+    const { app: base } = composicaoEmMemoria();
+    const app = criarComposicaoDoApp(base.adaptadores, (r) => {
+      r.fontesDeAlerta.registrar('teste', {
+        avaliar: ({ hoje, configuracao }) => [
+          { nivel: 'info', mensagem: `${hoje}: ${String((configuracao['teste'] as { nome: string }).nome)}` },
+        ],
+      });
+    });
+    const sem = criarComposicaoDoApp(base.adaptadores).abrirSessao(CONTA, LOJA);
+    expect(sem.alertas.fontes.chaves()).toEqual([]);
+    const sessao = app.abrirSessao(CONTA, LOJA);
+    expect(sessao.alertas.fontes.congelado).toBe(true);
+    expect(sessao.alertas.fontes.chaves()).toEqual(['teste']);
+    expect(sessao.alertas.hoje()).toBe('2026-12-10');
+    expect(sessao.alertas.temRecurso('lotes')).toBe(false);
+    const recebidos: unknown[] = [];
+    const parar = observarAlertas(sessao.alertas, sessao.colecoes, (a) => recebidos.push(a), vi.fn());
+    const lote = sessao.unidadeDeTrabalho.lote();
+    lote.mesclar({ colecao: 'empresa/Configuracoes/alertas' }, { teste: { ativo: true, nome: 'Loja' } });
+    expect(lote.enviar().ok).toBe(true);
+    await vi.waitFor(() =>
+      expect(recebidos).toEqual([[{ fonte: 'teste', nivel: 'info', mensagem: '2026-12-10: Loja' }]]),
+    );
+    parar();
   });
 });

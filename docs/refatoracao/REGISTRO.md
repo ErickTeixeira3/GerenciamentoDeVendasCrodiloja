@@ -250,6 +250,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0224](#r-0224) | 2026-12-28 | F14-T01 | Leitura conferida: cada documento lido passa pelo formato da coleção (esquema `zod/mini` e conversão pela `schemaVersao`) antes dos mappers, e o que estiver fora dele vai uma vez para o `ErrosApp`; dados do cache só convertidos; resumos 2 → 3; empresa num `formatoDosDados` desconhecido não abre; SHELL-40; depois do login 261 kB e total 477,5 kB (D-100) | Não |
 | [R-0225](#r-0225) | 2026-12-28 | F14-T02.a | Operações da empresa sem loja inventada: o admin e o aceite do convite abrem a sessão da empresa (`abrirEmpresa`, sem loja; coleção de loja recusada) no lugar da loja `'principal'`, e o contador de uso sem fuso recusa as vendas do mês (AF-48); divisão da T02 em T02.a a T02.f | Não |
 | [R-0226](#r-0226) | 2026-12-28 | F14-T02.b | Registros do domínio montados no `app/` (`registrosDoDominio.ts`): saem as 9 constantes congeladas nos módulos, o registro vira parâmetro do domínio e das telas, o de relatórios é instanciado e a montagem confere as ações citadas (AF-29); ficam congelados a composição dos motores (D-73), o `checkout@1` e as formas das migrações | Não |
+| [R-0227](#r-0227) | 2026-12-28 | F14-T02.c | O recurso do plano chega às seções e às abas, herdado do módulo de interface e conferido contra a parte de dados, e a visibilidade pergunta por ele; as fontes de alerta são montadas na composição e rodam na faixa de avisos do shell quando `Configuracoes/alertas` as liga, sem leitura a mais enquanto não houver fonte (AF-29, D-103); limite total do bundle a 478,5 kB (D-79) | Não |
 
 ## Modelo de entrada
 
@@ -8107,3 +8108,69 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum (nada publicado; a F14 sai na R12, D-99).
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T02.c (o `requerRecurso` nas seções, nas abas e nos módulos de interface, e as fontes de alerta montadas).
+
+## R-0227
+
+**2026-12-28 · F14-T02.c · O recurso do plano chega às seções e às abas, e as fontes de alerta são montadas (AF-29)**
+
+- **Decisões e IDs:**
+  - tarefa F14-T02 (subtarefa c) e achado AF-29: "o `requerRecurso` não chega às seções" e "as fontes de alerta nunca são montadas";
+  - plano §4.8;
+  - decisões D-59 (o código pergunta pelo recurso do plano), D-61 (a porta `FonteDeAlerta` e o documento `Configuracoes/alertas`), D-63, D-73 e D-103 (a `CentralDeAvisos` é a faixa de avisos do shell, que mostra os alertas das fontes montadas);
+  - D-79 (o limite do bundle).
+- **Branch e commit:** `refactor/arquitetura`. A mensagem do commit traz `(R-0227)` e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **O recurso do plano nas seções, nas abas e nos módulos de interface** (`src/plataforma/registros/modulo.ts`):
+     - `SecaoDef`, `AbaDef` e `ModuloUiDef` ganham o `requerRecurso` opcional;
+     - na montagem (`montarSecoes` e `montarAbas`), a seção e a aba herdam o recurso do módulo que as declara;
+     - se a seção ou a aba pedir um recurso diferente do recurso do módulo, a montagem falha. Um campo só não pede os dois, e ignorar um deles mostraria a tela com o recurso desligado;
+     - `conferirPartesDeUi` confere se cada parte de interface tem a parte de dados do mesmo id, com o mesmo recurso. No app, a conferência está num teste (`src/app/modulos.ui.test.ts`) e não na montagem: as listas são fixas, e importar as partes de dados no `modulos.ui.ts` levaria 4,97 kB ao bloco da abertura, que foi a 144,37 kB (limite 140, D-79).
+  2. **Visibilidade** (`src/app/layout/permissoesDeTela.ts`):
+     - `podeVerSecao` e `podeVerAba` perguntam pelo recurso (`temRecursoNaSessao`) antes das ações;
+     - o recurso vale também para o admin. Só as seções `soAdmin` não dependem dele, porque são da plataforma, e não do plano da empresa;
+     - a seção escondida não entra no menu e, pela URL, mostra "sem permissão", como já fazia sem a ação.
+  3. **As fontes de alerta montadas:**
+     - `RegistrosDeExtensao.fontesDeAlerta` (`src/app/composicao.ts`) é criado e congelado com os outros registros de extensão, e uma extensão registra fontes nele antes de congelar;
+     - a sessão expõe os `alertas`: as fontes, o listener do documento `Configuracoes/alertas`, o dia de hoje no fuso da loja e o recurso do plano;
+     - `src/app/alertasDaSessao.ts` (novo):
+       - `ContextoDosAlertas` é o que cada fonte recebe: `hoje`, o documento da configuração com os parâmetros das fontes, e as entidades das coleções da sessão;
+       - `observarAlertas` avalia as fontes (`avaliarAlertas`) a cada mudança da configuração ou de uma coleção, e só avisa quando a lista muda. **Sem nenhuma fonte registrada, a configuração não é ouvida**: hoje, nenhuma leitura a mais (§10);
+       - `useAlertasDaSessao` é o hook do shell. Uma falha do listener vai para o console, como nos listeners das coleções;
+     - `fontesLigadas` (`src/plataforma/alertas/alertas.ts`) lê do documento as fontes com `ativo: true`;
+     - a faixa de avisos do shell (`src/app/layout/BannersDoShell.tsx`, com o `AppShell` passando os alertas) mostra cada alerta pelo nível. `info` e `atencao` são um `<output>`; `critico` é um `role="alert"`. As classes de estilo são as que já existiam.
+- **Nada muda para quem usa:**
+  - nenhum módulo pede recurso;
+  - o plano `interno` não liga nenhum recurso;
+  - nenhuma fonte está registrada.
+
+  Por isso, o checklist e a matriz ficam sem mudança. O aviso de validade (E-13) e o de estoque mínimo (E-27) passam a entrar só registrando uma fonte (AGENTS §2.14).
+- **Bundle (D-79):**
+  - abertura: 139,4 kB (limite 140);
+  - depois do login: 260,73 kB (limite 261);
+  - total: 477,54 kB, 41 B acima do limite de 477,5 kB, porque o código dos alertas passou a ser usado (antes, ficava fora do bundle). O limite total sobe para 478,5 kB, com a anotação em `.size-limit.mjs`.
+- **Testes:**
+  - `src/plataforma/registros/recursos.test.ts` (3 casos, novo):
+    - a herança do recurso do módulo;
+    - o erro de recurso diferente na seção e na aba;
+    - a `conferirPartesDeUi`;
+  - `src/app/alertasDaSessao.test.tsx` (4 casos, novo):
+    - sem fonte, nada é ouvido;
+    - a fonte ligada avalia as coleções e avisa só na mudança;
+    - desligada, ou sem o recurso, a fonte não avalia;
+    - a faixa de avisos mostra os alertas pelo nível;
+  - `src/app/modulos.ui.test.ts` (1 caso, novo): as partes de interface do app contra as de dados;
+  - `src/app/layout/permissoesDeTela.test.ts` (1 caso novo): a seção e a aba com o recurso desligado, também para o admin;
+  - `src/app/composicao.test.ts` (1 caso novo): a extensão registra uma fonte, a sessão a expõe congelada, e a configuração gravada na empresa a liga;
+  - `src/plataforma/registros/extensoes.test.ts` (1 caso novo): `fontesLigadas`.
+- **Verificações:**
+  - `tsc`, `lint:base`, `format:check`, `check:estilos`, `check:tamanho` e `check:dependencias` (754 módulos, 0 violações): todos ok;
+  - `check:bundle`: ok, com o limite novo;
+  - `vitest run`: `238` arquivos e `1.294` testes aprovados (11 casos novos);
+  - `npm run test:integracao`: `55` aprovados;
+  - `npm run test:e2e`: `76` aprovados (6,7 min);
+  - o `verify` roda no pre-commit.
+- **MAPA:** linha nova "O `requerRecurso` do módulo… e as fontes de alerta". **Plano:** F14-T02 em andamento, com a T02.a (R-0225), a T02.b (R-0226) e a T02.c (R-0227) concluídas.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado: a F14 sai na R12 (D-99).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T02.d (o `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui` e passam a ser usados nas telas).

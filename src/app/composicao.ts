@@ -19,6 +19,7 @@ import {
 } from './modulos';
 import { criarServicosDaSessaoF8, criarServicosGlobaisF8 } from './composicaoF8';
 import { FORMATOS_DAS_COLECOES } from './formatosDasColecoes';
+import type { AlertasDaSessao, ContextoDosAlertas, FontesDeAlerta } from './alertasDaSessao';
 import { criarEntradaNaLoja, FUSO_PADRAO, type EmpresaELoja, type OpcoesDaSessao } from './entradaNaLoja';
 import { congelarRegistrosDoDominio, criarRegistrosDoDominio, type RegistrosDoDominio } from './registrosDoDominio';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, PRODUTOS } from '@modulos/catalogo/colecoes';
@@ -48,12 +49,14 @@ import {
   reconciliarVendasPendentes,
 } from '@modulos/vendas/publico/ui';
 import type { AcaoDef, Ator } from '@plataforma/acesso/acesso';
+import { criarFontesDeAlerta } from '@plataforma/alertas/alertas';
 import { criarArmazenamentoDaSessao, type ArmazenamentoLocal } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { CacheDoAparelho } from '@plataforma/aplicacao/aparelho';
 import type { Autenticacao, ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import { ATOR_SEM_ACESSO, podeNaLoja, type FonteDeParticipacoes } from '@plataforma/aplicacao/participacoes';
 import type { ContadorDeUso, ContextoDaSessao, GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
+import { diaNoFuso } from '@plataforma/dominio/datas';
 import type { IdentidadeDoEvento } from '@plataforma/dominio/eventos';
 import {
   assinantesSemEvento,
@@ -79,6 +82,7 @@ import {
   COLECAO_DE_LOJAS,
   COLECAO_DE_MEMBROS,
   COLECAO_DO_SISTEMA,
+  COLECAO_DOS_ALERTAS,
   COLECAO_DO_USO_ATUAL,
   COLECAO_DO_USO_DO_MES,
   DOCUMENTO_DO_APP,
@@ -86,7 +90,7 @@ import {
 import { chaveDaColecao, criarRegistroDeColecoes, type DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
 import { conferirModulos, type ModuloDadosDef } from '@plataforma/registros/modulo';
 import type { Registro } from '@plataforma/registros/registro';
-import { criarStoreDaSessao } from '@plataforma/ui/sessao/store';
+import { criarStoreDaSessao, temRecursoNaSessao } from '@plataforma/ui/sessao/store';
 
 export interface AdaptadoresDoApp {
   readonly criarFonteDeDados: (colecoes: Registro<DeclaracaoDeColecao>) => FonteDeDados;
@@ -112,6 +116,8 @@ export type { EmpresaELoja, OpcoesDaSessao };
 export interface RegistrosDeExtensao extends RegistrosDoDominio {
   readonly assinantesDeEventos: Registro<AssinanteDeEvento>;
   readonly contribuidoresDoLoteDeVenda: Registro<ContribuidorDoLoteDeVendaV2>;
+  /** As fontes de alerta (D-61, F14-T02.c): a faixa de avisos do shell as roda quando `Configuracoes/alertas` as liga. */
+  readonly fontesDeAlerta: FontesDeAlerta;
 }
 
 const EMPRESAS = chaveDaColecao(COLECAO_DE_EMPRESAS);
@@ -120,6 +126,7 @@ const MEMBROS = chaveDaColecao(COLECAO_DE_MEMBROS);
 const AUDITORIA = chaveDaColecao(COLECAO_DE_AUDITORIA);
 const USO_ATUAL = chaveDaColecao(COLECAO_DO_USO_ATUAL);
 const USO_DO_MES = chaveDaColecao(COLECAO_DO_USO_DO_MES);
+const ALERTAS = chaveDaColecao(COLECAO_DOS_ALERTAS);
 
 function criarExtensoes(
   eventos: Registro<IdentidadeDoEvento>,
@@ -131,6 +138,7 @@ function criarExtensoes(
     ...dominio,
     assinantesDeEventos: criarRegistroDeAssinantes(),
     contribuidoresDoLoteDeVenda: criarRegistroDeContribuidoresDoLoteV2(),
+    fontesDeAlerta: criarFontesDeAlerta<ContextoDosAlertas>(),
   };
   registrar(extensoes);
   const semEvento = assinantesSemEvento(extensoes.assinantesDeEventos, eventos);
@@ -138,6 +146,7 @@ function criarExtensoes(
   congelarRegistrosDoDominio(dominio, acoes);
   extensoes.assinantesDeEventos.congelar();
   extensoes.contribuidoresDoLoteDeVenda.congelar();
+  extensoes.fontesDeAlerta.congelar();
   return extensoes;
 }
 
@@ -295,6 +304,17 @@ export function criarComposicaoDoApp(
     const herdadas = vendasPendentes.getState().pendentes.map((p) => p.id);
     const { aparelho } = adaptadores;
     const stores = criarColecoesDaSessao();
+    const sessao = criarStoreDaSessao(conta, contexto, ator, acoes, assinatura.recursos, {
+      ...(opcoes.avisos ? { avisos: opcoes.avisos } : {}),
+      ...(opcoes.soLeitura !== undefined ? { soLeitura: opcoes.soLeitura } : {}),
+    });
+    // Sem fonte registrada, o shell não ouve a configuração (`observarAlertas`): hoje, nenhuma leitura a mais.
+    const alertas: AlertasDaSessao = {
+      fontes: extensoes.fontesDeAlerta,
+      ouvirConfiguracao: (aoMudar, aoFalhar) => dados.leitor.ouvirDocumento({ colecao: ALERTAS }, aoMudar, aoFalhar),
+      hoje: () => diaNoFuso(adaptadores.relogio.agora(), fusoHorario),
+      temRecurso: (recurso) => temRecursoNaSessao(recurso)(sessao.getState()),
+    };
     return {
       repositorios,
       /** Os registros do domínio montados (F14-T02.b), para as telas. */
@@ -309,10 +329,9 @@ export function criarComposicaoDoApp(
       relogio: adaptadores.relogio,
       geradorDeId: adaptadores.geradorDeId,
       contadorDeUso,
-      sessao: criarStoreDaSessao(conta, contexto, ator, acoes, assinatura.recursos, {
-        ...(opcoes.avisos ? { avisos: opcoes.avisos } : {}),
-        ...(opcoes.soLeitura !== undefined ? { soLeitura: opcoes.soLeitura } : {}),
-      }),
+      sessao,
+      /** As fontes de alerta montadas e a configuração que as liga (F14-T02.c), para a faixa de avisos do shell. */
+      alertas,
       colecoes: stores,
       // O id da venda nasce no aparelho com o 1º item do carrinho (F13-T05, AF-27; plano §4.6, passo 1).
       carrinho: criarCarrinhoDaSessao(armazenamento, () => adaptadores.geradorDeId.novoId()),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avaliarAlertas, criarFontesDeAlerta } from '@plataforma/alertas/alertas';
+import { avaliarAlertas, criarFontesDeAlerta, fontesLigadas } from '@plataforma/alertas/alertas';
 import { criarInicializadores, documentosIniciais } from './inicializadores';
 import { conferirModulos, ordenarModulos } from './modulo';
 import { criarPontosDeSlot } from './slots';
@@ -90,5 +90,18 @@ describe('inicializadores e alertas (D-73; E-13 e E-27 preparadas)', () => {
       { fonte: 'estoqueMinimo', nivel: 'info', mensagem: 'Anel abaixo do mínimo' },
     ]);
     expect(avaliarAlertas(fontes, {}, { hoje: '' })).toEqual([]);
+  });
+
+  it('as fontes ligadas são as de `ativo: true` no documento da configuração (F14-T02.c)', () => {
+    expect(
+      fontesLigadas({
+        validade: { ativo: true, diasAntecedencia: 30 },
+        estoqueMinimo: { ativo: false },
+        atualizadoEm: { segundos: 1 },
+        schemaVersao: 1,
+        nulo: null,
+      }),
+    ).toEqual({ validade: true });
+    expect(fontesLigadas({})).toEqual({});
   });
 });

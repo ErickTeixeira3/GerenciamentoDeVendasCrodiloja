@@ -41,6 +41,7 @@ export const MODULOS_DE_UI: readonly ModuloUiDef<ComponenteDaSecao, ComponenteDe
   UI_DO_ADMIN,
 ];
 
+/** As seções, com o recurso do plano herdado do módulo (F14-T02.c). */
 export const SECOES_DECLARADAS: readonly SecaoDoApp[] = montarSecoes(MODULOS_DE_UI);
 
 /** As abas das seções, declaradas pelos módulos (F5-T05.a), por seção e na ordem da barra. */
