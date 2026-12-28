@@ -103,8 +103,9 @@ export function criarRepositorioDoAdminV2(deps: {
   const leitorGlobal = deps.fonteDeDados.leitorGlobal();
   const uowGlobal = deps.fonteDeDados.unidadeGlobal();
 
+  // As operações do admin são da empresa: a sessão dela, sem loja (F14-T02, AF-48).
   const abrirEmpresa = (empresaId: string) => {
-    const sessao = deps.fonteDeDados.abrirSessao({ empresaId, lojaId: 'principal' });
+    const sessao = deps.fonteDeDados.abrirEmpresa(empresaId);
     const ent = criarEntidadesV2(
       chaves.empresas,
       {
@@ -235,7 +236,7 @@ export function criarRepositorioDoAdminV2(deps: {
     async registrarAcessoDaPlataforma(empresaId: string, motivo: string) {
       const validado = validarMotivoDeAcesso(motivo);
       if (!validado.ok) return falha(erroApp('dados.invalidos'));
-      const sessao = deps.fonteDeDados.abrirSessao({ empresaId, lojaId: 'principal' });
+      const sessao = deps.fonteDeDados.abrirEmpresa(empresaId);
       const id = deps.geradorDeId.novoId();
       const auditoriaId = idDaAuditoria('AcessoDaPlataforma', id, 1);
       return gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {

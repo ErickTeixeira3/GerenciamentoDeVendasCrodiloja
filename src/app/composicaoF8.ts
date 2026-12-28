@@ -72,11 +72,12 @@ export function criarServicosGlobaisF8(deps: {
 
   const usuario = criarRepositorioDeUsuario(chaveDaColecao(COLECAO_DE_USUARIOS), leitorGlobal, uowGlobal);
 
-  const criarContador = (fusoHorario: string) =>
+  /** Com o fuso da loja; sem ele, o contador da empresa, que não conta as vendas do mês (F14-T02, AF-48). */
+  const criarContador = (fusoHorario?: string) =>
     criarContadorDeUsoV2({
       usoAtual: criarContadoresV2(CHAVES_EMPRESA.usoAtual),
       usoDoMes: criarContadoresV2(CHAVES_EMPRESA.usoDoMes),
-      fusoHorario,
+      ...(fusoHorario === undefined ? {} : { fusoHorario }),
     });
 
   const criadorDeEmpresa = criarCriadorDeEmpresaV2({
@@ -116,14 +117,8 @@ export function criarServicosGlobaisF8(deps: {
   };
 
   const convitePublico = criarAceiteDeConvitePublico({
-    abrirEmpresa: (empresaId) => {
-      const s = deps.fonteDeDados.abrirSessao({ empresaId, lojaId: 'principal' });
-      return {
-        leitor: s.leitor,
-        unidadeDeTrabalho: s.unidadeDeTrabalho,
-        contadorDeUso: criarContador('America/Sao_Paulo'),
-      };
-    },
+    // O aceite é da empresa: sem loja inventada, e o contador só conta o membro (F14-T02, AF-48).
+    abrirEmpresa: (empresaId) => ({ ...deps.fonteDeDados.abrirEmpresa(empresaId), contadorDeUso: criarContador() }),
     gravacao: { geradorDeId: deps.geradorDeId, uid, appVersao: deps.appVersao, auditoria: CHAVES_EMPRESA.auditoria },
     relogio: deps.relogio,
     chaves: { membros: CHAVES_EQUIPE.membros, convites: CHAVES_EQUIPE.convites },

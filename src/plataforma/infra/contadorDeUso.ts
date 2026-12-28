@@ -11,7 +11,11 @@ export interface OpcoesDoContadorDeUso {
   readonly usoAtual: ContadoresV2;
   /** `empresa/Uso` (um documento por mês). */
   readonly usoDoMes: ContadoresV2;
-  readonly fusoHorario: string;
+  /**
+   * O fuso da loja, que dá o mês das vendas (D-67). Sem ele (as operações da empresa, sem loja: F14-T02, AF-48), as
+   * vendas do mês são recusadas.
+   */
+  readonly fusoHorario?: string;
 }
 
 export function criarContadorDeUsoV2(opcoes: OpcoesDoContadorDeUso): ContadorDeUso {
@@ -21,6 +25,7 @@ export function criarContadorDeUsoV2(opcoes: OpcoesDoContadorDeUso): ContadorDeU
         throw new Error(`Uso: recurso sem limite no plano: ${uso.recurso}`);
       }
       if (uso.recurso === 'vendasMes') {
+        if (opcoes.fusoHorario === undefined) throw new Error('Uso: as vendas do mês só contam com o fuso da loja');
         const mes = mesNoFuso(uso.em, opcoes.fusoHorario);
         opcoes.usoDoMes.incrementar(escritas, mes, { vendas: uso.quantidade }, uso.operacao);
       } else {

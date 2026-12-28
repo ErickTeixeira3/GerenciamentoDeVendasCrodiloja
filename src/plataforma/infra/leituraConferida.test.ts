@@ -18,6 +18,7 @@ import {
   criarConferenciaDeLeitura,
   destinoNosErrosDoApp,
   LIMITE_DE_PROBLEMAS,
+  type OndeDaLeitura,
   type ProblemaDeFormato,
 } from './leituraConferida';
 import { criarBancoEmMemoria } from './unidadeDeTrabalho/memoria';
@@ -60,7 +61,7 @@ function montar() {
   const banco = criarBancoEmMemoria({ agora: () => new Date('2026-12-28T12:00:00Z') });
   const conferencia = criarConferenciaDeLeitura(FORMATOS);
   const fonte = conferirFonteDeDados(criarFonteEmMemoria(banco, COLECOES), conferencia);
-  const problemas: (readonly [ProblemaDeFormato, ContextoDeTenancy | null])[] = [];
+  const problemas: (readonly [ProblemaDeFormato, OndeDaLeitura])[] = [];
   const ligar = () => conferencia.ligar((p, onde) => problemas.push([p, onde]));
   return { banco, conferencia, fonte, problemas, ligar, sessao: fonte.abrirSessao(CTX) };
 }
@@ -224,6 +225,25 @@ describe('leitura conferida', () => {
     lote.criar({ colecao: CHAVE, id: 'c3' }, V3);
     expect(lote.enviar().ok).toBe(true);
     expect(banco.ler(`${RAIZ}/Coisas/c3`)).toEqual(V3);
+  });
+
+  it('a sessão da empresa, sem loja, é conferida com a loja nula (F14-T02, AF-48)', async () => {
+    const { banco, fonte, problemas, ligar } = montar();
+    ligar();
+    banco.semear('Empresas/e1/Membros/u1', { schemaVersao: 2, uid: 'u1', ativo: true });
+    const empresa = fonte.abrirEmpresa('e1');
+    expect(await empresa.leitor.lerDocumento({ colecao: MEMBROS, id: 'u1' })).toMatchObject({ uid: 'u1' });
+    const r = await empresa.unidadeDeTrabalho.emTransacao(async (t) =>
+      sucesso(await t.ler({ colecao: MEMBROS, id: 'u1' })),
+    );
+    expect(r.ok).toBe(true);
+    expect(problemas).toEqual([
+      [
+        { colecao: MEMBROS, id: 'u1', problema: expect.any(String) },
+        { empresaId: 'e1', lojaId: null },
+      ],
+    ]);
+    await expect(empresa.leitor.lerDocumento({ colecao: CHAVE, id: 'c1' })).rejects.toThrow('não tem loja');
   });
 
   it('as leituras globais e as participações são conferidas sem empresa e loja', async () => {

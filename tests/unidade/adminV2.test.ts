@@ -57,7 +57,13 @@ describe('admin v2: planos, situação, AcessoDaPlataforma e ErrosApp (F8-T08, F
 
     let seq = 0;
     const repo = criarRepositorioDoAdminV2({
-      fonteDeDados: fonte,
+      // As operações do admin são da empresa: nenhuma abre uma loja (F14-T02, AF-48).
+      fonteDeDados: {
+        ...fonte,
+        abrirSessao: (contexto) => {
+          throw new Error(`o admin abriu a loja ${contexto.lojaId}`);
+        },
+      },
       errosApp: errosRepo,
       geradorDeId: { novoId: () => `id-${++seq}` },
       relogio,

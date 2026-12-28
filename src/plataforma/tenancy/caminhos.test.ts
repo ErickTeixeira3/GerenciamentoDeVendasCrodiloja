@@ -3,7 +3,7 @@
 // (tests/unidade/modulos.test.ts) confere as declarações reais.
 import { describe, expect, it } from 'vitest';
 import { criarRegistroDeColecoes, declararColecao } from '../registros/colecoes';
-import { criarCaminhos, type LayoutDeCaminhos } from './caminhos';
+import { criarCaminhos, criarCaminhosDaEmpresa, type LayoutDeCaminhos } from './caminhos';
 
 const RAIZ = { empresaId: 'crodiloja', lojaId: 'principal' };
 const colecoes = criarRegistroDeColecoes([
@@ -83,6 +83,30 @@ describe('layout empresas (v2, a partir da F6-T02)', () => {
   it('collectionGroup só em empresa/Membros', () => {
     expect(empresas.grupoDeColecoes('empresa/Membros')).toBe('Membros');
     expect(() => empresas.grupoDeColecoes('loja/Vendas')).toThrow('collectionGroup só em empresa/Membros');
+  });
+});
+
+describe('caminhos só da empresa, sem loja (F14-T02, AF-48)', () => {
+  const daEmpresa = criarCaminhosDaEmpresa({ tipo: 'empresas' }, 'emp1', colecoes);
+
+  it('coleções da empresa e globais, documentos e versões', () => {
+    expect(daEmpresa.colecao('empresa/Produtos')).toBe('Empresas/emp1/Produtos');
+    expect(daEmpresa.documento('empresa/Membros', 'u1')).toBe('Empresas/emp1/Membros/u1');
+    expect(daEmpresa.versao('empresa/Produtos', 'p1', 2)).toBe('Empresas/emp1/Produtos/p1/Versoes/2');
+    expect(daEmpresa.colecao('global/Sistema')).toBe('Sistema');
+  });
+
+  it('coleção de loja é recusada: nenhuma loja é inventada', () => {
+    expect(() => daEmpresa.colecao('loja/Vendas')).toThrow('esta sessão não tem loja');
+    expect(() => daEmpresa.documento('loja/Configuracoes/formasPagamento')).toThrow('esta sessão não tem loja');
+  });
+
+  it('no layout raiz, só a empresa da raiz; o id da empresa é conferido', () => {
+    const naRaiz = criarCaminhosDaEmpresa(layoutRaiz, 'crodiloja', colecoes);
+    expect(naRaiz.colecao('empresa/Produtos')).toBe('Produtos');
+    expect(() => naRaiz.colecao('loja/Origens')).toThrow('esta sessão não tem loja');
+    expect(() => criarCaminhosDaEmpresa(layoutRaiz, 'outra', colecoes)).toThrow('não outra/(sem loja)');
+    expect(() => criarCaminhosDaEmpresa({ tipo: 'empresas' }, 'a/b', colecoes)).toThrow('empresaId inválido');
   });
 });
 

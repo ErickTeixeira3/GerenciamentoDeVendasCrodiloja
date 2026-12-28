@@ -118,11 +118,13 @@ describe('equipe/infra/repositoriosV2 (F8-T01 e F8-T11)', () => {
     expect(conv.ok).toBe(true);
     if (!conv.ok) return;
 
+    // Como a composição (F14-T02, AF-48): a sessão da empresa, sem loja, e o contador sem o fuso de uma loja.
+    const contadorDaEmpresa = criarContadorDeUsoV2({
+      usoAtual: criarContadoresV2(USO_ATUAL),
+      usoDoMes: criarContadoresV2(USO_MES),
+    });
     const publico = criarAceiteDeConvitePublico({
-      abrirEmpresa: (empresaId) => {
-        const s = fonte.abrirSessao({ empresaId, lojaId: 'principal' });
-        return { leitor: s.leitor, unidadeDeTrabalho: s.unidadeDeTrabalho, contadorDeUso };
-      },
+      abrirEmpresa: (empresaId) => ({ ...fonte.abrirEmpresa(empresaId), contadorDeUso: contadorDaEmpresa }),
       gravacao: { geradorDeId, uid: () => 'u-novo', appVersao: '0.0.0+test', auditoria: AUDITORIA },
       relogio,
       chaves: { membros: CHAVES.membros, convites: CHAVES.convites },

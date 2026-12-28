@@ -248,6 +248,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0222](#r-0222) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`) publicada na produção: Hosting `a279509cd8946cd4` do `02f5299` (rollback `4a59d9bed682d572`; regras, índices e versão mínima sem mudança), fumaça ok, backup `2026-12-28-pos-r11` auditado e tag local `v2.0.3`; a F13 está publicada | **Sim** (hosting) |
 | [R-0223](#r-0223) | 2026-12-28 | F14 | Liberação da F14: decisões D-100 a D-104 (esquemas no app, achados do mapeamento, leitura do uso, equivalentes do §4.2 e porta de vendas) e os achados AF-48 a AF-53 | Não |
 | [R-0224](#r-0224) | 2026-12-28 | F14-T01 | Leitura conferida: cada documento lido passa pelo formato da coleção (esquema `zod/mini` e conversão pela `schemaVersao`) antes dos mappers, e o que estiver fora dele vai uma vez para o `ErrosApp`; dados do cache só convertidos; resumos 2 → 3; empresa num `formatoDosDados` desconhecido não abre; SHELL-40; depois do login 261 kB e total 477,5 kB (D-100) | Não |
+| [R-0225](#r-0225) | 2026-12-28 | F14-T02.a | Operações da empresa sem loja inventada: o admin e o aceite do convite abrem a sessão da empresa (`abrirEmpresa`, sem loja; coleção de loja recusada) no lugar da loja `'principal'`, e o contador de uso sem fuso recusa as vendas do mês (AF-48); divisão da T02 em T02.a a T02.f | Não |
 
 ## Modelo de entrada
 
@@ -8014,3 +8015,39 @@ Copie o bloco abaixo para cada entrada nova.
   - F14-T02;
   - o AF-49 (`Uso/atual` lido do cache, incompleto depois de um `merge`) fica com a F14-T03, como planejado;
   - o AF-40 (o R-0120 diz que os mappers importam os esquemas) fica com a F15-T04: desde esta entrada, a leitura confere pelos esquemas antes dos mappers.
+
+## R-0225
+
+**2026-12-28 · F14-T02.a · Operações da empresa sem loja inventada: a sessão da empresa e o contador de uso sem fuso (AF-48)**
+
+- **Decisões e IDs:** F14-T02 (subtarefa a); AF-48 (e a parte do AF-29 sobre o `composicaoF8.ts`); §4.7; D-67 (fuso da loja); AGENTS §2.15 (sem valor sentinela).
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0225)` na mensagem, sem a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção nem na homologação.
+- **Divisão da T02** (registrada na ficha do plano): T02.a (esta, AF-48), T02.b (registros montados no `app/`), T02.c (`requerRecurso` e fontes de alerta), T02.d (gates na `plataforma/ui` e nas telas), T02.e (provedores do `AppShell` por um ponto de extensão) e T02.f (o módulo de `tests/extensao/` pelo app montado).
+- **O que foi feito:**
+  1. **Caminhos da empresa** (`src/plataforma/tenancy/caminhos.ts`): o corpo de `criarCaminhos` virou `montarCaminhos(layout, empresaId, lojaId | null, colecoes)`. Com a loja `null`, uma coleção de loja é recusada ("esta sessão não tem loja"). Saem dele:
+     - `criarCaminhos`, que monta o mesmo que antes, com o `layout` e o `contexto`;
+     - `criarCaminhosDaEmpresa(layout, empresaId, colecoes)`, novo. No layout `raiz`, só a empresa da raiz é aceita.
+  2. **`FonteDeDados.abrirEmpresa(empresaId)`** (`src/plataforma/infra/fonteDeDados.ts`): devolve a Unidade de Trabalho e o leitor da empresa (`DadosDaEmpresa`), no Firestore e em memória. A leitura conferida da R-0224 (`src/plataforma/infra/leituraConferida.ts`) também a envolve. O lugar da leitura (`OndeDaLeitura`) aceita a loja `null`, e o `ErrosApp` recebe `lojaId: null`.
+  3. **Admin** (`src/modulos/admin/infra/repositoriosV2.ts`): o `abrirEmpresa` (alterar a situação e o plano da empresa) e o `registrarAcessoDaPlataforma` usam a sessão da empresa no lugar de `abrirSessao({ empresaId, lojaId: 'principal' })`.
+  4. **Aceite do convite** (`src/app/composicaoF8.ts`): o `abrirEmpresa` do `criarAceiteDeConvitePublico` usa a sessão da empresa e um contador sem fuso, no lugar da loja `'principal'` e do fuso `America/Sao_Paulo` fixos.
+  5. **Contador de uso** (`src/plataforma/infra/contadorDeUso.ts`): o `fusoHorario` ficou opcional. Sem ele, as vendas do mês são recusadas ("Uso: as vendas do mês só contam com o fuso da loja"), porque o mês delas depende do fuso da loja (D-67). O `criarContador` do `composicaoF8.ts` recebe o fuso quando há loja: a criação de empresa e de loja continua passando o fuso da loja nova.
+- **Sem mudança de caminho:** as gravações do admin e do aceite já iam só para coleções da empresa (`Empresas/{e}` e `Empresas/{e}/{Auditoria,Convites,Membros,Uso}`). Os caminhos são os mesmos, e as regras não mudaram. O que muda é que um caminho de loja aberto por essas operações passa a ser recusado, em vez de ir para uma loja `principal` que pode não existir.
+- **Fica como está (fora do AF-48):**
+  - o id `principal` da primeira loja e do primeiro depósito de uma empresa nova (`empresaRegras.ts:106` e os inicializadores de `estoque` e `pagamentos`), que são o padrão de criação;
+  - a reserva de `'principal'` na `TelaDeAdmin.tsx:115`, para uma empresa sem loja nenhuma, o que não acontece: toda empresa nasce com uma.
+- **Testes:**
+  - `src/plataforma/tenancy/caminhos.test.ts` (3, novos): coleções da empresa e globais, coleção de loja recusada, e layout `raiz` com o id conferido;
+  - `src/plataforma/infra/contadorDeUso.test.ts` (1, novo): o contador da empresa conta os membros e recusa as vendas do mês;
+  - `src/plataforma/infra/leituraConferida.test.ts` (1, novo): a sessão da empresa conferida com a loja `null`, inclusive na transação, e a coleção de loja recusada;
+  - `tests/unidade/adminV2.test.ts`: a fonte do teste lança se o admin abrir uma loja, e as operações passam;
+  - `src/modulos/equipe/infra/repositoriosV2.test.ts`: o aceite do convite monta a empresa como a composição, com a sessão da empresa e o contador sem fuso.
+- **Verificações:**
+  - `npm run test:integracao`: 55 aprovados;
+  - `npm run test:e2e`: `76` aprovados (10,8 min);
+  - o `verify` roda no pre-commit.
+- **MAPA:** linha nova "Operações da empresa que abriam a loja `'principal'`". Matriz e checklist sem mudança: nada muda para quem usa.
+- **Plano:** F14-T02 em andamento, com a divisão; T02.a concluída (R-0225).
+- **Impacto em dados de produção:** nenhum (nada publicado; a F14 sai na R12, D-99).
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T02.b.

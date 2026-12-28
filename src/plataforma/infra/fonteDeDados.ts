@@ -9,6 +9,7 @@ import type { Registro } from '../registros/registro';
 import type { UnidadeDeTrabalho } from '../aplicacao/unidadeDeTrabalho';
 import {
   criarCaminhos,
+  criarCaminhosDaEmpresa,
   criarCaminhosGlobais,
   type Caminhos,
   type ContextoDeTenancy,
@@ -32,8 +33,13 @@ export interface DadosDaSessao {
   readonly leitor: Leitor;
 }
 
+/** A sessão da empresa, sem loja (F14-T02, AF-48): uma coleção de loja é recusada. */
+export type DadosDaEmpresa = Omit<DadosDaSessao, 'caminhos'>;
+
 export interface FonteDeDados {
   abrirSessao(contexto: ContextoDeTenancy): DadosDaSessao;
+  /** Só a empresa, para as operações que não são de uma loja (o admin, o aceite do convite). */
+  abrirEmpresa(empresaId: string): DadosDaEmpresa;
   /** Leitor só das coleções globais e do grupo `Membros` (F4-T06.a, F6-T02.f). */
   leitorGlobal(): Leitor;
   /** Unidade de Trabalho só para coleções globais (F8: `Usuarios`, `ErrosApp`, `Planos`). */
@@ -57,6 +63,13 @@ export function criarFonteFirestore(
         leitor: criarLeitorFirestore(db, caminhos),
       };
     },
+    abrirEmpresa(empresaId) {
+      const caminhos = criarCaminhosDaEmpresa(layout, empresaId, colecoes);
+      return {
+        unidadeDeTrabalho: criarUnidadeDeTrabalhoFirestore(db, caminhos),
+        leitor: criarLeitorFirestore(db, caminhos),
+      };
+    },
     leitorGlobal: () => criarLeitorFirestore(db, globais),
     unidadeGlobal: () => criarUnidadeDeTrabalhoFirestore(db, globais),
     leitorDeParticipacoes: (chaves) => criarLeituraDasParticipacoesFirestore(db, globais, chaves),
@@ -74,6 +87,13 @@ export function criarFonteEmMemoria(
       const caminhos = criarCaminhos(layout, contexto, colecoes);
       return {
         caminhos,
+        unidadeDeTrabalho: criarUnidadeDeTrabalhoEmMemoria(banco, caminhos),
+        leitor: criarLeitorEmMemoria(banco, caminhos),
+      };
+    },
+    abrirEmpresa(empresaId) {
+      const caminhos = criarCaminhosDaEmpresa(layout, empresaId, colecoes);
+      return {
         unidadeDeTrabalho: criarUnidadeDeTrabalhoEmMemoria(banco, caminhos),
         leitor: criarLeitorEmMemoria(banco, caminhos),
       };

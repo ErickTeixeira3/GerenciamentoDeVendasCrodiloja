@@ -2391,7 +2391,14 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Aceite:**
     - o módulo de `tests/extensao/` passa pelo app montado, sem editar `modulos/`;
     - `check:dependencias` verde.
-  - Status: planejada.
+  - **Divisão** (R-0225), um commit por subtarefa:
+    - **T02.a:** o AF-48. As operações da empresa (o admin e o aceite do convite) abrem a sessão da empresa, sem loja, e o contador de uso dela não recebe fuso;
+    - **T02.b:** os registros congelados dentro dos módulos passam a ser montados no `app/`, e o registro de relatórios é instanciado;
+    - **T02.c:** o `requerRecurso` chega às seções, às abas e aos módulos de interface, e as fontes de alerta são montadas;
+    - **T02.d:** o `PermissaoGate` e o `RecursoGate` vão para a `plataforma/ui` e são usados nas telas;
+    - **T02.e:** os provedores do `AppShell` entram por um ponto de extensão;
+    - **T02.f:** o módulo de `tests/extensao/` passa pelo app montado.
+  - Status: em andamento. T02.a concluída (R-0225).
 - **F14-T03 · Limites do plano na tela** (AF-28, AF-49, §4.6, D-59, D-102).
   - **Sessão:** carrega `Uso/atual`, que as regras passam a deixar ler a quem pode criar um cadastro com limite (D-102).
   - **Formulários com limite:** mostram "N de M" antes de salvar e exigem conexão.

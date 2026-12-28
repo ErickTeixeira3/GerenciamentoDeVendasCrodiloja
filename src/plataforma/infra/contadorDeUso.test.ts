@@ -68,3 +68,19 @@ describe('criarContadorDeUsoV2', () => {
     ).toThrow(/recurso extra inválido/);
   });
 });
+
+describe('contador da empresa, sem o fuso de uma loja (F14-T02, AF-48)', () => {
+  it('conta os cadastros em Uso/atual e recusa as vendas do mês, que só contam no fuso da loja', () => {
+    const chamadas: unknown[] = [];
+    const alvo = (nome: string): ContadoresV2 => ({
+      incrementar: (_escritas, id, deltas) => chamadas.push({ alvo: nome, id, deltas }),
+    });
+    const contador = criarContadorDeUsoV2({ usoAtual: alvo('atual'), usoDoMes: alvo('mes') });
+    const em = new Date('2026-12-28T12:00:00Z');
+    contador.contar({} as Escritas, { recurso: 'membros', quantidade: 1, em, operacao: 'Membro-u1-1' });
+    expect(chamadas).toEqual([{ alvo: 'atual', id: undefined, deltas: { membros: 1 } }]);
+    expect(() =>
+      contador.contar({} as Escritas, { recurso: 'vendasMes', quantidade: 1, em, operacao: 'Venda-1' }),
+    ).toThrow('Uso: as vendas do mês só contam com o fuso da loja');
+  });
+});

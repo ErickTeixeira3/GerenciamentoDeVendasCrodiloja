@@ -5,12 +5,14 @@
 import type { RegistradorDeErros } from '../aplicacao/registradorDeErros';
 import type { Alvo, Dados, Transacao, UnidadeDeTrabalho } from '../aplicacao/unidadeDeTrabalho';
 import { sucesso } from '../dominio/erros';
-import type { ContextoDeTenancy } from '../tenancy/caminhos';
 import { lerNoFormato, type FormatoDeLeitura } from './esquemas/formato';
 import { saoProvisorios } from './dadosProvisorios';
 import type { FonteDeDados } from './fonteDeDados';
 import type { DocumentoLido, Leitor } from './leitura';
 import type { ChavesDasParticipacoes, LeituraDasParticipacoesV2 } from './participacoes/v2';
+
+/** A empresa e a loja da leitura: sem loja na sessão da empresa, e `null` nas leituras globais. */
+export type OndeDaLeitura = { readonly empresaId: string; readonly lojaId: string | null } | null;
 
 export interface ProblemaDeFormato {
   readonly colecao: string;
@@ -19,11 +21,11 @@ export interface ProblemaDeFormato {
 }
 
 /** Para onde vai o problema; `onde` é a empresa e a loja da sessão (`null` nas leituras globais). */
-export type DestinoDosProblemas = (problema: ProblemaDeFormato, onde: ContextoDeTenancy | null) => void;
+export type DestinoDosProblemas = (problema: ProblemaDeFormato, onde: OndeDaLeitura) => void;
 
 export interface ConferenciaDeLeitura {
   /** Os dados no formato atual (convertidos), ou os mesmos dados quando não há formato ou estão fora dele. */
-  conferir(colecao: string, id: string, dados: Dados, onde: ContextoDeTenancy | null, daVersao?: boolean): Dados;
+  conferir(colecao: string, id: string, dados: Dados, onde: OndeDaLeitura, daVersao?: boolean): Dados;
   /** Liga o destino dos problemas; os de antes (até o limite) vão na hora. */
   ligar(destino: DestinoDosProblemas): void;
 }
@@ -36,10 +38,10 @@ const LIMITE_DE_VALIDOS = 5000;
 export function criarConferenciaDeLeitura(formatos: Readonly<Record<string, FormatoDeLeitura>>): ConferenciaDeLeitura {
   const validos = new Map<string, string>();
   const vistos = new Set<string>();
-  let pendentes: { readonly problema: ProblemaDeFormato; readonly onde: ContextoDeTenancy | null }[] = [];
+  let pendentes: { readonly problema: ProblemaDeFormato; readonly onde: OndeDaLeitura }[] = [];
   let destino: DestinoDosProblemas | null = null;
 
-  const anotar = (problema: ProblemaDeFormato, onde: ContextoDeTenancy | null) => {
+  const anotar = (problema: ProblemaDeFormato, onde: OndeDaLeitura) => {
     const chave = `${problema.colecao}|${problema.problema}`;
     if (vistos.has(chave) || vistos.size >= LIMITE_DE_PROBLEMAS) return;
     vistos.add(chave);
@@ -93,11 +95,7 @@ const conferirDoAlvo = (conferir: Conferir, alvo: Alvo, dados: Dados | null, daV
   dados === null ? null : conferir(alvo.colecao, alvo.id ?? '', dados, daVersao);
 
 /** O leitor com cada documento conferido pelo formato da coleção. */
-export function conferirLeitor(
-  leitor: Leitor,
-  conferencia: ConferenciaDeLeitura,
-  onde: ContextoDeTenancy | null,
-): Leitor {
+export function conferirLeitor(leitor: Leitor, conferencia: ConferenciaDeLeitura, onde: OndeDaLeitura): Leitor {
   const conferir: Conferir = (colecao, id, dados, daVersao) => conferencia.conferir(colecao, id, dados, onde, daVersao);
   return {
     ouvirColecao: (chave, ordem, aoMudar, aoFalhar) =>
@@ -143,7 +141,7 @@ export function conferirLeitor(
 export function conferirUnidade(
   unidade: UnidadeDeTrabalho,
   conferencia: ConferenciaDeLeitura,
-  onde: ContextoDeTenancy | null,
+  onde: OndeDaLeitura,
 ): UnidadeDeTrabalho {
   const conferir: Conferir = (colecao, id, dados, daVersao) => conferencia.conferir(colecao, id, dados, onde, daVersao);
   const transacao = (t: Transacao): Transacao => ({
@@ -184,7 +182,7 @@ function conferirParticipacoes(
   };
 }
 
-/** A fonte de dados com todas as leituras conferidas: as da sessão, as globais e as das participações. */
+/** A fonte de dados com todas as leituras conferidas: as da sessão, as da empresa, as globais e as das participações. */
 export function conferirFonteDeDados(fonte: FonteDeDados, conferencia: ConferenciaDeLeitura): FonteDeDados {
   return {
     abrirSessao(contexto) {
@@ -193,6 +191,14 @@ export function conferirFonteDeDados(fonte: FonteDeDados, conferencia: Conferenc
         caminhos: sessao.caminhos,
         unidadeDeTrabalho: conferirUnidade(sessao.unidadeDeTrabalho, conferencia, contexto),
         leitor: conferirLeitor(sessao.leitor, conferencia, contexto),
+      };
+    },
+    abrirEmpresa(empresaId) {
+      const empresa = fonte.abrirEmpresa(empresaId);
+      const onde = { empresaId, lojaId: null };
+      return {
+        unidadeDeTrabalho: conferirUnidade(empresa.unidadeDeTrabalho, conferencia, onde),
+        leitor: conferirLeitor(empresa.leitor, conferencia, onde),
       };
     },
     leitorGlobal: () => conferirLeitor(fonte.leitorGlobal(), conferencia, null),

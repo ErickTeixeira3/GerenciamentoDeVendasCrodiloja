@@ -48,24 +48,32 @@ function exigirId(id: string, oQue: string): string {
   return id;
 }
 
-export function criarCaminhos(
+/**
+ * Os caminhos de uma empresa e, com `lojaId`, de uma loja dela. Sem loja (`null`), uma coleção de loja é recusada: é a
+ * sessão da empresa, das operações que não são de uma loja (F14-T02, AF-48).
+ */
+function montarCaminhos(
   layout: LayoutDeCaminhos,
-  contexto: ContextoDeTenancy,
+  empresaIdBruto: string,
+  lojaIdBruto: string | null,
   colecoes: Registro<DeclaracaoDeColecao>,
-): Caminhos {
-  const empresaId = exigirId(contexto.empresaId, 'empresaId');
-  const lojaId = exigirId(contexto.lojaId, 'lojaId');
+): Omit<Caminhos, 'layout' | 'contexto'> {
+  const empresaId = exigirId(empresaIdBruto, 'empresaId');
+  const lojaId = lojaIdBruto === null ? null : exigirId(lojaIdBruto, 'lojaId');
   if (
     layout.tipo === 'raiz' &&
-    (layout.contextoDaRaiz.empresaId !== empresaId || layout.contextoDaRaiz.lojaId !== lojaId)
+    (layout.contextoDaRaiz.empresaId !== empresaId || (lojaId !== null && layout.contextoDaRaiz.lojaId !== lojaId))
   ) {
     throw new Error(
       `Caminhos: o layout raiz só atende ${layout.contextoDaRaiz.empresaId}/${layout.contextoDaRaiz.lojaId}, ` +
-        `não ${empresaId}/${lojaId}`,
+        `não ${empresaId}/${lojaId ?? '(sem loja)'}`,
     );
   }
 
   const baseDoEscopo = (d: DeclaracaoDeColecao): string => {
+    if (d.escopo === 'loja' && lojaId === null) {
+      throw new Error(`Caminhos da empresa: ${d.escopo}/${d.nome} é de uma loja, e esta sessão não tem loja`);
+    }
     if (d.escopo === 'global') return d.nome;
     if (layout.tipo === 'raiz') return d.nomeNaRaiz ?? d.nome;
     const daEmpresa = `Empresas/${empresaId}`;
@@ -83,8 +91,6 @@ export function criarCaminhos(
   };
 
   return {
-    layout: layout.tipo,
-    contexto: { empresaId, lojaId },
     colecao(chave) {
       const d = colecoes.exigir(chave);
       if (d.documento) throw new Error(`Caminhos: ${chave} é declarada por documento; use documento("${chave}")`);
@@ -98,6 +104,27 @@ export function criarCaminhos(
     },
     grupoDeColecoes: (chave) => nomeDoGrupo(colecoes, chave),
   };
+}
+
+export function criarCaminhos(
+  layout: LayoutDeCaminhos,
+  contexto: ContextoDeTenancy,
+  colecoes: Registro<DeclaracaoDeColecao>,
+): Caminhos {
+  const caminhos = montarCaminhos(layout, contexto.empresaId, contexto.lojaId, colecoes);
+  return { ...caminhos, layout: layout.tipo, contexto: { empresaId: contexto.empresaId, lojaId: contexto.lojaId } };
+}
+
+/**
+ * Os caminhos só da empresa, sem loja (F14-T02, AF-48): as operações da empresa (o admin, o aceite do convite) não
+ * abrem uma loja que pode não existir. Uma coleção de loja é recusada.
+ */
+export function criarCaminhosDaEmpresa(
+  layout: LayoutDeCaminhos,
+  empresaId: string,
+  colecoes: Registro<DeclaracaoDeColecao>,
+): CaminhosDeLeitura {
+  return montarCaminhos(layout, empresaId, null, colecoes);
 }
 
 /**
