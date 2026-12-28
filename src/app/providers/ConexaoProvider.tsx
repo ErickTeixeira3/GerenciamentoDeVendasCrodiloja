@@ -1,22 +1,14 @@
 // Fornece o estado de conexão do aparelho e alerta de desvio do relógio (F4-T03.e, F9-T05).
-import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { conferirDesvioDeRelogio, type ResultadoDesvioRelogio } from '@plataforma/infra/sync/desvioDeRelogio';
+import { useOnline } from '@plataforma/ui/hooks/useOnline';
 import { ContextoDaConexao } from './conexao';
-
-const assinar = (avisar: () => void) => {
-  window.addEventListener('online', avisar);
-  window.addEventListener('offline', avisar);
-  return () => {
-    window.removeEventListener('online', avisar);
-    window.removeEventListener('offline', avisar);
-  };
-};
 
 const ESTADO_INICIAL: ResultadoDesvioRelogio = { desajustado: false, desvioMs: 0 };
 
 export function ConexaoProvider({ children }: { readonly children: ReactNode }) {
-  const online = useSyncExternalStore(assinar, () => navigator.onLine);
+  const online = useOnline();
   const [desvio, setDesvio] = useState<ResultadoDesvioRelogio>(ESTADO_INICIAL);
 
   useEffect(() => {

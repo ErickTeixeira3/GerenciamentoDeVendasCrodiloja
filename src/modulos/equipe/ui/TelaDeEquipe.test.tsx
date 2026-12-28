@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACOES_DA_PLATAFORMA, montarAcoes, resolverPermissoes } from '@plataforma/acesso/acesso';
 import { sucesso } from '@plataforma/dominio/erros';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
+import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { criarStoreDaSessao } from '@plataforma/ui/sessao/store';
 
@@ -178,5 +179,54 @@ describe('TelaDeEquipe: um titular só (F12-T03, D-93)', () => {
     await user.click(screen.getAllByRole('button', { name: 'Desativar' })[0] as HTMLElement);
     expect(salvarMembro).toHaveBeenCalledTimes(1);
     expect(erros).toEqual(['A empresa precisa manter ao menos um titular ativo.']);
+  });
+});
+
+describe('TelaDeEquipe: o limite de membros do plano (F14-T03.c)', () => {
+  it('o membro novo mostra o "N de M" e não salva com o limite atingido; editar um membro não conta', async () => {
+    const user = userEvent.setup();
+    const repo: RepositorioDeEquipe = {
+      listarMembros: async () =>
+        sucesso([
+          {
+            uid: 'u-vend',
+            nome: 'João Vendedor',
+            papelEmpresa: null,
+            lojas: { principal: 'vendedor' },
+            permissoes: resolverPermissoes(null, { principal: 'vendedor' }),
+            ativo: true,
+            versao: 1,
+          },
+        ]),
+      listarLojas: async () => sucesso([{ id: 'principal', nome: 'Loja Principal', situacao: 'ativa' }]),
+      salvarMembro: vi.fn<RepositorioDeEquipe['salvarMembro']>(async () => sucesso(undefined)),
+      listarConvites: async () => sucesso([]),
+      criarConvite: vi.fn<RepositorioDeEquipe['criarConvite']>(),
+      cancelarConvite: vi.fn<RepositorioDeEquipe['cancelarConvite']>(async () => sucesso(undefined)),
+    };
+    const sessao = criarStoreDaSessao(
+      { uid: 'u-tit', email: 'maria@teste.local' },
+      { uid: 'u-tit', empresaId: 'crodiloja', lojaId: 'principal' },
+      { admin: false, permissoes: resolverPermissoes('titular', {}) },
+      ACOES,
+      {},
+      { limites: { membros: 2 } },
+    );
+    sessao.getState().receberUso({ membros: 2 });
+    render(
+      <ProvedorDaSessao store={sessao}>
+        <ProvedorDaEquipe valor={{ repositorio: repo }}>
+          <TelaDeEquipe />
+        </ProvedorDaEquipe>
+      </ProvedorDaSessao>,
+    );
+    expect(await screen.findByText('João Vendedor')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: t('equipe.novoMembro') }));
+    expect(screen.getByText('Limite do plano atingido: 2 de 2 membros')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t('equipe.salvar') })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: t('equipe.cancelar') }));
+    await user.click(screen.getByRole('button', { name: 'Editar' }));
+    expect(screen.queryByText(/do plano/)).toBeNull();
+    expect(screen.getByRole('button', { name: t('equipe.salvar') })).toBeEnabled();
   });
 });

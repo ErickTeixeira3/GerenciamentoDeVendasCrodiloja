@@ -24,8 +24,9 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * coleções e as conversões entram no bloco de depois do login, medidos em 476,57 kB e 259,96 kB; `todos` na F14-T02.c,
  * R-0227, pelas fontes de alerta montadas na faixa de avisos do shell e pelo recurso do plano nas seções e nas abas,
  * medido em 477,54 kB; `todos` e `depoisDoLogin` na F14-T03.b, R-0232, pela conferência do limite do plano no servidor
- * e pelo uso do plano na sessão, medidos em 478,57 kB e 261,37 kB; as seções e as abas pelo arquivo da tela carregada
- * sob demanda.
+ * e pelo uso do plano na sessão, medidos em 478,57 kB e 261,37 kB; `todos` e as abas de produtos e de estoque na
+ * F14-T03.c, R-0233, pelo "N de M" do plano nos formulários com limite (`UsoDoPlano` e `useLimitesDoCadastro`), medidos
+ * em 479,7 kB, 14,41 kB e 20,73 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 140,
@@ -36,10 +37,10 @@ const LIMITES = {
     'src/modulos/vendas/ui/historico/TelaDoHistorico.tsx': 16,
     'src/modulos/relatorios/ui/SlotIndicadoresDoHistorico.tsx': 1,
     'src/modulos/catalogo/ui/TelaDeProdutos.tsx': 1,
-    'src/modulos/catalogo/ui/produtos/AbaDeProdutos.tsx': 14,
+    'src/modulos/catalogo/ui/produtos/AbaDeProdutos.tsx': 14.5,
     'src/modulos/catalogo/ui/taxonomia/AbaDeCategorias.tsx': 4.5,
     'src/modulos/catalogo/ui/taxonomia/AbaDeColecoes.tsx': 4.5,
-    'src/modulos/estoque/ui/estoque/AbaDeEstoque.tsx': 20.5,
+    'src/modulos/estoque/ui/estoque/AbaDeEstoque.tsx': 21,
     'src/modulos/estoque/ui/slots/SlotEstoqueDoCard.tsx': 1.5,
     'src/modulos/estoque/ui/slots/SlotDefinirEstoque.tsx': 9,
     'src/modulos/precificacao/ui/precos/TelaDePrecos.tsx': 1.5,
@@ -50,7 +51,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 479,
+  todos: 480,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

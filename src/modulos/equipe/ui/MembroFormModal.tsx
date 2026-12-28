@@ -3,6 +3,8 @@ import { useState, type FormEvent } from 'react';
 import type { PapelDaEmpresa, PapelDaLoja } from '@plataforma/acesso/acesso';
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
+import { UsoDoPlano } from '@plataforma/ui/sessao/UsoDoPlano';
+import { useLimitesDoCadastro } from '@plataforma/ui/sessao/useLimitesDoCadastro';
 
 import type { LojaDaEquipe } from '../aplicacao/equipe';
 import type { EntradaDeMembro, EscopoDeGestao, MembroDaEquipe } from '../aplicacao/membros';
@@ -27,6 +29,8 @@ export function MembroFormModal({ aberto, aoFechar, membro, lojas, lojaAtualId, 
     return escopo === 'vendedores' ? { [lojaAtualId]: 'vendedor' } : {};
   });
   const [salvando, setSalvando] = useState(false);
+  // O membro novo, ativo, conta no plano: o "N de M" e, com limite, só com conexão (F14-T03.c; plano §4.6).
+  const limites = useLimitesDoCadastro(membro ? [] : ['membros']);
 
   const lojasVisiveis = escopo === 'vendedores' ? lojas.filter((l) => l.id === lojaAtualId) : lojas;
 
@@ -99,11 +103,12 @@ export function MembroFormModal({ aberto, aoFechar, membro, lojas, lojaAtualId, 
               </div>
             ))}
           </div>
+          <UsoDoPlano limites={limites} />
           <div className={css.rodape}>
             <button type="button" onClick={aoFechar} className={css.secundario}>
               {t('equipe.cancelar')}
             </button>
-            <button type="submit" disabled={salvando} className={css.primario}>
+            <button type="submit" disabled={salvando || !limites.podeSalvar} className={css.primario}>
               {t('equipe.salvar')}
             </button>
           </div>

@@ -1,0 +1,16 @@
+.uso {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
+.linha {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.cheio {
+  font-weight: 600;
+  color: var(--danger);
+}

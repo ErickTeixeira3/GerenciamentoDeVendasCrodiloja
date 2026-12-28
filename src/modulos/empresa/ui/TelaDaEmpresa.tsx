@@ -8,6 +8,8 @@ import { toast } from '@plataforma/ui/avisos/toast';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { PermissaoGate } from '@plataforma/ui/sessao/PermissaoGate';
+import { UsoDoPlano } from '@plataforma/ui/sessao/UsoDoPlano';
+import { useLimitesDoCadastro } from '@plataforma/ui/sessao/useLimitesDoCadastro';
 
 import type { DadosDaEmpresaParaTela } from '../aplicacao/empresa';
 import { podeEncerrarLoja } from '../aplicacao/empresaRegras';
@@ -35,6 +37,8 @@ export function TelaDaEmpresa() {
   // A loja de uma tentativa que falhou (F11-T07.b, AF-09): com o mesmo nome, a nova tentativa termina a mesma loja.
   const [tentativa, setTentativa] = useState<{ readonly nome: string; readonly lojaId: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  // A loja nova conta no plano: o "N de M" e, com limite, só com conexão (F14-T03.c; plano §4.6).
+  const limitesDaLoja = useLimitesDoCadastro(['lojas']);
 
   const recarregar = useCallback(async () => {
     const r = await repositorio.carregar();
@@ -268,11 +272,12 @@ export function TelaDaEmpresa() {
             <span className={css.rotuloUso}>{t('empresa.campo.nomeLoja')}</span>
             <input value={nomeLoja} onChange={(e) => setNomeLoja(e.target.value)} required className={css.entrada} />
           </label>
+          <UsoDoPlano limites={limitesDaLoja} />
           <div className={css.acoes}>
             <button type="button" onClick={() => setModalLoja(false)} className={css.secundario}>
               {t('equipe.cancelar')}
             </button>
-            <button type="submit" disabled={ocupado} className={css.primario}>
+            <button type="submit" disabled={ocupado || !limitesDaLoja.podeSalvar} className={css.primario}>
               {t('empresa.criarLoja')}
             </button>
           </div>

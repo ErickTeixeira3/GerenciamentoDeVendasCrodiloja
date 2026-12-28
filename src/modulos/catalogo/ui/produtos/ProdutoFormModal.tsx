@@ -4,9 +4,12 @@
 import { Loader2, X } from 'lucide-react';
 import { useId } from 'react';
 
+import type { NomeDoLimite } from '@plataforma/assinatura/assinatura';
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import { Slot } from '@plataforma/ui/layout/Slots';
+import { UsoDoPlano } from '@plataforma/ui/sessao/UsoDoPlano';
+import { useLimitesDoCadastro } from '@plataforma/ui/sessao/useLimitesDoCadastro';
 import type { ClassificacaoDoCatalogo } from '../../dominio/entidades';
 import type { AcoesDoCatalogo } from '../dependencias';
 import { FotoDoProduto } from './FotoDoProduto';
@@ -37,6 +40,12 @@ export function ProdutoFormModal({
   const id = useId();
   const form = useProdutoForm(produto, categorias, colecoes, acoes, aoFechar, produtosExistentes);
   const ocupado = form.salvando || form.convertendo;
+  // O "N de M" do plano (F14-T03.c; plano §4.6): o produto novo conta em produtos, e a foto, só num produto sem foto
+  // (também a que volta depois de removida, D-87).
+  const recursos: NomeDoLimite[] = [];
+  if (!form.editando) recursos.push('produtos');
+  if (form.foto && !produto?.temFoto) recursos.push('fotos');
+  const limites = useLimitesDoCadastro(recursos);
   return (
     <Modal
       aberto
@@ -170,7 +179,12 @@ export function ProdutoFormModal({
           </div>
         </div>
 
-        <button type="submit" disabled={ocupado} className={`${css.salvar} ${form.salvando ? css.salvando : ''}`}>
+        <UsoDoPlano limites={limites} />
+        <button
+          type="submit"
+          disabled={ocupado || !limites.podeSalvar}
+          className={`${css.salvar} ${form.salvando ? css.salvando : ''}`}
+        >
           {form.salvando && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
           {form.salvando
             ? t('catalogo.form.salvando')

@@ -256,6 +256,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0230](#r-0230) | 2026-12-28 | F14-T02.f | O módulo de exemplo de `tests/extensao/` passa pela montagem do app (`montarInterfaceDoApp`, raiz de composição e registro dos provedores), com fonte de alerta, tipo de promoção, relatório, slot e provedor, sem editar `src/modulos/`; F14-T02 concluída (AF-29) | Não |
 | [R-0231](#r-0231) | 2026-12-28 | F14-T03.a | O `Uso/atual` passa a ser lido por quem cria um cadastro com limite, como o gerente de uma loja (D-102, AF-49); o `Uso/{AAAA-MM}` continua só com quem vê o plano; matriz do §5.5 e testes de regras | Não |
 | [R-0232](#r-0232) | 2026-12-28 | F14-T03.b | A conferência do limite lê o `Uso/atual` no servidor (`lerDoServidor` novo no `Leitor`) e recusa sem rede com `limite.semConexao`; sem limite, não lê nada; a sessão leva os limites e ouve o uso só com limite de cadastro e permissão (AF-28) | Não |
+| [R-0233](#r-0233) | 2026-12-28 | F14-T03.c | O "N de M" do plano nos formulários do produto, da foto, do depósito, do membro novo e da loja (`UsoDoPlano` e `useLimitesDoCadastro`, com o `useOnline` na `plataforma/ui`): com o limite atingido ou sem conexão, não salvam; sem limite, nada muda; item SHELL-41 (AF-28) | Não |
 
 ## Modelo de entrada
 
@@ -8439,3 +8440,42 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T03.c: o "N de M" nos formulários com limite, sem salvar sem conexão.
+
+## R-0233
+
+**2026-12-28 · F14-T03.c · O "N de M" do plano nos formulários com limite, que só salvam com conexão (AF-28)**
+
+- **Decisões e IDs:**
+  - F14-T03, subtarefa c;
+  - AF-28 (o uso antes de salvar e a conexão exigida) e AF-49 (o gerente da loja vê o "N de M" dos membros, com a leitura da R-0231);
+  - D-59, D-87 (a foto que volta consome de novo) e D-102;
+  - plano §4.6, "Cadastro com limite do plano": passo 1 ("480 de 500 produtos" antes de salvar) e passo 5 (com limite, exigir conexão; sem limite, nada muda);
+  - SHELL-41, item novo do checklist.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0233)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **A conexão na `plataforma/ui`** (`src/plataforma/ui/hooks/useOnline.ts`, novo): segue o `navigator.onLine` e os eventos `online` e `offline`. O `ConexaoProvider` do app passou a usá-lo no lugar da assinatura própria, e as telas dos módulos o usam sem depender do `app/` (D-72).
+  2. **O hook** (`src/plataforma/ui/sessao/useLimitesDoCadastro.ts`, novo): `useLimitesDoCadastro(recursos, acrescimo = 1)` devolve, para os recursos que o plano limita, o limite, o uso da sessão (ou `null` antes de chegar) e se cabe; `semConexao` (há limite e o aparelho está sem conexão) e `podeSalvar` (sem limite, sempre; com limite, só com conexão e cabendo). Sem a sessão montada ou sem limite, a lista vem vazia e salvar é livre.
+  3. **O componente** (`src/plataforma/ui/sessao/UsoDoPlano.tsx` e `UsoDoPlano.module.css`, novos): uma linha por recurso limitado ("4 de 5 produtos do plano"; antes de o uso chegar, "Limite do plano: 5 produtos"; com o limite atingido, "Limite do plano atingido: 5 de 5 produtos", em destaque) e, sem conexão, o aviso "Sem conexão: este cadastro conta no limite do plano e só pode ser salvo com conexão." (`role="alert"`). Sem limite, não mostra nada. Os textos `plano.uso.*` ficam em `src/plataforma/i18n/catalogo.pt-BR.ts`.
+  4. **Os formulários**, com o "N de M" acima do botão de salvar, desligado quando `podeSalvar` é falso:
+     - produto (`src/modulos/catalogo/ui/produtos/ProdutoFormModal.tsx`): o produto novo conta em produtos; a foto conta em fotos só num produto sem foto (`temFoto`), inclusive a que volta depois de removida, que o repositório trata como restauração (D-87);
+     - depósito novo (`src/modulos/estoque/ui/depositos/NovoDeposito.tsx`): depósitos;
+     - membro (`src/modulos/equipe/ui/MembroFormModal.tsx`): só o membro novo, que nasce ativo; a edição não muda a contagem. O convite não conta: o membro só é contado no aceite, que a regra confere;
+     - loja nova (`src/modulos/empresa/ui/TelaDaEmpresa.tsx`): lojas.
+- **Checklist e matriz:** item novo SHELL-41 no diagnóstico §9, com a linha na matriz (220 itens), ligada aos testes de unidade, de integração (R-0232) e de regras (R-0231). O E2E vem na T03.d.
+- **Nada muda para quem usa o plano `interno`:** sem limite, o componente não aparece e o botão de salvar segue como antes, com ou sem rede.
+- **Testes:**
+  - `src/plataforma/ui/sessao/usoDoPlano.test.tsx` (5 casos, novo): sem sessão e sem limite, nada muda; com limite, o limite antes do uso, o "N de M" e o limite atingido que desliga o salvar; o acréscimo; sem conexão, o aviso e o salvar desligado, que volta com a conexão; sem limite, a falta de conexão não muda nada;
+  - `src/modulos/equipe/ui/TelaDeEquipe.test.tsx` (+1): o membro novo mostra "Limite do plano atingido: 2 de 2 membros" e não salva; a edição de um membro não mostra nada e salva.
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho`, `check:estilos`, `check:caminhos` e `check:dependencias`: ok;
+  - `knip`: 0;
+  - `check:bundle`: na 1ª rodada, falhou em três blocos, pelo componente e pelo hook novos: a aba de produtos em 14,41 kB (limite 14), a de estoque em 20,73 kB (limite 20,5) e o total em 479,7 kB (limite 479). Os limites subiram para 14,5 kB, 21 kB e 480 kB em `.size-limit.mjs`, com a anotação desta entrada (D-79). A abertura ficou em 139,63 kB, de 140, e o bloco de depois do login em 261,38 kB, de 261,5;
+  - `vitest run`: 241 arquivos e 1.314 testes aprovados;
+  - `npm run test:e2e`: 76 aprovados (6,1 min);
+  - o `verify` roda no pre-commit.
+- **MAPA:** linha nova "O \"N de M\" do plano e a exigência de conexão nos formulários".
+- **Plano:** F14-T03 em andamento, com T03.a a T03.c concluídas.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T03.d: o E2E com um plano de limite baixo, também na foto que volta (D-87).
