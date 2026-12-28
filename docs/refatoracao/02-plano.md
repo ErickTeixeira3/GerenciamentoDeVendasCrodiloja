@@ -2362,7 +2362,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 - **F13-T08 · Release R11 (`v2.0.3`)** (D-99).
   - Roteiro do §9 com o AGENTS §6: os portões no commit da release, a homologação com fumaça, o backup e as auditorias da produção, e o deploy só do Hosting na produção, com a sua confirmação. As regras, os índices e o `versaoMinimaApp` não mudam (D-99).
   - Depois: a tag local `v2.0.3` no commit publicado e o §8 do AGENTS.md.
-  - Status: em andamento (R-0220: a versão `2.0.3`; R-0221: os portões, a homologação com o Hosting `586b3fed00f4cb04`, o backup `2026-12-28-pre-r11` auditado e a simulação do Hosting na produção, à espera da confirmação).
+  - Status: concluída (R-0220: a versão `2.0.3`; R-0221: os portões, a homologação com o Hosting `586b3fed00f4cb04`, o backup `2026-12-28-pre-r11` auditado e a simulação do Hosting na produção; R-0222: o Hosting `a279509cd8946cd4` na produção, com fumaça, o backup `2026-12-28-pos-r11` auditado e a tag local `v2.0.3`). Com ela, a F13 está publicada.
 
 ### F14. Plataforma: esquemas, extensões, limites e custo de leituras
 

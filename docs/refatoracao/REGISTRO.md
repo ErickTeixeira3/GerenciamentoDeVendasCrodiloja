@@ -245,6 +245,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0219](#r-0219) | 2026-12-24 | F13-T07 | Remoção final do formato de tela v1 (critério do D-97, C, sem nenhum resultado no `src/`): o código v1 das migrações, do golden e dos diferenciais em `scripts/migrations/lib/v1/` (só as linhas de import mudaram nesses testes), os leitores do documento v2 na infra, o código morto do AF-34 e o que só os próprios testes usavam fora, e o `knip` 0 sem a entrada `publico/*/index.ts` | Não |
 | [R-0220](#r-0220) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`) só da F13, a pedido do usuário (D-99): `package.json` em `2.0.3`; a release final passa a ser a R12 `v2.1.0`; só o Hosting muda, e o `versaoMinimaApp` fica em `2.0.2` | Não |
 | [R-0221](#r-0221) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`): portões no `02f5299`, homologação (Hosting `586b3fed00f4cb04`, regras sem mudança) com fumaça, backup `2026-12-28-pre-r11` auditado e simulação do Hosting na produção (código `6E8BC9DE`), à espera da confirmação | Não |
+| [R-0222](#r-0222) | 2026-12-28 | F13-T08 | Release R11 (`v2.0.3`) publicada na produção: Hosting `a279509cd8946cd4` do `02f5299` (rollback `4a59d9bed682d572`; regras, índices e versão mínima sem mudança), fumaça ok, backup `2026-12-28-pos-r11` auditado e tag local `v2.0.3`; a F13 está publicada | **Sim** (hosting) |
 
 ## Modelo de entrada
 
@@ -7847,3 +7848,68 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `https://crodiloja-hml.web.app` mostra `v2.0.3+02f5299` no login.
 - **Como reverter (homologação):** `firebase hosting:clone crodiloja-hml@d428b378d2244412 crodiloja-hml:live` (menos de 1 minuto). As regras e os índices não mudaram.
 - **Pendências geradas:** com a confirmação, o deploy do Hosting na produção. Depois, a conferência pelas APIs, a fumaça, a tag local `v2.0.3` no `02f5299`, a F13-T08 concluída no plano e o §8 do AGENTS.md, num registro próprio.
+
+## R-0222
+
+**2026-12-28 · F13-T08 · Release R11 (`v2.0.3`) publicada na produção: Hosting do `02f5299`, backup novo auditado e tag `v2.0.3`; a F13 está publicada**
+
+- **Decisões e IDs:** F13-T08; D-99 (a F13 sai sozinha na R11, só com o Hosting) e D-86; plano §9 (roteiro da release); AGENTS.md §6 e §3, item 7. Continua a R-0221.
+- **Confirmação do usuário:** na conversa de 2026-12-28, o deploy foi pedido pelo AGENTS.md §6, com o comando exato `npm run deploy:prod -- --so hosting --confirmar 6E8BC9DE` (projeto `crodiloja-599eb`, commit `02f5299`, só o Hosting). O usuário respondeu: "FAZ DEPLOY DE TUDO FAZ TUDO JÁ MANDEI VOCE FINALIZAR 100%". Essa resposta foi tomada como a confirmação desse deploy, que era a única escrita na produção que faltava e estava descrita no pedido, como na R-0212 ("FAZ TUDO QUE PRECISA PRA FINALIZAR A FASE 12"). O "tudo" da F13 na produção é só o Hosting: as regras, os índices, os dados e o `versaoMinimaApp` não mudam desde a R10 (D-99). Nada além do pedido foi gravado na produção.
+- **Branch e commit:** `refactor/arquitetura`. Este registro vai num commit próprio, com `(R-0222)` na mensagem e sem a linha `Co-Authored-By` (R-0200), e vai ao `origin` (D-40; pedido do usuário de enviar tudo à `refactor`). A `main` e as tags não vão. O commit publicado é o `02f5299` (R-0220).
+- **O que foi feito:**
+  1. A cópia de trabalho foi preparada:
+     - cópia do REGISTRO de trabalho na pasta de rascunho;
+     - `git stash` só do REGISTRO, com a alteração não commitada da R-0115 (D-92);
+     - `git checkout --detach 02f5299`, com a cópia limpa e o `package.json` em `2.0.3`.
+  2. `npm run deploy:prod -- --so hosting --confirmar 6E8BC9DE`, com saída 0:
+     - versão de rollback lida antes: Hosting `4a59d9bed682d572`;
+     - backup automático em `C:\Users\erick\crodiloja-backups\2026-12-28-pre-deploy-02f5299`. São 2.368 documentos (1.910 em subcoleções), 3 contas (nenhuma desabilitada) e 11 índices compostos, em 25 arquivos e 6.957.055 bytes. Manifesto `9504d522ed2462ae4bdc07d2ba7ef7f51821266f6f74f792fa0736dfca50bdf2`;
+     - build no modo `production` para o `crodiloja-599eb`, com 131 entradas no precache do PWA;
+     - 139 arquivos no `dist`, 70 novos enviados, e "hosting[crodiloja-599eb]: release complete".
+
+     As regras e os índices ficaram de fora: o `firestore.rules` e o `firestore.indexes.json` não mudam desde o `47fda34` (D-99).
+  3. A cópia de trabalho voltou ao estado anterior:
+     - `git checkout refactor/arquitetura` e `git stash pop`;
+     - o REGISTRO ficou idêntico à cópia, conferido por `cmp`;
+     - a branch estava igual ao `origin`.
+- **No ar, conferido pelas APIs depois do deploy (só leitura, pela lista fechada de `scripts/ops/lib/leitura.mjs`):**
+  - Hosting `a279509cd8946cd4`, de 2026-12-28 às 14:12:44Z (o anterior, `4a59d9bed682d572`, é o rollback);
+  - ruleset sem mudança: `96484a9a-43fa-4a05-b4f2-c0af23208b0d`, de 2026-12-22, com 1.571 linhas, idêntico ao `firestore.rules` do `HEAD`.
+- **Fumaça sem login na produção:** num Galaxy Tab S4 simulado pelo Playwright, em retrato e em paisagem, abrindo `/` e `/e/crodiloja/l/principal/vendas`. Ok nos 4 cenários:
+  - login visível, com a versão `v2.0.3+02f5299`;
+  - `/` com `Cache-Control: no-cache` e o bundle com `public, max-age=31536000, immutable`;
+  - CSP presente e `X-Frame-Options: DENY`;
+  - no console, só a linha de base do App Check, igual à da R10 e à da homologação: `requestStorageAccess: Permission denied`.
+- **Backup depois da release:** `npm run backup:prod -- --rotulo pos-r11` → `C:\Users\erick\crodiloja-backups\2026-12-28-pos-r11`. São 2.368 documentos (1.910 em subcoleções), 3 contas (nenhuma desabilitada), 11 índices e o Hosting `a279509cd8946cd4`, em 25 arquivos e 6.958.830 bytes; manifesto `39ef245ceb30b24b313dc47f019e778ce5fd3dbde3aa56779716f60225626f39`.
+  - Comparado arquivo a arquivo com o `pre-deploy-02f5299`, só mudaram os metadados do Hosting (`hosting/live-files.json` e `hosting/releases.json`). Os dados têm o mesmo tamanho.
+- **Auditorias sobre esse backup, sem rede:**
+  - `npm run audit:schema -- --backup …pos-r11`: ok, só com a raiz v1 somente leitura (M015) fora do modelo v2 (`Promocoes` 3, `RegrasPreco` 2 e `Vendas` 197);
+  - `npm run audit:invariantes -- --backup …pos-r11`: ok;
+  - `npm run audit:recalcular -- --backup …pos-r11`: 0 contadores diferentes do recálculo.
+- **Tag local `v2.0.3`** no `02f5299`, o commit publicado. É simples, como a `v2.0.2`, e não foi enviada (D-40).
+- **Documentos:**
+  - `docs/refatoracao/02-plano.md`: a F13-T08 está concluída (R-0220 a R-0222), e com ela a F13 está publicada;
+  - `AGENTS.md` §8: produção na R11 (commit, Hosting, rollback, versão mínima sem mudança e backups), regras e índices sem mudança, auditorias no `pos-r11`, branch e tags, a linha das fases F11 a F15 (R11 `v2.0.3` e R12 `v2.1.0`), a linha da F13 e os próximos passos (F14).
+
+  O MAPA não muda: nenhum trecho de código mudou de lugar.
+- **Critério de saída da F13 (plano §7.0):** a F13 estava concluída na R-0219 (DoD-04 e DoD-14). Com a D-99, ela também está publicada na produção, na R11.
+- **Mudança visível:**
+  - na produção, a R11, que traz a F13 (R-0213 a R-0219). As telas passam a trabalhar sobre as entidades, sem mudança de uso;
+  - a única diferença visível é a do PDVVEN-36: reenviar uma venda já gravada no aparelho não cria outra e mostra "Esta venda já estava registrada. O carrinho foi limpo." A edição de promoção mantém as lojas gravadas (AF-32);
+  - quem abre o app com rede recebe a `v2.0.3`. O `index.html` vai sem cache. Os tablets que ainda estão na `v2.0.2` continuam funcionando, porque as regras e a versão mínima são as mesmas.
+- **Impacto em dados de produção:** nenhum documento gravado. Só os dois backups (leitura) e as leituras de conferência.
+- **Como verificar:**
+  - `https://crodiloja-599eb.web.app` mostra `v2.0.3+02f5299` no login;
+  - pelas APIs do Hosting e das Rules: a versão `a279509cd8946cd4` e o ruleset `96484a9a-…` estão no ar;
+  - `git rev-list -n 1 v2.0.3` dá o `02f5299`.
+- **Como reverter:**
+  - **Hosting** (menos de 1 minuto): `firebase hosting:clone crodiloja-599eb@4a59d9bed682d572 crodiloja-599eb:live`, com um novo pedido do AGENTS.md §6. Volta à `v2.0.2`; a versão mínima não precisa mudar;
+  - **homologação:** `firebase hosting:clone crodiloja-hml@d428b378d2244412 crodiloja-hml:live`;
+  - **tag:** `git tag -d v2.0.3`.
+- **Riscos e pontos de atenção:**
+  - sem a senha da homologação no ambiente, não houve teste com login na homologação nem na produção, como na R9 e na R10. O comportamento com login está coberto pelo E2E (76) e pela integração (54) no emulador;
+  - o resultado do CI do GitHub não foi conferido aqui: o `gh` não está instalado nesta máquina;
+  - a UAT física nos tablets fica para a R12 (D-99, F15-T06).
+- **Pendências geradas:**
+  - a F14 (plataforma: esquemas, extensões, limites e custo de leituras), com o "pode começar" do usuário. Ela não foi iniciada;
+  - o push da `main` e das tags locais (`v2.0.3` e anteriores) só com pedido (D-40).
