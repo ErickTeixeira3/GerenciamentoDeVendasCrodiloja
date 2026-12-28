@@ -23,11 +23,13 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * `todos` e `depoisDoLogin` na F14-T01, R-0224 (D-100), pela leitura conferida: o `zod/mini`, os esquemas de todas as
  * coleções e as conversões entram no bloco de depois do login, medidos em 476,57 kB e 259,96 kB; `todos` na F14-T02.c,
  * R-0227, pelas fontes de alerta montadas na faixa de avisos do shell e pelo recurso do plano nas seções e nas abas,
- * medido em 477,54 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
+ * medido em 477,54 kB; `todos` e `depoisDoLogin` na F14-T03.b, R-0232, pela conferência do limite do plano no servidor
+ * e pelo uso do plano na sessão, medidos em 478,57 kB e 261,37 kB; as seções e as abas pelo arquivo da tela carregada
+ * sob demanda.
  */
 const LIMITES = {
   abertura: 140,
-  depoisDoLogin: 261,
+  depoisDoLogin: 261.5,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
@@ -48,7 +50,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 478.5,
+  todos: 479,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

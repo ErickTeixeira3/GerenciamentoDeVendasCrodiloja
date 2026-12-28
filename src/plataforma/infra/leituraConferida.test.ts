@@ -98,6 +98,7 @@ describe('leitura conferida', () => {
     expect((await primeiro<Dados | null>((f) => leitor.ouvirDocumento(alvo, f, nada)))?.['apelido']).toBe('Caneca');
     expect((await leitor.lerDoCache(alvo))?.['apelido']).toBe('Caneca');
     expect((await leitor.lerDocumento(alvo))?.['apelido']).toBe('Caneca');
+    expect((await leitor.lerDoServidor(alvo))?.['apelido']).toBe('Caneca');
     expect(await leitor.lerDocumento({ colecao: CHAVE, id: 'nenhum' })).toBeNull();
     // `Versoes/{n}`: pelo esquema da versão, com `vigenteDesde`.
     expect((await leitor.lerDocumento({ ...alvo, versao: 1 }))?.['apelido']).toBe('Caneca');

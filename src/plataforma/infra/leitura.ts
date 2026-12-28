@@ -7,6 +7,7 @@ import {
   getCountFromServer,
   getDoc,
   getDocFromCache,
+  getDocFromServer,
   getDocs,
   getDocsFromCache,
   limit,
@@ -78,6 +79,11 @@ export interface Leitor {
   lerDoCache(alvo: Alvo): Promise<Dados | null>;
   /** Lê do servidor (com fallback do cache se offline); suporta `alvo.versao` em `Versoes/{n}` (D-75). */
   lerDocumento(alvo: Alvo): Promise<Dados | null>;
+  /**
+   * Lê só do servidor, sem o cache (F14-T03.b): sem rede, falha com `rede.indisponivel`. Para o que precisa estar em dia
+   * antes de gravar, como o uso do plano de um cadastro com limite (plano §4.6, passo 5).
+   */
+  lerDoServidor(alvo: Alvo): Promise<Dados | null>;
   /**
    * Lê a versão vigente de uma entidade no instante `em` (`vigenteDesde <= em`), com fallback para `Versoes/1`
    * (caso de entidades migradas após vendas antigas) e, na falta, o documento atual.
@@ -222,6 +228,14 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       }
     },
     lerDocumento,
+    async lerDoServidor(alvo) {
+      try {
+        const snap = await getDocFromServer(referencia(alvo));
+        return snap.exists() ? dadosDoSnapshot(snap) : null;
+      } catch (causa) {
+        throw erroDoFirebase(causa);
+      }
+    },
     async lerVersaoVigente(alvo, em) {
       const q = query(
         collection(db, caminhos.versoes(alvo.colecao, alvo.id)),
@@ -319,6 +333,7 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
     },
     lerDoCache: async (alvo) => Promise.resolve(banco.ler(caminhoDoAlvo(caminhos, alvo))),
     lerDocumento: async (alvo) => Promise.resolve(banco.ler(caminhoDoAlvo(caminhos, alvo))),
+    lerDoServidor: async (alvo) => Promise.resolve(banco.ler(caminhoDoAlvo(caminhos, alvo))),
     async lerVersaoVigente(alvo, em) {
       const versoes = listarDePrefixo(`${caminhos.versoes(alvo.colecao, alvo.id)}/`)
         .filter((d) => casaFiltroDocumento(d, { campo: 'vigenteDesde', op: '<=', valor: em }))

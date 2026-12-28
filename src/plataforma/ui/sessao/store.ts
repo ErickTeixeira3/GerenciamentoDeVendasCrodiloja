@@ -3,6 +3,8 @@
 // Store *vanilla* do Zustand: sem React aqui; os componentes a leem por `useSessao` (`ProvedorDaSessao.tsx`).
 // O ator muda sem trocar a sessão quando as permissões do membro mudarem (F6, listener de `Membros`).
 // Os recursos do plano (F4-T08.a; D-59) vêm da assinatura da empresa a partir da F6; até lá, os do plano interno.
+// Os limites do plano e o uso atual (F14-T03.b; D-102) dão o "N de M" dos cadastros com limite: o uso chega pelo
+// listener do `Uso/atual`, que a sessão só liga quando o plano tem limite de cadastro.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { acessaLoja, podeNaLoja } from '../../aplicacao/participacoes';
@@ -10,7 +12,7 @@ import type { ContaLogada } from '../../aplicacao/autenticacao';
 import type { ContextoDaSessao } from '../../aplicacao/portas';
 import type { AcaoDef, Ator } from '../../acesso/acesso';
 import type { Registro } from '../../registros/registro';
-import { PLANO_INTERNO, temRecurso, type Recursos } from '../../assinatura/assinatura';
+import { PLANO_INTERNO, temRecurso, type Limites, type Recursos } from '../../assinatura/assinatura';
 import type { AvisoDaSituacao } from '../../assinatura/situacao';
 
 export interface EstadoDaSessao {
@@ -21,12 +23,21 @@ export interface EstadoDaSessao {
   readonly acoes: Registro<AcaoDef>;
   /** Recursos ligados no plano da empresa. */
   readonly recursos: Recursos;
+  /** Limites do plano da empresa (`null` ou ausente: sem limite). */
+  readonly limites: Limites;
+  /**
+   * O `Uso/atual` da empresa, como o listener entregou (F14-T03.b); `null` enquanto não chegou, quando o plano não tem
+   * limite de cadastro, sem permissão para lê-lo ou depois de uma falha.
+   */
+  readonly usoDoPlano: Readonly<Record<string, unknown>> | null;
   /** Avisos da situação da empresa ou da loja (ex.: `empresa.testeVencido`, D-83). */
   readonly avisos: readonly AvisoDaSituacao[];
   /** Sessão em modo somente leitura (empresa suspensa ou loja encerrada). */
   readonly soLeitura: boolean;
   /** Troca o ator (permissões atualizadas), sem trocar a sessão. */
   readonly atualizarAtor: (ator: Ator) => void;
+  /** Recebe o `Uso/atual` lido (ou `null`, depois de uma falha). */
+  readonly receberUso: (uso: Readonly<Record<string, unknown>> | null) => void;
 }
 
 export type StoreDaSessao = StoreApi<EstadoDaSessao>;
@@ -37,7 +48,11 @@ export function criarStoreDaSessao(
   ator: Ator,
   acoes: Registro<AcaoDef>,
   recursos: Recursos = PLANO_INTERNO.recursos,
-  opcoes: { readonly avisos?: readonly AvisoDaSituacao[]; readonly soLeitura?: boolean } = {},
+  opcoes: {
+    readonly avisos?: readonly AvisoDaSituacao[];
+    readonly soLeitura?: boolean;
+    readonly limites?: Limites;
+  } = {},
 ): StoreDaSessao {
   if (conta.uid !== contexto.uid) throw new Error(`Sessão de ${contexto.uid} aberta para a conta ${conta.uid}`);
   return createStore<EstadoDaSessao>()((set) => ({
@@ -46,9 +61,12 @@ export function criarStoreDaSessao(
     ator,
     acoes,
     recursos,
+    limites: opcoes.limites ?? PLANO_INTERNO.limites,
+    usoDoPlano: null,
     avisos: opcoes.avisos ?? [],
     soLeitura: opcoes.soLeitura ?? false,
     atualizarAtor: (novo) => set({ ator: novo }),
+    receberUso: (uso) => set({ usoDoPlano: uso }),
   }));
 }
 
@@ -65,3 +83,20 @@ export const temRecursoNaSessao =
   (recurso: string) =>
   (estado: EstadoDaSessao): boolean =>
     temRecurso(estado, recurso);
+
+/** O limite do plano para um cadastro, ou `null` sem limite (F14-T03.b). */
+export const limiteNaSessao =
+  (recurso: string) =>
+  (estado: EstadoDaSessao): number | null => {
+    const limite = estado.limites[recurso];
+    return typeof limite === 'number' ? limite : null;
+  };
+
+/** O uso atual de um cadastro, ou `null` enquanto o `Uso/atual` não foi lido (F14-T03.b). Campo sem número conta 0. */
+export const usoNaSessao =
+  (recurso: string) =>
+  (estado: EstadoDaSessao): number | null => {
+    if (!estado.usoDoPlano) return null;
+    const uso = estado.usoDoPlano[recurso];
+    return typeof uso === 'number' ? uso : 0;
+  };

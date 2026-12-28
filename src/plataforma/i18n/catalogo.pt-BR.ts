@@ -24,6 +24,8 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
     'Esta venda foi cancelada (em outro aparelho ou por outra pessoa) e não pode mais ser editada.',
   'erro.limite.excedido':
     'O limite do plano para este cadastro foi atingido. Exclua um item que não usa mais ou fale com o administrador.',
+  'erro.limite.semConexao':
+    'Este cadastro conta no limite do plano e só pode ser salvo com conexão. Conecte-se e tente de novo.',
   'erro.estoque.semDeposito': 'A loja não tem depósito padrão. Escolha um depósito ou defina o padrão.',
   'erro.estoque.quantidadeInvalida': 'Quantidade inválida: use um número inteiro.',
   'erro.estoque.depositosIguais': 'Escolha depósitos diferentes para a transferência.',

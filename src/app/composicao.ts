@@ -22,6 +22,7 @@ import { FORMATOS_DAS_COLECOES } from './formatosDasColecoes';
 import type { AlertasDaSessao, ContextoDosAlertas, FontesDeAlerta } from './alertasDaSessao';
 import { criarEntradaNaLoja, FUSO_PADRAO, type EmpresaELoja, type OpcoesDaSessao } from './entradaNaLoja';
 import { congelarRegistrosDoDominio, criarRegistrosDoDominio, type RegistrosDoDominio } from './registrosDoDominio';
+import { ouvirUsoDoPlano } from './usoDoPlano';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, PRODUTOS } from '@modulos/catalogo/colecoes';
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
 import { DEPOSITOS } from '@modulos/estoque/colecoes';
@@ -307,6 +308,7 @@ export function criarComposicaoDoApp(
     const sessao = criarStoreDaSessao(conta, contexto, ator, acoes, assinatura.recursos, {
       ...(opcoes.avisos ? { avisos: opcoes.avisos } : {}),
       ...(opcoes.soLeitura !== undefined ? { soLeitura: opcoes.soLeitura } : {}),
+      limites: assinatura.limites,
     });
     // Sem fonte registrada, o shell não ouve a configuração (`observarAlertas`): hoje, nenhuma leitura a mais.
     const alertas: AlertasDaSessao = {
@@ -351,7 +353,16 @@ export function criarComposicaoDoApp(
         depositos: stores.depositos,
       }),
       rascunhos: { origens: criarRascunhoDasOrigens() },
-      ligarColecoes: (avisar: AvisarFalhaDeLeitura) => ligarColecoes(stores, repositorios, avisar),
+      // Com o uso do plano, só com limite de cadastro e permissão (F14-T03.b, D-102): o "N de M" das telas.
+      ligarColecoes: (avisar: AvisarFalhaDeLeitura) => {
+        const parar = [
+          ligarColecoes(stores, repositorios, avisar),
+          ouvirUsoDoPlano(sessao, (aoMudar, aoFalhar) =>
+            dados.leitor.ouvirDocumento({ colecao: USO_ATUAL }, aoMudar, aoFalhar),
+          ),
+        ];
+        return () => parar.forEach((p) => p());
+      },
     };
   };
 

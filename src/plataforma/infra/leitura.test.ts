@@ -110,7 +110,7 @@ describe('leitor em memória', () => {
     expect(semOrdem).toEqual([['a', 'b', 'c']]);
   });
 
-  it('ouve um documento (null quando não existe) e lê do cache e direto', async () => {
+  it('ouve um documento (null quando não existe) e lê do cache, direto e do servidor', async () => {
     const { ctx } = criarContextoTeste();
     const alvo = { colecao: 'loja/Configuracoes/formasPagamento' };
     const entregas: unknown[] = [];
@@ -130,6 +130,7 @@ describe('leitor em memória', () => {
     expect(entregas.at(-1)).toEqual({ pix: { taxa: 0 } });
     expect(await ctx.leitor.lerDoCache(alvo)).toEqual({ pix: { taxa: 0 } });
     expect(await ctx.leitor.lerDocumento(alvo)).toEqual({ pix: { taxa: 0 } });
+    expect(await ctx.leitor.lerDoServidor(alvo)).toEqual({ pix: { taxa: 0 } });
   });
 
   it('lê Versoes/{n}, lerVersaoVigente e consultarColecao com filtros e limite', async () => {

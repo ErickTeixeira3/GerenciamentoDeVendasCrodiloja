@@ -18,6 +18,7 @@ function leitorSimulado(substituicoes: Partial<Leitor> = {}): Leitor {
     ouvirDocumento: vi.fn<Leitor['ouvirDocumento']>(() => () => undefined),
     lerDoCache: vi.fn<Leitor['lerDoCache']>(() => Promise.resolve(null)),
     lerDocumento: vi.fn<Leitor['lerDocumento']>(() => Promise.resolve(null)),
+    lerDoServidor: vi.fn<Leitor['lerDoServidor']>(() => Promise.resolve(null)),
     lerVersaoVigente: vi.fn<Leitor['lerVersaoVigente']>(() => Promise.resolve(null)),
     consultarColecao: vi.fn<Leitor['consultarColecao']>(() => Promise.resolve([])),
     consultarColecaoPaginada: vi.fn<Leitor['consultarColecaoPaginada']>(() =>

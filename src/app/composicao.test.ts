@@ -371,4 +371,20 @@ describe('raiz de composição: eventos e extensões (F3-T10)', () => {
     );
     parar();
   });
+  it('o uso do plano: com limite de cadastro, a sessão ouve o Uso/atual ao ligar as coleções; sem limite, não (F14-T03.b, D-102)', async () => {
+    const { app, banco } = composicaoEmMemoria();
+    banco.semear('Empresas/crodiloja/Uso/atual', { produtos: 3 });
+    const gerente = { admin: false, permissoes: resolverPermissoes('gerente', {}) };
+    const comLimite = app.abrirSessao(CONTA, LOJA, gerente, { assinatura: { limites: { produtos: 5 }, recursos: {} } });
+    expect(comLimite.sessao.getState()).toMatchObject({ limites: { produtos: 5 }, usoDoPlano: null });
+    const parar = comLimite.ligarColecoes(() => undefined);
+    await vi.waitFor(() => expect(comLimite.sessao.getState().usoDoPlano).toMatchObject({ produtos: 3 }));
+    parar();
+
+    const semLimite = app.abrirSessao(CONTA, LOJA, gerente);
+    const pararSem = semLimite.ligarColecoes(() => undefined);
+    await new Promise((resolver) => setTimeout(resolver, 0));
+    expect(semLimite.sessao.getState().usoDoPlano).toBeNull();
+    pararSem();
+  });
 });

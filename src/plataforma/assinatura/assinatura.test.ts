@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cabeNoLimite,
   LIMITES,
+  limitesDeCadastro,
   PLANO_INTERNO,
   resolverAssinatura,
   temRecurso,
@@ -65,5 +66,11 @@ describe('assinatura (D-59)', () => {
     expect(temRecurso(a, 'fotos')).toBe(true);
     expect(temRecurso(a, 'relatorios')).toBe(false);
     expect(temRecurso(a, 'fiscal')).toBe(false);
+  });
+
+  it('cadastros com limite: os limites com número, sem os que só avisam; nenhum no plano interno', () => {
+    expect(limitesDeCadastro(PLANO_INTERNO.limites)).toEqual([]);
+    expect(limitesDeCadastro(basico.limites)).toEqual(['lojas', 'produtos']);
+    expect(limitesDeCadastro({ fotos: 0, membros: null, vendasMes: 10 })).toEqual(['fotos']);
   });
 });

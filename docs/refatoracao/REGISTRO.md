@@ -255,6 +255,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0229](#r-0229) | 2026-12-28 | F14-T02.e | Os provedores das telas dos módulos saem do `AppShell` para um registro do `app/` (`provedoresDoShell.tsx` e `registroDosProvedores.ts`), que um módulo novo estende sem editar o shell (AF-29); o `knip` volta a 0 com o `setupFiles` da integração declarado (correção da R-0224); corrida do E2E de edição registrada | Não |
 | [R-0230](#r-0230) | 2026-12-28 | F14-T02.f | O módulo de exemplo de `tests/extensao/` passa pela montagem do app (`montarInterfaceDoApp`, raiz de composição e registro dos provedores), com fonte de alerta, tipo de promoção, relatório, slot e provedor, sem editar `src/modulos/`; F14-T02 concluída (AF-29) | Não |
 | [R-0231](#r-0231) | 2026-12-28 | F14-T03.a | O `Uso/atual` passa a ser lido por quem cria um cadastro com limite, como o gerente de uma loja (D-102, AF-49); o `Uso/{AAAA-MM}` continua só com quem vê o plano; matriz do §5.5 e testes de regras | Não |
+| [R-0232](#r-0232) | 2026-12-28 | F14-T03.b | A conferência do limite lê o `Uso/atual` no servidor (`lerDoServidor` novo no `Leitor`) e recusa sem rede com `limite.semConexao`; sem limite, não lê nada; a sessão leva os limites e ouve o uso só com limite de cadastro e permissão (AF-28) | Não |
 
 ## Modelo de entrada
 
@@ -8387,3 +8388,54 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit e `npm run rules:gerar`.
 - **Pendências geradas:** F14-T03.b: a sessão com os limites e o uso, e a conferência do caso de uso no servidor.
+
+## R-0232
+
+**2026-12-28 · F14-T03.b · A conferência do limite lê o uso no servidor e exige conexão; a sessão leva os limites e o uso (AF-28)**
+
+- **Decisões e IDs:**
+  - F14-T03, subtarefa b;
+  - AF-28: "A conferência de limites no aparelho quase nunca funciona" (o uso lido só do cache, que nada carregava fora da tela da empresa, contava como 0);
+  - AF-49, parte do aparelho: no adaptador em memória, o `lerDoCache` lia o banco e escondia nos testes a falta do documento no cache. A conferência deixa de usar o cache;
+  - D-59 e D-102;
+  - plano §4.6, "Cadastro com limite do plano": passo 1 (mostrar o uso antes de salvar) e passo 5 (com limite, exigir conexão; sem limite, como no plano `interno`, nada muda).
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0232)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **`lerDoServidor` no `Leitor`** (`src/plataforma/infra/leitura.ts`):
+     - lê só do servidor, sem o cache (`getDocFromServer`); sem rede, falha com o erro traduzido (`rede.indisponivel`);
+     - no adaptador em memória, lê o banco, como o `lerDocumento`;
+     - a leitura conferida (`leituraConferida.ts`) confere o documento, como nas outras leituras;
+     - os dublês de `Leitor` dos testes ganharam o método.
+  2. **A conferência do limite** (`src/plataforma/infra/limites.ts`):
+     - sem limite para o cadastro (o plano `interno`), responde "sem limite" sem ler nada. Antes, lia o cache a cada cadastro;
+     - com limite, lê o `Uso/atual` no servidor e confere contra a assinatura da hora;
+     - sem rede, recusa com o código novo `limite.semConexao` (`LIMITE_SEM_CONEXAO`, em `src/plataforma/aplicacao/limites.ts`; `detalhes.recurso`), com o texto "Este cadastro conta no limite do plano e só pode ser salvo com conexão. Conecte-se e tente de novo." (`src/plataforma/i18n/catalogo.pt-BR.ts`). Outro erro da leitura volta como veio;
+     - os casos de uso de hoje (produto, foto, depósito, membro, loja e as restaurações do produto e do depósito, D-87) já chamam a conferência antes do lote e passam a ter o uso de verdade.
+  3. **A sessão com os limites e o uso:**
+     - `src/plataforma/assinatura/assinatura.ts`: `limitesDeCadastro(limites)`, os limites com número, sem os que só avisam (`vendasMes`). Vazio no plano `interno`;
+     - `src/plataforma/ui/sessao/store.ts`: `limites` (da assinatura) e `usoDoPlano` (o `Uso/atual` entregue, ou `null`) no estado, `receberUso`, e os seletores `limiteNaSessao(recurso)` e `usoNaSessao(recurso)`;
+     - `src/app/usoDoPlano.ts` (novo): `ouvirUsoDoPlano(sessao, ouvir)` liga o listener do `Uso/atual` só quando o plano tem limite de cadastro e o ator pode uma das `ACOES_QUE_LEEM_O_USO`, as mesmas que a regra da R-0231 deixa ler. Numa falha, avisa no console e volta o uso para `null`;
+     - `src/app/composicao.ts`: a sessão recebe os limites da assinatura, e o `ligarColecoes` liga também o listener do uso.
+- **Nada muda para quem usa o plano `interno`:** sem limite de cadastro, nenhuma leitura a mais (nem a do cache, que saiu), e o cadastro segue sem rede como antes. O "N de M" na tela é a T03.c. Checklist e matriz ficam sem mudança.
+- **Testes:**
+  - `src/plataforma/infra/limites.test.ts` (reescrito, 4 casos): sem limite, não lê; com limite, lê no servidor e confere contra a assinatura da hora; documento ausente conta 0; sem rede, `limite.semConexao`, e outro erro volta como veio;
+  - `src/app/usoDoPlano.test.ts` (5 casos, novo): as ações existem no app; sem limite de cadastro, não ouve; o vendedor não ouve, e o titular, o gerente da empresa e o gerente da loja ouvem; o uso chega à sessão; a falha volta o uso para `null`;
+  - `src/app/composicao.test.ts` (+1): com limite, a sessão do gerente recebe o `Uso/atual` ao ligar as coleções; sem limite, não;
+  - `src/plataforma/ui/sessao/sessao.test.tsx` (+1): `limiteNaSessao` e `usoNaSessao`;
+  - `src/plataforma/assinatura/assinatura.test.ts` (+1): `limitesDeCadastro`;
+  - `src/plataforma/infra/leitura.test.ts` e `leituraConferida.test.ts`: o `lerDoServidor`;
+  - `tests/integracao/limites.test.ts` (2 casos, novo), no emulador, com uma sessão de plano de um produto (`criarAparelho` ganhou a opção `assinatura`): cabe um produto e o segundo é recusado com `limite.excedido` e o uso 1 lido no servidor; sem rede (`disableNetwork`), o cadastro é recusado com `limite.semConexao`, sem gravar.
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho` e `check:dependencias` (760 módulos, 0 violações): ok. Na 1ª rodada, o `check:tamanho` acusou `src/app/composicao.ts` com 401 linhas (limite 400); o listener passou a receber o store da sessão, e o arquivo ficou com 397;
+  - `knip`: 0;
+  - `check:bundle`: na 1ª tentativa de commit, o `verify` falhou no bundle, com o bloco de depois do login em 261,37 kB (limite 261) e o total em 478,57 kB (limite 478,5), pelo código novo da conferência e do uso na sessão. Os limites subiram para 261,5 kB e 479 kB em `.size-limit.mjs`, com a anotação desta entrada (D-79: o medido, com folga menor que 1,5 kB). A abertura ficou em 139,49 kB, de 140;
+  - `vitest run`: `240` arquivos e `1.308` testes aprovados (eram `239` e `1.298`);
+  - `npm run test:integracao`: `9` arquivos e `57` testes aprovados (eram `55`);
+  - `npm run test:e2e`: não rodado nesta subtarefa, que não muda tela nem, no plano `interno`, o fluxo; roda na T03.c, com o "N de M" na tela;
+  - o `verify` roda no pre-commit.
+- **MAPA:** linha nova "`src/plataforma/infra/limites.ts` (F6-T10.a)".
+- **Plano:** F14-T03 em andamento, com T03.a e T03.b concluídas.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T03.c: o "N de M" nos formulários com limite, sem salvar sem conexão.

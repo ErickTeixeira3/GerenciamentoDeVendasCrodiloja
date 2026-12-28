@@ -1,12 +1,19 @@
 // Limites do plano nos casos de uso (F6-T10.a; D-47, D-59; plano §5.5). O caso de uso de um cadastro pergunta
-// "cabe mais um?" antes de montar o lote e, no lote, soma o uso pelo `ContadorDeUso`. A conferência no aparelho
-// só dá a mensagem certa sem ir ao servidor: quem garante o limite são as regras, pelo `getAfter(Uso/atual)`.
+// "cabe mais um?" antes de montar o lote e, no lote, soma o uso pelo `ContadorDeUso`. A conferência lê o uso no
+// servidor (F14-T03.b) para dar a mensagem certa antes do lote: quem garante o limite são as regras, pelo
+// `getAfter(Uso/atual)`.
 // A venda nunca é bloqueada (`LIMITES_QUE_SO_AVISAM`), só contada.
 import { verificarLimite, type Assinatura, type NomeDoLimite, type ResultadoDoLimite } from '../assinatura/assinatura';
 import { erroApp, falha, sucesso, type Result } from '../dominio/erros';
 
 /** Código do erro de um cadastro acima do limite do plano; `detalhes`: `recurso`, `limite` e `uso` (antes). */
 export const LIMITE_EXCEDIDO = 'limite.excedido';
+
+/**
+ * Código do erro de um cadastro com limite sem conexão (F14-T03.b; plano §4.6, passo 5): o uso é lido no servidor antes
+ * de gravar, para o cadastro não ser recusado depois pela regra. `detalhes`: `recurso`.
+ */
+export const LIMITE_SEM_CONEXAO = 'limite.semConexao';
 
 /** O documento `Uso/atual` (ou parte dele): contagem por recurso. Campo que não é número conta como 0. */
 export type UsoAtual = Readonly<Record<string, unknown>>;
@@ -33,7 +40,10 @@ export function conferirNoPlano(
 
 /** A porta que os casos de uso de cadastro recebem (T02.c e T02.d). */
 export interface LimitesDoPlano {
-  /** Cabe mais `acrescimo` (padrão 1) de `recurso`? Lê o uso do cache do aparelho, sem esperar a rede. */
+  /**
+   * Cabe mais `acrescimo` (padrão 1) de `recurso`? Sem limite no plano, cabe sem ler nada. Com limite, lê o uso no
+   * servidor: sem rede, falha com `limite.semConexao` (F14-T03.b).
+   */
   conferir(recurso: NomeDoLimite, acrescimo?: number): Promise<Result<ResultadoDoLimite>>;
 }
 

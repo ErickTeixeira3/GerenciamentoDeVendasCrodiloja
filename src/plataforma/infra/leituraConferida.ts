@@ -121,6 +121,7 @@ export function conferirLeitor(leitor: Leitor, conferencia: ConferenciaDeLeitura
       leitor.ouvirDocumento(alvo, (dados) => aoMudar(conferirDoAlvo(conferir, alvo, dados)), aoFalhar),
     lerDoCache: async (alvo) => conferirDoAlvo(conferir, alvo, await leitor.lerDoCache(alvo)),
     lerDocumento: async (alvo) => conferirDoAlvo(conferir, alvo, await leitor.lerDocumento(alvo)),
+    lerDoServidor: async (alvo) => conferirDoAlvo(conferir, alvo, await leitor.lerDoServidor(alvo)),
     // A versão vigente vem de `Versoes/{n}` (com `vigenteDesde`) ou, na falta, é o próprio documento.
     lerVersaoVigente: async (alvo, em) => {
       const dados = await leitor.lerVersaoVigente(alvo, em);

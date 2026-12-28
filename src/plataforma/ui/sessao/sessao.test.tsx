@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ProvedorDaSessao } from './ProvedorDaSessao';
 import { usePode, useSessao } from './useSessao';
-import { acessaALojaDaSessao, criarStoreDaSessao, podeNaSessao } from './store';
+import { acessaALojaDaSessao, criarStoreDaSessao, limiteNaSessao, podeNaSessao, usoNaSessao } from './store';
 import { ACOES_DA_PLATAFORMA, montarAcoes, resolverPermissoes } from '../../acesso/acesso';
 import { ATOR_SEM_ACESSO } from '../../aplicacao/participacoes';
 
@@ -27,6 +27,27 @@ describe('store da sessão', () => {
 
   it('recusa abrir a sessão de uma conta para outra', () => {
     expect(() => criarStoreDaSessao({ uid: 'u2', email: null }, CONTEXTO, ATOR_SEM_ACESSO, ACOES)).toThrow('u1');
+  });
+
+  it('limites do plano e uso atual: sem limite, null; o uso chega pelo listener e um campo sem número conta 0 (F14-T03.b)', () => {
+    const interno = criarStoreDaSessao(CONTA, CONTEXTO, ATOR_SEM_ACESSO, ACOES);
+    expect(limiteNaSessao('produtos')(interno.getState())).toBeNull();
+    const store = criarStoreDaSessao(
+      CONTA,
+      CONTEXTO,
+      ATOR_SEM_ACESSO,
+      ACOES,
+      {},
+      { limites: { produtos: 5, fotos: null } },
+    );
+    expect(limiteNaSessao('produtos')(store.getState())).toBe(5);
+    expect(limiteNaSessao('fotos')(store.getState())).toBeNull();
+    expect(usoNaSessao('produtos')(store.getState())).toBeNull();
+    store.getState().receberUso({ produtos: 4, fotos: 'x' });
+    expect(usoNaSessao('produtos')(store.getState())).toBe(4);
+    expect(usoNaSessao('fotos')(store.getState())).toBe(0);
+    store.getState().receberUso(null);
+    expect(usoNaSessao('produtos')(store.getState())).toBeNull();
   });
 });
 

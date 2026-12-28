@@ -43,6 +43,7 @@ function criarAmbiente() {
         ouvirDocumento: () => () => undefined,
         lerDoCache: async () => null,
         lerDocumento: async () => null,
+        lerDoServidor: async () => null,
         lerVersaoVigente: async () => null,
         consultarColecao: async () => [],
         consultarColecaoPaginada: async () => ({ documentos: [], proximoCursor: null, temMais: false }),

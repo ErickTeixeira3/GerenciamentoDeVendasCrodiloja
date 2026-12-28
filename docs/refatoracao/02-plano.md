@@ -2420,7 +2420,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T03.b:** a sessão com os limites e o uso, e a conferência do caso de uso no servidor, que exige conexão;
     - **T03.c:** o "N de M" nos formulários com limite, sem salvar sem conexão;
     - **T03.d:** o E2E com um plano de limite baixo, também na restauração.
-  - Status: em andamento. T03.a (R-0231) concluída.
+  - Status: em andamento. T03.a (R-0231) e T03.b (R-0232) concluídas.
 - **F14-T04 · Custo de leituras** (AF-30, AF-50, D-91, §10, DoD-17).
   - **Decisão:** D-91 (resposta à Q-35).
   - **Lucro do período:** calculado só sob pedido, num botão, com o período limitado (D-91). A tarefa propõe o tamanho máximo do período, com a medição de custo, e o confirma com o usuário. Mudança visível: checklist e matriz atualizados.

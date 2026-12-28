@@ -17,7 +17,7 @@ import { criarComposicaoDoApp, type ComposicaoDaSessao, type ComposicaoDoApp } f
 import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { resolverPermissoes, type Ator } from '@plataforma/acesso/acesso';
 import { erroApp, falha } from '@plataforma/dominio/erros';
-import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
+import { PLANO_INTERNO, type Assinatura } from '@plataforma/assinatura/assinatura';
 import { criarArmazenamentoEmMemoria, criarGeradorAleatorio, RELOGIO_DO_SISTEMA } from '@plataforma/infra/adaptadores';
 import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
 import { CONTEXTO_CRODILOJA, criarFonteFirestore, type FonteDeDados } from '@plataforma/infra/fonteDeDados';
@@ -61,6 +61,8 @@ export interface OpcoesDoAparelho {
   readonly admin?: boolean;
   /** Troca a fonte de dados do app, por exemplo para simular uma falha no meio de uma gravação (F11-T07.b). */
   readonly envolverFonte?: (fonte: FonteDeDados) => FonteDeDados;
+  /** A assinatura da sessão (padrão: a do plano interno), por exemplo um plano de limite baixo (F14-T03.b). */
+  readonly assinatura?: Pick<Assinatura, 'limites' | 'recursos'>;
 }
 
 /**
@@ -93,7 +95,7 @@ export function criarAparelho(porta: number = port, opcoes: OpcoesDoAparelho = {
   return {
     app: composicao,
     sessao: composicao.abrirSessao(CONTA, CONTEXTO_CRODILOJA, ATOR_TITULAR, {
-      assinatura: { limites: PLANO_INTERNO.limites, recursos: PLANO_INTERNO.recursos },
+      assinatura: opcoes.assinatura ?? { limites: PLANO_INTERNO.limites, recursos: PLANO_INTERNO.recursos },
     }),
     async ler(caminho) {
       const snap = await getDocFromServer(doc(db, caminho));

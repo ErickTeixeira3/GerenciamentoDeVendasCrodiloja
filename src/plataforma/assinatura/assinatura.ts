@@ -100,3 +100,10 @@ export const cabeNoLimite = (
   const r = verificarLimite(assinatura, nome, usoAtual, acrescimo);
   return r.situacao === 'sem_limite' || !r.bloqueia;
 };
+
+/**
+ * Os cadastros com limite no plano (F14-T03.b): os limites com número, fora os que só avisam. Vazio no plano `interno`:
+ * sem limite de cadastro, a sessão não lê o uso.
+ */
+export const limitesDeCadastro = (limites: Limites): readonly NomeDoLimite[] =>
+  LIMITES.filter((nome) => !LIMITES_QUE_SO_AVISAM.includes(nome) && typeof limites[nome] === 'number');
