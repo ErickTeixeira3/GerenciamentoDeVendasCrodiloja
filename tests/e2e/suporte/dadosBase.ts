@@ -120,4 +120,11 @@ export const diaEmSaoPaulo = (d: Date) =>
     day: '2-digit',
   }).format(d);
 
-export type Opcoes = { semPromocoes?: boolean; semProdutos?: boolean; semVendas?: boolean; semAceiteTermos?: boolean };
+export type Opcoes = {
+  semPromocoes?: boolean;
+  semProdutos?: boolean;
+  semVendas?: boolean;
+  semAceiteTermos?: boolean;
+  /** Um plano de teste de limite baixo (F14-T03.d): os limites que a assinatura da empresa leva, além dos `null`. */
+  limites?: Partial<Record<'lojas' | 'produtos' | 'depositos' | 'membros' | 'fotos' | 'vendasMes', number | null>>;
+};

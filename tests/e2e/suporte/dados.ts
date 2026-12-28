@@ -99,7 +99,7 @@ export function documentos(agora = new Date(), op: Opcoes = {}): Documento[] {
       assinatura: {
         planoId: 'interno',
         planoVersao: 1,
-        limites: planosLimites,
+        limites: { ...planosLimites, ...op.limites },
         recursos: {},
         testeAte: null,
         desde: criadoEm,

@@ -257,6 +257,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0231](#r-0231) | 2026-12-28 | F14-T03.a | O `Uso/atual` passa a ser lido por quem cria um cadastro com limite, como o gerente de uma loja (D-102, AF-49); o `Uso/{AAAA-MM}` continua só com quem vê o plano; matriz do §5.5 e testes de regras | Não |
 | [R-0232](#r-0232) | 2026-12-28 | F14-T03.b | A conferência do limite lê o `Uso/atual` no servidor (`lerDoServidor` novo no `Leitor`) e recusa sem rede com `limite.semConexao`; sem limite, não lê nada; a sessão leva os limites e ouve o uso só com limite de cadastro e permissão (AF-28) | Não |
 | [R-0233](#r-0233) | 2026-12-28 | F14-T03.c | O "N de M" do plano nos formulários do produto, da foto, do depósito, do membro novo e da loja (`UsoDoPlano` e `useLimitesDoCadastro`, com o `useOnline` na `plataforma/ui`): com o limite atingido ou sem conexão, não salvam; sem limite, nada muda; item SHELL-41 (AF-28) | Não |
+| [R-0234](#r-0234) | 2026-12-28 | F14-T03.d | E2E do limite do plano (`tests/e2e/limites.spec.ts`, `@SHELL-41`) com um plano de teste de limite baixo (opção `limites` dos dados sintéticos): o "N de M" e o plano cheio nos produtos, o depósito sem conexão e a foto que volta e conta de novo (D-87); sem limite, nada muda; F14-T03 concluída (AF-28) | Não |
 
 ## Modelo de entrada
 
@@ -8479,3 +8480,35 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T03.d: o E2E com um plano de limite baixo, também na foto que volta (D-87).
+
+## R-0234
+
+**2026-12-28 · F14-T03.d · O E2E do limite do plano, com um plano de teste de limite baixo e a foto que volta (AF-28)**
+
+- **Decisões e IDs:**
+  - F14-T03, subtarefa d, que fecha a tarefa;
+  - AF-28 e AF-49;
+  - D-59, D-87 (a restauração consome de novo) e D-102;
+  - plano §4.6, "Cadastro com limite do plano";
+  - SHELL-41.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0234)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Um plano de teste de limite baixo nos dados do E2E:** a opção nova `limites` de `Opcoes` (`tests/e2e/suporte/dadosBase.ts`) entra na `assinatura.limites` da empresa (`tests/e2e/suporte/dados.ts`), por cima dos `null` do plano `interno`. Sem a opção, os dados não mudam, e os outros testes seguem com o plano sem limite.
+  2. **O spec novo** `tests/e2e/limites.spec.ts` (`@SHELL-41`, 4 casos):
+     - sem limite (plano `interno`), o formulário de produto novo não mostra o uso, e o "Cadastrar Produto" fica ligado;
+     - com 7 produtos no plano: "6 de 7 produtos do plano" antes de salvar; o 7º é cadastrado, o `Uso/atual` vai a 7, e o formulário seguinte mostra "Limite do plano atingido: 7 de 7 produtos", com o "Cadastrar Produto" desligado;
+     - com 5 depósitos no plano: "2 de 5 depósitos do plano"; sem conexão (`context.setOffline`), o aviso "Sem conexão: este cadastro conta no limite…" e o "Cadastrar Depósito" desligado; com a conexão de volta, o depósito é criado, e o `Uso/atual` vai a 3;
+     - com 1 foto no plano (D-87): a foto anexada ao "Chaveiro Lua" mostra "0 de 1 fotos do plano" e leva o uso a 1; removida, o uso volta a 0 e a foto fica excluída; a foto do "Ímã Solto" leva o uso a 1; reanexar a foto do chaveiro, que o repositório trataria como restauração, mostra "Limite do plano atingido: 1 de 1 fotos", com o "Atualizar Produto" desligado, e a foto excluída continua excluída.
+- **Checklist e matriz:** a linha do SHELL-41 ganhou o E2E; "Com teste E2E" passou de 97 para 98.
+- **Testes:** `tests/e2e/limites.spec.ts` (4 casos, novo), marcados com `@SHELL-41`.
+- **Verificações:**
+  - `typecheck` e `lint:base`: ok; `prettier` aplicado aos arquivos tocados;
+  - `npm run test:e2e -- tests/e2e/limites.spec.ts`: 4 aprovados de primeira; com `--repeat-each=3`, 12 de 12;
+  - o E2E completo rodou na R-0233 (76 aprovados), antes desta entrada; a opção `limites` não muda os dados dos outros testes, que não a usam;
+  - o `verify` roda no pre-commit.
+- **MAPA:** a linha do "N de M" (R-0233) passou a citar também esta entrada.
+- **Plano:** F14-T03 concluída (R-0231 a R-0234).
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma.
