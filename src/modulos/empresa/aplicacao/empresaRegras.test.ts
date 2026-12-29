@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PLANO_INTERNO, type PlanoDef } from '@plataforma/assinatura/assinatura';
 
-import {
-  aplicarPlanoNaAssinatura,
-  montarDadosNovaEmpresa,
-  montarDadosNovaLoja,
-  montarUsoInicial,
-  podeEncerrarLoja,
-} from './empresaRegras';
+import { montarDadosNovaEmpresa, montarDadosNovaLoja, montarUsoInicial, podeEncerrarLoja } from './empresaRegras';
 
 const AGORA = new Date('2026-12-17T12:00:00Z');
 const PLANO_TESTE: PlanoDef = {
@@ -53,6 +47,5 @@ describe('empresa/aplicacao/empresaRegras (F8-T09, F8-T12)', () => {
     expect(montarUsoInicial().lojas).toBe(0);
     expect(podeEncerrarLoja({ principal: 'ativa' }, 'principal')).toBe(false);
     expect(podeEncerrarLoja({ principal: 'ativa', filial: 'ativa' }, 'filial')).toBe(true);
-    expect(aplicarPlanoNaAssinatura('basico', PLANO_TESTE, 3, AGORA, null).planoId).toBe('basico');
   });
 });

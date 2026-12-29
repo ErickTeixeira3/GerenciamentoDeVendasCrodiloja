@@ -1,8 +1,9 @@
 // Repositório v2 do módulo empresa (F8-T09, F8-T10, F8-T12): leitura de uso/assinatura, criação e encerramento de
 // lojas dentro do limite do plano e exportação de coleções declaradas em JSON e CSV. Desde a F14-T05 (AF-31, AF-51),
-// uma leitura que falha volta com o motivo, e não como "não existe" ou vazio: a exportação não sai incompleta.
+// uma leitura que falha volta com o motivo, e não como "não existe" ou vazio: a exportação não sai incompleta. Desde a
+// F14-T07.d (AF-53), o documento da empresa é lido pelo `empresaDoDocumento` da plataforma.
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
-import { dataDoInstante, diaNoFuso } from '@plataforma/dominio/datas';
+import { diaNoFuso } from '@plataforma/dominio/datas';
 import {
   erroApp,
   exigirExistente,
@@ -13,6 +14,7 @@ import {
   type Result,
 } from '@plataforma/dominio/erros';
 import { ehIdDeDocumento } from '@plataforma/dominio/ids';
+import { empresaDoDocumento } from '@plataforma/infra/empresaGravada';
 import type { DadosDaSessao, FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import { criarEntidadesV2, gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
@@ -23,15 +25,11 @@ import {
   documentosIniciais,
   FUSO_BRASIL_PADRAO,
   montarDadosNovaLoja,
-  PLANO_INTERNO,
   podeEncerrarLoja,
   type DeclaracaoDeColecao,
-  type EmpresaResumo,
   type EntradaDeNovaLoja,
   type Inicializador,
-  type Limites,
   type LojaResumo,
-  type Recursos,
   type Registro,
   type UsoDaEmpresa,
 } from '../aplicacao/empresaRegras';
@@ -43,29 +41,6 @@ import {
   type PacoteDeExportacao,
 } from '../dominio/exportacao';
 import { aplicarInicializadores, lerSeExiste, type ChavesDaEmpresa } from './criadorDeEmpresaV2';
-
-export function empresaDeDoc(id: string, d: Dados): EmpresaResumo {
-  const a = (d['assinatura'] ?? {}) as Dados;
-  return {
-    id,
-    nome: String(d['nome'] ?? id),
-    documento: typeof d['documento'] === 'string' ? d['documento'] : null,
-    situacao: String(d['situacao'] ?? 'ativa'),
-    titularUid: String(d['titularUid'] ?? ''),
-    situacaoLojas: (typeof d['situacaoLojas'] === 'object' && d['situacaoLojas'] !== null
-      ? d['situacaoLojas']
-      : {}) as Readonly<Record<string, string>>,
-    assinatura: {
-      planoId: String(a['planoId'] ?? 'interno'),
-      planoVersao: Number(a['planoVersao']) || 1,
-      limites: (a['limites'] ?? PLANO_INTERNO.limites) as Limites,
-      recursos: (a['recursos'] ?? PLANO_INTERNO.recursos) as Recursos,
-      testeAte: dataDoInstante(a['testeAte']),
-      desde: dataDoInstante(a['desde']) ?? new Date(0),
-    },
-    versao: Number(d['versao']) || 1,
-  };
-}
 
 function lojaDeDoc(id: string, d: Dados): LojaResumo {
   const loc = (d['localizacao'] ?? {}) as Dados;
@@ -102,10 +77,7 @@ export function criarRepositorioDaEmpresaV2(
     const empLida = exigirExistente(await lerEmpresaDoc());
     if (!empLida.ok) return empLida;
     const empDoc = empLida.valor;
-    const situacaoLojas = {
-      ...(empDoc['situacaoLojas'] as Record<string, string> | undefined),
-      [lojaId]: 'ativa',
-    };
+    const situacaoLojas = { ...empresaDoDocumento(ctx.empresaId, empDoc).situacaoLojas, [lojaId]: 'ativa' };
     return gravarEConfirmar(ctx.unidadeDeTrabalho, (lote) => {
       const gravLoja = lojasEnt.criar(
         lote,
@@ -133,7 +105,7 @@ export function criarRepositorioDaEmpresaV2(
     async carregar() {
       const empLida = exigirExistente(await lerEmpresaDoc());
       if (!empLida.ok) return empLida;
-      const empresa = empresaDeDoc(ctx.empresaId, empLida.valor);
+      const empresa = empresaDoDocumento(ctx.empresaId, empLida.valor);
       let lojasDocs;
       const todas = await resultadoDe(ctx.leitor.consultarColecao(chaves.lojas, []));
       if (todas.ok) lojasDocs = todas.valor;
@@ -223,7 +195,7 @@ export function criarRepositorioDaEmpresaV2(
       const empLida = exigirExistente(await lerEmpresaDoc());
       if (!empLida.ok) return empLida;
       const empDoc = empLida.valor;
-      const situacaoAtual = (empDoc['situacaoLojas'] as Record<string, string> | undefined) ?? {};
+      const situacaoAtual = empresaDoDocumento(ctx.empresaId, empDoc).situacaoLojas;
       if (!podeEncerrarLoja(situacaoAtual, lojaId)) {
         return falha(erroApp('dados.invalidos', { detalhes: { motivo: 'ultimaLojaAtiva' } }));
       }
@@ -290,8 +262,8 @@ export function criarRepositorioDaEmpresaV2(
       if (escopo !== 'loja') {
         const empLida = exigirExistente(await lerEmpresaDoc());
         if (!empLida.ok) return empLida;
-        const situacao = empLida.valor['situacaoLojas'] as Record<string, string> | undefined;
-        lojasIds = Object.keys(situacao ?? { [ctx.lojaId]: 'ativa' });
+        const lojasDaEmpresa = Object.keys(empresaDoDocumento(ctx.empresaId, empLida.valor).situacaoLojas);
+        lojasIds = lojasDaEmpresa.length > 0 ? lojasDaEmpresa : [ctx.lojaId];
       }
 
       for (const d of alvoColecoes.filter((c) => c.escopo === 'empresa')) {

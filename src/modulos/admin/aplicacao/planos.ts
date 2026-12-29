@@ -1,15 +1,15 @@
 // Regras de aplicação dos planos da plataforma (F8-T12; D-59).
 import {
+  aplicarPlanoNaAssinatura,
   LIMITES,
   PLANO_INTERNO,
-  resolverAssinatura,
   type Limites,
   type PlanoDef,
   type Recursos,
 } from '@plataforma/assinatura/assinatura';
 import { ehIdDeDocumento } from '@plataforma/dominio/ids';
 
-export { PLANO_INTERNO, resolverAssinatura, type Limites, type PlanoDef, type Recursos };
+export { aplicarPlanoNaAssinatura, PLANO_INTERNO, type Limites, type PlanoDef, type Recursos };
 
 export interface PlanoCadastrado extends PlanoDef {
   readonly id: string;

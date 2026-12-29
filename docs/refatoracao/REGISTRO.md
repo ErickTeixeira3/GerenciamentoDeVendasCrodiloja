@@ -273,6 +273,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0247](#r-0247) | 2026-12-29 | F14-T07.a | A venda lê o catálogo, a precificação, as promoções, os pagamentos e o estoque por portas em `vendas/aplicacao`, implementadas pela infra de cada dono e ligadas no `app/`; a `vendas/infra` não lê mais o formato gravado deles (AF-33, AF-53; D-104) | Não |
 | [R-0248](#r-0248) | 2026-12-29 | F14-T07.b | As regras de criar, editar, ocultar, excluir e restaurar o produto saem da infra do catálogo para os casos de uso de `catalogo/aplicacao/produtos.ts`, com teste em memória; a infra só liga as portas e lê (AF-33; D-72) | Não |
 | [R-0249](#r-0249) | 2026-12-29 | F14-T07.c | As regras de gravação da precificação, das promoções e dos pagamentos saem da infra para os casos de uso de cada `aplicacao/`, com teste em memória; o lote com confirmação e a edição sobre o cache passam para `plataforma/aplicacao` (AF-33; D-72) | Não |
+| [R-0250](#r-0250) | 2026-12-29 | F14-T07.d | O documento `Empresas` é lido num lugar só (`empresaDoDocumento`, na plataforma) pelos 5 leitores do AF-53 e por mais 3 leituras do módulo empresa; o admin usa a regra do `testeAte` da plataforma; o `Usuarios/{uid}` já estava num lugar só; F14-T07 concluída (AF-33, AF-53; D-72) | Não |
 
 ## Modelo de entrada
 
@@ -9322,3 +9323,47 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** T07.d.
+
+## R-0250
+
+**2026-12-29 · F14-T07.d · O documento `Empresas` lido num lugar só e a regra do `testeAte` da plataforma usada pelo admin; F14-T07 concluída (AF-33, AF-53; D-72)**
+
+- **Decisões e IDs:**
+  - F14-T07, subtarefa d: "`empresa` e `admin`: o documento `Empresas` interpretado num lugar só, a regra do `testeAte` do domínio (`aplicarPlanoNaAssinatura`) usada pelo admin e o `Usuarios/{uid}` num lugar só (F12-T06)";
+  - AF-53: "o documento `Empresas` é interpretado em 5 lugares" e "a regra do `testeAte` está copiada no admin, e a versão do domínio só é usada no teste";
+  - AF-33: "o documento `Empresas` é interpretado à mão em três lugares";
+  - §4.3 e D-72 (a infra não importa a `plataforma/assinatura`: o admin usa a regra pela própria aplicação);
+  - D-18: nada muda para quem usa.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0250)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Leitor único** (`src/plataforma/infra/empresaGravada.ts`, novo): `EmpresaGravada` e `empresaDoDocumento`, com os mesmos padrões dos leitores à mão (o nome é o id, a situação é `ativa`, sem titular e sem lojas, o plano `interno` desde 1970, a versão 1). A assinatura é a `Assinatura` da plataforma.
+  2. **Quem passa a usá-lo:**
+     - `src/modulos/empresa/infra/repositoriosV2.ts`: saiu o `empresaDeDoc`; a loja nova, o encerramento e a exportação leem o `situacaoLojas` por ele (3 leituras à mão que o AF-53 não contava);
+     - `src/modulos/admin/infra/repositoriosV2.ts`: saíram o `EmpresaDoAdmin` e o `empresaDeDoc` (a lista de empresas é de `EmpresaGravada`), e o `alterarPlanoEmpresa` lê o `testeAte` atual por ele;
+     - `src/app/entradaNaLoja.ts`: saiu o `extrairAssinatura`; a assinatura, a situação da empresa e a das lojas vêm dele (sem o documento, o plano interno, como antes);
+     - `src/plataforma/infra/participacoes/v2.ts`: as lojas da empresa (`lojasDaEmpresa`);
+     - `src/modulos/empresa/infra/criadorDeEmpresaV2.ts`: o titular da empresa na retomada.
+  3. **Regra do `testeAte`:** `aplicarPlanoNaAssinatura` saiu de `src/modulos/empresa/aplicacao/empresaRegras.ts`, onde só o teste a usava, para `src/plataforma/assinatura/assinatura.ts`, ao lado do `resolverAssinatura`. O admin a usa pela própria aplicação (`src/modulos/admin/aplicacao/planos.ts` a re-exporta), no lugar da cópia do `alterarPlanoEmpresa`. Saíram os re-exports que ficaram sem uso (`resolverAssinatura` em `planos.ts` e `PLANO_INTERNO` em `empresaRegras.ts`, apontados pelo `knip`).
+  4. **`Usuarios/{uid}`:** já estava num lugar só desde a F12-T06 (`src/plataforma/infra/usuario/repositorio.ts`, R-0207). Conferido, sem mudança.
+  5. **Plano:** a nota da T07.d; a F14-T07 fica "concluída (R-0247 a R-0250)".
+- **Diferenças registradas** (nenhuma acontece com os dados de hoje, que seguem o esquema):
+  - o `situacaoLojas` que não é um mapa (uma lista, por exemplo) vale como vazio em todos os leitores. Antes, a empresa e o admin aceitavam uma lista, e a entrada na loja passava o valor como estava;
+  - na exportação da empresa, um `situacaoLojas` vazio exporta a loja aberta, como já fazia quando o campo faltava. Antes, exportava nenhuma loja;
+  - a retomada da criação de uma empresa sem `titularUid` compara o titular com `''`, e não com `undefined`. A entrada do criador exige o titular, então o resultado é o mesmo.
+- **Mudança visível:** nenhuma.
+- **Testes:**
+  - `src/plataforma/infra/empresaGravada.test.ts` (novo, 3 testes): os campos gravados (as datas da assinatura em `Date`), os padrões dos que faltam e os valores que não são mapas;
+  - `src/plataforma/assinatura/assinatura.test.ts`: 2 testes novos da troca de plano (o fim do teste mantido, o teste que começa agora e o plano sem teste);
+  - `src/modulos/empresa/aplicacao/empresaRegras.test.ts`: saiu a linha que conferia o `aplicarPlanoNaAssinatura`;
+  - os testes da empresa, do admin, da entrada na loja e das participações passam sem mudança.
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho`, `check:dependencias`, `check:caminhos` e `knip`: ok;
+  - `vitest run`: 259 arquivos e 1.404 testes aprovados;
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados;
+  - `npm run test:e2e`: 84 aprovados (7,6 min);
+  - o `verify` roda no pre-commit.
+- **MAPA:** linha nova "o documento `Empresas` lido à mão em 5 lugares, e a regra do `testeAte` copiada".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma da T07. Falta o fechamento da F14 (homologação, §8 do AGENTS.md).

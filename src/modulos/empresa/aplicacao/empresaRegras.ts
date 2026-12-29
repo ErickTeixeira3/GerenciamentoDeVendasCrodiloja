@@ -1,13 +1,7 @@
 // Regras de aplicação de empresa, lojas e assinatura (F8-T09, F8-T12; D-56, D-59, D-67, D-74).
 import { resolverPermissoes } from '@plataforma/acesso/acesso';
 import { FORMATO_DOS_DADOS } from '@plataforma/dominio/formatoDosDados';
-import {
-  PLANO_INTERNO,
-  resolverAssinatura,
-  type Limites,
-  type PlanoDef,
-  type Recursos,
-} from '@plataforma/assinatura/assinatura';
+import { resolverAssinatura, type Limites, type PlanoDef, type Recursos } from '@plataforma/assinatura/assinatura';
 import { chaveDaColecao, type DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
 import {
   documentosIniciais,
@@ -21,7 +15,6 @@ import type { Registro } from '@plataforma/registros/registro';
 export {
   chaveDaColecao,
   documentosIniciais,
-  PLANO_INTERNO,
   resolverPermissoes,
   type ContextoDeInicializacao,
   type DeclaracaoDeColecao,
@@ -148,22 +141,4 @@ export function montarUsoInicial() {
 export function podeEncerrarLoja(situacaoLojas: Readonly<Record<string, string>>, lojaId: string): boolean {
   if (situacaoLojas[lojaId] !== 'ativa') return false;
   return Object.entries(situacaoLojas).filter(([, s]) => s === 'ativa').length > 1;
-}
-
-export function aplicarPlanoNaAssinatura(
-  planoId: string,
-  plano: PlanoDef,
-  planoVersao: number,
-  agora: Date,
-  testeAteAtual: Date | null,
-) {
-  const resolvida = resolverAssinatura(planoId, planoVersao, plano, agora);
-  return {
-    planoId: resolvida.planoId,
-    planoVersao: resolvida.planoVersao,
-    limites: { ...resolvida.limites },
-    recursos: { ...resolvida.recursos },
-    testeAte: plano.testeDias > 0 ? (testeAteAtual ?? resolvida.testeAte) : null,
-    desde: agora,
-  };
 }

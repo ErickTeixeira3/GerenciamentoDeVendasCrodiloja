@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aplicarPlanoNaAssinatura,
   cabeNoLimite,
   LIMITES,
   limitesDeCadastro,
@@ -72,5 +73,30 @@ describe('assinatura (D-59)', () => {
     expect(limitesDeCadastro(PLANO_INTERNO.limites)).toEqual([]);
     expect(limitesDeCadastro(basico.limites)).toEqual(['lojas', 'produtos']);
     expect(limitesDeCadastro({ fotos: 0, membros: null, vendasMes: 10 })).toEqual(['fotos']);
+  });
+});
+
+describe('troca de plano (F14-T07.d, AF-53)', () => {
+  const agora = new Date('2026-12-20T00:00:00Z');
+  const testeAtual = new Date('2026-12-23T12:00:00Z');
+
+  it('num plano com teste, o fim do teste da empresa continua; sem ele, começa agora', () => {
+    const mantido = aplicarPlanoNaAssinatura('basico', basico, 3, agora, testeAtual);
+    expect(mantido).toEqual({
+      planoId: 'basico',
+      planoVersao: 3,
+      limites: basico.limites,
+      recursos: basico.recursos,
+      testeAte: testeAtual,
+      desde: agora,
+    });
+    expect(mantido.limites).not.toBe(basico.limites);
+    expect(aplicarPlanoNaAssinatura('basico', basico, 3, agora, null).testeAte).toEqual(
+      resolverAssinatura('basico', 3, basico, agora).testeAte,
+    );
+  });
+
+  it('num plano sem teste, não há teste', () => {
+    expect(aplicarPlanoNaAssinatura('interno', PLANO_INTERNO, 1, agora, testeAtual).testeAte).toBeNull();
   });
 });

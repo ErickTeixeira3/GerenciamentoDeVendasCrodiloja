@@ -1,11 +1,12 @@
 // Repositório v2 do painel da plataforma (F8-T08, F8-T12): planos versionados, empresas, situação/assinatura,
 // registro de `AcessoDaPlataforma` na auditoria da empresa (D-71) e leitura de `ErrosApp`. Desde a F14-T05 (AF-51), uma
 // leitura que falha volta com o motivo, e não como acesso negado ou "não existe": o plano não é gravado como novo.
+// Desde a F14-T07.d (AF-53), a empresa é lida pelo `empresaDoDocumento` da plataforma, e a troca de plano usa a regra
+// do teste da plataforma (`aplicarPlanoNaAssinatura`), no lugar das cópias que havia aqui.
 import type { GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import type { LeitorDeErrosApp } from '@plataforma/aplicacao/registradorDeErros';
 import { horaDoServidor, type Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { idDaAuditoria } from '@plataforma/dominio/auditoria';
-import { dataDoInstante } from '@plataforma/dominio/datas';
 import {
   comoErroApp,
   erroApp,
@@ -16,36 +17,19 @@ import {
   type Result,
 } from '@plataforma/dominio/erros';
 import type { FonteDeDados } from '@plataforma/infra/fonteDeDados';
+import { empresaDoDocumento, type EmpresaGravada } from '@plataforma/infra/empresaGravada';
 import { criarEntidadesV2, gravarEConfirmar, SCHEMA_VERSAO_GRAVADA } from '@plataforma/infra/repositorioBaseV2';
 
 import {
   montarDadosDoPlano,
   PLANO_INTERNO,
-  resolverAssinatura,
+  aplicarPlanoNaAssinatura,
   type EntradaDePlano,
   type Limites,
   type PlanoCadastrado,
   type Recursos,
 } from '../aplicacao/planos';
 import { ehSituacaoValida, validarMotivoDeAcesso, type SituacaoValida } from '../dominio/acessoPlataforma';
-
-export interface EmpresaDoAdmin {
-  readonly id: string;
-  readonly nome: string;
-  readonly documento: string | null;
-  readonly situacao: string;
-  readonly titularUid: string;
-  readonly situacaoLojas: Readonly<Record<string, string>>;
-  readonly assinatura: {
-    readonly planoId: string;
-    readonly planoVersao: number;
-    readonly limites: Limites;
-    readonly recursos: Recursos;
-    readonly testeAte: Date | null;
-    readonly desde: Date;
-  };
-  readonly versao: number;
-}
 
 export interface ChavesDoAdmin {
   readonly empresas: string;
@@ -54,36 +38,13 @@ export interface ChavesDoAdmin {
 }
 
 export interface OperacoesInfraDoAdmin {
-  listarEmpresas(): Promise<Result<readonly EmpresaDoAdmin[]>>;
+  listarEmpresas(): Promise<Result<readonly EmpresaGravada[]>>;
   listarPlanos(): Promise<Result<readonly PlanoCadastrado[]>>;
   salvarPlano(entrada: EntradaDePlano): Promise<Result<PlanoCadastrado>>;
   alterarSituacaoEmpresa(empresaId: string, situacao: SituacaoValida): Promise<Result<void>>;
   alterarPlanoEmpresa(empresaId: string, plano: PlanoCadastrado): Promise<Result<void>>;
   registrarAcessoDaPlataforma(empresaId: string, motivo: string): Promise<Result<void>>;
   listarErrosApp(limite?: number): ReturnType<LeitorDeErrosApp['listar']>;
-}
-
-function empresaDeDoc(id: string, d: Dados): EmpresaDoAdmin {
-  const a = (d['assinatura'] ?? {}) as Dados;
-  return {
-    id,
-    nome: String(d['nome'] ?? id),
-    documento: typeof d['documento'] === 'string' ? d['documento'] : null,
-    situacao: String(d['situacao'] ?? 'ativa'),
-    titularUid: String(d['titularUid'] ?? ''),
-    situacaoLojas: (typeof d['situacaoLojas'] === 'object' && d['situacaoLojas'] !== null
-      ? d['situacaoLojas']
-      : {}) as Readonly<Record<string, string>>,
-    assinatura: {
-      planoId: String(a['planoId'] ?? 'interno'),
-      planoVersao: Number(a['planoVersao']) || 1,
-      limites: (a['limites'] ?? PLANO_INTERNO.limites) as Limites,
-      recursos: (a['recursos'] ?? PLANO_INTERNO.recursos) as Recursos,
-      testeAte: dataDoInstante(a['testeAte']),
-      desde: dataDoInstante(a['desde']) ?? new Date(0),
-    },
-    versao: Number(d['versao']) || 1,
-  };
 }
 
 function planoDeDoc(id: string, d: Dados): PlanoCadastrado {
@@ -135,7 +96,7 @@ export function criarRepositorioDoAdminV2(deps: {
         const docs = await leitorGlobal.consultarColecao(chaves.empresas, []);
         const lista = docs
           .filter((d) => d.dados['excluido'] !== true)
-          .map((d) => empresaDeDoc(d.id, d.dados))
+          .map((d) => empresaDoDocumento(d.id, d.dados))
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
         return sucesso(lista);
       } catch (causa) {
@@ -226,17 +187,8 @@ export function criarRepositorioDoAdminV2(deps: {
       if (!lido.ok) return lido;
       const atual = lido.valor;
       const agora = deps.relogio.agora();
-      const assinaturaAtual = (atual['assinatura'] ?? {}) as Dados;
-      const testeAteAtual = dataDoInstante(assinaturaAtual['testeAte']);
-      const resolvida = resolverAssinatura(plano.id, plano.versao, plano, agora);
-      const novaAssinatura = {
-        planoId: resolvida.planoId,
-        planoVersao: resolvida.planoVersao,
-        limites: { ...resolvida.limites },
-        recursos: { ...resolvida.recursos },
-        testeAte: plano.testeDias > 0 ? (testeAteAtual ?? resolvida.testeAte) : null,
-        desde: agora,
-      };
+      const testeAteAtual = empresaDoDocumento(empresaId, atual).assinatura.testeAte;
+      const novaAssinatura = aplicarPlanoNaAssinatura(plano.id, plano, plano.versao, agora, testeAteAtual);
       const { sessao, ent } = abrirEmpresa(empresaId);
       return gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
         ent.editar(

@@ -4,6 +4,7 @@
 // (`Uso/atual`) e a loja ativa antes das configurações dela; por isso a criação é retomável: cada passo confere se o
 // documento dele já existe e, se existe, é pulado. Repetir a criação depois de uma falha termina o que faltou, sem
 // duplicar nada nem contar de novo.
+import { empresaDoDocumento } from '@plataforma/infra/empresaGravada';
 import type { ContadorDeUso, GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import { horaDoServidor, type Alvo, type Dados, type Lote } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { erroApp, falha, resultadoDe, sucesso, type Result } from '@plataforma/dominio/erros';
@@ -196,7 +197,7 @@ export function criarCriadorDeEmpresaV2(deps: {
       const empresaLida = await lerSeExiste(sessao, { colecao: chaves.empresas, id: empresaId });
       if (!empresaLida.ok) return empresaLida;
       const existente = empresaLida.valor;
-      if (existente && existente['titularUid'] !== entrada.titularUid.trim()) {
+      if (existente && empresaDoDocumento(empresaId, existente).titularUid !== entrada.titularUid.trim()) {
         return falha(erroApp('dados.invalidos', { detalhes: { motivo: 'empresaExistente', empresaId } }));
       }
       const l1 = existente

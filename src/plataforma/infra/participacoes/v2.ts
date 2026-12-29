@@ -3,6 +3,7 @@
 // permissões resolvidas que o membro guarda; o admin vem da claim `plataformaAdmin` do Auth. As lojas de cada empresa
 // saem de `Empresas/{empresaId}.situacaoLojas`, sem listar `Lojas`. Ligadas no app na T02.f, no lugar das v1.
 import type { FonteDeParticipacoes, Participacao, ParticipacoesDaConta } from '../../aplicacao/participacoes';
+import { empresaDoDocumento } from '../empresaGravada';
 import type { Dados } from '../../aplicacao/unidadeDeTrabalho';
 import { SEM_PERMISSOES, type Ator, type PapelDaEmpresa, type PapelDaLoja, type Permissoes } from '../../acesso/acesso';
 import { ehErroApp, ERRO_INESPERADO, erroApp, falha, sucesso } from '../../dominio/erros';
@@ -50,10 +51,9 @@ export function atorDoMembro(dados: Dados): Ator | null {
   return membroAtivo(membro) ? { admin: false, permissoes: participacaoDoMembro(membro).permissoes } : null;
 }
 
-const lojasDaEmpresa = (empresa: DocumentoLido): readonly string[] => {
-  const situacaoLojas = empresa.dados['situacaoLojas'];
-  return ehMapa(situacaoLojas) ? Object.keys(situacaoLojas).sort() : [];
-};
+/** As lojas da empresa, do documento dela lido num lugar só (`empresaDoDocumento`, F14-T07.d). */
+const lojasDaEmpresa = (empresa: DocumentoLido): readonly string[] =>
+  Object.keys(empresaDoDocumento(empresa.id, empresa.dados).situacaoLojas).sort();
 
 /** Monta as participações: só os membros ativos, na ordem das empresas; as lojas das empresas recebidas. */
 export function participacoesV2(

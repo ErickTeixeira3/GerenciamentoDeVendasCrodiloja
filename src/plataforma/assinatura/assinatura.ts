@@ -51,6 +51,22 @@ export function resolverAssinatura(planoId: string, planoVersao: number, plano: 
   return { planoId, planoVersao, limites: { ...plano.limites }, recursos: { ...plano.recursos }, testeAte, desde };
 }
 
+/**
+ * A assinatura que a empresa passa a ter ao mudar de plano (F8-T12; F14-T07.d, AF-53): a cópia resolvida do plano,
+ * desde `agora`. Num plano com teste, o fim do teste que a empresa já tem continua valendo (trocar de plano não dá
+ * outro período); sem ele, começa agora. Num plano sem teste, não há teste.
+ */
+export function aplicarPlanoNaAssinatura(
+  planoId: string,
+  plano: PlanoDef,
+  planoVersao: number,
+  agora: Date,
+  testeAteAtual: Date | null,
+): Assinatura {
+  const resolvida = resolverAssinatura(planoId, planoVersao, plano, agora);
+  return { ...resolvida, testeAte: plano.testeDias > 0 ? (testeAteAtual ?? resolvida.testeAte) : null };
+}
+
 /** Recurso ligado? Recurso que o plano não cita fica desligado. */
 export const temRecurso = (assinatura: Pick<Assinatura, 'recursos'>, recurso: string): boolean =>
   assinatura.recursos[recurso] === true;

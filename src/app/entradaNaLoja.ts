@@ -8,7 +8,8 @@
 // Desde a F14-T01 (AF-26), a empresa num `formatoDosDados` que o app não conhece não abre: o gate pede a atualização.
 // Desde a F14-T05 (AF-51), a leitura da loja que falha também não abre a sessão, como a da empresa: antes, a loja virava
 // "sem fuso", e a sessão abria no fuso padrão. Desde a F14-T06 (D-53, AF-32), a cor da loja (`marca.tema`) vai para a
-// sessão, e o shell a aplica.
+// sessão, e o shell a aplica. Desde a F14-T07.d (AF-53), a empresa é lida pelo `empresaDoDocumento` da plataforma
+// (a assinatura, a situação e a das lojas), no lugar da leitura à mão que havia aqui.
 import { MOTIVO_NECESSARIO } from './acessosDaPlataforma';
 import type { Ator } from '@plataforma/acesso/acesso';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
@@ -23,7 +24,6 @@ import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import type { RepositorioDeUsuario } from '@plataforma/aplicacao/usuario';
 import { PLANO_INTERNO, type Limites, type Recursos } from '@plataforma/assinatura/assinatura';
 import { acessoPelaSituacao, type AvisoDaSituacao } from '@plataforma/assinatura/situacao';
-import { dataDoInstante } from '@plataforma/dominio/datas';
 import { formatoConhecido } from '@plataforma/dominio/formatoDosDados';
 import {
   ehErroApp,
@@ -34,6 +34,7 @@ import {
   sucesso,
   type Result,
 } from '@plataforma/dominio/erros';
+import { empresaDoDocumento } from '@plataforma/infra/empresaGravada';
 import type { DadosDaSessao } from '@plataforma/infra/fonteDeDados';
 import type { Leitor } from '@plataforma/infra/leitura';
 
@@ -52,14 +53,6 @@ export interface OpcoesDaSessao {
 }
 
 export const FUSO_PADRAO = 'America/Sao_Paulo';
-
-function extrairAssinatura(empresa: Dados | null) {
-  const a = (empresa?.['assinatura'] ?? {}) as Dados;
-  const limites = (a['limites'] ?? PLANO_INTERNO.limites) as Limites;
-  const recursos = (a['recursos'] ?? PLANO_INTERNO.recursos) as Recursos;
-  const testeAte = dataDoInstante(a['testeAte']);
-  return { limites, recursos, testeAte };
-}
 
 export interface DependenciasDaEntrada<S> {
   readonly participacoes: FonteDeParticipacoes;
@@ -97,18 +90,19 @@ export function criarEntradaNaLoja<S>(deps: DependenciasDaEntrada<S>) {
       } catch (causa) {
         return falha(ehErroApp(causa) ? causa : erroApp(ERRO_INESPERADO, { causa }));
       }
-      const assinatura = extrairAssinatura(empresaDoc);
+      // Sem o documento da empresa, o plano interno (sem limites), sem aviso e sem conferir a situação.
+      const empresa = empresaDoc ? empresaDoDocumento(onde.empresaId, empresaDoc) : null;
+      const assinatura = empresa?.assinatura ?? { limites: PLANO_INTERNO.limites, recursos: PLANO_INTERNO.recursos };
       let avisos: readonly AvisoDaSituacao[] = [];
       let soLeitura = false;
-      if (empresaDoc) {
+      if (empresaDoc && empresa) {
         const formato = empresaDoc['formatoDosDados'];
         if (!formatoConhecido(formato)) {
           return falha(erroApp('empresa.formatoDesconhecido', { detalhes: { empresaId: onde.empresaId, formato } }));
         }
-        const situacao = String(empresaDoc['situacao'] ?? 'ativa');
-        const situacaoLojas = (empresaDoc['situacaoLojas'] ?? {}) as Readonly<Record<string, string>>;
+        const { situacao, situacaoLojas } = empresa;
         const acesso = acessoPelaSituacao(
-          { situacao, testeAte: assinatura.testeAte, situacaoLojas },
+          { situacao, testeAte: empresa.assinatura.testeAte, situacaoLojas },
           onde.lojaId,
           ator.admin,
           deps.relogio.agora(),
