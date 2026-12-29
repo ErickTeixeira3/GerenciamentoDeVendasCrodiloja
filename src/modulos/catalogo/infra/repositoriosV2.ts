@@ -3,7 +3,8 @@
 // `ProdutosCustos` (o histórico só acrescenta) e `FotosProdutos` (a miniatura fica no produto). A sessão recebe os
 // produtos como entidades, com o custo juntado; o estoque é uma coleção da sessão do próprio módulo de estoque, que
 // está acima (D-73; a infra não importa outro módulo, D-72), e as telas o juntam (`ui/produtos/produtoDaTela.ts`).
-// O formulário grava `DadosDoProduto`, com o dinheiro em centavos (F13-T02).
+// O formulário grava `DadosDoProduto`, com o dinheiro em centavos (F13-T02). Desde a F14-T06 (AF-32, D-101), a sessão
+// recebe só os produtos disponíveis na loja dela (`disponivelEm`, `null` = todas as lojas).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
@@ -16,6 +17,7 @@ import {
   type ContextoDoRepositorioV2,
 } from '@plataforma/infra/repositorioDeTelaV2';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, FOTOS_DOS_PRODUTOS, PRODUTOS } from '../colecoes';
+import { disponivelNaLoja, lojasDoProduto } from '../dominio/disponibilidade';
 import type { DadosDoProduto, Produto } from '../dominio/entidades';
 import { criarRepositorioDeClassificacaoV2 } from './classificacaoV2';
 import { medirFotoV2, miniaturaDaFoto, type MedidasDaFoto } from './fotoV2';
@@ -81,8 +83,9 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
   }
 
   /**
-   * Os produtos, excluídos inclusive, com o custo de `ProdutosCustos` juntado (D-29: só para quem vê custo). Um
-   * listener por coleção (§4.4): só fica pronto quando as duas chegaram, e a falha de qualquer uma é a da lista.
+   * Os produtos da loja (`disponivelEm`, F14-T06), excluídos inclusive, com o custo de `ProdutosCustos` juntado (D-29: só
+   * para quem vê custo). Um listener por coleção (§4.4): só fica pronto quando as duas chegaram, e a falha de qualquer
+   * uma é a da lista.
    */
   function ouvir(aoMudar: (estado: EstadoDaLeitura<Produto[]>) => void): () => void {
     return ouvirComEstado<Produto[]>((pronto, falhou) => {
@@ -91,7 +94,11 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
       const emitir = () => {
         if (produtos === null || custosLidos === null) return;
         const mapa = custosLidos;
-        pronto(produtos.map((d) => produtoDeV2(d.id, d.dados, mapa.get(d.id) ?? null)));
+        pronto(
+          produtos
+            .filter((d) => disponivelNaLoja(lojasDoProduto(d.dados['disponivelEm']), ctx.lojaId))
+            .map((d) => produtoDeV2(d.id, d.dados, mapa.get(d.id) ?? null)),
+        );
       };
       const parar = [
         base.ouvirDocumentos((docs) => {

@@ -269,6 +269,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0243](#r-0243) | 2026-12-29 | F14-T06.a | O status da venda diz se ela pode ser editada (`recusaDaEdicao`; o estado desconhecido não é editado), e a edição consulta o registro (E-06, AF-52); teste de encaixe do `ImportadorDePlanilha` (E-28); consulta de vendas por edição pelo índice do `edicaoId` (E-25, AF-32) | Não |
 | [R-0244](#r-0244) | 2026-12-29 | F14-T06.b | Estoque mínimo preparado (E-27): depósitos e alertas na `schemaVersao` 3, com o `estoqueMinimo` opcional, a conversão da 2 na leitura e as regras que o aceitam antes do app que o grava; teste de encaixe da fonte de alerta | Não |
 | [R-0245](#r-0245) | 2026-12-29 | F14-T06.c | A cor da loja (`marca.tema`) vai da entrada na loja para a sessão, e o shell a aplica no `data-cor` (`useCorDaLoja`; D-53); `formatacao.ts` removido, sem importador (D-103); §4.2 do plano com os equivalentes que já existem (AF-32) | Não |
+| [R-0246](#r-0246) | 2026-12-29 | F14-T06.d | O catálogo da loja respeita o `disponivelEm` (`null` = todas as lojas): a sessão recebe só os produtos à venda na loja (AF-32, D-101); F14-T06 concluída | Não |
 
 ## Modelo de entrada
 
@@ -9165,3 +9166,37 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** a T06.d. Sugestão fora do escopo, para os documentos da F15: o §4.2 ainda cita um `AuthGate` e os providers `I18n`, `Toast` e `Confirm`, que não existem com esses nomes (o `App.tsx` leva ao login, e o `t()` e o `ConfirmDialog` são usados direto).
+
+## R-0246
+
+**2026-12-29 · F14-T06.d · O catálogo da loja respeita o `disponivelEm` (AF-32; D-101, Q-29), e a F14-T06 fica concluída**
+
+- **Decisões e IDs:**
+  - F14-T06, subtarefa d;
+  - AF-32: "nada lê `disponivelEm`";
+  - D-101: "o `disponivelEm` (AF-32), que a ficha da F14-T06 não cita, entra nela";
+  - Q-29 e D-58: o catálogo é da empresa, e cada produto diz em que lojas aparece (`null` = todas as lojas; plano §5.2);
+  - D-18: com os dados de hoje, nada muda.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0246)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. `src/modulos/catalogo/dominio/disponibilidade.ts` (novo):
+     - `disponivelNaLoja(disponivelEm, lojaId)`: `null` está em todas as lojas, a lista só nas citadas, a lista vazia em nenhuma;
+     - `lojasDoProduto(valor)`: a lista gravada (só os ids em texto), e o que não é lista vale como `null`.
+  2. `src/modulos/catalogo/infra/repositoriosV2.ts`: o `ouvir` dos produtos passa à sessão só os produtos disponíveis na loja dela (`ctx.lojaId`). A tela de produtos, o PDV e o estoque leem os produtos da sessão. O produto de outra loja continua gravado e contado na empresa, e a edição mantém as lojas gravadas (F13-T04, R-0216).
+- **O que não muda:** a venda e a edição de venda leem o produto pelo id, sem o filtro: uma venda feita sem rede, com um produto que depois saiu da loja, continua sendo registrada. A regra que recusaria esse caso seria uma decisão nova.
+- **Mudança visível:** nenhuma com os dados de hoje. Todos os produtos têm `disponivelEm: null` (M006, R-0142), e nenhuma tela grava outro valor.
+- **Testes:**
+  - `src/modulos/catalogo/dominio/disponibilidade.test.ts` (novo): as três situações e a leitura do valor gravado;
+  - `tests/unidade/catalogoDaLoja.test.ts` (novo): de quatro produtos (todas as lojas, esta e outra, só outra, nenhuma), a sessão recebe os dois desta loja, e o de outra loja continua gravado.
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho`, `check:dependencias` e `knip`: ok;
+  - `vitest run`: 252 arquivos e 1.374 testes aprovados;
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados;
+  - `npm run test:e2e`: 84 aprovados (8,4 min), também com a cor da loja da T06.c;
+  - o `verify` roda no pre-commit.
+- **Plano:** F14-T06 concluída (R-0243 a R-0246), com a nota da T06.d.
+- **MAPA:** linha nova "o listener dos produtos passava todos os produtos da empresa à loja".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma da T06. A próxima é a F14-T07.

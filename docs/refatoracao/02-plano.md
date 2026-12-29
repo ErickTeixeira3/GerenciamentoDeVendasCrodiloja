@@ -2473,7 +2473,8 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T06.d:** o `disponivelEm` no catálogo da loja (AF-32, D-101).
   - **Na T06.b:** o app continua gravando os depósitos e os alertas na `schemaVersao` 2; a leitura (`versaoAtual` 3, com a conversão da 2) e as regras aceitam a 3, com o `estoqueMinimo` opcional, antes do app que o grava (D-64). Nos alertas, o `estoqueMinimo: { ativo }` liga a fonte como o `validade.ativo`.
   - **Na T06.c:** a entrada na loja lê o `marca.tema` de `Lojas/{lojaId}` e o passa à sessão; o shell o aplica no `<html data-cor>` (`useCorDaLoja`) e volta à padrão ao sair da loja. Hoje só a opção `padrao` existe, e nada muda na tela.
-  - Status: em andamento. T06.a a T06.c concluídas (R-0243 a R-0245).
+  - **Na T06.d:** o listener dos produtos passa à sessão só os disponíveis na loja dela (`disponivelNaLoja`, `catalogo/dominio/disponibilidade.ts`; `null` = todas, a lista vazia = nenhuma), e a tela de produtos, o PDV e o estoque os leem dela. O produto continua da empresa (D-58). Nenhum produto tem lojas gravadas hoje (M006 grava `null`), e nada muda na tela.
+  - Status: concluída (R-0243 a R-0246).
 - **F14-T07 · Regras de negócio fora da `infra`** (AF-33, AF-53, §4.1 a §4.3, D-72, D-104).
   - **Camada `aplicacao/`:** `catalogo`, `pagamentos`, `precificacao` e `promocoes` a ganham, com as regras que hoje estão na `infra` (por exemplo, o `criar()` do catálogo). As regras de empresa e de admin vão para a mesma camada desses módulos.
   - **`vendas/infra`:** ~~usa só o `publico/` do catálogo e da precificação~~ (revisto pela D-104: a regra `infra-nao-usa-outros-modulos` não deixa). Deixa de ler o formato gravado dos outros módulos e passa a lê-los por uma porta em `vendas/aplicacao`, implementada pela infra de cada dono e ligada no `app/`.
