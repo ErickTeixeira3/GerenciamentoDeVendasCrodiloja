@@ -60,8 +60,9 @@ export function acompanharMembro(sessao: SessaoAcompanhada, aoPerderAcesso: () =
       const estado = sessao.sessao.getState();
       if (!mesmasPermissoes(estado.ator.permissoes, ator.permissoes)) estado.atualizarAtor(ator);
     },
-    // Uma falha da escuta não tira ninguém da loja: as regras continuam conferindo cada gravação (F12-T07).
-    () => undefined,
+    // Uma falha da escuta não tira ninguém da loja: as regras continuam conferindo cada gravação (F12-T07). Ela fica no
+    // console (F14-T05).
+    (erro) => console.error('Erro ao acompanhar o membro da sessão:', erro),
   );
   if (encerrado) desligar();
   else parar = desligar;

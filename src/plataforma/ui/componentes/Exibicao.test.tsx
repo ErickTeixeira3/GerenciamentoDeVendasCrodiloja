@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-// Badge, KpiCard e EmptyState (F5-T02.b; DoD-20).
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+// Badge, KpiCard e EmptyState (F5-T02.b; DoD-20) e o AvisoDeFalha (F14-T05).
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { violacoesGraves } from '../../../../tests/suporte/axe';
+import { AvisoDeFalha } from './AvisoDeFalha';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
@@ -61,5 +62,16 @@ describe('EmptyState', () => {
     const { container } = render(<EmptyState titulo="Nada aqui" cartao={false} />);
     expect((container.firstChild as HTMLElement).className).not.toMatch(/cartao/);
     expect(container.querySelector('p')).toBeNull();
+  });
+});
+
+describe('AvisoDeFalha (F14-T05)', () => {
+  it('mostra o texto como alerta, e "Tentar de novo" chama a nova tentativa', async () => {
+    const tentar = vi.fn<() => void>();
+    render(<AvisoDeFalha texto="Não foi possível carregar: sem rede" aoTentarDeNovo={tentar} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar: sem rede');
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(tentar).toHaveBeenCalledTimes(1);
+    expect(await violacoesGraves()).toEqual([]);
   });
 });

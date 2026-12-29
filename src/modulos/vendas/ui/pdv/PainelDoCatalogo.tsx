@@ -5,7 +5,9 @@ import { useMemo, useRef, useState } from 'react';
 
 import type { ClassificacaoDoCatalogo, Produto } from '@modulos/catalogo/publico/dominio';
 import type { ElosDePreco, RegraDePreco } from '@modulos/precificacao/publico/dominio';
+import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
+import { toast } from '@plataforma/ui/avisos/toast';
 import { classes } from '@plataforma/ui/componentes/classes';
 import { Lightbox, type FotoAmpliada } from '@plataforma/ui/componentes/Lightbox';
 import { SearchInput } from '@plataforma/ui/componentes/SearchInput';
@@ -62,9 +64,16 @@ export function PainelDoCatalogo({
     if (pedido.url) setFoto({ url: pedido.url, nome: pedido.nome });
     if (pedido.id && lerFoto) {
       const id = pedido.id;
-      void lerFoto(id).then((url) => {
-        if (url && fotoAbertaId.current === id) setFoto({ url, nome: pedido.nome });
-      });
+      // A foto que não pôde ser lida (F14-T05): fica a miniatura, e o motivo aparece.
+      void lerFoto(id).then(
+        (url) => {
+          if (url && fotoAbertaId.current === id) setFoto({ url, nome: pedido.nome });
+        },
+        (erro: unknown) => {
+          if (fotoAbertaId.current === id)
+            toast.error(t('catalogo.foto.erroAoCarregar', { mensagem: mensagemDoErro(erro) }));
+        },
+      );
     }
   };
 

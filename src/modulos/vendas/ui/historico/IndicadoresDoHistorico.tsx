@@ -1,6 +1,7 @@
 // Os indicadores do histórico (F5-T04.a; VENHIS-05 a VENHIS-09): faturamento (com o total sem a regra da origem entre
 // parênteses, quando maior), ticket médio, pedidos, itens e lucro bruto estimado (menos o custo e a taxa). Desde a
 // F14-T04.c (D-105), o lucro é calculado no botão, num período de até 92 dias, e pode ser recalculado depois de vendas novas.
+// Desde a F14-T05 (AF-51), os indicadores que não puderam ser calculados dão lugar ao motivo, e não aos da página.
 import { DIAS_MAXIMOS_DO_LUCRO } from '../../dominio/periodoDoHistorico';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
@@ -60,10 +61,23 @@ function CartaoDoLucro({ lucro }: { readonly lucro: LucroDoHistorico }) {
 export function IndicadoresDoHistorico({
   indicadores: i,
   lucro,
+  erro = null,
 }: {
   readonly indicadores: IndicadoresFormatados;
   readonly lucro?: LucroDoHistorico | undefined;
+  /** O motivo, quando os indicadores não puderam ser calculados: o cartão do motivo fica no lugar deles. */
+  readonly erro?: string | null | undefined;
 }) {
+  if (erro !== null) {
+    return (
+      <div className={css.grade}>
+        <div role="alert" className={classes(css.cartao, css.falha)}>
+          {t('vendas.historico.erroDosIndicadores', { mensagem: erro })}
+        </div>
+        {lucro && <CartaoDoLucro lucro={lucro} />}
+      </div>
+    );
+  }
   return (
     <div className={css.grade}>
       <div className={css.cartao}>

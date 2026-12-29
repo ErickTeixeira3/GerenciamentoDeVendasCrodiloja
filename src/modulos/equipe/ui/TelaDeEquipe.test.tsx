@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ACOES_DA_PLATAFORMA, montarAcoes, resolverPermissoes } from '@plataforma/acesso/acesso';
-import { sucesso } from '@plataforma/dominio/erros';
+import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
@@ -93,6 +93,77 @@ describe('TelaDeEquipe (F8-T01 e F8-T11)', () => {
     expect(criarConvite).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'novo@teste.local', lojas: { principal: 'vendedor' } }),
     );
+  });
+});
+
+describe('TelaDeEquipe: a leitura que falha e o link que não copia (F14-T05, AF-51)', () => {
+  it('a lista que falhou mostra o motivo e "Tentar de novo" relê; o link que não copia aparece para copiar à mão', async () => {
+    const user = userEvent.setup();
+    const semRede = erroApp('rede.indisponivel');
+    let vez = 0;
+    const repo: RepositorioDeEquipe = {
+      listarMembros: async () =>
+        ++vez === 1
+          ? falha(semRede)
+          : sucesso([
+              {
+                uid: 'u-tit',
+                nome: 'Maria Titular',
+                papelEmpresa: 'titular',
+                lojas: {},
+                permissoes: resolverPermissoes('titular', {}),
+                ativo: true,
+                versao: 1,
+              },
+            ]),
+      listarLojas: async () => sucesso([{ id: 'principal', nome: 'Loja Principal', situacao: 'ativa' }]),
+      salvarMembro: vi.fn<RepositorioDeEquipe['salvarMembro']>(),
+      listarConvites: async () =>
+        sucesso([
+          {
+            id: 'conv-1',
+            empresaId: 'crodiloja',
+            email: 'novo@teste.local',
+            papelEmpresa: null,
+            lojas: { principal: 'vendedor' as const },
+            situacao: 'pendente',
+            expiraEm: new Date(Date.now() + 86_400_000),
+            versao: 1,
+          },
+        ]),
+      criarConvite: vi.fn<RepositorioDeEquipe['criarConvite']>(),
+      cancelarConvite: vi.fn<RepositorioDeEquipe['cancelarConvite']>(),
+    };
+    const sessao = criarStoreDaSessao(
+      { uid: 'u-tit', email: 'maria@teste.local' },
+      { uid: 'u-tit', empresaId: 'crodiloja', lojaId: 'principal' },
+      { admin: false, permissoes: resolverPermissoes('titular', {}) },
+      ACOES,
+    );
+    const erros: string[] = [];
+    vi.spyOn(toast, 'error').mockImplementation((m) => void erros.push(m));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    render(
+      <ProvedorDaSessao store={sessao}>
+        <ProvedorDaEquipe valor={{ repositorio: repo }}>
+          <TelaDeEquipe />
+        </ProvedorDaEquipe>
+      </ProvedorDaSessao>,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar a equipe: Falha de conexão. Verifique sua internet.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('Maria Titular')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Convites/ }));
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('NotAllowedError'));
+    await user.click(screen.getByRole('button', { name: 'Copiar link' }));
+    expect(erros).toEqual([
+      `Não foi possível copiar o link. Copie-o daqui: ${window.location.origin}/convite/crodiloja/conv-1`,
+    ]);
   });
 });
 

@@ -5,12 +5,16 @@
 // é calculado quando se pede, num período de até 92 dias. Uma venda depois do cálculo o marca como desatualizado.
 // Desde a F14-T04.d (AF-50), a primeira página é ouvida quando a fonte ouve o filtro, e uma venda noutro aparelho chega
 // sem reler a página; os indicadores são recalculados à parte, pelo retrato dos resumos.
+// Desde a F14-T05 (AF-31, AF-51), a página e os indicadores que não puderam ser lidos mostram o motivo, com "Tentar de
+// novo", e a escuta dos resumos que falha fica no console.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { dataIsoLocal, periodoAteHoje } from '@plataforma/dominio/datas';
+import { periodoAteHoje } from '@plataforma/dominio/datas';
 import { reaisDeCentavos, ZERO, type Centavos } from '@plataforma/dominio/dinheiro';
 import { sucesso, type Result } from '@plataforma/dominio/erros';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
+import { t } from '@plataforma/i18n/t';
+import { toast } from '@plataforma/ui/avisos/toast';
 import { naoExcluidosPorNome } from '@plataforma/dominio/ordenacao';
 import { SEM_CATEGORIA, SEM_COLECAO, type ClassificacaoDoCatalogo } from '@modulos/catalogo/publico/dominio';
 import type { Origem } from '@modulos/origens/publico/dominio';
@@ -24,25 +28,9 @@ import { TODAS_AS_ORIGENS as TODAS } from '../../dominio/filtroDeVendasV1';
 import { calcularIndicadoresDoHistorico, filtrarVendasGravadas, type VendaListada } from '../../dominio/historicoV2';
 import { DIAS_DO_PERIODO_PADRAO, periodoCabeNoLucro } from '../../dominio/periodoDoHistorico';
 import type { LucroDoHistorico } from './IndicadoresDoHistorico';
+import { useDiaDeHoje } from './useDiaDeHoje';
 
 export { SEM_CATEGORIA, SEM_COLECAO, TODAS };
-
-const UM_MINUTO = 60_000;
-
-function useDiaDeHoje(): string {
-  const [dia, setDia] = useState(() => dataIsoLocal(new Date()));
-  useEffect(() => {
-    const conferir = () => setDia(dataIsoLocal(new Date()));
-    conferir();
-    const relogio = setInterval(conferir, UM_MINUTO);
-    document.addEventListener('visibilitychange', conferir);
-    return () => {
-      clearInterval(relogio);
-      document.removeEventListener('visibilitychange', conferir);
-    };
-  }, []);
-  return dia;
-}
 
 interface Entrada {
   readonly vendas: readonly VendaListada[];
@@ -68,6 +56,8 @@ interface EstadoPaginado {
   readonly temMais: boolean;
   readonly chaveConcluida: string;
   readonly carregandoMais: boolean;
+  /** A falha da página, com o motivo (F14-T05); `null` quando ela foi lida. */
+  readonly erro: string | null;
 }
 
 /** O lucro pedido para um filtro: `valor` e `erro` nulos enquanto calcula; `versao` é a das mudanças no pedido. */
@@ -158,8 +148,12 @@ export function useHistorico({
     temMais: false,
     chaveConcluida: '',
     carregandoMais: false,
+    erro: null,
   });
   const [indicadoresRemotos, setIndicadoresRemotos] = useState<IndicadoresDeVendas | null>(null);
+  const [erroDosIndicadores, setErroDosIndicadores] = useState<string | null>(null);
+  // "Tentar de novo" (F14-T05): também volta a ouvir a página, cuja escuta parou na falha.
+  const [tentativa, setTentativa] = useState(0);
   const geracao = useRef(0);
   const geracaoDosIndicadores = useRef(0);
   const ouvindoAPagina = useRef(false);
@@ -177,9 +171,10 @@ export function useHistorico({
         }
         setVersaoMudanca((v) => v + 1);
       },
-      () => undefined,
+      // Sem a escuta, os indicadores só mudam com o filtro ou o "Tentar de novo": a falha fica no console (F14-T05).
+      (erro) => console.error('Erro ao escutar os resumos do período:', erro),
     );
-  }, [observarMudancas, inicio, fim]);
+  }, [observarMudancas, inicio, fim, tentativa]);
 
   // A primeira página ouvida (F14-T04.d, AF-50): uma venda, edição ou cancelamento noutro aparelho chega sozinha, e a
   // página fica concluída para o filtro, qualquer que seja a versão das mudanças.
@@ -188,15 +183,15 @@ export function useHistorico({
     if (!fontePaginada?.ouvirPrimeiraPagina) return;
     let ativa = true;
     const id = ++geracao.current;
-    const concluir = (pagina: PaginaDeVendas | null) => {
+    const concluir = (pagina: PaginaDeVendas | null, erro: unknown = null) => {
       if (!ativa || geracao.current !== id) return;
       setPaginado((atual) =>
         pagina
-          ? { ...pagina, chaveConcluida: chaveDoFiltro, carregandoMais: false }
-          : { ...atual, chaveConcluida: chaveDoFiltro },
+          ? { ...pagina, chaveConcluida: chaveDoFiltro, carregandoMais: false, erro: null }
+          : { ...atual, chaveConcluida: chaveDoFiltro, erro: mensagemDoErro(erro) },
       );
     };
-    const parar = fontePaginada.ouvirPrimeiraPagina(filtroConsulta, concluir, () => concluir(null));
+    const parar = fontePaginada.ouvirPrimeiraPagina(filtroConsulta, concluir, (erro) => concluir(null, erro));
     if (!parar) return;
     ouvindoAPagina.current = true;
     return () => {
@@ -204,7 +199,7 @@ export function useHistorico({
       ouvindoAPagina.current = false;
       parar();
     };
-  }, [fontePaginada, filtroConsulta, chaveDoFiltro]);
+  }, [fontePaginada, filtroConsulta, chaveDoFiltro, tentativa]);
 
   // Sem a página ouvida (filtros que a fonte não ouve, ou fonte sem listener), ela é consultada de novo a cada mudança.
   useEffect(() => {
@@ -214,11 +209,11 @@ export function useHistorico({
       .buscarPagina(filtroConsulta)
       .then((pagina) => {
         if (geracao.current !== id) return;
-        setPaginado({ ...pagina, chaveConcluida: chaveConsulta, carregandoMais: false });
+        setPaginado({ ...pagina, chaveConcluida: chaveConsulta, carregandoMais: false, erro: null });
       })
-      .catch(() => {
+      .catch((erro: unknown) => {
         if (geracao.current !== id) return;
-        setPaginado((atual) => ({ ...atual, chaveConcluida: chaveConsulta }));
+        setPaginado((atual) => ({ ...atual, chaveConcluida: chaveConsulta, erro: mensagemDoErro(erro) }));
       });
   }, [fontePaginada, filtroConsulta, chaveConsulta]);
 
@@ -228,9 +223,13 @@ export function useHistorico({
     const id = ++geracaoDosIndicadores.current;
     void fonteIndicadores.calcular(filtroConsulta).then(
       (ind) => {
-        if (geracaoDosIndicadores.current === id) setIndicadoresRemotos(ind);
+        if (geracaoDosIndicadores.current !== id) return;
+        setIndicadoresRemotos(ind);
+        setErroDosIndicadores(null);
       },
-      () => undefined,
+      (erro: unknown) => {
+        if (geracaoDosIndicadores.current === id) setErroDosIndicadores(mensagemDoErro(erro));
+      },
     );
   }, [fontePaginada, fonteIndicadores, filtroConsulta, versaoMudanca]);
 
@@ -250,10 +249,14 @@ export function useHistorico({
           temMais: pagina.temMais,
           chaveConcluida: atual.chaveConcluida,
           carregandoMais: false,
+          erro: null,
         };
       });
-    } catch {
-      if (geracao.current === id) setPaginado((atual) => ({ ...atual, carregandoMais: false }));
+    } catch (erro) {
+      // A página seguinte que falhou: as já carregadas ficam, o motivo aparece, e "Carregar mais" tenta de novo (F14-T05).
+      if (geracao.current !== id) return;
+      setPaginado((atual) => ({ ...atual, carregandoMais: false }));
+      toast.error(t('vendas.historico.erroDaLista', { mensagem: mensagemDoErro(erro) }));
     }
   }, [fontePaginada, filtroConsulta, paginado.temMais, paginado.carregandoMais, paginado.proximoCursor]);
 
@@ -368,7 +371,11 @@ export function useHistorico({
     colecoesEmOrdem,
     filtradas,
     indicadores,
+    /** Os indicadores que não puderam ser calculados, com o motivo (F14-T05). */
+    erroDosIndicadores: fontePaginada && fonteIndicadores ? erroDosIndicadores : null,
     lucro,
+    /** A página que não pôde ser lida, com o motivo (F14-T05). */
+    erro: fontePaginada ? paginado.erro : null,
     temMais: fontePaginada ? paginado.temMais : false,
     // A página ouvida conclui com a chave do filtro; a consultada, com a da consulta (que muda com a versão).
     carregando: fontePaginada
@@ -377,6 +384,10 @@ export function useHistorico({
     carregandoMais: fontePaginada ? paginado.carregandoMais : false,
     carregarMais,
     recarregar: () => setVersaoMudanca((v) => v + 1),
+    tentarDeNovo: () => {
+      setTentativa((n) => n + 1);
+      setVersaoMudanca((v) => v + 1);
+    },
   };
 }
 

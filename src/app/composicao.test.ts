@@ -15,7 +15,7 @@ import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria
 
 /** `membro`: a conta também é membro da `crodiloja` (padrão: só quem não é admin). */
 function composicaoEmMemoria(
-  opcoes: { readonly admin?: boolean; readonly membro?: boolean; readonly empresaQueFalha?: boolean } = {},
+  opcoes: { readonly admin?: boolean; readonly membro?: boolean; readonly falhaAoLer?: 'empresa' | 'loja' } = {},
 ) {
   const relogio = criarRelogioManual(new Date('2026-12-10T12:00:00Z'));
   const banco = criarBancoEmMemoria(relogio);
@@ -23,12 +23,21 @@ function composicaoEmMemoria(
   const app = criarComposicaoDoApp({
     criarFonteDeDados: (colecoes) => {
       const fonte = criarFonteEmMemoria(banco, colecoes);
-      if (!opcoes.empresaQueFalha) return fonte;
-      // A leitura de `Empresas/{empresaId}` falha (F12-T06, AF-21): sem conexão e sem cache, ou regra que nega.
-      const leitor = fonte.leitorGlobal();
+      const semRede = () => Promise.reject(erroApp('rede.indisponivel'));
+      // A leitura da empresa (F12-T06, AF-21) ou da loja (F14-T05, AF-51) falha: sem rede e sem cache, ou regra que nega.
+      if (opcoes.falhaAoLer === 'empresa') {
+        const leitor = fonte.leitorGlobal();
+        return { ...fonte, leitorGlobal: () => ({ ...leitor, lerDocumento: semRede }) };
+      }
+      if (opcoes.falhaAoLer !== 'loja') return fonte;
       return {
         ...fonte,
-        leitorGlobal: () => ({ ...leitor, lerDocumento: () => Promise.reject(erroApp('rede.indisponivel')) }),
+        abrirSessao: (contexto) => {
+          const sessao = fonte.abrirSessao(contexto);
+          const lerDocumento: typeof sessao.leitor.lerDocumento = (alvo) =>
+            alvo.colecao.endsWith('Lojas') ? semRede() : sessao.leitor.lerDocumento(alvo);
+          return { ...sessao, leitor: { ...sessao.leitor, lerDocumento } };
+        },
       };
     },
     relogio,
@@ -166,8 +175,9 @@ describe('raiz de composição (v2)', () => {
     });
   });
 
-  it('a leitura da empresa que falha não abre a sessão: o erro volta para o gate (F12-T06, AF-21)', async () => {
-    const { app } = composicaoEmMemoria({ empresaQueFalha: true });
+  // O erro volta para o gate: a empresa (F12-T06, AF-21) e a loja (F14-T05, AF-51; antes, abria no fuso padrão).
+  it.each(['empresa', 'loja'] as const)('a leitura da %s que falha não abre a sessão', async (falhaAoLer) => {
+    const { app } = composicaoEmMemoria({ falhaAoLer });
     expect(await app.entrarNaLoja(CONTA, LOJA)).toMatchObject({ ok: false, erro: { codigo: 'rede.indisponivel' } });
   });
 

@@ -1,12 +1,15 @@
-// Painel do Admin da Plataforma (F8-T08, F8-T09, F8-T12; D-59, D-71).
+// Painel do Admin da Plataforma (F8-T08, F8-T09, F8-T12; D-59, D-71). Desde a F14-T05 (AF-51), a lista que não pôde ser
+// lida mostra o motivo, com "Tentar de novo".
 import { Plus, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 
 import type { EmpresaResumo, EntradaDeNovaEmpresa } from '@modulos/empresa/publico/aplicacao';
 import type { ErroDoAppLido } from '@plataforma/aplicacao/registradorDeErros';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
+import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
+import { useLeituras } from '@plataforma/ui/dados/useLeituras';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 
 import type { EntradaDePlano, PlanoCadastrado } from '../aplicacao/planos';
@@ -16,12 +19,16 @@ import { NovaEmpresaModal } from './NovaEmpresaModal';
 import { PlanoFormModal } from './PlanoFormModal';
 import css from './TelaDeAdmin.module.css';
 
+interface ListasDoPainel {
+  readonly empresas: readonly EmpresaResumo[];
+  readonly planos: readonly PlanoCadastrado[];
+  readonly erros: readonly ErroDoAppLido[];
+}
+const SEM_LISTAS: ListasDoPainel = { empresas: [], planos: [], erros: [] };
+
 export function TelaDeAdmin() {
   const { repositorio, navegarParaEmpresa } = useDependenciasDoAdmin();
   const [aba, setAba] = useState<'empresas' | 'planos' | 'erros'>('empresas');
-  const [empresas, setEmpresas] = useState<readonly EmpresaResumo[]>([]);
-  const [planos, setPlanos] = useState<readonly PlanoCadastrado[]>([]);
-  const [erros, setErros] = useState<readonly ErroDoAppLido[]>([]);
   const [modalEmpresa, setModalEmpresa] = useState(false);
   const [modalPlano, setModalPlano] = useState<{ aberto: boolean; alvo: PlanoCadastrado | null }>({
     aberto: false,
@@ -30,32 +37,18 @@ export function TelaDeAdmin() {
   const [modalAcesso, setModalAcesso] = useState<EmpresaResumo | null>(null);
   const [motivoAcesso, setMotivoAcesso] = useState('');
 
-  const recarregar = useCallback(async () => {
-    const [e, p, er] = await Promise.all([
+  const ler = useCallback(async () => {
+    const [empresas, planos, erros] = await Promise.all([
       repositorio.listarEmpresas(),
       repositorio.listarPlanos(),
       repositorio.listarErrosApp(50),
     ]);
-    if (e.ok) setEmpresas(e.valor);
-    if (p.ok) setPlanos(p.valor);
-    if (er.ok) setErros(er.valor);
+    return { empresas, planos, erros };
   }, [repositorio]);
-
-  useEffect(() => {
-    let ativo = true;
-    void Promise.all([repositorio.listarEmpresas(), repositorio.listarPlanos(), repositorio.listarErrosApp(50)]).then(
-      ([e, p, er]) => {
-        if (!ativo) return;
-        if (e.ok) setEmpresas(e.valor);
-        if (p.ok) setPlanos(p.valor);
-        if (er.ok) setErros(er.valor);
-      },
-    );
-    return () => {
-      ativo = false;
-    };
-  }, [repositorio]);
-
+  // A lista que não pôde ser lida dá o motivo, com "Tentar de novo" (F14-T05, AF-51).
+  const leituras = useLeituras<ListasDoPainel>(ler, SEM_LISTAS);
+  const { empresas, planos, erros } = leituras.dados;
+  const { recarregar, erro: erroAoCarregar } = leituras;
   const criarEmpresa = async (entrada: EntradaDeNovaEmpresa, plano: PlanoCadastrado) => {
     const r = await repositorio.criadorDeEmpresa.criarEmpresa(entrada, plano.id, plano, plano.versao);
     if (!r.ok) {
@@ -144,6 +137,13 @@ export function TelaDeAdmin() {
           )}
         </div>
       </div>
+
+      {erroAoCarregar !== null && (
+        <AvisoDeFalha
+          texto={t('admin.erroAoCarregar', { mensagem: erroAoCarregar })}
+          aoTentarDeNovo={() => void recarregar()}
+        />
+      )}
 
       <div className={css.abas}>
         <button type="button" aria-pressed={aba === 'empresas'} onClick={() => setAba('empresas')} className={css.aba}>

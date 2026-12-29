@@ -7,5 +7,7 @@ export function SlotIndicadoresDoHistorico({ dados }: { readonly dados: DadosDoS
   if (!indicadores) return null;
   // O lucro sob pedido (F14-T04.c; D-105), só para quem vê custo.
   const lucro = dados['lucro'] as LucroDoHistorico | undefined;
-  return <IndicadoresDoHistorico indicadores={indicadores} lucro={lucro} />;
+  // Os indicadores que não puderam ser calculados, com o motivo (F14-T05).
+  const erro = typeof dados['erro'] === 'string' ? dados['erro'] : null;
+  return <IndicadoresDoHistorico indicadores={indicadores} lucro={lucro} erro={erro} />;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { criarArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
 import { centavos } from '@plataforma/dominio/dinheiro';
+import { erroApp, type ErroApp } from '@plataforma/dominio/erros';
 import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
 import { criarCarrinhoDaSessao, DESCONTO_MANUAL_ZERADO, type RascunhoDoCarrinho } from './carrinho';
 import {
@@ -136,6 +137,24 @@ describe('reconciliarVendasPendentes (F11-T03, AF-03)', () => {
     parar();
     await Promise.resolve();
     expect(outra.getState().pendentes).toHaveLength(1);
+  });
+
+  it('a leitura que falha sem ser por falta de rede vai para o registro, e a conferência segue (F14-T05, AF-51)', async () => {
+    const store = depoisDeRecarregar(['v1']);
+    const falhas = [erroApp('rede.indisponivel'), erroApp('acesso.negado')];
+    const existe = vi.fn<() => Promise<boolean>>(async () => {
+      const falha = falhas.shift();
+      if (falha) throw falha;
+      return true;
+    });
+    const registradas: ErroApp[] = [];
+    reconciliarVendasPendentes(store, ['v1'], { esperarEnvios: async () => true, existe }, () => undefined, {
+      esperar: async () => undefined,
+      aoFalhar: (erro) => void registradas.push(erro),
+    });
+    await ate(() => store.getState().pendentes.length === 0);
+    expect(registradas).toEqual([erroApp('acesso.negado')]);
+    expect(existe).toHaveBeenCalledTimes(3);
   });
 
   it('só confere as herdadas que ainda estão pendentes (a venda desta sessão segue pela própria promessa)', async () => {

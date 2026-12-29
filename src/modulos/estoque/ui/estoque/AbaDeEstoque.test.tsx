@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { violacoesGraves } from '../../../../../tests/suporte/axe';
-import { sucesso } from '@plataforma/dominio/erros';
+import { erroApp, sucesso } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
 import type { StoreDeSelecao } from '@plataforma/ui/dados/selecao';
 import { criarStoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
@@ -137,6 +137,16 @@ describe('aba Estoque', () => {
     });
     expect(await screen.findByText('Reposição')).toBeTruthy();
     expect(screen.getByText('+5')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]!);
+
+    // F14-T05 (AF-51): a consulta que falha mostra o motivo, e não a lista vazia.
+    vi.mocked(acoes.listarMovimentos!).mockRejectedValueOnce(erroApp('rede.indisponivel'));
+    await act(async () => {
+      fireEvent.click(screen.getAllByTitle('Histórico de movimentos')[0]!);
+    });
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Não foi possível carregar os movimentos: Falha de conexão. Verifique sua internet.',
+    );
     fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]!);
 
     fireEvent.click(screen.getByRole('button', { name: /Gerenciar Depósitos/ }));

@@ -58,6 +58,7 @@ import { ATOR_SEM_ACESSO, podeNaLoja, type FonteDeParticipacoes } from '@platafo
 import type { ContadorDeUso, ContextoDaSessao, GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
 import { diaNoFuso } from '@plataforma/dominio/datas';
+import type { ErroApp } from '@plataforma/dominio/erros';
 import type { IdentidadeDoEvento } from '@plataforma/dominio/eventos';
 import {
   assinantesSemEvento,
@@ -338,14 +339,15 @@ export function criarComposicaoDoApp(
       // O id da venda nasce no aparelho com o 1º item do carrinho (F13-T05, AF-27; plano §4.6, passo 1).
       carrinho: criarCarrinhoDaSessao(armazenamento, () => adaptadores.geradorDeId.novoId()),
       vendasPendentes,
-      /** Confere as vendas pendentes herdadas do aparelho (F11-T03); devolve a função que para. */
-      reconciliarVendasPendentes: (aoRecusar: (vendaId: string) => void): (() => void) =>
+      /** Confere as vendas pendentes herdadas do aparelho (F11-T03; `aoFalhar`, F14-T05); devolve a função que para. */
+      reconciliarVendasPendentes: (aoRecusar: (vendaId: string) => void, aoFalhar?: (erro: ErroApp) => void) =>
         aparelho
           ? reconciliarVendasPendentes(
               vendasPendentes,
               herdadas,
               { esperarEnvios: (prazoMs) => aparelho.esperarEnvios(prazoMs), existe: vendas.vendas.existe },
               aoRecusar,
+              aoFalhar ? { aoFalhar } : {},
             )
           : () => undefined,
       selecoes: criarSelecoesDaSessao(adaptadores.armazenamento, contexto, armazenamento, {

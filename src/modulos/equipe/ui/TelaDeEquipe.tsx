@@ -1,10 +1,13 @@
-// Tela de gestão da equipe e convites (F8-T01, F8-T11; D-57, D-48).
+// Tela de gestão da equipe e convites (F8-T01, F8-T11; D-57, D-48). Desde a F14-T05 (AF-51), a lista que não pôde ser
+// lida mostra o motivo, com "Tentar de novo", e o link que não pôde ser copiado aparece para copiar à mão.
 import { Copy, MailPlus, UserPlus } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
+import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
+import { useLeituras } from '@plataforma/ui/dados/useLeituras';
 import { useSessao } from '@plataforma/ui/sessao/useSessao';
 
 import {
@@ -29,17 +32,19 @@ import { useDependenciasDaEquipe } from './dependencias';
 import { MembroFormModal } from './MembroFormModal';
 import css from './TelaDeEquipe.module.css';
 
+interface ListasDaEquipe {
+  readonly membros: readonly MembroDaEquipe[];
+  readonly lojas: readonly LojaDaEquipe[];
+  readonly convites: readonly ConviteDaEquipe[];
+}
+const SEM_LISTAS: ListasDaEquipe = { membros: [], lojas: [], convites: [] };
+
 export function TelaDeEquipe() {
   const { repositorio } = useDependenciasDaEquipe();
   const sessao = useSessao((s) => s);
   const escopo = escopoDeGestaoDaEquipe(sessao.ator, sessao.contexto.lojaId, sessao.acoes);
 
   const [aba, setAba] = useState<'membros' | 'convites'>('membros');
-  const [membros, setMembros] = useState<readonly MembroDaEquipe[]>([]);
-  const [lojas, setLojas] = useState<readonly LojaDaEquipe[]>([]);
-  const [convites, setConvites] = useState<readonly ConviteDaEquipe[]>([]);
-  const [agora, setAgora] = useState(() => new Date());
-  const [carregando, setCarregando] = useState(true);
   const [modalMembro, setModalMembro] = useState<{ aberto: boolean; alvo: MembroDaEquipe | null }>({
     aberto: false,
     alvo: null,
@@ -48,43 +53,18 @@ export function TelaDeEquipe() {
 
   // O gerente de uma loja vê só a equipe da loja aberta (D-94, F12-T07); quem administra a empresa vê todos.
   const soDaLoja = lojaDaEquipeVista(escopo, sessao.contexto.lojaId);
-  const carregar = useCallback(
-    () =>
-      Promise.all([
-        repositorio.listarMembros(soDaLoja),
-        repositorio.listarLojas(),
-        repositorio.listarConvites(soDaLoja),
-      ]),
-    [repositorio, soDaLoja],
-  );
-
-  const recarregar = useCallback(async () => {
-    setCarregando(true);
-    try {
-      const [m, l, c] = await carregar();
-      if (m.ok) setMembros(m.valor);
-      if (l.ok) setLojas(l.valor);
-      if (c.ok) setConvites(c.valor);
-      setAgora(new Date());
-    } finally {
-      setCarregando(false);
-    }
-  }, [carregar]);
-
-  useEffect(() => {
-    let ativo = true;
-    void carregar().then(([m, l, c]) => {
-      if (!ativo) return;
-      if (m.ok) setMembros(m.valor);
-      if (l.ok) setLojas(l.valor);
-      if (c.ok) setConvites(c.valor);
-      setAgora(new Date());
-      setCarregando(false);
-    });
-    return () => {
-      ativo = false;
-    };
-  }, [carregar]);
+  const ler = useCallback(async () => {
+    const [membros, lojas, convites] = await Promise.all([
+      repositorio.listarMembros(soDaLoja),
+      repositorio.listarLojas(),
+      repositorio.listarConvites(soDaLoja),
+    ]);
+    return { membros, lojas, convites };
+  }, [repositorio, soDaLoja]);
+  // A lista que não pôde ser lida dá o motivo, com "Tentar de novo" (F14-T05, AF-51).
+  const leituras = useLeituras<ListasDaEquipe>(ler, SEM_LISTAS);
+  const { membros, lojas, convites } = leituras.dados;
+  const { carregando, recarregar, erro: erroAoCarregar, lidasEm: agora } = leituras;
 
   const lojasAtivas = lojas.filter((l) => l.situacao === 'ativa').map((l) => l.id);
 
@@ -118,8 +98,15 @@ export function TelaDeEquipe() {
   const copiarLink = async (convite: ConviteDaEquipe) => {
     const origem = typeof window !== 'undefined' && window.location ? window.location.origin : '';
     const url = `${origem}${caminhoDoConvite(convite.empresaId, convite.id)}`;
-    await navigator.clipboard?.writeText(url).catch(() => undefined);
-    toast.success(t('equipe.linkCopiado'));
+    // Sem a área de transferência (ou com a cópia recusada), o link aparece para copiar à mão (F14-T05, AF-51).
+    try {
+      if (!navigator.clipboard) throw new Error('sem área de transferência');
+      await navigator.clipboard.writeText(url);
+      toast.success(t('equipe.linkCopiado'));
+    } catch (erro) {
+      console.warn('Não foi possível copiar o link do convite:', erro);
+      toast.error(t('equipe.linkNaoCopiado', { url }));
+    }
   };
 
   const cancelarConvite = async (convite: ConviteDaEquipe) => {
@@ -151,6 +138,13 @@ export function TelaDeEquipe() {
           </div>
         )}
       </div>
+
+      {erroAoCarregar !== null && (
+        <AvisoDeFalha
+          texto={t('equipe.erroAoCarregar', { mensagem: erroAoCarregar })}
+          aoTentarDeNovo={() => void recarregar()}
+        />
+      )}
 
       <div className={css.abas}>
         <button type="button" aria-pressed={aba === 'membros'} onClick={() => setAba('membros')} className={css.aba}>

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
-import { sucesso } from '@plataforma/dominio/erros';
+import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
 
 import type { RepositorioDoAdmin } from '../aplicacao/admin';
 import { ProvedorDoAdmin } from './ProvedorDoAdmin';
@@ -87,5 +87,35 @@ describe('TelaDeAdmin (F8-T08, F8-T09, F8-T12)', () => {
 
     await user.click(screen.getByRole('button', { name: /Erros do App/ }));
     expect(await screen.findByText('Falha simulada')).toBeInTheDocument();
+  });
+
+  it('a lista que não pôde ser lida mostra o motivo, e "Tentar de novo" relê (F14-T05, AF-51)', async () => {
+    const user = userEvent.setup();
+    const semRede = erroApp('rede.indisponivel');
+    let vez = 0;
+    const listarPlanos = vi.fn<RepositorioDoAdmin['listarPlanos']>(async () =>
+      ++vez === 1 ? falha(semRede) : sucesso([{ id: 'interno', ...PLANO_INTERNO, versao: 1 }]),
+    );
+    const repo: RepositorioDoAdmin = {
+      listarEmpresas: async () => sucesso([]),
+      listarPlanos,
+      salvarPlano: vi.fn<RepositorioDoAdmin['salvarPlano']>(),
+      alterarSituacaoEmpresa: vi.fn<RepositorioDoAdmin['alterarSituacaoEmpresa']>(),
+      alterarPlanoEmpresa: vi.fn<RepositorioDoAdmin['alterarPlanoEmpresa']>(),
+      registrarAcessoDaPlataforma: vi.fn<RepositorioDoAdmin['registrarAcessoDaPlataforma']>(),
+      listarErrosApp: async () => sucesso([]),
+      criadorDeEmpresa: { criarEmpresa: vi.fn<RepositorioDoAdmin['criadorDeEmpresa']['criarEmpresa']>() },
+    };
+    render(
+      <ProvedorDoAdmin valor={{ repositorio: repo, navegarParaEmpresa: vi.fn<(e: string, l: string) => void>() }}>
+        <TelaDeAdmin />
+      </ProvedorDoAdmin>,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar o painel: Falha de conexão. Verifique sua internet.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('button', { name: /Planos \(1\)/ })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

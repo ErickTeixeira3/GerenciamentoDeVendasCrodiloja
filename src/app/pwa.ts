@@ -89,7 +89,9 @@ export async function iniciarPwa(ambiente: AmbientePwa = ambienteDoNavegador()):
       });
     });
     return true;
-  } catch {
+  } catch (erro) {
+    // Sem o service worker, o app funciona, sem a instalação nem a carga sem rede (F14-T05: a falha fica no console).
+    console.warn('PWA: o service worker não foi registrado.', erro);
     return false;
   }
 }

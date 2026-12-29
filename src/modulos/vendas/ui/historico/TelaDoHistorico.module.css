@@ -99,3 +99,8 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* O aviso da página que não pôde ser lida (F14-T05). */
+.avisoDaLista {
+  margin-bottom: 16px;
+}

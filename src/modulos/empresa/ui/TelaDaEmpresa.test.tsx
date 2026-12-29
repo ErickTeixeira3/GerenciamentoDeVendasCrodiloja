@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACOES_DA_PLATAFORMA, montarAcoes, resolverPermissoes } from '@plataforma/acesso/acesso';
 import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
 import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
+import { toast } from '@plataforma/ui/avisos/toast';
 import { ProvedorDaSessao } from '@plataforma/ui/sessao/ProvedorDaSessao';
 import { criarStoreDaSessao } from '@plataforma/ui/sessao/store';
 
@@ -32,9 +33,10 @@ const EXPORTACAO = {
 function montarTela(
   criarLoja: RepositorioDaEmpresa['criarLoja'],
   exportarJson: RepositorioDaEmpresa['exportarJson'] = async () => sucesso(EXPORTACAO),
+  antes: (carregar: RepositorioDaEmpresa['carregar']) => RepositorioDaEmpresa['carregar'] = (carregar) => carregar,
 ) {
   const repo: RepositorioDaEmpresa = {
-    carregar: async () =>
+    carregar: antes(async () =>
       sucesso({
         empresa: {
           id: 'crodiloja',
@@ -56,6 +58,7 @@ function montarTela(
         lojas: [{ id: 'principal', nome: 'Principal', situacao: 'ativa', fusoHorario: 'America/Sao_Paulo', versao: 1 }],
         uso: { lojas: 1, produtos: 10, depositos: 2, membros: 3, fotos: 5, vendasMes: 40, mesReferencia: '2026-12' },
       }),
+    ),
     criarLoja,
     novoIdDeLoja: vi
       .fn<RepositorioDaEmpresa['novoIdDeLoja']>()
@@ -101,6 +104,32 @@ describe('TelaDaEmpresa (F8-T09, F8-T10, F8-T12)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Exportar empresa (JSON)' }));
     expect(exportarJson).toHaveBeenCalledWith('empresa');
+  });
+
+  it('os dados que não puderam ser lidos e a exportação que não saiu mostram o motivo (F14-T05, AF-31, AF-51)', async () => {
+    const user = userEvent.setup();
+    const semRede = erroApp('rede.indisponivel');
+    const erros: string[] = [];
+    vi.spyOn(toast, 'error').mockImplementation((m) => void erros.push(m));
+    const exportarJson = vi.fn<RepositorioDaEmpresa['exportarJson']>(async () =>
+      falha({ ...semRede, detalhes: { colecao: 'loja/Vendas', lojaId: 'principal' } }),
+    );
+    montarTela(vi.fn<RepositorioDaEmpresa['criarLoja']>(), exportarJson, (carregar) => {
+      let vez = 0;
+      return async () => (++vez === 1 ? falha(semRede) : carregar());
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar os dados da empresa: Falha de conexão. Verifique sua internet.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('Crodiloja')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Exportar loja (JSON)' }));
+    expect(erros).toEqual([
+      'A exportação não saiu: não foi possível ler Vendas (Principal). Falha de conexão. Verifique sua internet.',
+    ]);
   });
 
   it('a nova tentativa com o mesmo nome termina a mesma loja; outro nome é outra loja (F11-T07.b, AF-09)', async () => {

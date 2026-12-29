@@ -41,8 +41,11 @@ export function configurarAppCheck(
   }
 
   const carregar = opcoes.carregarSdk ?? (() => import('firebase/app-check') as Promise<SdkAppCheck>);
-  void carregar().then(({ initializeAppCheck, ReCaptchaEnterpriseProvider }) =>
-    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(chave), isTokenAutoRefreshEnabled: true }),
+  void carregar().then(
+    ({ initializeAppCheck, ReCaptchaEnterpriseProvider }) =>
+      initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(chave), isTokenAutoRefreshEnabled: true }),
+    // Sem o SDK (sem rede ao abrir, por exemplo), o app segue sem o App Check, em monitoramento (F14-T05).
+    (erro: unknown) => console.error('App Check: o SDK não carregou.', erro),
   );
   return true;
 }

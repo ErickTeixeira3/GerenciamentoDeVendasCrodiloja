@@ -17,6 +17,8 @@ import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros'
 import { toast } from '@plataforma/ui/avisos/toast';
 import { ConfirmDialog } from '@plataforma/ui/componentes/ConfirmDialog';
 import { criarStoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
+import type { FonteDeHistoricoPaginado } from '../../aplicacao/consultaHistorico';
+import type { FonteDeIndicadoresDeVendas } from '../../aplicacao/relatoriosPortas';
 import type { VendaListada } from '../../dominio/historicoV2';
 import type { CancelarVenda, DependenciasDoHistorico } from './dependencias';
 import type { EditarVenda } from './editar/useEditarVenda';
@@ -105,7 +107,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function abrir(vendas: readonly VendaListada[] = VENDAS, origemAtual = '', veCusto = true) {
+function abrir(
+  vendas: readonly VendaListada[] = VENDAS,
+  origemAtual = '',
+  veCusto = true,
+  fontes: Pick<DependenciasDoHistorico, 'fontePaginada' | 'fonteIndicadores'> = {},
+) {
   const valor: DependenciasDoHistorico = {
     registros: REGISTROS,
     listas: {
@@ -120,6 +127,7 @@ function abrir(vendas: readonly VendaListada[] = VENDAS, origemAtual = '', veCus
     editar,
     cancelar,
     veCusto,
+    ...fontes,
   };
   return render(
     <ProvedorDoHistorico valor={valor}>
@@ -293,6 +301,37 @@ describe('TelaDoHistorico', () => {
     expect(screen.queryByText('R$ 22,50')).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Calcular lucro' })));
     expect(screen.getByText('R$ 13,60')).toBeTruthy();
+  });
+
+  it('F14-T05 (AF-51): a lista e os indicadores que não puderam ser lidos mostram o motivo, e "Tentar de novo" relê', async () => {
+    const semRede = erroApp('rede.indisponivel');
+    const buscarPagina = vi
+      .fn<FonteDeHistoricoPaginado['buscarPagina']>()
+      .mockRejectedValueOnce(semRede)
+      .mockResolvedValue({ vendas: VENDAS, proximoCursor: null, temMais: false });
+    const calcular = vi.fn<FonteDeIndicadoresDeVendas['calcular']>().mockRejectedValue(semRede);
+    abrir(VENDAS, '', true, {
+      fontePaginada: {
+        buscarPagina,
+        contar: vi.fn<FonteDeHistoricoPaginado['contar']>(),
+        listarParaCalculo: vi.fn<FonteDeHistoricoPaginado['listarParaCalculo']>(),
+      },
+      fonteIndicadores: {
+        calcular,
+        calcularLucro: vi.fn<FonteDeIndicadoresDeVendas['calcularLucro']>(),
+      },
+    });
+    await act(async () => Promise.resolve());
+    const alertas = () => screen.getAllByRole('alert').map((a) => a.textContent);
+    expect(alertas()).toEqual([
+      'Não foi possível calcular os indicadores: Falha de conexão. Verifique sua internet.',
+      'Não foi possível carregar as vendas: Falha de conexão. Verifique sua internet.Tentar de novo',
+    ]);
+    expect(screen.queryByText('Nenhuma venda registrada')).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' })));
+    expect(buscarPagina).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+    expect(screen.getAllByText('Feira').length).toBeGreaterThan(0);
   });
 
   it('D-105: o lucro vai até 92 dias; acima, o botão fica desligado com o motivo', async () => {

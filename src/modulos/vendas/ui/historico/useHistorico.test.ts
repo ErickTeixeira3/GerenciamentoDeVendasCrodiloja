@@ -105,6 +105,70 @@ describe('useHistorico: a página ouvida (F14-T04.d, AF-50)', () => {
   });
 });
 
+describe('useHistorico: a leitura que falha mostra o motivo (F14-T05, AF-51)', () => {
+  it('a página e os indicadores que falham dão o motivo; "Tentar de novo" lê e volta a ouvir', async () => {
+    const f = fontes();
+    const semRede = erroApp('rede.indisponivel');
+    let falharAoOuvir: (erro: unknown) => void = () => undefined;
+    let entregar: (pagina: PaginaDeVendas) => void = () => undefined;
+    const ouvir = vi.fn<NonNullable<FonteDeHistoricoPaginado['ouvirPrimeiraPagina']>>((_filtro, aoMudar, aoFalhar) => {
+      entregar = aoMudar;
+      falharAoOuvir = aoFalhar;
+      return () => undefined;
+    });
+    vi.mocked(f.indicadores.calcular).mockRejectedValueOnce(semRede);
+    const erroNoConsole = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const observar = vi.fn<
+      (inicio: string, fim: string, aoMudar: () => void, aoFalhar: (erro: unknown) => void) => () => void
+    >((_i, _f, _aoMudar, aoFalhar) => {
+      aoFalhar(semRede);
+      return () => undefined;
+    });
+    const paginada: FonteDeHistoricoPaginado = { ...f.paginada, ouvirPrimeiraPagina: ouvir };
+    const { result } = renderHook(() =>
+      useHistorico({
+        ...ENTRADA,
+        fontePaginada: paginada,
+        fonteIndicadores: f.indicadores,
+        observarMudancas: observar,
+      }),
+    );
+    await waitFor(() => expect(result.current.erroDosIndicadores).toBe('Falha de conexão. Verifique sua internet.'));
+    expect(erroNoConsole).toHaveBeenCalledWith('Erro ao escutar os resumos do período:', semRede);
+    act(() => falharAoOuvir(semRede));
+    expect(result.current.erro).toBe('Falha de conexão. Verifique sua internet.');
+    expect(result.current.carregando).toBe(false);
+
+    act(() => result.current.tentarDeNovo());
+    expect(ouvir).toHaveBeenCalledTimes(2);
+    expect(observar).toHaveBeenCalledTimes(2);
+    act(() => entregar({ vendas: [VENDA], proximoCursor: null, temMais: false }));
+    expect(result.current.erro).toBeNull();
+    await waitFor(() => expect(result.current.erroDosIndicadores).toBeNull());
+    expect(result.current.filtradas.map((v) => v.id)).toEqual(['v1']);
+    erroNoConsole.mockRestore();
+  });
+
+  it('a página consultada que falha dá o motivo; a seguinte que falha fica com as já carregadas', async () => {
+    const f = fontes();
+    const semRede = erroApp('rede.indisponivel');
+    vi.mocked(f.paginada.buscarPagina)
+      .mockRejectedValueOnce(semRede)
+      .mockResolvedValueOnce({ vendas: [VENDA], proximoCursor: 'c1', temMais: true })
+      .mockRejectedValueOnce(semRede);
+    const { result } = renderHook(() => useHistorico({ ...ENTRADA, fontePaginada: f.paginada }));
+    await waitFor(() => expect(result.current.erro).toBe('Falha de conexão. Verifique sua internet.'));
+    act(() => result.current.tentarDeNovo());
+    await waitFor(() => expect(result.current.filtradas.map((v) => v.id)).toEqual(['v1']));
+    expect(result.current.erro).toBeNull();
+    await act(async () => result.current.carregarMais());
+    expect(result.current.filtradas.map((v) => v.id)).toEqual(['v1']);
+    expect(result.current.carregandoMais).toBe(false);
+    expect(result.current.temMais).toBe(true);
+    expect(result.current.erro).toBeNull();
+  });
+});
+
 describe('useHistorico: o lucro sob pedido (D-105)', () => {
   it('abre nos últimos 31 dias, calcula o lucro só no pedido e o marca desatualizado depois de uma venda', async () => {
     const f = fontes();

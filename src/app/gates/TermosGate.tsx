@@ -48,7 +48,10 @@ export function TermosGate({ uid, usuario, relogio, sair, documentos = DOCUMENTO
     let vivo = true;
     void usuario.lerPerfil(uid).then((r) => {
       if (!vivo) return;
+      // Sem o perfil (sem rede e fora do cache, por exemplo), a conta segue, como antes: os termos são pedidos na
+      // próxima leitura. A falha fica no console (F14-T05).
       if (!r.ok) {
+        console.warn('TermosGate: sem o perfil da conta; os termos ficam para a próxima abertura.', r.erro);
         setEstado({ uid, valor: { tipo: 'ok' } });
         return;
       }

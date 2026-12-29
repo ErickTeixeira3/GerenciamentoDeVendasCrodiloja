@@ -4,6 +4,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import type { ArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { Centavos } from '@plataforma/dominio/dinheiro';
+import { comoErroApp, type ErroApp } from '@plataforma/dominio/erros';
 import { ehRascunhoDoCarrinho, type RascunhoDoCarrinho, type StoreDoCarrinho } from './carrinho';
 
 export interface VendaPendenteSync {
@@ -135,6 +136,8 @@ export interface OpcoesDaReconciliacao {
   readonly prazoMs?: number;
   /** Pausa entre as tentativas quando a leitura falha. */
   readonly esperar?: (ms: number) => Promise<void>;
+  /** A leitura que falhou por outro motivo que não a falta de rede (F14-T05): para o registro; a conferência segue. */
+  readonly aoFalhar?: (erro: ErroApp) => void;
 }
 
 const PRAZO_DA_CONFERENCIA_MS = 60_000;
@@ -152,7 +155,7 @@ export function reconciliarVendasPendentes(
   aoRecusar: (id: string) => void,
   opcoes: OpcoesDaReconciliacao = {},
 ): () => void {
-  const { prazoMs = PRAZO_DA_CONFERENCIA_MS, esperar = esperarMs } = opcoes;
+  const { prazoMs = PRAZO_DA_CONFERENCIA_MS, esperar = esperarMs, aoFalhar } = opcoes;
   let ativa = true;
   const aConferir = new Set(herdadas);
   const pendente = (id: string) => store.getState().pendentes.some((p) => p.id === id);
@@ -175,7 +178,10 @@ export function reconciliarVendasPendentes(
       if (!(await conferencia.esperarEnvios(prazoMs)) || !ativa) continue;
       try {
         for (const id of aConferir) if (ativa) await conferir(id);
-      } catch {
+      } catch (causa) {
+        // Sem rede, só espera e tenta de novo; outra falha (acesso negado, cota) também vai para o registro (F14-T05).
+        const erro = comoErroApp(causa);
+        if (erro.codigo !== 'rede.indisponivel') aoFalhar?.(erro);
         if (ativa) await esperar(PAUSA_ENTRE_TENTATIVAS_MS);
       }
     }

@@ -29,15 +29,18 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * em 479,7 kB, 14,41 kB e 20,73 kB; `depoisDoLogin` na F14-T04.b, R-0236, pela coleção sob demanda (os saldos só com
  * uma tela que os mostra), medido em 261,64 kB; `todos` e `depoisDoLogin` na F14-T04.c, R-0237, pelo lucro sob pedido
  * (o período do histórico, a recusa acima de 92 dias no serviço de relatórios, o cartão do lucro e os textos), medidos
- * em 480,84 kB e 262,08 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
+ * em 480,84 kB e 262,08 kB; `abertura`, `depoisDoLogin`, `todos` e as seções do histórico, da equipe e da empresa na
+ * F14-T05.c, R-0242, pela leitura que falha mostrada com o motivo (os textos, o `AvisoDeFalha`, o `useLeituras`, a
+ * exportação com a coleção e o registro da conferência das vendas pendentes), medidos em 140,15 kB, 263,04 kB,
+ * 483,85 kB, 16,11 kB, 4,95 kB e 4,13 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
-  abertura: 140,
-  depoisDoLogin: 263,
+  abertura: 141,
+  depoisDoLogin: 264,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
-    'src/modulos/vendas/ui/historico/TelaDoHistorico.tsx': 16,
+    'src/modulos/vendas/ui/historico/TelaDoHistorico.tsx': 16.5,
     'src/modulos/relatorios/ui/SlotIndicadoresDoHistorico.tsx': 1,
     'src/modulos/catalogo/ui/TelaDeProdutos.tsx': 1,
     'src/modulos/catalogo/ui/produtos/AbaDeProdutos.tsx': 14.5,
@@ -50,11 +53,11 @@ const LIMITES = {
     'src/modulos/precificacao/ui/precos/AbaDeOrigens.tsx': 10.5,
     'src/modulos/promocoes/ui/promocoes/AbaDePromocoes.tsx': 8,
     'src/modulos/pagamentos/ui/formas/AbaDeFormas.tsx': 4.5,
-    'src/modulos/equipe/ui/TelaDeEquipe.tsx': 4.5,
-    'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
+    'src/modulos/equipe/ui/TelaDeEquipe.tsx': 5.5,
+    'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 4.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 482,
+  todos: 485,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

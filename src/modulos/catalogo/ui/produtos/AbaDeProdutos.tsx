@@ -46,9 +46,16 @@ export default function AbaDeProdutos() {
     if (pedido.url) setFoto({ url: pedido.url, nome: pedido.nome });
     if (pedido.id && acoes.produtos.lerFoto) {
       const id = pedido.id;
-      void acoes.produtos.lerFoto(id).then((url) => {
-        if (url && fotoAbertaId.current === id) setFoto({ url, nome: pedido.nome });
-      });
+      // A foto que não pôde ser lida (F14-T05): fica a miniatura, e o motivo aparece.
+      void acoes.produtos.lerFoto(id).then(
+        (url) => {
+          if (url && fotoAbertaId.current === id) setFoto({ url, nome: pedido.nome });
+        },
+        (erro: unknown) => {
+          if (fotoAbertaId.current === id)
+            toast.error(t('catalogo.foto.erroAoCarregar', { mensagem: mensagemDoErro(erro) }));
+        },
+      );
     }
   };
 

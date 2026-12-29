@@ -1,10 +1,14 @@
-// Tela de Empresa: assinatura e uso (F8-T12), gestão de lojas (F8-T09) e exportação JSON/CSV (F8-T10).
+// Tela de Empresa: assinatura e uso (F8-T12), gestão de lojas (F8-T09) e exportação JSON/CSV (F8-T10). Desde a F14-T05
+// (AF-31, AF-51), os dados que não puderam ser lidos mostram o motivo, com "Tentar de novo", e a exportação que não saiu
+// diz a coleção que não pôde ser lida.
 import { Download, Plus } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
+import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
+import { useLeituras } from '@plataforma/ui/dados/useLeituras';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { PermissaoGate } from '@plataforma/ui/sessao/PermissaoGate';
@@ -15,6 +19,7 @@ import type { DadosDaEmpresaParaTela } from '../aplicacao/empresa';
 import { podeEncerrarLoja } from '../aplicacao/empresaRegras';
 import { exportarParaJson, type EscopoDaExportacao } from '../dominio/exportacao';
 import { useDependenciasDaEmpresa } from './dependencias';
+import { erroDaExportacao } from './erroDaExportacao';
 import css from './TelaDaEmpresa.module.css';
 
 function baixarArquivo(nome: string, conteudo: string, tipo: string): void {
@@ -28,10 +33,16 @@ function baixarArquivo(nome: string, conteudo: string, tipo: string): void {
   URL.revokeObjectURL(url);
 }
 
+const SEM_DADOS = { dados: null };
+
 export function TelaDaEmpresa() {
   const { repositorio } = useDependenciasDaEmpresa();
 
-  const [dados, setDados] = useState<DadosDaEmpresaParaTela | null>(null);
+  const ler = useCallback(async () => ({ dados: await repositorio.carregar() }), [repositorio]);
+  // Os dados que não puderam ser lidos dão o motivo, com "Tentar de novo" (F14-T05, AF-51).
+  const leituras = useLeituras<{ readonly dados: DadosDaEmpresaParaTela | null }>(ler, SEM_DADOS);
+  const { dados } = leituras.dados;
+  const { recarregar, erro: erroAoCarregar } = leituras;
   const [modalLoja, setModalLoja] = useState(false);
   const [nomeLoja, setNomeLoja] = useState('');
   // A loja de uma tentativa que falhou (F11-T07.b, AF-09): com o mesmo nome, a nova tentativa termina a mesma loja.
@@ -39,21 +50,6 @@ export function TelaDaEmpresa() {
   const [ocupado, setOcupado] = useState(false);
   // A loja nova conta no plano: o "N de M" e, com limite, só com conexão (F14-T03.c; plano §4.6).
   const limitesDaLoja = useLimitesDoCadastro(['lojas']);
-
-  const recarregar = useCallback(async () => {
-    const r = await repositorio.carregar();
-    if (r.ok) setDados(r.valor);
-  }, [repositorio]);
-
-  useEffect(() => {
-    let ativo = true;
-    void repositorio.carregar().then((r) => {
-      if (ativo && r.ok) setDados(r.valor);
-    });
-    return () => {
-      ativo = false;
-    };
-  }, [repositorio]);
 
   const criarLoja = async (e: FormEvent) => {
     e.preventDefault();
@@ -102,7 +98,7 @@ export function TelaDaEmpresa() {
       if (formato === 'json') {
         const r = await repositorio.exportarJson(escopo);
         if (!r.ok) {
-          toast.error(mensagemDoErro(r.erro));
+          toast.error(erroDaExportacao(r.erro, dados?.lojas ?? []));
           return;
         }
         baixarArquivo(
@@ -113,7 +109,7 @@ export function TelaDaEmpresa() {
       } else {
         const r = await repositorio.exportarPlanilhas(escopo);
         if (!r.ok) {
-          toast.error(mensagemDoErro(r.erro));
+          toast.error(erroDaExportacao(r.erro, dados?.lojas ?? []));
           return;
         }
         for (const p of r.valor) baixarArquivo(p.nomeArquivo, p.csv, 'text/csv;charset=utf-8');
@@ -132,6 +128,13 @@ export function TelaDaEmpresa() {
       <div className={css.topo}>
         <h1 className={css.titulo}>{dados?.empresa.nome ?? t('empresa.titulo')}</h1>
       </div>
+
+      {erroAoCarregar !== null && (
+        <AvisoDeFalha
+          texto={t('empresa.erroAoCarregar', { mensagem: erroAoCarregar })}
+          aoTentarDeNovo={() => void recarregar()}
+        />
+      )}
 
       {dados?.uso && (
         <PermissaoGate acao="assinatura.ver">

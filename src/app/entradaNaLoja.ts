@@ -6,6 +6,8 @@
 // - a leitura da empresa que falha não abre a sessão (AF-21): o erro volta, e o gate mostra o motivo;
 // - a loja aberta vai para `Usuarios/{uid}.ultimoContexto` pelo repositório do usuário, sem esperar (AF-12).
 // Desde a F14-T01 (AF-26), a empresa num `formatoDosDados` que o app não conhece não abre: o gate pede a atualização.
+// Desde a F14-T05 (AF-51), a leitura da loja que falha também não abre a sessão, como a da empresa: antes, a loja virava
+// "sem fuso", e a sessão abria no fuso padrão.
 import { MOTIVO_NECESSARIO } from './acessosDaPlataforma';
 import type { Ator } from '@plataforma/acesso/acesso';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
@@ -22,7 +24,15 @@ import { PLANO_INTERNO, type Limites, type Recursos } from '@plataforma/assinatu
 import { acessoPelaSituacao, type AvisoDaSituacao } from '@plataforma/assinatura/situacao';
 import { dataDoInstante } from '@plataforma/dominio/datas';
 import { formatoConhecido } from '@plataforma/dominio/formatoDosDados';
-import { ehErroApp, ERRO_INESPERADO, erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
+import {
+  ehErroApp,
+  ERRO_INESPERADO,
+  erroApp,
+  falha,
+  resultadoDe,
+  sucesso,
+  type Result,
+} from '@plataforma/dominio/erros';
 import type { DadosDaSessao } from '@plataforma/infra/fonteDeDados';
 import type { Leitor } from '@plataforma/infra/leitura';
 
@@ -105,10 +115,9 @@ export function criarEntradaNaLoja<S>(deps: DependenciasDaEntrada<S>) {
         soLeitura = acesso.soLeitura;
       }
       const dados = deps.abrirDados(onde);
-      const lojaDoc = await dados.leitor
-        .lerDocumento({ colecao: deps.chaves.lojas, id: onde.lojaId })
-        .catch(() => null);
-      const fuso = (lojaDoc?.['localizacao'] as Dados | undefined)?.['fusoHorario'];
+      const lojaLida = await resultadoDe(dados.leitor.lerDocumento({ colecao: deps.chaves.lojas, id: onde.lojaId }));
+      if (!lojaLida.ok) return lojaLida;
+      const fuso = (lojaLida.valor?.['localizacao'] as Dados | undefined)?.['fusoHorario'];
       // Lembrar a loja não segura a entrada: sem conexão, a gravação falha e a entrada segue (plano §4.6, passo 3).
       void deps.usuario.salvarUltimoContexto(conta.uid, onde);
       return sucesso(

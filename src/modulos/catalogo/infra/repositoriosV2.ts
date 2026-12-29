@@ -330,21 +330,27 @@ function criarRepositorioDeProdutosV2(ctx: ContextoDoRepositorioV2, opcoes: Opco
         return sucesso(undefined);
       });
     },
-    /** A foto inteira, lida sob demanda (D-21): o data URL, ou `null` sem foto. */
+    /**
+     * A foto inteira, lida sob demanda (D-21): o data URL, ou `null` sem foto. A leitura que falha rejeita com o motivo
+     * (F14-T05, AF-51); antes, virava "sem foto".
+     */
     lerFoto(id: string): Promise<string | null> {
-      return new Promise((resolver) => {
+      return new Promise((resolver, rejeitar) => {
         let parar: (() => void) | null = null;
         let lida = false;
-        const terminar = (valor: string | null) => {
+        const terminar = (fim: () => void) => {
           if (lida) return;
           lida = true;
-          resolver(valor);
+          fim();
           queueMicrotask(() => parar?.());
         };
         parar = ctx.leitor.ouvirDocumento(
           fotos.alvo(id),
-          (dados) => terminar(dados && dados['excluido'] !== true ? textoOu(dados['dataUrl'], '') || null : null),
-          () => terminar(null),
+          (dados) =>
+            terminar(() =>
+              resolver(dados && dados['excluido'] !== true ? textoOu(dados['dataUrl'], '') || null : null),
+            ),
+          (erro) => terminar(() => rejeitar(erro)),
         );
       });
     },

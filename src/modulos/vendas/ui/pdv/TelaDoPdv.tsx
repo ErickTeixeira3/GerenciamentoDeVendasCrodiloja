@@ -55,12 +55,14 @@ export function TelaDoPdv() {
   useEffect(() => {
     if (!rankingCategorias) return;
     let vivo = true;
-    void rankingCategorias
-      .obterRanking(new Date())
-      .then((r) => {
+    // Sem o ranking, as categorias ficam na ordem padrão. A falha fica no console, sem aviso na tela: o ranking só
+    // ordena as categorias, e sem rede a consulta falha a cada abertura do PDV (F14-T05).
+    void rankingCategorias.obterRanking(new Date()).then(
+      (r) => {
         if (vivo) setRanking(r);
-      })
-      .catch(() => undefined);
+      },
+      (erro: unknown) => console.warn('PDV: sem o ranking das categorias; fica a ordem padrão.', erro),
+    );
     return () => {
       vivo = false;
     };

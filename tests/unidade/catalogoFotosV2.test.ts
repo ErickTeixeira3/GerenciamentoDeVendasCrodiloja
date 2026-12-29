@@ -20,6 +20,7 @@ import {
 } from '@modulos/estoque/colecoes';
 import { criarRepositoriosDoEstoqueV2 } from '@modulos/estoque/infra/repositoriosV2';
 import { centavos } from '@plataforma/dominio/dinheiro';
+import { erroApp } from '@plataforma/dominio/erros';
 import { ESQUEMAS_DA_PLATAFORMA } from '@plataforma/modulo.esquemas';
 import { criarContextoV2EmMemoria, DA_EMPRESA, errosDosEsquemas } from '../suporte/contextoV2';
 
@@ -47,7 +48,7 @@ async function preparar(plano: Readonly<Record<string, number | null>>) {
   );
   const estoque = criarRepositoriosDoEstoqueV2(tudo.ctx);
   ok(await estoque.depositos.criar({ nome: 'Loja', descricao: '', padrao: true }));
-  return { ...tudo, catalogo: criarRepositoriosDoCatalogoV2(tudo.ctx, { estoque: estoque.paraOCatalogo }) };
+  return { ...tudo, estoque, catalogo: criarRepositoriosDoCatalogoV2(tudo.ctx, { estoque: estoque.paraOCatalogo }) };
 }
 
 const formulario = {
@@ -122,5 +123,24 @@ describe('catalogo v2: fotos na exclusão lógica e restauração (decisão 2b)'
     ok(await catalogo.produtos.restaurar(p.id));
     expect(banco.ler(`${DA_EMPRESA}/Uso/atual`)).toMatchObject({ produtos: 1, fotos: 0 });
     conferirEsquemas(banco);
+  });
+
+  it('a foto que não pôde ser lida rejeita com o motivo, e não vira "sem foto" (F14-T05, AF-51)', async () => {
+    const { ctx, estoque } = await preparar({});
+    const semRede = erroApp('rede.indisponivel');
+    const semLer = criarRepositoriosDoCatalogoV2(
+      {
+        ...ctx,
+        leitor: {
+          ...ctx.leitor,
+          ouvirDocumento: (_alvo, _aoMudar, aoFalhar) => {
+            aoFalhar(semRede);
+            return () => undefined;
+          },
+        },
+      },
+      { estoque: estoque.paraOCatalogo },
+    );
+    await expect(semLer.produtos.lerFoto('p1')).rejects.toBe(semRede);
   });
 });

@@ -1,7 +1,9 @@
-// Histórico de movimentos por produto (F7-T07): consulta sob demanda `MovimentosEstoque` ordenada por `em desc`.
+// Histórico de movimentos por produto (F7-T07): consulta sob demanda `MovimentosEstoque` ordenada por `em desc`. Desde a
+// F14-T05 (AF-51), a consulta que falha mostra o motivo; antes, a promessa não tinha tratamento, e o modal ficava vazio.
 import { History, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
 
+import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
@@ -31,13 +33,19 @@ export function MovimentosProdutoModal({ produto, depositos, listar, aoFechar }:
   const id = useId();
   const [carregando, setCarregando] = useState(true);
   const [itens, setItens] = useState<readonly MovimentoDeEstoqueDto[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     let ativo = true;
     void listar(produto.id, 50)
-      .then((lista) => {
-        if (ativo) setItens(lista);
-      })
+      .then(
+        (lista) => {
+          if (ativo) setItens(lista);
+        },
+        (causa: unknown) => {
+          if (ativo) setErro(mensagemDoErro(causa));
+        },
+      )
       .finally(() => {
         if (ativo) setCarregando(false);
       });
@@ -64,6 +72,10 @@ export function MovimentosProdutoModal({ produto, depositos, listar, aoFechar }:
 
       {carregando ? (
         <div className={css.estado}>{t('estoque.movimentos.carregando')}</div>
+      ) : erro !== null ? (
+        <div role="alert" className={css.estado}>
+          {t('estoque.movimentos.erro', { mensagem: erro })}
+        </div>
       ) : itens.length === 0 ? (
         <div className={css.estado}>{t('estoque.movimentos.vazio')}</div>
       ) : (

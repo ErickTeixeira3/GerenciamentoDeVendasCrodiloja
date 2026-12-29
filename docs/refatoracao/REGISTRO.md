@@ -265,6 +265,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0239](#r-0239) | 2026-12-29 | F14-T04.e | `ops:cota` com o custo medido no emulador (`VOLUME_PICO_SECAO_10`, `CUSTO_MEDIDO` conferido pelo E2E de custo, `REGRAS_ESTIMADAS` pela conta estática): projeção do pico em 18.990 leituras (38%) e 2.000 escritas (10%), DoD-17 atendida; o 1º cálculo do histórico espera o retrato dos resumos (abrir a aba Vendas: 7 → 4 leituras); §10 refeito e F14-T04 concluída | Não |
 | [R-0240](#r-0240) | 2026-12-29 | F14-T05.a | O leitor sem rede e fora do cache falha com `rede.indisponivel` em vez de `null`, `[]` ou `0` (AF-51) e `resultadoDe` para as leituras como `Result` (AF-31); a conferência das vendas pendentes não recusa uma venda que existe, a exclusão de depósito não segue sem os saldos, e a edição de venda trata a falha ao incluir produto e espera a leitura do produto e da regra (VENEDI-06, VENEDI-12) | Não |
 | [R-0241](#r-0241) | 2026-12-29 | F14-T05.b | Os repositórios devolvem a leitura que falha com o motivo, e não como "não existe", acesso negado ou vazio (empresa, criação de empresa, equipe, admin, `ErrosApp`, perfil do usuário, custo das vendas migradas e a claim de admin; AF-51), e a exportação falha com a coleção que não pôde ser lida (AF-31); `exigirExistente` em `erros.ts` | Não |
+| [R-0242](#r-0242) | 2026-12-29 | F14-T05.c | As telas mostram a leitura que falha, com o motivo, e nenhum `catch` descarta o erro: histórico, indicadores, Equipe, Empresa, painel da plataforma, movimentos, foto, link do convite e entrada na loja (AF-31, AF-51; SHELL-42); `useLeituras` e `AvisoDeFalha` na plataforma | Não |
 
 ## Modelo de entrada
 
@@ -8971,3 +8972,66 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T05.c: as telas mostram o erro, e a busca final por `catch`.
+
+## R-0242
+
+**2026-12-29 · F14-T05.c · As telas mostram a leitura que falha, com o motivo, e nenhum `catch` descarta o erro (AF-31, AF-51)**
+
+- **Decisões e IDs:**
+  - F14-T05, subtarefa c (as telas e a busca final por `catch`), depois da T05.a (R-0240, o leitor) e da T05.b (R-0241, os repositórios); fecha a tarefa;
+  - AF-51: "as telas mostram vazio quando a leitura falha" e os `catch` que descartavam o erro;
+  - AF-31: a exportação que não sai diz qual coleção não pôde ser lida;
+  - plano §4.4 (erros como `Result`, com o motivo; nada engolido);
+  - D-18: com a leitura dando certo, nada muda na tela.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0242)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Peças da plataforma** (usadas pelas telas de gestão, no lugar de três cópias):
+     - `src/plataforma/ui/dados/useLeituras.ts`: as leituras de uma tela, uma por campo, cada uma um `Result`. A que chegou entra; a que falhou mantém o que já havia; a primeira que falhou dá o motivo (`erro`, já em texto). Devolve também `carregando` (na primeira carga e em cada `recarregar`, como a Equipe já fazia), `lidasEm` e `recarregar`; a resposta que chega depois de a tela fechar é ignorada. `juntarLeituras` é a parte pura;
+     - `src/plataforma/ui/componentes/AvisoDeFalha.tsx` (e o `.module.css`): o motivo num `role="alert"`, com o botão "Tentar de novo" (`comum.tentarDeNovo`).
+  2. **Histórico** (`src/modulos/vendas/ui/historico/`):
+     - `useHistorico.ts`: a página ouvida, a página consultada e os indicadores que falham gravam o motivo (`erro`, `erroDosIndicadores`); a página seguinte (`carregarMais`) que falha avisa ("Não foi possível carregar as vendas: …") e mantém as já carregadas; `tentarDeNovo()` lê e volta a ouvir as vendas e os resumos (o estado `tentativa` entra nas dependências das escutas). A escuta dos resumos que falha vai para o console. O `useDiaDeHoje` foi para `useDiaDeHoje.ts`, sem mudança, para o arquivo caber no limite;
+     - `TelaDoHistorico.tsx`: o `AvisoDeFalha` com "Não foi possível carregar as vendas: <motivo>"; com o erro e a lista vazia, o "Nenhuma venda" não aparece;
+     - `IndicadoresDoHistorico.tsx` (e o slot `relatorios/ui/SlotIndicadoresDoHistorico.tsx`, que repassa `dados.erro`): "Não foi possível calcular os indicadores: <motivo>" no lugar dos cartões, e o cartão do lucro continua.
+  3. **Equipe** (`TelaDeEquipe.tsx`): as listas pelo `useLeituras`, com o `AvisoDeFalha` ("Não foi possível carregar a equipe: <motivo>"); o que foi lido continua na tela. A cópia do link do convite que falha (sem `navigator.clipboard`, ou recusada) vai para o console e mostra "Não foi possível copiar o link. Copie-o daqui: <link>". Antes, a promessa recusada ficava sem tratamento.
+  4. **Empresa** (`TelaDaEmpresa.tsx`): os dados pelo `useLeituras`, com o `AvisoDeFalha` ("Não foi possível carregar os dados da empresa: <motivo>"). A exportação que não sai diz a coleção e a loja (`erroDaExportacao.ts`, a partir do `detalhes.colecao` e do `detalhes.lojaId` da T05.b): "A exportação não saiu: não foi possível ler Vendas (Principal). <motivo>".
+  5. **Painel da plataforma** (`TelaDeAdmin.tsx`): as listas pelo `useLeituras`, com o `AvisoDeFalha` ("Não foi possível carregar o painel: <motivo>").
+  6. **Movimentos do produto** (`estoque/ui/estoque/MovimentosProdutoModal.tsx`): a consulta que falha mostra "Não foi possível carregar os movimentos: <motivo>", e não a lista vazia.
+  7. **Foto do produto:** `lerFoto` (`catalogo/infra/repositoriosV2.ts`) rejeita com o motivo quando a escuta falha (antes, virava `null`, "sem foto"); a aba Produtos (`AbaDeProdutos.tsx`) e o PDV (`PainelDoCatalogo.tsx`) avisam "Não foi possível carregar a foto: <motivo>" e mantêm a miniatura.
+  8. **Entrada na loja** (`src/app/entradaNaLoja.ts`): a loja lida com `resultadoDe`; a falha volta para o gate, que mostra "Não foi possível abrir a loja" com o motivo (SHELL-37), como a da empresa. Antes, a loja ilegível virava "sem fuso", e a sessão abria no fuso padrão.
+  9. **Vendas pendentes:** `reconciliarVendasPendentes(aoRecusar, aoFalhar?)` (`vendasPendentes.ts`, `composicao.ts`): a conferência que falha por outro motivo que não a falta de rede chama `aoFalhar`, e `dependenciasDeVendas.ts` a registra no `ErrosApp` (`area: 'pdv.sync'`, com o código). Sem rede, continua só esperando e tentando de novo.
+  10. **Falhas que vão para o console**, onde não há o que mostrar na tela:
+      - o ranking das categorias do PDV (`TelaDoPdv.tsx`): a ordem padrão fica, sem aviso. O ranking só ordena as categorias, e sem rede o aviso apareceria a cada abertura do PDV;
+      - a escuta do membro da sessão (`acompanharMembro.ts`);
+      - o perfil que não pôde ser lido no `TermosGate` (a conta segue, como antes) e no `EmpresaLojaGate` (vale a loja lembrada no aparelho);
+      - o SDK do App Check que não carrega (`appCheck.ts`) e o service worker que não foi registrado (`pwa.ts`).
+  11. **Textos** (`src/plataforma/i18n/textos/fase14.pt-BR.ts`): `vendas.historico.erroDaLista`, `vendas.historico.erroDosIndicadores`, `comum.tentarDeNovo`, `catalogo.foto.erroAoCarregar`, `estoque.movimentos.erro`, `admin.erroAoCarregar`, `equipe.erroAoCarregar`, `equipe.linkNaoCopiado`, `empresa.erroAoCarregar` e `empresa.exportacao.erroNaColecao`.
+  12. **Edição de venda:** já mostrava a leitura que falha (F11-T04); com a T05.a, a falha chega com o motivo em vez de "não existe". Nada mudou na tela.
+- **A busca final por `catch`** (aceite da T05): `grep -rnE "catch\s*(\(|\{)|\.catch\(" src` fora dos testes acha 53 linhas: 52 `catch` e o comentário do `resultadoDe` (`erros.ts:43`). Nenhum descarta o erro:
+  1. **Converte ou lança com o motivo (32):** `app/entradaNaLoja.ts:94`; `app/recarga.ts:28` (relança ou recarrega); `modulos/admin/infra/repositoriosV2.ts:141` e `:154`; `modulos/equipe/infra/repositoriosV2.ts:99`, `:116`, `:146`, `:199` e `:259`; `plataforma/config/ambiente.ts:122`; `plataforma/config/ambienteAtual.ts:25` (`falhaFatal`); `plataforma/dominio/erros.ts:48`; `plataforma/infra/auth/firebase.ts:26`, `:34`, `:44`, `:55` e `:63`; `plataforma/infra/errosApp/repositorio.ts:125`; `plataforma/infra/firebase/cacheDoAparelho.ts:33` e `:41`; `plataforma/infra/leitura.ts:153`, `:164`, `:173`, `:201`, `:267` e `:313`; `plataforma/infra/limites.ts:28`; `plataforma/infra/participacoes/firestore.ts:14` e `v2.ts:97`; `plataforma/infra/unidadeDeTrabalho/firestore.ts:87` e `:117`; `plataforma/infra/usuario/repositorio.ts:103`;
+  2. **Registra (6):** `plataforma/infra/errosApp/repositorio.ts:100` (console); `plataforma/infra/sync/sincronizacaoIncremental.ts:106` (`ErrosApp`); `plataforma/eventos/registros.ts:59` (`aoFalhar`, no console); `plataforma/infra/adaptadores.ts:61` (console); `modulos/vendas/ui/vendasPendentes.ts:181` (`aoFalhar`, no `ErrosApp`); `app/pwa.ts:92` (console);
+  3. **Mostra na tela (5):** `modulos/catalogo/ui/produtos/useProdutoForm.ts:51`; `modulos/equipe/ui/TelaDeEquipe.tsx:106` (o link para copiar à mão); `modulos/vendas/ui/historico/useHistorico.ts:214`, `:255` e `:320`;
+  4. **Interpreta uma entrada inválida ou opcional (7):** `app/gates/entrada.ts:47` (JSON); `app/rotas.ts:45` (`decodeURIComponent`); `modulos/catalogo/infra/fotoV2.ts:81` (`atob`); `plataforma/aplicacao/armazenamentoLocal.ts:53` (JSON); `plataforma/infra/errosApp/repositorio.ts:49` (JSON); `plataforma/infra/adaptadores.ts:54` (`localStorage` bloqueado); `plataforma/infra/sync/desvioDeRelogio.ts:22` (sem a data do servidor, não há o que conferir);
+  5. **Tenta de novo depois (2):** `app/recarga.ts:49` (a pré-carga; a carga de verdade baixa de novo); `plataforma/infra/usuario/repositorio.ts:86` (a fila; a falha volta a quem chamou pela própria vez).
+
+  Os `.then` sem a função da rejeição tratam promessas de `Result`, que não rejeitam (`AppDaConta`, `TermosGate`, `ConexaoProvider`, `useLeituras`, `useFinalizarVenda`).
+- **Mudança visível:** só nas falhas. A leitura que falha mostra o motivo, com "Tentar de novo" onde há o que reler, em vez da lista vazia ou de zero. A loja ilegível não abre mais a sessão, e a exportação que não sai diz a coleção. Item novo do checklist: **SHELL-42** (diagnóstico §9 e matriz: 221 itens).
+- **Testes:**
+  - `src/plataforma/ui/dados/useLeituras.test.ts`: `juntarLeituras`; a carga com falha, o motivo, o `recarregar` que limpa o motivo e a resposta depois de fechar;
+  - `src/plataforma/ui/componentes/Exibicao.test.tsx` › AvisoDeFalha, sem violações graves do axe;
+  - `useHistorico.test.ts` (a página ouvida e os indicadores que falham, o "Tentar de novo", a página consultada e a seguinte que falham) e `TelaDoHistorico.test.tsx` (os dois alertas na tela);
+  - `TelaDeEquipe.test.tsx` (a lista que falhou, o "Tentar de novo" e o link que não copia), `TelaDaEmpresa.test.tsx` (os dados e a exportação) e `TelaDeAdmin.test.tsx` (a lista e o "Tentar de novo");
+  - `AbaDeEstoque.test.tsx` (os movimentos que falham), `tests/unidade/catalogoFotosV2.test.ts` (o `lerFoto` rejeita com o motivo), `src/app/composicao.test.ts` (a leitura da empresa ou da loja que falha não abre a sessão, num caso só) e `vendasPendentes.test.ts` (o acesso negado vai para o registro; a falta de rede não).
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho`, `check:estilos` e `check:dependencias`: ok;
+  - `vitest run`: 247 arquivos e 1.364 testes aprovados;
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados;
+  - `npm run test:e2e`: 84 aprovados (7,9 min);
+  - `check:bundle`: os limites sobem para o medido, com registro no `.size-limit.mjs` (como na R-0237): abertura 140,15 kB (limite 141; a meta da DoD-16 é 250), depois do login 263,04 kB (264), todos os blocos 483,85 kB (485), histórico 16,11 kB (16,5), equipe 4,95 kB (5,5) e empresa 4,13 kB (4,5). Crescem os textos da F14 (no catálogo da abertura), o `AvisoDeFalha`, o `useLeituras` e os avisos das telas;
+  - `check:caminhos`: ok;
+  - o `verify` roda no pre-commit.
+- **Plano:** F14-T05 concluída (R-0240 a R-0242), com a nota do ranking do PDV e da edição de venda.
+- **MAPA:** linha nova "telas: a leitura que falha virava lista vazia ou zero".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma da T05. Fica como sugestão fora do escopo: o `lerFoto` é uma escuta, e sem rede e fora do cache a escuta do Firestore entrega "não existe" em vez de falhar; a foto continua aparecendo como "sem foto" nesse caso.

@@ -10,6 +10,7 @@ import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
+import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
 import { ListaVirtualizada } from '@plataforma/ui/componentes/ListaVirtualizada';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { criarStoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
@@ -135,11 +136,21 @@ export function TelaDoHistorico() {
       <FiltrosDoHistorico historico={h} />
       <Slot
         nome="vendas.historico.kpis"
-        dados={{ indicadores: h.indicadores, lucro: h.lucro }}
-        fallback={<IndicadoresDoHistorico indicadores={h.indicadores} lucro={h.lucro} />}
+        dados={{ indicadores: h.indicadores, lucro: h.lucro, erro: h.erroDosIndicadores }}
+        fallback={<IndicadoresDoHistorico indicadores={h.indicadores} lucro={h.lucro} erro={h.erroDosIndicadores} />}
       />
 
-      {h.filtradas.length === 0 && !h.carregando ? (
+      {/* A página que não pôde ser lida mostra o motivo (F14-T05); o "Tentar de novo" lê e volta a ouvir. */}
+      {h.erro !== null && (
+        <div className={css.avisoDaLista}>
+          <AvisoDeFalha
+            texto={t('vendas.historico.erroDaLista', { mensagem: h.erro })}
+            aoTentarDeNovo={h.tentarDeNovo}
+          />
+        </div>
+      )}
+
+      {h.erro !== null && h.filtradas.length === 0 ? null : h.filtradas.length === 0 && !h.carregando ? (
         <div className={css.vazio}>
           <Receipt size={48} strokeWidth={1.2} aria-hidden="true" className={css.iconeVazio} />
           <h3 className={css.tituloVazio}>

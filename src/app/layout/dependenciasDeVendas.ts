@@ -52,13 +52,23 @@ export function reconciliarPendentesDaSessao(
   lojaId: string,
   errosApp?: RegistradorDeErros,
 ): () => void {
-  return sessao.reconciliarVendasPendentes((vendaId) => {
-    void errosApp?.registrar(new Error(VENDA_NAO_CONFIRMADA), {
-      empresaId,
-      lojaId,
-      contexto: { area: 'pdv.sync', codigo: VENDA_NAO_CONFIRMADA, vendaId },
-    });
-  });
+  return sessao.reconciliarVendasPendentes(
+    (vendaId) => {
+      void errosApp?.registrar(new Error(VENDA_NAO_CONFIRMADA), {
+        empresaId,
+        lojaId,
+        contexto: { area: 'pdv.sync', codigo: VENDA_NAO_CONFIRMADA, vendaId },
+      });
+    },
+    // A conferência que falhou por outro motivo que não a falta de rede (F14-T05, AF-51).
+    (erro) => {
+      void errosApp?.registrar(erro.causa instanceof Error ? erro.causa : new Error(erro.codigo), {
+        empresaId,
+        lojaId,
+        contexto: { area: 'pdv.sync', codigo: erro.codigo },
+      });
+    },
+  );
 }
 
 export function dependenciasDoHistoricoDaSessao(sessao: ComposicaoDaSessao, veCusto: boolean): DependenciasDoHistorico {

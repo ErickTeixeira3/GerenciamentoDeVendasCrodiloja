@@ -74,10 +74,12 @@ export function EmpresaLojaGate({ conta, app, armazenamento, usuario, admin, sai
   useEffect(() => {
     let valendo = true;
     const ultima = usuario
-      ? usuario.lerPerfil(conta.uid).then(
-          (r) => (r.ok ? (r.valor?.ultimoContexto ?? null) : null),
-          () => null,
-        )
+      ? usuario.lerPerfil(conta.uid).then((r) => {
+          // Sem o perfil, vale a loja lembrada no aparelho; a falha fica no console (F14-T05).
+          if (r.ok) return r.valor?.ultimoContexto ?? null;
+          console.warn('Sem o perfil da conta; vale a loja lembrada no aparelho.', r.erro);
+          return null;
+        })
       : Promise.resolve(null);
     Promise.all([app.lojasDaConta(conta), ultima]).then(
       ([r, lembrada]) =>
