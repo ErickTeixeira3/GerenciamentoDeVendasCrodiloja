@@ -270,6 +270,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0244](#r-0244) | 2026-12-29 | F14-T06.b | Estoque mínimo preparado (E-27): depósitos e alertas na `schemaVersao` 3, com o `estoqueMinimo` opcional, a conversão da 2 na leitura e as regras que o aceitam antes do app que o grava; teste de encaixe da fonte de alerta | Não |
 | [R-0245](#r-0245) | 2026-12-29 | F14-T06.c | A cor da loja (`marca.tema`) vai da entrada na loja para a sessão, e o shell a aplica no `data-cor` (`useCorDaLoja`; D-53); `formatacao.ts` removido, sem importador (D-103); §4.2 do plano com os equivalentes que já existem (AF-32) | Não |
 | [R-0246](#r-0246) | 2026-12-29 | F14-T06.d | O catálogo da loja respeita o `disponivelEm` (`null` = todas as lojas): a sessão recebe só os produtos à venda na loja (AF-32, D-101); F14-T06 concluída | Não |
+| [R-0247](#r-0247) | 2026-12-29 | F14-T07.a | A venda lê o catálogo, a precificação, as promoções, os pagamentos e o estoque por portas em `vendas/aplicacao`, implementadas pela infra de cada dono e ligadas no `app/`; a `vendas/infra` não lê mais o formato gravado deles (AF-33, AF-53; D-104) | Não |
 
 ## Modelo de entrada
 
@@ -9200,3 +9201,49 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma da T06. A próxima é a F14-T07.
+
+## R-0247
+
+**2026-12-29 · F14-T07.a · A venda lê o catálogo, a precificação, as promoções, os pagamentos e o estoque por portas, sem ler o formato gravado deles (AF-33, AF-53; D-104)**
+
+- **Decisões e IDs:**
+  - F14-T07, subtarefa a. A tarefa ganha as subtarefas a a d no plano: a (vendas por portas), b (`catalogo/aplicacao`), c (`precificacao`, `promocoes` e `pagamentos`) e d (`empresa` e `admin`);
+  - AF-53: "a `vendas/infra` lê os campos gravados de 7 coleções de 5 módulos";
+  - AF-33: "`vendas/infra` lê o formato gravado do catálogo e da precificação";
+  - D-104: as portas em `vendas/aplicacao`, implementadas pela infra de cada dono e ligadas no `app/`;
+  - §4.3 e D-72;
+  - D-18: nada muda para quem usa.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0247)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Portas** (`src/modulos/vendas/aplicacao/outrosModulos.ts`, novo): `CatalogoParaAVenda` (os nomes das categorias e das coleções, os produtos das linhas e os custos dos produtos), `PrecificacaoParaAVenda` (`versaoDaRegra`), `PromocoesParaAVenda` (`promocoesAtivas`), `PagamentosParaAVenda` (`versaoDasFormas`), `EstoqueParaAVenda` (o contador `Estoques`, o depósito padrão e `nomeDoDeposito`) e `OutrosModulosParaAVenda`, que junta as cinco. Os tipos `ProdutoDaVenda`, `CustoDaVariante` e `CustosDoProduto` são os da venda, não os campos gravados.
+  2. **Quem implementa** (cada infra sobre as próprias coleções; o tipo confere pela forma, sem importar `vendas`):
+     - `src/modulos/catalogo/infra/paraAVenda.ts` (novo): `produtoDaVendaDeV2` (o `extrairProduto` que estava na venda), `custosDoProdutoDeV2` (o `ProdutosCustos` por variante, com o histórico) e `criarCatalogoParaAVenda`; o `criarRepositoriosDoCatalogoV2` devolve o `paraAVenda`;
+     - precificação, promoções e pagamentos (`infra/repositoriosV2.ts`): o `paraAVenda` de cada um. As promoções ativas (ativas, não excluídas, com versão válida, em ordem de id) passam a ser escolhidas pelo módulo de promoções;
+     - estoque (`infra/repositoriosV2.ts`): o `paraAVenda` ganha o `nomeDoDeposito`;
+     - `versaoGravadaDe` (`src/plataforma/infra/repositorioBaseV2.ts`): a versão gravada válida (inteiro a partir de 1), usada pelas três portas de versão e pela leitura da regra vigente da precificação.
+  3. **A venda** (`src/modulos/vendas/infra/`):
+     - `repositoriosV2.ts`: o `registrar` e o `editar` leem pelas portas. Saíram o `ColecoesParaVendasV2`, o `extrairProduto`, o `mapaDeNomes` e o `versaoDe`. A edição pede só os produtos das linhas e o nome do depósito, sem ler as categorias e as coleções, que ela não usa;
+     - `consultaVendasV2.ts`: recebe `custosDosProdutos` (a porta do catálogo) no lugar da chave da coleção `ProdutosCustos`;
+     - `vendaDoHistorico.ts`: o `custoDoItemV2` recebe os custos do produto como o catálogo os dá.
+  4. **Composição** (`src/app/composicao.ts`, 396 linhas): o `paraAVenda` de cada módulo vai para a venda e fica fora dos repositórios das telas; saíram os imports das coleções dos outros módulos.
+  5. **Script da reversão** (`scripts/migrations/lib/reversaoVendas.ts`): lê o `ProdutosCustos` do backup pelo `custosDoProdutoDeV2` do catálogo.
+- **Diferença registrada:** o histórico de custos lê a data pelo `dataDoInstante` da plataforma, que também aceita uma data em texto ou em número; antes, só `Timestamp`, `Date` e `{ seconds }`. O app e as migrações gravam `Timestamp`, e nada muda com os dados de hoje.
+- **Mudança visível:** nenhuma.
+- **Testes:**
+  - `tests/unidade/vendasPorPortas.test.ts` (novo): só as coleções das vendas e o contador do estoque declarados (uma leitura direta das coleções dos outros módulos falharia): o registro grava o que as portas dão (versão e unidade do produto, nomes da categoria e da coleção, `contextoPreco`, depósito e o nome dele), o produto fora do cache fica com os padrões, o estoque baixa, e o histórico usa o custo do catálogo;
+  - `src/modulos/catalogo/infra/paraAVenda.test.ts` (novo): o produto da linha com os padrões, os custos por variante (só as entradas do histórico com data), os nomes sem os espaços das pontas, os produtos que estão no cache, os custos só para quem vê custo e, com o cache vazio, do servidor;
+  - `src/modulos/promocoes/infra/repositoriosV2.test.ts`: as promoções que a venda recebe;
+  - ajustados: `tests/unidade/vendasV2.test.ts` (as portas, como o `app/` liga), `src/modulos/vendas/infra/consultaVendasV2.test.ts` (a porta dos custos) e `vendaDoHistorico.test.ts` (os custos do produto como o catálogo os dá).
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho`, `check:dependencias`, `check:caminhos` e `knip`: ok;
+  - `vitest run`: 254 arquivos e 1.379 testes aprovados;
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados;
+  - `npm run test:migracoes`: 2 arquivos e 12 testes aprovados;
+  - `npm run test:e2e`: 84 aprovados (9,5 min);
+  - o `verify` roda no pre-commit.
+- **Plano:** F14-T07 com as subtarefas a a d e a nota da T07.a; status "em andamento. T07.a concluída (R-0247)".
+- **MAPA:** linha nova "a venda lia os campos gravados de 7 coleções de 5 módulos".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** T07.b a T07.d.

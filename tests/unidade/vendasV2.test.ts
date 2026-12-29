@@ -9,21 +9,16 @@ import { centavos } from '@plataforma/dominio/dinheiro';
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
 import { ESQUEMAS_DO_CATALOGO } from '@modulos/catalogo/modulo.esquemas';
 import {
-  CATEGORIAS,
   COLECAO_DE_CATEGORIAS,
   COLECAO_DE_COLECOES,
   COLECAO_DE_CUSTOS,
   COLECAO_DE_FOTOS,
   COLECAO_DE_PRODUTOS,
-  COLECOES,
-  CUSTOS_DOS_PRODUTOS,
-  PRODUTOS,
 } from '@modulos/catalogo/colecoes';
 import {
   COLECAO_DE_DEPOSITOS,
   COLECAO_DE_ESTOQUES,
   COLECAO_DE_MOVIMENTOS,
-  DEPOSITOS,
   DOCUMENTO_DO_ESTOQUE,
 } from '@modulos/estoque/colecoes';
 import { criarRepositoriosDoEstoqueV2 } from '@modulos/estoque/publico/infra';
@@ -31,13 +26,13 @@ import { ESQUEMAS_DO_ESTOQUE } from '@modulos/estoque/modulo.esquemas';
 import { COLECAO_DE_ORIGENS } from '@modulos/origens/colecoes';
 import { criarRepositoriosDeOrigensV2 } from '@modulos/origens/publico/infra';
 import { ESQUEMAS_DAS_ORIGENS } from '@modulos/origens/modulo.esquemas';
-import { DOCUMENTO_DAS_FORMAS, FORMAS_DE_PAGAMENTO } from '@modulos/pagamentos/colecoes';
+import { DOCUMENTO_DAS_FORMAS } from '@modulos/pagamentos/colecoes';
 import { criarRepositoriosDePagamentosV2 } from '@modulos/pagamentos/publico/infra';
 import { ESQUEMAS_DE_PAGAMENTOS } from '@modulos/pagamentos/modulo.esquemas';
-import { COLECAO_DE_REGRAS, REGRAS_DE_PRECO } from '@modulos/precificacao/colecoes';
+import { COLECAO_DE_REGRAS } from '@modulos/precificacao/colecoes';
 import { criarRepositoriosDaPrecificacaoV2 } from '@modulos/precificacao/publico/infra';
 import { ESQUEMAS_DA_PRECIFICACAO } from '@modulos/precificacao/modulo.esquemas';
-import { COLECAO_DE_PROMOCOES, PROMOCOES } from '@modulos/promocoes/colecoes';
+import { COLECAO_DE_PROMOCOES } from '@modulos/promocoes/colecoes';
 import { criarRepositoriosDePromocoesV2 } from '@modulos/promocoes/publico/infra';
 import { ESQUEMAS_DAS_PROMOCOES } from '@modulos/promocoes/modulo.esquemas';
 import { COLECAO_DE_RESUMOS, RESUMOS } from '@modulos/relatorios/colecoes';
@@ -96,16 +91,11 @@ function criarSessaoV2(veCusto = true) {
     politicas: REGISTROS.politicasDeLote,
     status: REGISTROS.statusDaVenda,
     estoque: estoque.paraAVenda,
-    colecoes: {
-      categorias: CATEGORIAS,
-      colecoes: COLECOES,
-      produtos: PRODUTOS,
-      custosDosProdutos: CUSTOS_DOS_PRODUTOS,
-      depositos: DEPOSITOS,
-      regras: REGRAS_DE_PRECO,
-      promocoes: PROMOCOES,
-      formas: FORMAS_DE_PAGAMENTO,
-    },
+    // O que a venda lê dos outros módulos, como o `app/` liga (F14-T07.a, D-104).
+    catalogo: catalogo.paraAVenda,
+    precificacao: precificacao.paraAVenda,
+    promocoes: promocoes.paraAVenda,
+    pagamentos: pagamentos.paraAVenda,
     autorNome: () => 'Maria',
     fusoHorario: 'America/Sao_Paulo',
     veCusto,

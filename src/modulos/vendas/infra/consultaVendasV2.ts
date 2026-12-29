@@ -1,8 +1,10 @@
 // Consulta paginada por cursor e contagem de vendas v2 usando os índices do §5.4 (F9-T02; D-29, D-68). Desde a
 // F13-T06 (AF-25), entrega a `VendaListada` (a venda v2 com o custo de cada item), e não o formato da tela de hoje.
+// Desde a F14-T07.a (D-104), os custos dos produtos vêm do catálogo, pela porta (`custosDosProdutos`).
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { limitesDoDiaLocal } from '@plataforma/dominio/datas';
 import type { DocumentoLido, FiltroDeLeitura, Leitor } from '@plataforma/infra/leitura';
+import type { CustosDoProduto } from '../aplicacao/outrosModulos';
 import type {
   FiltroDeConsultaDeVendas,
   FonteDeHistoricoPaginado,
@@ -75,19 +77,15 @@ function escolherFiltrosServidor(filtro: FiltroDeConsultaDeVendas): {
 
 export function criarFonteDeHistoricoPaginadoV2(opcoes: {
   readonly leitor: Leitor;
-  readonly chaveCustosDosProdutos: string;
+  /** Os custos dos produtos, do catálogo (`CatalogoParaAVenda.custosDosProdutos`, D-104). */
+  readonly custosDosProdutos: () => Promise<ReadonlyMap<string, CustosDoProduto>>;
   readonly veCusto: boolean;
 }): FonteDeHistoricoPaginado {
-  const { leitor, chaveCustosDosProdutos, veCusto } = opcoes;
+  const { leitor, veCusto } = opcoes;
   const cacheCustosVendas = new Map<string, Dados | null>();
 
-  async function carregarCustosDosProdutos(): Promise<Map<string, Dados>> {
-    if (!veCusto) return new Map();
-    const docs = await leitor.lerColecaoDoCache(chaveCustosDosProdutos);
-    if (docs.length > 0) return new Map(docs.map((d) => [d.id, d.dados]));
-    const doServidor = await leitor.consultarColecao(chaveCustosDosProdutos, []);
-    return new Map(doServidor.map((d) => [d.id, d.dados]));
-  }
+  const carregarCustosDosProdutos = async (): Promise<ReadonlyMap<string, CustosDoProduto>> =>
+    veCusto ? opcoes.custosDosProdutos() : new Map();
 
   async function carregarCustosDasVendas(ids: readonly string[]): Promise<void> {
     if (!veCusto || ids.length === 0) return;
@@ -103,7 +101,7 @@ export function criarFonteDeHistoricoPaginadoV2(opcoes: {
 
   async function enriquecer(docs: readonly DocumentoLido[], incluirCusto: boolean): Promise<VendaListada[]> {
     if (docs.length === 0) return [];
-    const custosProdutos = incluirCusto ? await carregarCustosDosProdutos() : new Map<string, Dados>();
+    const custosProdutos = incluirCusto ? await carregarCustosDosProdutos() : new Map<string, CustosDoProduto>();
     // O custo gravado (`VendasCustos`) só existe nas vendas migradas (`legado`): as v2 usam o histórico de custos do
     // produto, e ler o documento que não existe também é cobrado (F14-T04.c, AF-50).
     if (incluirCusto) await carregarCustosDasVendas(docs.filter((d) => d.dados['legado'] === true).map((d) => d.id));

@@ -6,6 +6,7 @@ import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { sucesso } from '@plataforma/dominio/erros';
 import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
+import { versaoGravadaDe } from '@plataforma/infra/repositorioBaseV2';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import { FORMAS_DE_PAGAMENTO } from '../colecoes';
 import {
@@ -95,6 +96,10 @@ export function criarRepositoriosDePagamentosV2(ctx: ContextoDoRepositorioV2, fo
         const dados = await ctx.leitor.lerVersaoVigente({ colecao: FORMAS_DE_PAGAMENTO }, em);
         return configDePagamentosDeDocumentoV2(dados, formas);
       },
+    },
+    /** O que a venda lê dos pagamentos (F14-T07.a, D-104): a versão das formas da loja, do cache. */
+    paraAVenda: {
+      versaoDasFormas: async () => versaoGravadaDe(await ctx.leitor.lerDoCache({ colecao: FORMAS_DE_PAGAMENTO })),
     },
   };
 }

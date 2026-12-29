@@ -4,9 +4,10 @@
 // de um conversor que foi para as migrações em `scripts/migrations/lib/v1/`.
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { centavos } from '@plataforma/dominio/dinheiro';
-import { custoVigenteEm, type RegistroDeCustoHistorico } from '../dominio/checkout/lucro';
+import type { CustosDoProduto } from '../aplicacao/outrosModulos';
+import { custoVigenteEm } from '../dominio/checkout/lucro';
 import type { ItemDaVendaListada, VendaListada } from '../dominio/historicoV2';
-import { instanteGravado, listaGravada, textoGravado } from './documentoGravado';
+import { listaGravada, textoGravado } from './documentoGravado';
 import { vendaDeDocumentoV2 } from './mapperV2';
 
 type Documento = Readonly<Record<string, unknown>>;
@@ -15,29 +16,22 @@ type Documento = Readonly<Record<string, unknown>>;
 export type CustoDoItem = (item: Documento) => number;
 
 /**
- * Custo unitário de um item: o gravado na venda (`VendasCustos`), senão o do produto (`ProdutosCustos.porVariante`):
- * o vigente no instante `em`, pelo histórico, quando ele é dado; senão o de hoje. Nada disso: 0.
+ * Custo unitário de um item: o gravado na venda (`VendasCustos`), senão o do produto (os custos que o catálogo dá por
+ * variante, D-104): o vigente no instante `em`, pelo histórico, quando ele é dado; senão o de hoje. Nada disso: 0.
  */
 export function custoDoItemV2(
   item: Documento,
   custoDaVenda: Documento | null | undefined,
-  custoDoProduto: Documento | null | undefined,
+  custoDoProduto: CustosDoProduto | undefined,
   em?: Date,
 ): number {
   const daVenda = listaGravada(custoDaVenda?.['itens']).find(
     (c) => c['varianteId'] === item['varianteId'] || c['produtoId'] === item['produtoId'],
   );
   if (daVenda) return Number(daVenda['custoUnitarioCentavos']) || 0;
-  const porVariante = custoDoProduto?.['porVariante'] as Documento | undefined;
-  const daVariante = porVariante?.[textoGravado(item['varianteId'])] as Documento | undefined;
-  const custoAtual = centavos(Number(daVariante?.['custoCentavos']) || 0);
-  if (!em) return custoAtual;
-  const historico: RegistroDeCustoHistorico[] = [];
-  for (const h of listaGravada(daVariante?.['historico'])) {
-    const desde = instanteGravado(h['desde']);
-    if (desde) historico.push({ desde, custoCentavos: centavos(Number(h['custoCentavos']) || 0) });
-  }
-  return custoVigenteEm(historico, custoAtual, em);
+  const daVariante = custoDoProduto?.get(textoGravado(item['varianteId']));
+  const custoAtual = daVariante?.custoCentavos ?? centavos(0);
+  return em ? custoVigenteEm(daVariante?.historico ?? [], custoAtual, em) : custoAtual;
 }
 
 const nomeOuNulo = (v: unknown): string | null => (typeof v === 'string' ? v : null);

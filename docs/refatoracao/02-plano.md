@@ -2479,11 +2479,16 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Camada `aplicacao/`:** `catalogo`, `pagamentos`, `precificacao` e `promocoes` a ganham, com as regras que hoje estão na `infra` (por exemplo, o `criar()` do catálogo). As regras de empresa e de admin vão para a mesma camada desses módulos.
   - **`vendas/infra`:** ~~usa só o `publico/` do catálogo e da precificação~~ (revisto pela D-104: a regra `infra-nao-usa-outros-modulos` não deixa). Deixa de ler o formato gravado dos outros módulos e passa a lê-los por uma porta em `vendas/aplicacao`, implementada pela infra de cada dono e ligada no `app/`.
   - **Um lugar só:** o documento `Empresas` é interpretado num lugar só, e o `Usuarios/{uid}` é montado num lugar só (junto com a F12-T06).
-  - **Subtarefas:** uma por módulo.
+  - **Subtarefas:** uma por módulo, uma por commit:
+    - **T07.a:** `vendas` lê os outros módulos por porta (D-104, AF-53): as portas em `vendas/aplicacao/outrosModulos.ts` e o `paraAVenda` do catálogo, da precificação, das promoções, dos pagamentos e do estoque, ligados no `app/`;
+    - **T07.b:** `catalogo/aplicacao`, com as regras do produto que estão na `infra` (o `criar()` e o `atualizar()`: limites, estoque inicial, custo com histórico, foto e conflito de versão);
+    - **T07.c:** `precificacao/aplicacao`, `promocoes/aplicacao` e `pagamentos/aplicacao`, com as regras que estão na `infra` (a regra excluída recriada como restauração, o escopo da promoção e a habilitação das formas);
+    - **T07.d:** `empresa` e `admin`: o documento `Empresas` interpretado num lugar só, a regra do `testeAte` do domínio (`aplicarPlanoNaAssinatura`) usada pelo admin e o `Usuarios/{uid}` num lugar só (F12-T06).
   - **Aceite:**
     - casos de uso com teste em memória (DoD-15);
     - `check:dependencias` verde.
-  - Status: planejada.
+  - **Na T07.a:** cada porta lê do cache do aparelho, como a venda sempre leu; os custos do histórico, com o cache vazio, vêm do servidor. O `custoDoItemV2` recebe os custos do produto como o catálogo os dá, e o script da reversão (`scripts/migrations/lib/reversaoVendas.ts`) os lê do backup pelo `custosDoProdutoDeV2` do catálogo.
+  - Status: em andamento. T07.a concluída (R-0247).
 
 ### F15. Testes, operação, documentos e fechamento
 

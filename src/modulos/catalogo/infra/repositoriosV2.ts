@@ -21,6 +21,7 @@ import { disponivelNaLoja, lojasDoProduto } from '../dominio/disponibilidade';
 import type { DadosDoProduto, Produto } from '../dominio/entidades';
 import { criarRepositorioDeClassificacaoV2 } from './classificacaoV2';
 import { medirFotoV2, miniaturaDaFoto, type MedidasDaFoto } from './fotoV2';
+import { criarCatalogoParaAVenda } from './paraAVenda';
 import {
   custosPorVariante,
   ESTOQUE_INVALIDO,
@@ -373,5 +374,7 @@ export function criarRepositoriosDoCatalogoV2(ctx: ContextoDoRepositorioV2, opco
     categorias: criarRepositorioDeClassificacaoV2(CATEGORIAS, 'Categoria', 'Categoria', ctx),
     colecoes: criarRepositorioDeClassificacaoV2(COLECOES, 'Colecao', 'Coleção', ctx),
     produtos: criarRepositorioDeProdutosV2(ctx, opcoes),
+    /** O que a venda lê do catálogo (F14-T07.a, D-104), ligado pelo `app/`. */
+    paraAVenda: criarCatalogoParaAVenda(ctx.leitor, opcoes.veCusto ?? true),
   };
 }

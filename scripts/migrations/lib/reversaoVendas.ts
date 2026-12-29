@@ -3,6 +3,7 @@
 import { ATOR_DA_MIGRACAO, idDeReferencia, textoV1 } from './comuns';
 import { ACAO_DA_REVERSAO, AUTOR_DA_REVERSAO, type DocLido, type EntradaDaReversao } from './reversaoTipos';
 import { listaGravada, textoGravado } from '@modulos/vendas/infra/documentoGravado';
+import { custosDoProdutoDeV2 } from '@modulos/catalogo/infra/paraAVenda';
 import { custoDoItemV2 } from '@modulos/vendas/infra/vendaDoHistorico';
 import {
   auditoriaDoDescontoV1 as auditoriaDoDescontoDaVenda,
@@ -15,7 +16,8 @@ import { codificar, codificarCampos, type CamposRest, type Documento, type Insta
 
 // ——— Valores ———
 // A venda v2 → v1 (auditoria do desconto, itens e conteúdo) é a de `./v1/vendaParaTelaV1.ts` (F6-T02.e; no módulo de
-// vendas até a F13-T06); o custo do item é o do histórico do app (`custoDoItemV2`, `vendaDoHistorico.ts`).
+// vendas até a F13-T06); o custo do item é o do histórico do app (`custoDoItemV2`, `vendaDoHistorico.ts`), sobre os custos
+// do produto lidos pelo catálogo (`custosDoProdutoDeV2`, F14-T07.a).
 
 const reaisDe = reaisDeCentavosGravados;
 const MOEDA = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -29,7 +31,11 @@ export const auditoriaDoDescontoV1 = (v: Documento): Documento => auditoriaDoDes
 
 /** Custo unitário (centavos) de um item: o da venda (`VendasCustos`), senão o do produto hoje, senão 0. */
 const custoDoItem = (e: EntradaDaReversao, vendaId: string) => (item: Readonly<Record<string, unknown>>) =>
-  custoDoItemV2(item, e.custosDasVendas.get(vendaId), e.custosDosProdutos.get(texto(item['produtoId'])));
+  custoDoItemV2(
+    item,
+    e.custosDasVendas.get(vendaId),
+    custosDoProdutoDeV2(e.custosDosProdutos.get(texto(item['produtoId']))),
+  );
 
 /** Itens no formato da R4 (`itemDaVendaV1`): preços em reais e `''` sem categoria ou coleção. */
 const itensV1 = (e: EntradaDaReversao, vendaId: string, v: Documento): Documento[] =>

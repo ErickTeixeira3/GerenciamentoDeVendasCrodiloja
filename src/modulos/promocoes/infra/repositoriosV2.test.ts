@@ -78,4 +78,19 @@ describe('promoções v2', () => {
     await repos.promocoes.atualizar(r.valor.id, PROMO_DA_TELA);
     expect(banco.ler(caminho)).toMatchObject({ escopo: { lojaIds: null, origemIds: null } });
   });
+
+  it('a venda recebe as ativas e não excluídas, com a versão, em ordem de id (F14-T07.a, D-104)', async () => {
+    const { banco, repos } = preparar();
+    const semear = (id: string, extra: Record<string, unknown>) =>
+      banco.semear(`${DA_EMPRESA}/Promocoes/${id}`, { ativo: true, excluido: false, versao: 1, ...extra });
+    semear('pr2', { versao: 3 });
+    semear('pr1', {});
+    semear('inativa', { ativo: false });
+    semear('excluida', { excluido: true });
+    semear('sem-versao', { versao: 0 });
+    expect(await repos.paraAVenda.promocoesAtivas()).toEqual([
+      { id: 'pr1', versao: 1 },
+      { id: 'pr2', versao: 3 },
+    ]);
+  });
 });

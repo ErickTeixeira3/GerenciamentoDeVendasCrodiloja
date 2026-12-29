@@ -5,6 +5,7 @@ import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import { sucesso, type Result } from '@plataforma/dominio/erros';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
+import { versaoGravadaDe } from '@plataforma/infra/repositorioBaseV2';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import { REGRAS_DE_PRECO } from '../colecoes';
 import type { DadosDaRegra, RegraCadastrada } from '../dominio/regra';
@@ -55,10 +56,7 @@ export function criarRepositoriosDaPrecificacaoV2(ctx: ContextoDoRepositorioV2) 
   /** A regra vigente e o número da versão dela, para o `contextoPreco` da venda editada (F11-T04, AF-05). */
   const lerVigenteComVersaoEm = async (origemId: string, em: Date) => {
     const dados = await ctx.leitor.lerVersaoVigente({ colecao: REGRAS_DE_PRECO, id: origemId }, em);
-    if (!dados) return null;
-    const versao = dados['versao'];
-    const valida = typeof versao === 'number' && Number.isInteger(versao) && versao >= 1;
-    return { regra: regraDoDocumento(origemId, dados), versao: valida ? versao : null };
+    return dados ? { regra: regraDoDocumento(origemId, dados), versao: versaoGravadaDe(dados) } : null;
   };
   return {
     regras: {
@@ -93,6 +91,11 @@ export function criarRepositoriosDaPrecificacaoV2(ctx: ContextoDoRepositorioV2) 
       /** Lê a versão vigente da regra da `origemId` no instante `em` (D-15, §5.7). */
       lerVigenteEm: async (origemId: string, em: Date) => (await lerVigenteComVersaoEm(origemId, em))?.regra ?? null,
       lerVigenteComVersaoEm,
+    },
+    /** O que a venda lê da precificação (F14-T07.a, D-104): a versão da regra, do cache, para o `contextoPreco`. */
+    paraAVenda: {
+      versaoDaRegra: async (regraId: string) =>
+        versaoGravadaDe(await ctx.leitor.lerDoCache({ colecao: REGRAS_DE_PRECO, id: regraId })),
     },
   };
 }

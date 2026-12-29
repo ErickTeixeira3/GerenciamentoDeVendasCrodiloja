@@ -35,6 +35,12 @@ export async function gravarEConfirmar(uow: UnidadeDeTrabalho, montar: (lote: Lo
 /** A versão do formato que o app grava (D-64). */
 export const SCHEMA_VERSAO_GRAVADA = 2;
 
+/** A versão gravada num documento versionado (um inteiro a partir de 1), ou `null` sem documento ou sem versão válida. */
+export function versaoGravadaDe(dados: Dados | null | undefined): number | null {
+  const versao = dados?.['versao'];
+  return typeof versao === 'number' && Number.isInteger(versao) && versao >= 1 ? versao : null;
+}
+
 export interface ContextoDaGravacaoV2 {
   readonly leitor: Leitor;
   readonly geradorDeId: GeradorDeId;

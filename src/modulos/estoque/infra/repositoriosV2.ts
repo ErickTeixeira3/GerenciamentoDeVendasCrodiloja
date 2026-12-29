@@ -347,10 +347,17 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
   };
 
   /**
-   * O que a venda v2 usa (F6-T02.e, pelo `app/`): o contador `Estoques` para `aplicarDeltasDeEstoqueV2` no lote da venda e o
-   * depósito padrão da loja (a origem sem depósito vende dele).
+   * O que a venda v2 usa (F6-T02.e, pelo `app/`): o contador `Estoques` para `aplicarDeltasDeEstoqueV2` no lote da venda, o
+   * depósito padrão da loja (a origem sem depósito vende dele) e o nome do depósito, do cache (F14-T07.a, D-104).
    */
-  const paraAVenda = { estoques, depositoPadrao };
+  const paraAVenda = {
+    estoques,
+    depositoPadrao,
+    async nomeDoDeposito(depositoId: string): Promise<string | null> {
+      const nome = (await ctx.leitor.lerDoCache({ colecao: DEPOSITOS, id: depositoId }))?.['nome'];
+      return typeof nome === 'string' ? nome : null;
+    },
+  };
 
   return { depositos, saldos, casosDeUso, paraOCatalogo, paraAVenda };
 }

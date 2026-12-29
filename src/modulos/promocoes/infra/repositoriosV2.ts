@@ -5,6 +5,7 @@
 import type { Ajuste } from '@plataforma/dominio/dinheiro';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
+import { versaoGravadaDe } from '@plataforma/infra/repositorioBaseV2';
 import { criarRepositorioDeTelaV2, type ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import { PROMOCOES } from '../colecoes';
 import type { DadosDaPromocao, PromocaoCadastrada } from '../dominio/promocao';
@@ -78,6 +79,20 @@ export function criarRepositoriosDePromocoesV2(ctx: ContextoDoRepositorioV2) {
       async lerVersao(id: string, versao: number) {
         const dados = await ctx.leitor.lerDocumento({ colecao: PROMOCOES, id, versao });
         return dados ? promocaoDoDocumento(id, dados) : null;
+      },
+    },
+    /** O que a venda lê das promoções (F14-T07.a, D-104), do cache: as que valem no `contextoPreco`. */
+    paraAVenda: {
+      /** As ativas e não excluídas, com a versão gravada válida, em ordem de id. */
+      async promocoesAtivas() {
+        const docs = await ctx.leitor.lerColecaoDoCache(PROMOCOES);
+        return docs
+          .filter((d) => d.dados['ativo'] === true && d.dados['excluido'] !== true)
+          .flatMap((d) => {
+            const versao = versaoGravadaDe(d.dados);
+            return versao === null ? [] : [{ id: d.id, versao }];
+          })
+          .sort((a, b) => a.id.localeCompare(b.id));
       },
     },
   };

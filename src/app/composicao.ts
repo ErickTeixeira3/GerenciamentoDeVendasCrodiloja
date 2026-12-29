@@ -23,18 +23,13 @@ import type { AlertasDaSessao, ContextoDosAlertas, FontesDeAlerta } from './aler
 import { criarEntradaNaLoja, FUSO_PADRAO, type EmpresaELoja, type OpcoesDaSessao } from './entradaNaLoja';
 import { congelarRegistrosDoDominio, criarRegistrosDoDominio, type RegistrosDoDominio } from './registrosDoDominio';
 import { ouvirUsoDoPlano } from './usoDoPlano';
-import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, PRODUTOS } from '@modulos/catalogo/colecoes';
 import { criarRepositoriosDoCatalogoV2 } from '@modulos/catalogo/publico/infra';
-import { DEPOSITOS } from '@modulos/estoque/colecoes';
 import { criarParticipantesDaExclusaoDoDeposito } from '@modulos/estoque/publico/aplicacao';
 import { criarRepositoriosDoEstoqueV2 } from '@modulos/estoque/publico/infra';
 import { criarRepositoriosDeOrigensV2 } from '@modulos/origens/publico/infra';
 import { criarRascunhoDasOrigens } from '@modulos/origens/publico/ui';
-import { FORMAS_DE_PAGAMENTO } from '@modulos/pagamentos/colecoes';
 import { criarRepositoriosDePagamentosV2 } from '@modulos/pagamentos/publico/infra';
-import { REGRAS_DE_PRECO } from '@modulos/precificacao/colecoes';
 import { criarRepositoriosDaPrecificacaoV2 } from '@modulos/precificacao/publico/infra';
-import { PROMOCOES } from '@modulos/promocoes/colecoes';
 import { criarRepositoriosDePromocoesV2 } from '@modulos/promocoes/publico/infra';
 import { RESUMOS, SCHEMA_VERSAO_DO_RESUMO } from '@modulos/relatorios/colecoes';
 import { criarContribuidorDoResumo, criarServicosDeRelatorios } from '@modulos/relatorios/publico/aplicacao';
@@ -231,12 +226,19 @@ export function criarComposicaoDoApp(
     const veCusto = podeNaLoja(ator, 'custo.ver', onde.lojaId, acoes);
     const participantesDaExclusao = criarParticipantesDaExclusaoDoDeposito();
     const estoque = criarRepositoriosDoEstoqueV2(ctxV2, { participantesDaExclusao });
-    const catalogo = criarRepositoriosDoCatalogoV2(ctxV2, { estoque: estoque.paraOCatalogo, veCusto });
+    // O que a venda lê dos outros módulos vem pelo `paraAVenda` de cada um (F14-T07.a, D-104).
+    const { paraAVenda: catalogoParaAVenda, ...catalogo } = criarRepositoriosDoCatalogoV2(ctxV2, {
+      estoque: estoque.paraOCatalogo,
+      veCusto,
+    });
     const { paraOEstoque: origensParaOEstoque, ...origens } = criarRepositoriosDeOrigensV2(ctxV2);
     participantesDaExclusao.registrar('origens', origensParaOEstoque).congelar();
-    const precificacao = criarRepositoriosDaPrecificacaoV2(ctxV2);
-    const promocoes = criarRepositoriosDePromocoesV2(ctxV2);
-    const pagamentos = criarRepositoriosDePagamentosV2(ctxV2, extensoes.formasDePagamento);
+    const { paraAVenda: precosParaAVenda, ...precificacao } = criarRepositoriosDaPrecificacaoV2(ctxV2);
+    const { paraAVenda: promocoesParaAVenda, ...promocoes } = criarRepositoriosDePromocoesV2(ctxV2);
+    const { paraAVenda: pagamentosParaAVenda, ...pagamentos } = criarRepositoriosDePagamentosV2(
+      ctxV2,
+      extensoes.formasDePagamento,
+    );
 
     const contribuidores = criarRegistroDeContribuidoresDoLoteV2();
     for (const [chave, c] of extensoes.contribuidoresDoLoteDeVenda.entradas()) contribuidores.registrar(chave, c);
@@ -253,16 +255,10 @@ export function criarComposicaoDoApp(
 
     const vendas = criarRepositoriosDeVendasV2(ctxV2, {
       estoque: estoque.paraAVenda,
-      colecoes: {
-        categorias: CATEGORIAS,
-        colecoes: COLECOES,
-        produtos: PRODUTOS,
-        custosDosProdutos: CUSTOS_DOS_PRODUTOS,
-        depositos: DEPOSITOS,
-        regras: REGRAS_DE_PRECO,
-        promocoes: PROMOCOES,
-        formas: FORMAS_DE_PAGAMENTO,
-      },
+      catalogo: catalogoParaAVenda,
+      precificacao: precosParaAVenda,
+      promocoes: promocoesParaAVenda,
+      pagamentos: pagamentosParaAVenda,
       autorNome: () => (adaptadores.autenticacao.contaAtual() ?? conta).email || 'sistema',
       fusoHorario,
       veCusto,

@@ -16,6 +16,8 @@ const COLECOES = criarRegistroDeColecoes([
 ]);
 
 const LOJA = 'Empresas/crodiloja/Lojas/principal';
+/** Os custos dos produtos que o catálogo dá (D-104): nenhum produto com custo gravado nestes testes. */
+const SEM_CUSTOS_DE_PRODUTOS = () => Promise.resolve(new Map());
 
 const vendaBase = (n: number, cat: string | null) => ({
   status: 'ativa',
@@ -70,7 +72,7 @@ describe('consultaVendasV2 (F9-T02)', () => {
     const consultar = vi.spyOn(sessao.leitor, 'consultarColecaoPaginada');
     const fonte = criarFonteDeHistoricoPaginadoV2({
       leitor: sessao.leitor,
-      chaveCustosDosProdutos: 'empresa/ProdutosCustos',
+      custosDosProdutos: SEM_CUSTOS_DE_PRODUTOS,
       veCusto: false,
     });
     const filtro = {
@@ -111,7 +113,7 @@ describe('consultaVendasV2 (F9-T02)', () => {
 
     const fonteGerente = criarFonteDeHistoricoPaginadoV2({
       leitor: sessao.leitor,
-      chaveCustosDosProdutos: 'empresa/ProdutosCustos',
+      custosDosProdutos: SEM_CUSTOS_DE_PRODUTOS,
       veCusto: true,
     });
     const p1 = await fonteGerente.buscarPagina(
@@ -133,7 +135,7 @@ describe('consultaVendasV2 (F9-T02)', () => {
 
     const fonteVendedor = criarFonteDeHistoricoPaginadoV2({
       leitor: sessao.leitor,
-      chaveCustosDosProdutos: 'empresa/ProdutosCustos',
+      custosDosProdutos: SEM_CUSTOS_DE_PRODUTOS,
       veCusto: false,
     });
     const semCusto = await fonteVendedor.buscarPagina(
@@ -185,7 +187,7 @@ describe('consultaVendasV2 (F9-T02)', () => {
         ...sessao.leitor,
         lerDocumento: async (alvo) => (falhar ? Promise.reject(semRede) : sessao.leitor.lerDocumento(alvo)),
       },
-      chaveCustosDosProdutos: 'empresa/ProdutosCustos',
+      custosDosProdutos: SEM_CUSTOS_DE_PRODUTOS,
       veCusto: true,
     });
     await expect(fonteSemRede.buscarPagina(todas, { limite: 10 })).rejects.toBe(semRede);

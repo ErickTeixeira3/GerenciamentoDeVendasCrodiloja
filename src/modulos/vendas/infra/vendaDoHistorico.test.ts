@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { idDaTela, instanteGravado, primeiroTexto } from './documentoGravado';
+import { centavos } from '@plataforma/dominio/dinheiro';
 import { custoDoItemV2, enriquecerVendaParaHistorico } from './vendaDoHistorico';
 
 describe('vendaDoHistorico e documentoGravado', () => {
@@ -17,17 +18,19 @@ describe('vendaDoHistorico e documentoGravado', () => {
   it('o custo do item: o da venda, senão o do produto na época, senão o de hoje', () => {
     const t1 = new Date('2026-12-01T10:00:00Z');
     const t2 = new Date('2026-12-10T10:00:00Z');
-    const custoProduto = {
-      porVariante: {
-        p1: {
-          custoCentavos: 1200,
+    // Os custos do produto como o catálogo os dá, por variante (F14-T07.a, D-104).
+    const custoProduto = new Map([
+      [
+        'p1',
+        {
+          custoCentavos: centavos(1200),
           historico: [
-            { desde: t1, custoCentavos: 900 },
-            { desde: t2, custoCentavos: 1200 },
+            { desde: t1, custoCentavos: centavos(900) },
+            { desde: t2, custoCentavos: centavos(1200) },
           ],
         },
-      },
-    };
+      ],
+    ]);
     expect(
       custoDoItemV2(
         { produtoId: 'p1', varianteId: 'p1' },

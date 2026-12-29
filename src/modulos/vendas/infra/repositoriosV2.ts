@@ -1,17 +1,18 @@
 // Repositório v2 das vendas (F6-T02.e; D-13, D-20, D-29, D-43, D-55, D-68, D-74, D-75, D-84; A6, M1, M2):
-// - Leitura do histórico pela consulta paginada (`consultaVendasV2.ts`, F9-T02), que junta `VendasCustos` e
-//   `ProdutosCustos` só quando `veCusto` é verdadeiro (D-29: quem não vê custo recebe o custo 0).
+// - Leitura do histórico pela consulta paginada (`consultaVendasV2.ts`, F9-T02), que junta `VendasCustos` e os custos
+//   dos produtos (do catálogo) só quando `veCusto` é verdadeiro (D-29: quem não vê custo recebe o custo 0).
 // - Escrita pelos casos de uso v2 (`vendasV2.ts`): `registrar` num lote sem leitura de rede (monta `contextoPreco`,
 //   `produtoVersao` e referências só do cache), `editar` e `cancelar` em transação preservando campos imutáveis.
 //   Desde a F13-T05 (AF-27), `registrar` usa o id da venda do rascunho; se a venda com esse id já está no cache do
 //   aparelho (gravada antes de o carrinho ser limpo), nada é gravado de novo, e a resposta diz `jaRegistrada`.
 // - Desde a F13-T06 (AF-25), `registrar` recebe só a venda do PDV (`vendaDoPdvV2`) e `editar` só a edição v2
 //   (`EdicaoDaVendaV2`): os ramos do formato da tela de hoje e a escuta da lista inteira de vendas saíram.
+// - Desde a F14-T07.a (D-104, AF-53), o que a venda lê dos outros módulos (produtos, categorias, coleções e custos do
+//   catálogo, a versão da regra de preço, as promoções ativas, a versão das formas de pagamento e o nome do depósito)
+//   vem pelas portas de `aplicacao/outrosModulos.ts`, que a infra de cada dono implementa e o `app/` liga: esta infra
+//   não lê mais os campos gravados das coleções deles.
 import { diaNoFuso } from '@plataforma/dominio/datas';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
-import type { ContadoresV2 } from '@plataforma/aplicacao/documentosV2';
-import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
-import type { DocumentoLido } from '@plataforma/infra/leitura';
 import { criarEntidadesV2 } from '@plataforma/infra/repositorioBaseV2';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import { VENDAS } from '../colecoes';
@@ -26,72 +27,31 @@ import {
   type VendaRegistradaNoAparelho,
   type VendasV2,
 } from '../aplicacao/vendasV2';
+import type { OutrosModulosParaAVenda } from '../aplicacao/outrosModulos';
 import type { VendaDoPdvV2 } from '../dominio/checkout/vendaDoPdvV2';
-import { produtoDaLinhaV2 } from '../dominio/estoqueDaVendaV2';
 import { CANAL_PDV, type VendaV2 } from '../dominio/vendaV2';
 import { idDaTela, primeiroTexto } from './documentoGravado';
 import { edicaoV2ParaVendaV2 } from './edicaoParaVendaV2';
 import { camposAlteradosDaVendaV2, vendaDeDocumentoV2, vendaParaDocumentoV2 } from './mapperV2';
-import { conteudoDoPdvV2, type ProdutoDaLinha, type ReferenciasDoCatalogo } from './vendaV2DoPdv';
+import { conteudoDoPdvV2, type ReferenciasDoCatalogo } from './vendaV2DoPdv';
 
-/** Chaves das coleções que o repositório lê do cache ou ouve para montar custos, nomes e `contextoPreco`. */
-export interface ColecoesParaVendasV2 {
-  readonly categorias: string;
-  readonly colecoes: string;
-  readonly produtos: string;
-  readonly custosDosProdutos: string;
-  readonly depositos: string;
-  readonly regras: string;
-  readonly promocoes: string;
-  readonly formas: string;
-}
-
-export interface OpcoesDeVendasV2 extends Pick<
-  DependenciasDeVendasV2,
-  'contribuidores' | 'assinantes' | 'aoFalharAssinante' | 'tipos' | 'politicas' | 'status'
-> {
-  /** O `paraAVenda` do módulo de estoque: contador `Estoques` e depósito padrão da loja. */
-  readonly estoque: {
-    readonly estoques: ContadoresV2;
-    readonly depositoPadrao: () => Promise<string | null>;
-  };
-  readonly colecoes: ColecoesParaVendasV2;
+/** O `paraAVenda` do catálogo, da precificação, das promoções, dos pagamentos e do estoque (D-104), mais o resto. */
+export interface OpcoesDeVendasV2
+  extends
+    OutrosModulosParaAVenda,
+    Pick<
+      DependenciasDeVendasV2,
+      'contribuidores' | 'assinantes' | 'aoFalharAssinante' | 'tipos' | 'politicas' | 'status'
+    > {
   /** Nome ou e-mail de quem vende (gravado em `vendedorNome`). */
   readonly autorNome: () => string;
   /** Fuso horário da loja (ex.: `America/Sao_Paulo`), para gravar `dia` na auditoria. */
   readonly fusoHorario: string;
-  /** D-29: só quem vê custo lê `VendasCustos` e `ProdutosCustos`; quem não vê recebe o custo 0. */
+  /** D-29: só quem vê custo lê `VendasCustos` e os custos dos produtos; quem não vê recebe o custo 0. */
   readonly veCusto?: boolean;
 }
 
 const SEM_DEPOSITO = 'estoque.semDeposito';
-
-function extrairProduto(dados: Dados): { linha: ProdutoDaLinha; baixa: ReturnType<typeof produtoDaLinhaV2> } {
-  const variantes = Array.isArray(dados['variantes']) ? (dados['variantes'] as readonly Dados[]) : [];
-  const primeira = variantes[0];
-  return {
-    linha: {
-      versao: typeof dados['versao'] === 'number' ? dados['versao'] : null,
-      tipo: typeof dados['tipo'] === 'string' ? dados['tipo'] : 'simples',
-      unidade: typeof primeira?.['unidade'] === 'string' ? primeira['unidade'] : 'un',
-    },
-    baixa: {
-      tipo: typeof dados['tipo'] === 'string' ? dados['tipo'] : 'simples',
-      controlaEstoque: dados['controlaEstoque'] !== false,
-      componentes: Array.isArray(dados['componentes'])
-        ? (dados['componentes'] as ReturnType<typeof produtoDaLinhaV2>['componentes'])
-        : [],
-    },
-  };
-}
-
-const mapaDeNomes = (docs: readonly DocumentoLido[]): Map<string, string> =>
-  new Map(docs.map((d) => [d.id, primeiroTexto(d.dados['nome'])]));
-
-const versaoDe = (dados: Dados | null): number | null =>
-  typeof dados?.['versao'] === 'number' && Number.isInteger(dados['versao']) && dados['versao'] >= 1
-    ? dados['versao']
-    : null;
 
 export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes: OpcoesDeVendasV2) {
   const entidades = criarEntidadesV2(VENDAS, ctx, { entidade: 'Venda', versionada: false, lojaId: ctx.lojaId });
@@ -129,33 +89,23 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
     status: opcoes.status,
   };
 
-  /** Lê categorias, coleções e produtos das linhas só do cache do aparelho (sem rede). */
+  /** Os produtos das linhas que estão no cache do aparelho (sem rede), pelo catálogo. */
+  const produtosDasLinhas = (produtoIds: readonly string[]) =>
+    opcoes.catalogo.produtosDasLinhas([...new Set(produtoIds.map(idDaTela).filter((x): x is string => Boolean(x)))]);
+
+  /** As referências do catálogo para a venda: os nomes das categorias e das coleções e os produtos das linhas. */
   async function carregarReferencias(produtoIds: readonly string[]): Promise<{
     referencias: ReferenciasDoCatalogo;
     produtosParaBaixa: ProdutosDaVendaV2;
   }> {
-    const idsProdutos = [...new Set(produtoIds.map(idDaTela).filter((x): x is string => Boolean(x)))];
-    const [cats, cols, ...prods] = await Promise.all([
-      ctx.leitor.lerColecaoDoCache(opcoes.colecoes.categorias),
-      ctx.leitor.lerColecaoDoCache(opcoes.colecoes.colecoes),
-      ...idsProdutos.map((id) => ctx.leitor.lerDoCache({ colecao: opcoes.colecoes.produtos, id })),
+    const [categorias, colecoes, produtos] = await Promise.all([
+      opcoes.catalogo.nomesDasCategorias(),
+      opcoes.catalogo.nomesDasColecoes(),
+      produtosDasLinhas(produtoIds),
     ]);
-    const linhasPorId = new Map<string, ProdutoDaLinha>();
-    const paraBaixa = new Map<string, ReturnType<typeof produtoDaLinhaV2>>();
-    idsProdutos.forEach((id, idx) => {
-      const dados = prods[idx];
-      if (!dados) return;
-      const { linha, baixa } = extrairProduto(dados);
-      linhasPorId.set(id, linha);
-      paraBaixa.set(id, baixa);
-    });
     return {
-      referencias: {
-        categorias: mapaDeNomes(cats),
-        colecoes: mapaDeNomes(cols),
-        produto: (id) => linhasPorId.get(id) ?? null,
-      },
-      produtosParaBaixa: paraBaixa,
+      referencias: { categorias, colecoes, produto: (id) => produtos.get(id) ?? null },
+      produtosParaBaixa: produtos,
     };
   }
 
@@ -169,26 +119,19 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
     const origemId = idDaTela(doc.origemId) ?? '';
     const regraId = idDaTela(doc.regraPrecoId);
 
-    const [{ referencias, produtosParaBaixa }, depositoDoc, regraDoc, formasDoc, promocoesDocs] = await Promise.all([
-      carregarReferencias(doc.itens.map((i) => i.produtoId)),
-      ctx.leitor.lerDoCache({ colecao: opcoes.colecoes.depositos, id: depositoId }),
-      regraId ? ctx.leitor.lerDoCache({ colecao: opcoes.colecoes.regras, id: regraId }) : Promise.resolve(null),
-      ctx.leitor.lerDoCache({ colecao: opcoes.colecoes.formas }),
-      ctx.leitor.lerColecaoDoCache(opcoes.colecoes.promocoes),
-    ]);
-
-    const regraVersao = versaoDe(regraDoc);
-    const pagamentosVersao = versaoDe(formasDoc);
-    const promocoes = promocoesDocs
-      .filter((d) => d.dados['ativo'] === true && d.dados['excluido'] !== true)
-      .map((d) => ({ id: d.id, versao: versaoDe(d.dados) }))
-      .filter((p): p is { id: string; versao: number } => p.versao !== null)
-      .sort((a, b) => a.id.localeCompare(b.id));
+    const [{ referencias, produtosParaBaixa }, nomeDoDeposito, regraVersao, pagamentosVersao, promocoes] =
+      await Promise.all([
+        carregarReferencias(doc.itens.map((i) => i.produtoId)),
+        opcoes.estoque.nomeDoDeposito(depositoId),
+        regraId ? opcoes.precificacao.versaoDaRegra(regraId) : Promise.resolve(null),
+        opcoes.pagamentos.versaoDasFormas(),
+        opcoes.promocoes.promocoesAtivas(),
+      ]);
 
     const conteudo = conteudoDoPdvV2(doc, referencias);
     const desligados = doc.descontosDesligados.filter((x): x is string => typeof x === 'string');
     const vendedorNome = (opcoes.autorNome() || primeiroTexto(doc.criadoPor)).slice(0, 200);
-    const depositoNome = primeiroTexto(doc.depositoNome, depositoDoc?.['nome']).slice(0, 200);
+    const depositoNome = primeiroTexto(doc.depositoNome, nomeDoDeposito).slice(0, 200);
     const venda: VendaV2 = {
       codigo: ctx.geradorDeId.novoId().slice(0, 8),
       status: 'ativa',
@@ -206,7 +149,7 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
       caixaId: null,
       contextoPreco: {
         regra: regraId && regraVersao ? { id: regraId, versao: regraVersao } : null,
-        promocoes,
+        promocoes: [...promocoes],
         pagamentos: pagamentosVersao ? { versao: pagamentosVersao } : null,
       },
       descontosDesligados: desligados,
@@ -221,12 +164,10 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
 
   /** Grava a edição v2 da tela (`EdicaoDaVendaV2`): o cálculo do domínio de edição, no depósito pedido. */
   async function editar(vendaId: string, edicao: EdicaoDaVendaV2): Promise<Result<void>> {
-    const { produtosParaBaixa } = await carregarReferencias(edicao.calculo.itens.map((i) => i.produtoId));
+    const produtosParaBaixa = await produtosDasLinhas(edicao.calculo.itens.map((i) => i.produtoId));
     const depositoPedido =
       idDaTela(edicao.depositoId) ?? (edicao.origemAlterada ? await opcoes.estoque.depositoPadrao() : null);
-    const depositoDoc = depositoPedido
-      ? await ctx.leitor.lerDoCache({ colecao: opcoes.colecoes.depositos, id: depositoPedido })
-      : null;
+    const nomeDoDeposito = depositoPedido ? await opcoes.estoque.nomeDoDeposito(depositoPedido) : null;
 
     return editarVendaV2(
       deps,
@@ -237,7 +178,7 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
           origemId: idDaTela(edicao.origemId) ?? atual.origemId,
           origemNome: (primeiroTexto(edicao.origemNome) || atual.origemNome).slice(0, 200),
           depositoId: depositoPedido ?? atual.depositoId,
-          depositoNome: (primeiroTexto(depositoDoc?.['nome']) || atual.depositoNome).slice(0, 200),
+          depositoNome: (primeiroTexto(nomeDoDeposito) || atual.depositoNome).slice(0, 200),
         }),
       }),
       { produtos: produtosParaBaixa, versaoEsperada: edicao.versaoEsperada },
@@ -246,7 +187,7 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
 
   const consultaPaginada = criarFonteDeHistoricoPaginadoV2({
     leitor: ctx.leitor,
-    chaveCustosDosProdutos: opcoes.colecoes.custosDosProdutos,
+    custosDosProdutos: () => opcoes.catalogo.custosDosProdutos(),
     veCusto,
   });
 
