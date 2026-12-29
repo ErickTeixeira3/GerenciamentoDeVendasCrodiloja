@@ -1,5 +1,6 @@
 // Registros de vendas (F2-T14, F7-T01; D-63, D-73; plano §4.8; E-06, E-07 e E-08 preparadas): status da venda
-// (máquina de estados), canais e motores de checkout.
+// (máquina de estados), canais e motores de checkout. Desde a F14-T06 (AF-52), o status diz também se a venda pode
+// ser editada, e a edição consulta o registro em vez de recusar só a `cancelada`.
 import type { TipoDeProduto } from '@modulos/catalogo/publico/dominio';
 import type { PoliticaDeSaidaDeLote } from '@modulos/estoque/publico/dominio';
 import type { FormasDePagamento } from '@modulos/pagamentos/publico/dominio';
@@ -15,17 +16,30 @@ export interface StatusDaVenda {
   readonly consomeEstoque: boolean;
   /** Para quais estados a venda pode ir. */
   readonly transicoes: readonly string[];
+  /** Por que a venda neste estado não pode ser editada (o código do erro), ou `null` se pode (E-06). */
+  readonly recusaDaEdicao: string | null;
 }
 
 export function criarStatusDaVendaV1(): Registro<StatusDaVenda> {
   return criarRegistro<StatusDaVenda>('vendas.status')
-    .registrar('ativa', { rotulo: 'Ativa', consomeEstoque: true, transicoes: ['cancelada'] })
-    .registrar('cancelada', { rotulo: 'Cancelada', consomeEstoque: false, transicoes: [] });
+    .registrar('ativa', { rotulo: 'Ativa', consomeEstoque: true, transicoes: ['cancelada'], recusaDaEdicao: null })
+    .registrar('cancelada', {
+      rotulo: 'Cancelada',
+      consomeEstoque: false,
+      transicoes: [],
+      recusaDaEdicao: 'vendas.canceladaNaoEdita',
+    });
 }
 
 /** A venda pode ir de `de` para `para`? Estado desconhecido nunca transita. */
 export const podeTransitar = (de: string, para: string, status: Registro<StatusDaVenda>): boolean =>
   status.tem(para) && (status.obter(de)?.transicoes.includes(para) ?? false);
+
+/** Por que a venda neste estado não pode ser editada, ou `null`. Estado desconhecido nunca é editado (AF-52). */
+export const recusaDaEdicao = (status: string, registro: Registro<StatusDaVenda>): string | null => {
+  const definido = registro.obter(status);
+  return definido ? definido.recusaDaEdicao : 'vendas.statusDesconhecido';
+};
 
 export interface CanalDeVenda {
   readonly rotulo: string;

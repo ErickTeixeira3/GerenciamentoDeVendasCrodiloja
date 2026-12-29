@@ -1,10 +1,11 @@
 // Testes de encaixe (DoD-26; F7-T04) passando por `editarVendaV2`: duas variantes do mesmo produto (D-51),
-// kit (E-11), lotes FEFO (E-13), contribuidores `Resumos` + `caixa` (E-05) com diferença de edição e E-06.
+// kit (E-11), lotes FEFO (E-13), contribuidores `Resumos` + `caixa` (E-05) com diferença de edição e o status que não
+// edita (E-06, AF-52: até a F14-T06, o teste não conferia nenhuma recusa).
 import { describe, expect, it } from 'vitest';
 
 import { criarTiposDeProdutoV1, type ProdutoParaBaixa } from '@modulos/catalogo/publico/dominio';
 import { editarVendaV2, registrarVendaV2, type ContribuidorDoLoteDeVendaV2 } from '@modulos/vendas/publico/aplicacao';
-import type { VendaV2 } from '@modulos/vendas/publico/dominio';
+import { criarStatusDaVendaV1, type VendaV2 } from '@modulos/vendas/publico/dominio';
 import { sucesso } from '@plataforma/dominio/erros';
 import { quantidade } from '@plataforma/dominio/quantidade';
 import { criarAmbienteVendaV2, politicasFefoTeste } from '../suporte/ambienteVendaV2';
@@ -150,7 +151,27 @@ describe('F7-T04 · encaixes passando por editarVendaV2 (DoD-26)', () => {
     expect(banco.ler('Empresas/emp1/Estoques/d1')?.['porLote']).toEqual({ p1: { L1: -1, L2: 0 } });
   });
 
-  it('E-05 e E-06: Resumos e caixa recebem delta da edição; devolvida recusa se status não permite', async () => {
+  it('E-06: o status devolvida, registrado só no teste, recusa a edição pelo registro, sem gravar nada', async () => {
+    const status = criarStatusDaVendaV1().registrar('devolvida', {
+      rotulo: 'Devolvida',
+      consomeEstoque: false,
+      transicoes: [],
+      recusaDaEdicao: 'vendas.devolvidaNaoEdita',
+    });
+    const { banco, deps } = criarAmbienteVendaV2({ status });
+    const devolvida = registrarVendaV2(deps, { ...VENDA, status: 'devolvida' });
+    const ativa = registrarVendaV2(deps, VENDA);
+    if (!devolvida.ok || !ativa.ok) throw new Error('falha ao registrar');
+    const antes = banco.ler(`Empresas/emp1/Lojas/loja1/Vendas/${devolvida.valor.id}`);
+
+    const mudar = (atual: VendaV2) => sucesso({ ...atual, observacoes: 'nova' });
+    const recusada = await editarVendaV2(deps, devolvida.valor.id, mudar);
+    expect(recusada.ok ? null : recusada.erro.codigo).toBe('vendas.devolvidaNaoEdita');
+    expect(banco.ler(`Empresas/emp1/Lojas/loja1/Vendas/${devolvida.valor.id}`)).toEqual(antes);
+    expect((await editarVendaV2(deps, ativa.valor.id, mudar)).ok).toBe(true);
+  });
+
+  it('E-05: Resumos e caixa recebem delta da edição', async () => {
     const caixa: ContribuidorDoLoteDeVendaV2 = {
       contribuir: ({ vendaId, anterior, nova }, escritas) => {
         if (anterior === null) {

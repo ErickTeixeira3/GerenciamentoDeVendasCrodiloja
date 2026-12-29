@@ -12,6 +12,7 @@ import {
   criarStatusDaVendaV1,
   motorDaVenda,
   podeTransitar,
+  recusaDaEdicao,
   type StatusDaVenda,
 } from './registrosDeVendas';
 
@@ -40,11 +41,18 @@ describe('registros de vendas (D-63; E-06, E-07, E-08 preparadas)', () => {
     expect(STATUS_DA_VENDA.exigir('cancelada').consomeEstoque).toBe(false);
   });
 
+  it('o status diz se a venda pode ser editada; estado desconhecido nunca é editado (F14-T06, AF-52, E-06)', () => {
+    expect(recusaDaEdicao('ativa', STATUS_DA_VENDA)).toBeNull();
+    expect(recusaDaEdicao('cancelada', STATUS_DA_VENDA)).toBe('vendas.canceladaNaoEdita');
+    expect(recusaDaEdicao('devolvida', STATUS_DA_VENDA)).toBe('vendas.statusDesconhecido');
+  });
+
   it('um status novo entra pelo registro (orçamento, E-07), e o contrato pega transição solta', () => {
     const status = criarStatusDaVendaV1().registrar('orcamento', {
       rotulo: 'Orçamento',
       consomeEstoque: false,
       transicoes: ['ativa', 'arquivado'],
+      recusaDaEdicao: null,
     });
     expect(podeTransitar('orcamento', 'ativa', status)).toBe(true);
     expect(podeTransitar('orcamento', 'arquivado', status)).toBe(false);

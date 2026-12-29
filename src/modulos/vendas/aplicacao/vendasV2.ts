@@ -6,7 +6,9 @@
 // - Editar e cancelar: numa transação (exige conexão) que lê a venda e confere a situação e a versão; grava a venda com
 //   `versao + 1`, a diferença de estoque em relação ao `estoqueAplicado` anterior, os contribuidores (com a venda
 //   anterior e a nova) e a auditoria `Venda-{id}-{n}`. Os erros são os do v1: `vendas.naoEncontrada`,
-//   `vendas.jaCancelada`, `vendas.canceladaNaoEdita`; versão diferente da esperada: `concorrencia.conflito`.
+//   `vendas.jaCancelada`, `vendas.canceladaNaoEdita`; versão diferente da esperada: `concorrencia.conflito`. Desde a
+//   F14-T06 (AF-52, E-06), a edição recusa pelo registro de status (`recusaDaEdicao`), e o estado desconhecido, com
+//   `vendas.statusDesconhecido`.
 // O formato gravado fica com a porta `VendasV2` (infra). Desde a F13-T06 (AF-25), a tela manda a venda do PDV
 // (`vendaDoPdvV2`) e a edição (`EdicaoDaVendaV2`), sem o formato da tela de hoje.
 import type { AutoriaV2, ContadoresV2, GravacaoV2 } from '@plataforma/aplicacao/documentosV2';
@@ -28,7 +30,7 @@ import {
 import type { ResultadoDaEdicaoV2 } from '../dominio/edicao/edicaoV2';
 import { VENDA_CANCELADA, VENDA_EDITADA, VENDA_REGISTRADA } from '../dominio/eventos';
 import { vendaEditadaDeV2, vendaRegistradaDeV2 } from '../dominio/eventosV2';
-import { podeTransitar, type StatusDaVenda } from '../dominio/registrosDeVendas';
+import { podeTransitar, recusaDaEdicao, type StatusDaVenda } from '../dominio/registrosDeVendas';
 import type { ContextoPrecoV2, VendaV2 } from '../dominio/vendaV2';
 import { aplicarContribuidoresV2, type ContribuidorDoLoteDeVendaV2 } from './contribuidoresV2';
 
@@ -272,7 +274,7 @@ export function editarVendaV2(
     {
       acao: 'editar',
       evento: (id, anterior, nova) => VENDA_EDITADA.criar(id, vendaEditadaDeV2(anterior, nova)),
-      recusar: (lida) => (lida.venda.status === 'cancelada' ? 'vendas.canceladaNaoEdita' : null),
+      recusar: (lida) => recusaDaEdicao(lida.venda.status, deps.status),
       mudar,
     },
     opcoes.produtos ?? new Map(),

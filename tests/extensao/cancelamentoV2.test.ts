@@ -181,6 +181,7 @@ describe('F7-T05 · encaixes passando por cancelarVendaV2 (DoD-26)', () => {
       rotulo: 'Devolvida',
       consomeEstoque: false,
       transicoes: [],
+      recusaDaEdicao: 'vendas.devolvidaNaoEdita',
     });
     const { banco, deps } = criarAmbienteVendaV2({ status });
 

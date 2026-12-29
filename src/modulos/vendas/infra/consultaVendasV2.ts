@@ -39,6 +39,12 @@ function escolherFiltrosServidor(filtro: FiltroDeConsultaDeVendas): {
   const temOrigem = filtro.origemId !== TODAS_AS_ORIGENS;
   const temCats = filtro.categorias.length > 0;
   const temCols = filtro.colecoes.length > 0;
+  // A consulta por edição (E-25, F14-T06) usa o índice `edicaoId`, `status` e `registradaEm` (§5.4); o resto do
+  // filtro fica no aparelho.
+  if (filtro.edicaoId) {
+    filtros.push({ campo: 'edicaoId', op: '==', valor: filtro.edicaoId });
+    return { filtros, precisaFiltroLocal: temOrigem || temCats || temCols };
+  }
   const catsIndexaveis = temCats && !filtro.categorias.includes(SEM_CATEGORIA) && filtro.categorias.length <= 10;
   const colsIndexaveis = temCols && !filtro.colecoes.includes(SEM_COLECAO) && filtro.colecoes.length <= 10;
 

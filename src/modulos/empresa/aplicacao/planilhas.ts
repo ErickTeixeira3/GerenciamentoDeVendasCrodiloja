@@ -10,7 +10,7 @@ export interface ExportadorDePlanilha {
 
 /**
  * Ponto de encaixe reservado para importação futura de planilhas (E-28, plano §2.6, "Preparar"), sem uso até ela
- * ser construída.
+ * ser construída. O teste de encaixe (F14-T06) está em `tests/extensao/importacaoDePlanilha.test.ts`.
  * @public
  */
 export interface ImportadorDePlanilha {

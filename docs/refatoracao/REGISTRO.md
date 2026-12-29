@@ -266,6 +266,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0240](#r-0240) | 2026-12-29 | F14-T05.a | O leitor sem rede e fora do cache falha com `rede.indisponivel` em vez de `null`, `[]` ou `0` (AF-51) e `resultadoDe` para as leituras como `Result` (AF-31); a conferência das vendas pendentes não recusa uma venda que existe, a exclusão de depósito não segue sem os saldos, e a edição de venda trata a falha ao incluir produto e espera a leitura do produto e da regra (VENEDI-06, VENEDI-12) | Não |
 | [R-0241](#r-0241) | 2026-12-29 | F14-T05.b | Os repositórios devolvem a leitura que falha com o motivo, e não como "não existe", acesso negado ou vazio (empresa, criação de empresa, equipe, admin, `ErrosApp`, perfil do usuário, custo das vendas migradas e a claim de admin; AF-51), e a exportação falha com a coleção que não pôde ser lida (AF-31); `exigirExistente` em `erros.ts` | Não |
 | [R-0242](#r-0242) | 2026-12-29 | F14-T05.c | As telas mostram a leitura que falha, com o motivo, e nenhum `catch` descarta o erro: histórico, indicadores, Equipe, Empresa, painel da plataforma, movimentos, foto, link do convite e entrada na loja (AF-31, AF-51; SHELL-42); `useLeituras` e `AvisoDeFalha` na plataforma | Não |
+| [R-0243](#r-0243) | 2026-12-29 | F14-T06.a | O status da venda diz se ela pode ser editada (`recusaDaEdicao`; o estado desconhecido não é editado), e a edição consulta o registro (E-06, AF-52); teste de encaixe do `ImportadorDePlanilha` (E-28); consulta de vendas por edição pelo índice do `edicaoId` (E-25, AF-32) | Não |
 
 ## Modelo de entrada
 
@@ -9035,3 +9036,43 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma da T05. Fica como sugestão fora do escopo: o `lerFoto` é uma escuta, e sem rede e fora do cache a escuta do Firestore entrega "não existe" em vez de falhar; a foto continua aparecendo como "sem foto" nesse caso.
+
+## R-0243
+
+**2026-12-29 · F14-T06.a · O status da venda diz se ela pode ser editada, o importador de planilhas tem o teste de encaixe e a consulta de vendas aceita a edição (AF-32, AF-52; E-06, E-25, E-28)**
+
+- **Decisões e IDs:**
+  - F14-T06, subtarefa a. A tarefa ganha as subtarefas a a d no plano: a (E-06, E-28 e a consulta por edição), b (E-27), c (D-53, `formatacao.ts` e §4.2, D-103) e d (`disponivelEm`);
+  - AF-52: "o registro de status não diz o que é editável", e o teste "devolvida recusa se status não permite" não conferia nenhuma recusa;
+  - AF-32: o `ImportadorDePlanilha` sem teste e nenhuma consulta por edição;
+  - E-06 (trocas e devoluções: o status `devolvida` pelos registros), E-25 (edições de origens; D-60, "aparece na consulta por edição") e E-28 (importar planilhas, "com o mesmo schema de validação e relatório de erro por linha");
+  - AGENTS §2.14 e DoD-26: só o ponto de encaixe e o teste;
+  - D-18: com os status de hoje, nada muda.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0243)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **E-06 e AF-52** (`src/modulos/vendas/dominio/registrosDeVendas.ts`):
+     - `StatusDaVenda.recusaDaEdicao`: o código do erro quando a venda naquele estado não pode ser editada, ou `null` quando pode. `ativa` fica `null`; `cancelada`, `vendas.canceladaNaoEdita` (o mesmo erro e o mesmo texto de antes);
+     - `recusaDaEdicao(status, registro)`: consulta o registro; o estado que o registro não conhece recusa com `vendas.statusDesconhecido`, como o `podeTransitar` já fazia com as transições. Texto novo em `fase14.pt-BR.ts`: "Esta venda está num estado que esta versão do app não conhece e não pode ser editada. Feche e abra o app de novo para atualizá-lo.". Antes, uma venda com um estado gravado por uma versão mais nova do app era editada como se fosse ativa;
+     - `editarVendaV2` (`src/modulos/vendas/aplicacao/vendasV2.ts`) recusa por `recusaDaEdicao(lida.venda.status, deps.status)`, no lugar do `status === 'cancelada'` fixo. Um status novo (o `devolvida`) entra pelo registro, sem editar o caso de uso.
+  2. **E-28** (`tests/extensao/importacaoDePlanilha.test.ts`, novo): um importador de produtos, registrado só no teste, entra pela porta `ImportadorDePlanilha` (`src/modulos/empresa/aplicacao/planilhas.ts`, que passa a citar o teste) e valida cada linha com os campos do próprio `ESQUEMA_DO_PRODUTO` (`z.pick` do nome e do `precoCentavos`, com o preço lido por `interpretarValorPtBr`), devolvendo o erro de cada linha ("linha 3: nome").
+  3. **Consulta por edição** (E-25, D-60):
+     - `FiltroDeConsultaDeVendas.edicaoId` (`src/modulos/vendas/aplicacao/consultaHistorico.ts`), opcional;
+     - `escolherFiltrosServidor` (`src/modulos/vendas/infra/consultaVendasV2.ts`): com a edição, o servidor filtra por `edicaoId`, `status` e `registradaEm`, o índice composto que já existe desde a F6 (§5.4, `firestore.indexes.json`), e a origem, as categorias e as coleções ficam no aparelho. Nenhuma tela usa o filtro até as edições existirem.
+- **Mudança visível:** nenhuma com os dados de hoje (todas as vendas estão `ativa` ou `cancelada`, e nenhuma tela manda o `edicaoId`).
+- **Testes:**
+  - `src/modulos/vendas/dominio/registrosDeVendas.test.ts`: a recusa da `ativa`, da `cancelada` e do estado desconhecido; o `orcamento` de teste declara `recusaDaEdicao`;
+  - `tests/extensao/edicaoV2.test.ts`: o `devolvida`, registrado só no teste, recusa a edição com o código dele e não grava nada, e a venda ativa segue editável. O caso antigo passa a se chamar "E-05: Resumos e caixa recebem delta da edição", que é o que ele confere;
+  - `tests/extensao/cancelamentoV2.test.ts`: o `devolvida` de teste declara `recusaDaEdicao`;
+  - `tests/extensao/importacaoDePlanilha.test.ts`: as linhas válidas e os erros por linha;
+  - `src/modulos/vendas/infra/consultaVendasV2.test.ts`: só as vendas ativas da edição, o filtro do `edicaoId` mandado ao servidor e a contagem com a categoria filtrada no aparelho. A `vendaBase` foi para o topo do arquivo, para os dois casos.
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho` e `check:dependencias`: ok;
+  - `vitest run`: 248 arquivos e 1.368 testes aprovados;
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados;
+  - o `verify` roda no pre-commit.
+- **Plano:** F14-T06 em andamento, com as subtarefas e a T06.a concluída.
+- **MAPA:** linha nova "a edição recusava só o status fixo `cancelada`".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** T06.b a T06.d.

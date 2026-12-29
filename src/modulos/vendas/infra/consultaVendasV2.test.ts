@@ -17,54 +17,82 @@ const COLECOES = criarRegistroDeColecoes([
 
 const LOJA = 'Empresas/crodiloja/Lojas/principal';
 
+const vendaBase = (n: number, cat: string | null) => ({
+  status: 'ativa',
+  registradaEm: new Date(`2026-12-${String(10 + n).padStart(2, '0')}T12:00:00Z`),
+  origemId: 'o1',
+  origemNome: 'Alpha',
+  depositoId: 'd1',
+  depositoNome: 'Loja',
+  vendedorUid: 'u1',
+  vendedorNome: 'u1@teste.local',
+  pagamentos: [{ forma: 'pix', valorCentavos: 1000, parcelas: 1, transacao: null }],
+  itens: [
+    {
+      produtoId: 'p1',
+      varianteId: 'p1',
+      nome: 'Botton',
+      quantidade: 1,
+      categoriaId: cat,
+      colecaoId: null,
+      precoTabelaCentavos: 1000,
+      precoUnitarioCentavos: 1000,
+      origemPreco: 'TABELA',
+      subtotalCentavos: 1000,
+      descontoAlocadoCentavos: 0,
+      totalCentavos: 1000,
+    },
+  ],
+  categoriaIds: cat ? [cat] : [],
+  colecaoIds: [],
+  semCategoria: !cat,
+  semColecao: true,
+  subtotalCentavos: 1000,
+  descontoCentavos: 0,
+  totalCentavos: 1000,
+  taxaCentavos: 0,
+  comissaoCentavos: 0,
+  liquidoCentavos: 1000,
+  itensQtd: 1,
+  ajustes: [],
+  comissoes: [],
+  versao: 1,
+});
+
 describe('consultaVendasV2 (F9-T02)', () => {
+  it('consulta por edição (E-25, D-60; F14-T06): só as vendas ativas da edição, pelo índice do edicaoId', async () => {
+    const banco = criarBancoEmMemoria(criarRelogioManual(new Date('2026-12-17T12:00:00Z')));
+    const sessao = criarFonteEmMemoria(banco, COLECOES).abrirSessao({ empresaId: 'crodiloja', lojaId: 'principal' });
+    banco.semear(`${LOJA}/Vendas/e1`, { ...vendaBase(1, 'c1'), edicaoId: 'feira-jan' });
+    banco.semear(`${LOJA}/Vendas/e2`, { ...vendaBase(2, 'c1'), edicaoId: 'feira-fev' });
+    banco.semear(`${LOJA}/Vendas/e3`, { ...vendaBase(3, null), edicaoId: 'feira-jan' });
+    banco.semear(`${LOJA}/Vendas/e4`, { ...vendaBase(4, 'c1'), edicaoId: 'feira-jan', status: 'cancelada' });
+    const consultar = vi.spyOn(sessao.leitor, 'consultarColecaoPaginada');
+    const fonte = criarFonteDeHistoricoPaginadoV2({
+      leitor: sessao.leitor,
+      chaveCustosDosProdutos: 'empresa/ProdutosCustos',
+      veCusto: false,
+    });
+    const filtro = {
+      origemId: TODAS_AS_ORIGENS,
+      inicio: '2026-12-01',
+      fim: '2026-12-20',
+      categorias: [],
+      colecoes: [],
+    };
+
+    const pagina = await fonte.buscarPagina({ ...filtro, edicaoId: 'feira-jan' }, { limite: 10 });
+    expect(pagina.vendas.map((v) => v.id)).toEqual(['e3', 'e1']);
+    expect(consultar.mock.calls[0]?.[1].filtros).toContainEqual({ campo: 'edicaoId', op: '==', valor: 'feira-jan' });
+    expect(await fonte.contar({ ...filtro, edicaoId: 'feira-jan', categorias: ['c1'] })).toBe(1);
+    expect((await fonte.buscarPagina(filtro, { limite: 10 })).vendas.map((v) => v.id)).toEqual(['e3', 'e2', 'e1']);
+  });
+
   it('pagina por cursor em ordem decrescente de registradaEm e omite custos para vendedor', async () => {
     const banco = criarBancoEmMemoria(criarRelogioManual(new Date('2026-12-17T12:00:00Z')));
     const sessao = criarFonteEmMemoria(banco, COLECOES).abrirSessao({
       empresaId: 'crodiloja',
       lojaId: 'principal',
-    });
-
-    const vendaBase = (n: number, cat: string | null) => ({
-      status: 'ativa',
-      registradaEm: new Date(`2026-12-${String(10 + n).padStart(2, '0')}T12:00:00Z`),
-      origemId: 'o1',
-      origemNome: 'Alpha',
-      depositoId: 'd1',
-      depositoNome: 'Loja',
-      vendedorUid: 'u1',
-      vendedorNome: 'u1@teste.local',
-      pagamentos: [{ forma: 'pix', valorCentavos: 1000, parcelas: 1, transacao: null }],
-      itens: [
-        {
-          produtoId: 'p1',
-          varianteId: 'p1',
-          nome: 'Botton',
-          quantidade: 1,
-          categoriaId: cat,
-          colecaoId: null,
-          precoTabelaCentavos: 1000,
-          precoUnitarioCentavos: 1000,
-          origemPreco: 'TABELA',
-          subtotalCentavos: 1000,
-          descontoAlocadoCentavos: 0,
-          totalCentavos: 1000,
-        },
-      ],
-      categoriaIds: cat ? [cat] : [],
-      colecaoIds: [],
-      semCategoria: !cat,
-      semColecao: true,
-      subtotalCentavos: 1000,
-      descontoCentavos: 0,
-      totalCentavos: 1000,
-      taxaCentavos: 0,
-      comissaoCentavos: 0,
-      liquidoCentavos: 1000,
-      itensQtd: 1,
-      ajustes: [],
-      comissoes: [],
-      versao: 1,
     });
 
     banco.semear(`${LOJA}/Vendas/v1`, vendaBase(1, 'c1'));

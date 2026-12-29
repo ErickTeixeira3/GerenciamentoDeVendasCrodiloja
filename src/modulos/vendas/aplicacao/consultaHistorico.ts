@@ -8,6 +8,11 @@ export interface FiltroDeConsultaDeVendas {
   readonly fim: string;
   readonly categorias: readonly string[];
   readonly colecoes: readonly string[];
+  /**
+   * A consulta por edição (E-25, D-60), preparada (F14-T06, AF-32): só as vendas da edição. Nenhuma tela a usa até as
+   * edições existirem.
+   */
+  readonly edicaoId?: string | null;
   readonly validos?: {
     readonly categorias: ReadonlySet<string>;
     readonly colecoes: ReadonlySet<string>;

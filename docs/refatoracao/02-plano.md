@@ -2462,7 +2462,12 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **`disponivelEm`** (AF-32, D-101): o catálogo da loja passa a respeitá-lo (`null` = todas as lojas).
   - Em tudo, só o ponto de encaixe e o teste (AGENTS §2.14).
   - **Aceite:** um teste por expansão (DoD-26).
-  - Status: planejada.
+  - **Subtarefas**, uma por commit:
+    - **T06.a:** E-06 (o status da venda diz se ela pode ser editada, `recusaDaEdicao`, e a edição consulta o registro; AF-52), E-28 (o teste do `ImportadorDePlanilha`) e a consulta por edição (o `edicaoId` no filtro da consulta de vendas, pelo índice do §5.4);
+    - **T06.b:** E-27 (`estoqueMinimo` opcional por variante e depósito, com `schemaVersao` nova, regras e a conversão da versão anterior);
+    - **T06.c:** D-53 (a cor da loja pelo `marca.tema`), a saída do `formatacao.ts` e o §4.2 com os equivalentes (D-103);
+    - **T06.d:** o `disponivelEm` no catálogo da loja (AF-32, D-101).
+  - Status: em andamento. T06.a concluída (R-0243).
 - **F14-T07 · Regras de negócio fora da `infra`** (AF-33, AF-53, §4.1 a §4.3, D-72, D-104).
   - **Camada `aplicacao/`:** `catalogo`, `pagamentos`, `precificacao` e `promocoes` a ganham, com as regras que hoje estão na `infra` (por exemplo, o `criar()` do catálogo). As regras de empresa e de admin vão para a mesma camada desses módulos.
   - **`vendas/infra`:** ~~usa só o `publico/` do catálogo e da precificação~~ (revisto pela D-104: a regra `infra-nao-usa-outros-modulos` não deixa). Deixa de ler o formato gravado dos outros módulos e passa a lê-los por uma porta em `vendas/aplicacao`, implementada pela infra de cada dono e ligada no `app/`.

@@ -1,8 +1,10 @@
 // Textos das correções da Fase 14: a empresa num formato que esta versão do app não abre (F14-T01) e as leituras que
-// falham, com o motivo (F14-T05).
+// falham, com o motivo (F14-T05), e a venda num estado que esta versão do app não conhece (F14-T06).
 export const TEXTOS_FASE_14: Readonly<Record<string, string>> = {
   'erro.empresa.formatoDesconhecido':
     'Os dados desta empresa estão num formato que esta versão do app não abre. Feche e abra o app de novo para atualizá-lo e, se continuar, fale com o administrador.',
+  'erro.vendas.statusDesconhecido':
+    'Esta venda está num estado que esta versão do app não conhece e não pode ser editada. Feche e abra o app de novo para atualizá-lo.',
   'vendas.historico.erroDaLista': 'Não foi possível carregar as vendas: {mensagem}',
   'vendas.historico.erroDosIndicadores': 'Não foi possível calcular os indicadores: {mensagem}',
   'comum.tentarDeNovo': 'Tentar de novo',
