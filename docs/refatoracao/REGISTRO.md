@@ -274,6 +274,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0248](#r-0248) | 2026-12-29 | F14-T07.b | As regras de criar, editar, ocultar, excluir e restaurar o produto saem da infra do catálogo para os casos de uso de `catalogo/aplicacao/produtos.ts`, com teste em memória; a infra só liga as portas e lê (AF-33; D-72) | Não |
 | [R-0249](#r-0249) | 2026-12-29 | F14-T07.c | As regras de gravação da precificação, das promoções e dos pagamentos saem da infra para os casos de uso de cada `aplicacao/`, com teste em memória; o lote com confirmação e a edição sobre o cache passam para `plataforma/aplicacao` (AF-33; D-72) | Não |
 | [R-0250](#r-0250) | 2026-12-29 | F14-T07.d | O documento `Empresas` é lido num lugar só (`empresaDoDocumento`, na plataforma) pelos 5 leitores do AF-53 e por mais 3 leituras do módulo empresa; o admin usa a regra do `testeAte` da plataforma; o `Usuarios/{uid}` já estava num lugar só; F14-T07 concluída (AF-33, AF-53; D-72) | Não |
+| [R-0251](#r-0251) | 2026-12-29 | F14 | Fechamento da F14: portões no `76ddbb6` (verify, regras 100%, integração, E2E, knip, gitleaks e bundle), homologação publicada (Hosting `0b31fcae296668b3`, ruleset `200c5e34-…`) com fumaça, e §8 do AGENTS.md; a produção não muda (D-99) | Não |
 
 ## Modelo de entrada
 
@@ -9367,3 +9368,36 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma da T07. Falta o fechamento da F14 (homologação, §8 do AGENTS.md).
+
+## R-0251
+
+**2026-12-29 · F14 · Fechamento da F14: portões no `76ddbb6`, homologação publicada e §8 do AGENTS.md; a produção não muda (D-99)**
+
+- **Decisões e IDs:** F14 (todas as tarefas concluídas: T01 a T07, R-0224 a R-0250); critério de saída do plano §7.0 ("DoD-17 e DoD-27 com evidência; `check:bundle` dentro dos limites (D-79); homologação atualizada"); D-99 (a F14 sai na R12 `v2.1.0`, junto com a F15); pedido do usuário: "pode seguir com a execução das tarefas e da fase 14 como um todo"; AGENTS.md §3 e §8.
+- **Branch e commit:** `refactor/arquitetura`. O commit publicado é o `76ddbb6` (R-0250). Este registro vai num commit próprio, com `(R-0251)` na mensagem e sem a linha `Co-Authored-By` (R-0200). Nada foi enviado ao `origin`: os commits da F14 ficam no local até o usuário pedir o push (D-40).
+- **Portões, no `76ddbb6`:**
+  - `npm run verify`: 259 arquivos, 1.404 testes, 97,87% dos branches do domínio, no pre-commit da R-0250;
+  - `CI=1 npm run knip`: nenhum código morto;
+  - `npm run check:registro`: 250 entradas e 215 commits desde o `e08771e`;
+  - `npm run check:segredos -- --historico`: 221 commits, nenhum vazamento;
+  - `npm run rules:gerar -- --conferir`: `firestore.rules` em dia;
+  - `CRODILOJA_REGRAS_COBERTURA_MINIMA=100 npm run test:rules -- --silent=false`: 16 arquivos, 246 testes, 100,0% das 5.983 expressões;
+  - `npm run test:integracao`: 10 arquivos, 58 testes; `npm run test:e2e`: 84 aprovados, em 7,6 min (os dois na árvore da R-0250); `npm run test:migracoes`: 12 testes (R-0248; os scripts das migrações não mudaram depois);
+  - `npm run check:bundle`: abertura 140,24 kB (limite 141), depois do login 263,89 kB (264) e todos os blocos 484,78 kB (485);
+  - DoD-17: a projeção com o custo medido (R-0239), de cerca de 38% das leituras e 10% das escritas no pico; DoD-27: o módulo de exemplo pela montagem do app (R-0230).
+- **Homologação (`crodiloja-hml`):**
+  1. Fumaça antes, contra a R11 no ar (`v2.0.3+02f5299`): ok nos 4 cenários (Galaxy Tab S4 simulado pelo Playwright, em retrato e em paisagem, em `/` e `/e/crodiloja/l/principal/vendas`).
+  2. `npm run deploy:hml` do `76ddbb6`, com a cópia de trabalho limpa. A alteração não commitada do REGISTRO (R-0115, D-92) ficou no `git stash` durante o build e voltou idêntica, conferida por `cmp` com a cópia feita antes (`REGISTRO.trabalho.antes-hml-f14.md`, na pasta de rascunho da sessão).
+     - Publicou o Hosting `0b31fcae296668b3` (antes `586b3fed00f4cb04`), em 2026-12-29 às 19:23:31Z.
+     - As regras foram enviadas: o ruleset `200c5e34-fe10-49a1-b68d-87c74d09adaa` (antes `778411c9-ef7c-4946-b23b-25b27263cedc`, da R10). Desde a R11, as regras só ampliam: o depósito e os alertas aceitam a `schemaVersao` 3 e o `estoqueMinimo` opcional (R-0244), e o `Uso/atual` é lido por quem cria um cadastro com limite (R-0231). O app da R11 continua aceito.
+     - Os índices foram publicados sem mudança.
+  3. Conferido pelas APIs do Hosting e das Rules, só leitura (`conferir-hml.mjs`, na pasta de rascunho, pela sessão de leitura de `scripts/ops/lib/leitura.mjs`): a versão `0b31fcae296668b3` está no ar, e o ruleset no ar é idêntico ao `firestore.rules` do commit.
+  4. **Fumaça sem login** depois (`fumaca.cjs`, na pasta de rascunho): ok nos 4 cenários. O login aparece com a versão `v2.0.3+76ddbb6`. O `/` vai com `Cache-Control: no-cache`, e o bundle, com `public, max-age=31536000, immutable`. A CSP está presente, com `X-Frame-Options: DENY`. No console, só a linha de base do App Check: `requestStorageAccess: Permission denied` e o 403 do reCAPTCHA Enterprise com o aviso de espera (`appCheck/initial-throttle`), que já apareciam na fumaça de antes.
+  5. Sem a senha da homologação no ambiente, não houve teste com login, como na R9, na R10 e na R11.
+  6. O `versaoMinimaApp` da homologação não mudou (`2.0.2`).
+- **AGENTS.md §8:** a F14 concluída e homologada, os próximos passos (a F15, com a R12 `v2.1.0` e a UAT; o push dos commits da F14 quando o usuário pedir) e as sugestões fora do escopo da F14.
+- **Mudança visível:** na homologação, a F14 (o "N de M" do plano nos cadastros, o lucro sob pedido e o histórico nos últimos 31 dias, as falhas de leitura com o motivo e a cor da loja). Na produção, nenhuma.
+- **Impacto em dados de produção:** nenhum. Nada foi lido nem gravado na produção nesta fase.
+- **Como verificar:** `https://crodiloja-hml.web.app` mostra `v2.0.3+76ddbb6` no login.
+- **Como reverter (homologação):** `firebase hosting:clone crodiloja-hml@586b3fed00f4cb04 crodiloja-hml:live` (menos de 1 minuto) e, para as regras, publicar o `firestore.rules` do `02f5299` (`git show 02f5299:firestore.rules`) com `npm run deploy:hml -- --so firestore:rules` a partir daquele commit.
+- **Pendências geradas:** a F15, com o "pode começar" do usuário; o push dos commits da F14, quando o usuário pedir.
