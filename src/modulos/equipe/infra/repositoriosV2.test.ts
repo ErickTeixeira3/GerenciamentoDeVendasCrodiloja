@@ -164,7 +164,7 @@ describe('equipe/infra/repositoriosV2 (F8-T01 e F8-T11)', () => {
     const leitorRestrito = {
       ...sessao.leitor,
       consultarColecao: async (colecao: string, filtros: Parameters<typeof sessao.leitor.consultarColecao>[1]) => {
-        if (colecao === CHAVES.lojas) throw new Error('permission-denied');
+        if (colecao === CHAVES.lojas) throw erroApp('acesso.negado');
         return sessao.leitor.consultarColecao(colecao, filtros);
       },
     };
@@ -193,6 +193,76 @@ describe('equipe/infra/repositoriosV2 (F8-T01 e F8-T11)', () => {
 
     const lojas = await repo.listarLojas();
     expect(lojas).toEqual({ ok: true, valor: [{ id: 'filial', nome: 'Filial Centro', situacao: 'ativa' }] });
+
+    // F14-T05 (AF-51): só o acesso negado cai na loja atual. Sem rede, a falha volta com o motivo, e não como acesso
+    // negado; e a loja atual que não pôde ser lida também.
+    const semRede = erroApp('rede.indisponivel');
+    const comLeitor = (leitor: typeof sessao.leitor) =>
+      criarRepositorioDeEquipeV2(
+        {
+          leitor,
+          unidadeDeTrabalho: sessao.unidadeDeTrabalho,
+          geradorDeId: { novoId: () => 'id-1' },
+          relogio,
+          uid: () => 'u-ger-loja',
+          appVersao: '0.0.0+test',
+          auditoria: AUDITORIA,
+          empresaId: 'emp-1',
+          lojaId: 'filial',
+          contadorDeUso,
+          limites: SEM_LIMITES,
+        },
+        CHAVES,
+      );
+    const offline = comLeitor({
+      ...sessao.leitor,
+      consultarColecao: async () => Promise.reject(semRede),
+      lerDocumento: async () => Promise.reject(semRede),
+    });
+    expect(await offline.listarLojas()).toEqual(falha(semRede));
+    expect(await offline.listarMembros()).toEqual(falha(semRede));
+    expect(await offline.listarConvites()).toEqual(falha(semRede));
+    expect(
+      await offline.salvarMembro({ uid: 'u-x', nome: '', papelEmpresa: null, lojas: {}, ativo: true }, ACEITAR),
+    ).toEqual(falha(semRede));
+    const convite = {
+      id: 'c-1',
+      empresaId: 'emp-1',
+      email: 'a@teste.local',
+      papelEmpresa: null,
+      lojas: { filial: 'vendedor' as const },
+      situacao: 'pendente' as const,
+      criadoEm: relogio.agora(),
+      expiraEm: new Date('2026-12-24T14:00:00Z'),
+      versao: 1,
+    };
+    const docsAntes = banco.caminhos().length;
+    expect(await offline.cancelarConvite(convite)).toEqual(falha(semRede));
+    expect(banco.caminhos()).toHaveLength(docsAntes);
+    expect(await comLeitor(leitorRestrito).cancelarConvite(convite)).toEqual(falha(erroApp('documento.inexistente')));
+    const lojaAtualOffline = comLeitor({ ...leitorRestrito, lerDocumento: async () => Promise.reject(semRede) });
+    expect(await lojaAtualOffline.listarLojas()).toEqual(falha(semRede));
+
+    // O aceite público: sem rede, a leitura do convite e o aceite voltam com o motivo, sem gravar nada.
+    const publico = criarAceiteDeConvitePublico({
+      abrirEmpresa: (empresaId) => {
+        const emp = fonte.abrirEmpresa(empresaId);
+        return { ...emp, leitor: { ...emp.leitor, lerDocumento: async () => Promise.reject(semRede) }, contadorDeUso };
+      },
+      gravacao: {
+        geradorDeId: { novoId: () => 'id-1' },
+        uid: () => 'u-a',
+        appVersao: '0.0.0+test',
+        auditoria: AUDITORIA,
+      },
+      relogio,
+      chaves: { membros: CHAVES.membros, convites: CHAVES.convites },
+    });
+    expect(await publico.lerConvite('emp-1', 'c-1')).toEqual(falha(semRede));
+    expect(await publico.aceitarConvite('emp-1', convite, { uid: 'u-a', email: 'a@teste.local' }, 'Ana')).toEqual(
+      falha(semRede),
+    );
+    expect(banco.caminhos()).toHaveLength(docsAntes);
   });
 
   it('com a loja (D-94, F12-T07), lista e relê na gravação só os membros e convites com papel nela', async () => {

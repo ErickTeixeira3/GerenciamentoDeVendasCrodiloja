@@ -11,7 +11,7 @@ import type {
 } from '../../aplicacao/registradorDeErros';
 import { horaDoServidor, type UnidadeDeTrabalho } from '../../aplicacao/unidadeDeTrabalho';
 import { dataDoInstante } from '../../dominio/datas';
-import { erroApp, falha, sucesso } from '../../dominio/erros';
+import { comoErroApp, falha, sucesso } from '../../dominio/erros';
 import { prepararErroDoApp, type ValorDeContexto } from '../../dominio/errosApp';
 import type { Leitor } from '../leitura';
 import { gravarEConfirmar, SCHEMA_VERSAO_GRAVADA } from '../repositorioBaseV2';
@@ -97,8 +97,9 @@ export function criarRepositorioDeErrosApp(deps: DependenciasDeErrosApp): Regist
         if (res.ok || res.erro.codigo === 'documento.existente' || res.erro.codigo === 'acesso.negado') {
           salvarEnviado(deps.armazenamento, chave, preparado.id);
         }
-      } catch {
-        // O registro de erro nunca pode gerar um erro secundário que quebre o app.
+      } catch (causa) {
+        // O registro de erro nunca pode gerar um erro secundário que quebre o app; fica no console (F14-T05, AF-51).
+        console.warn('ErrosApp: não foi possível registrar o erro.', causa);
       }
     },
 
@@ -122,7 +123,8 @@ export function criarRepositorioDeErrosApp(deps: DependenciasDeErrosApp): Regist
         }));
         return sucesso(itens);
       } catch (causa) {
-        return falha(erroApp('acesso.negado', { causa }));
+        // A falha volta com o motivo (F14-T05, AF-51): sem rede não é acesso negado.
+        return falha(comoErroApp(causa));
       }
     },
   };

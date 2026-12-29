@@ -4,6 +4,7 @@ import { COLECOES_DECLARADAS, MODULOS_DE_DADOS } from '@app/modulos';
 import { criarCriadorDeEmpresaV2, criarRepositorioDaEmpresaV2 } from '@modulos/empresa/publico/infra';
 import { SEM_LIMITES } from '@plataforma/aplicacao/limites';
 import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
+import { erroApp } from '@plataforma/dominio/erros';
 import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
 import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
@@ -124,7 +125,7 @@ describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, 
     expect(carregada.ok).toBe(true);
     const dadosCarregados = carregada.ok ? carregada.valor : null;
     expect(dadosCarregados?.lojas).toHaveLength(1);
-    expect(dadosCarregados?.uso.lojas).toBe(1);
+    expect(dadosCarregados?.uso?.lojas).toBe(1);
 
     expect((await repo.encerrarLoja('principal')).ok).toBe(false);
 
@@ -146,10 +147,33 @@ describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, 
     const leitorRestrito = {
       ...sessao.leitor,
       consultarColecao: async (colecao: string, filtros: Parameters<typeof sessao.leitor.consultarColecao>[1]) => {
-        if (colecao === CHAVES.lojas) throw new Error('permission-denied');
+        if (colecao === CHAVES.lojas) throw erroApp('acesso.negado');
         return sessao.leitor.consultarColecao(colecao, filtros);
       },
     };
+    const repoComLeitor = (leitor: typeof sessao.leitor) =>
+      criarRepositorioDaEmpresaV2(
+        {
+          leitor,
+          unidadeDeTrabalho: sessao.unidadeDeTrabalho,
+          geradorDeId,
+          relogio,
+          uid: () => 'u-ger-loja',
+          appVersao: '0.0.0+test',
+          auditoria: CHAVES.auditoria,
+          empresaId: 'nova-emp',
+          lojaId: 'principal',
+          contadorDeUso: criarContador('America/Sao_Paulo'),
+          limites: SEM_LIMITES,
+        },
+        {
+          fonteDeDados: fonte,
+          chaves: CHAVES,
+          declaracoes: COLECOES_DECLARADAS,
+          inicializadores,
+          fusoHorario: 'America/Sao_Paulo',
+        },
+      );
     const repoRestrito = criarRepositorioDaEmpresaV2(
       {
         leitor: leitorRestrito,
@@ -175,6 +199,47 @@ describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, 
     const carregadoRestrito = await repoRestrito.carregar();
     expect(carregadoRestrito.ok).toBe(true);
     expect(carregadoRestrito.ok ? carregadoRestrito.valor.lojas.map((l) => l.id) : []).toEqual(['principal']);
+
+    // F14-T05 (AF-31, AF-51): a leitura que falha volta com o motivo, e não como "não existe", 0 ou vazio.
+    const semRede = erroApp('rede.indisponivel');
+    const falhando = (falhar: (colecao: string) => boolean) => ({
+      ...sessao.leitor,
+      lerDocumento: async (alvo: Parameters<typeof sessao.leitor.lerDocumento>[0]) =>
+        falhar(alvo.colecao) ? Promise.reject(semRede) : sessao.leitor.lerDocumento(alvo),
+      consultarColecao: async (colecao: string, filtros: Parameters<typeof sessao.leitor.consultarColecao>[1]) =>
+        falhar(colecao) ? Promise.reject(semRede) : sessao.leitor.consultarColecao(colecao, filtros),
+    });
+    expect(await repoComLeitor(falhando((c) => c === CHAVES.empresas)).carregar()).toEqual({
+      ok: false,
+      erro: semRede,
+    });
+    expect(await repoComLeitor(falhando((c) => c === CHAVES.lojas)).carregar()).toEqual({ ok: false, erro: semRede });
+    expect(await repoComLeitor(falhando((c) => c === CHAVES.usoAtual)).carregar()).toEqual({
+      ok: false,
+      erro: semRede,
+    });
+    expect(await repoComLeitor(falhando((c) => c === CHAVES.empresas)).encerrarLoja('principal')).toEqual({
+      ok: false,
+      erro: semRede,
+    });
+    // O uso negado (quem não vê o plano) não derruba a tela: ele vem `null`, e a tela não o mostra.
+    const usoNegado = {
+      ...sessao.leitor,
+      lerDocumento: async (alvo: Parameters<typeof sessao.leitor.lerDocumento>[0]) =>
+        alvo.colecao === CHAVES.usoAtual ? Promise.reject(erroApp('acesso.negado')) : sessao.leitor.lerDocumento(alvo),
+    };
+    const semUso = await repoComLeitor(usoNegado).carregar();
+    expect(semUso.ok ? semUso.valor.uso : 'falhou').toBeNull();
+    // A exportação não sai incompleta: falha com a coleção que não pôde ser lida (antes, saía sem ela).
+    const exportacao = await repoComLeitor(falhando((c) => c === 'loja/Vendas')).exportarJson('loja');
+    expect(exportacao).toEqual({
+      ok: false,
+      erro: { codigo: 'rede.indisponivel', detalhes: { colecao: 'loja/Vendas', lojaId: 'principal' } },
+    });
+    expect(await repoComLeitor(falhando((c) => c === CHAVES.empresas)).exportarJson('empresa')).toEqual({
+      ok: false,
+      erro: semRede,
+    });
 
     // Nova empresa com lojaId customizado também vincula Configuracoes/estoque ao depósito `principal`
     const empCustom = await criador.criarEmpresa(
@@ -223,5 +288,35 @@ describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, 
     });
     expect(banco.ler('Empresas/nova-emp/Uso/atual')?.['lojas']).toBe(1);
     expect(repo.novoIdDeLoja()).toMatch(/^id-\d+$/);
+
+    // F14-T05 (AF-31): sem conseguir ler se o passo já foi feito, a criação para com o motivo, sem gravar nada; antes,
+    // a falha virava "não existe", e o passo era tentado às cegas.
+    const fonteSemRede = {
+      ...fonte,
+      abrirSessao: (onde: Parameters<typeof fonte.abrirSessao>[0]) => {
+        const aberta = fonte.abrirSessao(onde);
+        return { ...aberta, leitor: { ...aberta.leitor, lerDocumento: async () => Promise.reject(semRede) } };
+      },
+    };
+    const criadorSemRede = criarCriadorDeEmpresaV2({
+      fonteDeDados: fonteSemRede,
+      geradorDeId,
+      relogio,
+      uid: () => 'u-admin',
+      appVersao: '0.0.0+test',
+      chaves: CHAVES,
+      inicializadores,
+      criarContadorDeUso: criarContador,
+    });
+    const docsSemRede = banco.caminhos().length;
+    expect(
+      await criadorSemRede.criarEmpresa(
+        { empresaId: 'sem-rede', nome: 'Sem Rede', titularUid: 'u-3', titularNome: 'Ana', nomeDaLoja: 'Loja' },
+        'interno',
+        PLANO_INTERNO,
+        1,
+      ),
+    ).toEqual({ ok: false, erro: semRede });
+    expect(banco.caminhos()).toHaveLength(docsSemRede);
   });
 });

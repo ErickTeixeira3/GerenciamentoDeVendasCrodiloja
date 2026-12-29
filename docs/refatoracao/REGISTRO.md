@@ -264,6 +264,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0238](#r-0238) | 2026-12-29 | F14-T04.d | Histórico aberto sem reler a página e os resumos a cada venda (AF-50): a primeira página ouvida (`Leitor.ouvirPagina`, `ouvirPrimeiraPagina`), os indicadores pelo retrato dos resumos e os saldos só na edição; uma venda noutro aparelho custa 2 leituras ao histórico aberto (eram 7, e cerca de 35 na escala do §10) | Não |
 | [R-0239](#r-0239) | 2026-12-29 | F14-T04.e | `ops:cota` com o custo medido no emulador (`VOLUME_PICO_SECAO_10`, `CUSTO_MEDIDO` conferido pelo E2E de custo, `REGRAS_ESTIMADAS` pela conta estática): projeção do pico em 18.990 leituras (38%) e 2.000 escritas (10%), DoD-17 atendida; o 1º cálculo do histórico espera o retrato dos resumos (abrir a aba Vendas: 7 → 4 leituras); §10 refeito e F14-T04 concluída | Não |
 | [R-0240](#r-0240) | 2026-12-29 | F14-T05.a | O leitor sem rede e fora do cache falha com `rede.indisponivel` em vez de `null`, `[]` ou `0` (AF-51) e `resultadoDe` para as leituras como `Result` (AF-31); a conferência das vendas pendentes não recusa uma venda que existe, a exclusão de depósito não segue sem os saldos, e a edição de venda trata a falha ao incluir produto e espera a leitura do produto e da regra (VENEDI-06, VENEDI-12) | Não |
+| [R-0241](#r-0241) | 2026-12-29 | F14-T05.b | Os repositórios devolvem a leitura que falha com o motivo, e não como "não existe", acesso negado ou vazio (empresa, criação de empresa, equipe, admin, `ErrosApp`, perfil do usuário, custo das vendas migradas e a claim de admin; AF-51), e a exportação falha com a coleção que não pôde ser lida (AF-31); `exigirExistente` em `erros.ts` | Não |
 
 ## Modelo de entrada
 
@@ -8915,3 +8916,58 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T05.b: os repositórios.
+
+## R-0241
+
+**2026-12-29 · F14-T05.b · Os repositórios devolvem a leitura que falha com o motivo, e a exportação não sai incompleta (AF-31, AF-51)**
+
+- **Decisões e IDs:**
+  - F14-T05, subtarefa b (os repositórios), depois da T05.a (R-0240, o leitor);
+  - AF-31: a exportação "sai só com a loja atual, sem aviso, quando a empresa não pode ser lida", e cada coleção que falhava saía vazia;
+  - AF-51: "a falha ao ler o token da conta vira 'não é admin'" (`src/plataforma/infra/auth/firebase.ts:44`), e as leituras que viravam "não existe" ou acesso negado;
+  - plano §4.4 (erros como `Result`, com motivo);
+  - D-18: o que se lê quando a leitura dá certo não muda.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0241)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **A regra seguida** (a da ficha da T05): "não existe" continua `null` ou vazio; a leitura que falha volta como `Result` com o `ErroApp` traduzido (`rede.indisponivel`, `acesso.negado`, `cota.esgotada`…), e não mais como "não existe", acesso negado ou erro inesperado. Onde o código decidia pela falha (o gerente de loja que não lista as lojas), só o `acesso.negado` segue o caminho alternativo; outra falha volta com o motivo.
+- **O que foi feito:**
+  1. **`src/plataforma/dominio/erros.ts`:** `exigirExistente(lido)`: a leitura que precisa achar o documento; "não existe" vira `documento.inexistente`, e a falha passa como veio. Substitui o `exigir` local da empresa e serve a equipe e o admin.
+  2. **Empresa** (`src/modulos/empresa/infra/repositoriosV2.ts`):
+     - `carregar`: a empresa que não pôde ser lida volta com o motivo, e não como `documento.inexistente`; as lojas só caem na loja atual com `acesso.negado` (o gerente de loja), e outra falha volta; o uso que não pode ser lido por falta de permissão (só quem vê o plano o lê) volta como `uso: null`, e outra falha volta com o motivo. Antes, qualquer falha no uso virava 0;
+     - `criarSoALoja`, `criarLoja` e `encerrarLoja`: a empresa e a loja lidas com `resultadoDe` + `exigirExistente`;
+     - `exportarJson` (e o `exportarPlanilhas`, que o usa): a coleção que não pôde ser lida faz a exportação falhar, com o motivo e qual era (`detalhes.colecao` e `detalhes.lojaId`); a empresa que não pôde ser lida, na exportação da empresa, também. Antes, a coleção saía vazia, e a empresa ilegível deixava só a loja atual, sem aviso (AF-31);
+     - a porta (`aplicacao/empresa.ts`): `DadosDaEmpresaParaTela.uso` passa a `UsoDaEmpresa | null`; a `TelaDaEmpresa` mostra o bloco do plano só com o uso lido (o bloco já ficava atrás do `PermissaoGate` `assinatura.ver`, e quem tem essa permissão lê o uso: na tela, nada muda).
+  3. **Criação de empresa** (`src/modulos/empresa/infra/criadorDeEmpresaV2.ts`): `lerSeExiste` devolve `Result<Dados | null>`. A criação (empresa, loja, titular e cada lote dos inicializadores) para na leitura que falha, com o motivo, sem gravar. Antes (R-0197), a falha virava "não existe", e o passo era tentado às cegas, contando com as regras para recusar o que já existia. A integração confere que, com as regras reais, nenhuma dessas leituras é negada ao admin nem ao titular.
+  4. **Equipe** (`src/modulos/equipe/infra/repositoriosV2.ts`):
+     - `listarMembros`, `listarConvites`, `salvarMembro` (a lista de membros) e `lerConvite` (o aceite público): a falha volta com o motivo (`comoErroApp`), e não mais como `acesso.negado`;
+     - `listarLojas`: só o `acesso.negado` cai na loja atual; a falha ao ler a loja atual volta com o motivo;
+     - `cancelarConvite` e `aceitarConvite`: o convite lido com `resultadoDe` + `exigirExistente`. Antes, a falha virava `documento.inexistente`.
+  5. **Admin** (`src/modulos/admin/infra/repositoriosV2.ts`):
+     - `listarEmpresas` e `listarPlanos`: a falha volta com o motivo;
+     - `salvarPlano`: a leitura do plano que falha volta como falha, sem gravar. Antes, a falha virava "plano novo", e o plano existente era gravado de novo na versão 1, por cima;
+     - `alterarSituacaoEmpresa` e `alterarPlanoEmpresa`: `resultadoDe` + `exigirExistente`.
+  6. **`ErrosApp`** (`src/plataforma/infra/errosApp/repositorio.ts`): `listar` devolve a falha com o motivo; o registro que lança fica no console (`console.warn`). Antes, o `catch` o descartava em silêncio. O registro continua sem lançar nada.
+  7. **Perfil do usuário** (`src/plataforma/infra/usuario/repositorio.ts`, `lerPerfil`): a falha volta com o motivo, e não como `erro.inesperado`.
+  8. **Custo das vendas migradas** (`src/modulos/vendas/infra/consultaVendasV2.ts`): o custo gravado (`VendasCustos`) que não pôde ser lido faz a consulta falhar com o motivo, e a falha não fica no cache da consulta: a próxima lê de novo. Antes, virava "sem custo gravado", e o lucro da venda migrada saía pelo custo do produto, sem aviso. As telas que mostram essa falha são da T05.c.
+  9. **Claim de admin** (`src/plataforma/infra/auth/firebase.ts`, `ehAdminPlataforma`): sem rede para renovar o token (`rede.indisponivel`), continua `false`, como antes: a conta entra pelas participações dela. Outra falha é lançada como `ErroApp`, e as participações (`criarParticipacoesV2`) a devolvem como falha, com o motivo. A porta (`aplicacao/autenticacao.ts`) documenta isso.
+- **Mudança visível:** só nas falhas. A mensagem passa a dizer o motivo (por exemplo, "Falha de conexão. Verifique sua internet." no lugar de "Sem permissão para esta operação…"), a exportação com uma coleção ilegível falha em vez de baixar um arquivo incompleto, e a criação de empresa ou de loja para na leitura que falha. Nenhum item do checklist cobre essas falhas; as telas que ainda as escondem são da T05.c.
+- **Testes:**
+  - `src/plataforma/dominio/erros.test.ts`: `exigirExistente`;
+  - `tests/unidade/empresaV2.test.ts`: o leitor restrito lança o `acesso.negado` traduzido, como o leitor real; com falha simulada, a empresa, as lojas, o uso e o encerramento voltam com `rede.indisponivel`; o uso negado vira `null`; a exportação da loja com `loja/Vendas` ilegível falha com `detalhes: { colecao: 'loja/Vendas', lojaId: 'principal' }`; a da empresa ilegível falha; e a criação de empresa sem rede falha sem gravar nada;
+  - `src/modulos/equipe/infra/repositoriosV2.test.ts`: o leitor restrito com o `acesso.negado` traduzido; sem rede, as listas, o salvar, o cancelar e o aceite voltam com o motivo, sem gravar; o convite que não existe é `documento.inexistente`; e a loja atual ilegível no fallback;
+  - `tests/unidade/adminV2.test.ts`: a empresa que não existe; sem rede, as listas, o `salvarPlano` (sem regravar a versão 1), a situação e o plano da empresa voltam com o motivo, sem gravar;
+  - `src/plataforma/infra/errosApp/repositorio.test.ts`: a lista com o motivo e o registro que falha no console;
+  - `src/plataforma/infra/usuario/repositorio.test.ts`: o perfil ilegível volta com o motivo;
+  - `src/modulos/vendas/infra/consultaVendasV2.test.ts`: o custo ilegível faz a página e o cálculo falharem, e a próxima consulta, com rede, traz o custo gravado;
+  - `src/plataforma/infra/auth/autenticacao.test.ts`: a claim sem rede é `false`; outra falha é lançada traduzida.
+- **Verificações:**
+  - `typecheck`, `lint:base` e `format:check`: ok;
+  - `vitest run`: 246 arquivos e 1.351 testes aprovados;
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados (inclui a criação de empresa e de loja retomáveis, com as regras reais);
+  - `npm run test:e2e`: 84 aprovados (8,3 min);
+  - o `verify` roda no pre-commit.
+- **Plano:** F14-T05 em andamento, com a T05.a e a T05.b concluídas.
+- **MAPA:** linha nova "repositórios: a leitura que falha virava 'não existe', acesso negado ou vazio".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T05.c: as telas mostram o erro, e a busca final por `catch`.

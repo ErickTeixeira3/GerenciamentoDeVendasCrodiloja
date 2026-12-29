@@ -87,7 +87,28 @@ describe('criarAutenticacaoFirebase', () => {
         },
       },
     });
+    // F14-T05 (AF-51): só a falta de rede vira "não é admin"; outra falha volta com o motivo.
+    await expect(autenticacao.ehAdminPlataforma()).rejects.toMatchObject({ codigo: 'erro.inesperado' });
+    Object.assign(auth, {
+      currentUser: {
+        ...USUARIO,
+        getIdTokenResult: async () => {
+          throw erroFirebase('auth/network-request-failed');
+        },
+      },
+    });
     expect(await autenticacao.ehAdminPlataforma()).toBe(false);
+    Object.assign(auth, {
+      currentUser: {
+        ...USUARIO,
+        getIdTokenResult: async () => {
+          throw erroFirebase('auth/user-token-expired');
+        },
+      },
+    });
+    await expect(autenticacao.ehAdminPlataforma()).rejects.toEqual(
+      erroDoFirebase(erroFirebase('auth/user-token-expired')),
+    );
   });
 
   it('enviarRedefinicaoDeSenha e criarConta delegam ao SDK e traduzem erros (F8-T11)', async () => {

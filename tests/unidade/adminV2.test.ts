@@ -14,6 +14,7 @@ import {
   COLECAO_DE_ERROS,
   COLECAO_DE_PLANOS,
 } from '@plataforma/modulo.dados';
+import { erroApp, falha } from '@plataforma/dominio/erros';
 import { chaveDaColecao, criarRegistroDeColecoes } from '@plataforma/registros/colecoes';
 
 describe('admin v2: planos, situação, AcessoDaPlataforma e ErrosApp (F8-T08, F8-T12)', () => {
@@ -115,5 +116,51 @@ describe('admin v2: planos, situação, AcessoDaPlataforma e ErrosApp (F8-T08, F
 
     const erros = await repo.listarErrosApp(10);
     expect(erros.ok && erros.valor.length).toBe(1);
+
+    // F14-T05 (AF-51): a empresa que não existe é "documento.inexistente"; a leitura que falha volta com o motivo, e
+    // não como acesso negado ou como um plano novo (antes, o plano sem leitura era regravado na versão 1).
+    expect(await repo.alterarSituacaoEmpresa('nao-existe', 'suspensa')).toEqual(
+      falha(erroApp('documento.inexistente')),
+    );
+    const semRede = erroApp('rede.indisponivel');
+    const leitor = fonte.leitorGlobal();
+    const offline = criarRepositorioDoAdminV2({
+      fonteDeDados: {
+        ...fonte,
+        leitorGlobal: () => ({
+          ...leitor,
+          lerDocumento: async () => Promise.reject(semRede),
+          consultarColecao: async () => Promise.reject(semRede),
+        }),
+      },
+      errosApp: errosRepo,
+      geradorDeId: { novoId: () => `id-${++seq}` },
+      relogio,
+      uid: () => 'u-admin',
+      appVersao: '0.0.0+test',
+      chaves: {
+        empresas: chaveDaColecao(COLECAO_DE_EMPRESAS),
+        planos: chaveDaColecao(COLECAO_DE_PLANOS),
+        auditoria: chaveDaColecao(COLECAO_DE_AUDITORIA),
+      },
+    });
+    const docsAntes = banco.caminhos().length;
+    expect(await offline.listarEmpresas()).toEqual(falha(semRede));
+    expect(await offline.listarPlanos()).toEqual(falha(semRede));
+    expect(
+      await offline.salvarPlano({
+        id: 'pro',
+        nome: 'Profissional',
+        publico: true,
+        limites: { lojas: 3, produtos: 500 },
+        recursos: { lotes: true },
+        testeDias: 14,
+        ordem: 1,
+      }),
+    ).toEqual(falha(semRede));
+    expect(await offline.alterarSituacaoEmpresa('emp-1', 'ativa')).toEqual(falha(semRede));
+    expect(p2.ok && (await offline.alterarPlanoEmpresa('emp-1', p2.valor))).toEqual(falha(semRede));
+    expect(banco.caminhos()).toHaveLength(docsAntes);
+    expect(banco.ler('Planos/pro')?.['versao']).toBe(2);
   });
 });

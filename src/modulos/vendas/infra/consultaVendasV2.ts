@@ -87,11 +87,10 @@ export function criarFonteDeHistoricoPaginadoV2(opcoes: {
     if (!veCusto || ids.length === 0) return;
     const faltantes = ids.filter((id) => !cacheCustosVendas.has(id));
     if (faltantes.length === 0) return;
+    // A leitura que falha (sem rede e fora do cache, por exemplo) sobe com o motivo e não fica guardada: antes, virava
+    // "sem custo gravado", e o lucro saía pelo custo do produto, sem aviso (F14-T05, AF-51).
     const lidos = await Promise.all(
-      faltantes.map(async (id) => {
-        const dados = await leitor.lerDocumento({ colecao: CUSTOS_DAS_VENDAS, id }).catch(() => null);
-        return [id, dados] as const;
-      }),
+      faltantes.map(async (id) => [id, await leitor.lerDocumento({ colecao: CUSTOS_DAS_VENDAS, id })] as const),
     );
     for (const [id, dados] of lidos) cacheCustosVendas.set(id, dados);
   }

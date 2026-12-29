@@ -49,3 +49,7 @@ export async function resultadoDe<T>(promessa: Promise<T>): Promise<Result<T>> {
     return falha(comoErroApp(causa));
   }
 }
+
+/** Uma leitura que precisa achar o documento: "não existe" vira `documento.inexistente`, e a falha passa como veio. */
+export const exigirExistente = <T>(lido: Result<T | null>): Result<T> =>
+  !lido.ok ? lido : lido.valor !== null ? sucesso(lido.valor) : falha(erroApp('documento.inexistente'));

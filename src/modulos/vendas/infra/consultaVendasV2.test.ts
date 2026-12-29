@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { SEM_CATEGORIA } from '@modulos/catalogo/publico/dominio';
+import { erroApp } from '@plataforma/dominio/erros';
 import { criarRelogioManual } from '@plataforma/infra/adaptadores';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
 import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
@@ -146,5 +147,23 @@ describe('consultaVendasV2 (F9-T02)', () => {
         () => undefined,
       ),
     ).toBeNull();
+
+    // F14-T05 (AF-51): o custo gravado que não pôde ser lido faz a consulta falhar com o motivo, e não vira "sem custo"
+    // (o lucro sairia pelo custo do produto); a falha não fica guardada, e a próxima consulta lê de novo.
+    const semRede = erroApp('rede.indisponivel');
+    let falhar = true;
+    const fonteSemRede = criarFonteDeHistoricoPaginadoV2({
+      leitor: {
+        ...sessao.leitor,
+        lerDocumento: async (alvo) => (falhar ? Promise.reject(semRede) : sessao.leitor.lerDocumento(alvo)),
+      },
+      chaveCustosDosProdutos: 'empresa/ProdutosCustos',
+      veCusto: true,
+    });
+    await expect(fonteSemRede.buscarPagina(todas, { limite: 10 })).rejects.toBe(semRede);
+    await expect(fonteSemRede.listarParaCalculo(todas, { veCusto: true })).rejects.toBe(semRede);
+    falhar = false;
+    const comRede = await fonteSemRede.buscarPagina(todas, { limite: 10 });
+    expect(comRede.vendas.find((v) => v.id === 'v3')?.itens[0]?.custoUnitarioCentavos).toBe(400);
   });
 });

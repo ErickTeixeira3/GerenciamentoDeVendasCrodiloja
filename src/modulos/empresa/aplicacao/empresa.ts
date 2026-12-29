@@ -8,7 +8,8 @@ import type { ExportadorDePlanilha } from './planilhas';
 export interface DadosDaEmpresaParaTela {
   readonly empresa: EmpresaResumo;
   readonly lojas: readonly LojaResumo[];
-  readonly uso: UsoDaEmpresa;
+  /** `null` quando a conta não pode ler o uso: só quem vê o plano o lê (`assinatura.ver`, F14-T05). */
+  readonly uso: UsoDaEmpresa | null;
 }
 
 export interface RepositorioDaEmpresa extends ExportadorDePlanilha {

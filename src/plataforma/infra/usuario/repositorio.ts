@@ -7,7 +7,7 @@
 import type { PerfilDoUsuario, RepositorioDeUsuario, UltimoContexto } from '../../aplicacao/usuario';
 import { horaDoServidor, type Dados, type UnidadeDeTrabalho } from '../../aplicacao/unidadeDeTrabalho';
 import { dataDoInstante } from '../../dominio/datas';
-import { erroApp, falha, sucesso, type Result } from '../../dominio/erros';
+import { comoErroApp, falha, sucesso, type Result } from '../../dominio/erros';
 import type { AceiteDeTermo } from '../../dominio/termos';
 import type { Leitor } from '../leitura';
 import { SCHEMA_VERSAO_GRAVADA } from '../repositorioBaseV2';
@@ -101,7 +101,8 @@ export function criarRepositorioDeUsuario(
         };
         return sucesso(perfil);
       } catch (causa) {
-        return falha(erroApp('erro.inesperado', { causa }));
+        // A falha volta com o motivo (F14-T05, AF-51): sem rede não é um erro inesperado.
+        return falha(comoErroApp(causa));
       }
     },
 

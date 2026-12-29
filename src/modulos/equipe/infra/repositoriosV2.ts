@@ -1,9 +1,10 @@
 // Repositórios v2 do módulo de equipe e convites (F8-T01, F8-T11).
-// Sem nomes literais de coleção aqui (as chaves vêm da raiz de composição; `check:caminhos`).
+// Sem nomes literais de coleção aqui (as chaves vêm da raiz de composição; `check:caminhos`). Desde a F14-T05 (AF-51),
+// uma leitura que falha volta com o motivo (sem rede, cota, acesso negado), e não como acesso negado ou "não existe".
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { dataDoInstante } from '@plataforma/dominio/datas';
-import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
+import { comoErroApp, erroApp, exigirExistente, falha, resultadoDe, sucesso } from '@plataforma/dominio/erros';
 import type { FiltroDeLeitura } from '@plataforma/infra/leitura';
 import { criarEntidadesV2, gravarEConfirmar, type ContextoDaGravacaoV2 } from '@plataforma/infra/repositorioBaseV2';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
@@ -96,7 +97,7 @@ export function criarRepositorioDeEquipeV2(ctx: ContextoDoRepositorioV2, chaves:
           .sort((a, b) => (a.nome || a.uid).localeCompare(b.nome || b.uid, 'pt-BR'));
         return sucesso(lista);
       } catch (causa) {
-        return falha(erroApp('acesso.negado', { causa }));
+        return falha(comoErroApp(causa));
       }
     },
 
@@ -113,22 +114,20 @@ export function criarRepositorioDeEquipeV2(ctx: ContextoDoRepositorioV2, chaves:
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
         return sucesso(lista);
       } catch (causa) {
-        // Gerente de loja em empresa multi-loja não pode listar lojas sem acesso: lê a loja atual.
-        try {
-          const atual = await ctx.leitor.lerDocumento({ colecao: chaves.lojas, id: ctx.lojaId });
-          if (atual && atual['excluido'] !== true) {
-            return sucesso([
-              {
-                id: ctx.lojaId,
-                nome: String(atual['nome'] ?? ctx.lojaId),
-                situacao: String(atual['situacao'] ?? 'ativa'),
-              },
-            ]);
-          }
-        } catch {
-          // Segue para acesso negado se nem a loja atual puder ser lida.
-        }
-        return falha(erroApp('acesso.negado', { causa }));
+        // Gerente de loja em empresa multi-loja não pode listar as lojas (acesso negado): lê a loja atual. Outra falha
+        // (sem rede, cota) volta com o motivo.
+        const erro = comoErroApp(causa);
+        if (erro.codigo !== 'acesso.negado') return falha(erro);
+        const atual = await resultadoDe(ctx.leitor.lerDocumento({ colecao: chaves.lojas, id: ctx.lojaId }));
+        if (!atual.ok) return atual;
+        if (!atual.valor || atual.valor['excluido'] === true) return falha(erro);
+        return sucesso([
+          {
+            id: ctx.lojaId,
+            nome: String(atual.valor['nome'] ?? ctx.lojaId),
+            situacao: String(atual.valor['situacao'] ?? 'ativa'),
+          },
+        ]);
       }
     },
 
@@ -145,7 +144,7 @@ export function criarRepositorioDeEquipeV2(ctx: ContextoDoRepositorioV2, chaves:
       try {
         ids = (await ctx.leitor.consultarColecao(chaves.membros, filtroDaLoja(soDaLoja))).map((doc) => doc.id);
       } catch (causa) {
-        return falha(erroApp('acesso.negado', { causa }));
+        return falha(comoErroApp(causa));
       }
       const dados = montarDadosDoMembro(entrada);
       const aLer = soDaLoja ? ids : [...new Set([...ids, uidAlvo])];
@@ -198,7 +197,7 @@ export function criarRepositorioDeEquipeV2(ctx: ContextoDoRepositorioV2, chaves:
           .sort((a, b) => b.expiraEm.getTime() - a.expiraEm.getTime());
         return sucesso(lista);
       } catch (causa) {
-        return falha(erroApp('acesso.negado', { causa }));
+        return falha(comoErroApp(causa));
       }
     },
 
@@ -224,13 +223,15 @@ export function criarRepositorioDeEquipeV2(ctx: ContextoDoRepositorioV2, chaves:
     },
 
     async cancelarConvite(convite) {
-      const atual = await ctx.leitor.lerDocumento({ colecao: chaves.convites, id: convite.id }).catch(() => null);
-      if (!atual) return falha(erroApp('documento.inexistente'));
+      const lido = exigirExistente(
+        await resultadoDe(ctx.leitor.lerDocumento({ colecao: chaves.convites, id: convite.id })),
+      );
+      if (!lido.ok) return lido;
       return gravarEConfirmar(ctx.unidadeDeTrabalho, (lote) => {
         convitesEnt.editar(
           lote,
           convite.id,
-          atual,
+          lido.valor,
           { situacao: 'cancelado' },
           { acao: 'cancelar', evento: 'ConviteCancelado', resumo: 'Convite cancelado' },
         );
@@ -256,7 +257,7 @@ export function criarAceiteDeConvitePublico(deps: {
         if (!doc || doc['excluido'] === true) return sucesso(null);
         return sucesso(conviteDeDoc(empresaId, conviteId, doc));
       } catch (causa) {
-        return falha(erroApp('acesso.negado', { causa }));
+        return falha(comoErroApp(causa));
       }
     },
 
@@ -264,8 +265,11 @@ export function criarAceiteDeConvitePublico(deps: {
       const validacao = podeAceitarConvite(convite, conta.email, deps.relogio.agora());
       if (!validacao.ok) return falha(erroApp('dados.invalidos', { detalhes: { motivo: validacao.motivo } }));
       const emp = deps.abrirEmpresa(empresaId);
-      const atual = await emp.leitor.lerDocumento({ colecao: deps.chaves.convites, id: convite.id }).catch(() => null);
-      if (!atual) return falha(erroApp('documento.inexistente'));
+      const lido = exigirExistente(
+        await resultadoDe(emp.leitor.lerDocumento({ colecao: deps.chaves.convites, id: convite.id })),
+      );
+      if (!lido.ok) return lido;
+      const atual = lido.valor;
 
       const baseCtx: ContextoDaGravacaoV2 = { ...deps.gravacao, leitor: emp.leitor, uid: () => conta.uid };
       const convitesEnt = criarEntidadesV2(deps.chaves.convites, baseCtx, {

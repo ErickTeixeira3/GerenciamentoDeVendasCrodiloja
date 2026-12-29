@@ -133,7 +133,7 @@ export function TelaDaEmpresa() {
         <h1 className={css.titulo}>{dados?.empresa.nome ?? t('empresa.titulo')}</h1>
       </div>
 
-      {dados && (
+      {dados?.uso && (
         <PermissaoGate acao="assinatura.ver">
           <section className={css.bloco}>
             <div className={css.blocoTopo}>

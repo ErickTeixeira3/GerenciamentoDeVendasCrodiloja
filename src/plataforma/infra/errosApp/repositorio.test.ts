@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+import { erroApp, falha } from '../../dominio/erros';
 
 import { COLECAO_DE_ERROS } from '../../modulo.dados';
 import { chaveDaColecao, criarRegistroDeColecoes } from '../../registros/colecoes';
@@ -70,5 +72,31 @@ describe('criarRepositorioDeErrosApp (F8-T08)', () => {
     const { banco, repo } = montar(false);
     await repo.registrar(new Error('Anonimo'), { rota: '/login' });
     expect(banco.caminhos()).toHaveLength(0);
+  });
+
+  it('a lista que não pôde ser lida volta com o motivo, e o registro que falha fica no console (F14-T05, AF-51)', async () => {
+    const semRede = erroApp('rede.indisponivel');
+    const avisos = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const quebrou = new Error('quebrou');
+    const repo = criarRepositorioDeErrosApp({
+      colecao: CHAVE,
+      leitor: {
+        lerDocumento: async () => Promise.reject(semRede),
+        consultarColecao: async () => Promise.reject(semRede),
+      } as unknown as Parameters<typeof criarRepositorioDeErrosApp>[0]['leitor'],
+      unidadeDeTrabalho: {
+        lote: () => {
+          throw quebrou;
+        },
+      } as unknown as Parameters<typeof criarRepositorioDeErrosApp>[0]['unidadeDeTrabalho'],
+      autenticacao: criarAutenticacaoEmMemoria([], { uid: 'u1', email: 'u1@teste.local' }),
+      relogio: { agora: () => new Date('2026-12-17T14:00:00Z') },
+      armazenamento: criarArmazenamentoEmMemoria(),
+      appVersao: '0.0.0+abc',
+    });
+    expect(await repo.listar(10)).toEqual(falha(semRede));
+    await expect(repo.registrar(new Error('Falha no PDV'), { rota: '/pdv' })).resolves.toBeUndefined();
+    expect(avisos).toHaveBeenCalledWith('ErrosApp: não foi possível registrar o erro.', quebrou);
+    avisos.mockRestore();
   });
 });

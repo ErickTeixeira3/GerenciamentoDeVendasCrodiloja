@@ -1,11 +1,20 @@
 // Repositório v2 do painel da plataforma (F8-T08, F8-T12): planos versionados, empresas, situação/assinatura,
-// registro de `AcessoDaPlataforma` na auditoria da empresa (D-71) e leitura de `ErrosApp`.
+// registro de `AcessoDaPlataforma` na auditoria da empresa (D-71) e leitura de `ErrosApp`. Desde a F14-T05 (AF-51), uma
+// leitura que falha volta com o motivo, e não como acesso negado ou "não existe": o plano não é gravado como novo.
 import type { GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import type { LeitorDeErrosApp } from '@plataforma/aplicacao/registradorDeErros';
 import { horaDoServidor, type Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { idDaAuditoria } from '@plataforma/dominio/auditoria';
 import { dataDoInstante } from '@plataforma/dominio/datas';
-import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
+import {
+  comoErroApp,
+  erroApp,
+  exigirExistente,
+  falha,
+  resultadoDe,
+  sucesso,
+  type Result,
+} from '@plataforma/dominio/erros';
 import type { FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import { criarEntidadesV2, gravarEConfirmar, SCHEMA_VERSAO_GRAVADA } from '@plataforma/infra/repositorioBaseV2';
 
@@ -130,7 +139,7 @@ export function criarRepositorioDoAdminV2(deps: {
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
         return sucesso(lista);
       } catch (causa) {
-        return falha(erroApp('acesso.negado', { causa }));
+        return falha(comoErroApp(causa));
       }
     },
 
@@ -143,14 +152,16 @@ export function criarRepositorioDoAdminV2(deps: {
           .sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt-BR'));
         return sucesso(lista);
       } catch (causa) {
-        return falha(erroApp('acesso.negado', { causa }));
+        return falha(comoErroApp(causa));
       }
     },
 
     async salvarPlano(entrada: EntradaDePlano) {
       const montado = montarDadosDoPlano(entrada);
       if (!montado.ok) return falha(erroApp('dados.invalidos'));
-      const atual = await leitorGlobal.lerDocumento({ colecao: chaves.planos, id: montado.id }).catch(() => null);
+      const lido = await resultadoDe(leitorGlobal.lerDocumento({ colecao: chaves.planos, id: montado.id }));
+      if (!lido.ok) return lido;
+      const atual = lido.valor;
       const versao = atual ? (Number(atual['versao']) || 1) + 1 : 1;
       const uid = deps.uid();
 
@@ -188,14 +199,16 @@ export function criarRepositorioDoAdminV2(deps: {
 
     async alterarSituacaoEmpresa(empresaId: string, situacao: SituacaoValida) {
       if (!ehSituacaoValida(situacao)) return falha(erroApp('dados.invalidos'));
-      const atual = await leitorGlobal.lerDocumento({ colecao: chaves.empresas, id: empresaId }).catch(() => null);
-      if (!atual) return falha(erroApp('documento.inexistente'));
+      const lido = exigirExistente(
+        await resultadoDe(leitorGlobal.lerDocumento({ colecao: chaves.empresas, id: empresaId })),
+      );
+      if (!lido.ok) return lido;
       const { sessao, ent } = abrirEmpresa(empresaId);
       return gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
         ent.editar(
           lote,
           empresaId,
-          atual,
+          lido.valor,
           { situacao },
           {
             acao: 'alterar_situacao',
@@ -207,8 +220,11 @@ export function criarRepositorioDoAdminV2(deps: {
     },
 
     async alterarPlanoEmpresa(empresaId: string, plano: PlanoCadastrado) {
-      const atual = await leitorGlobal.lerDocumento({ colecao: chaves.empresas, id: empresaId }).catch(() => null);
-      if (!atual) return falha(erroApp('documento.inexistente'));
+      const lido = exigirExistente(
+        await resultadoDe(leitorGlobal.lerDocumento({ colecao: chaves.empresas, id: empresaId })),
+      );
+      if (!lido.ok) return lido;
+      const atual = lido.valor;
       const agora = deps.relogio.agora();
       const assinaturaAtual = (atual['assinatura'] ?? {}) as Dados;
       const testeAteAtual = dataDoInstante(assinaturaAtual['testeAte']);

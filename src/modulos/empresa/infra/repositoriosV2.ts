@@ -1,8 +1,17 @@
 // Repositório v2 do módulo empresa (F8-T09, F8-T10, F8-T12): leitura de uso/assinatura, criação e encerramento de
-// lojas dentro do limite do plano e exportação de coleções declaradas em JSON e CSV.
+// lojas dentro do limite do plano e exportação de coleções declaradas em JSON e CSV. Desde a F14-T05 (AF-31, AF-51),
+// uma leitura que falha volta com o motivo, e não como "não existe" ou vazio: a exportação não sai incompleta.
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { dataDoInstante, diaNoFuso } from '@plataforma/dominio/datas';
-import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
+import {
+  erroApp,
+  exigirExistente,
+  falha,
+  resultadoDe,
+  sucesso,
+  type ErroApp,
+  type Result,
+} from '@plataforma/dominio/erros';
 import { ehIdDeDocumento } from '@plataforma/dominio/ids';
 import type { DadosDaSessao, FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import { criarEntidadesV2, gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
@@ -82,7 +91,7 @@ export function criarRepositorioDaEmpresaV2(
   const { chaves } = deps;
   const empresaEnt = criarEntidadesV2(chaves.empresas, ctx, { entidade: 'Empresa', versionada: false, lojaId: null });
   const lojasEnt = criarEntidadesV2(chaves.lojas, ctx, { entidade: 'Loja', versionada: false, lojaId: null });
-  const lerEmpresaDoc = () => ctx.leitor.lerDocumento({ colecao: chaves.empresas, id: ctx.empresaId });
+  const lerEmpresaDoc = () => resultadoDe(ctx.leitor.lerDocumento({ colecao: chaves.empresas, id: ctx.empresaId }));
 
   /** O primeiro passo da loja nova: a loja, a situação dela na empresa e o uso (+1), num lote. */
   async function criarSoALoja(lojaId: string, dadosLoja: ReturnType<typeof montarDadosNovaLoja>) {
@@ -90,8 +99,9 @@ export function criarRepositorioDaEmpresaV2(
       const lim = await ctx.limites.conferir('lojas', 1);
       if (!lim.ok) return lim;
     }
-    const empDoc = await lerEmpresaDoc().catch(() => null);
-    if (!empDoc) return falha(erroApp('documento.inexistente'));
+    const empLida = exigirExistente(await lerEmpresaDoc());
+    if (!empLida.ok) return empLida;
+    const empDoc = empLida.valor;
     const situacaoLojas = {
       ...(empDoc['situacaoLojas'] as Record<string, string> | undefined),
       [lojaId]: 'ativa',
@@ -121,20 +131,18 @@ export function criarRepositorioDaEmpresaV2(
 
   return {
     async carregar() {
-      const empDoc = await lerEmpresaDoc().catch(() => null);
-      if (!empDoc) return falha(erroApp('documento.inexistente'));
-      const empresa = empresaDeDoc(ctx.empresaId, empDoc);
+      const empLida = exigirExistente(await lerEmpresaDoc());
+      if (!empLida.ok) return empLida;
+      const empresa = empresaDeDoc(ctx.empresaId, empLida.valor);
       let lojasDocs;
-      try {
-        lojasDocs = await ctx.leitor.consultarColecao(chaves.lojas, []);
-      } catch (causa) {
+      const todas = await resultadoDe(ctx.leitor.consultarColecao(chaves.lojas, []));
+      if (todas.ok) lojasDocs = todas.valor;
+      else if (todas.erro.codigo !== 'acesso.negado') return todas;
+      else {
         // Gerente de loja em empresa multi-loja só lê a própria loja.
-        try {
-          const atual = await ctx.leitor.lerDocumento({ colecao: chaves.lojas, id: ctx.lojaId });
-          lojasDocs = atual ? [{ id: ctx.lojaId, dados: atual }] : [];
-        } catch {
-          return falha(erroApp('acesso.negado', { causa }));
-        }
+        const atual = await resultadoDe(ctx.leitor.lerDocumento({ colecao: chaves.lojas, id: ctx.lojaId }));
+        if (!atual.ok) return atual;
+        lojasDocs = atual.valor ? [{ id: ctx.lojaId, dados: atual.valor }] : [];
       }
       const lojas = lojasDocs
         .filter((d) => d.dados['excluido'] !== true)
@@ -142,8 +150,17 @@ export function criarRepositorioDaEmpresaV2(
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
       const mes = diaNoFuso(ctx.relogio.agora(), deps.fusoHorario).slice(0, 7);
-      const usoAtualDoc = await ctx.leitor.lerDocumento({ colecao: chaves.usoAtual }).catch(() => null);
-      const usoMesDoc = await ctx.leitor.lerDocumento({ colecao: chaves.usoDoMes, id: mes }).catch(() => null);
+      // O uso só é lido por quem vê o plano (`assinatura.ver`, como nas regras): para os outros, `null`, e a tela não o
+      // mostra. Qualquer outra falha volta com o motivo (F14-T05; antes, virava 0).
+      const usoLido = await resultadoDe(
+        Promise.all([
+          ctx.leitor.lerDocumento({ colecao: chaves.usoAtual }),
+          ctx.leitor.lerDocumento({ colecao: chaves.usoDoMes, id: mes }),
+        ]),
+      );
+      if (!usoLido.ok && usoLido.erro.codigo !== 'acesso.negado') return usoLido;
+      if (!usoLido.ok) return sucesso({ empresa, lojas, uso: null });
+      const [usoAtualDoc, usoMesDoc] = usoLido.valor;
       const uso: UsoDaEmpresa = {
         lojas: Number(usoAtualDoc?.['lojas']) || 0,
         produtos: Number(usoAtualDoc?.['produtos']) || 0,
@@ -169,7 +186,9 @@ export function criarRepositorioDaEmpresaV2(
       if (!entrada.nome.trim()) return falha(erroApp('dados.invalidos'));
       const lojaId = entrada.lojaId?.trim() || ctx.geradorDeId.novoId();
       if (!ehIdDeDocumento(lojaId)) return falha(erroApp('dados.invalidos'));
-      const jaCriada = entrada.lojaId ? await lerSeExiste(ctx, { colecao: chaves.lojas, id: lojaId }) : null;
+      const lida = entrada.lojaId ? await lerSeExiste(ctx, { colecao: chaves.lojas, id: lojaId }) : sucesso(null);
+      if (!lida.ok) return lida;
+      const jaCriada = lida.valor;
       const dadosLoja = montarDadosNovaLoja(entrada);
       if (!jaCriada) {
         const criada = await criarSoALoja(lojaId, dadosLoja);
@@ -201,14 +220,18 @@ export function criarRepositorioDaEmpresaV2(
     },
 
     async encerrarLoja(lojaId: string) {
-      const empDoc = await lerEmpresaDoc().catch(() => null);
-      if (!empDoc) return falha(erroApp('documento.inexistente'));
+      const empLida = exigirExistente(await lerEmpresaDoc());
+      if (!empLida.ok) return empLida;
+      const empDoc = empLida.valor;
       const situacaoAtual = (empDoc['situacaoLojas'] as Record<string, string> | undefined) ?? {};
       if (!podeEncerrarLoja(situacaoAtual, lojaId)) {
         return falha(erroApp('dados.invalidos', { detalhes: { motivo: 'ultimaLojaAtiva' } }));
       }
-      const lojaDoc = await ctx.leitor.lerDocumento({ colecao: chaves.lojas, id: lojaId }).catch(() => null);
-      if (!lojaDoc) return falha(erroApp('documento.inexistente'));
+      const lojaLida = exigirExistente(
+        await resultadoDe(ctx.leitor.lerDocumento({ colecao: chaves.lojas, id: lojaId })),
+      );
+      if (!lojaLida.ok) return lojaLida;
+      const lojaDoc = lojaLida.valor;
 
       return gravarEConfirmar(ctx.unidadeDeTrabalho, (lote) => {
         const gravLoja = lojasEnt.editar(
@@ -238,39 +261,50 @@ export function criarRepositorioDaEmpresaV2(
       const alvoColecoes = colecoesParaExportar(deps.declaracoes, escopo);
       const colecoesOut: ColecaoExportada[] = [];
 
-      const lerColecao = async (leitor: DadosDaSessao['leitor'], d: DeclaracaoDeColecao, lojaId: string | null) => {
+      // A coleção que não pôde ser lida para a exportação, com o motivo e qual era: nada sai incompleto (AF-31).
+      const naColecao = (erro: ErroApp, chave: string, lojaId: string | null): Result<never> =>
+        falha({ ...erro, detalhes: { ...erro.detalhes, colecao: chave, lojaId } });
+      const lerColecao = async (
+        leitor: DadosDaSessao['leitor'],
+        d: DeclaracaoDeColecao,
+        lojaId: string | null,
+      ): Promise<Result<void>> => {
         const chave = chaveDaColecao(d);
         if (d.documento) {
-          const doc = await leitor.lerDocumento({ colecao: chave }).catch(() => null);
-          colecoesOut.push({ chave, lojaId, documentos: doc ? [{ id: d.documento, dados: doc }] : [] });
-          return;
+          const doc = await resultadoDe(leitor.lerDocumento({ colecao: chave }));
+          if (!doc.ok) return naColecao(doc.erro, chave, lojaId);
+          colecoesOut.push({ chave, lojaId, documentos: doc.valor ? [{ id: d.documento, dados: doc.valor }] : [] });
+          return sucesso(undefined);
         }
-        const docs = await leitor.consultarColecao(chave, []).catch(() => []);
+        const docs = await resultadoDe(leitor.consultarColecao(chave, []));
+        if (!docs.ok) return naColecao(docs.erro, chave, lojaId);
         colecoesOut.push({
           chave,
           lojaId,
-          documentos: docs.map((x) => ({ id: x.id, dados: x.dados })),
+          documentos: docs.valor.map((x) => ({ id: x.id, dados: x.dados })),
         });
+        return sucesso(undefined);
       };
 
-      const lojasIds =
-        escopo === 'loja'
-          ? [ctx.lojaId]
-          : Object.keys(
-              ((await lerEmpresaDoc().catch(() => null))?.['situacaoLojas'] as Record<string, string> | undefined) ?? {
-                [ctx.lojaId]: 'ativa',
-              },
-            );
+      let lojasIds = [ctx.lojaId];
+      if (escopo !== 'loja') {
+        const empLida = exigirExistente(await lerEmpresaDoc());
+        if (!empLida.ok) return empLida;
+        const situacao = empLida.valor['situacaoLojas'] as Record<string, string> | undefined;
+        lojasIds = Object.keys(situacao ?? { [ctx.lojaId]: 'ativa' });
+      }
 
       for (const d of alvoColecoes.filter((c) => c.escopo === 'empresa')) {
-        await lerColecao(ctx.leitor, d, null);
+        const lida = await lerColecao(ctx.leitor, d, null);
+        if (!lida.ok) return lida;
       }
       for (const lojaId of lojasIds) {
         const sessaoLoja =
           lojaId === ctx.lojaId ? null : deps.fonteDeDados.abrirSessao({ empresaId: ctx.empresaId, lojaId });
         const leitorLoja = sessaoLoja ? sessaoLoja.leitor : ctx.leitor;
         for (const d of alvoColecoes.filter((c) => c.escopo === 'loja')) {
-          await lerColecao(leitorLoja, d, lojaId);
+          const lida = await lerColecao(leitorLoja, d, lojaId);
+          if (!lida.ok) return lida;
         }
       }
 

@@ -18,7 +18,11 @@ export interface Autenticacao {
   /** Erros: `login.*` e `rede.indisponivel`; o resto vem como `erro.inesperado`, com a causa original. */
   entrar(email: string, senha: string): Promise<Result<ContaLogada>>;
   sair(): Promise<Result<void>>;
-  /** Claim `plataformaAdmin` da conta logada (D-57, D-70). */
+  /**
+   * Claim `plataformaAdmin` da conta logada (D-57, D-70). Sem rede para renovar o token, devolve `false`: a claim não é
+   * conferida, e a conta entra pelas participações dela, como antes. Outra falha é lançada como `ErroApp`, com o motivo
+   * (F14-T05, AF-51), e as participações a devolvem como falha.
+   */
   ehAdminPlataforma(): Promise<boolean>;
   /** Envia e-mail gratuito de redefinição de senha pelo Firebase Auth (F8-T11; D-48). */
   enviarRedefinicaoDeSenha?(email: string): Promise<Result<void>>;

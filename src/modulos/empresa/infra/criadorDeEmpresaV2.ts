@@ -6,7 +6,7 @@
 // duplicar nada nem contar de novo.
 import type { ContadorDeUso, GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import { horaDoServidor, type Alvo, type Dados, type Lote } from '@plataforma/aplicacao/unidadeDeTrabalho';
-import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
+import { erroApp, falha, resultadoDe, sucesso, type Result } from '@plataforma/dominio/erros';
 import { ehIdDeDocumento } from '@plataforma/dominio/ids';
 import type { DadosDaSessao, FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import {
@@ -45,11 +45,11 @@ export interface ChavesDaEmpresa {
 }
 
 /**
- * O documento como está no servidor (sem rede, no cache); `null` se não existe ou não deu para ler. Na leitura que
- * falha, o passo é tentado: se o documento existir, a criação é recusada, sem duplicar.
+ * O documento como está no servidor (sem rede, no cache); `null` se não existe. A leitura que falha volta com o
+ * motivo, e a criação para ali, sem tentar o passo às cegas (F14-T05, AF-31; antes, a falha virava "não existe").
  */
-export const lerSeExiste = (sessao: Pick<DadosDaSessao, 'leitor'>, alvo: Alvo): Promise<Dados | null> =>
-  sessao.leitor.lerDocumento(alvo).catch(() => null);
+export const lerSeExiste = (sessao: Pick<DadosDaSessao, 'leitor'>, alvo: Alvo): Promise<Result<Dados | null>> =>
+  resultadoDe(sessao.leitor.lerDocumento(alvo));
 
 const alvoDoInicial = (item: DocumentoInicial): Alvo =>
   item.porDocumento === true && item.tipoDoc !== 'contador'
@@ -88,7 +88,11 @@ export async function aplicarInicializadores(
 
   for (const itens of lotes) {
     const primeiro = itens[0];
-    if (primeiro && (await lerSeExiste(sessao, alvoDoInicial(primeiro)))) continue;
+    if (primeiro) {
+      const lido = await lerSeExiste(sessao, alvoDoInicial(primeiro));
+      if (!lido.ok) return lido;
+      if (lido.valor) continue;
+    }
     const res = await gravarEConfirmar(sessao.unidadeDeTrabalho, (lote: Lote) => {
       for (const item of itens) {
         if (item.tipoDoc === 'contador') {
@@ -189,7 +193,9 @@ export function criarCriadorDeEmpresaV2(deps: {
       });
 
       // Retomada: a empresa que já existe é a mesma criação só se tiver o mesmo titular.
-      const existente = await lerSeExiste(sessao, { colecao: chaves.empresas, id: empresaId });
+      const empresaLida = await lerSeExiste(sessao, { colecao: chaves.empresas, id: empresaId });
+      if (!empresaLida.ok) return empresaLida;
+      const existente = empresaLida.valor;
       if (existente && existente['titularUid'] !== entrada.titularUid.trim()) {
         return falha(erroApp('dados.invalidos', { detalhes: { motivo: 'empresaExistente', empresaId } }));
       }
@@ -225,7 +231,9 @@ export function criarCriadorDeEmpresaV2(deps: {
         nome: entrada.nomeDaLoja,
         ...(entrada.fusoHorario ? { fusoHorario: entrada.fusoHorario } : {}),
       });
-      const l2 = (await lerSeExiste(sessao, { colecao: chaves.lojas, id: lojaId }))
+      const lojaLida = await lerSeExiste(sessao, { colecao: chaves.lojas, id: lojaId });
+      if (!lojaLida.ok) return lojaLida;
+      const l2 = lojaLida.valor
         ? sucesso(undefined)
         : await gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
             const gravLoja = lojasEnt.criar(
@@ -239,7 +247,9 @@ export function criarCriadorDeEmpresaV2(deps: {
       if (!l2.ok) return l2;
 
       const perms = resolverPermissoes('titular', {});
-      const l3 = (await lerSeExiste(sessao, { colecao: chaves.membros, id: entrada.titularUid.trim() }))
+      const titularLido = await lerSeExiste(sessao, { colecao: chaves.membros, id: entrada.titularUid.trim() });
+      if (!titularLido.ok) return titularLido;
+      const l3 = titularLido.valor
         ? sucesso(undefined)
         : await gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
             const gravTit = membrosEnt.criar(

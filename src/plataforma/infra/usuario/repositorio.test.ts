@@ -71,6 +71,15 @@ describe('criarRepositorioDeUsuario (F8-T13)', () => {
     expect(depois.ok && depois.valor?.aceites).toHaveLength(1);
   });
 
+  it('o perfil que não pôde ser lido volta com o motivo, e não como "não existe" (F14-T05, AF-51)', async () => {
+    const banco = criarBancoEmMemoria({ agora: () => new Date('2026-12-22T14:00:00Z') });
+    const fonte = criarFonteEmMemoria(banco, criarRegistroDeColecoes([COLECAO_DE_USUARIOS]));
+    const semRede = erroApp('rede.indisponivel');
+    const leitor = { ...fonte.leitorGlobal(), lerDocumento: async () => Promise.reject(semRede) };
+    const repo = criarRepositorioDeUsuario(CHAVE, leitor, fonte.unidadeGlobal());
+    expect(await repo.lerPerfil('u1')).toEqual(falha(semRede));
+  });
+
   it('um último contexto malformado é lido como nenhum', async () => {
     const banco = criarBancoEmMemoria({ agora: () => new Date('2026-12-22T14:00:00Z') });
     banco.semear('Usuarios/u1', { nome: 'Ana', aceites: 'x', ultimoContexto: { empresaId: 'e1' }, versao: 4 });

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { comoErroApp, ERRO_INESPERADO, ehErroApp, erroApp, falha, resultadoDe, sucesso } from './erros';
+import {
+  comoErroApp,
+  ERRO_INESPERADO,
+  ehErroApp,
+  erroApp,
+  exigirExistente,
+  falha,
+  resultadoDe,
+  sucesso,
+} from './erros';
 
 describe('Result e ErroApp (D-72)', () => {
   it('sucesso e falha', () => {
@@ -42,5 +51,12 @@ describe('resultadoDe (F14-T05, AF-31)', () => {
     const causa = new Error('quebrou');
     expect(await resultadoDe(Promise.reject(causa))).toEqual(falha(erroApp(ERRO_INESPERADO, { causa })));
     expect(comoErroApp(semRede)).toBe(semRede);
+  });
+
+  it('exigirExistente: o achado passa, "não existe" vira documento.inexistente e a falha passa como veio', () => {
+    const semRede = erroApp('rede.indisponivel');
+    expect(exigirExistente(sucesso({ nome: 'Loja' }))).toEqual(sucesso({ nome: 'Loja' }));
+    expect(exigirExistente(sucesso(null))).toEqual(falha(erroApp('documento.inexistente')));
+    expect(exigirExistente(falha(semRede))).toEqual(falha(semRede));
   });
 });

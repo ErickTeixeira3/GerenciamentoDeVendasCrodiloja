@@ -41,8 +41,11 @@ export function criarAutenticacaoFirebase(auth: Auth): Autenticacao {
       try {
         const token = await usuario.getIdTokenResult();
         return token.claims['plataformaAdmin'] === true;
-      } catch {
-        return false;
+      } catch (e) {
+        // Sem rede, a claim não é conferida, como antes; outra falha volta com o motivo (F14-T05, AF-51).
+        const erro = erroDoFirebase(e);
+        if (erro.codigo === 'rede.indisponivel') return false;
+        throw erro;
       }
     },
     async enviarRedefinicaoDeSenha(email) {
