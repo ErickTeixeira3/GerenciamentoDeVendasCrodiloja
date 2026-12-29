@@ -122,8 +122,8 @@ export function TelaDoHistorico() {
       <FiltrosDoHistorico historico={h} />
       <Slot
         nome="vendas.historico.kpis"
-        dados={{ indicadores: h.indicadores }}
-        fallback={<IndicadoresDoHistorico indicadores={h.indicadores} />}
+        dados={{ indicadores: h.indicadores, lucro: h.lucro }}
+        fallback={<IndicadoresDoHistorico indicadores={h.indicadores} lucro={h.lucro} />}
       />
 
       {h.filtradas.length === 0 && !h.carregando ? (

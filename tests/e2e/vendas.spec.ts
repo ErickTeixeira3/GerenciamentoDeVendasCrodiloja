@@ -4,6 +4,8 @@ import { CONTA, D } from './suporte/dados';
 import { EMPRESA, LOJA, entrar, expect, irPara, test } from './suporte/app';
 
 const kpi = (page: Page, titulo: string) => page.getByText(titulo, { exact: true }).locator('xpath=..');
+// O lucro só sai no botão, num período de até 92 dias (F14-T04.c; D-105).
+const calcularLucro = (page: Page) => page.getByRole('button', { name: 'Calcular lucro' }).click();
 const filtroDeOrigem = (page: Page) => page.locator('select', { has: page.locator('option[value="ALL"]') });
 
 async function abrirVendas(page: Page) {
@@ -15,12 +17,14 @@ async function abrirVendas(page: Page) {
 test('filtros de origem e período, KPIs e vendas canceladas fora da lista @VENHIS-01 @VENHIS-02 @VENHIS-04 @VENHIS-05 @VENHIS-06 @VENHIS-07 @DADOS-01 @DADOS-06', async ({
   page,
 }) => {
-  // Começa na origem atual (Alpha) e nos últimos 90 dias: só a venda de hoje.
+  // Começa na origem atual (Alpha) e nos últimos 31 dias (D-105; antes, 90): só a venda de hoje.
   await abrirVendas(page);
   await expect(filtroDeOrigem(page)).toHaveValue(D.origemAlpha.id);
   await expect(page.getByText('1 pedido', { exact: true })).toBeVisible();
   await expect(page.getByText('3 un.', { exact: true })).toBeVisible();
   // Lucro = 23 − (2×4 + 1×1) − taxa 0.
+  await expect(kpi(page, 'LUCRO BRUTO ESTIMADO')).not.toContainText('R$');
+  await calcularLucro(page);
   await expect(kpi(page, 'LUCRO BRUTO ESTIMADO')).toContainText('R$ 14,00');
 
   // "Limpar filtros" volta para todas as origens; a venda da Beta (formato antigo, só eventoId) entra.
@@ -28,12 +32,15 @@ test('filtros de origem e período, KPIs e vendas canceladas fora da lista @VENH
   await expect(filtroDeOrigem(page)).toHaveValue('ALL');
   await expect(page.getByText('2 pedidos', { exact: true })).toBeVisible();
   await expect(kpi(page, 'FATURAMENTO TOTAL')).toContainText('R$ 43,00');
-  // Lucro da Beta: 20 − 10 − taxa 0,40.
+  // Lucro da Beta: 20 − 10 − taxa 0,40. Outro filtro, outro pedido.
+  await calcularLucro(page);
   await expect(kpi(page, 'LUCRO BRUTO ESTIMADO')).toContainText('R$ 23,60');
 
-  // Sem data inicial, a venda de 120 dias atrás entra; a cancelada nunca aparece.
+  // Sem data inicial, a venda de 120 dias atrás entra; a cancelada nunca aparece. Sem período, não há lucro.
   await page.locator('input[type="date"]').first().fill('');
   await expect(page.getByText('3 pedidos', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Calcular lucro' })).toBeDisabled();
+  await expect(kpi(page, 'LUCRO BRUTO ESTIMADO')).toContainText('Para o lucro, escolha um período de até 92 dias.');
 });
 
 test('cancelar estorna o estoque no depósito da venda e mantém o registro @VENHIS-12 @DADOS-01 @DADOS-02 @DADOS-08', async ({
@@ -217,6 +224,7 @@ test('[M11 corrigido] filtro de categoria soma só os itens que casam e ignora e
   // Na venda v-hoje: 2 bottons (R$ 20,00, custo 2x4=8) + 1 adesivo (R$ 3,00). Mesmo sem categoria no cadastro atual do Botton G, o histórico usa o retrato gravado e soma só os 2 bottons.
   await expect(kpi(page, 'FATURAMENTO TOTAL')).toContainText('R$ 20,00');
   await expect(page.getByText('2 un.', { exact: true })).toBeVisible();
+  await calcularLucro(page);
   await expect(kpi(page, 'LUCRO BRUTO ESTIMADO')).toContainText('R$ 12,00');
 });
 

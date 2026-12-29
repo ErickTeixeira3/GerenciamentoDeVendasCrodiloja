@@ -106,7 +106,7 @@ test('uma venda no PDV e a repercussão dela no PDV de outro aparelho', async ({
   await outro.context().close();
 });
 
-test('histórico: abrir a aba Vendas e a repercussão de uma venda com ela aberta noutro aparelho', async ({
+test('histórico: abrir a aba Vendas, pedir o lucro e a repercussão de uma venda com ele aberto noutro aparelho', async ({
   page,
   browser,
   banco,
@@ -114,22 +114,37 @@ test('histórico: abrir a aba Vendas e a repercussão de uma venda com ela abert
   const outro = await abrirOutroAparelho(browser);
   await irPara(outro, 'Vendas');
   await expect(kpi(outro, 'FATURAMENTO TOTAL')).toContainText('R$ 23,00');
+  await outro.getByRole('button', { name: 'Calcular lucro' }).click();
+  await expect(kpi(outro, 'LUCRO BRUTO ESTIMADO')).toContainText('R$ 14,00');
 
   await abrirPdv(page);
   await medirQuandoParar(page);
   await zerar(page);
   await irPara(page, 'Vendas');
   await expect(kpi(page, 'FATURAMENTO TOTAL')).toContainText('R$ 23,00');
-  // [AF-50] Quem vê custo lê o `VendasCustos` de cada venda, também das v2, que não o têm.
-  expect(registrar('abrirHistorico', await medirQuandoParar(page)).leituras['loja/VendasCustos']).toBeGreaterThan(0);
+  // [AF-50 corrigido] Abrir o histórico não lê custos: o lucro só sai no botão (D-105), e o custo gravado
+  // (`VendasCustos`) só é lido nas vendas migradas (F14-T04.c). Antes, lia o de cada venda, também das v2.
+  expect(registrar('abrirHistorico', await medirQuandoParar(page)).leituras['loja/VendasCustos']).toBeUndefined();
+
+  await zerar(page);
+  await page.getByRole('button', { name: 'Calcular lucro' }).click();
+  await expect(kpi(page, 'LUCRO BRUTO ESTIMADO')).toContainText('R$ 14,00');
+  // O pedido do lucro lê as vendas do período (aqui, a de hoje na origem Alpha), sem o custo gravado das v2.
+  const lucro = registrar('lucroDoPeriodo', await medirQuandoParar(page));
+  expect(lucro.leituras['loja/VendasCustos']).toBeUndefined();
+  expect(lucro.leituras['loja/Vendas']).toBe(1);
 
   await medirQuandoParar(outro);
   await zerar(outro);
   await irPara(page, 'PDV');
   await vender(page, banco, D.chaveiro.nome);
   await expect(outro.getByText('2 pedidos', { exact: true })).toBeVisible();
-  // [AF-50] Cada venda, em qualquer aparelho, faz o histórico aberto reler as vendas do período, para o lucro.
+  // [AF-50 corrigido] A venda não faz o histórico aberto reler as vendas do período para o lucro: o valor fica, com o
+  // botão de recalcular; só a página e os resumos são relidos.
+  await expect(outro.getByRole('button', { name: 'Recalcular' })).toBeVisible();
+  await expect(kpi(outro, 'LUCRO BRUTO ESTIMADO')).toContainText('R$ 14,00');
   const repercussao = registrar('repercussaoNoHistorico', await medirQuandoParar(outro));
-  expect(repercussao.leituras['loja/Vendas']).toBeGreaterThan(1);
+  expect(repercussao.leituras['loja/VendasCustos']).toBeUndefined();
+  expect(repercussao.leituras['loja/Vendas']).toBe(2);
   await outro.context().close();
 });

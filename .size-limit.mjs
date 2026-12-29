@@ -27,11 +27,13 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * e pelo uso do plano na sessão, medidos em 478,57 kB e 261,37 kB; `todos` e as abas de produtos e de estoque na
  * F14-T03.c, R-0233, pelo "N de M" do plano nos formulários com limite (`UsoDoPlano` e `useLimitesDoCadastro`), medidos
  * em 479,7 kB, 14,41 kB e 20,73 kB; `depoisDoLogin` na F14-T04.b, R-0236, pela coleção sob demanda (os saldos só com
- * uma tela que os mostra), medido em 261,64 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
+ * uma tela que os mostra), medido em 261,64 kB; `todos` e `depoisDoLogin` na F14-T04.c, R-0237, pelo lucro sob pedido
+ * (o período do histórico, a recusa acima de 92 dias no serviço de relatórios, o cartão do lucro e os textos), medidos
+ * em 480,84 kB e 262,08 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 140,
-  depoisDoLogin: 262,
+  depoisDoLogin: 263,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
@@ -52,7 +54,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 3.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 480,
+  todos: 482,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

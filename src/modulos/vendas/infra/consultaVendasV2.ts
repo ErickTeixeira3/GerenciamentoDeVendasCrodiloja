@@ -99,7 +99,9 @@ export function criarFonteDeHistoricoPaginadoV2(opcoes: {
   async function enriquecer(docs: readonly DocumentoLido[], incluirCusto: boolean): Promise<VendaListada[]> {
     if (docs.length === 0) return [];
     const custosProdutos = incluirCusto ? await carregarCustosDosProdutos() : new Map<string, Dados>();
-    if (incluirCusto) await carregarCustosDasVendas(docs.map((d) => d.id));
+    // O custo gravado (`VendasCustos`) só existe nas vendas migradas (`legado`): as v2 usam o histórico de custos do
+    // produto, e ler o documento que não existe também é cobrado (F14-T04.c, AF-50).
+    if (incluirCusto) await carregarCustosDasVendas(docs.filter((d) => d.dados['legado'] === true).map((d) => d.id));
     return docs.map((d) => {
       const em = instanteGravado(d.dados['registradaEm']) ?? undefined;
       const custoDaVenda = incluirCusto ? (cacheCustosVendas.get(d.id) ?? null) : null;

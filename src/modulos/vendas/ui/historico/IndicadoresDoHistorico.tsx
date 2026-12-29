@@ -1,5 +1,7 @@
 // Os indicadores do histórico (F5-T04.a; VENHIS-05 a VENHIS-09): faturamento (com o total sem a regra da origem entre
-// parênteses, quando maior), ticket médio, pedidos, itens e lucro bruto estimado (menos o custo e a taxa).
+// parênteses, quando maior), ticket médio, pedidos, itens e lucro bruto estimado (menos o custo e a taxa). Desde a
+// F14-T04.c (D-105), o lucro é calculado no botão, num período de até 92 dias, e pode ser recalculado depois de vendas novas.
+import { DIAS_MAXIMOS_DO_LUCRO } from '../../dominio/periodoDoHistorico';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
@@ -11,10 +13,57 @@ export interface IndicadoresFormatados {
   readonly ticket: number;
   readonly pedidos: number;
   readonly itens: number;
-  readonly lucro: number | null;
 }
 
-export function IndicadoresDoHistorico({ indicadores: i }: { readonly indicadores: IndicadoresFormatados }) {
+/** O lucro do período, só para quem vê custo (D-29): ausente, o cartão não aparece. */
+export interface LucroDoHistorico {
+  /** Em reais, como os outros indicadores; `null` antes do pedido, durante o cálculo e na falha. */
+  readonly valor: number | null;
+  readonly calculando: boolean;
+  /** Houve venda, edição ou cancelamento no período depois do cálculo. */
+  readonly desatualizado: boolean;
+  /** O período do filtro tem até 92 dias. */
+  readonly cabe: boolean;
+  readonly erro: string | null;
+  readonly calcular: () => void;
+}
+
+function CartaoDoLucro({ lucro }: { readonly lucro: LucroDoHistorico }) {
+  const { valor, calculando, desatualizado, cabe, erro, calcular } = lucro;
+  return (
+    <div className={css.cartao}>
+      <div className={css.rotulo}>{t('vendas.historico.lucro')}</div>
+      {valor !== null && <div className={classes(css.valor, css.lucro)}>{formatarReaisV1(valor)}</div>}
+      {erro !== null && (
+        <p role="alert" className={css.aviso}>
+          {erro}
+        </p>
+      )}
+      {valor === null && !calculando && !cabe && (
+        <p className={css.aviso}>{t('vendas.historico.lucroPeriodo', { dias: DIAS_MAXIMOS_DO_LUCRO })}</p>
+      )}
+      {(valor === null || desatualizado) && (
+        <button type="button" className={css.calcular} disabled={calculando || !cabe} onClick={calcular}>
+          {t(
+            calculando
+              ? 'vendas.historico.calculandoLucro'
+              : valor === null
+                ? 'vendas.historico.calcularLucro'
+                : 'vendas.historico.recalcularLucro',
+          )}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function IndicadoresDoHistorico({
+  indicadores: i,
+  lucro,
+}: {
+  readonly indicadores: IndicadoresFormatados;
+  readonly lucro?: LucroDoHistorico | undefined;
+}) {
   return (
     <div className={css.grade}>
       <div className={css.cartao}>
@@ -40,12 +89,7 @@ export function IndicadoresDoHistorico({ indicadores: i }: { readonly indicadore
         <div className={css.rotulo}>{t('vendas.historico.itens')}</div>
         <div className={classes(css.valor, css.itens)}>{t('vendas.historico.unidades', { n: i.itens })}</div>
       </div>
-      {i.lucro !== null && (
-        <div className={css.cartao}>
-          <div className={css.rotulo}>{t('vendas.historico.lucro')}</div>
-          <div className={classes(css.valor, css.lucro)}>{formatarReaisV1(i.lucro)}</div>
-        </div>
-      )}
+      {lucro && <CartaoDoLucro lucro={lucro} />}
     </div>
   );
 }

@@ -140,7 +140,11 @@ describe('TelaDoHistorico', () => {
     expect(screen.getByText('R$ 10,50')).toBeTruthy();
     expect(screen.getByText('2 pedidos')).toBeTruthy();
     expect(screen.getByText('4 un.')).toBeTruthy();
+    // O lucro só sai no botão (F14-T04.c; D-105).
+    expect(screen.queryByText('R$ 10,00')).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Calcular lucro' })));
     expect(screen.getByText('R$ 10,00')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Recalcular' })).toBeNull();
     const feira = cartao('• Feira');
     expect(within(feira).getAllByText('R$ 20,00')).toHaveLength(2); // sem a regra, riscados: o total e o item
     expect(within(feira).getByText('Bottons')).toBeTruthy();
@@ -184,13 +188,14 @@ describe('TelaDoHistorico', () => {
     vi.setSystemTime(new Date(2026, 11, 12, 11, 0));
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect((screen.getByLabelText('Fim do período') as HTMLInputElement).value).toBe('2026-12-12');
-    expect((screen.getByLabelText('Início do período') as HTMLInputElement).value).toBe('2026-09-13');
+    // Os últimos 31 dias (F14-T04.c; D-105; antes, 90).
+    expect((screen.getByLabelText('Início do período') as HTMLInputElement).value).toBe('2026-11-11');
     expect(screen.getByText('• Bazar')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Fim do período'), { target: { value: '2026-12-11' } });
     vi.setSystemTime(new Date(2026, 11, 13, 9, 0));
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     expect((screen.getByLabelText('Fim do período') as HTMLInputElement).value).toBe('2026-12-11');
-    expect((screen.getByLabelText('Início do período') as HTMLInputElement).value).toBe('2026-09-13');
+    expect((screen.getByLabelText('Início do período') as HTMLInputElement).value).toBe('2026-11-11');
     expect(screen.queryByText('• Bazar')).toBeNull();
   });
 
@@ -226,7 +231,7 @@ describe('TelaDoHistorico', () => {
     await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Salvar Alterações' })));
     expect(editar).toHaveBeenCalledWith('v2', expect.objectContaining({ origemId: 'o2' }));
   });
-  it('D-29, D-30, D-13 e M11: omite lucro sem custo.ver, desconta comissão, soma só itens do filtro e não risca regra mais cara', () => {
+  it('D-29, D-30, D-13 e M11: omite lucro sem custo.ver, desconta comissão, soma só itens do filtro e não risca regra mais cara', async () => {
     const semCusto = abrir(VENDAS, '', false);
     expect(screen.queryByText('LUCRO BRUTO ESTIMADO')).toBeNull();
     semCusto.unmount();
@@ -277,12 +282,27 @@ describe('TelaDoHistorico', () => {
     // Regra cobrou mais caro (12 em vez de 10): preço de tabela (R$ 20,00 / R$ 31,00) não é riscado.
     expect(screen.queryByText('R$ 20,00')).toBeNull();
     // Sem filtro: lucro = 35 − 9 (custo) − 3,50 (comissão D-30) = 22,50
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Calcular lucro' })));
     expect(screen.getByText('R$ 22,50')).toBeTruthy();
 
     // Filtra categoria Bottons: soma só Botton (2 un., R$ 24,00, lucro = 24 − 8 − 2,40 = R$ 13,60).
     fireEvent.click(screen.getByText('Todas as categorias'));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Bottons' }));
     expect(screen.getByText('2 un.')).toBeTruthy();
+    // Outro filtro, outro pedido (D-105).
+    expect(screen.queryByText('R$ 22,50')).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Calcular lucro' })));
     expect(screen.getByText('R$ 13,60')).toBeTruthy();
+  });
+
+  it('D-105: o lucro vai até 92 dias; acima, o botão fica desligado com o motivo', async () => {
+    abrir();
+    fireEvent.change(screen.getByLabelText('Início do período'), { target: { value: '2026-09-10' } }); // 92 dias até 11/12
+    expect((screen.getByRole('button', { name: 'Calcular lucro' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText('Início do período'), { target: { value: '2026-09-09' } });
+    expect((screen.getByRole('button', { name: 'Calcular lucro' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Para o lucro, escolha um período de até 92 dias.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Início do período'), { target: { value: '' } });
+    expect((screen.getByRole('button', { name: 'Calcular lucro' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

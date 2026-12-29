@@ -1,15 +1,22 @@
 // Serviços de aplicação de relatórios (F9-T02, F9-T03; D-68, D-73): KPIs do histórico e ranking do PDV por resumos.
+// Desde a F14-T04.c (AF-50; D-91, D-105), os indicadores não leem as vendas para o lucro: ele é calculado à parte, sob
+// pedido, num período de até 92 dias.
 import type {
+  FiltroDeConsultaDeVendas,
   FonteDeHistoricoPaginado,
   FonteDeIndicadoresDeVendas,
   FonteDeRankingDeCategorias,
   IndicadoresDeVendas,
 } from '@modulos/vendas/publico/aplicacao';
-import { calcularIndicadoresDoHistorico } from '@modulos/vendas/publico/dominio';
+import {
+  calcularIndicadoresDoHistorico,
+  DIAS_MAXIMOS_DO_LUCRO,
+  periodoCabeNoLucro,
+} from '@modulos/vendas/publico/dominio';
 import type { Relogio } from '@plataforma/aplicacao/portas';
 import { diaNoFuso, subtrairMeses } from '@plataforma/dominio/datas';
 import { ZERO } from '@plataforma/dominio/dinheiro';
-import type { ErroApp } from '@plataforma/dominio/erros';
+import { erroApp, falha, sucesso, type ErroApp } from '@plataforma/dominio/erros';
 import {
   agregarResumosPorEstrategia,
   escolherEstrategiaDeIndicadores,
@@ -44,68 +51,46 @@ export function criarServicosDeRelatorios({ resumos, vendas, fusoHorario }: Depe
     aoFalhar: AoFalharRelatorios,
   ) => () => void;
 } {
+  const classificacao = (filtro: FiltroDeConsultaDeVendas) => ({
+    categorias: filtro.categorias,
+    colecoes: filtro.colecoes,
+    ...(filtro.validos ? { validos: filtro.validos } : {}),
+  });
+
   const indicadores: FonteDeIndicadoresDeVendas = {
-    async calcular(filtro, { veCusto }): Promise<IndicadoresDeVendas> {
+    async calcular(filtro): Promise<IndicadoresDeVendas> {
       const estrategia = escolherEstrategiaDeIndicadores(filtro);
       if (estrategia.modo === 'local') {
-        const lista = await vendas.listarParaCalculo(filtro, { veCusto });
-        return calcularIndicadoresDoHistorico(
-          lista,
-          {
-            categorias: filtro.categorias,
-            colecoes: filtro.colecoes,
-            ...(filtro.validos ? { validos: filtro.validos } : {}),
-          },
-          { veCusto },
-        );
+        const lista = await vendas.listarParaCalculo(filtro, { veCusto: false });
+        const ind = calcularIndicadoresDoHistorico(lista, classificacao(filtro), { veCusto: false });
+        return {
+          faturamentoCentavos: ind.faturamentoCentavos,
+          semRegraCentavos: ind.semRegraCentavos,
+          ticketCentavos: ind.ticketCentavos,
+          pedidos: ind.pedidos,
+          itens: ind.itens,
+        };
       }
 
       const listaResumos = await resumos.consultarPeriodo(filtro.inicio, filtro.fim);
       const agregado = agregarResumosPorEstrategia(listaResumos, estrategia);
       const pedidos = estrategia.precisaCountServidor ? await vendas.contar(filtro) : agregado.pedidos;
-      const ticketCentavos = ticketMedioDe(agregado.faturamentoCentavos, pedidos);
-
-      if (!veCusto) {
-        return {
-          faturamentoCentavos: agregado.faturamentoCentavos,
-          semRegraCentavos: agregado.semRegraCentavos,
-          ticketCentavos,
-          pedidos,
-          itens: agregado.itens,
-          lucroCentavos: null,
-        };
-      }
-
-      if (pedidos === 0) {
-        return {
-          faturamentoCentavos: agregado.faturamentoCentavos,
-          semRegraCentavos: agregado.semRegraCentavos,
-          ticketCentavos,
-          pedidos: 0,
-          itens: agregado.itens,
-          lucroCentavos: ZERO,
-        };
-      }
-
-      const vendasPeriodo = await vendas.listarParaCalculo(filtro, { veCusto: true });
-      const indLocal = calcularIndicadoresDoHistorico(
-        vendasPeriodo,
-        {
-          categorias: filtro.categorias,
-          colecoes: filtro.colecoes,
-          ...(filtro.validos ? { validos: filtro.validos } : {}),
-        },
-        { veCusto: true },
-      );
-
       return {
         faturamentoCentavos: agregado.faturamentoCentavos,
         semRegraCentavos: agregado.semRegraCentavos,
-        ticketCentavos,
+        ticketCentavos: ticketMedioDe(agregado.faturamentoCentavos, pedidos),
         pedidos,
         itens: agregado.itens,
-        lucroCentavos: indLocal.lucroCentavos,
       };
+    },
+
+    async calcularLucro(filtro) {
+      if (!periodoCabeNoLucro(filtro.inicio, filtro.fim)) {
+        return falha(erroApp('relatorios.periodoDoLucro', { detalhes: { dias: DIAS_MAXIMOS_DO_LUCRO } }));
+      }
+      const lista = await vendas.listarParaCalculo(filtro, { veCusto: true });
+      const { lucroCentavos } = calcularIndicadoresDoHistorico(lista, classificacao(filtro), { veCusto: true });
+      return sucesso(lucroCentavos ?? ZERO);
     },
   };
 

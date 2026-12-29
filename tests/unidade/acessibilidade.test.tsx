@@ -43,7 +43,15 @@ describe('acessibilidade no CI (F9-T07)', () => {
               pendentesCount={2}
             />
             <IndicadoresDoHistorico
-              indicadores={{ faturamento: 100, semRegra: 120, ticket: 50, pedidos: 2, itens: 4, lucro: 35 }}
+              indicadores={{ faturamento: 100, semRegra: 120, ticket: 50, pedidos: 2, itens: 4 }}
+              lucro={{
+                valor: 35,
+                calculando: false,
+                desatualizado: true,
+                cabe: true,
+                erro: null,
+                calcular: () => undefined,
+              }}
             />
             <ConfirmDialog />
           </div>

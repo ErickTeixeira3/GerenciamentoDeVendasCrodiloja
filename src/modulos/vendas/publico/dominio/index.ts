@@ -8,6 +8,7 @@ export * from '../../dominio/checkout/lucro';
 export * from '../../dominio/edicao/edicaoV2';
 export * from '../../dominio/filtroDeVendasV1';
 export * from '../../dominio/historicoV2';
+export * from '../../dominio/periodoDoHistorico';
 export * from '../../dominio/registrosDeVendas';
 export * from '../../dominio/checkout/vendaDoPdvV2';
 export * from '../../dominio/vendaV2';

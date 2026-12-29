@@ -739,7 +739,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
 **Filtros**
 - [ ] **VENHIS-01** Origem: select com "Todas as Origens" (`ALL`) e as origens em A-Z. O valor inicial vem de `currentEventId`. A venda casa se `origemId` ou `eventoId` for igual ao selecionado.
-- [ ] **VENHIS-02** Período: padrão dos últimos 90 dias até hoje. **Mudou no R-0117 (F5-T09):** com a seção mantida montada (M7), o padrão acompanha o dia (ao voltar à seção, ao voltar para o app e a cada minuto) enquanto as datas não forem mudadas na tela; uma data escolhida fica.
+- [ ] **VENHIS-02** Período: padrão dos últimos 90 dias até hoje. **Mudou no R-0117 (F5-T09):** com a seção mantida montada (M7), o padrão acompanha o dia (ao voltar à seção, ao voltar para o app e a cada minuto) enquanto as datas não forem mudadas na tela; uma data escolhida fica. **Mudou no R-0237 (F14-T04.c; D-105):** o padrão passa a ser os últimos 31 dias até hoje.
   - O início vale a partir de 00:00 e o fim até 23:59:59.999, no horário local.
   - Data vazia desativa aquele limite.
   - Venda sem data sempre passa. Início maior que fim não é validado.
@@ -752,7 +752,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 **KPIs** (sobre as vendas filtradas)
 - [ ] **VENHIS-05** Faturamento = Σ `valorTotal`. Entre parênteses, o faturamento "sem a regra de origem" quando ele for maior.
 - [ ] **VENHIS-06** Ticket médio. Quantidade de vendas ("pedido"/"pedidos"). Itens vendidos ("un.").
-- [ ] **VENHIS-07** Lucro bruto = Σ(`valorTotal` − Σ custo do snapshot × quantidade − `taxaPagamento`). Não desconta comissão. **[DECIDIR #6]**
+- [ ] **VENHIS-07** Lucro bruto = Σ(`valorTotal` − Σ custo do snapshot × quantidade − `taxaPagamento`). Não desconta comissão. **[DECIDIR #6]** **Mudou no R-0237 (F14-T04.c; D-91, D-105):** para quem vê custo, o lucro só é calculado no botão "Calcular lucro", para o período do filtro de até 92 dias; acima disso, ou sem uma das datas, o botão fica desligado com o motivo. Uma venda no período depois do cálculo mostra "Recalcular".
 
 **Lista**
 - [ ] **VENHIS-08** Estados vazios:

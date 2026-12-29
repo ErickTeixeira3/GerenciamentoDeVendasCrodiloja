@@ -67,8 +67,13 @@ describe('consultaVendasV2 (F9-T02)', () => {
     });
 
     banco.semear(`${LOJA}/Vendas/v1`, vendaBase(1, 'c1'));
+    // F14-T04.c (AF-50): o custo gravado só é lido nas vendas migradas (`legado`); o da v1, que não é, fica de fora.
+    banco.semear(`${LOJA}/VendasCustos/v1`, {
+      itens: [{ produtoId: 'p1', varianteId: 'p1', custoUnitarioCentavos: 999 }],
+      custoCentavos: 999,
+    });
     banco.semear(`${LOJA}/Vendas/v2`, vendaBase(2, null));
-    banco.semear(`${LOJA}/Vendas/v3`, vendaBase(3, 'c1'));
+    banco.semear(`${LOJA}/Vendas/v3`, { ...vendaBase(3, 'c1'), legado: true });
     banco.semear(`${LOJA}/Vendas/v4`, { ...vendaBase(4, 'c1'), status: 'cancelada' });
     banco.semear(`${LOJA}/VendasCustos/v3`, {
       itens: [{ produtoId: 'p1', varianteId: 'p1', custoUnitarioCentavos: 400 }],
@@ -94,6 +99,7 @@ describe('consultaVendasV2 (F9-T02)', () => {
       { limite: 2, cursor: p1.proximoCursor },
     );
     expect(p2.vendas.map((v) => v.id)).toEqual(['v1']);
+    expect(p2.vendas[0]?.itens[0]?.custoUnitarioCentavos).toBe(0);
     expect(p2.temMais).toBe(false);
 
     const fonteVendedor = criarFonteDeHistoricoPaginadoV2({

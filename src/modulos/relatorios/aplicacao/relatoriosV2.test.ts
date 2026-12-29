@@ -69,12 +69,15 @@ function criarMock(
 }
 
 describe('criarServicosDeRelatorios (F9-T02, F9-T03)', () => {
-  it('vendedor (sem custo.ver) calcula KPIs pelos resumos sem ler vendas nem custos', async () => {
+  it('calcula os KPIs pelos resumos sem ler vendas nem custos', async () => {
     const { resumos, vendas, servicos } = criarMock();
-    const ind = await servicos.indicadores.calcular(
-      { origemId: TODAS_AS_ORIGENS, inicio: '2026-12-01', fim: '2026-12-17', categorias: [], colecoes: [] },
-      { veCusto: false },
-    );
+    const ind = await servicos.indicadores.calcular({
+      origemId: TODAS_AS_ORIGENS,
+      inicio: '2026-12-01',
+      fim: '2026-12-17',
+      categorias: [],
+      colecoes: [],
+    });
     expect(resumos.consultarPeriodo).toHaveBeenCalledWith('2026-12-01', '2026-12-17');
     expect(vendas.listarParaCalculo).not.toHaveBeenCalled();
     expect(ind).toEqual({
@@ -83,48 +86,67 @@ describe('criarServicosDeRelatorios (F9-T02, F9-T03)', () => {
       ticketCentavos: 2000,
       pedidos: 1,
       itens: 2,
-      lucroCentavos: null,
     });
   });
 
-  it('usa count() para múltiplas categorias e cálculo local para filtros combinados / sem categoria', async () => {
+  it('usa count() para múltiplas categorias e cálculo local, sem custo, para filtros combinados / sem categoria', async () => {
     const { vendas, servicos } = criarMock();
-    await servicos.indicadores.calcular(
-      { origemId: TODAS_AS_ORIGENS, inicio: '2026-12-01', fim: '2026-12-17', categorias: ['c1', 'c2'], colecoes: [] },
-      { veCusto: false },
-    );
+    await servicos.indicadores.calcular({
+      origemId: TODAS_AS_ORIGENS,
+      inicio: '2026-12-01',
+      fim: '2026-12-17',
+      categorias: ['c1', 'c2'],
+      colecoes: [],
+    });
     expect(vendas.contar).toHaveBeenCalledTimes(1);
 
-    const local = await servicos.indicadores.calcular(
-      {
+    const filtroLocal = {
+      origemId: TODAS_AS_ORIGENS,
+      inicio: '2026-12-01',
+      fim: '2026-12-17',
+      categorias: [SEM_CATEGORIA],
+      colecoes: [],
+    };
+    const local = await servicos.indicadores.calcular(filtroLocal);
+    // F14-T04.c (AF-50): os indicadores não leem custos; o lucro é à parte, sob pedido.
+    expect(vendas.listarParaCalculo).toHaveBeenCalledWith(filtroLocal, { veCusto: false });
+    expect(local).not.toHaveProperty('lucroCentavos');
+  });
+
+  it('o lucro é calculado sob pedido, com os custos, num período de até 92 dias (D-91, D-105)', async () => {
+    const { vendas, servicos } = criarMock();
+    // 2000 - 800 (custo) - 100 (taxa) - 200 (comissão) = 900
+    expect(
+      await servicos.indicadores.calcularLucro({
         origemId: TODAS_AS_ORIGENS,
         inicio: '2026-12-01',
         fim: '2026-12-17',
-        categorias: [SEM_CATEGORIA],
+        categorias: [],
         colecoes: [],
-      },
-      { veCusto: true },
-    );
+      }),
+    ).toEqual({ ok: true, valor: 900 });
+    expect(vendas.listarParaCalculo).toHaveBeenCalledWith(expect.objectContaining({ inicio: '2026-12-01' }), {
+      veCusto: true,
+    });
+
+    const longo = await servicos.indicadores.calcularLucro({
+      origemId: TODAS_AS_ORIGENS,
+      inicio: '2026-09-15', // 93 dias até 17/12
+      fim: '2026-12-17',
+      categorias: [],
+      colecoes: [],
+    });
+    const semInicio = await servicos.indicadores.calcularLucro({
+      origemId: TODAS_AS_ORIGENS,
+      inicio: '',
+      fim: '2026-12-17',
+      categorias: [],
+      colecoes: [],
+    });
+    for (const recusa of [longo, semInicio]) {
+      expect(recusa).toEqual({ ok: false, erro: { codigo: 'relatorios.periodoDoLucro', detalhes: { dias: 92 } } });
+    }
     expect(vendas.listarParaCalculo).toHaveBeenCalledTimes(1);
-    expect(local.lucroCentavos).toBe(0);
-  });
-
-  it('gerente (veCusto) calcula lucro e sem vendas retorna ZERO sem ler vendas', async () => {
-    const { vendas, servicos } = criarMock([]);
-    const vazio = await servicos.indicadores.calcular(
-      { origemId: TODAS_AS_ORIGENS, inicio: '2026-12-01', fim: '2026-12-17', categorias: [], colecoes: [] },
-      { veCusto: true },
-    );
-    expect(vazio.lucroCentavos).toBe(0);
-    expect(vendas.listarParaCalculo).not.toHaveBeenCalled();
-
-    const cheio = criarMock();
-    const comLucro = await cheio.servicos.indicadores.calcular(
-      { origemId: TODAS_AS_ORIGENS, inicio: '2026-12-01', fim: '2026-12-17', categorias: [], colecoes: [] },
-      { veCusto: true },
-    );
-    // 2000 - 800 (custo) - 100 (taxa) - 200 (comissão) = 900
-    expect(comLucro.lucroCentavos).toBe(900);
   });
 
   it('ranking de categorias do PDV lê resumos dos últimos 6 meses e usa cache diário', async () => {

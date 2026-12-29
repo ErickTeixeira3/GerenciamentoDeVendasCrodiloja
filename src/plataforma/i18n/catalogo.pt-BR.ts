@@ -18,6 +18,7 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'erro.dados.invalidos': 'Dados inválidos para gravar.',
   'erro.documento.existente': 'Já existe um registro com este identificador. Tente de novo.',
   'erro.vendas.naoEncontrada': 'Venda não encontrada.',
+  'erro.relatorios.periodoDoLucro': 'O lucro é calculado para um período de até 92 dias.',
   'erro.vendas.jaCancelada':
     'Esta venda já foi cancelada (em outro aparelho ou por outra pessoa). O estoque não foi estornado de novo.',
   'erro.vendas.canceladaNaoEdita':
@@ -279,6 +280,10 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'vendas.historico.itens': 'ITENS VENDIDOS',
   'vendas.historico.unidades': '{n} un.',
   'vendas.historico.lucro': 'LUCRO BRUTO ESTIMADO',
+  'vendas.historico.calcularLucro': 'Calcular lucro',
+  'vendas.historico.recalcularLucro': 'Recalcular',
+  'vendas.historico.calculandoLucro': 'Calculando…',
+  'vendas.historico.lucroPeriodo': 'Para o lucro, escolha um período de até {dias} dias.',
   'vendas.historico.nenhumaVenda': 'Nenhuma venda registrada ainda',
   'vendas.historico.nenhumaVendaDica': 'Faça sua primeira venda na aba PDV para ver os pedidos aqui!',
   'vendas.historico.nenhumaNoFiltro': 'Nenhuma venda encontrada com os filtros selecionados',

@@ -260,6 +260,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0234](#r-0234) | 2026-12-28 | F14-T03.d | E2E do limite do plano (`tests/e2e/limites.spec.ts`, `@SHELL-41`) com um plano de teste de limite baixo (opção `limites` dos dados sintéticos): o "N de M" e o plano cheio nos produtos, o depósito sem conexão e a foto que volta e conta de novo (D-87); sem limite, nada muda; F14-T03 concluída (AF-28) | Não |
 | [R-0235](#r-0235) | 2026-12-28 | F14-T04.a | Medidor de custo no adaptador do Firestore, só no build do emulador (`medidorDeCusto.ts`: leituras cobradas, pedidos e escritas por coleção), e o E2E `custoDeLeituras.spec.ts`, com o relatório de custo por fluxo de hoje: o PDV ouve `Estoques` (AF-30) e o histórico relê as vendas e os `VendasCustos` a cada venda (AF-50); subtarefas da T04 no plano | Não |
 | [R-0236](#r-0236) | 2026-12-29 | F14-T04.b | Coleção sob demanda na store (`sobDemanda` e `ligar`): o listener de `Estoques` só fica ligado enquanto uma tela que mostra os saldos está aberta, e o PDV não o ouve; uma venda não custa leitura a nenhum PDV (AF-30); respostas do usuário sobre o período do lucro e a medição só no emulador | Não |
+| [R-0237](#r-0237) | 2026-12-29 | F14-T04.c | Lucro do período sob pedido ("Calcular lucro", até 92 dias, "Recalcular" depois de vendas novas) e histórico nos últimos 31 dias (D-105, nova); os indicadores não leem mais as vendas para o lucro, e o `VendasCustos` só é lido nas vendas migradas (AF-50): abrir o histórico 12 → 9 leituras, uma venda com ele aberto 11 → 7 | Não |
 
 ## Modelo de entrada
 
@@ -8630,3 +8631,91 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T04.c: o lucro sob pedido, com as respostas acima.
+
+## R-0237
+
+**2026-12-29 · F14-T04.c · O lucro do período sob pedido, até 92 dias, o histórico nos últimos 31 dias e o `VendasCustos` só das vendas migradas (D-105; AF-50)**
+
+- **Decisões e IDs:**
+  - F14-T04, subtarefa c;
+  - D-91: o lucro sob pedido, com o período máximo confirmado pelo usuário;
+  - **D-105 (nova, no plano):** o período do histórico e o do lucro, pelas respostas do usuário registradas na R-0236;
+  - AF-50: os custos do histórico que a projeção não conta;
+  - VENHIS-02 e VENHIS-07: mudança visível, com o diagnóstico e a matriz atualizados;
+  - D-29 (lucro só para quem vê custo) e DoD-17.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0237)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **A D-105, como foi interpretada** (o usuário pode corrigi-la):
+  - o histórico abre nos últimos 31 dias até hoje (antes, 90);
+  - o lucro é calculado no botão "Calcular lucro", direto e sem confirmação, para o período do filtro, de até 92 dias (o fim menos o início);
+  - acima de 92 dias, ou sem uma das datas, o botão fica desligado, com o motivo "Para o lucro, escolha um período de até 92 dias.";
+  - o valor vale para o filtro em que foi pedido, e outro filtro volta ao botão;
+  - uma venda, edição ou cancelamento no período depois do cálculo mantém o valor na tela, com o botão "Recalcular". O lucro não relê as vendas sozinho;
+  - não há configuração nova, nem por empresa nem por plano.
+- **O que foi feito:**
+  1. **O período** (`src/modulos/vendas/dominio/periodoDoHistorico.ts`, novo, exportado pelo `publico/dominio`):
+     - `DIAS_DO_PERIODO_PADRAO = 31` e `DIAS_MAXIMOS_DO_LUCRO = 92`;
+     - `diasDoPeriodo(inicio, fim)`, pelos dias em UTC, que devolve `null` sem data ou com data inválida;
+     - `periodoCabeNoLucro(inicio, fim)`.
+  2. **A porta** (`src/modulos/vendas/aplicacao/relatoriosPortas.ts`):
+     - o `IndicadoresDeVendas` perdeu o `lucroCentavos`;
+     - o `calcular(filtro)` perdeu a opção `veCusto`;
+     - entrou o `calcularLucro(filtro): Promise<Result<Centavos>>`, que recusa um período fora do limite com o código `relatorios.periodoDoLucro`.
+  3. **O serviço** (`src/modulos/relatorios/aplicacao/relatoriosV2.ts`):
+     - os indicadores pelos resumos não leem mais as vendas para o lucro;
+     - o modo local (filtros combinados ou "sem categoria") lê as vendas sem custo;
+     - o `calcularLucro` confere o período, lê as vendas do período com custo e calcula pelo domínio (`calcularIndicadoresDoHistorico`).
+  4. **A consulta** (`src/modulos/vendas/infra/consultaVendasV2.ts`): o `VendasCustos` é lido só nas vendas com `legado: true`. Só a migração grava esse documento (`esquemas.ts`). As vendas v2 usam o histórico de custos do produto, e ler o documento que não existe também era cobrado.
+  5. **O histórico** (`src/modulos/vendas/ui/historico/useHistorico.ts`):
+     - o padrão de 31 dias;
+     - o `lucro` (`LucroDoHistorico`), só com `custo.ver`, com estes campos: `valor`, `calculando`, `desatualizado`, `cabe`, `erro` e `calcular`;
+     - o pedido guarda a chave do filtro e a versão das mudanças do período. Uma recusa ou uma falha da leitura vira o texto do erro, pelo `mensagemDoErro`;
+     - sem o serviço de relatórios, o pedido lê as vendas do período pela consulta paginada (`listarParaCalculo` com custo).
+  6. **O cartão** (`IndicadoresDoHistorico.tsx` e o `.module.css`):
+     - o `CartaoDoLucro` tem o botão (calcular, "Calculando…" ou "Recalcular"), o aviso do período e o erro;
+     - o slot dos relatórios (`SlotIndicadoresDoHistorico.tsx`) e a tela passam o `lucro`;
+     - o `LucroDoHistorico` é exportado pelo `publico/ui`;
+     - os textos novos estão em `catalogo.pt-BR.ts`: `vendas.historico.calcularLucro`, `recalcularLucro`, `calculandoLucro`, `lucroPeriodo` e `erro.relatorios.periodoDoLucro`.
+- **Custo medido** (`tests/e2e/custoDeLeituras.spec.ts`; as asserções do AF-50 foram invertidas e marcadas `[AF-50 corrigido]`, e há um passo novo, o pedido do lucro):
+
+  | Fluxo | Antes (R-0236) | Agora |
+  |---|---:|---:|
+  | Abrir a aba Vendas (quem vê custo) | 12 (com `VendasCustos` 2) | 9 (`Resumos` 6, `Estoques` 2, `Vendas` 1) |
+  | Pedir o lucro (31 dias, origem Alpha) | (junto com a abertura) | 1 (`Vendas` 1) |
+  | Uma venda noutro aparelho, com a aba Vendas aberta e o lucro calculado | 11 (relia as vendas do período e os custos) | 7 (`Resumos` 4, `Vendas` 2 da página, `Estoques` 1), e o botão "Recalcular" aparece |
+
+  A abertura, a venda e a repercussão no PDV não mudaram: 40, 44, 0 e 0 leituras.
+- **Testes:**
+  - `periodoDoHistorico.test.ts` (4 casos, novo);
+  - `useHistorico.test.ts` (3 casos, novo):
+    - abre nos 31 dias, calcula só no pedido, marca o lucro desatualizado depois de uma venda e recalcula, e outro período volta ao botão;
+    - acima de 92 dias não calcula, e a recusa e a falha aparecem;
+    - sem o serviço de relatórios, lê com custo; sem `custo.ver`, não há lucro;
+  - `relatoriosV2.test.ts`: os casos de indicadores sem lucro e um caso novo do `calcularLucro` (900 centavos, a recusa com 93 dias e sem início);
+  - `consultaVendasV2.test.ts`: a v3 passou a `legado: true`, e um `VendasCustos` semeado na v1, que não é migrada, fica de fora (custo 0);
+  - `TelaDoHistorico.test.tsx`:
+    - o lucro sai no clique;
+    - o início padrão passou de `2026-09-13` para `2026-11-11` (31 dias);
+    - caso novo D-105: com o fim em 11/12, o botão fica ligado com o início em 10/09 (92 dias) e desligado com o motivo em 09/09 e sem início;
+  - `tests/unidade/acessibilidade.test.tsx`: o cartão com o lucro e o "Recalcular";
+  - `tests/e2e/vendas.spec.ts`:
+    - "Calcular lucro" antes de cada valor, e de novo depois de mudar o filtro;
+    - o comentário dos 31 dias;
+    - sem data inicial, o botão fica desligado, com o motivo.
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:estilos`, `check:tamanho` e `check:dependencias`: ok;
+  - `knip`: 0;
+  - `check:bundle`: depois do login, 262,08 kB, 76 B acima do limite de 262; o total, 480,84 kB, acima dos 480. Os limites subiram para 263 e 482 em `.size-limit.mjs`, com a anotação desta entrada (D-79). Abertura: 139,74 kB, de 140;
+  - `vitest run`: 245 arquivos e 1.332 testes aprovados;
+  - `npm run test:integracao`: 9 arquivos e 57 testes aprovados;
+  - `npm run test:e2e -- vendas.spec.ts custoDeLeituras.spec.ts fase8.spec.ts`: 18 aprovados;
+  - `npm run test:e2e`: 83 aprovados (9,6 min);
+  - o `verify` roda no pre-commit.
+- **Documentos:**
+  - plano: a D-105 na tabela de decisões; F14-T04 em andamento, com a T04.a, a T04.b e a T04.c concluídas;
+  - diagnóstico: as notas "Mudou no R-0237" na VENHIS-02 e na VENHIS-07;
+  - matriz: a VENHIS-02 e a VENHIS-07 com o texto novo e os testes desta entrada.
+- **MAPA:** linha nova "o lucro do período calculado junto com os indicadores".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado. Quando a R12 sair, quem vê custo vai precisar clicar para ver o lucro, e o histórico vai abrir nos últimos 31 dias.
+- **Como reverter:** `git revert` do commit. A D-105 fica no plano até uma decisão nova.
+- **Pendências geradas:** F14-T04.d: o `ops:cota` com o custo medido e o §10 refeito.
