@@ -9,6 +9,8 @@ import { ESQUEMA_DO_RESUMO } from '@modulos/relatorios/infra/esquemas';
 import { ESQUEMA_DA_VENDA } from '@modulos/vendas/infra/esquemas';
 import { FORMATOS_DAS_COLECOES } from '@app/formatosDasColecoes';
 import { RESUMOS, SCHEMA_VERSAO_DO_RESUMO } from '@modulos/relatorios/colecoes';
+import { DEPOSITOS, SCHEMA_VERSAO_DO_DEPOSITO } from '@modulos/estoque/colecoes';
+import { SCHEMA_VERSAO_DOS_ALERTAS } from '@plataforma/modulo.dados';
 import { SCHEMA_VERSAO_V2 } from '@plataforma/infra/esquemas/base';
 import { lerNoFormato } from '@plataforma/infra/esquemas/formato';
 import { conferirEsquemas } from '@plataforma/registros/colecoes';
@@ -54,9 +56,16 @@ describe('formatos de leitura do app (F14-T01; AF-26, D-100)', () => {
         expect({ chave, v, conversao: typeof formato.conversoes[v] }).toEqual({ chave, v, conversao: 'function' });
       }
     }
-    // Só os resumos gravam outra versão (F11-T06); as outras coleções gravam a 2 (`SCHEMA_VERSAO_GRAVADA`).
+    // Os resumos gravam a 3 (F11-T06). Os depósitos e os alertas leem a 3, com o estoque mínimo (F14-T06, E-27), e
+    // gravam a 2 até ele ser construído; as outras coleções leem e gravam a 2 (`SCHEMA_VERSAO_GRAVADA`).
     const outras = Object.values(FORMATOS_DAS_COLECOES).filter((f) => f.versaoAtual !== SCHEMA_VERSAO_V2);
-    expect(outras.map((f) => [f.colecao, f.versaoAtual])).toEqual([[RESUMOS, SCHEMA_VERSAO_DO_RESUMO]]);
+    expect(outras.map((f) => [f.colecao, f.versaoAtual]).sort()).toEqual(
+      [
+        [RESUMOS, SCHEMA_VERSAO_DO_RESUMO],
+        [DEPOSITOS, SCHEMA_VERSAO_DO_DEPOSITO],
+        ['empresa/Configuracoes/alertas', SCHEMA_VERSAO_DOS_ALERTAS],
+      ].sort(),
+    );
   });
 });
 

@@ -16,6 +16,7 @@ import {
   ESQUEMA_DO_USO_DO_MES,
   ESQUEMA_DO_USUARIO,
   ESQUEMA_DOS_ALERTAS,
+  CONVERSOES_DOS_ALERTAS,
 } from './infra/esquemas/plataforma';
 import {
   COLECAO_DE_AUDITORIA,
@@ -31,6 +32,7 @@ import {
   COLECAO_DO_USO_ATUAL,
   COLECAO_DO_USO_DO_MES,
   COLECAO_DOS_ALERTAS,
+  SCHEMA_VERSAO_DOS_ALERTAS,
 } from './modulo.dados';
 import { criarManifestoDeEsquemas } from './registros/colecoes';
 
@@ -47,5 +49,8 @@ export const ESQUEMAS_DA_PLATAFORMA = criarManifestoDeEsquemas([
   [COLECAO_DO_USO_ATUAL, { esquema: ESQUEMA_DO_USO_ATUAL }],
   [COLECAO_DO_USO_DO_MES, { esquema: ESQUEMA_DO_USO_DO_MES }],
   [COLECAO_DE_AUDITORIA, { esquema: ESQUEMA_DA_AUDITORIA }],
-  [COLECAO_DOS_ALERTAS, { esquema: ESQUEMA_DOS_ALERTAS }],
+  [
+    COLECAO_DOS_ALERTAS,
+    { esquema: ESQUEMA_DOS_ALERTAS, versaoAtual: SCHEMA_VERSAO_DOS_ALERTAS, conversoes: CONVERSOES_DOS_ALERTAS },
+  ],
 ]);

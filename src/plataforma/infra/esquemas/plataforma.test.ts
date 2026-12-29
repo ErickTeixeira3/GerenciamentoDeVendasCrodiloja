@@ -35,6 +35,7 @@ import {
   ESQUEMA_DO_USO_DO_MES,
   ESQUEMA_DO_USUARIO,
   ESQUEMA_DOS_ALERTAS,
+  CONVERSOES_DOS_ALERTAS,
 } from './plataforma';
 
 const SEM_LIMITES = { lojas: null, produtos: null, depositos: null, membros: null, fotos: null, vendasMes: null };
@@ -244,6 +245,18 @@ describe('esquemas v2 da plataforma (contrato)', () => {
       { ...METADADOS_NEUTROS, validade: { ativo: false, diasAntecedencia: 30 } },
       { validade: { ativo: false } },
     );
+    // E-27 (F14-T06): na schemaVersao 3, o `estoqueMinimo` opcional liga o aviso de reposição; a 2 vira 3 na leitura.
+    conferirContratoDoEsquema(
+      ESQUEMA_DOS_ALERTAS,
+      {
+        ...METADADOS_NEUTROS,
+        schemaVersao: 3,
+        validade: { ativo: false, diasAntecedencia: 30 },
+        estoqueMinimo: { ativo: true },
+      },
+      { estoqueMinimo: { ativo: true, dias: 3 } },
+    );
+    expect(CONVERSOES_DOS_ALERTAS[2]({ ...METADADOS_NEUTROS })).toEqual({ ...METADADOS_NEUTROS, schemaVersao: 3 });
   });
 });
 

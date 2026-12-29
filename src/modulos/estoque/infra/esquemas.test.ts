@@ -9,6 +9,7 @@ import {
   REGISTRO_NEUTRO,
 } from '../../../../tests/suporte/esquemas';
 import {
+  depositoDaVersao2,
   ESQUEMA_DA_CONFIG_DO_ESTOQUE,
   ESQUEMA_DO_DEPOSITO,
   ESQUEMA_DO_ESTOQUE,
@@ -37,6 +38,20 @@ describe('esquemas v2 do estoque (contrato)', () => {
       { ...METADADOS_NEUTROS, nome: 'Loja', descricao: '', lojaIds: ['principal'] },
       { lojaIds: 'principal' },
     );
+    // E-27 (F14-T06): na schemaVersao 3, o mínimo de cada variante, inteiro e não negativo; a 2 vira 3 sem mudar nada.
+    const comMinimo = { ...METADADOS_NEUTROS, schemaVersao: 3, nome: 'Feira', descricao: '', lojaIds: ['principal'] };
+    conferirContratoDoEsquema(
+      ESQUEMA_DO_DEPOSITO,
+      { ...comMinimo, estoqueMinimo: { p1: 5, p2: 0 } },
+      { estoqueMinimo: { p1: -1 }, lojaIds: 'principal' },
+    );
+    expect(ESQUEMA_DO_DEPOSITO.safeParse({ ...comMinimo, estoqueMinimo: { p1: 1.5 } }).success).toBe(false);
+    expect(ESQUEMA_DO_DEPOSITO.safeParse(comMinimo).success).toBe(true);
+    expect(depositoDaVersao2({ ...METADADOS_NEUTROS, nome: 'Loja' })).toEqual({
+      ...METADADOS_NEUTROS,
+      nome: 'Loja',
+      schemaVersao: 3,
+    });
     conferirContratoDoEsquema(
       ESQUEMA_DA_CONFIG_DO_ESTOQUE,
       { ...METADADOS_NEUTROS, depositoPadraoId: 'd1' },

@@ -22,6 +22,7 @@ import {
   MOVIMENTOS_DE_ESTOQUE,
 } from '../colecoes';
 import { ESQUEMAS_DO_ESTOQUE } from '../modulo.esquemas';
+import { METADADOS_NEUTROS } from '../../../../tests/suporte/esquemas';
 import { depositosEmOrdem } from '../dominio/deposito';
 import { criarRepositoriosDoEstoqueV2 } from './repositoriosV2';
 
@@ -119,6 +120,31 @@ describe('estoque v2: depósitos', () => {
     });
     expect(banco.ler(`${DA_EMPRESA}/Uso/atual`)).toMatchObject({ depositos: 2 });
     conferirEsquemas(banco);
+  });
+
+  it('E-27 (F14-T06): o estoqueMinimo da schemaVersao 3 chega à entidade, e editar o depósito o mantém', async () => {
+    const { banco, estoque } = preparar();
+    const minimo = { p1: 5, p2: 0 };
+    banco.semear(`${DA_EMPRESA}/Depositos/feira`, {
+      ...METADADOS_NEUTROS,
+      schemaVersao: 3,
+      nome: 'Feira',
+      descricao: '',
+      lojaIds: ['loja1'],
+      estoqueMinimo: { ...minimo, p3: -1 },
+    });
+    const [feira] = await primeiraLista(valoresDe(estoque.depositos.ouvir));
+    expect(feira).toMatchObject({ id: 'feira', estoqueMinimo: minimo });
+    // O app desta versão grava a 2 e não conhece o mínimo, mas a edição parcial não o apaga (expand, D-64).
+    ok(await estoque.depositos.atualizar('feira', { nome: 'Feira de março' }));
+    expect(banco.ler(`${DA_EMPRESA}/Depositos/feira`)).toMatchObject({
+      nome: 'Feira de março',
+      schemaVersao: 3,
+      estoqueMinimo: { ...minimo, p3: -1 },
+    });
+    const criado = ok(await estoque.depositos.criar({ nome: 'Novo' }));
+    expect(banco.ler(`${DA_EMPRESA}/Depositos/${criado.id}`)).toMatchObject({ schemaVersao: 2 });
+    expect(banco.ler(`${DA_EMPRESA}/Depositos/${criado.id}`)).not.toHaveProperty('estoqueMinimo');
   });
 
   it('o limite do plano nega o cadastro e a restauração acima dele (DoD-28); excluir devolve o uso', async () => {

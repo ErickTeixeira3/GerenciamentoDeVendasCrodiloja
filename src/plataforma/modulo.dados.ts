@@ -25,6 +25,11 @@ export const COLECAO_DO_USO_ATUAL = declararColecao('empresa', 'Uso', { dono, do
 export const COLECAO_DO_USO_DO_MES = declararColecao('empresa', 'Uso', { dono });
 export const COLECAO_DE_AUDITORIA = declararColecao('empresa', 'Auditoria', { dono });
 export const COLECAO_DOS_ALERTAS = declararColecao('empresa', 'Configuracoes', { dono, documento: 'alertas' });
+/**
+ * A `schemaVersao` da configuração dos alertas que o app lê (F14-T06, E-27; D-64): a 3 traz o `estoqueMinimo`,
+ * opcional, para ligar o aviso de reposição como o da validade. O app grava a 2 até o aviso ser construído.
+ */
+export const SCHEMA_VERSAO_DOS_ALERTAS = 3;
 
 // ——— Reservadas (§2.6, D-65): declaradas, sem esquema; as regras negam tudo até o recurso existir ———
 export const COLECOES_RESERVADAS: readonly DeclaracaoDeColecao[] = [

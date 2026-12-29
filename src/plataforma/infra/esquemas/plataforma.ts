@@ -17,10 +17,13 @@ import {
   NOME,
   POSITIVO,
   registroDeCriacao,
+  SCHEMA_VERSAO_V2,
   texto,
   UID,
   versaoDaEntidade,
 } from './base';
+import type { Dados } from '../../aplicacao/unidadeDeTrabalho';
+import { SCHEMA_VERSAO_DOS_ALERTAS } from '../../modulo.dados';
 
 // ——— Globais ———
 
@@ -204,7 +207,19 @@ export const ESQUEMA_DA_AUDITORIA = registroDeCriacao({
   dia: z.optional(z.nullable(DIA)),
 });
 
-/** `Empresas/{e}/Configuracoes/alertas` (D-61): fontes de alerta, todas desligadas até o aviso existir. */
-export const ESQUEMA_DOS_ALERTAS = entidadeEditavel({
-  validade: z.strictObject({ ativo: z.boolean(), diasAntecedencia: NAO_NEGATIVO }),
-});
+/**
+ * `Empresas/{e}/Configuracoes/alertas` (D-61): fontes de alerta, todas desligadas até o aviso existir. Na
+ * `schemaVersao` 3 (F14-T06, E-27), o `estoqueMinimo` opcional, que liga o aviso de reposição; ausente = desligado.
+ */
+export const ESQUEMA_DOS_ALERTAS = entidadeEditavel(
+  {
+    validade: z.strictObject({ ativo: z.boolean(), diasAntecedencia: NAO_NEGATIVO }),
+    estoqueMinimo: z.optional(z.strictObject({ ativo: z.boolean() })),
+  },
+  { versoes: [SCHEMA_VERSAO_V2, SCHEMA_VERSAO_DOS_ALERTAS] },
+);
+
+/** As conversões dos alertas: da 2 para a 3, só a versão muda, porque o `estoqueMinimo` é opcional (E-27). */
+export const CONVERSOES_DOS_ALERTAS = {
+  [SCHEMA_VERSAO_V2]: (dados: Dados): Dados => ({ ...dados, schemaVersao: SCHEMA_VERSAO_DOS_ALERTAS }),
+} as const;

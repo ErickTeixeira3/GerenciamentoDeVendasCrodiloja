@@ -4,6 +4,11 @@ import { chaveDaColecao, declararColecao } from '@plataforma/registros/colecoes'
 
 export const COLECAO_DE_DEPOSITOS = declararColecao('empresa', 'Depositos', { dono: 'estoque' });
 export const DEPOSITOS = chaveDaColecao(COLECAO_DE_DEPOSITOS);
+/**
+ * A `schemaVersao` dos depósitos que o app lê (F14-T06, E-27; D-64): a 3 traz o `estoqueMinimo`, opcional. O app
+ * continua gravando a 2 até o estoque mínimo ser construído; as regras e a leitura aceitam a 3 antes (expand).
+ */
+export const SCHEMA_VERSAO_DO_DEPOSITO = 3;
 
 // Modelo v2 (F6-T01.b): só existem no layout `empresas` (F6-T02).
 /** Um contador por depósito (D-43): saldo por variante e por lote. */

@@ -43,14 +43,26 @@ import {
 import { CONFIGURACAO_DO_ESTOQUE, DEPOSITOS, ESTOQUES, MOVIMENTOS_DE_ESTOQUE } from '../colecoes';
 import type { Deposito, SaldosPorDeposito } from '../dominio/deposito';
 
+/** O `estoqueMinimo` gravado (E-27, `schemaVersao` 3), só com os inteiros não negativos; sem o campo, `null`. */
+const estoqueMinimoDe = (valor: unknown): Readonly<Record<string, number>> | null =>
+  typeof valor === 'object' && valor !== null && !Array.isArray(valor)
+    ? Object.fromEntries(
+        Object.entries(valor).filter((par): par is [string, number] => Number.isInteger(par[1]) && par[1] >= 0),
+      )
+    : null;
+
 /** O depósito v2 como o código novo o vê; `padrao` é o depósito que a configuração da loja aponta. */
-const depositoDeV2 = (id: string, dados: Dados, padraoId: unknown): Deposito => ({
-  id,
-  nome: (typeof dados['nome'] === 'string' && dados['nome']) || 'Depósito sem nome',
-  descricao: typeof dados['descricao'] === 'string' ? dados['descricao'] : '',
-  padrao: id === padraoId,
-  excluido: Boolean(dados['excluido']),
-});
+const depositoDeV2 = (id: string, dados: Dados, padraoId: unknown): Deposito => {
+  const estoqueMinimo = estoqueMinimoDe(dados['estoqueMinimo']);
+  return {
+    id,
+    nome: (typeof dados['nome'] === 'string' && dados['nome']) || 'Depósito sem nome',
+    descricao: typeof dados['descricao'] === 'string' ? dados['descricao'] : '',
+    padrao: id === padraoId,
+    excluido: Boolean(dados['excluido']),
+    ...(estoqueMinimo ? { estoqueMinimo } : {}),
+  };
+};
 
 /** O depósito novo, como a tela de depósitos o envia (F13-T07: só o objeto; antes, também o nome em texto). */
 export interface DadosDoNovoDeposito {

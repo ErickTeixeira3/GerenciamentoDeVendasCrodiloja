@@ -8,6 +8,11 @@ export interface Deposito {
   readonly descricao: string;
   readonly padrao: boolean;
   readonly excluido: boolean;
+  /**
+   * O mínimo de cada variante neste depósito, na menor unidade (E-27, preparado na F14-T06): o ponto de encaixe do
+   * aviso de reposição, uma fonte de alerta como a da validade. Ausente = nenhuma variante tem mínimo.
+   */
+  readonly estoqueMinimo?: Readonly<Record<string, number>>;
 }
 
 /** Saldo por depósito e por variante, só dos depósitos da loja da sessão (`Estoques/{depositoId}.porVariante`). */

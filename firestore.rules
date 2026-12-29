@@ -429,12 +429,13 @@ service cloud.firestore {
     }
 
     function esquemaEmpresaConfiguracoesAlertas(d) {
-      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'validade'])
-        && d.keys().size() == 10
-        && d.schemaVersao == 2
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'validade', 'estoqueMinimo'])
+        && d.keys().hasAll(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'validade'])
+        && ((d.schemaVersao == 2) || (d.schemaVersao == 3))
         && d.validade is map
         && d.validade.keys().hasOnly(['ativo', 'diasAntecedencia'])
-        && d.validade.keys().size() == 2;
+        && d.validade.keys().size() == 2
+        && (!('estoqueMinimo' in d) || d.estoqueMinimo is map && d.estoqueMinimo.keys().hasOnly(['ativo']) && d.estoqueMinimo.keys().size() == 1);
     }
 
     function esquemaEmpresaConvites(d) {
@@ -450,14 +451,15 @@ service cloud.firestore {
     }
 
     function esquemaEmpresaDepositos(d) {
-      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'descricao', 'lojaIds'])
-        && d.keys().size() == 12
-        && d.schemaVersao == 2
+      return d.keys().hasOnly(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'descricao', 'lojaIds', 'estoqueMinimo'])
+        && d.keys().hasAll(['criadoEm', 'criadoPorUid', 'atualizadoEm', 'atualizadoPorUid', 'versao', 'schemaVersao', 'excluido', 'excluidoEm', 'excluidoPorUid', 'nome', 'descricao', 'lojaIds'])
+        && ((d.schemaVersao == 2) || (d.schemaVersao == 3))
         && d.nome is string
         && d.nome.size() <= 200
         && d.descricao is string
         && d.descricao.size() <= 500
-        && d.lojaIds is list;
+        && d.lojaIds is list
+        && (!('estoqueMinimo' in d) || d.estoqueMinimo is map);
     }
 
     function esquemaEmpresaEstoques(d) {

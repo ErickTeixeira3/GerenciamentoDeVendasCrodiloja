@@ -267,6 +267,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0241](#r-0241) | 2026-12-29 | F14-T05.b | Os repositórios devolvem a leitura que falha com o motivo, e não como "não existe", acesso negado ou vazio (empresa, criação de empresa, equipe, admin, `ErrosApp`, perfil do usuário, custo das vendas migradas e a claim de admin; AF-51), e a exportação falha com a coleção que não pôde ser lida (AF-31); `exigirExistente` em `erros.ts` | Não |
 | [R-0242](#r-0242) | 2026-12-29 | F14-T05.c | As telas mostram a leitura que falha, com o motivo, e nenhum `catch` descarta o erro: histórico, indicadores, Equipe, Empresa, painel da plataforma, movimentos, foto, link do convite e entrada na loja (AF-31, AF-51; SHELL-42); `useLeituras` e `AvisoDeFalha` na plataforma | Não |
 | [R-0243](#r-0243) | 2026-12-29 | F14-T06.a | O status da venda diz se ela pode ser editada (`recusaDaEdicao`; o estado desconhecido não é editado), e a edição consulta o registro (E-06, AF-52); teste de encaixe do `ImportadorDePlanilha` (E-28); consulta de vendas por edição pelo índice do `edicaoId` (E-25, AF-32) | Não |
+| [R-0244](#r-0244) | 2026-12-29 | F14-T06.b | Estoque mínimo preparado (E-27): depósitos e alertas na `schemaVersao` 3, com o `estoqueMinimo` opcional, a conversão da 2 na leitura e as regras que o aceitam antes do app que o grava; teste de encaixe da fonte de alerta | Não |
 
 ## Modelo de entrada
 
@@ -9076,3 +9077,53 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** T06.b a T06.d.
+
+## R-0244
+
+**2026-12-29 · F14-T06.b · Estoque mínimo preparado nos depósitos e nos alertas, na `schemaVersao` 3, com as regras que o aceitam antes do app que o grava (AF-32; E-27)**
+
+- **Decisões e IDs:**
+  - F14-T06, subtarefa b;
+  - E-27 (plano §2.6, Q-31): "`estoqueMinimo` opcional por variante e depósito, e uma fonte de alerta pelo mesmo mecanismo da validade";
+  - D-64 e AGENTS §2.15: campo novo opcional, com valor padrão, que sobe a `schemaVersao`; as regras aceitam o campo antes do app que o grava;
+  - D-100 (F14-T01): a leitura converte a versão anterior pela `schemaVersao` declarada por coleção;
+  - AGENTS §2.14 e DoD-26: só o ponto de encaixe e o teste;
+  - D-18: nada muda para quem usa.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0244)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Depósitos** (`Lojas/{l}/Depositos`, módulo `estoque`):
+     - `SCHEMA_VERSAO_DO_DEPOSITO = 3` (`src/modulos/estoque/colecoes.ts`), com a nota de que o app continua gravando a 2;
+     - `ESQUEMA_DO_DEPOSITO` (`infra/esquemas.ts`) aceita as versões 2 e 3 e o `estoqueMinimo` opcional, um mapa da variante para o mínimo (inteiro ≥ 0, `mapaPorId(NAO_NEGATIVO)`), na menor unidade;
+     - `depositoDaVersao2` e `CONVERSOES_DO_DEPOSITO`: o documento da versão 2 é lido como o da 3 sem o mínimo. O manifesto (`modulo.esquemas.ts`) declara a `versaoAtual` 3 e a conversão;
+     - `Deposito.estoqueMinimo?` (`dominio/deposito.ts`) e o mapeamento (`infra/repositoriosV2.ts`): o `estoqueMinimoDe` passa só os inteiros ≥ 0, e o depósito sem o campo fica sem ele;
+     - a edição (`atualizarParcial`) não mexe na `schemaVersao` nem nos campos que não grava: o depósito da versão 3 segue na 3, com o mínimo; o depósito novo continua sendo gravado na 2, sem o campo.
+  2. **Alertas** (`Empresas/{e}/Configuracoes/alertas`, plataforma):
+     - `SCHEMA_VERSAO_DOS_ALERTAS = 3` (`src/plataforma/modulo.dados.ts`);
+     - `ESQUEMA_DOS_ALERTAS` (`infra/esquemas/plataforma.ts`) aceita as versões 2 e 3 e o `estoqueMinimo: { ativo }` opcional, que liga a fonte de alerta como o `validade.ativo` liga a da validade (`fontesLigadas`, F14-T02.c); `CONVERSOES_DOS_ALERTAS` e o manifesto (`plataforma/modulo.esquemas.ts`).
+  3. **Regras** (`npm run rules:gerar`; `firestore.rules`, de 1.579 para 1.581 linhas):
+     - `esquemaEmpresaDepositos` e `esquemaEmpresaConfiguracoesAlertas` aceitam a `schemaVersao` 2 ou 3 e o `estoqueMinimo` opcional (mapa; nos alertas, só com a chave `ativo`). Quem pode gravar não muda.
+  4. **Teste de encaixe** (`tests/extensao/estoqueMinimo.test.ts`, novo): uma fonte de alerta registrada só no teste lê o `estoqueMinimo` dos depósitos e os saldos da sessão (`criarColecoesDaSessao`) e, pelo `observarAlertas`, avisa a variante abaixo do mínimo só com o `estoqueMinimo.ativo` na configuração; acompanha os saldos e ignora o depósito sem o campo e o excluído.
+- **Limitações registradas:**
+  - nem as regras nem o esquema prendem o `estoqueMinimo` à versão 3: um documento da versão 2 com o campo também é aceito. Não há quem grave o campo hoje;
+  - como na validade, as regras conferem as chaves dos mapas, não o tipo dos valores (o mínimo de cada variante e o `ativo`). O tipo é conferido na leitura, pelo esquema, e o mapeamento descarta o mínimo inválido;
+  - quando a fonte do estoque mínimo for construída, a sessão vai ouvir os saldos o tempo todo: o `observarAlertas` assina todas as coleções da sessão, inclusive as sob demanda (F14-T04.b). O custo entra na projeção do §10 dessa tarefa.
+- **Mudança visível:** nenhuma. Nenhum documento tem o campo e nenhuma fonte de alerta está registrada.
+- **Testes:**
+  - `src/modulos/estoque/infra/esquemas.test.ts`: o contrato do depósito na versão 3 com o mínimo, o mínimo fracionário recusado e a conversão da versão 2;
+  - `src/modulos/estoque/infra/repositoriosV2.test.ts`: o documento da versão 3 semeado chega à entidade com o mínimo; editar o nome o mantém, na versão 3; o depósito novo sai na versão 2, sem o campo;
+  - `src/plataforma/infra/esquemas/plataforma.test.ts`: o contrato dos alertas na versão 3 e a conversão da 2;
+  - `tests/unidade/esquemas.test.ts`: as coleções com `versaoAtual` acima da 2 passam a ser os resumos, os depósitos e os alertas;
+  - `tests/rules/v2/estoqueMinimo.test.ts` (novo): o depósito da versão 3 com o mínimo é aceito do titular e do gerente da empresa, e negado com a versão 4, com o mínimo que não é mapa, ao gerente da loja, ao vendedor, ao vendedor da outra loja e ao titular da outra empresa; os alertas da versão 3 são aceitos do admin com o `{ ativo: false }` e sem o campo, e negados com uma chave a mais, com a versão 4 e ao titular;
+  - `tests/extensao/estoqueMinimo.test.ts`: o encaixe da fonte (E-27).
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho`, `check:dependencias` e `rules:gerar -- --conferir`: ok;
+  - `npm run test:rules`: 16 arquivos; 243 testes aprovados e 3 pulados, com o arquivo novo falhando ao subir o ambiente (o nome do projeto do emulador não aceita maiúscula: `estoqueMinimo` virou `estoque-minimo`); de novo, só ele: 3 aprovados. Cobertura: 100,0% das 5.983 expressões;
+  - `vitest run`: 249 arquivos e 1.370 testes aprovados;
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados;
+  - o `verify` roda no pre-commit.
+- **Plano:** F14-T06 em andamento, com a T06.b concluída.
+- **MAPA:** linha nova "os depósitos e os alertas não tinham o estoque mínimo".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado. Quando as regras forem publicadas (R12), elas aceitam a versão 3 antes de qualquer app a gravar; voltar as regras para as anteriores é seguro enquanto nada gravar a 3.
+- **Como reverter:** `git revert` do commit e `npm run rules:gerar`.
+- **Pendências geradas:** T06.c e T06.d.

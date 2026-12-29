@@ -13,13 +13,30 @@ import {
   INSTANTE,
   INTEIRO,
   mapaPorId,
+  NAO_NEGATIVO,
   NOME,
   registroDeCriacao,
+  SCHEMA_VERSAO_V2,
   texto,
 } from '@plataforma/infra/esquemas/base';
+import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
+import { SCHEMA_VERSAO_DO_DEPOSITO } from '../colecoes';
 
-/** `Depositos`: o depósito padrão de cada loja fica em `Configuracoes/estoque`. */
-export const ESQUEMA_DO_DEPOSITO = entidadeEditavel({ nome: NOME, descricao: texto(500), lojaIds: z.array(ID) });
+/**
+ * `Depositos`: o depósito padrão de cada loja fica em `Configuracoes/estoque`. Na `schemaVersao` 3 (F14-T06, E-27),
+ * o `estoqueMinimo` opcional: o mínimo de cada variante neste depósito, na menor unidade (D-33), para o aviso de
+ * reposição. Sem o campo, nenhuma variante tem mínimo.
+ */
+export const ESQUEMA_DO_DEPOSITO = entidadeEditavel(
+  { nome: NOME, descricao: texto(500), lojaIds: z.array(ID), estoqueMinimo: z.optional(mapaPorId(NAO_NEGATIVO)) },
+  { versoes: [SCHEMA_VERSAO_V2, SCHEMA_VERSAO_DO_DEPOSITO] },
+);
+
+/** Da `schemaVersao` 2 para a 3 (E-27): nada muda além da versão, porque o `estoqueMinimo` é opcional. */
+export const depositoDaVersao2 = (dados: Dados): Dados => ({ ...dados, schemaVersao: SCHEMA_VERSAO_DO_DEPOSITO });
+
+/** As conversões do depósito, para o manifesto (`../modulo.esquemas.ts`). */
+export const CONVERSOES_DO_DEPOSITO = { [SCHEMA_VERSAO_V2]: depositoDaVersao2 } as const;
 
 /**
  * `Estoques/{depositoId}` (D-43), contador: saldo inteiro na menor unidade (D-33) por variante e, nas variantes com

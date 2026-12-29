@@ -2467,7 +2467,8 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T06.b:** E-27 (`estoqueMinimo` opcional por variante e depósito, com `schemaVersao` nova, regras e a conversão da versão anterior);
     - **T06.c:** D-53 (a cor da loja pelo `marca.tema`), a saída do `formatacao.ts` e o §4.2 com os equivalentes (D-103);
     - **T06.d:** o `disponivelEm` no catálogo da loja (AF-32, D-101).
-  - Status: em andamento. T06.a concluída (R-0243).
+  - **Na T06.b:** o app continua gravando os depósitos e os alertas na `schemaVersao` 2; a leitura (`versaoAtual` 3, com a conversão da 2) e as regras aceitam a 3, com o `estoqueMinimo` opcional, antes do app que o grava (D-64). Nos alertas, o `estoqueMinimo: { ativo }` liga a fonte como o `validade.ativo`.
+  - Status: em andamento. T06.a e T06.b concluídas (R-0243 e R-0244).
 - **F14-T07 · Regras de negócio fora da `infra`** (AF-33, AF-53, §4.1 a §4.3, D-72, D-104).
   - **Camada `aplicacao/`:** `catalogo`, `pagamentos`, `precificacao` e `promocoes` a ganham, com as regras que hoje estão na `infra` (por exemplo, o `criar()` do catálogo). As regras de empresa e de admin vão para a mesma camada desses módulos.
   - **`vendas/infra`:** ~~usa só o `publico/` do catálogo e da precificação~~ (revisto pela D-104: a regra `infra-nao-usa-outros-modulos` não deixa). Deixa de ler o formato gravado dos outros módulos e passa a lê-los por uma porta em `vendas/aplicacao`, implementada pela infra de cada dono e ligada no `app/`.
