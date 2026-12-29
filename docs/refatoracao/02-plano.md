@@ -2489,7 +2489,8 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - `check:dependencias` verde.
   - **Na T07.a:** cada porta lê do cache do aparelho, como a venda sempre leu; os custos do histórico, com o cache vazio, vêm do servidor. O `custoDoItemV2` recebe os custos do produto como o catálogo os dá, e o script da reversão (`scripts/migrations/lib/reversaoVendas.ts`) os lê do backup pelo `custosDoProdutoDeV2` do catálogo.
   - **Na T07.b:** as regras de criar, editar, ocultar, excluir e restaurar o produto são os casos de uso de `catalogo/aplicacao/produtos.ts`, sobre as portas da plataforma (`EntidadesV2`, `UnidadeDeTrabalho`, `LimitesDoPlano` e `ContadorDeUso`) e as do catálogo (`FotoDoProduto` e `EstoqueDoCatalogoV2`). A infra só liga as portas e lê (o listener, a foto inteira e a versão vigente). O repositório que as telas recebem é o mesmo.
-  - Status: em andamento. T07.a e T07.b concluídas (R-0247 e R-0248).
+  - **Na T07.c:** as regras de gravação da precificação, das promoções e dos pagamentos são os casos de uso de `precificacao/aplicacao/regras.ts`, `promocoes/aplicacao/promocoes.ts` e `pagamentos/aplicacao/formas.ts`. O lote com a confirmação do servidor (`gravarNoLote`), a edição sobre o documento do cache (`editarDoCache`) e o código `documento.inexistente` passam para `plataforma/aplicacao/documentosV2.ts`, e o `EntidadesV2.excluir` aceita os campos que mudam junto.
+  - Status: em andamento. T07.a a T07.c concluídas (R-0247 a R-0249).
 
 ### F15. Testes, operação, documentos e fechamento
 

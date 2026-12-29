@@ -6,17 +6,11 @@
 // `infra/repositoriosV2.ts`, e as telas recebem o formato de hoje (D-84).
 import { erroApp, falha, sucesso, type Result } from '../dominio/erros';
 import type { ArmazenamentoDaSessao } from '../aplicacao/armazenamentoLocal';
-import type { AutoriaV2, EntidadesV2, GravacaoV2 } from '../aplicacao/documentosV2';
+import { DOCUMENTO_INEXISTENTE, type AutoriaV2, type EntidadesV2, type GravacaoV2 } from '../aplicacao/documentosV2';
 import type { ContadorDeUso, Relogio } from '../aplicacao/portas';
 import type { LimitesDoPlano } from '../aplicacao/limites';
 import type { RegistradorDeErros } from '../aplicacao/registradorDeErros';
-import {
-  horaDoServidor,
-  type Dados,
-  type Escritas,
-  type Lote,
-  type UnidadeDeTrabalho,
-} from '../aplicacao/unidadeDeTrabalho';
+import { type Dados, type Escritas, type Lote, type UnidadeDeTrabalho } from '../aplicacao/unidadeDeTrabalho';
 import type { AoFalhar, DocumentoLido, OrdemDaLeitura } from './leitura';
 import {
   criarEntidadesV2,
@@ -42,8 +36,8 @@ export interface ContextoDoRepositorioV2 extends ContextoDaGravacaoV2 {
   readonly errosApp?: RegistradorDeErros;
 }
 
-/** O documento sumiu do cache (ou nunca chegou): a tela mostra "não encontrado". */
-export const DOCUMENTO_INEXISTENTE = 'documento.inexistente';
+/** O documento sumiu do cache (ou nunca chegou): a tela mostra "não encontrado" (o código é da aplicação, F14-T07.c). */
+export { DOCUMENTO_INEXISTENTE };
 
 export interface OpcoesDoRepositorioDeTelaV2 extends Omit<OpcoesDaEntidadeV2, 'lojaId'> {
   /** A auditoria leva a loja da sessão (dados de loja) ou `null` (dados da empresa). */
@@ -150,8 +144,7 @@ export function criarRepositorioDeTelaV2(
       campos: Dados = {},
     ): Promise<Result<void>> {
       return editarComAnterior(id, (lote, anterior) => {
-        const exclusao = { ...campos, excluido: true, excluidoEm: horaDoServidor(), excluidoPorUid: ctx.uid() };
-        const gravacao = entidades.editar(lote, id, anterior, exclusao, autoria);
+        const gravacao = entidades.excluir(lote, id, anterior, autoria, campos);
         extras?.(lote, gravacao, anterior);
       });
     },

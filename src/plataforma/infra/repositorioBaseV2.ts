@@ -2,35 +2,22 @@
 // `aplicacao/documentosV2.ts` sobre a Unidade de Trabalho. Cada repositório v2 de um módulo é criado com a chave da
 // coleção e o nome da entidade; a raiz de composição dá a chave da `Auditoria` e a loja da sessão. Os documentos
 // gravados seguem os esquemas do manifesto (testado em `repositorioBaseV2.test.ts`).
-import type { Result } from '../dominio/erros';
 import { alteracoesEntre, alteracoesQueCabem, idDaAuditoria } from '../dominio/auditoria';
-import type {
-  AutoriaV2,
-  ContadoresV2,
-  DeltasDoContador,
-  EntidadesV2,
-  GravacaoV2,
-  RegistrosV2,
+import {
+  gravarNoLote,
+  type AutoriaV2,
+  type ContadoresV2,
+  type DeltasDoContador,
+  type EntidadesV2,
+  type GravacaoV2,
+  type RegistrosV2,
 } from '../aplicacao/documentosV2';
 import type { GeradorDeId } from '../aplicacao/portas';
-import {
-  horaDoServidor,
-  incremento,
-  type Alvo,
-  type Dados,
-  type Escritas,
-  type Lote,
-  type UnidadeDeTrabalho,
-} from '../aplicacao/unidadeDeTrabalho';
+import { horaDoServidor, incremento, type Alvo, type Dados, type Escritas } from '../aplicacao/unidadeDeTrabalho';
 import type { Leitor } from './leitura';
 
-/** Grava um lote e espera a confirmação do servidor (as gravações de cadastro mostram o erro na tela, como hoje). */
-export async function gravarEConfirmar(uow: UnidadeDeTrabalho, montar: (lote: Lote) => void): Promise<Result<void>> {
-  const lote = uow.lote();
-  montar(lote);
-  const envio = lote.enviar();
-  return envio.ok ? envio.valor.noServidor : envio;
-}
+/** Grava um lote e espera a confirmação do servidor: o `gravarNoLote` da aplicação, com o nome de sempre na infra. */
+export const gravarEConfirmar = gravarNoLote;
 
 /** A versão do formato que o app grava (D-64). */
 export const SCHEMA_VERSAO_GRAVADA = 2;
@@ -152,12 +139,12 @@ export function criarEntidadesV2(colecao: string, ctx: ContextoDaGravacaoV2, opc
       return { id, versao: 1, auditoriaId: auditar(escritas, id, 1, autoria, autoria.alteracoesIniciais ?? null) };
     },
     editar,
-    excluir: (escritas, id, anterior, autoria) =>
+    excluir: (escritas, id, anterior, autoria, campos = {}) =>
       editar(
         escritas,
         id,
         anterior,
-        { excluido: true, excluidoEm: horaDoServidor(), excluidoPorUid: ctx.uid() },
+        { ...campos, excluido: true, excluidoEm: horaDoServidor(), excluidoPorUid: ctx.uid() },
         autoria,
       ),
   };

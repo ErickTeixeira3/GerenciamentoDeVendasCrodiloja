@@ -5,7 +5,10 @@
 //   na versionada, o documento `Versoes/{versao}`;
 // - registro só de criação: `uid`, `em` e `schemaVersao`;
 // - contador: só incremento, com `ultimaOperacao` (a auditoria da operação que o mudou).
-import type { Alvo, Dados, Escritas } from './unidadeDeTrabalho';
+// Desde a F14-T07.c, também o lote com a confirmação do servidor e a edição sobre o documento do cache, que os casos de
+// uso dos cadastros usam sem a infra (AF-33).
+import { erroApp, falha, type Result } from '../dominio/erros';
+import type { Alvo, Dados, Escritas, Lote, UnidadeDeTrabalho } from './unidadeDeTrabalho';
 
 /** O efeito de uma operação no estoque, guardado na auditoria (D-43; plano §5.3, invariante 2). */
 export interface EstoqueDelta {
@@ -48,8 +51,11 @@ export interface EntidadesV2 {
    * auditoria com o que mudou. Na versionada, grava também `Versoes/{versao}` com o estado completo.
    */
   editar(escritas: Escritas, id: string, anterior: Dados, campos: Dados, autoria: AutoriaV2): GravacaoV2;
-  /** Exclusão lógica: uma edição com `excluido`, `excluidoEm` e `excluidoPorUid`. */
-  excluir(escritas: Escritas, id: string, anterior: Dados, autoria: AutoriaV2): GravacaoV2;
+  /**
+   * Exclusão lógica: uma edição com `excluido`, `excluidoEm` e `excluidoPorUid`. `campos` mudam junto (a regra e a
+   * promoção também saem de `ativo`).
+   */
+  excluir(escritas: Escritas, id: string, anterior: Dados, autoria: AutoriaV2, campos?: Dados): GravacaoV2;
 }
 
 export interface RegistrosV2 {
@@ -74,4 +80,30 @@ export interface ContadoresV2 {
     ultimaOperacao: string,
     extras?: Dados,
   ): void;
+}
+
+/** O documento sumiu do cache (ou nunca chegou): a tela mostra "não encontrado". */
+export const DOCUMENTO_INEXISTENTE = 'documento.inexistente';
+
+/** Monta o lote e espera a confirmação do servidor (as gravações de cadastro mostram o erro na tela, como hoje). */
+export async function gravarNoLote(uow: UnidadeDeTrabalho, montar: (lote: Lote) => void): Promise<Result<void>> {
+  const lote = uow.lote();
+  montar(lote);
+  const envio = lote.enviar();
+  return envio.ok ? envio.valor.noServidor : envio;
+}
+
+/**
+ * Lê o documento anterior do cache do aparelho e grava, num lote com confirmação, a edição montada sobre ele; sem ele,
+ * `documento.inexistente` com o alvo. A versão + 1 calculada no aparelho é a trava de concorrência (D-74).
+ */
+export async function editarDoCache(
+  uow: UnidadeDeTrabalho,
+  entidades: Pick<EntidadesV2, 'alvo' | 'lerDoCache'>,
+  id: string,
+  montar: (lote: Lote, anterior: Dados) => void,
+): Promise<Result<void>> {
+  const anterior = await entidades.lerDoCache(id);
+  if (!anterior) return falha(erroApp(DOCUMENTO_INEXISTENTE, { detalhes: { ...entidades.alvo(id) } }));
+  return gravarNoLote(uow, (lote) => montar(lote, anterior));
 }

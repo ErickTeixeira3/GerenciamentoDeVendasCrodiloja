@@ -272,6 +272,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0246](#r-0246) | 2026-12-29 | F14-T06.d | O catálogo da loja respeita o `disponivelEm` (`null` = todas as lojas): a sessão recebe só os produtos à venda na loja (AF-32, D-101); F14-T06 concluída | Não |
 | [R-0247](#r-0247) | 2026-12-29 | F14-T07.a | A venda lê o catálogo, a precificação, as promoções, os pagamentos e o estoque por portas em `vendas/aplicacao`, implementadas pela infra de cada dono e ligadas no `app/`; a `vendas/infra` não lê mais o formato gravado deles (AF-33, AF-53; D-104) | Não |
 | [R-0248](#r-0248) | 2026-12-29 | F14-T07.b | As regras de criar, editar, ocultar, excluir e restaurar o produto saem da infra do catálogo para os casos de uso de `catalogo/aplicacao/produtos.ts`, com teste em memória; a infra só liga as portas e lê (AF-33; D-72) | Não |
+| [R-0249](#r-0249) | 2026-12-29 | F14-T07.c | As regras de gravação da precificação, das promoções e dos pagamentos saem da infra para os casos de uso de cada `aplicacao/`, com teste em memória; o lote com confirmação e a edição sobre o cache passam para `plataforma/aplicacao` (AF-33; D-72) | Não |
 
 ## Modelo de entrada
 
@@ -9286,3 +9287,38 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** T07.c e T07.d.
+
+## R-0249
+
+**2026-12-29 · F14-T07.c · As regras de gravação da precificação, das promoções e dos pagamentos saem da infra para os casos de uso de cada `aplicacao/` (AF-33; D-72)**
+
+- **Decisões e IDs:**
+  - F14-T07, subtarefa c: "`precificacao/aplicacao`, `promocoes/aplicacao` e `pagamentos/aplicacao`, com as regras que estão na `infra` (a regra excluída recriada como restauração, o escopo da promoção e a habilitação das formas)";
+  - AF-33: "`catalogo`, `pagamentos`, `precificacao` e `promocoes` não têm a camada `aplicacao/`" e "as regras de negócio ficam sem teste em memória (DoD-15)";
+  - §4.1 a §4.3 e D-72; D-87 (a regra excluída recriada como restauração); AF-32 (as lojas do escopo da promoção);
+  - D-18: nada muda para quem usa.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0249)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Plataforma** (`src/plataforma/aplicacao/documentosV2.ts`): `gravarNoLote` (o lote com a confirmação do servidor, que era o `gravarEConfirmar` da infra), `editarDoCache` (a edição sobre o documento anterior do cache; sem ele, `documento.inexistente` com o alvo) e o código `DOCUMENTO_INEXISTENTE`. O `EntidadesV2.excluir` aceita os campos que mudam junto (a regra e a promoção saem de `ativo`). Na infra, o `gravarEConfirmar` passa a ser o `gravarNoLote`, o `DOCUMENTO_INEXISTENTE` do `repositorioDeTelaV2.ts` é o da aplicação e o `excluir` do repositório de tela usa o `excluir` da entidade. O catálogo (R-0248) passa a usar o `gravarNoLote` e o código da plataforma, no lugar das cópias locais.
+  2. **Precificação** (`src/modulos/precificacao/aplicacao/regras.ts`, novo): `camposDaRegra` (o nome sem espaços ou o da origem, os ajustes ligados e os preços em centavos), `criarRegra` (o id da origem, M4; a origem excluída recriada como restauração com o conteúdo novo, D-87), `editarRegra`, `alternarAtivoDaRegra` e `excluirRegra` (sai de `ativo`).
+  3. **Promoções** (`src/modulos/promocoes/aplicacao/promocoes.ts`, novo): `camposDaPromocao` (os valores padrão do nome, do tipo de alvo, da quantidade mínima e do modo), `lojasGravadas`, `criarPromocao` (todas as lojas e a `ordem` da criação), `editarPromocao` (mantém as lojas gravadas e troca as origens, AF-32), `alternarAtivoDaPromocao` e `excluirPromocao`.
+  4. **Pagamentos** (`src/modulos/pagamentos/aplicacao/formas.ts`, novo): `formaHabilitada` e `salvarFormas` (a habilitação gravada de cada forma fica como estava; a forma que não está no documento entra habilitada; a loja sem o documento o cria na versão 1).
+  5. **Infra** dos três módulos (`infra/repositoriosV2.ts`): liga as portas e chama os casos de uso; fica com a leitura (os listeners, as versões e a vigente, e o `paraAVenda`). O repositório que as telas recebem tem a mesma forma.
+- **Mudança visível:** nenhuma.
+- **Testes** (em memória, DoD-15):
+  - `src/modulos/precificacao/aplicacao/regras.test.ts` (novo, 4 testes): os campos gravados, a criação com o id da origem e a segunda regra recusada, editar, pausar e excluir (com `ativo: false`), a recriação como restauração e a regra fora do cache;
+  - `src/modulos/promocoes/aplicacao/promocoes.test.ts` (novo, 4 testes): os valores padrão, a nova em todas as lojas com a ordem, a edição que mantém as lojas, pausar e excluir, e as lojas gravadas;
+  - `src/modulos/pagamentos/aplicacao/formas.test.ts` (novo, 2 testes): a habilitação gravada e o documento criado e depois editado;
+  - os testes que já cobriam os repositórios (`infra/repositoriosV2.test.ts` dos três módulos e a integração) passam sem mudança.
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho`, `check:dependencias`, `check:caminhos` e `knip`: ok;
+  - `vitest run`: 258 arquivos e 1.399 testes aprovados;
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados;
+  - `npm run test:e2e`: 84 aprovados (7,5 min);
+  - o `verify` roda no pre-commit.
+- **Plano:** a nota da T07.c; status "em andamento. T07.a a T07.c concluídas (R-0247 a R-0249)".
+- **MAPA:** linha nova "as regras de gravação estavam na infra" (precificação, promoções e pagamentos).
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** T07.d.

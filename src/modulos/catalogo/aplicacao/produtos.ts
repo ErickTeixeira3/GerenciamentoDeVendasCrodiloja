@@ -5,10 +5,10 @@
 // F11-T07.c, AF-10), muda a foto só quando o formulário a mudou (em transação, conferindo o limite da foto que volta) e
 // acrescenta ao histórico o custo que mudou (só para quem vê custo, D-29). Excluir e restaurar levam a foto junto
 // (decisão 2b) e acertam o uso do plano na mesma gravação (D-59). O formato gravado é o de sempre.
-import type { EntidadesV2 } from '@plataforma/aplicacao/documentosV2';
+import { DOCUMENTO_INEXISTENTE, gravarNoLote, type EntidadesV2 } from '@plataforma/aplicacao/documentosV2';
 import type { LimitesDoPlano } from '@plataforma/aplicacao/limites';
 import type { ContadorDeUso, GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
-import type { Dados, Escritas, Lote, UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
+import type { Dados, Escritas, UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { nomeDeBusca } from '@plataforma/dominio/texto';
@@ -78,15 +78,7 @@ export const custosPorVariante = (custos: Dados | null | undefined): PorVariante
 const REATIVAR = { excluido: false, excluidoEm: null, excluidoPorUid: null } as const;
 
 const inexistente = (deps: DependenciasDosProdutos, id: string) =>
-  falha(erroApp('documento.inexistente', { detalhes: { ...deps.produtos.alvo(id) } }));
-
-/** Monta o lote e espera a confirmação do servidor. */
-async function gravarNoLote(deps: DependenciasDosProdutos, montar: (lote: Lote) => void): Promise<Result<void>> {
-  const lote = deps.unidadeDeTrabalho.lote();
-  montar(lote);
-  const envio = lote.enviar();
-  return envio.ok ? envio.valor.noServidor : envio;
-}
+  falha(erroApp(DOCUMENTO_INEXISTENTE, { detalhes: { ...deps.produtos.alvo(id) } }));
 
 function contar(
   deps: DependenciasDosProdutos,
@@ -148,7 +140,7 @@ export async function criarProduto(
   const acerto = await acertoPara(deps, estoqueInicial);
   if (!acerto.ok) return acerto;
   const id = deps.geradorDeId.novoId();
-  const r = await gravarNoLote(deps, (lote) => {
+  const r = await gravarNoLote(deps.unidadeDeTrabalho, (lote) => {
     const produto = deps.produtos.criar(
       lote,
       {
@@ -251,7 +243,9 @@ export async function editarProduto(
 
   if (!fotoMudou) {
     const custosDoCache = deps.veCusto ? await deps.custos.lerDoCache(id) : null;
-    return gravarNoLote(deps, (lote) => montar(lote, { produto: doCache, custos: custosDoCache, foto: null }));
+    return gravarNoLote(deps.unidadeDeTrabalho, (lote) =>
+      montar(lote, { produto: doCache, custos: custosDoCache, foto: null }),
+    );
   }
   return deps.unidadeDeTrabalho.emTransacao(async (t) => {
     const produto = await t.ler(deps.produtos.alvo(id));
@@ -321,7 +315,7 @@ export async function alternarAtivoDoProduto(
 ): Promise<Result<void>> {
   const anterior = await deps.produtos.lerDoCache(id);
   if (!anterior) return inexistente(deps, id);
-  return gravarNoLote(deps, (lote) => {
+  return gravarNoLote(deps.unidadeDeTrabalho, (lote) => {
     deps.produtos.editar(lote, id, anterior, { ativo: !ativoAtual }, { acao: ativoAtual ? 'ocultar' : 'ativar' });
   });
 }
@@ -331,7 +325,7 @@ export async function excluirProduto(deps: DependenciasDosProdutos, id: string):
   const cache = await deps.produtos.lerDoCache(id);
   if (cache?.['excluido'] === true) return sucesso(undefined);
   if (cache && cache['temFoto'] !== true) {
-    return gravarNoLote(deps, (lote) => {
+    return gravarNoLote(deps.unidadeDeTrabalho, (lote) => {
       const gravacao = deps.produtos.excluir(lote, id, cache, { acao: 'excluir' });
       contar(deps, lote, 'produtos', -1, gravacao.auditoriaId);
     });
@@ -359,7 +353,7 @@ export async function restaurarProduto(deps: DependenciasDosProdutos, id: string
   const limite = await deps.limites.conferir('produtos');
   if (!limite.ok) return limite;
   if (anterior['temFoto'] !== true) {
-    return gravarNoLote(deps, (lote) => {
+    return gravarNoLote(deps.unidadeDeTrabalho, (lote) => {
       const gravacao = deps.produtos.editar(lote, id, anterior, REATIVAR, { acao: 'restaurar' });
       contar(deps, lote, 'produtos', 1, gravacao.auditoriaId);
     });
