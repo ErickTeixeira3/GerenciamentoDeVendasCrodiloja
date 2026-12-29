@@ -36,7 +36,12 @@ export function DadosDaEdicao({ edicao, origens }: Props) {
           ))}
         </select>
         {edicao.origemTrocada && (
-          <button type="button" className={css.reaplicar} onClick={edicao.reaplicarPrecos}>
+          <button
+            type="button"
+            className={css.reaplicar}
+            onClick={edicao.reaplicarPrecos}
+            disabled={edicao.origemPendente}
+          >
             {t('vendas.editar.reaplicarPrecos')}
           </button>
         )}

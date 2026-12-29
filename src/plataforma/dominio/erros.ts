@@ -33,3 +33,19 @@ export function ehErroApp(valor: unknown): valor is ErroApp {
 
 /** Código usado quando a causa não tem tradução: a tela mostra a mensagem original. */
 export const ERRO_INESPERADO = 'erro.inesperado';
+
+/** O erro capturado como `ErroApp`: o que já é um (a infra traduz os do Firebase) passa; o resto vira inesperado. */
+export const comoErroApp = (causa: unknown): ErroApp =>
+  ehErroApp(causa) ? causa : erroApp(ERRO_INESPERADO, { causa });
+
+/**
+ * Uma leitura que lança como `Result` (F14-T05, AF-31): a falha volta com o motivo, e "não existe" (`null`, vazio)
+ * continua sendo um sucesso. Para quem antes fazia `.catch(() => null)`.
+ */
+export async function resultadoDe<T>(promessa: Promise<T>): Promise<Result<T>> {
+  try {
+    return sucesso(await promessa);
+  } catch (causa) {
+    return falha(comoErroApp(causa));
+  }
+}

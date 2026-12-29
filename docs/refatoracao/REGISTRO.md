@@ -263,6 +263,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0237](#r-0237) | 2026-12-29 | F14-T04.c | Lucro do período sob pedido ("Calcular lucro", até 92 dias, "Recalcular" depois de vendas novas) e histórico nos últimos 31 dias (D-105, nova); os indicadores não leem mais as vendas para o lucro, e o `VendasCustos` só é lido nas vendas migradas (AF-50): abrir o histórico 12 → 9 leituras, uma venda com ele aberto 11 → 7 | Não |
 | [R-0238](#r-0238) | 2026-12-29 | F14-T04.d | Histórico aberto sem reler a página e os resumos a cada venda (AF-50): a primeira página ouvida (`Leitor.ouvirPagina`, `ouvirPrimeiraPagina`), os indicadores pelo retrato dos resumos e os saldos só na edição; uma venda noutro aparelho custa 2 leituras ao histórico aberto (eram 7, e cerca de 35 na escala do §10) | Não |
 | [R-0239](#r-0239) | 2026-12-29 | F14-T04.e | `ops:cota` com o custo medido no emulador (`VOLUME_PICO_SECAO_10`, `CUSTO_MEDIDO` conferido pelo E2E de custo, `REGRAS_ESTIMADAS` pela conta estática): projeção do pico em 18.990 leituras (38%) e 2.000 escritas (10%), DoD-17 atendida; o 1º cálculo do histórico espera o retrato dos resumos (abrir a aba Vendas: 7 → 4 leituras); §10 refeito e F14-T04 concluída | Não |
+| [R-0240](#r-0240) | 2026-12-29 | F14-T05.a | O leitor sem rede e fora do cache falha com `rede.indisponivel` em vez de `null`, `[]` ou `0` (AF-51) e `resultadoDe` para as leituras como `Result` (AF-31); a conferência das vendas pendentes não recusa uma venda que existe, a exclusão de depósito não segue sem os saldos, e a edição de venda trata a falha ao incluir produto e espera a leitura do produto e da regra (VENEDI-06, VENEDI-12) | Não |
 
 ## Modelo de entrada
 
@@ -8862,3 +8863,55 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma da T04. O `05-relatorio-final.md` ainda mostra a projeção de antes (24,6%); a F15-T05 o refaz.
+
+## R-0240
+
+**2026-12-29 · F14-T05.a · O leitor sem rede e fora do cache falha com o motivo, e `resultadoDe` (AF-31, AF-51)**
+
+- **Decisões e IDs:**
+  - F14-T05, subtarefa a. A tarefa ganhou três subtarefas no plano: o leitor (esta), os repositórios (T05.b) e as telas, com a busca final por `catch` (T05.c);
+  - AF-51, primeiro e segundo pontos: "sem rede e sem cache, o leitor devolve vazio (`[]`, `null` ou `0`) em vez de falhar", e por isso "`vendas.existe` devolve `false` sem rede, e uma venda pendente que já existe pode ser recusada";
+  - AF-31: "o leitor não distingue 'não existe' de 'não deu para ler'";
+  - plano §4.4 (erros como valores, com motivo);
+  - D-18: o que se lê com rede, ou do cache sem rede, não muda.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0240)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **Como as leituras distinguem "não existe" de "não deu para ler"** (no plano, na ficha da T05): o leitor, na infra, devolve `null` ou vazio só para "não existe"; a falha sai como o `ErroApp` traduzido, com o motivo (`rede.indisponivel`, `acesso.negado`, `cota.esgotada`…). Quem consome converte para `Result` com `resultadoDe`, no lugar do `.catch(() => null)`. As portas dos repositórios que já devolvem `Result` não mudam; as leituras que devolvem `T | null` passam a rejeitar com o motivo, e não mais com o vazio.
+- **O que foi feito:**
+  1. **O leitor do Firestore** (`src/plataforma/infra/leitura.ts`):
+     - `lerDocumento`: sem rede, o cache; fora dele, falha com `rede.indisponivel`, e não mais `null`. O documento que o aparelho sabe que não existe continua `null`;
+     - consultas (`consultarColecao`, `consultarColecaoPaginada`, `lerVersaoVigente`) e `contarColecao`: sem rede, o cache; se nem ele puder ser lido, `rede.indisponivel`, e não mais `[]` ou `0`;
+     - os ajudantes `doCache` (sem rede, o cache ou a falha de rede) e `soDoCache` (nas leituras só do cache, só o "fora do cache" do SDK vira `null` ou vazio; outra falha chega traduzida a quem lê). `lerDoCache` e `lerColecaoDoCache` engoliam qualquer falha;
+     - o comentário da porta diz quando o `null` aparece.
+  2. **`resultadoDe` e `comoErroApp`** (`src/plataforma/dominio/erros.ts`): a promessa como `Result`. O `ErroApp` lançado passa; outro erro vira `erro.inesperado`, com a causa. "Não existe" (`null`, vazio) continua sucesso.
+  3. **Quem dependia do vazio:**
+     - a conferência das vendas pendentes herdadas (`vendas.existe`, F11-T03): sem rede e fora do cache, a leitura falha, e a conferência (`reconciliarVendasPendentes`) já tenta de novo depois de uma pausa. A venda que existe não é mais recusada como "não confirmada";
+     - a exclusão de depósito (`src/modulos/estoque/infra/repositoriosV2.ts`, `excluir`): a configuração e os saldos são lidos com `resultadoDe`, e a falha volta como `Result`. Antes, sem rede e com o saldo fora do cache, o depósito seria excluído sem zerar os saldos;
+     - a entrada na loja não muda: as participações já liam o documento da empresa com `getDoc`, que falha sem rede e fora do cache, antes da entrada;
+     - as leituras de versão da edição de venda (produto, regra, formas e promoções vigentes) e o depósito da origem passam a rejeitar com o motivo. O contexto e a origem já mostravam o erro (F11-T04.b); a inclusão de produto não tratava a falha, e passou a tratar (item 4).
+  4. **A edição de venda** (`useEditarVenda.ts`, `DadosDaEdicao.tsx` e `.module.css`; mudança visível, VENEDI-06 e VENEDI-12):
+     - o produto escolhido entra depois de lida a versão dele na data da venda. Enquanto isso, "Salvar Alterações" fica desligado (o contador `adicionando` entra no `bloqueado`). Antes, salvar logo depois de escolher gravava a venda sem o produto;
+     - sem rede e com a versão fora do cache, o produto não entra, e aparece "Não foi possível adicionar o produto:" com o motivo (texto novo `vendas.editar.erroDoProduto`). Antes, a promessa não tinha tratamento (AF-51, `useEditarVenda.ts:250-252`);
+     - "Reaplicar preços da nova origem" fica desligado enquanto a regra da origem escolhida é lida (`origemPendente`, exposto pelo hook). Antes, reaplicar nesse intervalo usava a regra da origem anterior.
+- **O que o E2E mostrou (e como foi achado):** com o leitor novo, o `npm run test:e2e` completo teve 83 aprovados e 1 falha no VENEDI-01 ("editar: adicionar produto…": a venda gravada sem o ímã). O `vendas.spec.ts` sozinho falhou uma vez em duas rodadas, desta vez no "[A9 corrigido] [M19] [S-03]" (o preço continuou 10 depois de "Reaplicar"). Os dois testes de edição, repetidos 4 vezes (`-g editar --repeat-each=4`), falharam 3 vezes em 8. Com o `leitura.ts` do commit anterior, passaram 8 de 8.
+
+  Um diagnóstico temporário (log no navegador em cada falha do leitor, desfeito depois) mostrou que nenhuma leitura falhava: as duas falhas eram corridas da tela que já existiam. O VENEDI-01 era instável desde a F13 (R-0218), e o leitor novo só mudou o tempo das leituras. Na primeira, salvar logo depois de escolher o produto não esperava a versão dele; na segunda, reaplicar logo depois de trocar a origem não esperava a regra. Com a correção do item 4, os testes de edição passaram 8 de 8 com `--repeat-each=4`.
+- **Testes:**
+  - `src/plataforma/infra/leituraFirestore.test.ts` (novo, 6 casos, com o SDK simulado): cada leitor com falha simulada: `lerDocumento` (não existe, cache, fora do cache, acesso negado), consultas e página (cache, cache ilegível, cota), `lerVersaoVigente`, `contarColecao`, `lerDoServidor` e as leituras só do cache;
+  - `src/plataforma/dominio/erros.test.ts`: `resultadoDe` e `comoErroApp`;
+  - `src/modulos/estoque/infra/exclusaoDoDepositoV2.test.ts`, caso novo: sem rede e com o saldo fora do cache, a exclusão falha com `rede.indisponivel`, e o depósito e os saldos ficam;
+  - `tests/integracao/falhasDeLeitura.test.ts` (novo, no emulador, com o SDK real): sem rede, o documento lido antes volta do cache, o inexistente conhecido é `null`, o nunca lido falha com `rede.indisponivel`, e só do cache é `null`;
+  - `EditarVendaModal.correcoes.test.tsx`, 3 casos novos: o produto escolhido trava o Salvar até a versão ser lida; sem rede, ele não entra e o motivo aparece; o Reaplicar espera a regra da origem escolhida.
+- **Verificações:**
+  - `typecheck`, `lint:base` e `format:check`: ok;
+  - `vitest run` (antes da correção da edição): 246 arquivos e 1.345 testes aprovados; os testes da edição, depois dela: 21 aprovados;
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados;
+  - `npm run test:e2e -- tests/e2e/vendas.spec.ts -g editar --repeat-each=4`: 8 aprovados, depois da correção da edição;
+  - `npm run test:e2e`: 84 aprovados (10,6 min);
+  - o `verify` roda no pre-commit.
+- **Plano:** a ficha da T05 ganhou como as leituras distinguem as duas coisas e as subtarefas a, b e c; F14-T05 em andamento, com a T05.a concluída.
+- **Checklist e matriz:** notas "Mudou na F14-T05" no VENEDI-06 e no VENEDI-12 (diagnóstico §9.6) e os testes novos nas linhas da matriz.
+- **MAPA:** linha nova "`leitura.ts`: sem rede e fora do cache, `null`, `[]` ou `0`".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T05.b: os repositórios.

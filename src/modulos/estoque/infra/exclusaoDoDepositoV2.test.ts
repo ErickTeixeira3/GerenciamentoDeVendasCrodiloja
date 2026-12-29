@@ -3,7 +3,7 @@
 // vai para outro depósito ativo da loja, e o último depósito ativo não sai.
 import { describe, expect, it } from 'vitest';
 
-import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
+import type { Alvo, UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { erroApp, falha } from '@plataforma/dominio/erros';
 import { criarContextoV2EmMemoria, DA_EMPRESA, DA_LOJA } from '../../../../tests/suporte/contextoV2';
 import { criarParticipantesDaExclusaoDoDeposito, ULTIMO_DEPOSITO } from '../aplicacao/exclusaoDoDeposito';
@@ -126,5 +126,23 @@ describe('estoque v2: exclusão de depósito retomável (F11-T07.a)', () => {
     expect(controle.enviados).toBe(enviados);
     expect(preparados).toEqual([]);
     expect(banco.caminhos().map((c) => [c, banco.ler(c)])).toEqual(antes);
+  });
+
+  it('sem rede e com o saldo fora do cache, falha com o motivo e não exclui sem zerar (F14-T05, AF-51)', async () => {
+    const { ctx, banco, criarComSaldo } = preparar();
+    const d1 = await criarComSaldo('Principal', 2, true);
+    await criarComSaldo('Beta', 0);
+    // Antes, a leitura sem rede e fora do cache voltava como "sem saldo", e o depósito saía com os saldos.
+    const semRede = erroApp('rede.indisponivel');
+    const leitor = {
+      ...ctx.leitor,
+      lerDocumento: async (alvo: Alvo) =>
+        alvo.colecao.endsWith('Estoques') ? Promise.reject(semRede) : ctx.leitor.lerDocumento(alvo),
+    };
+    const semRedeNoEstoque = criarRepositoriosDoEstoqueV2({ ...ctx, leitor });
+
+    expect(await semRedeNoEstoque.depositos.excluir(d1)).toEqual(falha(semRede));
+    expect(banco.ler(`${DA_EMPRESA}/Depositos/${d1}`)?.['excluido']).toBe(false);
+    expect(saldos(banco, d1)).toEqual([2, 2]);
   });
 });

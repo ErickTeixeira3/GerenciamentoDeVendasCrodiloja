@@ -2444,7 +2444,12 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Aceite:**
     - teste de cada leitor com falha simulada;
     - a busca por `catch` que descarta o erro, registrada no REGISTRO, não acha nenhum.
-  - Status: planejada.
+  - **Como as leituras distinguem as duas coisas:** o leitor (infra) devolve `null` ou vazio só para "não existe"; a falha sai como o `ErroApp` traduzido, com o motivo. Quem consome converte para `Result` com `resultadoDe` (`plataforma/dominio/erros.ts`), no lugar do `.catch(() => null)`.
+  - **Subtarefas**, uma por commit:
+    - **T05.a:** o leitor: sem rede e fora do cache, falha com `rede.indisponivel` em vez de `null`, `[]` ou `0`; o `resultadoDe`; a conferência das vendas pendentes deixa de recusar uma venda que existe; a exclusão de depósito não segue sem os saldos;
+    - **T05.b:** os repositórios: as leituras que viravam "não existe" ou `acesso.negado` voltam com o motivo (empresa, equipe, admin, usuário, `ErrosApp`, criação de empresa, custo das vendas, a claim de admin), e a exportação falha com a coleção que não pôde ser lida (AF-31);
+    - **T05.c:** as telas mostram o erro (histórico, indicadores, exportação e entrada na loja; também a edição de venda, os movimentos do produto, o ranking do PDV e a cópia do link do convite) e a busca final por `catch`.
+  - Status: em andamento. T05.a (R-0240) concluída.
 - **F14-T06 · Expansões preparadas e peças previstas** (AF-32, AF-52, §2.6, DoD-26, D-101, D-103).
   - **E-27:** `estoqueMinimo` opcional nos esquemas, com `schemaVersao` nova e regras que o aceitam.
   - **E-28:** teste do `ImportadorDePlanilha`.

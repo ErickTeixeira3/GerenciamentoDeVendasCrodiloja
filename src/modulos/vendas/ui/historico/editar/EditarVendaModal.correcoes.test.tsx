@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bp, centavos } from '@plataforma/dominio/dinheiro';
-import { sucesso } from '@plataforma/dominio/erros';
+import { erroApp, sucesso } from '@plataforma/dominio/erros';
 import { toast } from '@plataforma/ui/avisos/toast';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/produtosDaTela';
 import { produtoDeTeste } from '../../../../../../tests/suporte/entidades';
@@ -239,5 +239,54 @@ describe('EditarVendaModal: correções da F11-T04.b', () => {
     });
     expect(screen.getByText(/1 un\. ➔ 2 un\./)).toBeTruthy();
     expect(screen.getByText('-1 baixará do estoque')).toBeTruthy();
+  });
+});
+
+describe('EditarVendaModal: a leitura do produto e da regra (F14-T05, AF-51)', () => {
+  const escolherAdesivo = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar Produto' }));
+    fireEvent.change(screen.getByLabelText('Buscar produto do catálogo por nome...'), { target: { value: 'ades' } });
+    fireEvent.click(screen.getByRole('button', { name: /Adesivo/ }));
+  };
+  const botaoSalvar = () => screen.getByRole('button', { name: 'Salvar Alterações' });
+
+  it('o produto escolhido trava o Salvar até a versão da data da venda ser lida', async () => {
+    let entregar: (v: null) => void = () => undefined;
+    const carregarProdutoVigente = vi
+      .fn<FonteDeEdicaoV2['carregarProdutoVigente']>()
+      .mockReturnValueOnce(new Promise((resolver) => (entregar = resolver)));
+    await abrir(VENDA_V2, { edicaoV2: fonte({ carregarProdutoVigente }) });
+    escolherAdesivo();
+    // Antes, salvar agora gravava a venda sem o produto escolhido (VENEDI-01).
+    expect(botaoSalvar()).toHaveProperty('disabled', true);
+    await act(async () => entregar(null));
+    expect(botaoSalvar()).toHaveProperty('disabled', false);
+    await salvar();
+    expect(documentoSalvo()?.calculo.itens).toMatchObject([{ produtoId: 'p1' }, { produtoId: 'p2' }]);
+  });
+
+  it('sem rede e fora do cache, o produto não entra e o motivo aparece', async () => {
+    const carregarProdutoVigente = () => Promise.reject(erroApp('rede.indisponivel'));
+    await abrir(VENDA_V2, { edicaoV2: fonte({ carregarProdutoVigente }) });
+    escolherAdesivo();
+    await act(async () => Promise.resolve());
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Não foi possível adicionar o produto'));
+    expect(botaoSalvar()).toHaveProperty('disabled', false);
+    await salvar();
+    expect(documentoSalvo()?.calculo.itens).toMatchObject([{ produtoId: 'p1' }]);
+  });
+
+  it('o Reaplicar espera a regra da origem escolhida (VENEDI-03)', async () => {
+    let entregar: (v: { regra: typeof REGRA_O2; versao: number }) => void = () => undefined;
+    const carregarRegraVigente = vi
+      .fn<FonteDeEdicaoV2['carregarRegraVigente']>()
+      .mockReturnValueOnce(new Promise((resolver) => (entregar = resolver)));
+    await abrir(VENDA_V2, { edicaoV2: fonte({ carregarRegraVigente }) });
+    await trocarOrigem('o2');
+    const reaplicar = screen.getByRole('button', { name: 'Reaplicar preços da nova origem' });
+    // Antes, reaplicar agora usava a regra da origem anterior.
+    expect(reaplicar).toHaveProperty('disabled', true);
+    await act(async () => entregar({ regra: REGRA_O2, versao: 5 }));
+    expect(reaplicar).toHaveProperty('disabled', false);
   });
 });

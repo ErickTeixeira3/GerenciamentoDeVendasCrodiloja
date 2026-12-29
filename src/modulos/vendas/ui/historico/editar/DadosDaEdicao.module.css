@@ -85,3 +85,9 @@
   font-size: 12px;
   font-weight: 700;
 }
+
+/* Enquanto a regra da origem escolhida é lida (F14-T05). */
+.reaplicar:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}

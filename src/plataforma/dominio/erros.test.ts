@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ERRO_INESPERADO, ehErroApp, erroApp, falha, sucesso } from './erros';
+import { comoErroApp, ERRO_INESPERADO, ehErroApp, erroApp, falha, resultadoDe, sucesso } from './erros';
 
 describe('Result e ErroApp (D-72)', () => {
   it('sucesso e falha', () => {
@@ -27,5 +27,20 @@ describe('Result e ErroApp (D-72)', () => {
     ['acesso.negado', false],
   ])('ehErroApp(%j) = %s', (valor, esperado) => {
     expect(ehErroApp(valor)).toBe(esperado);
+  });
+});
+
+describe('resultadoDe (F14-T05, AF-31)', () => {
+  it('o valor lido, também "não existe", é um sucesso', async () => {
+    expect(await resultadoDe(Promise.resolve({ nome: 'Loja' }))).toEqual(sucesso({ nome: 'Loja' }));
+    expect(await resultadoDe(Promise.resolve(null))).toEqual(sucesso(null));
+  });
+
+  it('a falha volta com o motivo: o ErroApp lançado passa, e o resto vira inesperado com a causa', async () => {
+    const semRede = erroApp('rede.indisponivel');
+    expect(await resultadoDe(Promise.reject(semRede))).toEqual(falha(semRede));
+    const causa = new Error('quebrou');
+    expect(await resultadoDe(Promise.reject(causa))).toEqual(falha(erroApp(ERRO_INESPERADO, { causa })));
+    expect(comoErroApp(semRede)).toBe(semRede);
   });
 });

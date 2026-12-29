@@ -7,7 +7,7 @@
 // A exclusão do depósito é retomável (F11-T07.a, D-95 e D-96; `aplicacao/exclusaoDoDeposito.ts`).
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { dataDoInstante } from '@plataforma/dominio/datas';
-import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
+import { erroApp, falha, resultadoDe, sucesso, type Result } from '@plataforma/dominio/erros';
 import { ouvirComEstado, type DocumentoLido, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
 import { criarContadoresV2, criarEntidadesV2, criarRegistrosV2 } from '@plataforma/infra/repositorioBaseV2';
@@ -221,7 +221,11 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
       if (!anterior) return falha(erroApp(DOCUMENTO_INEXISTENTE, { detalhes: { colecao: DEPOSITOS, id } }));
       if (anterior['excluido'] === true) return sucesso(undefined);
       const destino = escolha?.transferirParaId && escolha.transferirParaId !== id ? escolha.transferirParaId : null;
-      const config = (await ctx.leitor.lerDocumento({ colecao: CONFIGURACAO_DO_ESTOQUE })) ?? (await lerConfiguracao());
+      // Sem rede e fora do cache, a leitura falha com o motivo, e a exclusão não segue com o padrão ou os saldos
+      // errados (F14-T05, AF-51).
+      const configLida = await resultadoDe(ctx.leitor.lerDocumento({ colecao: CONFIGURACAO_DO_ESTOQUE }));
+      if (!configLida.ok) return configLida;
+      const config = configLida.valor ?? (await lerConfiguracao());
       const outros = (await ctx.leitor.lerColecaoDoCache(DEPOSITOS))
         .filter((d) => d.id !== id && d.dados['excluido'] !== true && daLoja(d.dados, ctx.lojaId))
         .map((d) => ({ id: d.id, nome: typeof d.dados['nome'] === 'string' ? d.dados['nome'] : '' }));
@@ -229,7 +233,9 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
       const novoPadrao = novoPadraoAoExcluir(id, padraoAtual, destino, outros);
       if (!novoPadrao.ok) return novoPadrao;
       const alvoEstoque = deps.alvoDoEstoque(id);
-      const estoqueAtual = (await ctx.leitor.lerDocumento(alvoEstoque)) ?? (await ctx.leitor.lerDoCache(alvoEstoque));
+      const estoqueLido = await resultadoDe(ctx.leitor.lerDocumento(alvoEstoque));
+      if (!estoqueLido.ok) return estoqueLido;
+      const estoqueAtual = estoqueLido.valor ?? (await ctx.leitor.lerDoCache(alvoEstoque));
       const porVariante = (estoqueAtual?.['porVariante'] ?? {}) as Readonly<Record<string, unknown>>;
       const operacoes = planejarEsvaziamento(id, destino, porVariante);
       const participantes = opcoes.participantesDaExclusao?.entradas() ?? [];

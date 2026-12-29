@@ -1,6 +1,7 @@
 // Leitura dos dados da sessão (F3-T03, F7-T04, F7-T07, F9-T01, F9-T02, F11-T05; D-72, D-75): ouvir coleções/filtros
 // (também só no cache, ou sabendo se o resultado está em dia com o servidor), ler versões históricas (`Versoes/{n}` ou
-// `vigenteDesde <= em`), consultar com paginação/contagem e ler do cache.
+// `vigenteDesde <= em`), consultar com paginação/contagem e ler do cache. Sem rede, a leitura usa o cache; fora dele, falha
+// com `rede.indisponivel`, e nunca devolve "não existe" ou vazio no lugar da falha (F14-T05, AF-31, AF-51).
 import {
   collection,
   doc,
@@ -79,7 +80,10 @@ export interface Leitor {
   ouvirDocumento(alvo: Alvo, aoMudar: (dados: Dados | null) => void, aoFalhar: AoFalhar): () => void;
   /** O documento (ou versão `alvo.versao`) como está no cache do aparelho, sem ir à rede; fora do cache, `null`. */
   lerDoCache(alvo: Alvo): Promise<Dados | null>;
-  /** Lê do servidor (com fallback do cache se offline); suporta `alvo.versao` em `Versoes/{n}` (D-75). */
+  /**
+   * Lê do servidor (com fallback do cache se offline); suporta `alvo.versao` em `Versoes/{n}` (D-75). `null` só quando
+   * o documento não existe; sem rede e fora do cache, falha com `rede.indisponivel`.
+   */
   lerDocumento(alvo: Alvo): Promise<Dados | null>;
   /**
    * Lê só do servidor, sem o cache (F14-T03.b): sem rede, falha com `rede.indisponivel`. Para o que precisa estar em dia
@@ -110,7 +114,7 @@ export interface Leitor {
     aoMudar: (pagina: PaginaDeDocumentos) => void,
     aoFalhar: AoFalhar,
   ): () => void;
-  /** Contagem no servidor com `getCountFromServer` (1 leitura por consulta) e fallback para cache se offline. */
+  /** Contagem no servidor com `getCountFromServer` (1 leitura por consulta); sem rede, conta o que está no cache. */
   contarColecao(chave: string, filtros?: readonly FiltroDeLeitura[]): Promise<number>;
   /**
    * Os documentos da coleção que estão no cache do aparelho, sem ir à rede (F6-T02.e: as promoções ativas no registro
@@ -148,14 +152,27 @@ async function consultarSnapshots(q: Query, origem: string): Promise<readonly Qu
     return snap.docs;
   } catch (causa) {
     const traduzido = erroDoFirebase(causa);
-    if (traduzido.codigo === 'rede.indisponivel') {
-      try {
-        const cache = await getDocsFromCache(q);
-        return cache.docs;
-      } catch {
-        return [];
-      }
-    }
+    if (traduzido.codigo !== 'rede.indisponivel') throw traduzido;
+    return (await doCache(() => getDocsFromCache(q), traduzido)).docs;
+  }
+}
+
+/** Sem rede, o cache; se nem ele puder ser lido, a falha de rede, e não um vazio (F14-T05, AF-51). */
+async function doCache<T>(ler: () => Promise<T>, semRede: ErroApp): Promise<T> {
+  try {
+    return await ler();
+  } catch {
+    throw semRede;
+  }
+}
+
+/** Ler só do cache: fora dele (`rede.indisponivel` no SDK), `fora`; qualquer outra falha, traduzida. */
+async function soDoCache<T>(ler: () => Promise<T>, fora: T): Promise<T> {
+  try {
+    return await ler();
+  } catch (causa) {
+    const traduzido = erroDoFirebase(causa);
+    if (traduzido.codigo === 'rede.indisponivel') return fora;
     throw traduzido;
   }
 }
@@ -183,15 +200,9 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       return snap.exists() ? dadosDoSnapshot(snap) : null;
     } catch (causa) {
       const traduzido = erroDoFirebase(causa);
-      if (traduzido.codigo === 'rede.indisponivel') {
-        try {
-          const cache = await getDocFromCache(referencia(alvo));
-          return cache.exists() ? dadosDoSnapshot(cache) : null;
-        } catch {
-          return null;
-        }
-      }
-      throw traduzido;
+      if (traduzido.codigo !== 'rede.indisponivel') throw traduzido;
+      const cache = await doCache(() => getDocFromCache(referencia(alvo)), traduzido);
+      return cache.exists() ? dadosDoSnapshot(cache) : null;
     }
   };
   return {
@@ -244,12 +255,8 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       );
     },
     async lerDoCache(alvo) {
-      try {
-        const snap = await getDocFromCache(referencia(alvo));
-        return snap.exists() ? dadosDoSnapshot(snap) : null;
-      } catch {
-        return null;
-      }
+      const snap = await soDoCache(() => getDocFromCache(referencia(alvo)), null);
+      return snap?.exists() ? dadosDoSnapshot(snap) : null;
     },
     lerDocumento,
     async lerDoServidor(alvo) {
@@ -305,24 +312,13 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
         return snap.data().count;
       } catch (causa) {
         const traduzido = erroDoFirebase(causa);
-        if (traduzido.codigo === 'rede.indisponivel') {
-          try {
-            const cache = await getDocsFromCache(q);
-            return cache.size;
-          } catch {
-            return 0;
-          }
-        }
-        throw traduzido;
+        if (traduzido.codigo !== 'rede.indisponivel') throw traduzido;
+        return (await doCache(() => getDocsFromCache(q), traduzido)).size;
       }
     },
     async lerColecaoDoCache(chave) {
-      try {
-        const snap = await getDocsFromCache(collection(db, caminhos.colecao(chave)));
-        return snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) }));
-      } catch {
-        return [];
-      }
+      const snap = await soDoCache(() => getDocsFromCache(collection(db, caminhos.colecao(chave))), null);
+      return snap ? snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) })) : [];
     },
   };
 }

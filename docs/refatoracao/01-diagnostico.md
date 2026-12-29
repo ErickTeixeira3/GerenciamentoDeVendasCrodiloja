@@ -791,6 +791,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Busca por nome com `autoFocus`, até 15 resultados (A-Z quando a busca está vazia).
   - Mostra o estoque legado e o preço de tabela. Inclui inativos. **[BUG M19]**
   - Se o produto já está na venda, incrementa a quantidade.
+  - **Mudou na F14-T05 (R-0240, AF-51):** o produto escolhido entra depois de lida a versão dele na data da venda, e "Salvar Alterações" fica desligado até lá (antes, salvar logo depois de escolher gravava a venda sem o produto). Sem rede e com a versão fora do cache, o produto não entra, e aparece "Não foi possível adicionar o produto:" com o motivo (antes, a falha não aparecia).
 - [ ] **VENEDI-07** Desconto em R$ com botão "Zerar". Não existe desconto em %.
 
 **Totais e prévia**
@@ -802,7 +803,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **VENEDI-11** Sem origem: "Por favor, selecione uma origem/feira para a venda."
 
 **Salvar**
-- [ ] **VENEDI-12** Payload: origem e nome atuais. `taxaPagamento` e `taxaPagamentoConfig` copiadas da venda original. `valorLiquido` recalculado com a taxa antiga. `auditoriaDesconto` mesclada com `MANUAL`/`NENHUM` se o desconto mudou. Arredondamento com `Math.round×100`.
+- [ ] **VENEDI-12** Payload: origem e nome atuais. **Mudou na F14-T05 (R-0240):** "Reaplicar preços da nova origem" fica desligado enquanto a regra da origem escolhida é lida (antes, reaplicar nesse intervalo usava a regra da origem anterior). `taxaPagamento` e `taxaPagamentoConfig` copiadas da venda original. `valorLiquido` recalculado com a taxa antiga. `auditoriaDesconto` mesclada com `MANUAL`/`NENHUM` se o desconto mudou. Arredondamento com `Math.round×100`.
 - [ ] **VENEDI-13** O service:
   - registra um diff no log;
   - calcula o delta de estoque por produto (original − novo) sobre o **depósito original**;

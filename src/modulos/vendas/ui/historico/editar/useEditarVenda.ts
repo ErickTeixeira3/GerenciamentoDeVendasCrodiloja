@@ -105,6 +105,8 @@ export function useEditarVenda(
   const [carregandoContexto, setCarregandoContexto] = useState(Boolean(edicaoV2));
   const [erroDoContexto, setErroDoContexto] = useState<string | null>(null);
   const [origemPendente, setOrigemPendente] = useState(false);
+  // Os produtos escolhidos cuja versão da data da venda ainda está sendo lida: salvar espera por eles (F14-T05).
+  const [adicionando, setAdicionando] = useState(0);
   const [erroDaOrigem, setErroDaOrigem] = useState<string | null>(null);
   const origemReqRef = useRef(0);
 
@@ -188,7 +190,7 @@ export function useEditarVenda(
     [venda, itens, depositoNovoId, registros],
   );
   const erro = erroDoContexto ?? erroDaOrigem;
-  const bloqueado = carregandoContexto || origemPendente || erro !== null;
+  const bloqueado = carregandoContexto || origemPendente || adicionando > 0 || erro !== null;
 
   const escolherOrigem = (novaOrigemId: string) => {
     setOrigemId(novaOrigemId);
@@ -216,6 +218,8 @@ export function useEditarVenda(
   };
 
   const reaplicarPrecos = () => {
+    // A regra da origem nova ainda está sendo lida: reaplicar agora usaria a da origem anterior.
+    if (origemPendente) return;
     const tabelaPorProduto = new Map<string, Centavos>(
       [...produtosHistoricos.entries()].map(([id, p]) => [id, p.precoTabelaCentavos]),
     );
@@ -259,9 +263,15 @@ export function useEditarVenda(
       inserir(fallback);
       return;
     }
-    void edicaoV2.carregarProdutoVigente(produto.id, registradaEm).then((v) => {
-      inserir(v ? { ...v, custoUnitarioCentavos: custoDoProduto(produto) } : fallback);
-    });
+    // Sem rede e fora do cache, a versão não pode ser lida: o produto não entra, e o motivo aparece (F14-T05, AF-51).
+    setAdicionando((n) => n + 1);
+    void edicaoV2
+      .carregarProdutoVigente(produto.id, registradaEm)
+      .then(
+        (v) => inserir(v ? { ...v, custoUnitarioCentavos: custoDoProduto(produto) } : fallback),
+        (falhou: unknown) => toast.error(t('vendas.editar.erroDoProduto', { mensagem: mensagemDoErro(falhou) })),
+      )
+      .finally(() => setAdicionando((n) => n - 1));
   };
 
   const { executar, executando: salvando } = useAsyncAction(async () => {
@@ -312,6 +322,8 @@ export function useEditarVenda(
   return {
     origemId,
     origemTrocada: origemId !== origemOriginalId,
+    /** A regra da origem escolhida ainda está sendo lida (o botão de reaplicar espera). */
+    origemPendente,
     escolherOrigem,
     reaplicarPrecos,
     forma,

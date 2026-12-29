@@ -220,6 +220,7 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'vendas.editar.umItem': '({n} item)',
   'vendas.editar.nItens': '({n} itens)',
   'vendas.editar.adicionar': 'Adicionar Produto',
+  'vendas.editar.erroDoProduto': 'Não foi possível adicionar o produto: {mensagem}',
   'vendas.editar.buscar': 'Buscar produto do catálogo por nome...',
   'vendas.editar.nenhumProduto': 'Nenhum produto encontrado.',
   'vendas.editar.estoque': 'Estoque: {n}',

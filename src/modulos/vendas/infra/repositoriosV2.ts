@@ -250,7 +250,8 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
     veCusto,
   });
 
-  // `existe`: a venda está no banco? Lida depois de os envios do aparelho terminarem (F11-T03, AF-03).
+  // `existe`: a venda está no banco? Lida depois de os envios do aparelho terminarem (F11-T03, AF-03). Sem rede e fora
+  // do cache, a leitura falha, e a conferência tenta de novo, em vez de recusar a venda (F14-T05, AF-51).
   const existe = async (id: string) => (await ctx.leitor.lerDocumento(entidades.alvo(id))) !== null;
   const cancelar = (vendaId: string, motivo = '') => cancelarVendaV2(deps, vendaId, motivo);
   return { vendas: { existe }, consultaPaginada, casosDeUso: { registrar, editar, cancelar } };
