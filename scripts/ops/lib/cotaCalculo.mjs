@@ -1,4 +1,5 @@
-// Cálculos puros do monitor de cota do plano Spark (F9-T08; DoD-17, plano §10, RSK-01).
+// Cálculos puros do monitor de cota do plano Spark (F9-T08; DoD-17, plano §10, RSK-01). Desde a F14-T04.e, a projeção
+// do pico usa o custo de cada operação medido no emulador (`CUSTO_MEDIDO`), sobre o volume do §10.
 
 export const LIMITE_LEITURAS_DIA = 50_000;
 export const LIMITE_ESCRITAS_DIA = 20_000;
@@ -13,22 +14,6 @@ export const METRICAS_FIRESTORE = Object.freeze({
   escritas: 'firestore.googleapis.com/document/write_count',
   exclusoes: 'firestore.googleapis.com/document/delete_count',
   armazenamento: 'firestore.googleapis.com/storage/size',
-});
-
-export const PREMISSAS_PICO_SECAO_10 = Object.freeze({
-  aparelhos: 10,
-  aberturasPorDia: 4,
-  leiturasPorAbertura: 100,
-  vendasPorDia: 300,
-  ouvintesAtivos: 3,
-  leiturasPorRepercussao: 2,
-  consultasPorAparelho: 10,
-  leiturasPorConsulta: 30,
-  leiturasRankingPdv: 600,
-  leiturasRegras: 2900,
-  escritasPorVenda: 6,
-  escritasAdministrativas: 500,
-  exclusoesPorDia: 0,
 });
 
 const naoNegativo = (valor) => {
@@ -179,29 +164,107 @@ export function agregarTimeSeriesPorDia(series = [], opcoes = {}) {
   };
 }
 
-/** Projeção do pico diário do plano §10, conferindo DoD-17 (<= 40% da cota Spark). */
-export function calcularProjecaoPicoSecao10(overrides = {}) {
-  const p = { ...PREMISSAS_PICO_SECAO_10, ...overrides };
-  const abertura = naoNegativo(p.aparelhos) * naoNegativo(p.aberturasPorDia) * naoNegativo(p.leiturasPorAbertura);
-  const repercussao =
-    naoNegativo(p.vendasPorDia) * naoNegativo(p.ouvintesAtivos) * naoNegativo(p.leiturasPorRepercussao);
-  const consultas = naoNegativo(p.aparelhos) * naoNegativo(p.consultasPorAparelho) * naoNegativo(p.leiturasPorConsulta);
-  const rankingPdv = naoNegativo(p.leiturasRankingPdv);
-  const regras = naoNegativo(p.leiturasRegras);
-  const totalLeituras = abertura + repercussao + consultas + rankingPdv + regras;
+/**
+ * O volume do pico do plano §10, por loja (premissas, não medidas): 10 aparelhos, 500 produtos, 10 depósitos e 300 vendas
+ * no dia de pico, com 4 feiras por mês.
+ */
+export const VOLUME_PICO_SECAO_10 = Object.freeze({
+  aparelhos: 10,
+  aberturasPorDia: 4,
+  vendasPorDia: 300,
+  /** Os aparelhos com a aba Vendas, Produtos ou Estoque aberta, que recebem cada venda. */
+  aparelhosComVendasOuEstoque: 3,
+  /** Aberturas da aba Vendas e trocas de filtro, por aparelho. */
+  consultasDoHistoricoPorAparelho: 10,
+  /** Os resumos dos 31 dias do histórico (D-105): 4 feiras e 4 dias de loja. */
+  diasComVendaEm31Dias: 8,
+  /** Os resumos de 6 meses do ranking do PDV, lidos uma vez por dia em cada aparelho (cache diário). */
+  resumosEm6Meses: 60,
+  /** As vendas de 31 dias, que um pedido de lucro lê (4 feiras de 300 vendas; D-105). */
+  vendasEm31Dias: 1_200,
+  pedidosDeLucroPorDia: 2,
+  escritasAdministrativas: 500,
+  exclusoesPorDia: 0,
+});
 
-  const escritasVendas = naoNegativo(p.vendasPorDia) * naoNegativo(p.escritasPorVenda);
-  const escritasAdministrativas = naoNegativo(p.escritasAdministrativas);
-  const totalEscritas = escritasVendas + escritasAdministrativas;
-  const totalExclusoes = naoNegativo(p.exclusoesPorDia);
+/**
+ * O custo de cada operação, medido no emulador (F14-T04, R-0235 a R-0239), em documentos. O E2E
+ * `tests/e2e/custoDeLeituras.spec.ts` mede cada fluxo e confere estes números; os que crescem com o volume estão por
+ * unidade. "Pedidos" são as consultas, contagens, leituras de documento e listeners abertos no servidor.
+ */
+export const CUSTO_MEDIDO = Object.freeze({
+  /** Abertura com o cache: Sistema, Usuarios, Membros, Empresas, Lojas e as 2 configurações da loja. */
+  leiturasDaSessaoPorAbertura: 13,
+  /** Categorias, Colecoes, Origens, Depositos, Produtos, ProdutosCustos, RegrasPreco e Promocoes. */
+  colecoesIncrementais: 8,
+  /** Em cada uma, a contagem e o delta, que traz ao menos o último documento alterado. */
+  leiturasPorColecaoIncremental: 2,
+  pedidosPorAbertura: 29,
+  /** Venda, depósito, resumo, uso e auditoria; nenhuma leitura no aparelho que vende nem no PDV dos outros. */
+  escritasPorVenda: 5,
+  /** Com a aba Vendas aberta: o resumo do dia e a venda na página ouvida (F14-T04.d). Com Produtos ou Estoque, 1. */
+  leiturasPorVendaComVendasAberta: 2,
+  /** A página ouvida do histórico (25) e o documento que diz se há mais. */
+  leiturasDaPaginaDoHistorico: 26,
+  /** Os resumos do período, uma vez: o 1º cálculo espera o retrato do listener (F14-T04.e). */
+  leiturasDosResumosPorDiaComVenda: 1,
+  pedidosPorConsultaDoHistorico: 2,
+  /** O pedido do lucro lê as vendas do período, sem o custo gravado das v2 (F14-T04.c). */
+  leiturasPorVendaNoLucro: 1,
+  /** O produto, a versão nova e a auditoria. */
+  escritasPorEdicaoDeProduto: 3,
+  /** Num aparelho com o app aberto: o produto alterado, pelo delta da sincronização incremental. */
+  leiturasPorEdicaoNoOutroAparelho: 1,
+});
+
+/**
+ * As leituras das regras, estimadas pela conta estática do `firestore.rules` (sem o cache das leituras repetidas, que
+ * o servidor não cobra de novo): um limite superior (RSK-24). A homologação não foi medida (decisão do usuário, R-0236).
+ */
+export const REGRAS_ESTIMADAS = Object.freeze({
+  /** O membro e a empresa, nas coleções da empresa e da loja. */
+  leiturasPorPedido: 2,
+  /** O lote da venda: "venda: 13 de 20". */
+  leiturasPorVenda: 13,
+  /** O lote da edição de produto: o produto (6), a versão (1) e a auditoria (1), 8 de 20. */
+  leiturasPorEdicaoDeProduto: 8,
+});
+
+/** Projeção do pico diário do plano §10 com o custo medido, conferindo a DoD-17 (<= 40% da cota Spark). */
+export function calcularProjecaoPicoSecao10(overrides = {}) {
+  const v = { ...VOLUME_PICO_SECAO_10, ...overrides };
+  const c = CUSTO_MEDIDO;
+  const r = REGRAS_ESTIMADAS;
+  const n = (campo) => naoNegativo(v[campo]);
+
+  const aberturas = n('aparelhos') * n('aberturasPorDia');
+  const consultas = n('aparelhos') * n('consultasDoHistoricoPorAparelho');
+  const edicoes = Math.ceil(n('escritasAdministrativas') / c.escritasPorEdicaoDeProduto);
+
+  const abertura =
+    aberturas * (c.leiturasDaSessaoPorAbertura + c.colecoesIncrementais * c.leiturasPorColecaoIncremental);
+  const rankingPdv = n('aparelhos') * n('resumosEm6Meses');
+  const repercussao = n('vendasPorDia') * n('aparelhosComVendasOuEstoque') * c.leiturasPorVendaComVendasAberta;
+  const historico =
+    consultas * (c.leiturasDosResumosPorDiaComVenda * n('diasComVendaEm31Dias') + c.leiturasDaPaginaDoHistorico);
+  const lucro = n('pedidosDeLucroPorDia') * n('vendasEm31Dias') * c.leiturasPorVendaNoLucro;
+  const cadastro = edicoes * c.leiturasPorEdicaoNoOutroAparelho * n('aparelhos');
+  const pedidos =
+    aberturas * c.pedidosPorAbertura + consultas * c.pedidosPorConsultaDoHistorico + n('pedidosDeLucroPorDia');
+  const regras =
+    pedidos * r.leiturasPorPedido + n('vendasPorDia') * r.leiturasPorVenda + edicoes * r.leiturasPorEdicaoDeProduto;
+  const totalLeituras = abertura + rankingPdv + repercussao + historico + lucro + cadastro + regras;
+
+  const escritasVendas = n('vendasPorDia') * c.escritasPorVenda;
+  const escritasAdministrativas = n('escritasAdministrativas');
 
   const leituras = resumirMetrica(totalLeituras, LIMITE_LEITURAS_DIA);
-  const escritas = resumirMetrica(totalEscritas, LIMITE_ESCRITAS_DIA);
-  const exclusoes = resumirMetrica(totalExclusoes, LIMITE_EXCLUSOES_DIA);
+  const escritas = resumirMetrica(escritasVendas + escritasAdministrativas, LIMITE_ESCRITAS_DIA);
+  const exclusoes = resumirMetrica(n('exclusoesPorDia'), LIMITE_EXCLUSOES_DIA);
 
   return {
-    premissas: p,
-    detalheLeituras: { abertura, repercussao, consultas, rankingPdv, regras },
+    premissas: v,
+    detalheLeituras: { abertura, rankingPdv, repercussao, historico, lucro, cadastro, regras },
     detalheEscritas: { vendas: escritasVendas, administrativas: escritasAdministrativas },
     leituras,
     escritas,

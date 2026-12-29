@@ -91,26 +91,37 @@ describe('cotaCalculo: limites Spark, percentuais e status', () => {
     expect(estimarArmazenamentoEmpresa()).toBe(0);
   });
 
-  it('comprova projeção de pico do plano §10 <= 40% (DoD-17)', () => {
+  it('comprova projeção de pico do plano §10 <= 40% com o custo medido no emulador (DoD-17, F14-T04)', () => {
     const p = calcularProjecaoPicoSecao10();
     expect(p.detalheLeituras).toEqual({
-      abertura: 4_000,
-      repercussao: 1_800,
-      consultas: 3_000,
+      abertura: 1_160,
       rankingPdv: 600,
-      regras: 2_900,
+      repercussao: 1_800,
+      historico: 3_400,
+      lucro: 2_400,
+      cadastro: 1_670,
+      regras: 7_960,
     });
-    expect(p.leituras.valor).toBe(12_300);
-    expect(p.leituras.percentual).toBeCloseTo(24.6, 5);
+    expect(p.leituras.valor).toBe(18_990);
+    expect(p.leituras.percentual).toBeCloseTo(37.98, 5);
     expect(p.leituras.status).toBe('ok');
 
-    expect(p.escritas.valor).toBe(2_300);
-    expect(p.escritas.percentual).toBeCloseTo(11.5, 5);
+    expect(p.detalheEscritas).toEqual({ vendas: 1_500, administrativas: 500 });
+    expect(p.escritas.valor).toBe(2_000);
+    expect(p.escritas.percentual).toBeCloseTo(10, 5);
     expect(p.escritas.status).toBe('ok');
 
     expect(p.exclusoes.valor).toBe(0);
     expect(p.exclusoes.status).toBe('ok');
     expect(p.atendeDoD17).toBe(true);
+  });
+
+  it('a projeção acompanha o volume: o dobro de consultas do histórico passa dos 40%', () => {
+    const p = calcularProjecaoPicoSecao10({ consultasDoHistoricoPorAparelho: 20 });
+    expect(p.detalheLeituras.historico).toBe(6_800);
+    expect(p.leituras.valor).toBe(22_790);
+    expect(p.leituras.status).toBe('atencao');
+    expect(p.atendeDoD17).toBe(false);
   });
 
   it('agrega timeSeries por dia e aplica fallback de armazenamento quando storage/size não está disponível', () => {

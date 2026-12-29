@@ -1,10 +1,12 @@
 // O custo de cada fluxo no Firestore, medido no emulador (F14-T04; plano §10, DoD-17). O build do emulador conta, por
 // coleção, as leituras que o servidor cobraria, os pedidos e as escritas (`src/plataforma/infra/firebase/medidorDeCusto.ts`).
 // Cada teste grava a sua medição em `test-results/custo-de-leituras.json` e a mostra no console, para o relatório da
-// tarefa e a projeção da cota (`scripts/ops/lib/cotaCalculo.mjs`). Os dados são os sintéticos de `suporte/dados.ts`.
+// tarefa e a projeção da cota (`scripts/ops/lib/cotaCalculo.mjs`), que usa o custo de cada operação conferido aqui
+// (`CUSTO_MEDIDO`, F14-T04.e). Os dados são os sintéticos de `suporte/dados.ts`.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Browser, Page } from '@playwright/test';
+import { CUSTO_MEDIDO } from '../../scripts/ops/lib/cotaCalculo.mjs';
 import { D } from './suporte/dados';
 import { abrirPdv, type Banco, expect, irPara, LOJA, test } from './suporte/app';
 
@@ -81,7 +83,28 @@ test('abertura do app no PDV, a frio e com o cache do aparelho', async ({ page }
 
   await page.reload();
   await expect(page.getByTitle(D.bottonG.nome, { exact: true })).toBeVisible();
-  registrar('aberturaComCache', await medirQuandoParar(page));
+  const comCache = registrar('aberturaComCache', await medirQuandoParar(page));
+  // O custo da sessão e os pedidos, que a projeção da cota usa (§10). Cada coleção incremental custa a contagem e o
+  // delta; aqui o delta traz todos os documentos, porque a semente grava o mesmo `atualizadoEm` em todos, e com o uso
+  // ele traz só os alterados desde a última sincronização.
+  const sessao = [
+    'global/Sistema',
+    'global/Usuarios',
+    'empresa/Membros',
+    'global/Empresas',
+    'empresa/Lojas',
+    'loja/Configuracoes/estoque',
+    'loja/Configuracoes/formasPagamento',
+  ];
+  expect(soma(Object.fromEntries(sessao.map((c) => [c, comCache.leituras[c] ?? 0])))).toBe(
+    CUSTO_MEDIDO.leiturasDaSessaoPorAbertura,
+  );
+  const incrementais = Object.keys(comCache.leituras).filter((c) => !sessao.includes(c));
+  expect(incrementais).toHaveLength(CUSTO_MEDIDO.colecoesIncrementais);
+  expect(incrementais.map((c) => comCache.pedidos[c])).toEqual(
+    incrementais.map(() => CUSTO_MEDIDO.leiturasPorColecaoIncremental),
+  );
+  expect(soma(comCache.pedidos)).toBe(CUSTO_MEDIDO.pedidosPorAbertura);
 });
 
 test('uma venda no PDV e a repercussão dela no PDV de outro aparelho', async ({ page, browser, banco }) => {
@@ -99,7 +122,7 @@ test('uma venda no PDV e a repercussão dela no PDV de outro aparelho', async ({
   await vender(page, banco, D.chaveiro.nome);
   const venda = registrar('vendaNoPdv', await medirQuandoParar(page));
   // A venda grava 5 documentos (venda, depósito, resumo, uso e auditoria; plano §10) e não lê nada.
-  expect(soma(venda.escritas)).toBe(5);
+  expect(soma(venda.escritas)).toBe(CUSTO_MEDIDO.escritasPorVenda);
   expect(venda.leituras).toEqual({});
   // [AF-30 corrigido] A venda não custa leitura ao PDV do outro aparelho: antes, chegava pelos saldos.
   expect(registrar('repercussaoNoPdv', await medirQuandoParar(outro)).leituras).toEqual({});
@@ -128,6 +151,13 @@ test('histórico: abrir a aba Vendas, pedir o lucro e a repercussão de uma vend
   const abrir = registrar('abrirHistorico', await medirQuandoParar(page));
   expect(abrir.leituras['loja/VendasCustos']).toBeUndefined();
   expect(abrir.leituras['empresa/Estoques']).toBeUndefined();
+  // Os resumos do período são lidos uma vez só (os 3 dias com venda dos dados sintéticos): o 1º cálculo dos indicadores
+  // espera o retrato do listener, em vez de os consultar de novo (F14-T04.e). A página ouvida traz a venda do período.
+  expect(abrir.leituras).toEqual({
+    'loja/Resumos': 3 * CUSTO_MEDIDO.leiturasDosResumosPorDiaComVenda,
+    'loja/Vendas': 1,
+  });
+  expect(soma(abrir.pedidos)).toBe(CUSTO_MEDIDO.pedidosPorConsultaDoHistorico);
 
   await zerar(page);
   await page.getByRole('button', { name: 'Calcular lucro' }).click();
@@ -135,7 +165,7 @@ test('histórico: abrir a aba Vendas, pedir o lucro e a repercussão de uma vend
   // O pedido do lucro lê as vendas do período (aqui, a de hoje na origem Alpha), sem o custo gravado das v2.
   const lucro = registrar('lucroDoPeriodo', await medirQuandoParar(page));
   expect(lucro.leituras['loja/VendasCustos']).toBeUndefined();
-  expect(lucro.leituras['loja/Vendas']).toBe(1);
+  expect(lucro.leituras['loja/Vendas']).toBe(CUSTO_MEDIDO.leiturasPorVendaNoLucro);
 
   await medirQuandoParar(outro);
   await zerar(outro);
@@ -149,5 +179,33 @@ test('histórico: abrir a aba Vendas, pedir o lucro e a repercussão de uma vend
   await expect(kpi(outro, 'LUCRO BRUTO ESTIMADO')).toContainText('R$ 14,00');
   const repercussao = registrar('repercussaoNoHistorico', await medirQuandoParar(outro));
   expect(repercussao.leituras).toEqual({ 'loja/Resumos': 1, 'loja/Vendas': 1 });
+  expect(soma(repercussao.leituras)).toBe(CUSTO_MEDIDO.leiturasPorVendaComVendasAberta);
+  await outro.context().close();
+});
+
+test('editar um produto e a repercussão no PDV de outro aparelho', async ({ page, browser }) => {
+  const outro = await abrirOutroAparelho(browser);
+  await abrirPdv(page);
+  await irPara(page, 'Produtos');
+  await expect(page.getByRole('button', { name: 'Produtos (6)' })).toBeVisible();
+  await medirQuandoParar(page);
+  await medirQuandoParar(outro);
+  await zerar(page);
+  await zerar(outro);
+
+  // Uma edição comum do cadastro: o produto sai da categoria (como em `vendas.spec.ts`).
+  await page.locator('[class*="cartao"]', { hasText: D.bottonG.nome }).getByTitle('Editar produto').click();
+  const modal = page.getByRole('dialog');
+  await modal.locator('select').first().selectOption('');
+  await modal.getByRole('button', { name: 'Atualizar Produto' }).click();
+  await expect(page.getByText(/atualizado com sucesso/)).toBeVisible();
+  const edicao = registrar('edicaoDeProduto', await medirQuandoParar(page));
+  // O custo da edição, que a projeção da cota usa para as escritas administrativas (§10): o produto, a versão nova e a
+  // auditoria.
+  expect(edicao.escritas).toEqual({ 'empresa/Produtos': 2, 'empresa/Auditoria': 1 });
+  expect(soma(edicao.escritas)).toBe(CUSTO_MEDIDO.escritasPorEdicaoDeProduto);
+  // O outro aparelho recebe a edição pelo delta da sincronização incremental, sem reler o catálogo.
+  const repercussao = registrar('repercussaoDaEdicao', await medirQuandoParar(outro));
+  expect(repercussao.leituras).toEqual({ 'empresa/Produtos': CUSTO_MEDIDO.leiturasPorEdicaoNoOutroAparelho });
   await outro.context().close();
 });

@@ -1,7 +1,9 @@
 // Serviços de aplicação de relatórios (F9-T02, F9-T03; D-68, D-73): KPIs do histórico e ranking do PDV por resumos.
 // Desde a F14-T04.c (AF-50; D-91, D-105), os indicadores não leem as vendas para o lucro: ele é calculado à parte, sob
 // pedido, num período de até 92 dias. Desde a F14-T04.d (AF-50), o período ouvido pelo histórico guarda o retrato dos
-// resumos em dia com o servidor, e os indicadores dele saem desse retrato, sem reler o período a cada venda.
+// resumos em dia com o servidor, e os indicadores dele saem desse retrato, sem reler o período a cada venda. Desde a
+// F14-T04.e, o 1º cálculo de um período ouvido espera esse retrato (até `ESPERA_DO_RETRATO_MS`), em vez de ler o
+// período de novo.
 import type {
   FiltroDeConsultaDeVendas,
   FonteDeHistoricoPaginado,
@@ -27,6 +29,11 @@ import {
 import type { ResumoDoDia } from '../dominio/resumoDoDia';
 
 export type AoFalharRelatorios = (erro: ErroApp) => void;
+
+/** Quanto o cálculo de um período ouvido espera o retrato do listener antes de ler o período (sem rede, por exemplo). */
+export const ESPERA_DO_RETRATO_MS = 2_000;
+
+type Resumos = readonly ResumoDoDia[];
 
 export interface RepositorioDeResumos {
   consultarPeriodo(inicio: string, fim: string): Promise<readonly ResumoDoDia[]>;
@@ -58,9 +65,27 @@ export function criarServicosDeRelatorios({ resumos, vendas, fusoHorario }: Depe
     aoFalhar: AoFalharRelatorios,
   ) => () => void;
 } {
-  // O retrato de cada período ouvido, em dia com o servidor: o listener mantém o cache, e o cálculo não relê o período.
-  const retratos = new Map<string, readonly ResumoDoDia[]>();
+  // Cada período ouvido: o retrato em dia com o servidor (o listener mantém o cache, e o cálculo não relê o período) e
+  // os cálculos que esperam por ele.
+  const ouvidos = new Map<string, { retrato: Resumos | null; esperando: ((lista: Resumos | null) => void)[] }>();
   const chaveDoPeriodo = (inicio: string, fim: string) => `${inicio}|${fim}`;
+
+  function retratoDoPeriodo(inicio: string, fim: string): Promise<Resumos | null> {
+    const ouvido = ouvidos.get(chaveDoPeriodo(inicio, fim));
+    if (!ouvido) return Promise.resolve(null);
+    if (ouvido.retrato) return Promise.resolve(ouvido.retrato);
+    return new Promise((resolver) => {
+      const prazo = setTimeout(() => resolver(null), ESPERA_DO_RETRATO_MS);
+      ouvido.esperando.push((lista) => {
+        clearTimeout(prazo);
+        resolver(lista);
+      });
+    });
+  }
+
+  function entregarRetrato(ouvido: { esperando: ((lista: Resumos | null) => void)[] }, lista: Resumos | null) {
+    for (const esperar of ouvido.esperando.splice(0)) esperar(lista);
+  }
 
   const classificacao = (filtro: FiltroDeConsultaDeVendas) => ({
     categorias: filtro.categorias,
@@ -84,7 +109,7 @@ export function criarServicosDeRelatorios({ resumos, vendas, fusoHorario }: Depe
       }
 
       const listaResumos =
-        retratos.get(chaveDoPeriodo(filtro.inicio, filtro.fim)) ??
+        (await retratoDoPeriodo(filtro.inicio, filtro.fim)) ??
         (await resumos.consultarPeriodo(filtro.inicio, filtro.fim));
       const agregado = agregarResumosPorEstrategia(listaResumos, estrategia);
       const pedidos = estrategia.precisaCountServidor ? await vendas.contar(filtro) : agregado.pedidos;
@@ -125,14 +150,16 @@ export function criarServicosDeRelatorios({ resumos, vendas, fusoHorario }: Depe
     rankingCategorias,
     ouvirMudancas(inicio, fim, aoMudar, aoFalhar) {
       const chave = chaveDoPeriodo(inicio, fim);
+      const ouvido = { retrato: null as Resumos | null, esperando: [] as ((lista: Resumos | null) => void)[] };
+      ouvidos.set(chave, ouvido);
       let anterior: string | null = null;
       const parar = resumos.ouvirPeriodo(
         inicio,
         fim,
         (lista, sincronizado) => {
           // Só o retrato em dia com o servidor serve ao cálculo; sem rede, o cálculo lê o período no cache, como antes.
-          if (sincronizado) retratos.set(chave, lista);
-          else retratos.delete(chave);
+          ouvido.retrato = sincronizado ? lista : null;
+          if (sincronizado) entregarRetrato(ouvido, lista);
           // Só a mudança de conteúdo avisa: o retrato do servidor igual ao do cache, ou a confirmação de uma gravação
           // local, não muda os resumos.
           const assinatura = JSON.stringify(lista);
@@ -143,7 +170,8 @@ export function criarServicosDeRelatorios({ resumos, vendas, fusoHorario }: Depe
         aoFalhar,
       );
       return () => {
-        retratos.delete(chave);
+        if (ouvidos.get(chave) === ouvido) ouvidos.delete(chave);
+        entregarRetrato(ouvido, null);
         parar();
       };
     },

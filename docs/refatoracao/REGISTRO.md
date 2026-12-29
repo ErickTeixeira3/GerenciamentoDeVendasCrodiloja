@@ -262,6 +262,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0236](#r-0236) | 2026-12-29 | F14-T04.b | Coleção sob demanda na store (`sobDemanda` e `ligar`): o listener de `Estoques` só fica ligado enquanto uma tela que mostra os saldos está aberta, e o PDV não o ouve; uma venda não custa leitura a nenhum PDV (AF-30); respostas do usuário sobre o período do lucro e a medição só no emulador | Não |
 | [R-0237](#r-0237) | 2026-12-29 | F14-T04.c | Lucro do período sob pedido ("Calcular lucro", até 92 dias, "Recalcular" depois de vendas novas) e histórico nos últimos 31 dias (D-105, nova); os indicadores não leem mais as vendas para o lucro, e o `VendasCustos` só é lido nas vendas migradas (AF-50): abrir o histórico 12 → 9 leituras, uma venda com ele aberto 11 → 7 | Não |
 | [R-0238](#r-0238) | 2026-12-29 | F14-T04.d | Histórico aberto sem reler a página e os resumos a cada venda (AF-50): a primeira página ouvida (`Leitor.ouvirPagina`, `ouvirPrimeiraPagina`), os indicadores pelo retrato dos resumos e os saldos só na edição; uma venda noutro aparelho custa 2 leituras ao histórico aberto (eram 7, e cerca de 35 na escala do §10) | Não |
+| [R-0239](#r-0239) | 2026-12-29 | F14-T04.e | `ops:cota` com o custo medido no emulador (`VOLUME_PICO_SECAO_10`, `CUSTO_MEDIDO` conferido pelo E2E de custo, `REGRAS_ESTIMADAS` pela conta estática): projeção do pico em 18.990 leituras (38%) e 2.000 escritas (10%), DoD-17 atendida; o 1º cálculo do histórico espera o retrato dos resumos (abrir a aba Vendas: 7 → 4 leituras); §10 refeito e F14-T04 concluída | Não |
 
 ## Modelo de entrada
 
@@ -8785,3 +8786,79 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado. Não há índice novo: a página ouvida usa a mesma consulta, com os mesmos índices.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T04.e: o `ops:cota` com o custo medido e o §10 refeito.
+
+## R-0239
+
+**2026-12-29 · F14-T04.e · O `ops:cota` com o custo medido, o §10 refeito e os resumos lidos uma vez ao abrir o histórico (DoD-17)**
+
+- **Decisões e IDs:**
+  - F14-T04, subtarefa e, a última; a T04 fica concluída (R-0235 a R-0239);
+  - AF-30: "o `ops:cota` usa valores fixos, sem medição";
+  - DoD-17 (no máximo 40% da cota do Spark no pico) e plano §10;
+  - a medição só no emulador, sem a homologação, por escolha do usuário (R-0236). As leituras das regras entram pela conta estática do cabeçalho do `firestore.rules`, como limite superior (RSK-24);
+  - D-18: nada muda no que a tela mostra.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0239)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **A projeção com o custo medido** (`scripts/ops/lib/cotaCalculo.mjs`). As premissas fixas (`PREMISSAS_PICO_SECAO_10`) saíram, e a projeção passou a três partes:
+     - `VOLUME_PICO_SECAO_10`: o volume do §10, que continua sendo premissa: 10 aparelhos, 4 aberturas por dia, 300 vendas, 3 aparelhos com Vendas, Produtos ou Estoque aberta, 10 consultas do histórico por aparelho, 8 dias com venda e 1.200 vendas em 31 dias, 60 resumos no ranking, 2 pedidos de lucro e 500 escritas administrativas;
+     - `CUSTO_MEDIDO`: o custo de cada operação, medido no emulador. O E2E de custo confere cada número;
+     - `REGRAS_ESTIMADAS`: 2 leituras por pedido, 13 por venda ("venda: 13 de 20") e 8 por edição de produto (o produto 6, a versão 1 e a auditoria 1).
+
+     O `calcularProjecaoPicoSecao10` soma sete parcelas de leitura (`detalheLeituras`): a abertura, o ranking do PDV, a repercussão das vendas, o histórico, o lucro, o cadastro e as regras. Ele também devolve as escritas por origem (`detalheEscritas`). O `npm run ops:cota` não mudou: ele já usava a função.
+  2. **Os resumos lidos uma vez ao abrir o histórico** (`src/modulos/relatorios/aplicacao/relatoriosV2.ts`). A medição mostrou que, ao abrir a aba Vendas, os resumos do período eram lidos duas vezes: no 1º retrato do listener e no 1º cálculo dos indicadores, que chegava antes do retrato e consultava o período. Na escala do §10, isso dava 800 leituras e 100 pedidos por dia a mais, e a projeção ficava em 39,98% das leituras, no limite da DoD-17. Agora:
+     - o 1º cálculo de um período ouvido espera o retrato em dia com o servidor, por até `ESPERA_DO_RETRATO_MS` (2 s);
+     - sem o retrato no prazo (sem rede, por exemplo), ele lê o período, como antes. Sem rede, os indicadores do histórico aparecem depois de 2 s;
+     - parar o listener libera quem espera.
+- **Medição do E2E de custo** (`tests/e2e/custoDeLeituras.spec.ts`, dados sintéticos):
+
+  | Fluxo | Antes (R-0238) | Agora |
+  |---|---:|---:|
+  | Abrir a aba Vendas | 7 (`Resumos` 6, `Vendas` 1) | 4 (`Resumos` 3, `Vendas` 1), 2 pedidos |
+  | Editar um produto (o aparelho que edita) | não medido | 3 escritas (`Produtos` 2, com a versão; `Auditoria` 1) e 1 leitura (a confirmação do produto) |
+  | A mesma edição no PDV de outro aparelho | não medido | 1 leitura (`Produtos`, pelo delta da sincronização incremental) |
+
+  Sem mudança: a abertura a frio (40 leituras, 22 pedidos), a abertura com o cache (44 leituras, 29 pedidos; a sessão 13), a venda (5 escritas, nenhuma leitura), a repercussão no PDV (0), o lucro (1 por venda do período) e a repercussão no histórico (2).
+- **O E2E confere o `CUSTO_MEDIDO`**. O spec importa o `CUSTO_MEDIDO` e confere, em cada fluxo:
+  - a abertura com o cache: as 13 leituras da sessão, as 8 coleções incrementais com 2 pedidos cada (a contagem e o delta) e os 29 pedidos. Aqui o delta traz todos os documentos, porque a semente grava o mesmo `atualizadoEm` em todos;
+  - a venda, com 5 escritas;
+  - a abertura do histórico: `{ 'loja/Resumos': 3, 'loja/Vendas': 1 }` e 2 pedidos;
+  - o lucro, a repercussão no histórico, a edição e a repercussão da edição (caso novo).
+
+  Nas duas rodadas seguidas para conferir a estabilidade, os 4 casos passaram.
+- **Projeção do pico (DoD-17)**, com o custo medido e o volume do §10:
+
+  | Parcela | Leituras por dia |
+  |---|---:|
+  | Aberturas: 40 × (13 + 8 × 2) | 1.160 |
+  | Ranking do PDV: 10 × 60 | 600 |
+  | Repercussão das vendas: 300 × 3 × 2 | 1.800 |
+  | Aba Vendas: 100 × (26 + 8 × 1) | 3.400 |
+  | Lucro: 2 × 1.200 | 2.400 |
+  | Cadastro: 167 edições × 1 × 10 | 1.670 |
+  | Regras: 1.362 pedidos × 2 + 300 × 13 + 167 × 8 | 7.960 |
+  | **Total** | **18.990 (37,98%)** |
+
+  Escritas: 300 × 5 + 500 = 2.000 (10%). Exclusões: 0. A DoD-17 é atendida. A estimativa de antes (R-0173) dava 12.300 leituras (24,6%) e 2.300 escritas (11,5%): ela não contava o lucro nem as edições do cadastro, e contava as regras a 2 leituras por pedido. A folga para os 40% é pequena: as regras são o maior peso, e estão no limite superior.
+- **Testes:**
+  - `scripts/ops/cota.test.ts`: a projeção com os valores medidos e caso novo: o dobro de consultas do histórico passa dos 40% (22.790 leituras, `atencao`);
+  - `relatoriosV2.test.ts`: o 1º cálculo espera o retrato do servidor e não consulta o período; depois de parar, consulta; caso novo, com relógio falso: sem o retrato no prazo, lê o período, e parar o listener libera quem espera;
+  - `tests/e2e/custoDeLeituras.spec.ts`: as conferências do `CUSTO_MEDIDO` e o caso novo da edição de produto (4 casos).
+- **Verificações:**
+  - `typecheck`, `format:check`: ok;
+  - `knip`: 0;
+  - `check:bundle`: abertura 139,75 kB (de 140), depois do login 262,34 kB (de 263) e total 481,23 kB (de 482), sem mudar os limites;
+  - `vitest run`: 245 arquivos e 1.336 testes aprovados (`scripts/ops/cota.test.ts`: 27);
+  - `npm run test:integracao`: 9 arquivos e 57 testes aprovados;
+  - `npm run test:e2e -- tests/e2e/custoDeLeituras.spec.ts`: 4 aprovados, em três rodadas (uma para ler as chaves da medição e duas seguidas, já com as conferências);
+  - `npm run test:e2e`: 84 aprovados (9,1 min);
+  - o `verify` roda no pre-commit.
+- **Plano:**
+  - §10 refeito: as premissas de volume, o custo de cada operação medido, a tabela com 18.990 leituras (38%) e 2.000 escritas (10%) e a meta da DoD-17;
+  - a linha da DoD-17 no quadro de verificação;
+  - a ficha da T04, com a medição só no emulador por decisão do usuário (R-0236);
+  - F14-T04 concluída (R-0235 a R-0239).
+- **MAPA:** linha nova "`cotaCalculo.mjs`: a projeção com valores fixos".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma da T04. O `05-relatorio-final.md` ainda mostra a projeção de antes (24,6%); a F15-T05 o refaz.
