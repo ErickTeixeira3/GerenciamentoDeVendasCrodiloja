@@ -17,13 +17,70 @@ export interface EstadoDaColecao<T> {
 export interface StoreDeColecao<T> extends StoreApi<EstadoDaColecao<T>> {
   receber(valor: T): void;
   falhar(erro: ErroApp): void;
+  /**
+   * `true` na coleção que só é ouvida enquanto alguém a assina (F14-T04.b; AF-30, plano §10), como os saldos, que o PDV
+   * não mostra: quem só a observa de passagem, como as contagens das abas, não a assina.
+   */
+  readonly sobDemanda: boolean;
+  /**
+   * Liga a fonte da coleção (o listener do repositório) e devolve o desligamento. Na coleção sob demanda, a fonte só
+   * fica ligada enquanto há assinante: o 1º a liga, e a saída do último a desliga na volta do laço de eventos, para uma
+   * tela que remonta não derrubá-la. Desligada, a store guarda o último valor.
+   */
+  ligar(fonte: () => () => void): () => void;
 }
 
-export function criarStoreDeColecao<T>(inicial: T): StoreDeColecao<T> {
+export function criarStoreDeColecao<T>(inicial: T, opcoes: { readonly sobDemanda?: boolean } = {}): StoreDeColecao<T> {
   const store = createStore<EstadoDaColecao<T>>()(() => ({ carregada: false, valor: inicial, erro: null }));
-  return Object.assign(store, {
+  const base = {
     receber: (valor: T) => store.setState({ carregada: true, valor, erro: null }),
     falhar: (erro: ErroApp) => store.setState({ erro }),
+  };
+  if (!opcoes.sobDemanda)
+    return Object.assign(store, base, { sobDemanda: false, ligar: (fonte: () => () => void) => fonte() });
+
+  const assinarNaStore = store.subscribe;
+  let assinantes = 0;
+  let fonte: (() => () => void) | null = null;
+  let desligarFonte: (() => void) | null = null;
+  let adiado: ReturnType<typeof setTimeout> | null = null;
+  const cancelarAdiado = () => {
+    if (adiado) clearTimeout(adiado);
+    adiado = null;
+  };
+  const desligar = () => {
+    cancelarAdiado();
+    desligarFonte?.();
+    desligarFonte = null;
+  };
+  const acender = () => {
+    cancelarAdiado();
+    if (fonte && !desligarFonte) desligarFonte = fonte();
+  };
+  const subscribe: StoreApi<EstadoDaColecao<T>>['subscribe'] = (ouvinte) => {
+    const sair = assinarNaStore(ouvinte);
+    assinantes += 1;
+    acender();
+    let saiu = false;
+    return () => {
+      if (saiu) return;
+      saiu = true;
+      sair();
+      assinantes -= 1;
+      if (assinantes === 0) adiado = setTimeout(desligar, 0);
+    };
+  };
+  return Object.assign(store, base, {
+    subscribe,
+    sobDemanda: true,
+    ligar(nova: () => () => void) {
+      fonte = nova;
+      if (assinantes > 0) acender();
+      return () => {
+        fonte = null;
+        desligar();
+      };
+    },
   });
 }
 
@@ -33,7 +90,8 @@ type ValoresDas<F extends Fontes> = { readonly [K in keyof F]: F[K] extends Stor
 /**
  * Uma coleção calculada de outras (F13-T01), como o listener que juntava coleções fazia: só fica carregada quando
  * todas as fontes estão, recalcula a cada valor novo de uma delas (o que limpa o erro) e repete o erro de uma fonte sem
- * apagar o último valor (M8). Vive tanto quanto as fontes, que são da sessão.
+ * apagar o último valor (M8). Vive tanto quanto as fontes, que são da sessão. Ela assina as fontes para sempre: sobre
+ * uma coleção sob demanda, manteria o listener dela ligado.
  */
 export function criarVistaDeColecoes<F extends Fontes, V>(
   fontes: F,

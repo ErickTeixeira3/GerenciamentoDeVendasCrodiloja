@@ -2434,7 +2434,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T04.b:** o PDV sem `Estoques`: os saldos ligados só enquanto uma tela que os mostra está aberta;
     - **T04.c:** o lucro do período sob pedido, com o período máximo confirmado pelo usuário (D-91), e o `VendasCustos` lido só nas vendas migradas (AF-50);
     - **T04.d:** o `ops:cota` com o custo medido e o §10 refeito (DoD-17).
-  - Status: em andamento. T04.a (R-0235) concluída.
+  - Status: em andamento. T04.a (R-0235) e T04.b (R-0236) concluídas.
 - **F14-T05 · Falha de leitura com motivo** (AF-31, AF-51, §4.4).
   - **Leituras:** distinguem "não existe" de "não deu para ler" (`Result`).
   - **Erros:** nenhum `catch` engole o erro sem registrar.
@@ -2610,7 +2610,7 @@ Premissas:
 | **Escritas** | 300 vendas × 6 (venda, depósito, resumo, uso do mês, auditoria e folga) + 500 administrativas | **≈ 2.300 (12%)** |
 
 **O que torna esses números possíveis**
-1. O estoque fica separado do produto, num documento por depósito (D-43). O PDV não escuta estoque, e uma venda grava 5 documentos (venda, depósito, resumo, uso e auditoria), qualquer que seja o número de itens. **Auditoria de 2026-12-21:** hoje o PDV escuta `Estoques` (AF-30); a F14-T04 corrige isso ou refaz esta conta.
+1. O estoque fica separado do produto, num documento por depósito (D-43). O PDV não escuta estoque, e uma venda grava 5 documentos (venda, depósito, resumo, uso e auditoria), qualquer que seja o número de itens. **Auditoria de 2026-12-21:** hoje o PDV escuta `Estoques` (AF-30); a F14-T04 corrige isso ou refaz esta conta. **Corrigido na F14-T04.b (R-0236):** os saldos só ficam ligados enquanto uma tela que os mostra (Produtos, Estoque, depósitos e o histórico) está aberta; o E2E de custo confere que a venda não custa leitura ao PDV de nenhum aparelho.
 2. Sincronização incremental sobre o cache persistente, com verificação por contagem.
 3. A aba Vendas usa paginação, agregações e os resumos diários (D-68), sem baixar o histórico.
 4. Monitor de cota (F9-T08), com o consumo de cada empresa estimado pelos contadores de uso.

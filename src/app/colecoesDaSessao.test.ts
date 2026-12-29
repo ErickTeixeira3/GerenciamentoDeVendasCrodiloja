@@ -2,7 +2,8 @@
 // um erro de listener avisa o shell uma vez e não apaga os dados já entregues; o fallback de Vendas é cancelado junto
 // com o listener principal. Desde a F13-T01 (D-97), as stores guardam as entidades, e as telas calculam delas o que
 // mostram: um listener por coleção, inclusive os saldos (que vinham no dos produtos). Desde a F13-T06, sem as listas
-// no formato da tela, que saíram com o histórico. O Firestore é simulado.
+// no formato da tela, que saíram com o histórico. Desde a F14-T04.b (AF-30), o listener dos saldos só abre enquanto
+// alguém assina a store deles. O Firestore é simulado.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type AoMudar = (snapshot: unknown) => void;
@@ -79,7 +80,11 @@ function falhar(caminho: string) {
 }
 
 let desligar = () => {};
+// As assinaturas dos saldos de cada caso, desfeitas antes do próximo: a sessão é a mesma em todos (F14-T04.b).
+const assinaturas: (() => void)[] = [];
+const assinarSaldos = () => assinaturas.push(sessao.colecoes.saldos.subscribe(() => undefined));
 beforeEach(() => {
+  assinaturas.splice(0).forEach((sair) => sair());
   desligar();
   escutas.length = 0;
   sessao.armazenamento.remover('sync', 'empresa_Categorias');
@@ -88,10 +93,17 @@ beforeEach(() => {
 });
 
 describe('listeners com erro (M8)', () => {
-  it('abre listeners para todas as coleções declaradas', () => {
+  it('abre os listeners das coleções da sessão; o dos saldos, só com quem os assine (F14-T04.b)', async () => {
     desligar = sessao.ligarColecoes(vi.fn());
-    for (const [, , caminho] of COLECOES) expect(indiceDe(caminho)).toBeGreaterThanOrEqual(0);
+    const ligadas = COLECOES.filter(([, , caminho]) => indiceDe(caminho) >= 0).map(([nome]) => nome);
+    expect(ligadas).toEqual(COLECOES.map(([nome]) => nome).filter((nome) => nome !== 'saldos'));
+    const sair = sessao.colecoes.saldos.subscribe(() => undefined);
+    const estoques = escutas[indiceDe('Empresas/crodiloja/Estoques')];
+    expect(estoques).toBeDefined();
     expect(escutas.every((e) => typeof e.aoFalhar === 'function')).toBe(true);
+    sair();
+    await new Promise((fim) => setTimeout(fim, 0));
+    expect(estoques?.cancelar).toHaveBeenCalledTimes(1);
   });
 
   it.each(COLECOES)(
@@ -100,6 +112,8 @@ describe('listeners com erro (M8)', () => {
       const avisar = vi.fn<(rotulo: string, erro: unknown) => void>();
       desligar = sessao.ligarColecoes(avisar);
       const store = sessao.colecoes[nome];
+      // Os saldos só têm listener com quem os assine (F14-T04.b).
+      if (nome === 'saldos') assinarSaldos();
       const antes = store.getState().valor;
 
       falhar(caminho);
@@ -123,6 +137,9 @@ describe('listeners com erro (M8)', () => {
 
   it('um listener só por caminho (F13-T01, AF-30): as listas que juntam coleções não abrem outro', () => {
     desligar = sessao.ligarColecoes(vi.fn());
+    // Duas telas com os saldos: um listener só (F14-T04.b).
+    assinarSaldos();
+    assinarSaldos();
     const caminhos = escutas.map((e) => e.caminho);
     expect(caminhos.length).toBeGreaterThan(0);
     expect(new Set(caminhos).size).toBe(caminhos.length);
@@ -133,6 +150,7 @@ describe('listeners com erro (M8)', () => {
   it('os produtos da tela juntam as coleções da sessão: o estoque nos produtos (F13-T01; F13-T06, pelas entidades)', () => {
     desligar = sessao.ligarColecoes(vi.fn());
     const { produtos, saldos } = sessao.colecoes;
+    assinarSaldos();
     escutas[indiceDe('Empresas/crodiloja/Produtos')]?.aoMudar({
       docs: [{ id: 'p1', data: () => ({ nome: 'Botton', precoCentavos: 500 }) }],
     });

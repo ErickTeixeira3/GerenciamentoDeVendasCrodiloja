@@ -38,6 +38,9 @@ async function medirQuandoParar(page: Page): Promise<Medicao> {
   throw new Error('O aparelho não parou de ler em 18 s.');
 }
 
+// Dois aparelhos e as esperas até cada um parar de ler passam dos 30 s de um teste comum.
+test.describe.configure({ timeout: 90_000 });
+
 const RELATORIO = path.join('test-results', 'custo-de-leituras.json');
 
 function registrar(fluxo: string, m: Medicao): Medicao {
@@ -73,8 +76,8 @@ const kpi = (page: Page, titulo: string) => page.getByText(titulo, { exact: true
 test('abertura do app no PDV, a frio e com o cache do aparelho', async ({ page }) => {
   await abrirPdv(page);
   const frio = registrar('aberturaAFrio', await medirQuandoParar(page));
-  // [AF-30] Hoje o PDV ouve os saldos de todos os depósitos, que ele não mostra: a F14-T04.b tira esse listener.
-  expect(frio.leituras['empresa/Estoques']).toBeGreaterThan(0);
+  // [AF-30 corrigido] O PDV não ouve os saldos, que ele não mostra (F14-T04.b): antes, a abertura lia `Estoques`.
+  expect(frio.leituras['empresa/Estoques']).toBeUndefined();
 
   await page.reload();
   await expect(page.getByTitle(D.bottonG.nome, { exact: true })).toBeVisible();
@@ -83,6 +86,10 @@ test('abertura do app no PDV, a frio e com o cache do aparelho', async ({ page }
 
 test('uma venda no PDV e a repercussão dela no PDV de outro aparelho', async ({ page, browser, banco }) => {
   const outro = await abrirOutroAparelho(browser);
+  // A tela de Produtos mostra os saldos e liga o listener deles; de volta ao PDV, ele desliga (F14-T04.b).
+  await irPara(outro, 'Produtos');
+  await expect(outro.getByRole('button', { name: 'Produtos (6)' })).toBeVisible();
+  await irPara(outro, 'PDV');
   await abrirPdv(page);
   await medirQuandoParar(page);
   await medirQuandoParar(outro);
@@ -91,10 +98,11 @@ test('uma venda no PDV e a repercussão dela no PDV de outro aparelho', async ({
 
   await vender(page, banco, D.chaveiro.nome);
   const venda = registrar('vendaNoPdv', await medirQuandoParar(page));
-  // A venda grava 5 documentos (venda, depósito, resumo, uso e auditoria; plano §10).
+  // A venda grava 5 documentos (venda, depósito, resumo, uso e auditoria; plano §10) e não lê nada.
   expect(soma(venda.escritas)).toBe(5);
-  // [AF-30] A venda chega ao PDV do outro aparelho só pelos saldos, que ele não mostra.
-  expect(registrar('repercussaoNoPdv', await medirQuandoParar(outro)).leituras).toEqual({ 'empresa/Estoques': 1 });
+  expect(venda.leituras).toEqual({});
+  // [AF-30 corrigido] A venda não custa leitura ao PDV do outro aparelho: antes, chegava pelos saldos.
+  expect(registrar('repercussaoNoPdv', await medirQuandoParar(outro)).leituras).toEqual({});
   await outro.context().close();
 });
 

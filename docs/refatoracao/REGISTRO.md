@@ -259,6 +259,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0233](#r-0233) | 2026-12-28 | F14-T03.c | O "N de M" do plano nos formulários do produto, da foto, do depósito, do membro novo e da loja (`UsoDoPlano` e `useLimitesDoCadastro`, com o `useOnline` na `plataforma/ui`): com o limite atingido ou sem conexão, não salvam; sem limite, nada muda; item SHELL-41 (AF-28) | Não |
 | [R-0234](#r-0234) | 2026-12-28 | F14-T03.d | E2E do limite do plano (`tests/e2e/limites.spec.ts`, `@SHELL-41`) com um plano de teste de limite baixo (opção `limites` dos dados sintéticos): o "N de M" e o plano cheio nos produtos, o depósito sem conexão e a foto que volta e conta de novo (D-87); sem limite, nada muda; F14-T03 concluída (AF-28) | Não |
 | [R-0235](#r-0235) | 2026-12-28 | F14-T04.a | Medidor de custo no adaptador do Firestore, só no build do emulador (`medidorDeCusto.ts`: leituras cobradas, pedidos e escritas por coleção), e o E2E `custoDeLeituras.spec.ts`, com o relatório de custo por fluxo de hoje: o PDV ouve `Estoques` (AF-30) e o histórico relê as vendas e os `VendasCustos` a cada venda (AF-50); subtarefas da T04 no plano | Não |
+| [R-0236](#r-0236) | 2026-12-29 | F14-T04.b | Coleção sob demanda na store (`sobDemanda` e `ligar`): o listener de `Estoques` só fica ligado enquanto uma tela que mostra os saldos está aberta, e o PDV não o ouve; uma venda não custa leitura a nenhum PDV (AF-30); respostas do usuário sobre o período do lucro e a medição só no emulador | Não |
 
 ## Modelo de entrada
 
@@ -8577,3 +8578,55 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado, e o medidor não existe no build de produção.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** F14-T04.b: o PDV sem `Estoques`.
+
+## R-0236
+
+**2026-12-29 · F14-T04.b · O PDV sem o listener de `Estoques`: os saldos só com uma tela que os mostra (AF-30)**
+
+- **Decisões e IDs:**
+  - F14-T04, subtarefa b;
+  - AF-30 (o PDV ouve os saldos, que não mostra) e plano §10, "O que torna esses números possíveis", item 1 ("O PDV não escuta estoque");
+  - D-18: nada muda no que as telas mostram;
+  - DoD-17.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0236)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **Respostas do usuário nesta sessão, para a T04.c e a T04.d** (registradas aqui e decididas na entrada da T04.c):
+  - o período máximo do lucro: "por padrão fica em 31 dias mas pode ser expandido até 92"; e, sobre como expandir: como a proposta de calcular na hora, "mas sem ficar dando aviso desnecessário. O usuário aumenta pelo período que quer analisar";
+  - a medição por fluxo fica só no emulador, sem a homologação (a recomendação).
+- **O que foi feito:**
+  1. **A coleção sob demanda** (`src/plataforma/ui/dados/storeDeColecao.ts`): `criarStoreDeColecao(inicial, { sobDemanda: true })` conta os assinantes desde a criação da store. O novo `ligar(fonte)` liga a fonte (o listener do repositório) e devolve o desligamento:
+     - numa store comum, liga na hora, como antes;
+     - numa store sob demanda, só enquanto há assinante: o 1º liga a fonte, e a saída do último a desliga na volta do laço de eventos, para uma tela que remonta não derrubá-la. Desligada, a store guarda o último valor.
+
+     A contagem fica na store, e não no `ligarColecoes`, porque uma tela pode assinar antes de o shell ligar as coleções (o efeito do filho roda antes do efeito do pai). A vista que junta coleções (`criarVistaDeColecoes`) ganhou a nota de que, sobre uma coleção sob demanda, manteria o listener ligado.
+  2. **Os saldos sob demanda** (`src/modulos/estoque/ui/stores.ts`): a store de `Estoques` nasce sob demanda. Quem a assina são as telas que mostram os saldos: Produtos, Estoque, depósitos e o histórico (pelo "Adicionar produto" da edição). O PDV não a assina.
+  3. **A ligação das coleções** (`src/app/colecoesDaSessao.ts`): o `ligarColecoes` liga cada fonte por `store.ligar`. O `useContagensDasColecoes` (as contagens das abas no `AppShell`), que assinava todas as stores, não assina mais as sob demanda: os saldos não têm contagem, e assiná-los ligaria o listener em todas as telas.
+- **Conferido no E2E:** com a seção de Produtos escondida (o `<Activity>`), a assinatura dos saldos sai, e o listener desliga. O teste de custo passa pela tela de Produtos e volta ao PDV antes da venda, e o PDV desse aparelho não lê nada.
+- **Custo medido** (`tests/e2e/custoDeLeituras.spec.ts`, com as asserções do AF-30 invertidas, marcadas `[AF-30 corrigido]`):
+
+  | Fluxo | Antes (R-0235) | Agora |
+  |---|---:|---:|
+  | Abertura a frio, até o PDV pronto | 42 leituras | 40 (sem `Estoques`) |
+  | Abertura com o cache | 46 | 44 |
+  | Uma venda no PDV (o aparelho que vende) | 1 leitura e 5 escritas | 0 leituras e 5 escritas |
+  | A mesma venda no PDV de outro aparelho | 1 (`Estoques`) | 0 |
+  | Abrir a aba Vendas | 10 | 12 (o histórico liga os saldos: `Estoques` 2) |
+  | Uma venda noutro aparelho, com a aba Vendas aberta | 11 | 11 |
+
+- **Testes:**
+  - `src/plataforma/ui/dados/storeDeColecao.test.ts` (4 casos, novo): a store comum liga na hora; a sob demanda liga com o 1º assinante e desliga com a saída do último, na volta do laço; quem remonta antes da volta não a derruba; assinada antes de ligar, liga na hora, e, desligada, guarda o valor e não liga mais;
+  - `src/app/colecoesDaSessao.test.ts`: o caso "abre listeners para todas as coleções declaradas" virou "abre os listeners das coleções da sessão; o dos saldos, só com quem os assine", que confere também o desligamento; os casos dos saldos assinam a store antes, e as assinaturas são desfeitas antes de cada caso, porque a sessão é a mesma em todos;
+  - `tests/e2e/custoDeLeituras.spec.ts`: as asserções do AF-30 invertidas; a passagem pela tela de Produtos antes da venda; e o limite de 90 s para os testes do arquivo (`test.describe.configure`), porque dois aparelhos com as esperas até cada um parar de ler passam dos 30 s de um teste comum (na 1ª rodada, dois casos estouraram esse tempo).
+- **Verificações:**
+  - `typecheck`, `lint:base` (na 1ª rodada, 2 `no-conditional-expect` no teste das coleções; o caso passou a comparar a lista das coleções ligadas), `format:check`, `check:tamanho` e `check:dependencias`: ok;
+  - `knip`: 0;
+  - `check:bundle`: o bloco de depois do login passou 143 B do limite (261,64 kB de 261,5). O limite subiu para 262 kB em `.size-limit.mjs`, com a anotação desta entrada (D-79). O total ficou em 479,96 kB, de 480;
+  - `npm run test:e2e -- tests/e2e/custoDeLeituras.spec.ts --repeat-each=2`: 6 aprovados, com a mesma medição nas duas rodadas;
+  - `vitest run`: 243 arquivos e 1.324 testes aprovados;
+  - `npm run test:e2e`: 83 aprovados (7,4 min), com a mesma medição;
+  - o `verify` roda no pre-commit.
+- **Plano:** o §10, item 1, ganhou a nota "Corrigido na F14-T04.b (R-0236)"; F14-T04 em andamento, com a T04.a e a T04.b concluídas.
+- **MAPA:** linha nova "o listener dos saldos ligado para a sessão toda".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T04.c: o lucro sob pedido, com as respostas acima.

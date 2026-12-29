@@ -26,11 +26,12 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * medido em 477,54 kB; `todos` e `depoisDoLogin` na F14-T03.b, R-0232, pela conferência do limite do plano no servidor
  * e pelo uso do plano na sessão, medidos em 478,57 kB e 261,37 kB; `todos` e as abas de produtos e de estoque na
  * F14-T03.c, R-0233, pelo "N de M" do plano nos formulários com limite (`UsoDoPlano` e `useLimitesDoCadastro`), medidos
- * em 479,7 kB, 14,41 kB e 20,73 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
+ * em 479,7 kB, 14,41 kB e 20,73 kB; `depoisDoLogin` na F14-T04.b, R-0236, pela coleção sob demanda (os saldos só com
+ * uma tela que os mostra), medido em 261,64 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 140,
-  depoisDoLogin: 261.5,
+  depoisDoLogin: 262,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,

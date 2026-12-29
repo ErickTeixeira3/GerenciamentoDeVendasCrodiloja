@@ -69,14 +69,17 @@ export function ligarColecoes(
     const store = stores[nome] as StoreDeColecao<unknown>;
     const [noConsole, naTela] = ROTULOS[nome];
     const ouvir = fontes[nome].ouvir as Ouvir<unknown>;
-    return ouvir((estado) => {
-      if (estado.situacao === 'pronto') store.receber(estado.valor);
-      if (estado.situacao !== 'erro') return;
-      const original = estado.erro.causa ?? estado.erro;
-      console.error(`Erro ao escutar ${noConsole}:`, original);
-      store.falhar(estado.erro);
-      avisar(naTela, original);
-    });
+    // A store sob demanda (os saldos, F14-T04.b) só liga o listener enquanto alguém a assina.
+    return store.ligar(() =>
+      ouvir((estado) => {
+        if (estado.situacao === 'pronto') store.receber(estado.valor);
+        if (estado.situacao !== 'erro') return;
+        const original = estado.erro.causa ?? estado.erro;
+        console.error(`Erro ao escutar ${noConsole}:`, original);
+        store.falhar(estado.erro);
+        avisar(naTela, original);
+      }),
+    );
   });
   return () => cancelar.forEach((c) => c());
 }
@@ -111,7 +114,8 @@ export function criarSelecoesDaSessao(
 /**
  * Só os tamanhos das listas (F9-T06): evita re-renderizar o `AppShell` quando muda um item dentro de uma coleção cuja
  * contagem das abas continua a mesma. Desde a F13-T05, conta as entidades da sessão sem as excluídas (o mesmo número
- * das listas da tela, que já as tiravam); um valor que não é lista (as formas, os saldos) não tem contagem.
+ * das listas da tela, que já as tiravam); um valor que não é lista (as formas, os saldos) não tem contagem. Não assina
+ * as coleções sob demanda (F14-T04.b): assinar os saldos aqui ligaria o listener deles em todas as telas.
  */
 export function useContagensDasColecoes(
   stores: Readonly<Record<string, StoreDeColecao<unknown>>>,
@@ -119,7 +123,9 @@ export function useContagensDasColecoes(
   const ultimo = useRef<Readonly<Record<string, number>>>({});
   const assinar = useCallback(
     (avisar: () => void) => {
-      const cancelar = Object.values(stores).map((s) => s.subscribe(avisar));
+      const cancelar = Object.values(stores)
+        .filter((s) => !s.sobDemanda)
+        .map((s) => s.subscribe(avisar));
       return () => cancelar.forEach((c) => c());
     },
     [stores],
