@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
-import type { FonteDeHistoricoPaginado } from '../../aplicacao/consultaHistorico';
+import type { FonteDeHistoricoPaginado, PaginaDeVendas } from '../../aplicacao/consultaHistorico';
 import type { FonteDeIndicadoresDeVendas } from '../../aplicacao/relatoriosPortas';
 import { itemListadoDeTeste, vendaListadaDeTeste } from '../../../../../tests/suporte/vendaV2';
 import { useHistorico } from './useHistorico';
@@ -66,6 +66,43 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+describe('useHistorico: a página ouvida (F14-T04.d, AF-50)', () => {
+  it('a página ouvida chega sozinha; uma mudança nos resumos recalcula só os indicadores', async () => {
+    const f = fontes();
+    let entregar: (pagina: PaginaDeVendas) => void = () => undefined;
+    const ouvir = vi.fn<NonNullable<FonteDeHistoricoPaginado['ouvirPrimeiraPagina']>>((_filtro, aoMudar) => {
+      entregar = aoMudar;
+      return () => undefined;
+    });
+    const paginada: FonteDeHistoricoPaginado = { ...f.paginada, ouvirPrimeiraPagina: ouvir };
+    const { result } = renderHook(() =>
+      useHistorico({
+        ...ENTRADA,
+        fontePaginada: paginada,
+        fonteIndicadores: f.indicadores,
+        observarMudancas: f.observar,
+      }),
+    );
+    expect(result.current.carregando).toBe(true);
+    act(() => entregar({ vendas: [VENDA], proximoCursor: null, temMais: false }));
+    expect(result.current.carregando).toBe(false);
+    expect(result.current.filtradas.map((v) => v.id)).toEqual(['v1']);
+
+    f.mudou();
+    await waitFor(() => expect(f.indicadores.calcular).toHaveBeenCalledTimes(2));
+    expect(f.paginada.buscarPagina).not.toHaveBeenCalled();
+    expect(result.current.carregando).toBe(false);
+
+    // Um filtro que a fonte não ouve volta à página consultada, relida a cada mudança, como antes.
+    ouvir.mockReturnValue(null);
+    act(() => result.current.escolherOrigem('o1'));
+    await waitFor(() => expect(f.paginada.buscarPagina).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.carregando).toBe(false));
+    f.mudou();
+    await waitFor(() => expect(f.paginada.buscarPagina).toHaveBeenCalledTimes(2));
+  });
 });
 
 describe('useHistorico: o lucro sob pedido (D-105)', () => {

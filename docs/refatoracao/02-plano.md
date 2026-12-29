@@ -2434,8 +2434,9 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T04.a:** o medidor de custo no adaptador do Firestore, só no build do emulador, e o E2E que mede cada fluxo, com o custo de hoje como linha de base;
     - **T04.b:** o PDV sem `Estoques`: os saldos ligados só enquanto uma tela que os mostra está aberta;
     - **T04.c:** o lucro do período sob pedido, com o período máximo confirmado pelo usuário (D-91), e o `VendasCustos` lido só nas vendas migradas (AF-50);
-    - **T04.d:** o `ops:cota` com o custo medido e o §10 refeito (DoD-17).
-  - Status: em andamento. T04.a (R-0235), T04.b (R-0236) e T04.c (R-0237; D-105) concluídas.
+    - **T04.d:** o histórico aberto sem reler a página e os resumos do período a cada venda, em qualquer aparelho (AF-50): a primeira página ouvida, os indicadores pelo retrato dos resumos e os saldos só na edição de uma venda. Achada na medição da T04.c: na escala do §10, cada venda custaria cerca de 35 leituras a cada histórico aberto;
+    - **T04.e:** o `ops:cota` com o custo medido e o §10 refeito (DoD-17).
+  - Status: em andamento. T04.a (R-0235), T04.b (R-0236), T04.c (R-0237; D-105) e T04.d (R-0238) concluídas.
 - **F14-T05 · Falha de leitura com motivo** (AF-31, AF-51, §4.4).
   - **Leituras:** distinguem "não existe" de "não deu para ler" (`Result`).
   - **Erros:** nenhum `catch` engole o erro sem registrar.

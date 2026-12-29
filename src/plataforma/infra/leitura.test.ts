@@ -221,5 +221,21 @@ describe('leitor em memória', () => {
     await aguardarAvisos();
     expect(filtrados[0]).toEqual(['2026-12-01', '2026-12-02']);
     parar();
+
+    // A primeira página ouvida (F14-T04.d): o cursor da consulta, e de novo a cada gravação.
+    const paginas: string[][] = [];
+    const pararPagina = ctx.leitor.ouvirPagina(
+      'loja/Vendas',
+      { filtros: [{ campo: 'status', op: '==', valor: 'ativa' }], ordem: { campo: 'em', direcao: 'desc' }, limite: 1 },
+      (p) => paginas.push([...p.documentos.map((d) => d.id), String(p.proximoCursor), String(p.temMais)]),
+      () => undefined,
+    );
+    await aguardarAvisos();
+    expect(paginas).toEqual([['2026-12-02', '2026-12-02', 'true']]);
+    const lote = ctx.unidadeDeTrabalho.lote();
+    lote.criar({ colecao: 'loja/Vendas', id: '2026-12-04' }, { status: 'ativa', categorias: [], em: 4 });
+    lote.enviar();
+    expect(paginas.at(-1)).toEqual(['2026-12-04', '2026-12-04', 'true']);
+    pararPagina();
   });
 });

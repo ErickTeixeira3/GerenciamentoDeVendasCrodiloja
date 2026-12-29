@@ -13,6 +13,7 @@ import { INSTANTE } from './esquemas/base';
 import { formatoDeLeitura, type FormatoDeLeitura } from './esquemas/formato';
 import { dadosDoSnapshot, saoProvisorios } from './dadosProvisorios';
 import { criarFonteEmMemoria } from './fonteDeDados';
+import type { PaginaDeDocumentos } from './leitura';
 import {
   conferirFonteDeDados,
   criarConferenciaDeLeitura,
@@ -106,6 +107,10 @@ describe('leitura conferida', () => {
     expect(apelidos(await leitor.consultarColecao(CHAVE, []))).toEqual(['Caneca']);
     const pagina = await leitor.consultarColecaoPaginada(CHAVE, { filtros: [], limite: 10 });
     expect([apelidos(pagina.documentos), pagina.temMais]).toEqual([['Caneca'], false]);
+    const ouvida = await primeiro<PaginaDeDocumentos>((f) =>
+      leitor.ouvirPagina(CHAVE, { filtros: [], limite: 10 }, f, nada),
+    );
+    expect(apelidos(ouvida.documentos)).toEqual(['Caneca']);
     expect(await leitor.contarColecao(CHAVE)).toBe(1);
     expect(apelidos(await leitor.lerColecaoDoCache(CHAVE))).toEqual(['Caneca']);
   });

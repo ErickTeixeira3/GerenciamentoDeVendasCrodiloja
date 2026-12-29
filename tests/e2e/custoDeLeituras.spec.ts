@@ -123,8 +123,11 @@ test('histórico: abrir a aba Vendas, pedir o lucro e a repercussão de uma vend
   await irPara(page, 'Vendas');
   await expect(kpi(page, 'FATURAMENTO TOTAL')).toContainText('R$ 23,00');
   // [AF-50 corrigido] Abrir o histórico não lê custos: o lucro só sai no botão (D-105), e o custo gravado
-  // (`VendasCustos`) só é lido nas vendas migradas (F14-T04.c). Antes, lia o de cada venda, também das v2.
-  expect(registrar('abrirHistorico', await medirQuandoParar(page)).leituras['loja/VendasCustos']).toBeUndefined();
+  // (`VendasCustos`) só é lido nas vendas migradas (F14-T04.c). Antes, lia o de cada venda, também das v2. E o histórico
+  // não liga os saldos: só a edição de uma venda os ouve (F14-T04.d).
+  const abrir = registrar('abrirHistorico', await medirQuandoParar(page));
+  expect(abrir.leituras['loja/VendasCustos']).toBeUndefined();
+  expect(abrir.leituras['empresa/Estoques']).toBeUndefined();
 
   await zerar(page);
   await page.getByRole('button', { name: 'Calcular lucro' }).click();
@@ -140,11 +143,11 @@ test('histórico: abrir a aba Vendas, pedir o lucro e a repercussão de uma vend
   await vender(page, banco, D.chaveiro.nome);
   await expect(outro.getByText('2 pedidos', { exact: true })).toBeVisible();
   // [AF-50 corrigido] A venda não faz o histórico aberto reler as vendas do período para o lucro: o valor fica, com o
-  // botão de recalcular; só a página e os resumos são relidos.
+  // botão de recalcular. A página ouvida recebe só a venda nova, e os indicadores saem do resumo do dia que mudou, sem
+  // reler a página e o período (F14-T04.d); os saldos não são ouvidos.
   await expect(outro.getByRole('button', { name: 'Recalcular' })).toBeVisible();
   await expect(kpi(outro, 'LUCRO BRUTO ESTIMADO')).toContainText('R$ 14,00');
   const repercussao = registrar('repercussaoNoHistorico', await medirQuandoParar(outro));
-  expect(repercussao.leituras['loja/VendasCustos']).toBeUndefined();
-  expect(repercussao.leituras['loja/Vendas']).toBe(2);
+  expect(repercussao.leituras).toEqual({ 'loja/Resumos': 1, 'loja/Vendas': 1 });
   await outro.context().close();
 });

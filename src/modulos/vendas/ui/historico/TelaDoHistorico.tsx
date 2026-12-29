@@ -2,7 +2,7 @@
 // indicadores pelo slot `vendas.historico.kpis`, lista paginada por cursor com "Carregar mais" e modal de edição.
 // Desde a F13-T06 (AF-25), sobre as entidades da sessão e a `VendaListada`.
 import { Receipt, RotateCcw } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ComponentProps } from 'react';
 
 import { useProdutosDaTela } from '@modulos/catalogo/publico/ui/produtosDaTela';
 import { centavos } from '@plataforma/dominio/dinheiro';
@@ -18,7 +18,7 @@ import { Slot } from '@plataforma/ui/layout/Slots';
 import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import type { VendaListada } from '../../dominio/historicoV2';
 import { CartaoDaVenda } from './CartaoDaVenda';
-import { useDependenciasDoHistorico } from './dependencias';
+import { useDependenciasDoHistorico, type DependenciasDoHistorico } from './dependencias';
 import { EditarVendaModal } from './editar/EditarVendaModal';
 import { FiltrosDoHistorico } from './FiltrosDoHistorico';
 import { IndicadoresDoHistorico } from './IndicadoresDoHistorico';
@@ -31,6 +31,20 @@ const STORE_VENDAS_VAZIA = criarStoreDeColecao<readonly VendaListada[]>([]);
 const SEM_DADOS = Object.freeze({ vendas: [], origens: [], categorias: [], colecoes: [] });
 
 const unidadesDe = (venda: VendaListada) => venda.itens.reduce((soma, i) => soma + (Number(i.quantidade) || 0), 0);
+
+/**
+ * A edição, com os produtos e os saldos ouvidos só enquanto ela está aberta (F14-T04.d): o histórico não mostra os
+ * saldos, e ouvi-los custaria uma leitura a cada venda.
+ */
+function EdicaoComProdutos({
+  listas,
+  ...props
+}: Omit<ComponentProps<typeof EditarVendaModal>, 'produtos'> & {
+  readonly listas: DependenciasDoHistorico['listas'];
+}) {
+  const produtos = useProdutosDaTela(listas.produtos, listas.saldos);
+  return <EditarVendaModal {...props} produtos={produtos} />;
+}
 
 export function TelaDoHistorico() {
   const {
@@ -55,7 +69,6 @@ export function TelaDoHistorico() {
     [listas],
   );
   const dados = useValores(stores, SEM_DADOS);
-  const produtos = useProdutosDaTela(listas.produtos, listas.saldos);
   const [origemInicial] = useState(() => origemAtual.getState().valor);
   const h = useHistorico({
     ...dados,
@@ -178,12 +191,12 @@ export function TelaDoHistorico() {
 
       {/* O modal nasce da venda uma vez só (M12), pela chave. */}
       {editando && (
-        <EditarVendaModal
+        <EdicaoComProdutos
           key={editando.id}
+          listas={listas}
           venda={editando}
           registros={registros}
           origens={h.origensEmOrdem}
-          produtos={produtos}
           editar={salvarEdicao}
           veCusto={veCusto}
           nomes={{ categoria: nomeDaCategoria, colecao: nomeDaColecao }}

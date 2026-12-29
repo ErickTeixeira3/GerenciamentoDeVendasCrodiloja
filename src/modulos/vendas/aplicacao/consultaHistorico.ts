@@ -25,6 +25,16 @@ export interface FonteDeHistoricoPaginado {
     filtro: FiltroDeConsultaDeVendas,
     opcoes?: { readonly limite?: number; readonly cursor?: unknown | null },
   ): Promise<PaginaDeVendas>;
+  /**
+   * Ouve a primeira página do filtro (F14-T04.d, AF-50): uma venda, edição ou cancelamento noutro aparelho chega sem
+   * reler a página. Devolve `null` quando o filtro precisa de um filtro local (origem com categoria, por exemplo): aí
+   * a tela relê a página a cada mudança nos resumos, como antes.
+   */
+  ouvirPrimeiraPagina?(
+    filtro: FiltroDeConsultaDeVendas,
+    aoMudar: (pagina: PaginaDeVendas) => void,
+    aoFalhar: (erro: unknown) => void,
+  ): (() => void) | null;
   contar(filtro: FiltroDeConsultaDeVendas): Promise<number>;
   listarParaCalculo(
     filtro: FiltroDeConsultaDeVendas,

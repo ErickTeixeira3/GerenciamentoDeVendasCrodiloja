@@ -261,6 +261,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0235](#r-0235) | 2026-12-28 | F14-T04.a | Medidor de custo no adaptador do Firestore, só no build do emulador (`medidorDeCusto.ts`: leituras cobradas, pedidos e escritas por coleção), e o E2E `custoDeLeituras.spec.ts`, com o relatório de custo por fluxo de hoje: o PDV ouve `Estoques` (AF-30) e o histórico relê as vendas e os `VendasCustos` a cada venda (AF-50); subtarefas da T04 no plano | Não |
 | [R-0236](#r-0236) | 2026-12-29 | F14-T04.b | Coleção sob demanda na store (`sobDemanda` e `ligar`): o listener de `Estoques` só fica ligado enquanto uma tela que mostra os saldos está aberta, e o PDV não o ouve; uma venda não custa leitura a nenhum PDV (AF-30); respostas do usuário sobre o período do lucro e a medição só no emulador | Não |
 | [R-0237](#r-0237) | 2026-12-29 | F14-T04.c | Lucro do período sob pedido ("Calcular lucro", até 92 dias, "Recalcular" depois de vendas novas) e histórico nos últimos 31 dias (D-105, nova); os indicadores não leem mais as vendas para o lucro, e o `VendasCustos` só é lido nas vendas migradas (AF-50): abrir o histórico 12 → 9 leituras, uma venda com ele aberto 11 → 7 | Não |
+| [R-0238](#r-0238) | 2026-12-29 | F14-T04.d | Histórico aberto sem reler a página e os resumos a cada venda (AF-50): a primeira página ouvida (`Leitor.ouvirPagina`, `ouvirPrimeiraPagina`), os indicadores pelo retrato dos resumos e os saldos só na edição; uma venda noutro aparelho custa 2 leituras ao histórico aberto (eram 7, e cerca de 35 na escala do §10) | Não |
 
 ## Modelo de entrada
 
@@ -8719,3 +8720,68 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado. Quando a R12 sair, quem vê custo vai precisar clicar para ver o lucro, e o histórico vai abrir nos últimos 31 dias.
 - **Como reverter:** `git revert` do commit. A D-105 fica no plano até uma decisão nova.
 - **Pendências geradas:** F14-T04.d: o `ops:cota` com o custo medido e o §10 refeito.
+
+## R-0238
+
+**2026-12-29 · F14-T04.d · O histórico aberto sem reler a página e os resumos a cada venda, e os saldos só na edição (AF-50)**
+
+- **Decisões e IDs:**
+  - F14-T04, subtarefa d, nova no plano. Até aqui, o plano tinha quatro subtarefas, e a d era o `ops:cota`, que passou para a T04.e;
+  - AF-50, segundo ponto: "o histórico recalcula a página e os indicadores [...] a cada mudança nos `Resumos` do período, ou seja, a cada venda em qualquer aparelho";
+  - D-18: nada muda no que a tela mostra, e a página continua acompanhando as vendas, edições e cancelamentos dos outros aparelhos;
+  - DoD-17 e plano §10.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0238)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **Por que agora:** a medição da T04.c (R-0237) mostrou que, a cada venda feita em qualquer aparelho, o histórico aberto relia a página (até 25 vendas, mais 1), os resumos do período e o depósito. Na escala do §10, com cerca de 8 dias com venda em 31 dias, isso dá cerca de 35 leituras por venda em cada histórico aberto. Com os 3 aparelhos de tela aberta do §10 e 300 vendas, seriam cerca de 31 mil leituras por dia, 63% da cota, e o §10 contava 2 por venda. Sem esta correção, a projeção da T04.e não atenderia a DoD-17.
+- **O que foi feito:**
+  1. **A página ouvida no leitor** (`src/plataforma/infra/leitura.ts`):
+     - `Leitor.ouvirPagina(chave, opcoes, aoMudar, aoFalhar)` ouve a primeira página de uma consulta (`limit(n + 1)`) e entrega a mesma `PaginaDeDocumentos` da consulta paginada, com o cursor da página seguinte. Depois do 1º retrato, o servidor só cobra o que entra ou muda na página;
+     - o ajudante `paginaDosDocumentos` (`leituraConsultas.ts`) monta a página na consulta e no listener, no Firestore e em memória;
+     - a leitura conferida (`leituraConferida.ts`) confere a página ouvida.
+
+     O `leitura.ts` ficou com 400 linhas, o limite do `check:tamanho`.
+  2. **A primeira página do histórico ouvida** (`consultaHistorico.ts` e `consultaVendasV2.ts`):
+     - `FonteDeHistoricoPaginado.ouvirPrimeiraPagina(filtro, aoMudar, aoFalhar)`, opcional na porta, enriquece cada retrato e descarta o que chega fora de ordem;
+     - devolve `null` quando o filtro precisa de um filtro local (origem com categoria ou coleção, "sem categoria", mais de 10 categorias). Aí a tela consulta a página de novo a cada mudança, como antes.
+  3. **Os indicadores pelo retrato dos resumos** (`relatoriosV2.ts` e `repositorioResumosV2.ts`):
+     - o `ouvirPeriodo` passou a entregar os resumos e se o retrato está em dia com o servidor (`ouvirFiltrosComSincronia`);
+     - o serviço guarda o retrato em dia de cada período ouvido, e o `calcular` desse período sai do retrato, sem ler. Sem rede, ou antes do retrato do servidor, o cálculo lê o período, como antes;
+     - o aviso de mudança só sai quando o conteúdo muda: o retrato do servidor igual ao do cache, ou a confirmação de uma gravação local, não avisa.
+  4. **O hook** (`useHistorico.ts`):
+     - a página ouvida conclui com a chave do filtro, e uma mudança nos resumos não a relê;
+     - a página consultada (o caso de antes) conclui com a chave da consulta e é relida a cada mudança;
+     - os indicadores têm um efeito próprio, por filtro e por mudança.
+
+     Como antes, uma mudança na primeira página volta a lista a ela, mesmo depois de "Carregar mais".
+  5. **Os saldos só na edição** (`TelaDoHistorico.tsx`): o `useProdutosDaTela` (produtos com os saldos) passou da tela para o `EdicaoComProdutos`, que envolve o modal de edição. Com a coleção sob demanda (R-0236), os saldos só ficam ligados com uma venda em edição.
+- **Custo medido** (`tests/e2e/custoDeLeituras.spec.ts`):
+
+  | Fluxo | Antes (R-0237) | Agora |
+  |---|---:|---:|
+  | Abrir a aba Vendas | 9 (com `Estoques` 2) | 7 (`Resumos` 6, `Vendas` 1) |
+  | Pedir o lucro (31 dias) | 1 | 1 |
+  | Uma venda noutro aparelho, com a aba Vendas aberta | 7 (`Resumos` 4, `Vendas` 2, `Estoques` 1) | 2 (`Resumos` 1, `Vendas` 1) e nenhum pedido |
+
+  A abertura, a venda e a repercussão no PDV não mudaram: 40, 44, 0 e 0 leituras. O E2E agora confere a repercussão inteira no histórico: `{ 'loja/Resumos': 1, 'loja/Vendas': 1 }`.
+- **Testes:**
+  - `leitura.test.ts`: a página ouvida em memória, com o cursor, e de novo depois de uma gravação;
+  - `leituraConferida.test.ts`: a página ouvida, conferida;
+  - `consultaVendasV2.test.ts`: a primeira página ouvida traz a venda nova; com filtro local, `null`;
+  - `relatoriosV2.test.ts`, caso novo: o retrato do cache avisa e o cálculo lê; o do servidor com o mesmo conteúdo não avisa e o cálculo sai do retrato; uma venda avisa e o cálculo usa o retrato novo; sem o listener, o período volta a ser lido;
+  - `useHistorico.test.ts`, caso novo: a página ouvida conclui sem consulta; uma mudança recalcula só os indicadores; um filtro que a fonte não ouve volta à página consultada, relida a cada mudança;
+  - os leitores falsos de `vendasV2.test.ts` e `sincronizacaoIncremental.test.ts` ganharam o `ouvirPagina`;
+  - `tests/e2e/custoDeLeituras.spec.ts`: a abertura do histórico sem `Estoques` e a repercussão inteira.
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho` e `check:dependencias`: ok;
+  - `knip`: 0;
+  - `check:bundle`: abertura 139,75 kB (de 140), depois do login 262,34 kB (de 263) e total 481,23 kB (de 482), sem mudar os limites;
+  - `vitest run`: 245 arquivos e 1.334 testes aprovados;
+  - `npm run test:integracao`: 9 arquivos e 57 testes aprovados;
+  - `npm run test:e2e -- custoDeLeituras.spec.ts vendas.spec.ts`: 12 aprovados;
+  - `npm run test:e2e`: 83 aprovados (8,8 min);
+  - o `verify` roda no pre-commit.
+- **Plano:** a T04 ganhou a subtarefa d desta entrada, e o `ops:cota` passou a ser a T04.e; F14-T04 em andamento, com a T04.a à T04.d concluídas.
+- **MAPA:** linha nova "a página e os indicadores relidos do servidor a cada mudança nos `Resumos`".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado. Não há índice novo: a página ouvida usa a mesma consulta, com os mesmos índices.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** F14-T04.e: o `ops:cota` com o custo medido e o §10 refeito.

@@ -3,6 +3,8 @@
 // Desde a F13-T06 (AF-25), sobre as entidades da sessão (as não excluídas, por nome) e a `VendaListada`.
 // Desde a F14-T04.c (AF-50; D-91, D-105), o período abre nos últimos 31 dias, e o lucro, que lê as vendas do período, só
 // é calculado quando se pede, num período de até 92 dias. Uma venda depois do cálculo o marca como desatualizado.
+// Desde a F14-T04.d (AF-50), a primeira página é ouvida quando a fonte ouve o filtro, e uma venda noutro aparelho chega
+// sem reler a página; os indicadores são recalculados à parte, pelo retrato dos resumos.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { dataIsoLocal, periodoAteHoje } from '@plataforma/dominio/datas';
@@ -12,7 +14,11 @@ import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { naoExcluidosPorNome } from '@plataforma/dominio/ordenacao';
 import { SEM_CATEGORIA, SEM_COLECAO, type ClassificacaoDoCatalogo } from '@modulos/catalogo/publico/dominio';
 import type { Origem } from '@modulos/origens/publico/dominio';
-import type { FiltroDeConsultaDeVendas, FonteDeHistoricoPaginado } from '../../aplicacao/consultaHistorico';
+import type {
+  FiltroDeConsultaDeVendas,
+  FonteDeHistoricoPaginado,
+  PaginaDeVendas,
+} from '../../aplicacao/consultaHistorico';
 import type { FonteDeIndicadoresDeVendas, IndicadoresDeVendas } from '../../aplicacao/relatoriosPortas';
 import { TODAS_AS_ORIGENS as TODAS } from '../../dominio/filtroDeVendasV1';
 import { calcularIndicadoresDoHistorico, filtrarVendasGravadas, type VendaListada } from '../../dominio/historicoV2';
@@ -128,6 +134,11 @@ export function useHistorico({
   );
 
   const [versaoMudanca, setVersaoMudanca] = useState(0);
+  // A chave do filtro (sem a versão das mudanças): a da página ouvida e a do lucro pedido.
+  const chaveDoFiltro = useMemo(
+    () => JSON.stringify({ origemId, inicio, fim, categoriasEscolhidas, colecoesEscolhidas }),
+    [origemId, inicio, fim, categoriasEscolhidas, colecoesEscolhidas],
+  );
   const chaveConsulta = useMemo(
     () =>
       JSON.stringify({
@@ -150,6 +161,8 @@ export function useHistorico({
   });
   const [indicadoresRemotos, setIndicadoresRemotos] = useState<IndicadoresDeVendas | null>(null);
   const geracao = useRef(0);
+  const geracaoDosIndicadores = useRef(0);
+  const ouvindoAPagina = useRef(false);
 
   useEffect(() => {
     if (!observarMudancas) return;
@@ -168,29 +181,58 @@ export function useHistorico({
     );
   }, [observarMudancas, inicio, fim]);
 
+  // A primeira página ouvida (F14-T04.d, AF-50): uma venda, edição ou cancelamento noutro aparelho chega sozinha, e a
+  // página fica concluída para o filtro, qualquer que seja a versão das mudanças.
   useEffect(() => {
-    if (!fontePaginada) return;
+    ouvindoAPagina.current = false;
+    if (!fontePaginada?.ouvirPrimeiraPagina) return;
+    let ativa = true;
     const id = ++geracao.current;
-    void Promise.all([
-      fontePaginada.buscarPagina(filtroConsulta),
-      fonteIndicadores ? fonteIndicadores.calcular(filtroConsulta) : Promise.resolve(null),
-    ])
-      .then(([pagina, ind]) => {
+    const concluir = (pagina: PaginaDeVendas | null) => {
+      if (!ativa || geracao.current !== id) return;
+      setPaginado((atual) =>
+        pagina
+          ? { ...pagina, chaveConcluida: chaveDoFiltro, carregandoMais: false }
+          : { ...atual, chaveConcluida: chaveDoFiltro },
+      );
+    };
+    const parar = fontePaginada.ouvirPrimeiraPagina(filtroConsulta, concluir, () => concluir(null));
+    if (!parar) return;
+    ouvindoAPagina.current = true;
+    return () => {
+      ativa = false;
+      ouvindoAPagina.current = false;
+      parar();
+    };
+  }, [fontePaginada, filtroConsulta, chaveDoFiltro]);
+
+  // Sem a página ouvida (filtros que a fonte não ouve, ou fonte sem listener), ela é consultada de novo a cada mudança.
+  useEffect(() => {
+    if (!fontePaginada || ouvindoAPagina.current) return;
+    const id = ++geracao.current;
+    void fontePaginada
+      .buscarPagina(filtroConsulta)
+      .then((pagina) => {
         if (geracao.current !== id) return;
-        setPaginado({
-          vendas: pagina.vendas,
-          proximoCursor: pagina.proximoCursor,
-          temMais: pagina.temMais,
-          chaveConcluida: chaveConsulta,
-          carregandoMais: false,
-        });
-        if (ind) setIndicadoresRemotos(ind);
+        setPaginado({ ...pagina, chaveConcluida: chaveConsulta, carregandoMais: false });
       })
       .catch(() => {
         if (geracao.current !== id) return;
         setPaginado((atual) => ({ ...atual, chaveConcluida: chaveConsulta }));
       });
-  }, [fontePaginada, fonteIndicadores, filtroConsulta, chaveConsulta]);
+  }, [fontePaginada, filtroConsulta, chaveConsulta]);
+
+  // Os indicadores, a cada filtro e a cada mudança nos resumos do período.
+  useEffect(() => {
+    if (!fontePaginada || !fonteIndicadores) return;
+    const id = ++geracaoDosIndicadores.current;
+    void fonteIndicadores.calcular(filtroConsulta).then(
+      (ind) => {
+        if (geracaoDosIndicadores.current === id) setIndicadoresRemotos(ind);
+      },
+      () => undefined,
+    );
+  }, [fontePaginada, fonteIndicadores, filtroConsulta, versaoMudanca]);
 
   const carregarMais = useCallback(async () => {
     if (!fontePaginada || !paginado.temMais || paginado.carregandoMais) return;
@@ -250,10 +292,6 @@ export function useHistorico({
   ]);
 
   // O lucro sob pedido (D-105): vale para o filtro em que foi pedido; outro filtro volta ao botão.
-  const chaveDoFiltro = useMemo(
-    () => JSON.stringify({ origemId, inicio, fim, categoriasEscolhidas, colecoesEscolhidas }),
-    [origemId, inicio, fim, categoriasEscolhidas, colecoesEscolhidas],
-  );
   const [estadoDoLucro, setEstadoDoLucro] = useState<EstadoDoLucro | null>(null);
   const geracaoDoLucro = useRef(0);
   const cabeNoLucro = periodoCabeNoLucro(inicio, fim);
@@ -332,7 +370,10 @@ export function useHistorico({
     indicadores,
     lucro,
     temMais: fontePaginada ? paginado.temMais : false,
-    carregando: fontePaginada ? paginado.chaveConcluida !== chaveConsulta : false,
+    // A página ouvida conclui com a chave do filtro; a consultada, com a da consulta (que muda com a versão).
+    carregando: fontePaginada
+      ? paginado.chaveConcluida !== chaveDoFiltro && paginado.chaveConcluida !== chaveConsulta
+      : false,
     carregandoMais: fontePaginada ? paginado.carregandoMais : false,
     carregarMais,
     recarregar: () => setVersaoMudanca((v) => v + 1),

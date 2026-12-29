@@ -38,6 +38,26 @@ export type AoFalhar = (erro: ErroApp) => void;
 
 export const campoOuIdFirestore = (campo: string) => (campo === '__name__' ? documentId() : campo);
 
+/**
+ * A página a partir de até `tamanho + 1` documentos em ordem: o que passa do tamanho só diz que há mais, e o cursor é
+ * o último da página (o documento no Firestore, o `id` em memória).
+ */
+export function paginaDosDocumentos<D extends { readonly id: string }>(
+  docs: readonly D[],
+  tamanho: number,
+  dados: (d: D) => Dados,
+  cursor: (d: D) => unknown,
+): PaginaDeDocumentos {
+  const temMais = docs.length > tamanho;
+  const pagina = temMais ? docs.slice(0, tamanho) : docs;
+  const ultimo = pagina[pagina.length - 1];
+  return {
+    documentos: pagina.map((d) => ({ id: d.id, dados: dados(d) })),
+    proximoCursor: temMais && ultimo ? cursor(ultimo) : null,
+    temMais,
+  };
+}
+
 export function montarRestricoesFirestore(
   filtros: readonly FiltroDeLeitura[],
   ordem?: OrdemDaLeitura | null,

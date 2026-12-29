@@ -5,6 +5,7 @@ import type { FonteDeHistoricoPaginado } from '@modulos/vendas/publico/aplicacao
 import { TODAS_AS_ORIGENS } from '@modulos/vendas/publico/dominio';
 import { criarRelogioManual } from '@plataforma/infra/adaptadores';
 import { resumoDeDados } from '../dominio/agregacaoResumos';
+import type { ResumoDoDia } from '../dominio/resumoDoDia';
 import { criarServicosDeRelatorios, type RepositorioDeResumos } from './relatoriosV2';
 import { itemListadoDeTeste, vendaListadaDeTeste } from '../../../../tests/suporte/vendaV2';
 
@@ -147,6 +148,47 @@ describe('criarServicosDeRelatorios (F9-T02, F9-T03)', () => {
       expect(recusa).toEqual({ ok: false, erro: { codigo: 'relatorios.periodoDoLucro', detalhes: { dias: 92 } } });
     }
     expect(vendas.listarParaCalculo).toHaveBeenCalledTimes(1);
+  });
+
+  it('o período ouvido calcula pelo retrato dos resumos e só avisa quando o conteúdo muda (F14-T04.d, AF-50)', async () => {
+    const { resumos, servicos } = criarMock();
+    let entregar: (lista: readonly ResumoDoDia[], sincronizado: boolean) => void = () => undefined;
+    vi.mocked(resumos.ouvirPeriodo).mockImplementation((_inicio, _fim, aoMudar) => {
+      entregar = aoMudar;
+      return () => undefined;
+    });
+    const avisos = vi.fn<() => void>();
+    const parar = servicos.ouvirMudancas('2026-12-01', '2026-12-17', avisos, () => undefined);
+    const filtro = {
+      origemId: TODAS_AS_ORIGENS,
+      inicio: '2026-12-01',
+      fim: '2026-12-17',
+      categorias: [],
+      colecoes: [],
+    };
+    const dia = resumoDeDados({ vendas: 2, itensQtd: 3, totalCentavos: 5000, subtotalTabelaCentavos: 5000 });
+
+    // Do cache (sem rede ou antes do servidor): avisa, e o cálculo lê o período, como antes.
+    entregar([dia], false);
+    expect(avisos).toHaveBeenCalledTimes(1);
+    await servicos.indicadores.calcular(filtro);
+    expect(resumos.consultarPeriodo).toHaveBeenCalledTimes(1);
+
+    // O servidor confirma o mesmo conteúdo: não avisa, e o cálculo sai do retrato, sem ler.
+    entregar([dia], true);
+    expect(avisos).toHaveBeenCalledTimes(1);
+    expect((await servicos.indicadores.calcular(filtro)).faturamentoCentavos).toBe(5000);
+    expect(resumos.consultarPeriodo).toHaveBeenCalledTimes(1);
+
+    // Uma venda muda o resumo do dia: avisa, e o cálculo usa o retrato novo.
+    entregar([resumoDeDados({ vendas: 3, itensQtd: 4, totalCentavos: 6000, subtotalTabelaCentavos: 6000 })], true);
+    expect(avisos).toHaveBeenCalledTimes(2);
+    expect((await servicos.indicadores.calcular(filtro)).pedidos).toBe(3);
+
+    // Sem o listener, o período volta a ser lido.
+    parar();
+    await servicos.indicadores.calcular(filtro);
+    expect(resumos.consultarPeriodo).toHaveBeenCalledTimes(2);
   });
 
   it('ranking de categorias do PDV lê resumos dos últimos 6 meses e usa cache diário', async () => {

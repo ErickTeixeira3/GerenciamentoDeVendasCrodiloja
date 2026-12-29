@@ -1,6 +1,7 @@
 // Serviços de aplicação de relatórios (F9-T02, F9-T03; D-68, D-73): KPIs do histórico e ranking do PDV por resumos.
 // Desde a F14-T04.c (AF-50; D-91, D-105), os indicadores não leem as vendas para o lucro: ele é calculado à parte, sob
-// pedido, num período de até 92 dias.
+// pedido, num período de até 92 dias. Desde a F14-T04.d (AF-50), o período ouvido pelo histórico guarda o retrato dos
+// resumos em dia com o servidor, e os indicadores dele saem desse retrato, sem reler o período a cada venda.
 import type {
   FiltroDeConsultaDeVendas,
   FonteDeHistoricoPaginado,
@@ -29,7 +30,13 @@ export type AoFalharRelatorios = (erro: ErroApp) => void;
 
 export interface RepositorioDeResumos {
   consultarPeriodo(inicio: string, fim: string): Promise<readonly ResumoDoDia[]>;
-  ouvirPeriodo(inicio: string, fim: string, aoMudar: () => void, aoFalhar: AoFalharRelatorios): () => void;
+  /** Os resumos do período, a cada mudança; `sincronizado` diz se o retrato já está em dia com o servidor. */
+  ouvirPeriodo(
+    inicio: string,
+    fim: string,
+    aoMudar: (resumos: readonly ResumoDoDia[], sincronizado: boolean) => void,
+    aoFalhar: AoFalharRelatorios,
+  ): () => void;
   lerCacheRanking(dia: string): Record<string, number> | null;
   gravarCacheRanking(dia: string, ranking: Record<string, number>): void;
 }
@@ -51,6 +58,10 @@ export function criarServicosDeRelatorios({ resumos, vendas, fusoHorario }: Depe
     aoFalhar: AoFalharRelatorios,
   ) => () => void;
 } {
+  // O retrato de cada período ouvido, em dia com o servidor: o listener mantém o cache, e o cálculo não relê o período.
+  const retratos = new Map<string, readonly ResumoDoDia[]>();
+  const chaveDoPeriodo = (inicio: string, fim: string) => `${inicio}|${fim}`;
+
   const classificacao = (filtro: FiltroDeConsultaDeVendas) => ({
     categorias: filtro.categorias,
     colecoes: filtro.colecoes,
@@ -72,7 +83,9 @@ export function criarServicosDeRelatorios({ resumos, vendas, fusoHorario }: Depe
         };
       }
 
-      const listaResumos = await resumos.consultarPeriodo(filtro.inicio, filtro.fim);
+      const listaResumos =
+        retratos.get(chaveDoPeriodo(filtro.inicio, filtro.fim)) ??
+        (await resumos.consultarPeriodo(filtro.inicio, filtro.fim));
       const agregado = agregarResumosPorEstrategia(listaResumos, estrategia);
       const pedidos = estrategia.precisaCountServidor ? await vendas.contar(filtro) : agregado.pedidos;
       return {
@@ -110,6 +123,29 @@ export function criarServicosDeRelatorios({ resumos, vendas, fusoHorario }: Depe
   return {
     indicadores,
     rankingCategorias,
-    ouvirMudancas: (inicio, fim, aoMudar, aoFalhar) => resumos.ouvirPeriodo(inicio, fim, aoMudar, aoFalhar),
+    ouvirMudancas(inicio, fim, aoMudar, aoFalhar) {
+      const chave = chaveDoPeriodo(inicio, fim);
+      let anterior: string | null = null;
+      const parar = resumos.ouvirPeriodo(
+        inicio,
+        fim,
+        (lista, sincronizado) => {
+          // Só o retrato em dia com o servidor serve ao cálculo; sem rede, o cálculo lê o período no cache, como antes.
+          if (sincronizado) retratos.set(chave, lista);
+          else retratos.delete(chave);
+          // Só a mudança de conteúdo avisa: o retrato do servidor igual ao do cache, ou a confirmação de uma gravação
+          // local, não muda os resumos.
+          const assinatura = JSON.stringify(lista);
+          if (assinatura === anterior) return;
+          anterior = assinatura;
+          aoMudar();
+        },
+        aoFalhar,
+      );
+      return () => {
+        retratos.delete(chave);
+        parar();
+      };
+    },
   };
 }

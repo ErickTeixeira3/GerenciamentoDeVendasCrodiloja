@@ -27,7 +27,16 @@ export function criarRepositorioDeResumosV2(
       return docs.map((d) => resumoDeDados(d.dados));
     },
     ouvirPeriodo(inicio, fim, aoMudar, aoFalhar: AoFalhar) {
-      return leitor.ouvirColecaoComFiltros(RESUMOS, filtrosDoPeriodo(inicio, fim), null, () => aoMudar(), aoFalhar);
+      return leitor.ouvirFiltrosComSincronia(
+        RESUMOS,
+        filtrosDoPeriodo(inicio, fim),
+        (docs, sincronizado) =>
+          aoMudar(
+            docs.map((d) => resumoDeDados(d.dados)),
+            sincronizado,
+          ),
+        aoFalhar,
+      );
     },
     lerCacheRanking(dia) {
       return armazenamento?.lerJson(AREA_RELATORIOS, `ranking_${dia}`, ehMapaDeRanking) ?? null;

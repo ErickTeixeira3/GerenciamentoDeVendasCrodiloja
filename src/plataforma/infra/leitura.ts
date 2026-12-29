@@ -31,6 +31,7 @@ import {
   compararValores,
   montarRestricoesFirestore,
   ordenarDocumentos,
+  paginaDosDocumentos,
   type AoFalhar,
   type DocumentoLido,
   type FiltroDeLeitura,
@@ -99,6 +100,16 @@ export interface Leitor {
   ): Promise<readonly DocumentoLido[]>;
   /** Consulta paginada por cursor (`startAfter` no Firestore; `id` do último doc em memória). */
   consultarColecaoPaginada(chave: string, opcoes: OpcoesDeConsultaPaginada): Promise<PaginaDeDocumentos>;
+  /**
+   * Ouve a primeira página da consulta (sem cursor), com o mesmo cursor da seguinte (F14-T04.d, AF-50): depois do
+   * 1º retrato, o servidor só cobra o que entra ou muda na página.
+   */
+  ouvirPagina(
+    chave: string,
+    opcoes: OpcoesDeConsultaPaginada,
+    aoMudar: (pagina: PaginaDeDocumentos) => void,
+    aoFalhar: AoFalhar,
+  ): () => void;
   /** Contagem no servidor com `getCountFromServer` (1 leitura por consulta) e fallback para cache se offline. */
   contarColecao(chave: string, filtros?: readonly FiltroDeLeitura[]): Promise<number>;
   /**
@@ -273,13 +284,16 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       const tamanho = Math.max(1, Math.floor(limite));
       const restricoes = montarRestricoesFirestore(filtros, ordem, tamanho + 1, cursor);
       const docs = await consultarSnapshots(query(collection(db, caminhos.colecao(chave)), ...restricoes), chave);
-      const temMais = docs.length > tamanho;
-      const pagina = temMais ? docs.slice(0, tamanho) : docs;
-      return {
-        documentos: pagina.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) })),
-        proximoCursor: temMais ? (pagina[pagina.length - 1] ?? null) : null,
-        temMais,
-      };
+      return paginaDosDocumentos(docs, tamanho, dadosDoSnapshot, (d) => d);
+    },
+    ouvirPagina(chave, { filtros, ordem = null, limite }, aoMudar, aoFalhar) {
+      const tamanho = Math.max(1, Math.floor(limite));
+      const restricoes = montarRestricoesFirestore(filtros, ordem, tamanho + 1);
+      return onSnapshot(
+        query(collection(db, caminhos.colecao(chave)), ...restricoes),
+        medido(chave, (snap) => aoMudar(paginaDosDocumentos(snap.docs, tamanho, dadosDoSnapshot, (d) => d))),
+        (causa) => aoFalhar(erroDoFirebase(causa)),
+      );
     },
     async contarColecao(chave, filtros = []) {
       const ref = collection(db, caminhos.colecao(chave));
@@ -335,6 +349,14 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
       ordem,
     );
 
+  const paginaEmMemoria = (docs: readonly DocumentoLido[], limite: number) =>
+    paginaDosDocumentos(
+      docs,
+      Math.max(1, Math.floor(limite)),
+      (d) => d.dados,
+      (d) => d.id,
+    );
+
   return {
     ouvirColecao: (chave, ordem, aoMudar) => ouvir(() => aoMudar(ordenarDocumentos(daColecao(chave), ordem))),
     ouvirColecaoComFiltros: (chave, filtros, ordem, aoMudar) =>
@@ -364,18 +386,13 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
       return Promise.resolve(lista);
     },
     async consultarColecaoPaginada(chave, { filtros, ordem = null, limite, cursor = null }) {
-      const tamanho = Math.max(1, Math.floor(limite));
       const ordenada = filtrarEOrdenar(chave, filtros, ordem);
       const inicio = typeof cursor === 'string' ? ordenada.findIndex((d) => d.id === cursor) + 1 : 0;
       const restante = ordenada.slice(inicio > 0 ? inicio : 0);
-      const temMais = restante.length > tamanho;
-      const documentos = temMais ? restante.slice(0, tamanho) : restante;
-      return Promise.resolve({
-        documentos,
-        proximoCursor: temMais ? (documentos[documentos.length - 1]?.id ?? null) : null,
-        temMais,
-      });
+      return Promise.resolve(paginaEmMemoria(restante, limite));
     },
+    ouvirPagina: (chave, { filtros, ordem = null, limite }, aoMudar) =>
+      ouvir(() => aoMudar(paginaEmMemoria(filtrarEOrdenar(chave, filtros, ordem), limite))),
     contarColecao: async (chave, filtros = []) =>
       Promise.resolve(daColecao(chave).filter((d) => filtros.every((f) => casaFiltroDocumento(d, f))).length),
     lerColecaoDoCache: async (chave) => Promise.resolve(daColecao(chave)),

@@ -168,6 +168,29 @@ export function criarFonteDeHistoricoPaginadoV2(opcoes: {
       return { vendas: pagina, proximoCursor, temMais };
     },
 
+    ouvirPrimeiraPagina(filtro, aoMudar, aoFalhar) {
+      const { filtros, precisaFiltroLocal } = escolherFiltrosServidor(filtro);
+      if (precisaFiltroLocal) return null;
+      // O enriquecimento é assíncrono: só o do último retrato chega à tela.
+      let ultimo = 0;
+      return leitor.ouvirPagina(
+        VENDAS,
+        { filtros, ordem: { campo: 'registradaEm', direcao: 'desc' }, limite: TAMANHO_PAGINA_VENDAS },
+        (pag) => {
+          const id = ++ultimo;
+          void enriquecer(pag.documentos, veCusto).then(
+            (vendas) => {
+              if (id === ultimo) aoMudar({ vendas, proximoCursor: pag.proximoCursor, temMais: pag.temMais });
+            },
+            (erro: unknown) => {
+              if (id === ultimo) aoFalhar(erro);
+            },
+          );
+        },
+        aoFalhar,
+      );
+    },
+
     async contar(filtro): Promise<number> {
       const { filtros, precisaFiltroLocal } = escolherFiltrosServidor(filtro);
       if (!precisaFiltroLocal) return leitor.contarColecao(VENDAS, filtros);

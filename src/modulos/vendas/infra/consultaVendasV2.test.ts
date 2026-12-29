@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { SEM_CATEGORIA } from '@modulos/catalogo/publico/dominio';
 import { criarRelogioManual } from '@plataforma/infra/adaptadores';
@@ -122,5 +122,29 @@ describe('consultaVendasV2 (F9-T02)', () => {
         colecoes: [],
       }),
     ).toBe(2);
+
+    // F14-T04.d (AF-50): a primeira página ouvida traz a venda nova sem reler a página; um filtro com filtro local
+    // (origem e categoria) não é ouvido.
+    const todas = { origemId: TODAS_AS_ORIGENS, inicio: '2026-12-01', fim: '2026-12-20', categorias: [], colecoes: [] };
+    const paginas: string[][] = [];
+    const parar = fonteGerente.ouvirPrimeiraPagina?.(
+      todas,
+      (p) => paginas.push(p.vendas.map((v) => v.id)),
+      () => undefined,
+    );
+    await vi.waitFor(() => expect(paginas.at(-1)).toEqual(['v3', 'v2', 'v1']));
+    const lote = sessao.unidadeDeTrabalho.lote();
+    lote.criar({ colecao: 'loja/Vendas', id: 'v5' }, vendaBase(5, null));
+    lote.enviar();
+    await vi.waitFor(() => expect(paginas.at(-1)).toEqual(['v5', 'v3', 'v2', 'v1']));
+    parar?.();
+    const comFiltroLocal = { ...todas, origemId: 'o1', categorias: ['c1'] };
+    expect(
+      fonteGerente.ouvirPrimeiraPagina?.(
+        comFiltroLocal,
+        () => undefined,
+        () => undefined,
+      ),
+    ).toBeNull();
   });
 });

@@ -133,6 +133,13 @@ export function conferirLeitor(leitor: Leitor, conferencia: ConferenciaDeLeitura
       const pagina = await leitor.consultarColecaoPaginada(chave, opcoes);
       return { ...pagina, documentos: conferirDocumentos(conferir, chave, pagina.documentos) };
     },
+    ouvirPagina: (chave, opcoes, aoMudar, aoFalhar) =>
+      leitor.ouvirPagina(
+        chave,
+        opcoes,
+        (pagina) => aoMudar({ ...pagina, documentos: conferirDocumentos(conferir, chave, pagina.documentos) }),
+        aoFalhar,
+      ),
     contarColecao: (chave, filtros) => leitor.contarColecao(chave, filtros),
     lerColecaoDoCache: async (chave) => conferirDocumentos(conferir, chave, await leitor.lerColecaoDoCache(chave)),
   };
