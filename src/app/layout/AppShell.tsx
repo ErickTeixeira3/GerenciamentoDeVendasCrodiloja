@@ -43,6 +43,7 @@ import { ComProvedoresDoShell, type ContextoDoShell, type ProvedoresDoShell } fr
 import { PROVEDORES_DO_SHELL } from './registroDosProvedores';
 import { abasDaSecao, precarregarTelas, telaDoModulo } from './telasDasSecoes';
 import { TelaDeCarregamento } from './TelaDeCarregamento';
+import { useCorDaLoja } from './useCorDaLoja';
 import css from './AppShell.module.css';
 
 // Antes da sessão abrir, as listas vazias do cabeçalho (F9-T06: só o topo usa os itens aqui; o resto lê contagem).
@@ -81,6 +82,7 @@ export function AppShell({ sessao, onde, user, admin, errosApp, provedores = PRO
   const events = useMemo(() => origensEmOrdem(origens), [origens]);
   const contagens = useContagensDasColecoes(sessao.colecoes);
   const alertas = useAlertasDaSessao(sessao);
+  useCorDaLoja(sessao.corDaLoja);
   const { relogioDesajustado } = useConexao();
   const temAtualizacao = useSyncExternalStore(observarAtualizacaoPwa, atualizacaoDisponivel);
   const pendentesCount = useStore(sessao.vendasPendentes, (s) => s.pendentes.length);

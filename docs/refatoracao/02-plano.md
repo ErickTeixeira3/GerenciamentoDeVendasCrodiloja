@@ -564,10 +564,13 @@ src/
     modulos.ts     lista dos módulos ativos; cada um traz rotas, menus, ações, recursos e extensões (§4.8)
     composicao.ts  raízes de composição (D-72): a do app (Firebase, Auth e registros imutáveis) e a da sessão,
                    criada ao entrar em /e/:e/l/:l e descartada ao sair (repositórios, casos de uso, stores, listeners)
-    providers/     Auth, Tema, I18n, Toast, Confirm, Conexao
+    providers/     Auth, Tema, I18n, Toast, Confirm, Conexao. O Auth é a porta Autenticacao, com o observarConta
+                   no App.tsx (D-103)
     gates/         AuthGate, EmpresaLojaGate, VersionGate, ErrorBoundary (o PermissaoGate e o RecursoGate ficam na
-                   plataforma/ui, para as telas dos módulos, F14-T02.d)
-    layout/        AppShell, Navbar, SeletorEmpresaLoja, SeletorOrigem, CentralDeAvisos (reservada, D-61)
+                   plataforma/ui, para as telas dos módulos, F14-T02.d). A escolha da empresa e da loja é a
+                   TelaDeEscolha do EmpresaLojaGate, na rota /escolher (o SeletorEmpresaLoja, D-103)
+    layout/        AppShell, Navbar, SeletorOrigem, BannersDoShell (a faixa de avisos, com os alertas das fontes
+                   montadas: a CentralDeAvisos da D-61, D-103) e useCorDaLoja (a cor da loja, D-53)
   plataforma/
     dominio/       dinheiro (Centavos, Bp, Ajuste), quantidade (unidade e casas, E-12), datas, texto (busca
                    sem acento), ordenacao (collator pt-BR), ids, Result, erros de domínio, EventoDeDominio
@@ -583,7 +586,8 @@ src/
     infra/         firebase/ (client e errors), auth/, adaptadores da UnidadeDeTrabalho (Firestore e memória), RepositorioBase
                    (metadados, exclusão lógica, versão, schemaVersao e auditoria), sync/ e armazenamento
                    local (chaves por conta, empresa e loja)
-    i18n/          t(), catálogo pt-BR e formatação de moeda, número e data pela localidade da loja (D-67)
+    i18n/          t() e catálogo pt-BR. A formatação pela localidade da loja (D-67) saiu na F14-T06 sem ter sido
+                   usada (D-103) e volta como decisão própria, quando for pedida
     ui/            componentes base (Button, Field, Modal, BottomSheet, Lightbox, Tabs, SegmentedControl,
                    ToggleSwitch, CurrencyInput, PercentInput, SearchInput, Badge, KpiCard, EmptyState,
                    MultiSelect, AdjustmentField, Spinner, Toast, ConfirmDialog), hooks genéricos
@@ -2468,7 +2472,8 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T06.c:** D-53 (a cor da loja pelo `marca.tema`), a saída do `formatacao.ts` e o §4.2 com os equivalentes (D-103);
     - **T06.d:** o `disponivelEm` no catálogo da loja (AF-32, D-101).
   - **Na T06.b:** o app continua gravando os depósitos e os alertas na `schemaVersao` 2; a leitura (`versaoAtual` 3, com a conversão da 2) e as regras aceitam a 3, com o `estoqueMinimo` opcional, antes do app que o grava (D-64). Nos alertas, o `estoqueMinimo: { ativo }` liga a fonte como o `validade.ativo`.
-  - Status: em andamento. T06.a e T06.b concluídas (R-0243 e R-0244).
+  - **Na T06.c:** a entrada na loja lê o `marca.tema` de `Lojas/{lojaId}` e o passa à sessão; o shell o aplica no `<html data-cor>` (`useCorDaLoja`) e volta à padrão ao sair da loja. Hoje só a opção `padrao` existe, e nada muda na tela.
+  - Status: em andamento. T06.a a T06.c concluídas (R-0243 a R-0245).
 - **F14-T07 · Regras de negócio fora da `infra`** (AF-33, AF-53, §4.1 a §4.3, D-72, D-104).
   - **Camada `aplicacao/`:** `catalogo`, `pagamentos`, `precificacao` e `promocoes` a ganham, com as regras que hoje estão na `infra` (por exemplo, o `criar()` do catálogo). As regras de empresa e de admin vão para a mesma camada desses módulos.
   - **`vendas/infra`:** ~~usa só o `publico/` do catálogo e da precificação~~ (revisto pela D-104: a regra `infra-nao-usa-outros-modulos` não deixa). Deixa de ler o formato gravado dos outros módulos e passa a lê-los por uma porta em `vendas/aplicacao`, implementada pela infra de cada dono e ligada no `app/`.

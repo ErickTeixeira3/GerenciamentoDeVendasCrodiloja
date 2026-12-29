@@ -268,6 +268,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0242](#r-0242) | 2026-12-29 | F14-T05.c | As telas mostram a leitura que falha, com o motivo, e nenhum `catch` descarta o erro: histórico, indicadores, Equipe, Empresa, painel da plataforma, movimentos, foto, link do convite e entrada na loja (AF-31, AF-51; SHELL-42); `useLeituras` e `AvisoDeFalha` na plataforma | Não |
 | [R-0243](#r-0243) | 2026-12-29 | F14-T06.a | O status da venda diz se ela pode ser editada (`recusaDaEdicao`; o estado desconhecido não é editado), e a edição consulta o registro (E-06, AF-52); teste de encaixe do `ImportadorDePlanilha` (E-28); consulta de vendas por edição pelo índice do `edicaoId` (E-25, AF-32) | Não |
 | [R-0244](#r-0244) | 2026-12-29 | F14-T06.b | Estoque mínimo preparado (E-27): depósitos e alertas na `schemaVersao` 3, com o `estoqueMinimo` opcional, a conversão da 2 na leitura e as regras que o aceitam antes do app que o grava; teste de encaixe da fonte de alerta | Não |
+| [R-0245](#r-0245) | 2026-12-29 | F14-T06.c | A cor da loja (`marca.tema`) vai da entrada na loja para a sessão, e o shell a aplica no `data-cor` (`useCorDaLoja`; D-53); `formatacao.ts` removido, sem importador (D-103); §4.2 do plano com os equivalentes que já existem (AF-32) | Não |
 
 ## Modelo de entrada
 
@@ -9127,3 +9128,40 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado. Quando as regras forem publicadas (R12), elas aceitam a versão 3 antes de qualquer app a gravar; voltar as regras para as anteriores é seguro enquanto nada gravar a 3.
 - **Como reverter:** `git revert` do commit e `npm run rules:gerar`.
 - **Pendências geradas:** T06.c e T06.d.
+
+## R-0245
+
+**2026-12-29 · F14-T06.c · A cor da loja ligada ao `marca.tema`, a saída do `formatacao.ts` e o §4.2 com os equivalentes que já existem (AF-32; D-53, D-103)**
+
+- **Decisões e IDs:**
+  - F14-T06, subtarefa c;
+  - AF-32: "`aplicarCorDaLoja` nunca é chamado, embora o esquema tenha `marca.tema`", "`src/plataforma/i18n/formatacao.ts` não tem importador" e "`CentralDeAvisos`, `SeletorEmpresaLoja` e `AuthProvider`, previstos no §4.2, não existem";
+  - D-53: cada loja escolhe a cor entre opções básicas;
+  - D-103: os equivalentes que já existem, sem componentes novos com aqueles nomes, e a saída do `formatacao.ts` (D-81);
+  - AGENTS §2.12 e §2.14;
+  - D-18: nada muda na tela.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0245)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Cor da loja (D-53):**
+     - `src/app/entradaNaLoja.ts`: a entrada lê também o `marca.tema` do documento da loja, que ela já lia pelo fuso, e o passa em `OpcoesDaSessao.corDaLoja`. Sem a marca, ou com o tema vazio, a sessão abre sem cor;
+     - `src/app/composicao.ts`: a sessão expõe `corDaLoja` (`null` = a padrão);
+     - `src/app/layout/useCorDaLoja.ts` (novo), chamado pelo `AppShell`: aplica a cor no `<html data-cor>` pelo `aplicarCorDaLoja` (`plataforma/ui/estilos/temas.ts`), que cai na padrão quando a opção não existe, e volta à padrão ao sair da loja;
+     - os comentários de `temas.ts` e `temas.test.ts` deixam de dizer que o perfil da loja ainda não existe.
+  2. **`formatacao.ts`:** `src/plataforma/i18n/formatacao.ts` e `formatacao.test.ts` (R-0091) removidos, sem importador (D-103).
+  3. **Plano §4.2** (`docs/refatoracao/02-plano.md`): o `Auth` dos providers é a porta `Autenticacao`, com o `observarConta` no `App.tsx`; a escolha da empresa e da loja é a `TelaDeEscolha` do `EmpresaLojaGate` (`/escolher`); o `layout/` cita o `BannersDoShell` no lugar do `SeletorEmpresaLoja` e da `CentralDeAvisos`, e o `useCorDaLoja`; o `i18n/` deixa de citar a formatação pela localidade.
+- **Mudança visível:** nenhuma. Só a opção `padrao` existe (`OPCOES_DE_COR`), e a raiz já ficava sem `data-cor`, o que dá as mesmas cores.
+- **Testes:**
+  - `src/app/entradaNaLoja.test.ts` (novo): a cor escolhida no perfil da loja chega à sessão junto com o fuso; sem a marca, com o tema vazio ou sem o documento, a sessão fica sem cor;
+  - `src/app/layout/useCorDaLoja.test.ts` (novo): a cor aplicada, a opção que não existe e o `null` caindo na padrão, a volta à padrão ao sair, e a raiz do documento como padrão.
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho` (`composicao.ts` com 400 linhas), `check:dependencias`, `check:estilos` e `knip`: ok;
+  - `build` e `check:bundle`: abertura 140,23 kB (limite 141), depois do login 263,23 kB (264), histórico 16,1 kB (16,5) e todos os blocos 484,09 kB (485);
+  - `vitest run`: 250 arquivos e 1.371 testes aprovados (os 3 do `formatacao.test.ts` saíram);
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados;
+  - o `verify` roda no pre-commit.
+- **Plano:** F14-T06 em andamento, com a T06.c concluída, e o §4.2.
+- **MAPA:** duas linhas novas: o `aplicarCorDaLoja` sem chamada, e o `formatacao.ts` removido.
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** a T06.d. Sugestão fora do escopo, para os documentos da F15: o §4.2 ainda cita um `AuthGate` e os providers `I18n`, `Toast` e `Confirm`, que não existem com esses nomes (o `App.tsx` leva ao login, e o `t()` e o `ConfirmDialog` são usados direto).

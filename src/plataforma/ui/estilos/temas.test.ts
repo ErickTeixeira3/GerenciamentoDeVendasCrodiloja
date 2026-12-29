@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Cores por loja (F5-T01.b; D-53): só a `padrao` existe até o perfil da loja (F6); uma opção desconhecida cai nela.
+// Cores por loja (F5-T01.b; D-53): só a `padrao` existe por enquanto; uma opção desconhecida cai nela.
 import { describe, expect, it } from 'vitest';
 
 import { aplicarCorDaLoja, COR_PADRAO, opcaoDeCor } from './temas';

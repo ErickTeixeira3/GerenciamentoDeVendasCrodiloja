@@ -1,6 +1,7 @@
 // Cores por loja (F5-T01.b; D-53): cada loja escolhe a cor entre opções básicas. Uma opção é um bloco
 // `[data-cor='<id>']` em `tokens.css` que troca só os tokens da cor primária, nos dois temas; a `padrao` é a de hoje e
-// não troca nada. A escolha da loja vem do perfil dela, que nasce na F6; até lá, todas ficam na `padrao`.
+// não troca nada. A escolha da loja é o `marca.tema` do perfil dela (`Lojas/{lojaId}`): desde a F14-T06, a entrada na
+// loja o lê e o shell o aplica (`app/layout/useCorDaLoja.ts`). Hoje só a `padrao` existe.
 // O tema claro ou escuro continua por aparelho (`data-theme`, SHELL-06).
 
 /** Cor da barra do navegador (`<meta name="theme-color">`) por tema, alinhada a `--bg-main` (F9-T04). */

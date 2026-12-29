@@ -326,6 +326,7 @@ export function criarComposicaoDoApp(
       relatorios,
       casosDeUso,
       contexto,
+      corDaLoja: opcoes.corDaLoja ?? null, // A cor da loja (D-53), que o shell aplica; `null` = a padrão.
       dados,
       unidadeDeTrabalho: dados.unidadeDeTrabalho,
       armazenamento,

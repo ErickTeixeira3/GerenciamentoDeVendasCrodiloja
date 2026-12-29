@@ -7,7 +7,8 @@
 // - a loja aberta vai para `Usuarios/{uid}.ultimoContexto` pelo repositório do usuário, sem esperar (AF-12).
 // Desde a F14-T01 (AF-26), a empresa num `formatoDosDados` que o app não conhece não abre: o gate pede a atualização.
 // Desde a F14-T05 (AF-51), a leitura da loja que falha também não abre a sessão, como a da empresa: antes, a loja virava
-// "sem fuso", e a sessão abria no fuso padrão.
+// "sem fuso", e a sessão abria no fuso padrão. Desde a F14-T06 (D-53, AF-32), a cor da loja (`marca.tema`) vai para a
+// sessão, e o shell a aplica.
 import { MOTIVO_NECESSARIO } from './acessosDaPlataforma';
 import type { Ator } from '@plataforma/acesso/acesso';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
@@ -44,6 +45,8 @@ export interface OpcoesDaSessao {
   readonly avisos?: readonly AvisoDaSituacao[];
   readonly soLeitura?: boolean;
   readonly fusoHorario?: string;
+  /** A cor que a loja escolheu (`Lojas/{lojaId}.marca.tema`, D-53); o shell cai na padrão se ela não existir. */
+  readonly corDaLoja?: string;
   /** Dados já abertos da fonte (quando `entrarNaLoja` leu `Lojas/{lojaId}` antes). */
   readonly dados?: DadosDaSessao;
 }
@@ -118,6 +121,7 @@ export function criarEntradaNaLoja<S>(deps: DependenciasDaEntrada<S>) {
       const lojaLida = await resultadoDe(dados.leitor.lerDocumento({ colecao: deps.chaves.lojas, id: onde.lojaId }));
       if (!lojaLida.ok) return lojaLida;
       const fuso = (lojaLida.valor?.['localizacao'] as Dados | undefined)?.['fusoHorario'];
+      const tema = (lojaLida.valor?.['marca'] as Dados | undefined)?.['tema'];
       // Lembrar a loja não segura a entrada: sem conexão, a gravação falha e a entrada segue (plano §4.6, passo 3).
       void deps.usuario.salvarUltimoContexto(conta.uid, onde);
       return sucesso(
@@ -126,6 +130,7 @@ export function criarEntradaNaLoja<S>(deps: DependenciasDaEntrada<S>) {
           avisos,
           soLeitura,
           fusoHorario: typeof fuso === 'string' && fuso ? fuso : FUSO_PADRAO,
+          ...(typeof tema === 'string' && tema ? { corDaLoja: tema } : {}),
           dados,
         }),
       );
