@@ -3,6 +3,7 @@
 // de quem grava ou é a própria foto, se ela couber; senão, fica `null` e o produto só marca `temFoto`. As medidas
 // (bytes, largura e altura) saem do cabeçalho do WebP, JPEG ou PNG, os formatos que `converterParaWebp` produz.
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
+import type { MedidasDaFoto } from '../aplicacao/produtos';
 
 /** A foto não é um WebP, JPEG ou PNG em data URL, ou passa do limite. `detalhes.motivo`: `formato` ou `tamanho`. */
 export const FOTO_INVALIDA = 'catalogo.fotoInvalida';
@@ -11,12 +12,6 @@ export const FOTO_INVALIDA = 'catalogo.fotoInvalida';
 export const BYTES_DA_FOTO = 300 * 1024;
 const CARACTERES_DA_FOTO = 410_000;
 export const CARACTERES_DA_MINIATURA = 11_000;
-
-export interface MedidasDaFoto {
-  readonly bytes: number;
-  readonly largura: number;
-  readonly altura: number;
-}
 
 const DATA_URL = /^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/;
 

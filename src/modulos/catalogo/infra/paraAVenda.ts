@@ -8,7 +8,7 @@ import { centavos } from '@plataforma/dominio/dinheiro';
 import type { DocumentoLido, Leitor } from '@plataforma/infra/leitura';
 import { CATEGORIAS, COLECOES, CUSTOS_DOS_PRODUTOS, PRODUTOS } from '../colecoes';
 import type { ComponenteDoProduto } from '../dominio/tiposDeProduto';
-import { custosPorVariante } from './produtoV2';
+import { custosPorVariante } from '../aplicacao/produtos';
 
 /** O produto de uma linha da venda: a versão, o tipo, a unidade da 1ª variante e o que a baixa do estoque usa. */
 export function produtoDaVendaDeV2(dados: Dados) {

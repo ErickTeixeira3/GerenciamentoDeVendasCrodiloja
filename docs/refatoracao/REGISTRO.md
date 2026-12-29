@@ -271,6 +271,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0245](#r-0245) | 2026-12-29 | F14-T06.c | A cor da loja (`marca.tema`) vai da entrada na loja para a sessão, e o shell a aplica no `data-cor` (`useCorDaLoja`; D-53); `formatacao.ts` removido, sem importador (D-103); §4.2 do plano com os equivalentes que já existem (AF-32) | Não |
 | [R-0246](#r-0246) | 2026-12-29 | F14-T06.d | O catálogo da loja respeita o `disponivelEm` (`null` = todas as lojas): a sessão recebe só os produtos à venda na loja (AF-32, D-101); F14-T06 concluída | Não |
 | [R-0247](#r-0247) | 2026-12-29 | F14-T07.a | A venda lê o catálogo, a precificação, as promoções, os pagamentos e o estoque por portas em `vendas/aplicacao`, implementadas pela infra de cada dono e ligadas no `app/`; a `vendas/infra` não lê mais o formato gravado deles (AF-33, AF-53; D-104) | Não |
+| [R-0248](#r-0248) | 2026-12-29 | F14-T07.b | As regras de criar, editar, ocultar, excluir e restaurar o produto saem da infra do catálogo para os casos de uso de `catalogo/aplicacao/produtos.ts`, com teste em memória; a infra só liga as portas e lê (AF-33; D-72) | Não |
 
 ## Modelo de entrada
 
@@ -9247,3 +9248,41 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Nada foi publicado.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** T07.b a T07.d.
+
+## R-0248
+
+**2026-12-29 · F14-T07.b · As regras do produto saem da infra do catálogo para os casos de uso de `catalogo/aplicacao` (AF-33; D-72)**
+
+- **Decisões e IDs:**
+  - F14-T07, subtarefa b: "`catalogo/aplicacao`, com as regras do produto que estão na `infra` (o `criar()` e o `atualizar()`: limites, estoque inicial, custo com histórico, foto e conflito de versão)";
+  - AF-33: "há regras de negócio dentro da `infra` em catálogo (por exemplo, `criar()`)" e "as regras de negócio ficam sem teste em memória (DoD-15)";
+  - §4.1 a §4.3 e D-72 (as camadas; a aplicação não importa a `plataforma/infra` nem a infra do módulo);
+  - D-18: nada muda para quem usa.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0248)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Casos de uso** (`src/modulos/catalogo/aplicacao/produtos.ts`, novo): `criarProduto`, `editarProduto`, `alternarAtivoDoProduto`, `excluirProduto` e `restaurarProduto`, com as mesmas regras e a mesma ordem que estavam em `infra/repositoriosV2.ts`:
+     - criar: a foto conferida e medida, depois os limites do plano (o produto e, com foto, a foto), depois o estoque inicial inteiro e o acerto preparado; tudo num lote, com o produto simples e a variante única, o custo com o histórico, a foto, o uso e o acerto;
+     - editar: o formulário desatualizado recusado (`concorrencia.conflito`, F11-T07.c, AF-10), a foto que muda só pelo formulário (em transação, conferindo o limite da foto que volta), `mudarPreco` quando o preço muda, e o custo que só ganha histórico quando muda e só para quem vê custo (D-29);
+     - ocultar e ativar; excluir e restaurar com a foto junto (decisão 2b) e o uso na mesma gravação (D-59).
+  2. **Portas:** `DependenciasDosProdutos` usa as da plataforma (`EntidadesV2`, `UnidadeDeTrabalho`, `Relogio`, `GeradorDeId`, `ContadorDeUso` e `LimitesDoPlano`) e as do catálogo: `FotoDoProduto` (medir e miniatura) e `EstoqueDoCatalogoV2` / `AcertoDoCatalogo`, que vieram de `infra/produtoV2.ts`. O `MedidasDaFoto` veio de `infra/fotoV2.ts`; o `ESTOQUE_INVALIDO` e os leitores do formato gravado (`textoOu`, `idsDasVariantes` e `custosPorVariante`) vieram de `infra/produtoV2.ts`.
+  3. **Infra** (`src/modulos/catalogo/infra/`):
+     - `repositoriosV2.ts` (de 380 para 143 linhas): monta as dependências (`medirFotoV2` e `miniaturaDaFoto` são a `FotoDoProduto`) e chama os casos de uso; fica com a leitura (o listener dos produtos, a foto inteira e a versão vigente). O repositório que as telas recebem tem a mesma forma;
+     - `produtoV2.ts`, `fotoV2.ts` e `paraAVenda.ts` importam da aplicação o que saiu deles.
+  4. A leitura do documento que falta, antes pelo `DOCUMENTO_INEXISTENTE` da `plataforma/infra`, usa o mesmo código (`documento.inexistente`) e os mesmos detalhes (`colecao` e `id`, pelo `alvo` da entidade).
+- **Mudança visível:** nenhuma.
+- **Testes:**
+  - `src/modulos/catalogo/aplicacao/produtos.test.ts` (novo, 10 testes em memória, DoD-15): a ordem das recusas na criação (a foto antes dos limites, o limite antes do estoque, o estoque fracionado antes de gravar), o que a criação grava com e sem foto e estoque, `editar` e `mudarPreco`, o custo que só ganha histórico quando muda e não é tocado por quem não vê custo, o custo criado na 1ª variante quando falta, a situação mantida sem `ativo`, o conflito de versão e o produto que falta, a foto medida só quando o formulário a muda (com o limite da que volta e o uso da removida), ocultar e ativar, e excluir e restaurar com e sem foto, com o limite e o uso;
+  - os testes que já cobriam o repositório (`tests/unidade/catalogoV2.test.ts`, `catalogoFotosV2.test.ts`, `catalogoDaLoja.test.ts` e a integração) passam sem mudança.
+- **Verificações:**
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho`, `check:dependencias` e `knip`: ok;
+  - `vitest run`: 255 arquivos e 1.389 testes aprovados;
+  - `npm run test:integracao`: 10 arquivos e 58 testes aprovados;
+  - `npm run test:migracoes`: 2 arquivos e 12 testes aprovados;
+  - `npm run test:e2e`: 84 aprovados (7,5 min);
+  - o `verify` roda no pre-commit.
+- **Plano:** a nota da T07.b; status "em andamento. T07.a e T07.b concluídas (R-0247 e R-0248)".
+- **MAPA:** linha nova "as regras do produto estavam na infra".
+- **Impacto em dados de produção:** nenhum. Nada foi publicado.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** T07.c e T07.d.

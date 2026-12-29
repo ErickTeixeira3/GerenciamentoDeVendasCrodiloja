@@ -1,25 +1,11 @@
 // Mapper v2 do produto (F6-T02.c, F13-T01; D-29, D-51, D-84): o produto v2 como o código novo o vê (com o custo de
-// `ProdutosCustos` juntado), e a porta do estoque que o catálogo recebe do `app/` (o módulo de estoque está acima; a
-// infra não importa outro módulo, D-72). O formulário grava `DadosDoProduto`, em centavos (F13-T02).
-import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
+// `ProdutosCustos` juntado), e as opções do repositório, com a porta do estoque que o catálogo recebe do `app/` (o
+// módulo de estoque está acima; a infra não importa outro módulo, D-72). A porta e os leitores do formato gravado ficam
+// em `aplicacao/produtos.ts` desde a F14-T07.b. O formulário grava `DadosDoProduto`, em centavos (F13-T02).
+import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { centavos, type Centavos } from '@plataforma/dominio/dinheiro';
-import type { Result } from '@plataforma/dominio/erros';
+import { custosPorVariante, idsDasVariantes, textoOu, type EstoqueDoCatalogoV2 } from '../aplicacao/produtos';
 import type { Produto } from '../dominio/entidades';
-
-/** O acerto do campo de estoque do formulário (até a F7-T08, A4), gravado pelo estoque no lote do produto. */
-export type AcertoDoCatalogo = (
-  escritas: Escritas,
-  acerto: { readonly produtoId: string; readonly varianteId: string; readonly delta: number; readonly motivo: string },
-) => void;
-
-/**
- * A porta do estoque que o catálogo recebe do `app/` (o `paraOCatalogo` do estoque v2). Os saldos da tela são uma
- * coleção da sessão do próprio estoque desde a F13-T01 (um listener por coleção, §4.4).
- */
-export interface EstoqueDoCatalogoV2 {
-  /** Lê o depósito padrão da loja e devolve quem grava o acerto; sem depósito padrão, falha. */
-  prepararAcerto(): Promise<Result<AcertoDoCatalogo>>;
-}
 
 export interface OpcoesDoCatalogoV2 {
   readonly estoque: EstoqueDoCatalogoV2;
@@ -29,22 +15,6 @@ export interface OpcoesDoCatalogoV2 {
    */
   readonly veCusto?: boolean;
 }
-
-/** Quantidade do formulário que não é inteira. */
-export const ESTOQUE_INVALIDO = 'catalogo.estoqueInvalido';
-
-export const textoOu = (valor: unknown, padrao: string): string =>
-  typeof valor === 'string' && valor ? valor : padrao;
-
-export const idsDasVariantes = (produtoId: string, dados: Dados): string[] => {
-  const variantes = Array.isArray(dados['variantes']) ? (dados['variantes'] as { id?: unknown }[]) : [];
-  const ids = variantes.map((v) => v.id).filter((id): id is string => typeof id === 'string');
-  return ids.length > 0 ? ids : [produtoId];
-};
-
-type PorVariante = Readonly<Record<string, { readonly custoCentavos?: unknown; readonly historico?: unknown }>>;
-export const custosPorVariante = (custos: Dados | null | undefined): PorVariante =>
-  (custos?.['porVariante'] ?? {}) as PorVariante;
 
 /**
  * O produto v2 como o código novo o vê (a foto é a miniatura), com o custo da 1ª variante de `ProdutosCustos`
