@@ -35,11 +35,12 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * 483,85 kB, 16,11 kB, 4,95 kB e 4,13 kB; `todos` e `depoisDoLogin` na F15-T02.b, R-0255, pela exportação completa (a
  * leitura só no servidor, as versões e o documento da empresa), medidos em 485,3 kB e 264,38 kB; a aba de
  * produtos e o slot do estoque na F15-T03.a, R-0257, pelo `Spinner` do kit, que virou um bloco compartilhado, medidos em
- * 14,59 kB e 9,01 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
+ * 14,59 kB e 9,01 kB; `depoisDoLogin` na F15-T03.b, R-0258, pela `Janela` do kit, medido em 265,03 kB; as
+ * seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 141,
-  depoisDoLogin: 265,
+  depoisDoLogin: 266,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,

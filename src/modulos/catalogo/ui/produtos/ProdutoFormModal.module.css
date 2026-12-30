@@ -1,37 +1,12 @@
 /* Formulário do produto (F5-T05.b): o visual de hoje, com tokens. */
-.fundo {
-  z-index: 60;
-  padding: 16px;
-  background: var(--fundo-do-modal);
-  backdrop-filter: blur(4px);
-}
 
 .painel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  padding: 24px;
   max-width: 440px;
-  width: 100%;
-}
-
-.topo {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.titulo {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--text-primary);
-  margin: 0;
+  box-shadow: none;
 }
 
 .fechar {
-  background: transparent;
-  color: var(--text-muted);
+  padding: 0;
 }
 
 .formulario {
@@ -213,39 +188,7 @@
   color: var(--text-primary);
 }
 
-/* Estoque e situação */
-.campoDoEstoque {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.estoque {
-  width: 100%;
-  padding-right: 12px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.estoque.comUnidade {
-  padding-right: 38px;
-}
-
-.unidade {
-  position: absolute;
-  right: 12px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-muted);
-  pointer-events: none;
-  user-select: none;
-}
-
-.estoque.negativo,
-.unidade.negativo {
-  color: var(--danger);
-}
-
+/* Situação */
 .colunaDaSituacao {
   display: flex;
   flex-direction: column;

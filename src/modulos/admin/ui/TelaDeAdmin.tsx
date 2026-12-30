@@ -1,7 +1,7 @@
 // Painel do Admin da Plataforma (F8-T08, F8-T09, F8-T12; D-59, D-71). Desde a F14-T05 (AF-51), a lista que não pôde ser
 // lida mostra o motivo, com "Tentar de novo".
 import { Plus, RefreshCw } from 'lucide-react';
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 
 import type { EmpresaResumo, EntradaDeNovaEmpresa } from '@modulos/empresa/publico/aplicacao';
 import type { ErroDoAppLido } from '@plataforma/aplicacao/registradorDeErros';
@@ -9,8 +9,8 @@ import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import { useLeituras } from '@plataforma/ui/dados/useLeituras';
-import { Modal } from '@plataforma/ui/componentes/Modal';
 
 import type { EntradaDePlano, PlanoCadastrado } from '../aplicacao/planos';
 import { SITUACOES_VALIDAS, validarMotivoDeAcesso, type SituacaoValida } from '../dominio/acessoPlataforma';
@@ -36,6 +36,7 @@ export function TelaDeAdmin() {
   });
   const [modalAcesso, setModalAcesso] = useState<EmpresaResumo | null>(null);
   const [motivoAcesso, setMotivoAcesso] = useState('');
+  const campoDoMotivo = useRef<HTMLInputElement>(null);
 
   const ler = useCallback(async () => {
     const [empresas, planos, erros] = await Promise.all([
@@ -256,12 +257,17 @@ export function TelaDeAdmin() {
         />
       )}
       {modalAcesso && (
-        <Modal aberto aoFechar={() => setModalAcesso(null)} rotulo={t('admin.acesso.titulo')}>
+        <Janela
+          aoFechar={() => setModalAcesso(null)}
+          titulo={t('admin.acesso.titulo')}
+          subtitulo={modalAcesso.nome}
+          focoInicial={campoDoMotivo}
+        >
           <form onSubmit={(e) => void confirmarAcesso(e)} className={css.formulario}>
-            <h2 className={css.titulo}>{modalAcesso.nome}</h2>
             <label className={css.campo}>
               <span className={css.rotulo}>{t('admin.acesso.motivo')}</span>
               <input
+                ref={campoDoMotivo}
                 value={motivoAcesso}
                 onChange={(e) => setMotivoAcesso(e.target.value)}
                 required
@@ -277,7 +283,7 @@ export function TelaDeAdmin() {
               </button>
             </div>
           </form>
-        </Modal>
+        </Janela>
       )}
     </div>
   );

@@ -1,34 +1,8 @@
-.fundo {
-  z-index: 70;
-  padding: 16px;
-  background: var(--fundo-do-modal);
-  backdrop-filter: blur(4px);
-}
-
 .painel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 18px;
-  padding: 22px;
-  max-width: 460px;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
   gap: 14px;
-  box-shadow: var(--shadow-lg);
-}
-
-.topo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.tituloComIcone {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  max-width: 460px;
+  padding: 22px;
+  border-radius: 18px;
 }
 
 .alerta {
@@ -36,16 +10,12 @@
 }
 
 .titulo {
-  margin: 0;
   font-size: 17px;
-  font-weight: 800;
-  color: var(--text-primary);
 }
 
-.fechar {
-  background: transparent;
-  color: var(--text-muted);
-  padding: 4px;
+.fechar svg {
+  width: 18px;
+  height: 18px;
 }
 
 .resumo {

@@ -1,0 +1,84 @@
+/* Janela (F15-T03): o visual comum das janelas. O :where não pesa na especificidade, e a classe da tela sempre vale,
+   em qualquer ordem de carga dos estilos. */
+div:where(.fundo) {
+  z-index: var(--camada-modal);
+  padding: var(--espaco-8);
+  background: var(--fundo-do-modal);
+  backdrop-filter: blur(4px);
+}
+
+dialog:where(.painel) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-8);
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  padding: var(--espaco-12);
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
+}
+
+div:where(.topo) {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-6);
+}
+
+dialog:where(.comFaixa) {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+:where(.comFaixa) > div:where(.topo) {
+  padding: 18px var(--espaco-12);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+}
+
+/* O ícone na 1ª coluna, o título na 2ª e o subtítulo embaixo dos dois. */
+.identificacao {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
+span:where(.icone) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: var(--espaco-4);
+  color: var(--primary);
+}
+
+h2:where(.titulo) {
+  grid-column: 2;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+h2:where(.titulo):first-child {
+  grid-column: 1 / -1;
+}
+
+p:where(.subtitulo) {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+button:where(.fechar) {
+  flex-shrink: 0;
+  padding: var(--espaco-2);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+}

@@ -4,7 +4,7 @@
 //   continua sem fechar, como hoje.
 // - O que foi digitado fica no rascunho da sessão (`rascunho.ts`), e não se perde ao fechar e abrir (ORIG-06).
 // - As gravações passam pela porta `AcoesDasOrigens`; o erro vem no `Result` e vira o aviso de hoje.
-import { Calendar, Plus, Warehouse, X } from 'lucide-react';
+import { Calendar, Plus, Warehouse } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { useStore } from 'zustand';
 
@@ -12,7 +12,7 @@ import { existeNomeDuplicado } from '@plataforma/dominio/texto';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { useAsyncAction } from '@plataforma/ui/hooks/useAsyncAction';
 import type { AcoesDasOrigens } from '../aplicacao/acoes';
@@ -34,18 +34,17 @@ export interface PropsDoOrigensModal {
 }
 
 export function OrigensModal(props: PropsDoOrigensModal) {
-  const idDoTitulo = useId();
   return (
-    <Modal
-      aberto={props.aberto}
+    <Janela
+      aberta={props.aberto}
       aoFechar={props.aoFechar}
-      rotuloPor={idDoTitulo}
+      icone={<Calendar size={20} />}
+      titulo={t('origens.modal.titulo')}
       fecharNoFundo={false}
-      classeDoFundo={css.fundo}
-      classeDoPainel={css.painel}
+      classes={{ painel: css.painel, topo: css.topo, fechar: css.fechar }}
     >
-      <ConteudoDasOrigens {...props} idDoTitulo={idDoTitulo} />
-    </Modal>
+      <ConteudoDasOrigens {...props} />
+    </Janela>
   );
 }
 
@@ -57,8 +56,7 @@ function ConteudoDasOrigens({
   escolherOrigem,
   acoes,
   rascunho,
-  idDoTitulo,
-}: PropsDoOrigensModal & { readonly idDoTitulo: string }) {
+}: PropsDoOrigensModal) {
   const idDoNome = useId();
   const { nome, depositoId, renomeacao } = useStore(rascunho);
   const emOrdem = useMemo(() => emOrdemDeNome(origens), [origens]);
@@ -117,16 +115,6 @@ function ConteudoDasOrigens({
 
   return (
     <>
-      <div className={css.cabecalho}>
-        <div className={css.titulo}>
-          <Calendar size={20} color="var(--primary)" aria-hidden="true" />
-          <h2 id={idDoTitulo}>{t('origens.modal.titulo')}</h2>
-        </div>
-        <button type="button" className={css.fechar} aria-label={t('comum.fechar')} onClick={aoFechar}>
-          <X size={20} aria-hidden="true" />
-        </button>
-      </div>
-
       <form
         className={css.formulario}
         onSubmit={(e) => {

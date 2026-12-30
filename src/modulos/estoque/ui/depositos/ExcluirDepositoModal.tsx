@@ -1,9 +1,9 @@
 // Confirmação ao excluir depósito com saldo diferente de zero (F7-T07): zerar ou transferir para outro depósito.
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { t } from '@plataforma/i18n/t';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import type { Deposito } from '../../dominio/deposito';
 import type { OrigemDoDeposito } from './useDepositos';
 import css from './ExcluirDepositoModal.module.css';
@@ -32,31 +32,13 @@ export function ExcluirDepositoModal({
   const id = useId();
   const [destinoId, setDestinoId] = useState(() => outros[0]?.id ?? '');
   return (
-    <Modal
-      aberto
+    <Janela
       aoFechar={aoCancelar}
-      rotuloPor={`${id}-titulo`}
-      classeDoFundo={css.fundo}
-      classeDoPainel={css.painel}
+      icone={<AlertTriangle size={20} />}
+      titulo={t('estoque.depositos.excluirTitulo')}
+      fecharDesligado={enviando}
+      classes={{ painel: css.painel, icone: css.alerta, titulo: css.titulo, fechar: css.fechar }}
     >
-      <div className={css.topo}>
-        <div className={css.tituloComIcone}>
-          <AlertTriangle size={20} className={css.alerta} aria-hidden="true" />
-          <h2 id={`${id}-titulo`} className={css.titulo}>
-            {t('estoque.depositos.excluirTitulo')}
-          </h2>
-        </div>
-        <button
-          type="button"
-          onClick={aoCancelar}
-          disabled={enviando}
-          className={css.fechar}
-          aria-label={t('comum.fechar')}
-        >
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
-
       <p className={css.resumo}>{t('estoque.depositos.excluirComSaldo', { nome: deposito.nome, n: unidades })}</p>
       {ligadas.length > 0 && (
         <p className={css.origens}>
@@ -98,6 +80,6 @@ export function ExcluirDepositoModal({
           {t('catalogo.excluir.cancelar')}
         </button>
       </div>
-    </Modal>
+    </Janela>
   );
 }

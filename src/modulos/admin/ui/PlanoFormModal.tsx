@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import { LIMITES } from '@plataforma/assinatura/assinatura';
 import { t } from '@plataforma/i18n/t';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 
 import type { EntradaDePlano, PlanoCadastrado } from '../aplicacao/planos';
 import css from './TelaDeAdmin.module.css';
@@ -29,6 +29,7 @@ export function PlanoFormModal({ aberto, aoFechar, plano, aoSalvar }: Props) {
     ),
   );
   const [salvando, setSalvando] = useState(false);
+  const primeiroCampo = useRef<HTMLInputElement>(null);
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
@@ -55,18 +56,34 @@ export function PlanoFormModal({ aberto, aoFechar, plano, aoSalvar }: Props) {
   };
 
   return (
-    <Modal aberto={aberto} aoFechar={aoFechar} rotulo={t('admin.novoPlano')}>
+    <Janela
+      aberta={aberto}
+      aoFechar={aoFechar}
+      titulo={plano ? plano.nome : t('admin.novoPlano')}
+      focoInicial={primeiroCampo}
+    >
       <form onSubmit={(e) => void enviar(e)} className={css.formulario}>
-        <h2 className={css.titulo}>{plano ? plano.nome : t('admin.novoPlano')}</h2>
         {!plano && (
           <label className={css.campo}>
             <span className={css.rotulo}>{t('admin.plano.id')}</span>
-            <input value={id} onChange={(e) => setId(e.target.value)} required className={css.entrada} />
+            <input
+              ref={primeiroCampo}
+              value={id}
+              onChange={(e) => setId(e.target.value)}
+              required
+              className={css.entrada}
+            />
           </label>
         )}
         <label className={css.campo}>
           <span className={css.rotulo}>{t('admin.plano.nome')}</span>
-          <input value={nome} onChange={(e) => setNome(e.target.value)} required className={css.entrada} />
+          <input
+            ref={plano ? primeiroCampo : undefined}
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            required
+            className={css.entrada}
+          />
         </label>
         <div className={css.grade2}>
           <label className={css.campo}>
@@ -118,6 +135,6 @@ export function PlanoFormModal({ aberto, aoFechar, plano, aoSalvar }: Props) {
           </button>
         </div>
       </form>
-    </Modal>
+    </Janela>
   );
 }

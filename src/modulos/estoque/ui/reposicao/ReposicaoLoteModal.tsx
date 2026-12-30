@@ -1,11 +1,11 @@
 // Reposição de estoque em lote (F5-T05.c; antes `ProdutosManager.jsx` 3060-3571; EST-11 a EST-14): o depósito de
 // destino, a busca e os filtros, os produtos agrupados com +1, +5, +10 e a quantidade, e o rodapé com o resumo, "Limpar"
 // e a confirmação. Sobre o `Modal`, fechando só pelo X, como hoje.
-import { Check, TrendingUp, Warehouse, X } from 'lucide-react';
+import { Check, TrendingUp, Warehouse } from 'lucide-react';
 import { useId } from 'react';
 
 import { t } from '@plataforma/i18n/t';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import {
   CampoDeBusca,
   FiltrosDeClassificacao,
@@ -33,30 +33,15 @@ export function ReposicaoLoteModal({ estoque, depositoId, agrupamento, repor, ao
   const r = useReposicao(estoque, depositoId, agrupamento, repor, aoFechar);
   const { filtros } = r;
   return (
-    <Modal
-      aberto
+    <Janela
       aoFechar={aoFechar}
-      rotuloPor={`${id}-titulo`}
+      icone={<TrendingUp size={20} />}
+      titulo={t('estoque.reposicao.titulo')}
+      subtitulo={t('estoque.reposicao.subtitulo')}
       fecharNoFundo={false}
       fecharNoEsc={false}
-      classeDoFundo={css.fundo}
-      classeDoPainel={`${css.painel} animate-fade-in`}
+      classes={{ painel: `${css.painel} animate-fade-in`, topo: css.topo }}
     >
-      <div className={css.topo}>
-        <div>
-          <div className={css.tituloComIcone}>
-            <TrendingUp size={20} className={css.corPrimaria} aria-hidden="true" />
-            <h2 id={`${id}-titulo`} className={css.titulo}>
-              {t('estoque.reposicao.titulo')}
-            </h2>
-          </div>
-          <p className={css.subtitulo}>{t('estoque.reposicao.subtitulo')}</p>
-        </div>
-        <button type="button" onClick={aoFechar} className={css.fechar} aria-label={t('comum.fechar')}>
-          <X size={20} aria-hidden="true" />
-        </button>
-      </div>
-
       {estoque.depositos.length > 0 && (
         <div className={css.destino}>
           <div className={css.rotuloDoDestino}>
@@ -161,6 +146,6 @@ export function ReposicaoLoteModal({ estoque, depositoId, agrupamento, repor, ao
           </button>
         </div>
       </div>
-    </Modal>
+    </Janela>
   );
 }

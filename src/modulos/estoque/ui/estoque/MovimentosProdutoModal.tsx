@@ -1,11 +1,11 @@
 // Histórico de movimentos por produto (F7-T07): consulta sob demanda `MovimentosEstoque` ordenada por `em desc`. Desde a
 // F14-T05 (AF-51), a consulta que falha mostra o motivo; antes, a promessa não tinha tratamento, e o modal ficava vazio.
-import { History, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { History } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { MovimentoDeEstoqueDto } from '../../aplicacao/transferenciaV2';
 import type { Deposito } from '../../dominio/deposito';
@@ -30,7 +30,6 @@ const TIPOS_CONHECIDOS = new Set([
 ]);
 
 export function MovimentosProdutoModal({ produto, depositos, listar, aoFechar }: Props) {
-  const id = useId();
   const [carregando, setCarregando] = useState(true);
   const [itens, setItens] = useState<readonly MovimentoDeEstoqueDto[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -57,19 +56,12 @@ export function MovimentosProdutoModal({ produto, depositos, listar, aoFechar }:
   const nomesDepositos = useMemo(() => new Map(depositos.map((d) => [d.id, d.nome])), [depositos]);
 
   return (
-    <Modal aberto aoFechar={aoFechar} rotuloPor={`${id}-titulo`} classeDoFundo={css.fundo} classeDoPainel={css.painel}>
-      <div className={css.topo}>
-        <div className={css.tituloComIcone}>
-          <History size={20} className={css.icone} aria-hidden="true" />
-          <h2 id={`${id}-titulo`} className={css.titulo}>
-            {t('estoque.movimentos.titulo', { nome: produto.nome })}
-          </h2>
-        </div>
-        <button type="button" onClick={aoFechar} className={css.fechar} aria-label={t('comum.fechar')}>
-          <X size={20} aria-hidden="true" />
-        </button>
-      </div>
-
+    <Janela
+      aoFechar={aoFechar}
+      icone={<History size={20} />}
+      titulo={t('estoque.movimentos.titulo', { nome: produto.nome })}
+      classes={{ painel: css.painel }}
+    >
       {carregando ? (
         <div className={css.estado}>{t('estoque.movimentos.carregando')}</div>
       ) : erro !== null ? (
@@ -103,6 +95,6 @@ export function MovimentosProdutoModal({ produto, depositos, listar, aoFechar }:
           {t('comum.fechar')}
         </button>
       </div>
-    </Modal>
+    </Janela>
   );
 }

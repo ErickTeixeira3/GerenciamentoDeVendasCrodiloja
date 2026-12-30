@@ -281,6 +281,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0255](#r-0255) | 2026-12-30 | F15-T02.b | Exportação completa: documento da empresa (ou da loja) e `Versoes`, lida só do servidor; sem rede, não sai, em vez de sair parcial; `Uso/atual` uma vez só e sem o erro falso no `ErrosApp` (AF-36, AF-56) | Não |
 | [R-0256](#r-0256) | 2026-12-30 | F15-T02.c | `admin:empresa` roda e grava (AF-55): faltava o `principal`, e a trava recusava toda escrita; semente com uma empresa fictícia de duas lojas, criada pelo criador do app (AF-36); loja sem depósito é aviso no `audit:invariantes`; F15-T02 concluída | Não |
 | [R-0257](#r-0257) | 2026-12-30 | F15-T03.a | Enter na quantidade aplica o estoque em vez de salvar o produto (AF-54); `Spinner` do kit no lugar da classe que não existia; campo da foto ao alcance do teclado; base visual `f15-base` com 260 capturas; AF-57 (novo) | Não |
+| [R-0258](#r-0258) | 2026-12-30 | F15-T03.b | As 16 janelas sobre a `Janela` do kit; as 6 da F8 ganham fundo, painel e "Fechar"; o formulário do produto rola no celular deitado (AF-57); `NovaLojaModal` separado da tela da empresa | Não |
 
 ## Modelo de entrada
 
@@ -9653,3 +9654,45 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer.
 - **Sugestão, fora do escopo:** salvar o produto com uma quantidade digitada e não aplicada também a descarta. Avisar nesse caso seria uma mudança de comportamento.
 - **Pendências geradas:** AF-57 (F15-T03.b).
+
+## R-0258
+
+**2026-12-30 · F15-T03.b · As janelas usam um componente só, a `Janela`, e rolam quando não cabem na tela (AF-57)**
+
+- **Decisões e IDs:**
+  - F15-T03, subtarefa b;
+  - AF-57 (corrigido) e AF-37 (em parte: as janelas);
+  - D-106 (as 6 janelas da F8 ganham fundo e painel; o resto fica igual), DoD-13, DoD-20 e item PROD-20.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0258)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local, emulador próprio (`demo-teste-9`), com os dados sintéticos do E2E. Nada foi lido nem gravado na produção ou na homologação.
+- **O que estava errado:**
+  1. dez janelas repetiam o mesmo fundo, painel e cabeçalho, cada uma no próprio arquivo de estilos;
+  2. as seis janelas da F8 (convite, membro, nova loja, nova empresa, plano e acesso da plataforma) não tinham fundo escuro nem o "Fechar", e se misturavam com a tela de trás;
+  3. **AF-57:** no celular deitado, o formulário do produto passava da tela sem rolar, e o "Salvar" e o "Fechar" ficavam fora do alcance.
+- **O que foi feito:**
+  1. **`src/plataforma/ui/componentes/Janela.tsx`** (novo, com estilos e teste): o `Modal` com o fundo, o painel e o cabeçalho (ícone, título, subtítulo e "Fechar"). O título dá o nome ao diálogo, e o subtítulo, a descrição. O painel tem até 90% da altura da tela e rola. Os estilos têm peso mínimo (`:where`): a classe da tela sempre vale.
+  2. **As 16 janelas passam para ela:** produto, depósitos, exclusão de depósito, movimentos, transferência, reposição em lote, origens, regra de preço, promoção, edição de venda e as seis da F8. Cada tela guarda nos próprios estilos só o que tem de diferente. O jeito de fechar de cada uma (ESC, fundo ou só os botões) não mudou.
+  3. **Nas seis da F8,** o foco continua indo para o primeiro campo ao abrir. Na edição de um plano, o nome do diálogo passa a ser o do plano, como o título. No acesso da plataforma, o título passa a ser "Acessar empresa", com o nome da empresa embaixo.
+  4. **`src/modulos/empresa/ui/NovaLojaModal.tsx`** (novo): a janela "Nova loja" saiu da `TelaDaEmpresa.tsx`, que passaria de 300 linhas. A nova tentativa com o mesmo nome continua terminando a mesma loja (AF-09).
+  5. **Estilos sem uso** removidos do `ProdutoFormModal.module.css` (o campo de estoque que saiu na F7-T08).
+  - Continuam direto no `Modal`, por terem outro desenho: a confirmação, a folha de baixo, a foto ampliada e a "Venda registrada".
+- **Mudança visível no app:** as seis janelas da F8, a rolagem nas telas baixas e o ícone do cabeçalho, que não encolhe mais no celular em pé.
+- **Testes:**
+  - `src/plataforma/ui/componentes/Janela.test.tsx` (3): nome e descrição, os três jeitos de fechar, cada um desligado, e o axe;
+  - `tests/e2e/produtos.spec.ts` › "[F15-T03] no celular deitado, o formulário rola, e o "Atualizar Produto" e o "Fechar" ficam ao alcance (AF-57)".
+- **Verificações:**
+  - `npm run test:e2e`, completo: 85 aprovados. Depois do ajuste no espaço da janela de depósitos e com o caso novo, `produtos`, `limites` e `fase8`: 22 aprovados e 1 falha no primeiro caso da rodada, com o emulador ainda lento (a instabilidade da R-0035); repetido, o `fase8` passou inteiro (6);
+  - `CRODILOJA_CAPTURAS=f15-base npm run test:visual`: 28 aprovados e 14 com diferença. Como cada teste para na primeira diferença, as 260 imagens foram gravadas em `capturas\f15-t03b` e comparadas uma a uma com a base. Todas as diferenças têm explicação:
+    - as seis janelas da F8 (42 imagens, com o plano em criação e em edição): a mudança pedida na D-106;
+    - produto e foto ampliada no celular deitado: o AF-57 (na foto, é o formulário que aparece atrás);
+    - origens e exclusão de depósito no celular deitado: passavam de 90% da altura e agora rolam, alguns pixels mais baixas;
+    - reposição, movimentos e depósitos no celular em pé: o ícone do cabeçalho não encolhe mais;
+    - formulário do produto no tablet e no celular em pé: só a suavização do texto, porque o painel agora rola;
+  - `npx vitest run src/modulos src/plataforma/ui src/app`: 605 testes aprovados. `typecheck`, `lint:base`, `check:tamanho` e `check:estilos`: ok; o `verify` roda no pre-commit.
+- **Base visual das próximas subtarefas:** `crodiloja-dados\capturas\f15-t03b`. A `f15-base` fica como o "antes" da T03 inteira.
+- **Pacote (D-79):** o limite de "depois do login" subiu de 265 para 266 kB (medido em 265,03 kB), pela `Janela`. O total está em 485,75 kB, dentro dos 486 kB.
+- **Documentos:** plano (status), auditoria (AF-57 reproduzido), MAPA e matriz (PROD-20).
+- **Impacto em dados de produção:** nenhum.
+- **Como verificar:** `npm run test:e2e -- produtos`. No app, abrir "Editar produto" com o celular deitado e rolar até o "Atualizar Produto".
+- **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer.
+- **Pendências geradas:** estilos sem uso em `FiltrosDeProdutos.module.css`, `CartaoDoProduto.module.css` e `Fechamento.module.css`, que o `knip` não vê: ficam para a F15-T05.

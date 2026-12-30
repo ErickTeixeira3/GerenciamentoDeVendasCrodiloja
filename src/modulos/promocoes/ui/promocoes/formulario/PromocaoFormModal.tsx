@@ -2,13 +2,13 @@
 // regra, desconto, origens e "ativa". Montado por promoção (`key`), nasce dela uma vez só (M12). Como hoje, não fecha
 // no ESC nem no clique fora, e o navegador confere os campos obrigatórios antes da gravação. Desde a F13-T04, a
 // promoção e as origens são as entidades.
-import { Check, Sparkles, X } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import { SegmentedControl } from '@plataforma/ui/componentes/SegmentedControl';
 import type { PromocaoCadastrada } from '../../../dominio/promocao';
 import type { AcoesDasPromocoes } from '../dependencias';
@@ -58,29 +58,15 @@ export function PromocaoFormModal({ promocao, origens, alvos, acoes, aoFechar }:
   };
 
   return (
-    <Modal
-      aberto
+    <Janela
       aoFechar={aoFechar}
-      rotuloPor="promocao-titulo"
+      icone={<Sparkles size={20} />}
+      titulo={t(promocao ? 'promocoes.form.editar' : 'promocoes.form.nova')}
+      cabecalho="faixa"
       fecharNoEsc={false}
       fecharNoFundo={false}
-      classeDoFundo={css.fundo}
-      classeDoPainel={`${css.painel} animate-slide-up`}
+      classes={{ fundo: css.fundo, painel: `${css.painel} animate-slide-up`, icone: css.icone, fechar: css.fechar }}
     >
-      <div className={css.cabecalho}>
-        <div className={css.identificacao}>
-          <div className={css.icone}>
-            <Sparkles size={20} />
-          </div>
-          <h2 id="promocao-titulo" className={css.titulo}>
-            {t(promocao ? 'promocoes.form.editar' : 'promocoes.form.nova')}
-          </h2>
-        </div>
-        <button type="button" className={css.fechar} onClick={aoFechar} aria-label={t('comum.fechar')}>
-          <X size={18} />
-        </button>
-      </div>
-
       <form className={css.corpo} onSubmit={(e) => void enviar(e)}>
         <div>
           <label className={css.rotulo} htmlFor="promocao-nome">
@@ -213,6 +199,6 @@ export function PromocaoFormModal({ promocao, origens, alvos, acoes, aoFechar }:
           </button>
         </div>
       </form>
-    </Modal>
+    </Janela>
   );
 }

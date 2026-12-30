@@ -1,12 +1,11 @@
 // Novo e editar produto (F5-T05.b; antes `ProdutosManager.jsx` 2700-3058; PROD-15 a PROD-20): foto, nome, categoria,
 // coleção, preços, estoque e situação. Sobre o `Modal`, fechando só pelo X, como hoje. Quem abre monta o modal com a
 // chave do produto (`key`), e o formulário nasce dele uma vez só (M12).
-import { X } from 'lucide-react';
 import { useId } from 'react';
 
 import type { NomeDoLimite } from '@plataforma/assinatura/assinatura';
 import { t } from '@plataforma/i18n/t';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import { Spinner } from '@plataforma/ui/componentes/Spinner';
 import { Slot } from '@plataforma/ui/layout/Slots';
 import { UsoDoPlano } from '@plataforma/ui/sessao/UsoDoPlano';
@@ -48,24 +47,13 @@ export function ProdutoFormModal({
   if (form.foto && !produto?.temFoto) recursos.push('fotos');
   const limites = useLimitesDoCadastro(recursos);
   return (
-    <Modal
-      aberto
+    <Janela
       aoFechar={aoFechar}
-      rotuloPor={`${id}-titulo`}
+      titulo={t(form.editando ? 'catalogo.form.editar' : 'catalogo.form.novo')}
       fecharNoFundo={false}
       fecharNoEsc={false}
-      classeDoFundo={css.fundo}
-      classeDoPainel={`${css.painel} animate-fade-in`}
+      classes={{ painel: `${css.painel} animate-fade-in`, fechar: css.fechar }}
     >
-      <div className={css.topo}>
-        <h2 id={`${id}-titulo`} className={css.titulo}>
-          {t(form.editando ? 'catalogo.form.editar' : 'catalogo.form.novo')}
-        </h2>
-        <button type="button" onClick={aoFechar} className={css.fechar} aria-label={t('comum.fechar')}>
-          <X size={20} aria-hidden="true" />
-        </button>
-      </div>
-
       <form
         className={css.formulario}
         onSubmit={(e) => {
@@ -192,6 +180,6 @@ export function ProdutoFormModal({
             : t(form.editando ? 'catalogo.form.atualizar' : 'catalogo.form.cadastrar')}
         </button>
       </form>
-    </Modal>
+    </Janela>
   );
 }

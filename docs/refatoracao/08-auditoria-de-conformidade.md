@@ -545,7 +545,7 @@ Antes da F14, quatro análises só de leitura conferiram no código (HEAD `14af0
 - **Efeito:** o mesmo do AF-33.
 - **Tarefa:** F14-T07 (D-104).
 
-### 3.6 Achados do mapeamento e da execução da F15 (2026-12-30, D-106, R-0254, R-0255 e R-0257)
+### 3.6 Achados do mapeamento e da execução da F15 (2026-12-30, D-106, R-0254, R-0255, R-0257 e R-0258)
 
 Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pontos abaixo não estavam na auditoria, e alguns só apareceram durante a execução; cada um entra na tarefa da F15 que mexe nos mesmos arquivos.
 
@@ -575,7 +575,7 @@ Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pon
 **AF-57 · No celular deitado, o "Salvar" e o "Fechar" do formulário do produto ficam fora da tela.**
 - **Onde:** `src/modulos/catalogo/ui/produtos/ProdutoFormModal.module.css`. O painel não tem altura máxima nem rolagem, e o formulário é mais alto que a tela. O ESC e o clique no fundo não fecham esta janela, por decisão da F5-T05. A janela das origens (`OrigensModal.module.css`) tem a mesma falta e passaria da tela com mais origens.
 - **Contraria:** F5-T02 e o aceite da F5 (tablet, celular em pé e celular deitado).
-- **Efeito:** com o celular deitado, não dá para tocar no "Salvar" nem no "Fechar"; só girando o aparelho. Aparece nas capturas `produtos-formulario-celular-deitado` da F13 e da F15.
+- **Efeito:** com o celular deitado, não dá para tocar no "Salvar" nem no "Fechar"; só girando o aparelho. Aparece nas capturas `produtos-formulario-celular-deitado` da F13 e da F15. Reproduzido no navegador (`tests/e2e/produtos.spec.ts`, R-0258).
 - **Tarefa:** F15-T03.
 
 ## 4. Interpretações registradas

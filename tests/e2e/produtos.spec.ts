@@ -249,3 +249,25 @@ test('[F15-T03] Enter na quantidade aplica o estoque, sem salvar nem fechar o pr
     .toMatchObject({ [D.bottonG.id]: 9 });
   expect((await banco.documento(`${EMPRESA}/Produtos/${D.bottonG.id}`)).versao).toBe(1);
 });
+
+test('[F15-T03] no celular deitado, o formulário rola, e o "Atualizar Produto" e o "Fechar" ficam ao alcance (AF-57) @PROD-20', async ({
+  page,
+  banco,
+}) => {
+  await abrirProdutos(page);
+  await page.getByPlaceholder('Pesquisar por nome do produto...').fill(D.bottonG.nome);
+  await page.setViewportSize({ width: 740, height: 360 });
+  const modal = page.getByRole('dialog', { name: 'Editar Produto' });
+
+  await page.getByTitle('Editar produto').click();
+  await modal.getByRole('button', { name: 'Atualizar Produto' }).scrollIntoViewIfNeeded();
+  await modal.getByRole('button', { name: 'Fechar' }).click();
+  await expect(modal).toBeHidden();
+
+  await page.getByTitle('Editar produto').click();
+  await modal.getByRole('button', { name: 'Atualizar Produto' }).click();
+  await expect(modal).toBeHidden();
+  await expect
+    .poll(async () => (await banco.documento(`${EMPRESA}/Produtos/${D.bottonG.id}`)).versao)
+    .toBeGreaterThan(1);
+});

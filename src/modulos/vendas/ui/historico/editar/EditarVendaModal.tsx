@@ -3,12 +3,11 @@
 // no ESC nem no fundo (VENEDI-14: perderia a edição). Só "Salvar Alterações" salva: Enter num campo não envia (A8).
 // Quem abre monta o modal com a chave da venda (`key`), e o formulário nasce dela uma vez só (M12). Desde a F13-T06
 // (AF-25), recebe a `VendaListada` e os produtos da sessão.
-import { Edit2, Save, X } from 'lucide-react';
-import { useId } from 'react';
+import { Edit2, Save } from 'lucide-react';
 
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/produtosDaTela';
 import { t } from '@plataforma/i18n/t';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import type { VendaListada } from '../../../dominio/historicoV2';
 import type { FonteDeEdicaoV2 } from '../dependencias';
 import { DadosDaEdicao } from './DadosDaEdicao';
@@ -44,32 +43,16 @@ export function EditarVendaModal({
   veCusto = true,
   nomes,
 }: PropsDoEditarVendaModal) {
-  const titulo = useId();
   const edicao = useEditarVenda(venda, origens, editar, aoFechar, registros, edicaoV2, veCusto, nomes);
   return (
-    <Modal
-      aberto
+    <Janela
       aoFechar={aoFechar}
-      rotuloPor={titulo}
+      icone={<Edit2 size={20} />}
+      titulo={t('vendas.editar.titulo')}
       fecharNoFundo={false}
       fecharNoEsc={false}
-      classeDoFundo={css.fundo}
-      classeDoPainel={css.painel}
+      classes={{ fundo: css.fundo, painel: css.painel, icone: css.icone, fechar: css.fechar }}
     >
-      <div className={css.topo}>
-        <div className={css.tituloComIcone}>
-          <div className={css.icone}>
-            <Edit2 size={20} aria-hidden="true" />
-          </div>
-          <h2 id={titulo} className={css.titulo}>
-            {t('vendas.editar.titulo')}
-          </h2>
-        </div>
-        <button type="button" className={css.fechar} aria-label={t('comum.fechar')} onClick={aoFechar}>
-          <X size={20} aria-hidden="true" />
-        </button>
-      </div>
-
       {/* A8: o formulário só impede o envio; quem salva é o botão. */}
       <form className={css.formulario} onSubmit={(e) => e.preventDefault()}>
         <DadosDaEdicao edicao={edicao} origens={origens} />
@@ -98,6 +81,6 @@ export function EditarVendaModal({
           </button>
         </div>
       </form>
-    </Modal>
+    </Janela>
   );
 }

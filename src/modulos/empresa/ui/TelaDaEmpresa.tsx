@@ -1,25 +1,23 @@
-// Tela de Empresa: assinatura e uso (F8-T12), gestão de lojas (F8-T09) e exportação JSON/CSV (F8-T10). Desde a F14-T05
-// (AF-31, AF-51), os dados que não puderam ser lidos mostram o motivo, com "Tentar de novo", e a exportação que não saiu
-// diz a coleção que não pôde ser lida.
+// Tela de Empresa: assinatura e uso (F8-T12), gestão de lojas (F8-T09; a janela "Nova loja" fica no NovaLojaModal) e
+// exportação JSON/CSV (F8-T10). Desde a F14-T05 (AF-31, AF-51), os dados que não puderam ser lidos mostram o motivo, com
+// "Tentar de novo", e a exportação que não saiu diz a coleção que não pôde ser lida.
 import { Download, Plus } from 'lucide-react';
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useState } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
 import { useLeituras } from '@plataforma/ui/dados/useLeituras';
-import { Modal } from '@plataforma/ui/componentes/Modal';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { PermissaoGate } from '@plataforma/ui/sessao/PermissaoGate';
-import { UsoDoPlano } from '@plataforma/ui/sessao/UsoDoPlano';
-import { useLimitesDoCadastro } from '@plataforma/ui/sessao/useLimitesDoCadastro';
 
 import type { DadosDaEmpresaParaTela } from '../aplicacao/empresa';
 import { podeEncerrarLoja } from '../aplicacao/empresaRegras';
 import { exportarParaJson, type EscopoDaExportacao } from '../dominio/exportacao';
 import { useDependenciasDaEmpresa } from './dependencias';
 import { erroDaExportacao } from './erroDaExportacao';
+import { NovaLojaModal } from './NovaLojaModal';
 import css from './TelaDaEmpresa.module.css';
 
 function baixarArquivo(nome: string, conteudo: string, tipo: string): void {
@@ -44,35 +42,7 @@ export function TelaDaEmpresa() {
   const { dados } = leituras.dados;
   const { recarregar, erro: erroAoCarregar } = leituras;
   const [modalLoja, setModalLoja] = useState(false);
-  const [nomeLoja, setNomeLoja] = useState('');
-  // A loja de uma tentativa que falhou (F11-T07.b, AF-09): com o mesmo nome, a nova tentativa termina a mesma loja.
-  const [tentativa, setTentativa] = useState<{ readonly nome: string; readonly lojaId: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  // A loja nova conta no plano: o "N de M" e, com limite, só com conexão (F14-T03.c; plano §4.6).
-  const limitesDaLoja = useLimitesDoCadastro(['lojas']);
-
-  const criarLoja = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!nomeLoja.trim()) return;
-    setOcupado(true);
-    const nome = nomeLoja.trim();
-    const lojaId = tentativa?.nome === nome ? tentativa.lojaId : repositorio.novoIdDeLoja();
-    try {
-      const r = await repositorio.criarLoja({ nome, lojaId });
-      if (!r.ok) {
-        setTentativa({ nome, lojaId });
-        toast.error(mensagemDoErro(r.erro));
-        return;
-      }
-      setTentativa(null);
-      toast.success(t('empresa.lojaCriada', { nome: r.valor.nome }));
-      setNomeLoja('');
-      setModalLoja(false);
-      await recarregar();
-    } finally {
-      setOcupado(false);
-    }
-  };
 
   const encerrar = async (lojaId: string, nome: string) => {
     const ok = await confirmDialog({
@@ -268,24 +238,7 @@ export function TelaDaEmpresa() {
         </section>
       </PermissaoGate>
 
-      <Modal aberto={modalLoja} aoFechar={() => setModalLoja(false)} rotulo={t('empresa.novaLoja')}>
-        <form onSubmit={(e) => void criarLoja(e)} className={css.formulario}>
-          <h2 className={css.subtitulo}>{t('empresa.novaLoja')}</h2>
-          <label className={css.campo}>
-            <span className={css.rotuloUso}>{t('empresa.campo.nomeLoja')}</span>
-            <input value={nomeLoja} onChange={(e) => setNomeLoja(e.target.value)} required className={css.entrada} />
-          </label>
-          <UsoDoPlano limites={limitesDaLoja} />
-          <div className={css.acoes}>
-            <button type="button" onClick={() => setModalLoja(false)} className={css.secundario}>
-              {t('equipe.cancelar')}
-            </button>
-            <button type="submit" disabled={ocupado || !limitesDaLoja.podeSalvar} className={css.primario}>
-              {t('empresa.criarLoja')}
-            </button>
-          </div>
-        </form>
-      </Modal>
+      <NovaLojaModal aberta={modalLoja} aoFechar={() => setModalLoja(false)} aoCriar={recarregar} />
     </div>
   );
 }

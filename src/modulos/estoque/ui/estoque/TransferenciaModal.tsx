@@ -1,5 +1,5 @@
 // Transferência entre depósitos (F7-T07; A3): origem, destino diferente, busca, motivo e quantidades inteiras.
-import { ArrowLeftRight, X } from 'lucide-react';
+import { ArrowLeftRight } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 
 import { CampoDeBusca, type ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
@@ -7,7 +7,7 @@ import type { Result } from '@plataforma/dominio/erros';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import type { TransferenciaDeEstoque } from '../../aplicacao/transferenciaV2';
 import type { Deposito } from '../../dominio/deposito';
 import { estoqueNoDeposito } from './useEstoque';
@@ -67,19 +67,12 @@ export function TransferenciaModal({ depositos, produtos, depositoInicial, trans
   };
 
   return (
-    <Modal aberto aoFechar={aoFechar} rotuloPor={`${id}-titulo`} classeDoFundo={css.fundo} classeDoPainel={css.painel}>
-      <div className={css.topo}>
-        <div className={css.tituloComIcone}>
-          <ArrowLeftRight size={20} className={css.icone} aria-hidden="true" />
-          <h2 id={`${id}-titulo`} className={css.titulo}>
-            {t('estoque.transferencia.titulo')}
-          </h2>
-        </div>
-        <button type="button" onClick={aoFechar} className={css.fechar} aria-label={t('comum.fechar')}>
-          <X size={20} aria-hidden="true" />
-        </button>
-      </div>
-
+    <Janela
+      aoFechar={aoFechar}
+      icone={<ArrowLeftRight size={20} />}
+      titulo={t('estoque.transferencia.titulo')}
+      classes={{ painel: css.painel }}
+    >
       <div className={css.depositos}>
         <div className={css.campoGrupo}>
           <label htmlFor={`${id}-origem`} className={css.rotulo}>
@@ -179,6 +172,6 @@ export function TransferenciaModal({ depositos, produtos, depositoInicial, trans
           {t('estoque.transferencia.confirmar', { unidades: totalUnidades })}
         </button>
       </div>
-    </Modal>
+    </Janela>
   );
 }

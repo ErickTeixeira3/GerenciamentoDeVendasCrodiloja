@@ -1,7 +1,7 @@
 // O formulário da regra de preço por origem (F5-T06.b; antes `RegraPrecoModal.jsx`; REGRA-09 a REGRA-17): as quatro
 // abas internas, o resumo e a gravação. Montado por regra (`key`), nasce dela uma vez só (M12). Como hoje, não fecha
 // no ESC nem no clique fora (perderia o que foi digitado). Desde a F13-T04, as listas são as entidades.
-import { Calendar, Check, Layers, Sliders, Sparkles, Tag, X } from 'lucide-react';
+import { Calendar, Check, Layers, Sliders, Sparkles, Tag } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
@@ -9,7 +9,7 @@ import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import type { Produto } from '@modulos/catalogo/publico/dominio';
 import { ordenarPorNome } from '@plataforma/dominio/ordenacao';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import type { RegraCadastrada } from '../../../dominio/regra';
 import type { AcoesDasRegras } from '../dependencias';
 import type { ItemComNome } from '../regrasDaTela';
@@ -91,29 +91,15 @@ export function RegraFormModal(props: Props) {
   );
 
   return (
-    <Modal
-      aberto
+    <Janela
       aoFechar={aoFechar}
-      rotuloPor="regra-titulo"
+      icone={<Sliders size={20} />}
+      titulo={t(regra ? 'precos.regra.editar' : 'precos.regra.nova')}
+      cabecalho="faixa"
       fecharNoEsc={false}
       fecharNoFundo={false}
-      classeDoFundo={css.fundo}
-      classeDoPainel={`${css.painel} animate-fade-in`}
+      classes={{ fundo: css.fundo, painel: `${css.painel} animate-fade-in`, icone: css.icone, fechar: css.fechar }}
     >
-      <div className={css.cabecalho}>
-        <div className={css.identificacao}>
-          <div className={css.icone}>
-            <Sliders size={20} />
-          </div>
-          <h2 id="regra-titulo" className={css.titulo}>
-            {t(regra ? 'precos.regra.editar' : 'precos.regra.nova')}
-          </h2>
-        </div>
-        <button type="button" className={css.fechar} onClick={aoFechar} aria-label={t('comum.fechar')}>
-          <X size={20} />
-        </button>
-      </div>
-
       <div className={css.abas}>
         {botaoDaAba('geral', <Calendar size={15} />, t('precos.regra.aba.geral'))}
         {botaoDaAba('categorias', <Tag size={15} />, t('precos.regra.aba.categorias'), contagens.categorias)}
@@ -173,6 +159,6 @@ export function RegraFormModal(props: Props) {
           </button>
         </div>
       </div>
-    </Modal>
+    </Janela>
   );
 }

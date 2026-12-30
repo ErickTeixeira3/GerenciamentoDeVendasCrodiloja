@@ -1,62 +1,25 @@
 /* O formulário da regra de preço (F5-T06.b): o visual do RegraPrecoModal de antes, com tokens. */
 .fundo {
-  padding: 16px;
   background: rgb(var(--rgb-preto) / 0.78);
   backdrop-filter: blur(5px);
-  z-index: 80;
 }
 
 .painel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  width: 100%;
   max-width: 860px;
   max-height: 92vh;
-  display: flex;
-  flex-direction: column;
   box-shadow: var(--sombra-modal);
-  overflow: hidden;
-}
-
-.cabecalho {
-  padding: 18px 24px;
-  border-bottom: 1px solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: var(--bg-surface-elevated);
-}
-
-.identificacao {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 .icone {
   width: 38px;
   height: 38px;
+  margin-right: 10px;
   border-radius: var(--radius-md);
   background: rgb(var(--rgb-fucsia) / 0.15);
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.titulo {
-  font-size: 18px;
-  font-weight: 800;
-  margin: 0;
-  color: var(--text-primary);
 }
 
 .fechar {
-  background: transparent;
-  color: var(--text-muted);
   padding: 6px;
-  border-radius: var(--radius-sm);
 }
 
 .abas {

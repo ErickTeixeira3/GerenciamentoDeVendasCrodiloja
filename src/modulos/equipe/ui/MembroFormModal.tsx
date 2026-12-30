@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import type { PapelDaEmpresa, PapelDaLoja } from '@plataforma/acesso/acesso';
 import { t } from '@plataforma/i18n/t';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import { UsoDoPlano } from '@plataforma/ui/sessao/UsoDoPlano';
 import { useLimitesDoCadastro } from '@plataforma/ui/sessao/useLimitesDoCadastro';
 
@@ -29,6 +29,7 @@ export function MembroFormModal({ aberto, aoFechar, membro, lojas, lojaAtualId, 
     return escopo === 'vendedores' ? { [lojaAtualId]: 'vendedor' } : {};
   });
   const [salvando, setSalvando] = useState(false);
+  const primeiroCampo = useRef<HTMLInputElement>(null);
   // O membro novo, ativo, conta no plano: o "N de M" e, com limite, só com conexão (F14-T03.c; plano §4.6).
   const limites = useLimitesDoCadastro(membro ? [] : ['membros']);
 
@@ -56,64 +57,78 @@ export function MembroFormModal({ aberto, aoFechar, membro, lojas, lojaAtualId, 
   };
 
   return (
-    <Modal aberto={aberto} aoFechar={aoFechar} rotulo={membro ? t('equipe.editar') : t('equipe.novoMembro')}>
-      <div className={css.cartao}>
-        <form onSubmit={(e) => void enviar(e)} className={css.formulario}>
-          <h2 className={css.titulo}>{membro ? t('equipe.editar') : t('equipe.novoMembro')}</h2>
-          {!membro && (
-            <label className={css.campo}>
-              <span className={css.rotulo}>{t('equipe.campo.uid')}</span>
-              <input value={uid} onChange={(e) => setUid(e.target.value)} required className={css.entrada} />
-            </label>
-          )}
+    <Janela
+      aberta={aberto}
+      aoFechar={aoFechar}
+      titulo={membro ? t('equipe.editar') : t('equipe.novoMembro')}
+      focoInicial={primeiroCampo}
+    >
+      <form onSubmit={(e) => void enviar(e)} className={css.formulario}>
+        {!membro && (
           <label className={css.campo}>
-            <span className={css.rotulo}>{t('equipe.campo.nome')}</span>
-            <input value={nome} onChange={(e) => setNome(e.target.value)} required className={css.entrada} />
+            <span className={css.rotulo}>{t('equipe.campo.uid')}</span>
+            <input
+              ref={primeiroCampo}
+              value={uid}
+              onChange={(e) => setUid(e.target.value)}
+              required
+              className={css.entrada}
+            />
           </label>
-          {escopo === 'empresa' && (
-            <label className={css.campo}>
-              <span className={css.rotulo}>{t('equipe.campo.papelEmpresa')}</span>
+        )}
+        <label className={css.campo}>
+          <span className={css.rotulo}>{t('equipe.campo.nome')}</span>
+          <input
+            ref={membro ? primeiroCampo : undefined}
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            required
+            className={css.entrada}
+          />
+        </label>
+        {escopo === 'empresa' && (
+          <label className={css.campo}>
+            <span className={css.rotulo}>{t('equipe.campo.papelEmpresa')}</span>
+            <select
+              value={papelEmpresa}
+              onChange={(e) => setPapelEmpresa(e.target.value as PapelDaEmpresa | '')}
+              className={css.entrada}
+            >
+              <option value="">{t('equipe.papel.nenhum')}</option>
+              <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
+              {/* D-93: ninguém vira titular pela tela; o titular só aparece no próprio membro titular (o admin o vê). */}
+              {membro?.papelEmpresa === 'titular' && <option value="titular">{t('equipe.papel.titular')}</option>}
+            </select>
+          </label>
+        )}
+        <div className={css.campo}>
+          <span className={css.rotulo}>{t('equipe.campo.lojas')}</span>
+          {lojasVisiveis.map((loja) => (
+            <div key={loja.id} className={css.linhaLoja}>
+              <span>{loja.nome}</span>
               <select
-                value={papelEmpresa}
-                onChange={(e) => setPapelEmpresa(e.target.value as PapelDaEmpresa | '')}
+                aria-label={loja.nome}
+                value={papeisLoja[loja.id] ?? ''}
+                onChange={(e) => setPapeisLoja({ ...papeisLoja, [loja.id]: e.target.value as PapelDaLoja | '' })}
                 className={css.entrada}
               >
-                <option value="">{t('equipe.papel.nenhum')}</option>
-                <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
-                {/* D-93: ninguém vira titular pela tela; o titular só aparece no próprio membro titular (o admin o vê). */}
-                {membro?.papelEmpresa === 'titular' && <option value="titular">{t('equipe.papel.titular')}</option>}
+                <option value="">—</option>
+                {escopo !== 'vendedores' && <option value="gerente">{t('equipe.papel.gerenteLoja')}</option>}
+                <option value="vendedor">{t('equipe.papel.vendedor')}</option>
               </select>
-            </label>
-          )}
-          <div className={css.campo}>
-            <span className={css.rotulo}>{t('equipe.campo.lojas')}</span>
-            {lojasVisiveis.map((loja) => (
-              <div key={loja.id} className={css.linhaLoja}>
-                <span>{loja.nome}</span>
-                <select
-                  aria-label={loja.nome}
-                  value={papeisLoja[loja.id] ?? ''}
-                  onChange={(e) => setPapeisLoja({ ...papeisLoja, [loja.id]: e.target.value as PapelDaLoja | '' })}
-                  className={css.entrada}
-                >
-                  <option value="">—</option>
-                  {escopo !== 'vendedores' && <option value="gerente">{t('equipe.papel.gerenteLoja')}</option>}
-                  <option value="vendedor">{t('equipe.papel.vendedor')}</option>
-                </select>
-              </div>
-            ))}
-          </div>
-          <UsoDoPlano limites={limites} />
-          <div className={css.rodape}>
-            <button type="button" onClick={aoFechar} className={css.secundario}>
-              {t('equipe.cancelar')}
-            </button>
-            <button type="submit" disabled={salvando || !limites.podeSalvar} className={css.primario}>
-              {t('equipe.salvar')}
-            </button>
-          </div>
-        </form>
-      </div>
-    </Modal>
+            </div>
+          ))}
+        </div>
+        <UsoDoPlano limites={limites} />
+        <div className={css.rodape}>
+          <button type="button" onClick={aoFechar} className={css.secundario}>
+            {t('equipe.cancelar')}
+          </button>
+          <button type="submit" disabled={salvando || !limites.podeSalvar} className={css.primario}>
+            {t('equipe.salvar')}
+          </button>
+        </div>
+      </form>
+    </Janela>
   );
 }

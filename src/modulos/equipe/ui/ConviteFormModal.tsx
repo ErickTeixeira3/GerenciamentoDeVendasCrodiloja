@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import type { PapelDaEmpresa, PapelDaLoja } from '@plataforma/acesso/acesso';
 import { t } from '@plataforma/i18n/t';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 
 import type { EntradaDeConvite } from '../aplicacao/convites';
 import type { LojaDaEquipe } from '../aplicacao/equipe';
@@ -25,6 +25,7 @@ export function ConviteFormModal({ aberto, aoFechar, lojas, lojaAtualId, escopo,
     escopo === 'vendedores' ? { [lojaAtualId]: 'vendedor' } : {},
   );
   const [salvando, setSalvando] = useState(false);
+  const primeiroCampo = useRef<HTMLInputElement>(null);
 
   const lojasVisiveis = escopo === 'vendedores' ? lojas.filter((l) => l.id === lojaAtualId) : lojas;
 
@@ -48,62 +49,60 @@ export function ConviteFormModal({ aberto, aoFechar, lojas, lojaAtualId, escopo,
   };
 
   return (
-    <Modal aberto={aberto} aoFechar={aoFechar} rotulo={t('equipe.novoConvite')}>
-      <div className={css.cartao}>
-        <form onSubmit={(e) => void enviar(e)} className={css.formulario}>
-          <h2 className={css.titulo}>{t('equipe.novoConvite')}</h2>
+    <Janela aberta={aberto} aoFechar={aoFechar} titulo={t('equipe.novoConvite')} focoInicial={primeiroCampo}>
+      <form onSubmit={(e) => void enviar(e)} className={css.formulario}>
+        <label className={css.campo}>
+          <span className={css.rotulo}>{t('equipe.campo.email')}</span>
+          <input
+            ref={primeiroCampo}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className={css.entrada}
+          />
+        </label>
+        {escopo === 'empresa' && (
           <label className={css.campo}>
-            <span className={css.rotulo}>{t('equipe.campo.email')}</span>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
+            <span className={css.rotulo}>{t('equipe.campo.papelEmpresa')}</span>
+            <select
+              value={papelEmpresa}
+              onChange={(e) => setPapelEmpresa(e.target.value as PapelDaEmpresa | '')}
               className={css.entrada}
-            />
+            >
+              <option value="">{t('equipe.papel.nenhum')}</option>
+              {/* D-93: nenhum convite leva o papel de titular. */}
+              <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
+            </select>
           </label>
-          {escopo === 'empresa' && (
-            <label className={css.campo}>
-              <span className={css.rotulo}>{t('equipe.campo.papelEmpresa')}</span>
+        )}
+        <div className={css.campo}>
+          <span className={css.rotulo}>{t('equipe.campo.lojas')}</span>
+          {lojasVisiveis.map((loja) => (
+            <div key={loja.id} className={css.linhaLoja}>
+              <span>{loja.nome}</span>
               <select
-                value={papelEmpresa}
-                onChange={(e) => setPapelEmpresa(e.target.value as PapelDaEmpresa | '')}
+                aria-label={loja.nome}
+                value={papeisLoja[loja.id] ?? ''}
+                onChange={(e) => setPapeisLoja({ ...papeisLoja, [loja.id]: e.target.value as PapelDaLoja | '' })}
                 className={css.entrada}
               >
-                <option value="">{t('equipe.papel.nenhum')}</option>
-                {/* D-93: nenhum convite leva o papel de titular. */}
-                <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
+                <option value="">—</option>
+                {escopo !== 'vendedores' && <option value="gerente">{t('equipe.papel.gerenteLoja')}</option>}
+                <option value="vendedor">{t('equipe.papel.vendedor')}</option>
               </select>
-            </label>
-          )}
-          <div className={css.campo}>
-            <span className={css.rotulo}>{t('equipe.campo.lojas')}</span>
-            {lojasVisiveis.map((loja) => (
-              <div key={loja.id} className={css.linhaLoja}>
-                <span>{loja.nome}</span>
-                <select
-                  aria-label={loja.nome}
-                  value={papeisLoja[loja.id] ?? ''}
-                  onChange={(e) => setPapeisLoja({ ...papeisLoja, [loja.id]: e.target.value as PapelDaLoja | '' })}
-                  className={css.entrada}
-                >
-                  <option value="">—</option>
-                  {escopo !== 'vendedores' && <option value="gerente">{t('equipe.papel.gerenteLoja')}</option>}
-                  <option value="vendedor">{t('equipe.papel.vendedor')}</option>
-                </select>
-              </div>
-            ))}
-          </div>
-          <div className={css.rodape}>
-            <button type="button" onClick={aoFechar} className={css.secundario}>
-              {t('equipe.cancelar')}
-            </button>
-            <button type="submit" disabled={salvando} className={css.primario}>
-              {t('equipe.salvar')}
-            </button>
-          </div>
-        </form>
-      </div>
-    </Modal>
+            </div>
+          ))}
+        </div>
+        <div className={css.rodape}>
+          <button type="button" onClick={aoFechar} className={css.secundario}>
+            {t('equipe.cancelar')}
+          </button>
+          <button type="submit" disabled={salvando} className={css.primario}>
+            {t('equipe.salvar')}
+          </button>
+        </div>
+      </form>
+    </Janela>
   );
 }

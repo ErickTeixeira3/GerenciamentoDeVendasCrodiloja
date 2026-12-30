@@ -1,66 +1,32 @@
 /* O formulário da promoção (F5-T06.c): o visual do PromocaoModal de antes, com tokens. */
 .fundo {
-  padding: 16px;
   background: rgb(var(--rgb-preto) / 0.72);
-  backdrop-filter: blur(4px);
-  z-index: 100;
 }
 
 .painel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  width: 100%;
   max-width: 560px;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-}
-
-.cabecalho {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 18px 24px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface-elevated);
-}
-
-.identificacao {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 .icone {
   width: 36px;
   height: 36px;
+  margin-right: 10px;
   border-radius: 10px;
   background: rgb(var(--rgb-fucsia) / 0.12);
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.titulo {
-  font-size: 18px;
-  font-weight: 800;
-  margin: 0;
-  color: var(--text-primary);
 }
 
 .fechar {
-  background: transparent;
-  color: var(--text-muted);
-  border-radius: var(--radius-full);
-  width: 32px;
-  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+}
+
+.fechar svg {
+  width: 18px;
+  height: 18px;
 }
 
 .corpo {

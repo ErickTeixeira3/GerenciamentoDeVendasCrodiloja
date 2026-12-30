@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import type { EntradaDeNovaEmpresa } from '@modulos/empresa/publico/aplicacao';
 import { t } from '@plataforma/i18n/t';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 
 import type { PlanoCadastrado } from '../aplicacao/planos';
 import css from './TelaDeAdmin.module.css';
@@ -22,6 +22,7 @@ export function NovaEmpresaModal({ aberto, aoFechar, planos, aoCriar }: Props) {
   const [nomeDaLoja, setNomeDaLoja] = useState('Principal');
   const [planoId, setPlanoId] = useState(planos[0]?.id ?? 'interno');
   const [salvando, setSalvando] = useState(false);
+  const primeiroCampo = useRef<HTMLInputElement>(null);
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
@@ -46,12 +47,17 @@ export function NovaEmpresaModal({ aberto, aoFechar, planos, aoCriar }: Props) {
   };
 
   return (
-    <Modal aberto={aberto} aoFechar={aoFechar} rotulo={t('admin.novaEmpresa')}>
+    <Janela aberta={aberto} aoFechar={aoFechar} titulo={t('admin.novaEmpresa')} focoInicial={primeiroCampo}>
       <form onSubmit={(e) => void enviar(e)} className={css.formulario}>
-        <h2 className={css.titulo}>{t('admin.novaEmpresa')}</h2>
         <label className={css.campo}>
           <span className={css.rotulo}>{t('admin.empresa.id')}</span>
-          <input value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} required className={css.entrada} />
+          <input
+            ref={primeiroCampo}
+            value={empresaId}
+            onChange={(e) => setEmpresaId(e.target.value)}
+            required
+            className={css.entrada}
+          />
         </label>
         <label className={css.campo}>
           <span className={css.rotulo}>{t('admin.empresa.nome')}</span>
@@ -93,6 +99,6 @@ export function NovaEmpresaModal({ aberto, aoFechar, planos, aoCriar }: Props) {
           </button>
         </div>
       </form>
-    </Modal>
+    </Janela>
   );
 }

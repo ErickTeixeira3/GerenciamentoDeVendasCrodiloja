@@ -2542,7 +2542,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T03.b:** as janelas sobre um componente só, a `Janela` (AF-57);
     - **T03.c:** as abas e os campos do kit;
     - **T03.d:** o uso só com o teclado, o axe em cada tela e janela e os nomes acessíveis.
-  - Status: em andamento (T03.a: R-0257).
+  - Status: em andamento (T03.a: R-0257; T03.b: R-0258).
 - **F15-T04 · Documentos** (AF-39, AF-40, AF-42 a AF-47, D-92).
   - **REGISTRO:** conforme a D-92, devolver o texto original das R-0115, R-0116 e R-0117 a partir do histórico do git e descartar a alteração não commitada que apaga linhas da R-0115; mais uma entrada nova que corrige as afirmações do AF-40.
   - **Matriz:** o resumo, os testes que não existem e o VENEDI-09.

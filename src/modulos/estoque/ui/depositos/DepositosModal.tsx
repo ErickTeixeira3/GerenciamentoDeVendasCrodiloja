@@ -1,11 +1,11 @@
 // Depósitos (F5-T05.e; antes `components/Produtos/DepositosModal.jsx`; TAXDEP-07 a TAXDEP-12): criar, ligar as
 // origens aos depósitos e a lista dos depósitos, com o resumo do estoque de cada um. Sobre o `Modal`, fechando pelo
 // X e por "Fechar", como hoje.
-import { Boxes, Plus, Warehouse, X } from 'lucide-react';
-import { useId, useMemo } from 'react';
+import { Boxes, Plus, Warehouse } from 'lucide-react';
+import { useMemo } from 'react';
 
 import { t } from '@plataforma/i18n/t';
-import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Janela } from '@plataforma/ui/componentes/Janela';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { Deposito } from '../../dominio/deposito';
 import type { AcoesDoEstoque, OrigemDoEstoque } from '../dependencias';
@@ -27,37 +27,26 @@ export interface PropsDosDepositos {
 }
 
 export function DepositosModal({ depositos, origens: lista, produtos, acoes, aoFechar }: PropsDosDepositos) {
-  const id = useId();
   const origens = useMemo(() => origensEmOrdem(lista), [lista]);
   const saldos = useMemo(() => produtos.map((p) => p.estoquePorDeposito), [produtos]);
   const g = useDepositos(depositos, origens, saldos, acoes);
   return (
-    <Modal
-      aberto
+    <Janela
       aoFechar={aoFechar}
-      rotuloPor={`${id}-titulo`}
+      icone={<Warehouse size={22} />}
+      titulo={t('estoque.depositos.titulo')}
+      subtitulo={t('estoque.depositos.subtitulo')}
       fecharNoFundo={false}
       fecharNoEsc={false}
-      classeDoFundo={css.fundo}
-      classeDoPainel={`${css.painel} animate-fade-in`}
+      classes={{
+        fundo: css.fundo,
+        painel: `${css.painel} animate-fade-in`,
+        topo: css.topo,
+        icone: css.icone,
+        subtitulo: css.subtitulo,
+        fechar: css.fechar,
+      }}
     >
-      <div className={css.topo}>
-        <div className={css.tituloComIcone}>
-          <div className={css.icone}>
-            <Warehouse size={22} aria-hidden="true" />
-          </div>
-          <div>
-            <h2 id={`${id}-titulo`} className={css.titulo}>
-              {t('estoque.depositos.titulo')}
-            </h2>
-            <p className={css.subtitulo}>{t('estoque.depositos.subtitulo')}</p>
-          </div>
-        </div>
-        <button type="button" onClick={aoFechar} className={css.fechar} aria-label={t('comum.fechar')}>
-          <X size={20} aria-hidden="true" />
-        </button>
-      </div>
-
       <div className={css.conteudo}>
         <NovoDeposito gestao={g} primeiro={depositos.length === 0} />
         <VinculoDasOrigens gestao={g} origens={origens} depositos={depositos} />
@@ -114,6 +103,6 @@ export function DepositosModal({ depositos, origens: lista, produtos, acoes, aoF
           aoCancelar={g.cancelarExclusao}
         />
       )}
-    </Modal>
+    </Janela>
   );
 }

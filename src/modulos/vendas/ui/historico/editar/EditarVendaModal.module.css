@@ -2,62 +2,25 @@
    campos mantêm a borda ao receber o foco, como antes (a borda era um estilo na linha, acima do `input:focus` da
    base, que só soma a sombra). */
 .fundo {
-  z-index: 80;
-  padding: 16px;
-  background: rgb(var(--rgb-preto) / 0.75);
   backdrop-filter: blur(5px);
 }
 
 .painel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  padding: 24px;
-  width: 100%;
+  gap: 20px;
   max-width: 680px;
   max-height: 92vh;
-  overflow-y: auto;
-  box-shadow: var(--shadow-lg);
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.topo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.tituloComIcone {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 .icone {
   width: 40px;
   height: 40px;
+  margin-right: 10px;
   border-radius: 12px;
   background: var(--primary-light);
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.titulo {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--text-primary);
-  margin: 0;
 }
 
 .fechar {
-  background: transparent;
-  color: var(--text-muted);
   padding: 6px;
-  border-radius: 8px;
 }
 
 .formulario {

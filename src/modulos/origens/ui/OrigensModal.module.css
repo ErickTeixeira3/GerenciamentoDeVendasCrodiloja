@@ -1,19 +1,9 @@
 /* Modal de origens (F5-T07): o visual do EventosModal de antes, com tokens. Os selects mantêm a borda ao receber o
    foco, como antes (a borda era um estilo na linha, acima do `select:focus` da base). */
-.fundo {
-  background: var(--fundo-do-modal);
-  backdrop-filter: blur(4px);
-  z-index: var(--camada-modal);
-  padding: 16px;
-}
 
 .painel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  padding: 24px;
-  max-width: 480px;
-  width: 100%;
+  gap: 0;
+  box-shadow: none;
   animation: entrar 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -34,29 +24,12 @@
   }
 }
 
-.cabecalho {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.topo {
   margin-bottom: 16px;
 }
 
-.titulo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.titulo h2 {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--text-primary);
-  margin: 0;
-}
-
 .fechar {
-  background: transparent;
-  color: var(--text-muted);
+  padding: 0;
 }
 
 /* Origem nova */

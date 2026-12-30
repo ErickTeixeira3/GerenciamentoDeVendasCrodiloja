@@ -1,57 +1,18 @@
 /* Reposição em lote (F5-T05.c): o visual de hoje, com tokens. */
-.fundo {
-  z-index: 60;
-  padding: 16px;
-  background: var(--fundo-do-modal);
-  backdrop-filter: blur(4px);
-}
 
 .painel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  padding: 24px;
+  gap: 0;
   max-width: 650px;
-  width: 100%;
-  max-height: 90vh;
-  display: flex;
-  flex-direction: column;
+  box-shadow: none;
 }
 
 .topo {
-  display: flex;
-  justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 14px;
 }
 
-.tituloComIcone {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .corPrimaria {
   color: var(--primary);
-}
-
-.titulo {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.subtitulo {
-  color: var(--text-secondary);
-  font-size: 13px;
-  margin: 0;
-}
-
-.fechar {
-  background: transparent;
-  color: var(--text-muted);
-  padding: 4px;
 }
 
 .destino {
