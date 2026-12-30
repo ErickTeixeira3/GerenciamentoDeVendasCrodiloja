@@ -58,7 +58,7 @@ Todo objeto é **estrito**: um campo que o esquema não conhece é recusado, com
 
 ### 1.4 Valores neutros
 
-Documentos novos e migrados têm sempre o mesmo formato. Os campos reservados das expansões (plano §2.6) entram com valor neutro: `null`, `[]`, `{}`, `'pdv'` ou `'simples'`. Nenhum campo fica ausente.
+Documentos novos e migrados têm sempre o mesmo formato. Os campos reservados das expansões (plano §2.6) entram com valor neutro: `null`, `[]`, `{}`, `'pdv'` ou `'simples'`. Um campo que entra depois, por uma `schemaVersao` nova (§1.2), é a exceção: é opcional, e o documento antigo continua sem ele. Hoje são o `estoqueMinimo` (alertas e depósitos), o `semRegraCentavos` (resumos) e o `dia` (auditoria). Os mapas dos resumos também são opcionais (§3.8).
 
 ## 2. Coleções da plataforma
 
@@ -193,7 +193,7 @@ O plano da Crodiloja é `Planos/interno`, sem limites (F6-T10.a, M001).
 | `origem` | enum aberto: `app`, `script`, `migracao` | |
 | `resumo` | texto (≤ 2.000) | na criação, em vez de copiar o documento |
 | `alteracoes` | mapa ou `null` | na edição, só os campos alterados, com antes e depois (≤ 20 KB) |
-| `estoqueDelta` | lista de `{ varianteId, depositoId, loteId (ou null), delta (inteiro) }` ou `null` | nas operações que mexem no estoque; até 10 entradas (`TETO_DO_ESTOQUE_DELTA`: as regras conferem cada uma sem laço, F6-T06.b), uma por variante e depósito |
+| `estoqueDelta` | lista de `{ varianteId, depositoId, loteId (ou null), delta (inteiro) }` ou `null` | nas operações que mexem no estoque; até 15 entradas (`TETO_DO_ESTOQUE_DELTA`: as regras conferem cada uma sem laço; 10 na F6-T06.b, 15 desde a F11-T02, R-0198), uma por variante e depósito |
 | `dia` | `AAAA-MM-DD`, `null` ou ausente | opcional (F6-T06.b): o dia da venda (`registradaEm`, no fuso da loja) nas auditorias de registro, edição e cancelamento; o resumo do dia e o uso do mês conferem a própria chave contra ele |
 
 Nomes de `{Entidade}` (R-0133), os mesmos no app e nas migrações:
@@ -204,14 +204,15 @@ Nomes de `{Entidade}` (R-0133), os mesmos no app e nas migrações:
 | `Categorias`, `Colecoes`, `Produtos`, `ProdutosCustos`, `FotosProdutos` | `Categoria`, `Colecao`, `Produto`, `ProdutoCusto`, `FotoProduto` | o do documento |
 | `Depositos`, `Promocoes`, `Origens`, `RegrasPreco`, `Vendas` | `Deposito`, `Promocao`, `Origem`, `RegraPreco`, `Venda` | o do documento |
 | `Lojas/{l}/Configuracoes/estoque` e `/formasPagamento` | `ConfiguracaoEstoque` e `FormasPagamento` | o **id da loja**: a `Auditoria` é da empresa, e duas lojas colidiriam |
-| `Empresas/{e}/Configuracoes/alertas` | `ConfiguracaoDeAlertas` | o do documento |
+| `Empresas/{e}/Configuracoes/alertas` | `ConfiguracoesAlertas` no app (criação da empresa) e `ConfiguracaoDeAlertas` nas migrações, que gravam sem passar pelas regras (elas só aceitam o primeiro). Quem busca a auditoria deste documento procura os dois nomes | o do documento |
 | Operação sem entidade editável | `Movimento` (um movimento), `Reposicao` (os movimentos levam `refId` = o id), `Migracao` (`Migracao-{Mnnn}-1`) | o da operação; versão 1 |
 
-**`Empresas/{e}/Configuracoes/alertas`** · entidade editável · gerente da empresa (D-61)
+**`Empresas/{e}/Configuracoes/alertas`** · entidade editável · gerente da empresa (D-61) · `schemaVersao` 3 (a 2, sem o `estoqueMinimo`, continua aceita; F14-T06)
 
 | Campo | Tipo |
 |---|---|
 | `validade` | `{ ativo: booleano, diasAntecedencia: inteiro ≥ 0 }`. Desligado até o aviso existir |
+| `estoqueMinimo` | `{ ativo: booleano }`, opcional (E-27, F14-T06). Desligado até o aviso existir |
 
 ### 2.3 Reservadas
 
@@ -265,7 +266,7 @@ Cada variante tem:
 
 ### 3.2 Estoque (`estoque`)
 
-**`Empresas/{e}/Depositos`** · entidade editável · gerente da empresa: `nome`, `descricao` (≤ 500), `lojaIds[]`.
+**`Empresas/{e}/Depositos`** · entidade editável · gerente da empresa: `nome`, `descricao` (≤ 500), `lojaIds[]` e `estoqueMinimo` (`{ varianteId: inteiro ≥ 0 }`, opcional: o mínimo de cada variante neste depósito, para o aviso da E-27). `schemaVersao` 3 (a 2, sem o `estoqueMinimo`, continua aceita; F14-T06).
 
 **`Empresas/{e}/Estoques/{depositoId}`** · contador · só incremento, por quem tem permissão de estoque numa loja do depósito; "Definir" roda em transação (D-43)
 
@@ -341,9 +342,9 @@ O efeito das vendas fica na própria venda e na auditoria dela.
 | Pagamento | `pagamentos`: **exatamente 1** `{ forma, valorCentavos, parcelas ≥ 1, transacao: null }` (D-55, E-04) |
 | Preço | `contextoPreco: { regra: {id, versao} ou null, promocoes: [{id, versao}], pagamentos: {versao} ou null }`, `null` só nas antigas; `descontosDesligados[]` (D-12) |
 | Reservados | `clienteId: null`, `documentoFiscal: null` (D-52) |
-| Itens (≥ 1) | `produtoId`, `varianteId`, `produtoVersao` (`null` só nas antigas), `tipoProduto`, `nome`, `varianteDescricao`, `categoriaId`/`categoriaNome`, `colecaoId`/`colecaoNome` (ou `null`), `unidade`, `quantidade` (≥ 1, na menor unidade), `precoTabelaCentavos`, `precoUnitarioCentavos`, `origemPreco` (enum aberto: `TABELA`, `REGRA_PRODUTO`, `REGRA_COLECAO`, `REGRA_CATEGORIA`, `MANUAL`), `subtotalCentavos`, `descontoAlocadoCentavos`, `totalCentavos` |
-| Ajustes | `chave`, `tipo` (enum aberto: `PROMOCAO`, `DESCONTO_REGRA`, `FORMA_PAGAMENTO`, `MANUAL`), `refId`, `nome`, `config` (Ajuste; `null` só nos descontos antigos sem configuração, R-0012), `baseCentavos`, `valorCentavos`, `automatico` |
-| Comissões | `tipo` (enum aberto: `origem`), `refId`, `beneficiarioUid` (`null`, E-09), `config`, `baseCentavos`, `valorCentavos` |
+| Itens (`itens[]`, ≥ 1) | `produtoId`, `varianteId`, `produtoVersao` (`null` só nas antigas), `tipoProduto`, `nome`, `varianteDescricao`, `categoriaId`/`categoriaNome`, `colecaoId`/`colecaoNome` (ou `null`), `unidade`, `quantidade` (≥ 1, na menor unidade), `precoTabelaCentavos`, `precoUnitarioCentavos`, `origemPreco` (enum aberto: `TABELA`, `REGRA_PRODUTO`, `REGRA_COLECAO`, `REGRA_CATEGORIA`, `MANUAL`), `subtotalCentavos`, `descontoAlocadoCentavos`, `totalCentavos` |
+| Ajustes (`ajustes[]`) | `chave`, `tipo` (enum aberto: `PROMOCAO`, `DESCONTO_REGRA`, `FORMA_PAGAMENTO`, `MANUAL`), `refId`, `nome`, `config` (Ajuste; `null` só nos descontos antigos sem configuração, R-0012), `baseCentavos`, `valorCentavos`, `automatico` |
+| Comissões (`comissoes[]`) | `tipo` (enum aberto: `origem`), `refId`, `beneficiarioUid` (`null`, E-09), `config`, `baseCentavos`, `valorCentavos` |
 | Totais | `subtotalCentavos`, `descontoCentavos`, `totalCentavos`, `taxaCentavos`, `comissaoCentavos` (≥ 0); `liquidoCentavos` (inteiro, pode ser negativo); `itensQtd` |
 | Estoque | `estoqueAplicado: [{ varianteId, depositoId, loteId (ou null), quantidade ≥ 1 }]` (D-43); vazio na venda cancelada |
 | Consulta | `categoriaIds[]`, `colecaoIds[]`, `semCategoria`, `semColecao` |
@@ -362,7 +363,7 @@ O módulo nasce na F6-T01.b só com os dados. As telas vêm na F7.
 | `vendas`, `canceladas`, `itensQtd` | inteiro ≥ 0 |
 | `subtotalCentavos`, `subtotalTabelaCentavos` (pelo preço de tabela, sem o desconto), `descontoCentavos`, `totalCentavos`, `taxaCentavos`, `comissaoCentavos` | centavos ≥ 0 |
 | `semRegraCentavos` (VENHIS-05: o "faturamento sem regra", pela conta do histórico, `semRegra.ts` de vendas) | centavos, opcional; pode ficar negativo na transição (a edição ou o cancelamento de uma venda contada num resumo da `schemaVersao` 2), até o `audit:recalcular` |
-| `porOrigem`, `porEdicao`, `porPagamento`, `porCategoria`, `porColecao`, `porVendedor` | `{ id: fatia }` |
+| `porOrigem`, `porEdicao`, `porPagamento`, `porCategoria`, `porColecao`, `porVendedor` | `{ id: fatia }`, opcionais: um dia sem nenhuma venda naquele grupo não tem o mapa. A leitura trata o mapa ausente como vazio |
 | `semCategoria`, `semColecao` | fatia (M11: os itens sem categoria ou sem coleção) |
 
 Fatia: `{ vendas, itensQtd, totalCentavos, subtotalTabelaCentavos, semRegraCentavos? }`, inteiros ≥ 0 (o `semRegraCentavos` como no total). A fatia que muda vai inteira, zeros incluídos (AF-38). Nos totais e nas fatias da venda inteira (origem, edição, forma, vendedor), o "sem regra" é o da venda (`semRegraDaVenda`); nas de categoria e coleção, a soma das linhas (`semRegraDaLinha`). Lido de um resumo sem o campo, vale o total (nenhuma diferença).

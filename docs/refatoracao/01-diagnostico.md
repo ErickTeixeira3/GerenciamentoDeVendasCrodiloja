@@ -535,7 +535,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 **Carregamento e autenticação**
 - [ ] **SHELL-01** Enquanto o `onAuthStateChanged` não responde, aparece a tela "Carregando Crodiloja..." com o logo.
 - [ ] **SHELL-02** Sem usuário, renderiza o LoginScreen (recebe `theme` e `toggleTheme`).
-- [ ] **SHELL-03** Após o login, abre os 9 listeners. Eles são cancelados no logout ou na troca de usuário.
+- [ ] **SHELL-03** Após o login, abre os 9 listeners. Eles são cancelados no logout ou na troca de usuário. **Mudou na F6, na F9 e na F14 (R-0137, R-0166, R-0167, R-0236):** as coleções são as da empresa e da loja abertas; o catálogo e as configurações chegam por sincronização incremental; `Vendas` não tem mais listener da coleção inteira; e o de `Estoques` só fica ligado com uma tela que mostra saldos aberta.
 
 **Origem atual**
 - [ ] **SHELL-04** Se nenhuma origem estiver selecionada, seleciona a 1ª (ordem A-Z). Uma mudança nas origens (renomear, vincular depósito, outro tablet) mantém a origem escolhida. **Mudou na F1-T03 (R-0034, A5):** antes, numa sessão que começava sem origem salva, qualquer mudança nas origens voltava a seleção para a 1ª.
@@ -551,14 +551,14 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **SHELL-10** Abas `pdv` (padrão, não persistida), `vendas`, `produtos` e `regras`. Trocar de aba zera o header oculto. **Mudou na F4-T01.d (R-0077, D-24; parte do M7):** o carrinho do PDV (itens, forma de pagamento, observação e campo de desconto) sobrevive à troca de aba e ao recarregamento, guardado em `pdv:{uid}:{empresa}:{loja}:carrinho`; "Limpar" e a venda finalizada o esvaziam. Filtros e formulários das outras telas continuam se perdendo até a F4-T02. **Mudou na F4-T02.a (R-0078, D-24; parte do M7):** a aba aberta fica na URL (`/e/{empresa}/l/{loja}/{pdv|vendas|produtos|precos}`; a aba `regras` é a seção `precos`): recarregar mantém a aba, e o voltar do navegador (e do Android) volta à aba anterior. Sem login, qualquer caminho leva a `/login`; logado, caminho desconhecido ou de outra loja leva ao PDV. **Mudou na F4-T02.b (R-0079; corrige o M7):** cada tela monta na 1ª visita e, ao trocar de aba, só se esconde (`<Activity>` do React 19.2): filtros, buscas e formulários abertos voltam como estavam. Recarregar a página ainda os perde (só a aba e o carrinho voltam). **Mudou na F4-T02.c (R-0080):** as abas internas de Produtos (`produtos/{lista,estoque,categorias,colecoes}`) e de Regras de Preço (`precos/{origens,promocoes,pagamentos}`) também ficam na URL: recarregar mantém a aba interna, o voltar do navegador volta à aba interna anterior e, ao trocar de seção, volta-se à última aba interna aberta.
 - [ ] **SHELL-11** Layout com `100dvh`, em coluna e `overflow: hidden`.
 - [ ] **SHELL-12** O header só se esconde automaticamente com celular deitado (`innerW>innerH && innerH≤550 && innerW≤1050`). Fora disso, qualquer resize força o header visível.
-- [ ] **SHELL-13** O EventosModal fica sempre montado. Toast e Confirm só existem no ramo autenticado.
-- [ ] **SHELL-14** `index.html`: `lang` pt-BR, zoom desativado, `viewport-fit=cover`, título "Crodiloja - PDV de Vendas", favicon SVG, fonte Inter, `theme-color` `#0b0f19`.
+- [ ] **SHELL-13** O EventosModal fica sempre montado. Toast e Confirm só existem no ramo autenticado. **Mudou na F5-T07 (R-0107):** o modal de origens só é montado aberto, e o rascunho dele fica na sessão (ORIG-06).
+- [ ] **SHELL-14** `index.html`: `lang` pt-BR, zoom desativado, `viewport-fit=cover`, título "Crodiloja - PDV de Vendas", favicon SVG, fonte Inter, `theme-color` `#0b0f19`. **Mudou na F9-T04 e na F9-T07 (R-0169, R-0172; DoD-20):** o zoom foi liberado, a fonte Inter vem com o app (sem o Google Fonts), a `theme-color` acompanha o tema e há o manifesto do app instalável.
 
 **Navbar**
 - [ ] **SHELL-15** Logo + "Crodiloja".
 - [ ] **SHELL-16** Select "Origem:" ordenado. Troca sem confirmação, mesmo com carrinho aberto.
 - [ ] **SHELL-17** "+ Criar 1ª Origem" quando não há origens. Botão "+" ("Adicionar nova origem") que abre o EventosModal.
-- [ ] **SHELL-18** 4 abas (PDV, Vendas, Produtos, Regras de Preço), com estilo de aba ativa.
+- [ ] **SHELL-18** 4 abas (PDV, Vendas, Produtos, Regras de Preço), com estilo de aba ativa. **Mudou na F8 (R-0159, R-0161):** quem tem a permissão vê também "Equipe" e "Empresa", e o admin da plataforma vê "Plataforma".
 - [ ] **SHELL-19** Logout com tooltip "Sair (email)" e `confirmDialog` ("Sair do Sistema", "Deseja realmente sair da sua conta?", "Sim, sair" / "Cancelar", danger). Depois chama `signOut`.
 - [ ] **SHELL-20** Oculta com `isHeaderHidden`: maxHeight 0, opacity 0, translateY(-100%), transição de 0,28 s.
 - [ ] **SHELL-21** Sticky com z-index 40. Com altura ≤520 px em paisagem, o padding é compactado (`index.css`).
@@ -572,7 +572,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - `network-request-failed`: "Falha de conexão. Verifique sua internet."
   - Outros: "Erro ao entrar: " + mensagem.
 - [ ] **SHELL-25** Mostrar/ocultar senha. Botão "Entrando..." com opacidade 0,7.
-- [ ] **SHELL-26** Não existe recuperação de senha nem cadastro.
+- [ ] **SHELL-26** Não existe recuperação de senha nem cadastro. **Mudou na F8-T11 (R-0160; D-41, D-48):** há "Esqueci minha senha", que envia o e-mail de redefinição. O cadastro público continua sem existir.
 
 **Versão** (item novo, F0-T14, R-0020; não fazia parte do inventário original de 203 itens)
 - [ ] **SHELL-27** A versão do app (`v<versão>+<SHA>`, com `.mod` em build não commitado) aparece no rodapé do login e ao lado do nome "Crodiloja" na barra. Na barra, só com largura de 900 px ou mais.
@@ -621,7 +621,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **PDVCAT-03** Chips de categoria com multisseleção. "Todos (N ativos)" limpa a seleção. Chip selecionado mostra ✓.
   - A contagem por chip ignora a busca.
   - Tooltip com "X: N vendida(s) nos últimos 6 meses" ou "sem vendas nos últimos 6 meses".
-- [ ] **PDVCAT-04** Chips e grupos são ordenados por quantidade vendida nos últimos 6 meses, com desempate alfabético. A categoria vem do item vendido; se não houver, do produto. A ordem muda ao vivo.
+- [ ] **PDVCAT-04** Chips e grupos são ordenados por quantidade vendida nos últimos 6 meses, com desempate alfabético. A categoria vem do item vendido; se não houver, do produto. A ordem muda ao vivo. **Mudou na F9-T03 (R-0168):** a quantidade vem dos resumos do dia (`Resumos.porCategoria`), lidos uma vez por dia e guardados no aparelho; a ordem não muda mais ao vivo.
 - [ ] **PDVCAT-05** "Ver todas" / "Recolher": recolhido é 1 linha com scroll horizontal; expandido quebra linha, com máximo de 180 px. A barra vai de 140 para 340 px.
 
 **Grade de produtos**
@@ -637,11 +637,12 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **PDVCAT-13** Foto vem de `fotoUrl`, `foto`, `imagemUrl` ou `imagem`. Miniatura de 56 px com lazy.
   - Com foto: clicar abre o lightbox, e o hover dá zoom.
   - Sem foto: placeholder, e clicar adiciona ao carrinho.
+  - **Mudou na F6-T02.f (R-0137, D-21):** o card mostra a miniatura gravada no produto (até 96 px).
 - [ ] **PDVCAT-14** Botão "−" aparece quando a quantidade é maior que 0 (com stopPropagation). O "+" é só visual.
 - [ ] **PDVCAT-15** Mostra o preço efetivo da regra. O preço de tabela aparece riscado sempre que for diferente.
 
 **Lightbox**
-- [ ] **PDVCAT-16** Fecha com clique fora, X ou ESC. Mostra o nome e a imagem com no máximo 65vh.
+- [ ] **PDVCAT-16** Fecha com clique fora, X ou ESC. Mostra o nome e a imagem com no máximo 65vh. **Mudou na F6-T02.f (R-0137, D-21) e na F14-T05 (R-0240 a R-0242):** a foto inteira é lida ao abrir; enquanto não chega, ou se não puder ser lida, fica a miniatura, com o motivo da falha num aviso.
 
 ### 9.4 PDV: carrinho, preço e checkout
 
@@ -650,7 +651,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **PDVVEN-02** Não verifica estoque nem mostra estoque no PDV. **[DECIDIR]**
 - [ ] **PDVVEN-03** `updateQuantity` ±1. Com quantidade ≤ 0, remove a linha. Não recalcula o preço.
 - [ ] **PDVVEN-04** Troca da regra ou da origem recalcula o preço do carrinho todo.
-- [ ] **PDVVEN-05** "Limpar" sem confirmação zera carrinho, desconto e refs.
+- [ ] **PDVVEN-05** "Limpar" sem confirmação zera carrinho, desconto e refs. **Mudou na F7-T02 (R-0144):** zera também a observação e religa os descontos automáticos que estavam desligados.
 - [ ] **PDVVEN-06** Linha do item: nome, "R$ x cada", botões −/qtd/+ de 32 px e subtotal.
 - [ ] **PDVVEN-07** Cabeçalho: "Venda Atual" com total de unidades, badge do depósito (se a origem tiver um vinculado) e badge "Regra Ativa".
 - [ ] **PDVVEN-08** Carrinho vazio: "Carrinho vazio" e "Toque nos produtos ao lado para adicionar à venda rápida."
@@ -669,21 +670,26 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
     | Atingiu | `v` uma única vez | `S·v%` |
 
   - Cada promoção é limitada ao subtotal dos itens que ela atinge e arredondada a 2 casas. Elas **se acumulam**.
+  - **Mudou na F7-T01 e na F7-T02 (R-0143, R-0144; D-31, M17):** as promoções entram em cascata, na `ordem` de cada uma: cada promoção incide sobre o que as anteriores deixaram nos itens dela, e não mais sobre o subtotal cheio. O valor é repartido entre os itens pelo maior resto.
 - [ ] **PDVVEN-12** Desconto da forma de pagamento: lê `cfg.desconto || cfg` (formato novo ou antigo).
   - %: `round2((subtotal − promo) × %)`.
   - R$: `min(subtotal − promo, valor)`.
+  - **Mudou na F7-T01 (R-0143; D-31):** incide sobre o que sobra depois das promoções **e** do desconto da regra da origem.
 - [ ] **PDVVEN-13** Desconto automático = `round2(promo + pagamento)`. Ele preenche o campo de desconto (em R$) quando o usuário não editou à mão.
   - Se foi editado, o valor manual é sobrescrito sempre que o automático **aumenta**. **[DECIDIR M6]**
   - Carrinho vazio reseta tudo.
-- [ ] **PDVVEN-14** Botão "⚡ Auto (R$ X)" restaura o automático. Aparece quando o desconto foi editado à mão e o automático é maior que 0.
+  - **Mudou na F7-T02 (R-0144; D-09, D-31, M6 corrigido):** o campo é só do desconto manual, que começa vazio, soma aos automáticos e nunca é sobrescrito. Os automáticos (promoções, regra da origem e forma de pagamento) aparecem numa lista própria, na ordem da cascata.
+- [ ] **PDVVEN-14** Botão "⚡ Auto (R$ X)" restaura o automático. Aparece quando o desconto foi editado à mão e o automático é maior que 0. **Mudou na F7-T02 (R-0144; D-12):** o botão saiu. Cada desconto automático tem um interruptor, e "Desligar todos"/"Religar todos" vale para a lista.
 - [ ] **PDVVEN-15** Botão "⚡ Aplicar X% / R$ X": aparece quando a regra tem `descontoPadrao.valor > 0` e o desconto atual é 0.
   - Aplica o tipo e o valor da regra e marca a origem como `REGRA_ORIGEM`.
   - Toast "Desconto padrão da regra aplicado!".
-- [ ] **PDVVEN-16** Toggle R$/% marca o desconto como MANUAL. Input numérico, mínimo 0, vazio quando o valor é 0, negativo vira 0.
+  - **Mudou na F7-T02 (R-0144; D-10, D-12):** o botão saiu. O desconto padrão da regra entra sozinho na cascata, depois das promoções, e pode ser desligado no interruptor dele.
+- [ ] **PDVVEN-16** Toggle R$/% marca o desconto como MANUAL. Input numérico, mínimo 0, vazio quando o valor é 0, negativo vira 0. **Mudou na F7-T02 e na F7-T10 (R-0144, R-0151):** o toggle e o campo são do desconto manual. Acima de 100% ou do subtotal, o valor é limitado, com um aviso.
 - [ ] **PDVVEN-17** `discountValue`:
   - %: `min(subtotal, subtotal × n/100)`.
   - R$: `min(subtotal, n)`.
   - `total = max(0, subtotal − desconto)`. Desconto de 100% é aceito.
+  - **Mudou na F7-T01 e na F7-T10 (R-0143, R-0151; D-31):** o manual incide sobre o que sobra depois dos automáticos, e o total é o subtotal menos todos os descontos. Uma venda de R$ 0,00 pede confirmação ("Confirmar Venda de R$ 0,00").
 - [ ] **PDVVEN-18** Formas de pagamento:
 
   | Forma | Cor |
@@ -695,7 +701,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
   - A forma escolhida é mantida entre vendas.
   - O botão mostra o badge "-X%" ou "-R$X" quando há desconto configurado.
-- [ ] **PDVVEN-19** Resumo: Subtotal, "Desconto: - R$", uma linha por promoção, a linha "PIX (10%)" ou "DINHEIRO (R$ 2)" do pagamento, lida da mesma configuração do cálculo (formato novo ou antigo), e "TOTAL A PAGAR". **Mudou na F1-T07 (R-0032, M5):** antes, o rótulo lia só o formato antigo e mostrava "PIX (R$ undefined)" no formato novo.
+- [ ] **PDVVEN-19** Resumo: Subtotal, "Desconto: - R$", uma linha por promoção, a linha "PIX (10%)" ou "DINHEIRO (R$ 2)" do pagamento, lida da mesma configuração do cálculo (formato novo ou antigo), e "TOTAL A PAGAR". **Mudou na F1-T07 (R-0032, M5):** antes, o rótulo lia só o formato antigo e mostrava "PIX (R$ undefined)" no formato novo. **Mudou na F7-T02 (R-0144):** o resumo tem só o subtotal, o desconto total (quando há) e o total. As promoções e a forma, com o valor de cada uma, passaram à lista de descontos automáticos.
 - [ ] **PDVVEN-20** Taxa e comissão são calculadas só no checkout, sem aparecer na tela.
   - Comissão: % do total ou valor fixo.
   - Taxa: `paymentDiscounts[m].taxa`, em % ou fixa.
@@ -703,9 +709,9 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 
 **Checkout**
 - [ ] **PDVVEN-21** Carrinho vazio: não faz nada. Sem origem: warning "Por favor, crie ou selecione uma origem no topo antes de registrar a venda!".
-- [ ] **PDVVEN-22** Durante o envio: botão desabilitado com "Gravando...". **Mudou na F3-T04 (R-0065, A6):** a venda é gravada no aparelho e a tela confirma na hora, com ou sem rede; o envio ao banco segue depois, sozinho, quando há conexão. Antes, sem rede, o botão ficava em "Gravando..." até a rede voltar.
-- [ ] **PDVVEN-23** Natureza do desconto, por prioridade: `REGRA_ORIGEM` > `MANUAL` > `COMBINADO` > `PROMOCAO_AUTOMATICA` > `FORMA_PAGAMENTO`. Sem desconto: `NENHUM`.
-- [ ] **PDVVEN-24** Depósito da venda: o da origem; se não houver, o padrão; depois `deposits[0]`; por fim `null`.
+- [ ] **PDVVEN-22** Durante o envio: botão desabilitado com "Gravando...". **Mudou na F3-T04 (R-0065, A6):** a venda é gravada no aparelho e a tela confirma na hora, com ou sem rede; o envio ao banco segue depois, sozinho, quando há conexão. Antes, sem rede, o botão ficava em "Gravando..." até a rede voltar. **Mudou na F9-T05 (R-0170):** sem rede, o modal da venda mostra "Pendente de envio" e o topo conta as vendas pendentes.
+- [ ] **PDVVEN-23** Natureza do desconto, por prioridade: `REGRA_ORIGEM` > `MANUAL` > `COMBINADO` > `PROMOCAO_AUTOMATICA` > `FORMA_PAGAMENTO`. Sem desconto: `NENHUM`. **Mudou na F7-T02 (R-0144):** a natureza única deu lugar à lista `ajustes`: um item por desconto aplicado (`PROMOCAO`, `DESCONTO_REGRA`, `FORMA_PAGAMENTO` e `MANUAL`), e as chaves dos desligados em `descontosDesligados`.
+- [ ] **PDVVEN-24** Depósito da venda: o da origem; se não houver, o padrão; depois `deposits[0]`; por fim `null`. **Mudou na F6-T02.f (R-0137, A3):** o padrão é um campo só, `Configuracoes/estoque.depositoPadraoId`, e não mais uma marca em cada depósito.
 - [ ] **PDVVEN-25** Payload gravado:
   ```
   { eventoId, eventoNome, origemId, origemNome, depositoId, depositoNome, regraPrecoId,
@@ -717,11 +723,13 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   ```
   O service ainda adiciona `excluido:false`, os campos de auditoria e `historicoLogs[CRIACAO]`.
   **Mudou na F3-T07 (R-0071):** a venda ganha o campo `appVersao` (a versão do build que a registrou, como `0.0.0+daf8a3c`), e cada entrada do `historicoLogs` de qualquer documento também. Nada muda na tela.
-- [ ] **PDVVEN-26** O estoque é baixado no mesmo batch da venda (com `increment`). Estoque negativo é permitido.
+  **Mudou na F6 e na F7-T02 (R-0137, R-0144):** a venda é gravada no modelo v2 (`03-modelo-dados-v2.md`, `Vendas`): em centavos e pontos-base, com `versaoMotor` `checkout@2`, `ajustes`, `descontosDesligados`, `pagamentos`, `comissoes` e `contextoPreco` (as versões das regras usadas). O custo vai para `VendasCustos`, e o histórico, para `Auditoria` e `Versoes`.
+- [ ] **PDVVEN-26** O estoque é baixado no mesmo batch da venda (com `increment`). Estoque negativo é permitido. **Mudou na F6-T02.f (R-0137, A2):** o saldo fica em `Estoques`, por variante e depósito, e não mais no produto; a baixa continua no mesmo lote da venda.
 - [ ] **PDVVEN-27** Sucesso:
   - Modal "Venda Registrada!" com a forma de pagamento, "(N itens)", o total e o botão "Nova Venda (Próximo Cliente)".
   - Toast de sucesso, `clearCart` e o bottom sheet fecha.
-- [ ] **PDVVEN-28** Erro: toast "Houve um erro ao registrar a venda: {msg}". O carrinho é mantido. **Mudou no R-0065 (A6; texto acrescentado no R-0117):** sem rede, a venda é aceita na hora no aparelho e sobe quando a rede volta; o toast de erro aparece quando a gravação no aparelho falha. A recusa do servidor só vai para o console.
+  - **Mudou na F7-T10 e na F9-T05 (R-0151, R-0170):** "DÉBITO" e "CRÉDITO" com acento; sem rede, o modal mostra "Pendente de envio".
+- [ ] **PDVVEN-28** Erro: toast "Houve um erro ao registrar a venda: {msg}". O carrinho é mantido. **Mudou no R-0065 (A6; texto acrescentado no R-0117):** sem rede, a venda é aceita na hora no aparelho e sobe quando a rede volta; o toast de erro aparece quando a gravação no aparelho falha. A recusa do servidor só vai para o console. **Mudou na F9-T05 e na F11-T03 (R-0170, R-0186):** a venda recusada pelo servidor aparece num aviso no topo, com "Restaurar no carrinho" e "Dispensar", e vai para o `ErrosApp`.
 - [ ] **PDVVEN-29** Não são resetados após a venda: forma de pagamento, busca, filtros e expansão dos chips.
 - [ ] **PDVVEN-36** A venda do carrinho tem um id desde o 1º item, guardado no rascunho do aparelho: o mesmo id enquanto houver itens, e o carrinho vazio fica sem id. Enviar de novo a mesma venda (o carrinho não chegou a ser limpo depois da gravação, como numa queda do app) não cria outra: aparece o aviso "Esta venda já estava registrada. O carrinho foi limpo." e o carrinho é limpo como depois de uma venda. A venda recusada pelo servidor volta ao carrinho com o id dela. Os itens postos durante a gravação ficam no carrinho, com um id novo. **Novo na F13-T05 (AF-27; plano §4.6, passo 1):** antes, o id nascia na gravação, e um reenvio criava outra venda.
 
@@ -740,7 +748,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 ### 9.5 Vendas: histórico
 
 **Filtros**
-- [ ] **VENHIS-01** Origem: select com "Todas as Origens" (`ALL`) e as origens em A-Z. O valor inicial vem de `currentEventId`. A venda casa se `origemId` ou `eventoId` for igual ao selecionado.
+- [ ] **VENHIS-01** Origem: select com "Todas as Origens" (`ALL`) e as origens em A-Z. O valor inicial vem de `currentEventId`. A venda casa se `origemId` ou `eventoId` for igual ao selecionado. **Mudou na F9-T02 (R-0167):** a lista vem em páginas de 25 vendas, com "Carregar mais", e o filtro é feito na consulta.
 - [ ] **VENHIS-02** Período: padrão dos últimos 90 dias até hoje. **Mudou no R-0117 (F5-T09):** com a seção mantida montada (M7), o padrão acompanha o dia (ao voltar à seção, ao voltar para o app e a cada minuto) enquanto as datas não forem mudadas na tela; uma data escolhida fica. **Mudou no R-0237 (F14-T04.c; D-105):** o padrão passa a ser os últimos 31 dias até hoje.
   - O início vale a partir de 00:00 e o fim até 23:59:59.999, no horário local.
   - Data vazia desativa aquele limite.
@@ -749,12 +757,13 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Inclui as opções "Sem categoria" e "Sem coleção".
   - A venda entra se **algum item** casar (lógica OU).
   - Usa a categoria ou coleção atual do produto e, na falta, o snapshot do item. **[DECIDIR #7]**
+  - **Mudou na F7-T06 e na F7-T09 (R-0146, R-0150; D-13, M11 corrigido):** vale a categoria e a coleção gravadas no item da venda, e não mais as atuais do produto. "Sem categoria" e "Sem coleção" incluem as que foram excluídas.
 - [ ] **VENHIS-04** "Limpar filtros" aparece com origem, categoria ou coleção ativas. Não limpa as datas. Repete no estado vazio.
 
 **KPIs** (sobre as vendas filtradas)
-- [ ] **VENHIS-05** Faturamento = Σ `valorTotal`. Entre parênteses, o faturamento "sem a regra de origem" quando ele for maior.
-- [ ] **VENHIS-06** Ticket médio. Quantidade de vendas ("pedido"/"pedidos"). Itens vendidos ("un.").
-- [ ] **VENHIS-07** Lucro bruto = Σ(`valorTotal` − Σ custo do snapshot × quantidade − `taxaPagamento`). Não desconta comissão. **[DECIDIR #6]** **Mudou no R-0237 (F14-T04.c; D-91, D-105):** para quem vê custo, o lucro só é calculado no botão "Calcular lucro", para o período do filtro de até 92 dias; acima disso, ou sem uma das datas, o botão fica desligado com o motivo. Uma venda no período depois do cálculo mostra "Recalcular".
+- [ ] **VENHIS-05** Faturamento = Σ `valorTotal`. Entre parênteses, o faturamento "sem a regra de origem" quando ele for maior. **Mudou na F7-T06, na F9-T02 e na F11-T06 (R-0146, R-0167, R-0190; D-13):** com filtro de categoria ou coleção, soma só os itens que casam. O "sem a regra" usa o preço de tabela gravado na venda. Os valores vêm dos resumos do dia quando o filtro permite.
+- [ ] **VENHIS-06** Ticket médio. Quantidade de vendas ("pedido"/"pedidos"). Itens vendidos ("un."). **Mudou na F7-T06 (R-0146; D-13):** com filtro de categoria ou coleção, o ticket e os itens consideram só os itens que casam.
+- [ ] **VENHIS-07** Lucro bruto = Σ(`valorTotal` − Σ custo do snapshot × quantidade − `taxaPagamento`). Não desconta comissão. **[DECIDIR #6]** **Mudou no R-0237 (F14-T04.c; D-91, D-105):** para quem vê custo, o lucro só é calculado no botão "Calcular lucro", para o período do filtro de até 92 dias; acima disso, ou sem uma das datas, o botão fica desligado com o motivo. Uma venda no período depois do cálculo mostra "Recalcular". **Mudou na F7-T06 (R-0146; D-29, D-30):** desconta também a comissão, usa o custo que valia na data da venda e só aparece para quem tem a permissão `custo.ver`.
 
 **Lista**
 - [ ] **VENHIS-08** Estados vazios:
@@ -768,7 +777,8 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Itens "Nx nome" com chips de categoria (azul) e coleção (roxo), subtotal riscado e subtotal.
   - Linha "Desconto − R$". Linha "Taxa (FORMA) − R$", que não é abatida do total exibido.
   - Não mostra observações, comissão, vendedor, depósito, líquido nem logs.
-- [ ] **VENHIS-10** O preço "sem regra" é o `precoOriginal`. Se não houver, usa o `prod.preco` atual; senão, o `precoUnitario`. Compara com o preço praticado quando a origem do preço é `REGRA_ORIGEM*` ou quando a regra atual tem configuração para o produto, coleção ou categoria.
+  - **Mudou na F7-T06 e na F7-T10 (R-0146, R-0151):** as categorias, as coleções e os preços são os gravados na venda; "DÉBITO" e "CRÉDITO" com acento.
+- [ ] **VENHIS-10** O preço "sem regra" é o `precoOriginal`. Se não houver, usa o `prod.preco` atual; senão, o `precoUnitario`. Compara com o preço praticado quando a origem do preço é `REGRA_ORIGEM*` ou quando a regra atual tem configuração para o produto, coleção ou categoria. **Mudou na F7-T06 (R-0146; M11 corrigido):** é sempre o preço de tabela gravado na venda, sem consultar o produto nem a regra atuais, e só aparece riscado quando a regra cobrou menos que a tabela.
 
 **Ações**
 - [ ] **VENHIS-11** "Editar" abre o EditSaleModal.
@@ -777,7 +787,8 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Faz soft delete (`excluido` e `cancelada`), registra log CANCELAMENTO e devolve o estoque ao depósito da venda.
   - Toasts de sucesso e de erro.
   - **Mudou na F1-T06 (R-0036, M1):** o cancelamento roda numa transação que relê a venda e os produtos; se a venda já foi cancelada (clique duplo ou outro aparelho), nada é gravado, o estoque não é estornado de novo e aparece o erro "Esta venda já foi cancelada…". O botão "Cancelar" daquela venda fica travado enquanto o cancelamento roda. Antes, dois cancelamentos estornavam o estoque duas vezes.
-- [ ] **VENHIS-13** Moeda formatada sem separador de milhar. O estado da tela se perde ao trocar de aba.
+  - **Mudou na F7-T05 (R-0145):** a venda passa a `status` `cancelada`, sem ser excluída, e o estorno vai para o depósito que a venda tem agora (o novo, se a edição o mudou).
+- [ ] **VENHIS-13** Moeda formatada sem separador de milhar. O estado da tela se perde ao trocar de aba. **Mudou na F4-T02.b (R-0079, M7):** o estado da tela fica ao trocar de seção.
 
 ### 9.6 Vendas: edição (EditSaleModal)
 
@@ -785,43 +796,45 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **VENEDI-01** Carrega a origem (`eventoId`), a forma de pagamento (padrão pix), as observações, o desconto e os itens normalizados (`precoUnitario` cai para `subtotal/qtd`; `origemPreco` cai para `TABELA_PADRAO`).
 
 **Campos**
-- [ ] **VENEDI-02** Select de origem com as ativas em A-Z (sem opção vazia).
+- [ ] **VENEDI-02** Select de origem com as ativas em A-Z (sem opção vazia). **Mudou na F7-T04 (R-0147; S-03):** trocar a origem não muda os preços dos itens; o botão "Reaplicar preços da nova origem", que aparece na troca, os recalcula.
 - [ ] **VENEDI-03** 4 botões de forma de pagamento.
 - [ ] **VENEDI-04** Observações, salvas com `trim()`.
-- [ ] **VENEDI-05** Itens: −/qtd/+ (o − fica desabilitado com quantidade ≤ 1; valor inválido vira 1). Preço unitário com passo de 0,01; editar marca `EDICAO_MANUAL`. Botão "Remover (estornará o estoque)". Lista vazia mostra um aviso.
+- [ ] **VENEDI-05** Itens: −/qtd/+ (o − fica desabilitado com quantidade ≤ 1; valor inválido vira 1). Preço unitário com passo de 0,01; editar marca `EDICAO_MANUAL`. Botão "Remover (estornará o estoque)". Lista vazia mostra um aviso. **Mudou na F7-T04 (R-0147):** o preço editado fica com a origem `MANUAL`.
 - [ ] **VENEDI-06** Adicionar produto:
   - Busca por nome com `autoFocus`, até 15 resultados (A-Z quando a busca está vazia).
   - Mostra o estoque legado e o preço de tabela. Inclui inativos. **[BUG M19]**
   - Se o produto já está na venda, incrementa a quantidade.
   - **Mudou na F14-T05 (R-0240, AF-51):** o produto escolhido entra depois de lida a versão dele na data da venda, e "Salvar Alterações" fica desligado até lá (antes, salvar logo depois de escolher gravava a venda sem o produto). Sem rede e com a versão fora do cache, o produto não entra, e aparece "Não foi possível adicionar o produto:" com o motivo (antes, a falha não aparecia).
-- [ ] **VENEDI-07** Desconto em R$ com botão "Zerar". Não existe desconto em %.
+  - **Mudou na F7-T04 (R-0147; M19 corrigido):** o produto entra pelo preço da regra da origem na data da venda, e não mais sempre pelo de tabela; o inativo aparece com o selo "Inativo"; e o estoque mostrado é a soma dos depósitos.
+- [ ] **VENEDI-07** Desconto em R$ com botão "Zerar". Não existe desconto em %. **Mudou na F7-T04 e na F7-T10 (R-0147, R-0151):** o campo é o desconto manual, limitado ao subtotal com um aviso. Os descontos automáticos da venda aparecem abaixo dele, cada um com o seu interruptor.
 
 **Totais e prévia**
-- [ ] **VENEDI-08** Subtotal; "Valor Final" = `max(0, subtotal − desconto)`; "Lucro Bruto Estimado" = total − custo (sem taxa).
-- [ ] **VENEDI-09** Prévia de estoque por produto: "N un. ➔ M un.", "+X estornará" ou "−X baixará".
+- [ ] **VENEDI-08** Subtotal; "Valor Final" = `max(0, subtotal − desconto)`; "Lucro Bruto Estimado" = total − custo (sem taxa). **Mudou na F7-T04 (R-0147; D-29, D-30):** o lucro desconta a taxa e a comissão, e só aparece para quem tem a permissão `custo.ver`. Salvar uma venda de R$ 0,00 pede confirmação (F7-T10, R-0151).
+- [ ] **VENEDI-09** Prévia de estoque por produto: "N un. ➔ M un.", "+X estornará" ou "−X baixará". **Mudou na F11-T04 (R-0189; AF-05 corrigido):** a prévia usa a conta da gravação: o que a venda baixou de fato contra o que as linhas editadas vão baixar. Se a origem nova usa outro depósito, cada linha diz de qual depósito é.
 
 **Validações**
 - [ ] **VENEDI-10** Sem itens: "A venda precisa conter pelo menos 1 item…".
 - [ ] **VENEDI-11** Sem origem: "Por favor, selecione uma origem/feira para a venda."
 
 **Salvar**
-- [ ] **VENEDI-12** Payload: origem e nome atuais. **Mudou na F14-T05 (R-0240):** "Reaplicar preços da nova origem" fica desligado enquanto a regra da origem escolhida é lida (antes, reaplicar nesse intervalo usava a regra da origem anterior). `taxaPagamento` e `taxaPagamentoConfig` copiadas da venda original. `valorLiquido` recalculado com a taxa antiga. `auditoriaDesconto` mesclada com `MANUAL`/`NENHUM` se o desconto mudou. Arredondamento com `Math.round×100`.
+- [ ] **VENEDI-12** Payload: origem e nome atuais. **Mudou na F14-T05 (R-0240):** "Reaplicar preços da nova origem" fica desligado enquanto a regra da origem escolhida é lida (antes, reaplicar nesse intervalo usava a regra da origem anterior). `taxaPagamento` e `taxaPagamentoConfig` copiadas da venda original. `valorLiquido` recalculado com a taxa antiga. `auditoriaDesconto` mesclada com `MANUAL`/`NENHUM` se o desconto mudou. Arredondamento com `Math.round×100`. **Mudou na F7-T04 (R-0147; A9 corrigido, D-14, D-15, S-04):** a taxa e os descontos são recalculados pela configuração que valia na data da venda, e a comissão, pela regra da origem escolhida nessa data. Uma venda anterior à v2 mantém os descontos gravados.
 - [ ] **VENEDI-13** O service:
   - registra um diff no log;
   - calcula o delta de estoque por produto (original − novo) sobre o **depósito original**;
   - ignora produto inexistente;
   - faz tudo em batch.
   - **Mudou na F3-T04 (R-0067, M2):** tudo roda numa transação que relê a venda gravada (não a cópia aberta na tela) e recusa a venda cancelada, com o erro "Esta venda foi cancelada (em outro aparelho ou por outra pessoa) e não pode mais ser editada." Os itens no histórico saem como "2x Brinco (R$ 12,50)" (antes, "(R$12.50)"). Como o cancelamento, a edição precisa de rede: sem rede, aparece "Falha de conexão. Verifique sua internet." (antes, a tela ficava em "Salvando..." até a rede voltar).
+  - **Mudou na F7-T04 (R-0147):** a edição leva a versão que a tela abriu, e a de uma venda que outro aparelho mudou é recusada. Se a origem nova usa outro depósito, o estoque volta ao antigo e sai do novo.
 - [ ] **VENEDI-14** Toasts "Venda atualizada com sucesso! O estoque foi recalculado." e de erro. Botão "Salvando..." durante o envio. Não fecha com ESC nem com clique no fundo. A venda só é salva pelo botão "Salvar Alterações": Enter num campo não salva. **Mudou na F1-T04 (R-0035, A8):** antes, o modal era um `<form onSubmit>`, e Enter em qualquer campo (por exemplo, na busca de produto) salvava a venda e mexia no estoque.
 
 ### 9.7 Origens (EventosModal)
 
-- [ ] **ORIG-01** **Criar:** nome obrigatório ("Ex: Shinobi Spirit"). Select "Depósito de estoque" (só aparece se houver depósitos), com "Depósito Padrão" (null) e "(Padrão)". A origem criada é **selecionada automaticamente**. Toast, limpa o formulário e mantém o modal aberto.
+- [ ] **ORIG-01** **Criar:** nome obrigatório ("Ex: Shinobi Spirit"). Select "Depósito de estoque" (só aparece se houver depósitos), com "Depósito Padrão" (null) e "(Padrão)". A origem criada é **selecionada automaticamente**. Toast, limpa o formulário e mantém o modal aberto. **Mudou na F7-T10 (R-0151):** um nome já usado mostra o aviso "Já existe…", sem impedir de salvar.
 - [ ] **ORIG-02** **Lista:** A-Z, com máximo de 280 px. Vazia: "Nenhuma origem criada ainda." Clicar seleciona e **fecha** o modal. A selecionada tem ✓ e destaque.
 - [ ] **ORIG-03** **Depósito por linha:** select que grava na hora (`setEventDeposit`). Valor `null` significa o padrão no momento da venda.
 - [ ] **ORIG-04** **Renomear:** inline com ✓ e X. Nome vazio é ignorado.
 - [ ] **ORIG-05** **Excluir:** confirmação "Excluir Origem" e soft delete. Se era a origem atual, seleciona a primeira restante ou `''`. Não altera vendas nem regras.
-- [ ] **ORIG-06** Os campos digitados persistem entre fechar e abrir o modal (ele está sempre montado).
+- [ ] **ORIG-06** Os campos digitados persistem entre fechar e abrir o modal (ele está sempre montado). **Mudou na F5-T07 (R-0107):** o modal só é montado aberto, e o rascunho fica na sessão, com o mesmo efeito.
 
 ### 9.8 Produtos: catálogo
 
@@ -842,32 +855,34 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **PROD-08** Badges de categoria, coleção e Ativo/Inativo.
 - [ ] **PROD-09** "Lucro: X%" = `(preço − custo)/preço`, só quando os dois são maiores que 0.
 - [ ] **PROD-10** Miniatura de 44 px com lightbox.
-- [ ] **PROD-11** "Estoque: N un" vem do **legado** (vermelho se < 0, âmbar se = 0). Borda vermelha se negativo. Tracejado com opacidade 0,8 se inativo. **Mudou na F15-T03.d (AF-58, R-0260):** o inativo fica tracejado e com a foto esmaecida; os textos não esmaecem mais.
+- [ ] **PROD-11** "Estoque: N un" vem do **legado** (vermelho se < 0, âmbar se = 0). Borda vermelha se negativo. Tracejado com opacidade 0,8 se inativo. **Mudou na F15-T03.d (AF-58, R-0260):** o inativo fica tracejado e com a foto esmaecida; os textos não esmaecem mais. **Mudou na F6-T02.f (R-0137, A2):** a quantidade é a soma dos depósitos (`Estoques`), e não mais o campo legado.
 - [ ] **PROD-12** Mostra preço de venda e custo.
 - [ ] **PROD-13** Switch ativo/inativo sem confirmação, com toast "(não aparecerá no PDV)".
-- [ ] **PROD-14** Editar. Excluir com confirmação "Excluir Produto" e soft delete. Não há interface de restauração.
+- [ ] **PROD-14** Editar. Excluir com confirmação "Excluir Produto" e soft delete. Não há interface de restauração. **Mudou na F11-T07.c (R-0196; AF-10):** salvar o formulário de um produto que outro aparelho mudou depois de aberto é recusado, com o aviso de conflito.
 
 **Modal de produto**
 - [ ] **PROD-15** **Novo:** começa sem categoria e sem coleção, ativo, estoque 0. **[M13 corrigido — F7-T09]**
-- [ ] **PROD-16** **Editar:** preço e custo formatados. Categoria e coleção do produto, ou a primeira se não houver. Estoque legado.
+- [ ] **PROD-16** **Editar:** preço e custo formatados. Categoria e coleção do produto, ou a primeira se não houver. Estoque legado. **Mudou na F7-T08 e na F7-T09 (R-0149, R-0150):** sem categoria ou coleção, o campo fica em "Selecione…", e não na primeira. O estoque não é mais um campo do formulário (PROD-18).
 - [ ] **PROD-17** **Foto:**
   - Conversão para WebP com 600 px e qualidade 0,82; aparece "Carregando foto..." durante a conversão. Toast "Foto anexada".
   - Permite selecionar o mesmo arquivo de novo.
   - Miniatura de 64 px com lightbox e tamanho em KB/MB (só para foto nova). Botões "Trocar Foto" e "Remover".
   - **A foto é gravada como dataURL em `fotoUrl`.**
+  - **Mudou na F6-T02.f e na F9-T06 (R-0137, R-0171; D-21):** a foto (até 300 KB) fica em `FotosProdutos`, e o produto guarda uma miniatura de até 96 px. Num navegador que não gera WebP, a foto vai em JPEG.
 - [ ] **PROD-18** Campos:
   - Nome (obrigatório).
   - Categoria e coleção ("Selecione…" permite não vincular).
   - Preço (obrigatório) e custo, com máscara de centavos.
   - "Estoque Atual": `type=number`, sufixo "un", vermelho se negativo. Aceita negativo e decimal.
   - Switch de status.
+  - **Mudou na F7-T08 (R-0149; A4 corrigido):** "Estoque Atual" não é mais um campo do formulário. O produto novo começa com 0; na edição, "Definir estoque" escolhe o depósito e grava na hora, só com números inteiros.
 - [ ] **PROD-19** Validação: "Informe o nome do produto e um preço de venda válido!". O custo não é validado.
 - [ ] **PROD-20** Botão "Salvando..." / "Atualizar Produto" / "Cadastrar Produto". Enter submete. Fecha só se der certo. Payload com `previousProduct` para o diff do log.
 
 ### 9.9 Produtos: estoque e reposição
 
 **Seleção de depósito**
-- [ ] **EST-01** Select "📦 Todos os depósitos" / "🏢 nome ★", salvo em `localStorage.crodiloja_selected_deposit` (padrão `all`). Escolher "all" cancela a edição inline. **Mudou na F4-T01.b (R-0076, M15):** salvo na chave da sessão (`estoque:{uid}:{empresa}:{loja}:depositoSelecionado`), com a chave antiga passada uma vez; um depósito salvo que não existe mais volta a `all` (antes, os ajustes iam para uma chave fantasma).
+- [ ] **EST-01** Select "📦 Todos os depósitos" / "🏢 nome ★", salvo em `localStorage.crodiloja_selected_deposit` (padrão `all`). Escolher "all" cancela a edição inline. **Mudou na F4-T01.b (R-0076, M15):** salvo na chave da sessão (`estoque:{uid}:{empresa}:{loja}:depositoSelecionado`), com a chave antiga passada uma vez; um depósito salvo que não existe mais volta a `all` (antes, os ajustes iam para uma chave fantasma). **Mudou na F13-T03 (R-0215, D-97):** "Todos os depósitos" fica guardado como nenhuma escolha, e não mais como `all`.
 - [ ] **EST-02** "Gerenciar Depósitos (N)" abre o DepositosModal.
 
 **KPIs e filtros**
@@ -880,11 +895,11 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Todos, Ativos, Inativos, Com estoque, Zerados, Negativos.
   - Contagens: as de status contam todos os produtos; as de nível contam só os ativos.
   - Status só filtra com exatamente 1 marcado. Nível com 1 ou 2 marcados (OU). Status e nível combinam com E.
-- [ ] **EST-05** Filtros de categoria e coleção, "Mostrando X de Y", "Limpar filtros" e "Organizar".
+- [ ] **EST-05** Filtros de categoria e coleção, "Mostrando X de Y", "Limpar filtros" e "Organizar". **Mudou na F7-T09 (R-0150):** "Sem categoria" e "Sem coleção" incluem as que foram excluídas.
 - [ ] **EST-06** Estados vazios. No segundo ("Nenhum produto encontrado com os filtros selecionados"), "Limpar filtros" limpa a busca, os filtros rápidos e os filtros de categoria e de coleção. **Mudou na F1-T05 (R-0037, M9):** antes, o botão chamava funções que não existem e lançava `ReferenceError`.
 
 **Linha do produto**
-- [ ] **EST-07** Badges; preço • custo (custo só se maior que 0); "ESTOQUE ATUAL" com cores; "no {depósito}" ou "(total somado)".
+- [ ] **EST-07** Badges; preço • custo (custo só se maior que 0); "ESTOQUE ATUAL" com cores; "no {depósito}" ou "(total somado)". **Mudou na F7-T07 (R-0148):** cada linha tem "Histórico de movimentos", com os 50 últimos do produto. Com dois ou mais depósitos, a aba tem "Transferir", que passa unidades de um depósito a outro (A1).
 - [ ] **EST-08** Os ajustes só aparecem com um depósito específico selecionado:
   - −1/+1 via `adjustProductStock` (só mostra toast de erro).
   - "Definir X" com input `autoFocus`: Enter salva, ESC cancela. Inteiro, aceita negativo. Toast "Estoque atualizado com sucesso!".
@@ -894,20 +909,21 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **EST-10** "Depósito de Destino:" (se houver depósitos). Busca, filtros e "Organizar". Lista com máximo de 48vh.
 - [ ] **EST-11** Linha: "Atual: N un" e "➔ Novo: N un (+q)". Botões +1, +5 e +10. Input com mínimo 0; valor ≤ 0 remove a linha.
 - [ ] **EST-12** Rodapé: "N produto(s) no lote", "Total a repor: +N unidades", "Limpar" e "Confirmar Reposição (+N un)" / "Gravando no Firebase...".
-- [ ] **EST-13** Confirmação não-danger, depois `replenishStockBatch` (writeBatch) e toast. O X descarta sem confirmar. **Mudou na F3-T04 (R-0068):** acima de 400 itens, a reposição vai em vários lotes, e o toast só aparece depois de todos confirmados (antes, um lote único, que falhava inteiro acima de 500 itens).
+- [ ] **EST-13** Confirmação não-danger, depois `replenishStockBatch` (writeBatch) e toast. O X descarta sem confirmar. **Mudou na F3-T04 (R-0068):** acima de 400 itens, a reposição vai em vários lotes, e o toast só aparece depois de todos confirmados (antes, um lote único, que falhava inteiro acima de 500 itens). **Mudou na F6 (R-0137):** os lotes são de até 10 produtos, o que cabe na conferência de estoque das regras.
 
 ### 9.10 Produtos: categorias, coleções e depósitos
 
 **Categorias e coleções** (espelhadas; coleção usa cor accent e ícone Layers)
-- [ ] **TAXDEP-01** Criar: obrigatório, toast `"X" criada!`. Aceita duplicados.
+- [ ] **TAXDEP-01** Criar: obrigatório, toast `"X" criada!`. Aceita duplicados. **Mudou na F7-T10 (R-0151):** o nome repetido continua aceito, com o aviso "Já existe…".
 - [ ] **TAXDEP-02** Busca (só se houver itens). Lista A-Z com "(N produtos)", contando inativos.
-- [ ] **TAXDEP-03** Renomear inline com ✓ e ✕. Toast "Categoria atualizada!".
+- [ ] **TAXDEP-03** Renomear inline com ✓ e ✕. Toast "Categoria atualizada!". **Mudou na F7-T10 (R-0151):** o nome repetido mostra o aviso "Já existe…", sem impedir de salvar.
 - [ ] **TAXDEP-04** Excluir: confirmação; se houver produtos vinculados, mostra "ATENÇÃO: Existem N produto(s)…". Soft delete; o produto mantém o id órfão.
 
 **DepositosModal** (z-index 65; o estado persiste entre aberturas)
 - [ ] **TAXDEP-05** Criar: nome obrigatório ("Informe o nome do depósito!") e descrição.
   - Checkbox "Definir como Depósito Principal": forçado e desabilitado no primeiro depósito.
   - "Criar Depósito Principal Automático" quando a lista está vazia.
+  - **Mudou na F7-T10 (R-0151):** o nome repetido mostra o aviso "Já existe…", sem impedir de salvar.
 - [ ] **TAXDEP-06** Vínculo de origens:
   - Uma linha por origem: "Consome de: X" ou "Sem depósito fixo (usa o depósito padrão)".
   - O select grava na hora.
@@ -918,6 +934,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Excluir: a confirmação lista as origens vinculadas; desvincula as origens e faz soft delete. **Mudou na F11-T07.a (R-0199; D-95, D-96):** a exclusão é retomável, e o último lote desliga as origens, troca o padrão, exclui o depósito e devolve o uso, juntos (uma falha no meio deixa o depósito ativo, e repetir termina). O padrão excluído passa ao destino da transferência ou, sem ela, ao primeiro dos outros depósitos ativos da loja em ordem alfabética (antes ficava vazio); sem nenhum outro, a exclusão é recusada com o aviso "A loja precisa de um depósito".
   - Chips de origens vinculadas.
   - "N unidades em estoque • N produtos" (só positivos, incluindo inativos).
+  - **Mudou na F6-T02.f e na F7-T07 (R-0137, R-0148; A3):** "Tornar Padrão" grava um campo só da loja. Excluir um depósito com saldo pede a escolha entre "Transferir unidades e excluir" e "Zerar saldo e excluir".
 
 ### 9.11 Regras de preço
 
@@ -953,7 +970,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Busca, filtros de categoria e coleção, "Apenas personalizados (N)". Oculta inativos.
   - Linha: "ORIGINAL R$", input "Preço na origem", badge de diferença (+R$, −R$ ou "Igual") e X. Altura máxima de 360 px.
 - [ ] **REGRA-15** Rodapé com badges de resumo ou "Nenhuma alteração definida ainda".
-- [ ] **REGRA-16** Validações: origem obrigatória; comissão e desconto ativos exigem valor maior que 0 (ao falhar, volta para a aba Geral).
+- [ ] **REGRA-16** Validações: origem obrigatória; comissão e desconto ativos exigem valor maior que 0 (ao falhar, volta para a aba Geral). **Mudou na F7-T10 (R-0151):** a comissão e o desconto em % não passam de 100.
 - [ ] **REGRA-17** Salva só valores maiores que 0. `nomeRegra` é automático ("Regra - X"). Na edição, preserva `ativo`. Toasts.
 
 **Aba Promoções**
@@ -966,6 +983,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Itens: 4 primeiros + "+N outros".
   - Pausar/Ativar com toast ("desativada"/"ativada"). Editar. Excluir com confirmação.
   - **Mudou na F2-T10d (R-0055, F2-T04):** alvo, condição e desconto vêm de `descreverPromocao`, da promoção normalizada como o motor a aplica. Com os campos completos, o texto é o mesmo; com campos ausentes, o card segue o motor: modo ausente mostra "A cada X itens" (antes, "A partir de"), quantidade ausente mostra 1 (antes, "undefined") e alvo ausente mostra "CATEGORIA (n)" (antes, a tela quebrava).
+  - **Mudou na F7-T10 (R-0151):** o tipo aparece como "COLEÇÃO", com cedilha e til.
 - [ ] **REGRA-22** Sem seed de promoções: abrir Regras de Preço sem nenhuma promoção não grava nada. As promoções já gravadas, como os 3 combos, continuam valendo (D-37). **Mudou na F1-T02 (R-0031, D-32, A7):** antes, a tela criava sozinha 3 combos (3 Cartelas de Adesivos, 3 Bottons Grandes e 5 Bottons Pequenos; lote, R$5, todas as origens), com as categorias achadas por heurísticas de nome, sempre que não havia promoções e havia categorias.
 
 **PromocaoModal**
@@ -975,28 +993,29 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **REGRA-26** Quantidade (mínimo 1). Regra "A cada N" ou "A partir de N". Desconto em R$ ou %.
 - [ ] **REGRA-27** Origens: "Todas as origens" ou uma lista de checkboxes. Checkbox "Promoção ativa".
 - [ ] **REGRA-28** Validações: nome; quantidade ≥ 1; valor > 0; % ≤ 100; pelo menos 1 alvo (exceto tipo geral); pelo menos 1 origem.
-- [ ] **REGRA-29** Payload: `alvoIds:[]` quando o tipo é geral; `origemIds:['todas']` quando vale para todas. Toasts.
+- [ ] **REGRA-29** Payload: `alvoIds:[]` quando o tipo é geral; `origemIds:['todas']` quando vale para todas. Toasts. **Mudou na F6 e na F13-T04 (R-0137, R-0216):** as origens ficam em `escopo.origemIds`, e "todas" é `null`, sem o `['todas']`.
 
 **Formas de pagamento**
 - [ ] **REGRA-30** 4 cards: Pix, Dinheiro, Cartão de Débito e Cartão de Crédito. A borda fica colorida quando há taxa ou desconto ativo.
-- [ ] **REGRA-31** Seções "TAXA (CUSTO)" e "DESCONTO (PROMOÇÃO)": ativa/inativa, %/R$ e valor (≥ 0; vírgula vira ponto).
-- [ ] **REGRA-32** Na leitura, converte o formato antigo para o novo.
+- [ ] **REGRA-31** Seções "TAXA (CUSTO)" e "DESCONTO (PROMOÇÃO)": ativa/inativa, %/R$ e valor (≥ 0; vírgula vira ponto). **Mudou na F7-T10 (R-0151):** a taxa e o desconto em % não passam de 100.
+- [ ] **REGRA-32** Na leitura, converte o formato antigo para o novo. **Mudou na F6 e na F13-T04 (R-0137, R-0216):** a conversão do formato antigo só existe nas migrações; a tela lê o formato v2 (`metodos`, em centavos e pontos-base).
 - [ ] **REGRA-33** "Salvar Configurações" grava o documento inteiro, com toasts.
 
 ### 9.12 Camada de dados (comportamentos a preservar)
 
-- [ ] **DADOS-01** Soft delete em todas as entidades. Leituras filtram `excluido`. A função `restoreDeletedDocument` existe, mas nenhuma tela a usa.
-- [ ] **DADOS-02** `historicoLogs` em toda escrita. Ações: CRIACAO, EDICAO, CANCELAMENTO, ESTORNO_VENDA, MUDANCA_PRECO_PRODUTO, RESTAURACAO etc. O texto dos detalhes inclui um diff do que mudou.
-- [ ] **DADOS-03** `criadoPor` e `atualizadoPor` são preenchidos com o e-mail do usuário autenticado, sobrescrevendo o que vier da interface.
+- [ ] **DADOS-01** Soft delete em todas as entidades. Leituras filtram `excluido`. A função `restoreDeletedDocument` existe, mas nenhuma tela a usa. **Mudou na F6 e na F11-T01 (R-0137, R-0185; D-87):** a função citada saiu. Recriar a regra de uma origem e reanexar uma foto restauram o documento excluído, e a restauração conta de novo no limite do plano.
+- [ ] **DADOS-02** `historicoLogs` em toda escrita. Ações: CRIACAO, EDICAO, CANCELAMENTO, ESTORNO_VENDA, MUDANCA_PRECO_PRODUTO, RESTAURACAO etc. O texto dos detalhes inclui um diff do que mudou. **Mudou na F6-T02.f (R-0137):** o histórico saiu dos documentos: cada escrita grava uma entrada em `Auditoria`, com o que mudou, e as entidades versionadas guardam cada versão em `Versoes`.
+- [ ] **DADOS-03** `criadoPor` e `atualizadoPor` são preenchidos com o e-mail do usuário autenticado, sobrescrevendo o que vier da interface. **Mudou na F6-T02.f (R-0137):** são `criadoPorUid` e `atualizadoPorUid`, com o UID da conta, conferidos pelas regras.
 - [ ] **DADOS-04** Os listeners normalizam o schema legado:
   - `Nome`/`nome`;
   - `colecao`/`Colecao`/`colecaoRef`, como referência ou string;
   - fallbacks de foto;
   - ordenação pt-BR com o depósito padrão primeiro.
+  - **Mudou na F6, na F13-T07 e na F14-T01 (R-0137, R-0219, R-0224):** o formato antigo só existe nas migrações. O app lê o v2 e confere cada documento pelo esquema da coleção.
 - [ ] **DADOS-05** Promoções vêm ordenadas com as ativas primeiro e depois por nome.
-- [ ] **DADOS-06** Vendas são lidas com `orderBy criadoEm desc`.
-- [ ] **DADOS-07** Formas de pagamento: `setDoc` com `merge:true` em `Configuracoes/formasPagamento`.
-- [ ] **DADOS-08** `replenishStockBatch`, `createSale` e `updateSale` gravam em batch. `deleteSale` grava numa transação desde a F1-T06 (R-0036, M1).
+- [ ] **DADOS-06** Vendas são lidas com `orderBy criadoEm desc`. **Mudou na F6 e na F9-T02 (R-0137, R-0167):** a ordem é por `registradaEm desc`, em páginas.
+- [ ] **DADOS-07** Formas de pagamento: `setDoc` com `merge:true` em `Configuracoes/formasPagamento`. **Mudou na F6-T02.f (R-0137):** o documento é o da loja (`Lojas/{loja}/Configuracoes/formasPagamento`) e tem versões.
+- [ ] **DADOS-08** `replenishStockBatch`, `createSale` e `updateSale` gravam em batch. `deleteSale` grava numa transação desde a F1-T06 (R-0036, M1). **Mudou na F3-T04 e na F6 (R-0067, R-0068, R-0137):** a venda nova e a reposição gravam em lote; a edição e o cancelamento, numa transação. O estoque, a auditoria, os resumos e o uso vão juntos.
 - [ ] **DADOS-09** Erro num listener (por exemplo, `permission-denied` de uma conta fora das regras): aparece um aviso fixo, "Falha ao sincronizar os dados (<coleção>: <código>)…", que só fecha pelo X; um por código de erro na sessão. Os dados já carregados continuam na tela, sem virar lista vazia. Se a leitura ordenada de Vendas falha, a leitura de reserva (sem ordenação) é cancelada no logout junto com a principal. **Item novo da F1-T08 (R-0033, M8):** antes, o erro virava lista vazia em silêncio e a reserva de Vendas nunca era cancelada. **Mudou na F4-T06.a (R-0097):** a conta sem participação para no "Sem acesso" (SHELL-30) e não chega aos listeners; o aviso continua para o erro de listener de quem entra.
 
 ---

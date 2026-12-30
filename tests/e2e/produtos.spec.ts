@@ -135,7 +135,7 @@ test('[M15 corrigido] depósito salvo que não existe mais: volta a "todos", sem
   expect(await lerDaSessao(page, 'estoque', 'depositoSelecionado')).toBeNull();
 });
 
-test('F7-T07: transferir entre depósitos, consultar movimentos do produto e excluir depósito com saldo transferindo @EST-01 @TAXDEP-10', async ({
+test('F7-T07: transferir entre depósitos, consultar movimentos do produto e excluir depósito com saldo transferindo @EST-01 @TAXDEP-07', async ({
   page,
   banco,
 }) => {

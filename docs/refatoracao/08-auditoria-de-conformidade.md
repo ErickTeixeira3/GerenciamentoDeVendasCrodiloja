@@ -545,7 +545,7 @@ Antes da F14, quatro análises só de leitura conferiram no código (HEAD `14af0
 - **Efeito:** o mesmo do AF-33.
 - **Tarefa:** F14-T07 (D-104).
 
-### 3.6 Achados do mapeamento e da execução da F15 (2026-12-30, D-106, R-0254, R-0255, R-0257, R-0258 e R-0260)
+### 3.6 Achados do mapeamento e da execução da F15 (2026-12-30, D-106, R-0254, R-0255, R-0257, R-0258, R-0260 e R-0261)
 
 Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pontos abaixo não estavam na auditoria, e alguns só apareceram durante a execução; cada um entra na tarefa da F15 que mexe nos mesmos arquivos.
 
@@ -590,6 +590,16 @@ Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pon
 - **Efeito:** textos difíceis de ler em tablets sob sol e para quem enxerga menos; alvos difíceis de tocar.
 - **Fora do alcance do axe:** o texto branco sobre degradê dos três botões principais (Q-39).
 - **Tarefa:** F15-T03.
+
+**AF-59 · O checklist e o modelo de dados têm mais lacunas do que o AF-44, o AF-45 e o AF-47 apontavam.**
+- **Onde:**
+  - o diagnóstico §9 não foi atualizado só na F7: também faltavam mudanças da F6 (dados v2, foto, depósito padrão), da F8 (telas novas e "Esqueci minha senha"), da F9 (páginas, resumos, zoom), da F11 e da F13;
+  - o `03-modelo-dados-v2.md` não tinha o `estoqueMinimo` (F14-T06) e dava 10 entradas no `estoqueDelta`, quando o teto é 15 desde a F11-T02;
+  - o teste da F7-T07 levava a marca `@TAXDEP-10`, um item que não existe no checklist;
+  - o §4.2 do plano citava providers e um `AuthGate` que não existem com esses nomes (a sugestão da R-0245).
+- **Contraria:** AGENTS §2.6 e §3 (o checklist, a matriz e o modelo mudam no mesmo commit).
+- **Efeito:** quem investiga um bug pelo checklist (AGENTS §7, passo 4) toma por defeito o que é o comportamento certo de hoje.
+- **Tarefa:** F15-T04.
 
 ## 4. Interpretações registradas
 
@@ -656,5 +666,5 @@ Não reabra estes pontos sem um fato novo:
 | F15-T01 | AF-35 |
 | F15-T02 | AF-36, AF-55, AF-56 |
 | F15-T03 | AF-37, AF-54, AF-57, AF-58 |
-| F15-T04 | AF-39, AF-40, AF-42 a AF-47 |
+| F15-T04 | AF-39, AF-40, AF-42 a AF-47, AF-59 |
 | F15-T05 | AF-41 e a conferência de todos (DoD-29) |

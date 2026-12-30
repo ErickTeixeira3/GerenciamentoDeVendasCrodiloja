@@ -284,6 +284,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0258](#r-0258) | 2026-12-30 | F15-T03.b | As 16 janelas sobre a `Janela` do kit; as 6 da F8 ganham fundo, painel e "Fechar"; o formulário do produto rola no celular deitado (AF-57); `NovaLojaModal` separado da tela da empresa | Não |
 | [R-0259](#r-0259) | 2026-12-30 | F15-T03.c | `Tabs` nas cinco barras de abas e `Field` nos 41 campos das telas; abas que não encolhem nem passam da tela no celular; `autoComplete` no login e no convite | Não |
 | [R-0260](#r-0260) | 2026-12-30 | F15-T03.d | Axe em cada tela, aba e janela e uso só com o teclado em cada seção, nos dois temas (AF-37, AF-58; SHELL-43): contraste, alvos das origens e nomes dos botões das listas corrigidos; Q-39 aberta (degradê dos três botões principais) | Não |
+| [R-0261](#r-0261) | 2026-12-30 | F15-T04 | Documentos conferidos contra o código: texto apagado das R-0115, R-0116 e R-0117 devolvido (D-92), oito afirmações de entradas antigas corrigidas (AF-40), checklist, matriz, MAPA, modelo de dados, segurança e plano atualizados (AF-42 a AF-47, AF-59) | Não |
 
 ## Modelo de entrada
 
@@ -3769,15 +3770,47 @@ Copie o bloco abaixo para cada entrada nova.
   - Conflitos com o R-0114, resolvidos com os dois lados: `app/modulos.ui.ts` (as partes de estoque, promoções e pagamentos), `catalogo.pt-BR.ts` (os dois arquivos de textos), `firestoreService.js` (sobram só o `restoreDeletedDocument`, sem uso, e o `mensagemParaTela`), `tests/e2e/shell.spec.ts` (a regex com a `TelaDeProdutos` e a `TelaDePrecos`) e `.size-limit.mjs` (as partes das duas seções). No `AppShell`, os provedores de Preços, do catálogo e do estoque em volta das seções; sem nenhuma tela antiga, saíram a `telaAntiga`, o `abaInterna` e as variáveis das listas que só elas usavam; em `telasAntigas.ts`, as cargas das telas antigas.
   - As abas de Preços passam a montar só a ativa (R-0114, item 7). Nenhuma delas guarda estado entre trocas: na tela antiga, o conteúdo de cada aba também era desmontado.
   - Linhas de base pelo `-- --atualizar` sobre o lado do coordenador: `excecoes-tamanho.json` e `linha-de-base-lint.json` ficaram vazias (0), e `excecoes-estilos.json` com 1 item.
+  - Bundle medido com as duas seções (D-79): abertura 128,90 kB (limite **130**), depois do login 198,72 (**200**), total 387,68 (**389**); `TelaDePrecos` 0,50, `AbaDeOrigens` 9,47, `AbaDePromocoes` 7,02 e `AbaDeFormas` 3,31, nos limites do executor.
+  - Execuções depois da integração: `npx tsc --noEmit` sem erros; `npm run test:e2e` completo: **52 passando** (5,2 min); o `verify` roda no pre-commit deste commit.
 - **Como verificar:** `npx vitest run src/modulos/precificacao/ui src/modulos/promocoes/ui src/modulos/pagamentos`; `npm run test:e2e -- regras.spec.ts shell.spec.ts`; `npm run test:visual -- -g Preços`.
 - **Como reverter:** `git revert` deste commit (volta a tela antiga, a fachada e as cores fixas; nenhum dado muda).
 - **De onde continuar:** F5-T08.
 
 ## R-0116
 
+**2026-12-14 · F5-T08 · Conferência do legado: saem a fachada, o `erros.ts`, a `sessaoAtiva` e o campo `aba` das seções; F5 concluída**
+
+- **Decisões e IDs:** F5-T08; D-18, D-66, D-72, D-73, D-79, D-81, D-82; DoD-13, DoD-14, DoD-22 (a parte da F5); plano §4.8.
+- **Branch e commit:** `refactor/arquitetura`, um commit, depois do R-0115; a mensagem traz `(R-0116)`.
+- **Ambiente:** local, com o emulador (E2E e visual na instância automática). Nenhum acesso à homologação ou à produção.
+- **Contexto:** com a T03 a T07 concluídas, nenhuma tela antiga sobra. Sobravam a fachada (`restoreDeletedDocument`, sem uso, e o reexport do `mensagemParaTela`), o `services/erros.ts`, a `sessaoAtiva` que só a fachada lia, o nome da "aba" antiga ao lado do id de cada seção e uma cor fora dos tokens.
+- **O que foi feito:**
+  1. **Saídas.** `src/services/` inteiro (`firestoreService.js`, `erros.ts` e `erros.test.ts`) e `src/app/sessaoAtiva.ts`. O `EmpresaLojaGate` deixa de chamar o `definirSessaoAtiva` (as telas recebem a sessão pelos provedores dos módulos). Não sobra nada em `src/components` nem em `src/services`.
+  2. **Seções só pelo id.** `SecaoDef` perde os campos `aba` (o nome da aba das telas antigas) e `subsecoes` (as sub-rotas vêm das abas, `AbaDef`, desde o R-0113); `montarSecoes` só recusa o id repetido. `app/rotas.ts`: o `ehSub` lê as abas declaradas; saem `SUBSECOES`, `abaInternaDaSub`, `subDaAbaInterna`, `ABA_DA_SECAO`, `abaDaSecao` e `secaoDaAba`. O `AppShell` guarda as seções visitadas pelo id e navega por `irParaSecao(secao)` (antes, `handleTabChange` com o nome da aba); a `Navbar` recebe `secaoAtual` e `irParaSecao`. Os `modulo.ui.ts` de vendas, catálogo e precificação e o módulo de exemplo de `tests/extensao/` perdem o `aba:`.
+  3. **Telas das seções.** `app/layout/telasAntigas.ts` vira `telasDasSecoes.ts` (`git mv`, sem mudança no conteúdo): as telas das seções e das abas, sob demanda, e a precarga.
+  4. **Última cor fora dos tokens (DoD-13).** A tela de erro fatal do `src/plataforma/config/ambienteAtual.js` usava `#b91c1c`; agora usa `var(--cor-falha-fatal)`, token novo em `tokens.css` (com o canal `--rgb-vermelho-escuro: 185 28 28`, a mesma cor).
+  5. **Ferramentas.** `scripts/qualidade/caminhosRegras.mjs`: sai a exceção do `src/services/` (e o caso dela em `caminhos.test.ts`). `.prettierignore`: saem `src/components/`, `src/services/` e `src/index.css` (já não existiam). `.size-limit.mjs`: o nome do bloco "Depois do login" deixa de citar a fachada. Comentários que citavam a fachada como atual (`composicao.firebase.ts`, `catalogo/infra/mapperV1.ts`) foram corrigidos.
+- **Mudança visível:** nenhuma (D-18). A cor da tela de erro fatal é a mesma, por token.
+- **DoD-13, medida:**
+  - as 5 listas de `scripts/qualidade/` estão vazias (`{}`): `excecoes-tamanho.json`, `excecoes-estilos.json`, `excecoes-caminhos.json`, `excecoes-colecoes.json` e `linha-de-base-lint.json`;
+  - maior componente: `PromocaoFormModal.tsx`, 216 linhas (limite 300); maior arquivo de outro tipo: `DepositosModal.module.css`, 367 linhas (limite 400);
+  - nenhum `style={{}}` com valor fixo e nenhuma cor fora de `plataforma/ui/estilos/` (`check:estilos` sem exceção);
+  - lint: 0 erros e 0 avisos fora da linha de base, que está vazia (DoD-14; o knip continua só relatório até a F10-T03).
+- **Capturas "depois"** (aceite da F5): `CRODILOJA_CAPTURAS=depois npm run test:visual -- -u` gravou as capturas em `C:\Users\erick\crodiloja-dados\capturas\depois\`, ao lado das "antes" (fora do repositório, D-81). São 182 imagens, o mesmo número das "antes" (36 testes; claro e escuro; tablet, celular em pé e celular deitado). Na 1ª gravação, o login (tema claro) falhou ao fechar o trace do Playwright (`ENOENT` em `test-results`, que o E2E rodando ao mesmo tempo limpou); `-g login -u` gravou de novo: 2 passando.
+- **Execuções:**
+  - `npx tsc --noEmit` sem erros; `npm run -s format:check`: a 1ª rodada recusou o `ambienteAtual.js` (a linha do `cssText` ficou longa com o token), formatado pelo Prettier.
+  - `npx vitest run`: 141 arquivos, 825 testes; na 1ª rodada, com a comparação visual rodando ao mesmo tempo, o `deploy.test.ts` estourou os 5 s (a instabilidade conhecida do R-0046 e do R-0050); sozinho, 10 passando.
+  - `npm run test:visual` (antes de gravar as "depois"): **36 passando**, sem nenhuma diferença contra as capturas "antes" (7,6 min).
+  - `npm run test:e2e` completo: **52 passando** (5,0 min).
+  - `npm run -s check:estilos`, `check:tamanho`, `lint:base`, `check:caminhos` e `check:dependencias` sem exceção; o `verify` roda no pre-commit deste commit.
+  - Bundle (D-79), sem mudar os limites: abertura 128,75 kB (limite 130), depois do login 198,68 (200), total 387,50 (389).
+- **Arquivos:**
   - removidos: `src/services/firestoreService.js`, `src/services/erros.ts`, `src/services/erros.test.ts` e `src/app/sessaoAtiva.ts`;
   - renomeado: `src/app/layout/telasAntigas.ts` → `telasDasSecoes.ts`;
   - alterados: `src/plataforma/registros/modulo.ts`, `abas.test.ts` e `secoes.test.ts`; `src/app/rotas.ts` e `rotas.test.ts`; `src/app/layout/AppShell.tsx` e `Navbar.tsx`; `src/app/gates/EmpresaLojaGate.tsx` e o teste; `src/app/composicao.firebase.ts`; os `modulo.ui.ts` de vendas, catálogo e precificação; `src/modulos/catalogo/infra/mapperV1.ts`; `src/plataforma/config/ambienteAtual.js`; `src/plataforma/ui/estilos/tokens.css`; `tests/extensao/moduloDeExemplo.ts`; `tests/unidade/modulos.test.ts`; `scripts/qualidade/caminhosRegras.mjs`, `caminhos.test.ts` e `excecoes-estilos.json`; `.prettierignore`; `.size-limit.mjs`;
+  - documentação: MAPA (a fachada removida; as linhas de caminhos, erros, sessão, `handleTabChange` e render do `App.jsx`; nenhuma linha da F5 com `planejado`), plano (T08 concluída e F5 concluída) e AGENTS.md §8. A matriz não muda: nenhum item do checklist mudou de teste.
+- **Como verificar:** `npm run verify`; `ls src` (só `app`, `modulos` e `plataforma`); `cat scripts/qualidade/*.json` (todos `{}`); `npm run test:e2e`; `npm run test:visual`.
+- **Como reverter:** `git revert` deste commit (volta a fachada sem uso, a `sessaoAtiva` e o campo `aba`; nenhum dado muda).
 - **De onde continuar:** a F5 está concluída. Falta a release R4 com a UAT (aceite comum da F5), que sai com a próxima release, quando for pedida (D-80). Próxima fase: F6, com a liberação do usuário.
 
 ## R-0117
@@ -3788,6 +3821,7 @@ Copie o bloco abaixo para cada entrada nova.
 - **Branch e commit:** `refactor/arquitetura`, um commit, depois do R-0116; a mensagem traz `(R-0117)`.
 - **Ambiente:** local e emulador. Produção só lida (backup). Nenhuma escrita na homologação ou na produção.
 - **Pedido do usuário (2026-12-14):** "Faça a publicação da r4 e os testes necessários. Prazo vencido deixa uma notificação em tela mas nao bloqueia função. Pode usar os agentes. Não inicie a fase ainda, garanta que a r4 será publicada SEM PERDA DE FUNCIONALIDADE OU BUGS".
+- **D-83 (plano §2.1 e §5.5):** uma empresa `em_teste` depois do `testeAte` continua com o uso normal; o app só mostra um aviso. Responde à pendência do R-0048; entra na F6-T06 e na F6-T10. Nada construído agora.
 - **Backup e semente (só leitura):** `npm run backup:prod -- --rotulo pre-r4-6c8dba0` → `C:\Users\erick\crodiloja-backups\2026-12-14-pre-r4-6c8dba0` (20 arquivos, 1.381.961 bytes; SHA-256 do manifesto `2d02de1dac6059cd88025296577ccfcb6aa7373585021d97282700a317f0704f`; hosting `d8ec8e23013762f2`; 436 documentos: Categorias 15, Colecoes 25, Configuracoes 1, Depositos 3, Eventos 8, Produtos 182, Promocoes 3, RegrasPreco 2, Vendas 197; 4 contas, 1 desabilitada; 0 índices). `npm run seed:gerar -- --tipo ensaio --nome r4-20261214` → `C:\Users\erick\crodiloja-dados\seed\r4-20261214` (e-mails trocados).
 - **Conferência (3 agentes, AGENTS.md §9, cada um com o emulador próprio):**
   1. **Telas R1 × R4** (instância 2, builds de `daf8a3c` e `6c8dba0` sobre a semente real, texto e valores de cada estado comparados linha a linha): 116 estados da titular e 21 da gerente iguais. PDV nas 8 origens (115 produtos ativos, preço por origem, 5 carrinhos × 4 formas, os 3 combos, desconto manual: M6 igual nas duas); Vendas com todas as 197 vendas (195 na lista; por origem, 15 categorias + "sem", 25 coleções + "sem"); Produtos (182, agrupados, 5 formulários, estoque "Todos", filtros, reposição, depósitos, categorias e coleções); Preços e Origens. Única diferença: o botão da linha de estoque "Definir X" virou "X" no R-0114, sem registro.
@@ -9775,3 +9809,51 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:e2e -- acessibilidadeDasJanelas teclado.spec`. No app: só com o Tab e o Enter, registrar uma venda e editar um produto.
 - **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer.
 - **Pendências geradas:** a resposta da Q-39.
+
+## R-0261
+
+**2026-12-30 · F15-T04 · Documentos conferidos contra o código, REGISTRO devolvido e citações corrigidas**
+
+- **Decisões e IDs:**
+  - F15-T04;
+  - AF-39, AF-40 e AF-42 a AF-47;
+  - AF-59, achado durante a tarefa (D-85);
+  - D-92 (devolução do texto apagado do REGISTRO).
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0261)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local. Só o `test:rules` e o `test:e2e` usaram emulador, cada um com o seu. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **REGISTRO, texto devolvido (AF-39, D-92).** As R-0115, R-0116 e R-0117 voltaram ao texto dos commits que as criaram (`2f529b2`, `6c8dba0` e `8103bb8`): 33 linhas a mais (2, 30 e 1) e nenhuma a menos. A alteração não commitada que apagava mais duas linhas da R-0115 foi descartada. É a única exceção ao AGENTS §2.11.
+  2. **REGISTRO, afirmações corrigidas (AF-40).** Estão na lista abaixo. As entradas antigas não foram editadas.
+  3. **Diagnóstico §9 (AF-47, AF-59).** 68 itens ganharam a nota "Mudou na Fx-Tyy", com a entrada correspondente, para as mudanças da F5 à F14 que ninguém tinha anotado. O texto original continua lá, e cada nota foi conferida no código.
+  4. **Matriz (AF-45).** O resumo foi recontado: 109 itens com teste E2E marcado, 106 com passo de UAT e sem E2E, e 7 só com teste de unidade ou de integração, no total de 222. Os testes que não existem deram lugar aos reais, e as descrições antigas foram atualizadas. O VENEDI-09 já tinha sido corrigido na R-0189.
+  5. **MAPA (AF-46).** 40 linhas apontavam para arquivos que mudaram de lugar ou saíram; agora apontam para o destino real.
+  6. **`03-modelo-dados-v2.md` (AF-44, AF-59).** Mapas dos resumos opcionais, teto de 15 no `estoqueDelta` (F11-T02), `estoqueMinimo` (F14-T06) e os dois nomes da auditoria de alertas: `ConfiguracoesAlertas` no app e `ConfiguracaoDeAlertas` nas migrações.
+  7. **`06-revisao-seguranca.md` (AF-43).** M015 publicada (R-0182), 13 de 20 acessos no pior caso da venda e 17 de 20 no da loja, e os números atuais das regras.
+  8. **Plano (AF-42, AF-59).** O pior caso no §5.5 e no RSK-15, o `(R-????)` e os dados sintéticos do E2E na F0-T10, e os providers e gates que existem no §4.2.
+  9. **AGENTS (AF-47).** O `test:integracao` usa o layout `empresas` (§5), e a auditoria vai até o AF-59 (§1). O §8 é atualizado no fim da fase.
+  10. **Código.** Só a marca de um teste E2E, de `@TAXDEP-10` (item que não existe) para `@TAXDEP-07`, e um comentário do `verify.yml`.
+- **Correção de entradas antigas (AF-40).** Vale o que está aqui, no lugar do que a entrada diz:
+  - **R-0104:** dos 21 testes do kit, 11 têm conferência do axe (`Button` 2, `Campos` 3, `Controles` 3 e `Exibicao` 3), e não os 21.
+  - **R-0120:** os mappers não importavam os esquemas. A leitura só passou a ser conferida pelo esquema na F14-T01 (R-0224).
+  - **R-0137:** saíram os repositórios v1 (35 arquivos). Os 7 `mapperV1.ts` e o `plataforma/infra/v1.ts` só saíram na R-0178.
+  - **R-0156:** o `plataforma.mjs` só consulta a política de senha, não a configura. Também não existe `--dry-run`: a simulação é o padrão, e a gravação pede `--aplicar` no emulador e na homologação, ou `--confirmar <código>` com `--backup-antes` na produção.
+  - **R-0159:** as invariantes da equipe só valiam na tela. No caso de uso, valem desde a F12-T03 (R-0204).
+  - **R-0161:** o `PermissaoGate` citado não era usado por nenhuma tela até a R-0228.
+  - **R-0178:** o `knip` deu 0 porque o `knip.json` tratava o `publico/` dos módulos como entrada, o que escondia exports sem uso. A máscara saiu na R-0219.
+  - **R-0181:** a versão instalada do pacote `firebase` é a 13.5.1. O 13.5.0 é o número que o SDK do Firestore mostra no log.
+- **Busca de citações a arquivos (aceite da tarefa).** Um script de rascunho tirou cada caminho citado e o procurou na árvore do repositório:
+  - matriz: nenhuma citação a arquivo inexistente;
+  - MAPA: nenhum destino inexistente. A busca aponta três linhas que não são arquivos do repositório: `test-results/custo-de-leituras.json` (saída gerada pelo teste), `Produtos/id/Versoes` (caminho do Firestore) e `@fontsource/inter` (pacote);
+  - checklist e matriz: os mesmos 222 itens, sem repetidos;
+  - marcas `@ID` dos testes E2E: todas correspondem a um item da matriz com E2E. Seis títulos de teste aparecem abreviados na matriz e foram conferidos à mão.
+- **Mudança visível no app:** nenhuma.
+- **Verificações:**
+  - `npm run test:rules`: 246 aprovados em 16 arquivos, 100,0% das 5.983 expressões;
+  - `npm run test:e2e -- tests/e2e/produtos.spec.ts`: 13 aprovados (só a marca de um título mudou);
+  - `npm run check:registro`: ok; o `verify` roda no pre-commit.
+- **Impacto em dados de produção:** nenhum.
+- **Como verificar:**
+  - `git show 2f529b2:docs/refatoracao/REGISTRO.md` tem a mesma R-0115 do arquivo de hoje; o mesmo vale para a R-0116 no `6c8dba0` e a R-0117 no `8103bb8`;
+  - escolher uma nota "Mudou na" do diagnóstico §9 e abrir a entrada citada.
+- **Como reverter:** `git revert` do commit. Isso apagaria de novo o texto devolvido, então prefira corrigir o documento errado.
+- **Pendências geradas:** nenhuma. O `05-relatorio-final.md` (AF-41) é da F15-T05.

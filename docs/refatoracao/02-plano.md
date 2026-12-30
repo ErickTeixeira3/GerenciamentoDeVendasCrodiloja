@@ -12,7 +12,7 @@
 | [01-diagnostico.md](01-diagnostico.md) | Estado atual, bugs (A1–A10, M1–M21), checklist de regressão com 203 IDs (§9) e inspeção da produção (§10) |
 | [REGISTRO.md](REGISTRO.md) | O que foi feito, passo a passo. Só recebe entradas novas |
 | [MAPA.md](MAPA.md) | Para onde vai cada trecho do código antigo |
-| [08-auditoria-de-conformidade.md](08-auditoria-de-conformidade.md) | Auditoria de 2026-12-21: achados `AF-01` a `AF-47`, cada um ligado à tarefa das fases F11 a F15 que o corrige |
+| [08-auditoria-de-conformidade.md](08-auditoria-de-conformidade.md) | Auditoria de 2026-12-21: achados `AF-01` a `AF-59` (os do `AF-48` em diante são do mapeamento e da execução das fases F14 e F15), cada um ligado à tarefa das fases F11 a F15 que o corrige |
 | [AGENTS.md](../../AGENTS.md) | Regras obrigatórias para qualquer IA que trabalhe no projeto |
 
 ---
@@ -569,9 +569,9 @@ src/
     modulos.ts     lista dos módulos ativos; cada um traz rotas, menus, ações, recursos e extensões (§4.8)
     composicao.ts  raízes de composição (D-72): a do app (Firebase, Auth e registros imutáveis) e a da sessão,
                    criada ao entrar em /e/:e/l/:l e descartada ao sair (repositórios, casos de uso, stores, listeners)
-    providers/     Auth, Tema, I18n, Toast, Confirm, Conexao. O Auth é a porta Autenticacao, com o observarConta
-                   no App.tsx (D-103)
-    gates/         AuthGate, EmpresaLojaGate, VersionGate, ErrorBoundary (o PermissaoGate e o RecursoGate ficam na
+    providers/     Tema e Conexao. A conta é a porta Autenticacao, com o observarConta no App.tsx (D-103); os textos
+                   (t()), os avisos (toast) e a confirmação (confirmDialog) são funções da plataforma, sem provider
+    gates/         EmpresaLojaGate, TermosGate, VersionGate, ErrorBoundary (sem conta, o App.tsx mostra o login; o PermissaoGate e o RecursoGate ficam na
                    plataforma/ui, para as telas dos módulos, F14-T02.d). A escolha da empresa e da loja é a
                    TelaDeEscolha do EmpresaLojaGate, na rota /escolher (o SeletorEmpresaLoja, D-103)
     layout/        AppShell, Navbar, SeletorOrigem, BannersDoShell (a faixa de avisos, com os alertas das fontes
@@ -1122,7 +1122,7 @@ O papel efetivo numa loja é o maior entre o papel na empresa e o papel naquela 
 - **Leituras extras nas regras:**
   - a operação principal usa no máximo 5: membro, empresa, auditoria e, quando há contador do plano, o valor antes e depois (`get` e `getAfter`). A situação das lojas vem da cópia na empresa (`situacaoLojas`), sem mais uma leitura;
   - cada contador e a auditoria usam 1 ou 2, porque só conferem a operação do lote;
-  - a venda grava 5 documentos e fica em 12 acessos no pior caso (venda 4, estoque 3, resumo 2, uso 2, auditoria 1), contra o limite de 20 por lote, e cada contribuidor futuro soma 2 (até 4 cabem). Medido no protótipo (F6-T06.a, R-0121) com a maior venda real: no emulador, as leituras repetidas e as de documentos do próprio lote não contam, e o lote usa 3. As regras seguem o pior caso, porque a documentação do Firestore só garante que "algumas" chamadas vêm do cache (RSK-15).
+  - a venda grava 5 documentos e fica em 13 acessos no pior caso (venda 4, estoque 4, resumo 2, uso 2, auditoria 1), contra o limite de 20 por lote, e cada contribuidor futuro soma 2 (até 3 cabem). O lote que mais usa é o que cria ou encerra uma loja, com 17 (loja 6, empresa 5, uso 4 e duas auditorias). As duas contas estão no cabeçalho gerado do `firestore.rules` (RSK-24). O protótipo (F6-T06.a, R-0121) dava 12 na venda; as conferências da F12 mudaram a conta. Medido com a maior venda real: no emulador, as leituras repetidas e as de documentos do próprio lote não contam, e o lote usa 3. As regras seguem o pior caso, porque a documentação do Firestore só garante que "algumas" chamadas vêm do cache (RSK-15).
 - O App Check é aplicado no nível do serviço (F8-T04).
 - **Testes:**
   - permissão e negação para cada coleção × papel × operação, inclusive com um membro de outra empresa, um membro de outra loja da mesma empresa, uma conta sem empresa, uma empresa suspensa, um recurso desligado e um limite atingido;
@@ -1459,10 +1459,10 @@ Todas leem da raiz e escrevem em `Empresas/crodiloja/…` (dados da empresa) e e
     - O `check:caminhos` está na versão de base: `collection(`, `doc(` e `collectionGroup(` só em `plataforma/infra`. A F3-T08 o completa.
     - O hook de pre-commit roda o `verify`. O gitleaks roda à mão (`npm run check:segredos`) até a F8-T06.
 - **F0-T10 · CI (GitHub Actions) rodando `verify`.** Resp.: IA.
-  - O CI roda o `verify`, o `check:registro` (DoD-21) e o `test:rules` com dados sintéticos. O E2E, que usa a semente, roda localmente.
+  - O CI roda o `verify`, o `check:registro` (DoD-21) e o `test:rules` com dados sintéticos. O E2E, com os dados sintéticos de `tests/e2e/suporte/dados.ts`, roda localmente.
   - O CI não faz deploy e não tem segredos.
   - Liberado pela D-40: a branch de refatoração já pode ir para o GitHub.
-  - Status: concluída (R-0022). `.github/workflows/verify.yml`, com dois jobs: `verify` + `check:registro`, e `test:rules`. O `check:registro` (`npm run check:registro`) confere a sequência e o índice do REGISTRO e que todo commit desde o `e08771e` cita uma entrada existente; `(R-0115)` só vale em `agente/*`.
+  - Status: concluída (R-0022). `.github/workflows/verify.yml`, com dois jobs: `verify` + `check:registro`, e `test:rules`. O `check:registro` (`npm run check:registro`) confere a sequência e o índice do REGISTRO e que todo commit desde o `e08771e` cita uma entrada existente; `(R-????)` só vale em `agente/*`.
 - **F0-T11 · Deploy com trava.** Resp.: IA.
   - Fazer:
     - `predeploy: npm run build` (hoje o deploy não roda o build);
@@ -2547,20 +2547,20 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T03.c:** as abas e os campos do kit;
     - **T03.d:** o uso só com o teclado, o axe em cada tela e janela e os nomes acessíveis.
   - Status: concluída (T03.a: R-0257; T03.b: R-0258; T03.c: R-0259; T03.d: R-0260).
-- **F15-T04 · Documentos** (AF-39, AF-40, AF-42 a AF-47, D-92).
+- **F15-T04 · Documentos** (AF-39, AF-40, AF-42 a AF-47, AF-59, D-92).
   - **REGISTRO:** conforme a D-92, devolver o texto original das R-0115, R-0116 e R-0117 a partir do histórico do git e descartar a alteração não commitada que apaga linhas da R-0115; mais uma entrada nova que corrige as afirmações do AF-40.
   - **Matriz:** o resumo, os testes que não existem e o VENEDI-09.
   - **MAPA:** cada destino conferido contra a árvore de arquivos.
-  - **Diagnóstico §9:** com o que mudou na F7.
+  - **Diagnóstico §9:** com o que mudou na F7 e, pelo AF-59, com o que as outras fases mudaram e ninguém anotou.
   - **Outros documentos:** `03-modelo-dados-v2.md`, `06-revisao-seguranca.md` e o AGENTS §5 (`test:integracao`).
   - **Plano:**
-    - o pior caso de 17 acessos no §5.5 e no RSK-15;
+    - o pior caso no §5.5 e no RSK-15 (na auditoria, 17 na venda; depois da F12, 13 na venda e 17 na loja);
     - `(R-????)` na F0-T10;
     - os dados sintéticos do E2E.
   - **Aceite:**
     - `check:registro` verde;
     - nenhuma citação a arquivo inexistente na matriz e no MAPA, conferida por um script ou por uma busca registrada.
-  - Status: planejada.
+  - Status: concluída (R-0261). A busca, com o resultado, está na entrada.
 - **F15-T05 · Auditoria final de conformidade** (AF-41, DoD-29).
   - **Auditoria nova e independente:** confronta o plano, o REGISTRO e o código sem partir das conclusões desta.
   - **Achados:** cada `AF-xx` tem a tarefa e o teste que o fecharam, ou a decisão que o aceitou.
@@ -2697,7 +2697,7 @@ A meta da DoD-17 é usar no máximo 40% da cota. No pico, uma loja do porte da C
 | RSK-12 | O repositório é público (D-40) e os documentos contêm dados de negócio | Nunca commitar backups, sementes, segredos ou e-mails completos; gitleaks (F8-T06); revisão final de segurança (F10-T07) |
 | RSK-13 | Vazamento de dados entre empresas ou entre lojas | Verificação de membro em toda regra, construtor único de caminhos, testes de isolamento nas regras e no E2E com duas empresas e duas lojas, e cache local apagado na troca de conta (DoD-25) |
 | RSK-14 | Uma empresa consome a cota de todas | Monitor de cota, contadores de uso por empresa, limites do plano (D-59) e Blaze com alerta antes da segunda loja (D-50) |
-| RSK-15 | O limite de 20 acessos das regras por lote estoura na venda (5 documentos) | Contadores e auditoria só conferem a operação do lote (D-74), o que deixa a venda em 12 acessos no pior caso. **Medido no protótipo (F6-T06.a, R-0121):** 12 no pior caso, 3 no emulador, com a maior venda real (7 itens, 1 depósito); +2 por contribuidor, até 4 no pior caso. A saída não é necessária; a T06.b mantém um teste de folga sobre as regras geradas. Se um dia passar, o contador de vendas do mês sai do lote e passa a ser calculado pelos resumos, sem mudar o resto |
+| RSK-15 | O limite de 20 acessos das regras por lote estoura na venda (5 documentos) | Contadores e auditoria só conferem a operação do lote (D-74), o que deixa a venda em 13 acessos no pior caso, e o lote que cria ou encerra uma loja em 17 (cabeçalho do `firestore.rules`; RSK-24). **Medido no protótipo (F6-T06.a, R-0121):** a venda em 12 no pior caso, antes das conferências da F12, e 3 no emulador, com a maior venda real (7 itens, 1 depósito); +2 por contribuidor, até 3 no pior caso de hoje. A saída não é necessária; a T06.b mantém um teste de folga sobre as regras geradas. Se um dia passar, o contador de vendas do mês sai do lote e passa a ser calculado pelos resumos, sem mudar o resto |
 | RSK-16 | A reversão depois da virada perde o que foi feito no modelo novo | `reverter-corte.mjs` ensaiado na homologação, janela sem feira e raiz intacta (§6.1) |
 | RSK-17 | A arquitetura modular atrasa a entrega ou vira burocracia | "Prepare, não construa" (AGENTS.md, regra 14): um módulo só nasce com código real, os registros são mapas tipados simples, e cada fase continua entregando valor |
 | RSK-18 | Contadores de uso e resumos divergem dos dados (falha, sincronização offline, script) | Incremento no mesmo lote da operação, invariantes no `audit:invariantes` (§5.3) e script de recálculo com simulação |
