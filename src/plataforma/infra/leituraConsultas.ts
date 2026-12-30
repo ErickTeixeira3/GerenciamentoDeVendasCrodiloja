@@ -99,6 +99,12 @@ function valorDoCampo(dados: Dados, campo: string): unknown {
     .reduce<unknown>((v, parte) => (v && typeof v === 'object' ? (v as Dados)[parte] : undefined), dados);
 }
 
+/** O tipo do valor para o Firestore: a faixa (`<`, `<=`, `>`, `>=`) só compara valores do mesmo tipo. */
+const tipoDoValor = (v: unknown): string =>
+  typeof v === 'object' && normalizarComparavel(v) !== v ? 'data' : typeof v;
+
+const FAIXA: ReadonlySet<string> = new Set(['<', '<=', '>', '>=']);
+
 export function casaFiltroDocumento(doc: DocumentoLido, f: FiltroDeLeitura): boolean {
   const brutoA = f.campo === '__name__' ? doc.id : valorDoCampo(doc.dados, f.campo);
   const a = normalizarComparavel(brutoA);
@@ -115,6 +121,7 @@ export function casaFiltroDocumento(doc: DocumentoLido, f: FiltroDeLeitura): boo
     return Array.isArray(f.valor) && f.valor.some((alvo) => normalizarComparavel(alvo) === a);
   }
   if (a === undefined || a === null || b === undefined || b === null) return false;
+  if (tipoDoValor(brutoA) !== tipoDoValor(f.valor)) return false;
   if (f.op === '<=') return (a as number | string) <= (b as number | string);
   if (f.op === '>=') return (a as number | string) >= (b as number | string);
   if (f.op === '<') return (a as number | string) < (b as number | string);
@@ -132,4 +139,29 @@ export function ordenarDocumentos(
     const vb = ordem.campo === '__name__' ? b.id : b.dados[ordem.campo];
     return sinal * compararValores(va, vb);
   });
+}
+
+/**
+ * A ordem de uma consulta do Firestore, para o leitor em memória (F15-T01, AF-35): a pedida e depois os campos das
+ * faixas; quem não tem o campo fica de fora, e o empate sai pelo id, no mesmo sentido. A lista que sai do cache do
+ * aparelho usa `ordenarDocumentos`, que não tira ninguém.
+ */
+export function ordenarComoConsulta(
+  documentos: readonly DocumentoLido[],
+  filtros: readonly FiltroDeLeitura[],
+  ordem: OrdemDaLeitura | null | undefined,
+): DocumentoLido[] {
+  const faixas = filtros.filter((f) => FAIXA.has(f.op)).map((f) => f.campo);
+  const campos = [...new Set([...(ordem ? [ordem.campo] : []), ...faixas])].filter((c) => c !== '__name__');
+  const sinal = ordem?.direcao === 'desc' ? -1 : 1;
+  const comparar = (a: DocumentoLido, b: DocumentoLido): number => {
+    for (const campo of campos) {
+      const diferenca = compararValores(valorDoCampo(a.dados, campo), valorDoCampo(b.dados, campo));
+      if (diferenca !== 0) return diferenca;
+    }
+    return compararValores(a.id, b.id);
+  };
+  return documentos
+    .filter((d) => campos.every((campo) => valorDoCampo(d.dados, campo) !== undefined))
+    .sort((a, b) => sinal * comparar(a, b));
 }

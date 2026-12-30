@@ -71,12 +71,13 @@ describe('leitor em memória', () => {
       () => undefined,
     );
     await aguardarAvisos();
-    expect(entregas).toEqual([['b', 'a', 'c']]);
+    // F15-T01 (AF-35): como no Firestore, quem não tem o campo da ordem fica de fora (antes, o `c` vinha no fim).
+    expect(entregas).toEqual([['b', 'a']]);
 
     const lote = ctx.unidadeDeTrabalho.lote();
     lote.criar({ colecao: 'loja/Vendas', id: 'd' }, { criadoEm: new Date('2026-12-03T00:00:00Z') });
     lote.enviar();
-    expect(entregas.at(-1)).toEqual(['d', 'b', 'a', 'c']);
+    expect(entregas.at(-1)).toEqual(['d', 'b', 'a']);
 
     cancelar();
     banco.semear(`${VENDAS}/e`, {});

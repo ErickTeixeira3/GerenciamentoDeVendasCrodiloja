@@ -275,6 +275,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0249](#r-0249) | 2026-12-29 | F14-T07.c | As regras de gravação da precificação, das promoções e dos pagamentos saem da infra para os casos de uso de cada `aplicacao/`, com teste em memória; o lote com confirmação e a edição sobre o cache passam para `plataforma/aplicacao` (AF-33; D-72) | Não |
 | [R-0250](#r-0250) | 2026-12-29 | F14-T07.d | O documento `Empresas` é lido num lugar só (`empresaDoDocumento`, na plataforma) pelos 5 leitores do AF-53 e por mais 3 leituras do módulo empresa; o admin usa a regra do `testeAte` da plataforma; o `Usuarios/{uid}` já estava num lugar só; F14-T07 concluída (AF-33, AF-53; D-72) | Não |
 | [R-0251](#r-0251) | 2026-12-29 | F14 | Fechamento da F14: portões no `76ddbb6` (verify, regras 100%, integração, E2E, knip, gitleaks e bundle), homologação publicada (Hosting `0b31fcae296668b3`, ruleset `200c5e34-…`) com fumaça, e §8 do AGENTS.md; a produção não muda (D-99) | Não |
+| [R-0252](#r-0252) | 2026-12-30 | F15-T01.a | Suíte de contrato das portas da plataforma: os mesmos 38 casos no adaptador em memória e no Firestore do emulador; o adaptador em memória passa a recusar o dado que o Firestore recusa e a ordenar e filtrar como ele (AF-35, DoD-15) | Não |
 
 ## Modelo de entrada
 
@@ -9401,3 +9402,48 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `https://crodiloja-hml.web.app` mostra `v2.0.3+76ddbb6` no login.
 - **Como reverter (homologação):** `firebase hosting:clone crodiloja-hml@586b3fed00f4cb04 crodiloja-hml:live` (menos de 1 minuto) e, para as regras, publicar o `firestore.rules` do `02f5299` (`git show 02f5299:firestore.rules`) com `npm run deploy:hml -- --so firestore:rules` a partir daquele commit.
 - **Pendências geradas:** a F15, com o "pode começar" do usuário; o push dos commits da F14, quando o usuário pedir.
+
+## R-0252
+
+**2026-12-30 · F15-T01.a · Suíte de contrato das portas da plataforma, em memória e no emulador, e o adaptador em memória alinhado ao Firestore (AF-35, DoD-15)**
+
+- **Decisões e IDs:**
+  - F15-T01, subtarefa a: "Suíte de contrato: uma por porta, rodando no adaptador em memória e no Firestore do emulador";
+  - AF-35: "não há suíte comum aos adaptadores em memória e Firestore";
+  - DoD-15: "cada adaptador passa numa suíte de contrato que roda em memória e no emulador";
+  - liberação do usuário em 2026-12-30 ("pode começar a fase 15 pela T01, com as recomendações"), com o recorte recomendado: a suíte vale para as portas que rodam nos dois bancos. As demais têm uma implementação só.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0252)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emulador próprio (`demo-teste-9`). Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Suíte de contrato** (`tests/suporte/contrato/`, 38 casos): `ambiente.ts` (o que cada adaptador oferece ao contrato, e as coleções dele), `unidadeDeTrabalho.ts`, `leitor.ts` e `portasBase.ts`.
+     - Portas com os dois adaptadores: `UnidadeDeTrabalho` (lote e transação), `Leitor`, `LeituraDasParticipacoesV2` e `FonteDeDados` (a sessão da loja, a da empresa e a global).
+     - Portas-base, montadas sobre elas: `EntidadesV2`, `RegistrosV2`, `ContadoresV2`, `ContadorDeUso` e `LimitesDoPlano`.
+  2. **Quem a roda:** `tests/unidade/contratoEmMemoria.test.ts` (no `verify`) e `tests/integracao/contrato.test.ts` (no `test:integracao`). Os dois já rodam no CI, sem mudar o workflow. No emulador, o aparelho entra como dono do banco: ali se testa o adaptador, e não as regras, que têm os testes delas.
+  3. **Adaptador em memória alinhado ao Firestore.** Na primeira execução, com a memória como estava, 15 dos 38 casos falharam nela. No emulador falharam 3, por suposições erradas da própria suíte, corrigidas (uma delas: o Firestore não aceita a ordem decrescente pelo id). Em `src/plataforma/infra/unidadeDeTrabalho/memoria.ts`, `leituraConsultas.ts` e `leitura.ts`:
+     - o dado que o Firestore recusa (`undefined`, lista dentro de lista, hora do servidor ou incremento dentro de lista) vira `dados.invalidos`, sem gravar nada do lote. Antes, a memória o aceitava, e um caso de uso com esse defeito passaria nos testes de unidade e falharia no app;
+     - o erro lançado no meio da transação, e a coleção ou o id recusado ao montar o lote, viram falha traduzida. Antes, a memória lançava;
+     - mesclar um mapa vazio troca o mapa que existe. Antes, não mudava nada;
+     - na consulta, quem não tem o campo da ordem fica de fora, o empate sai pelo id no mesmo sentido, a faixa sem ordem vem pela ordem do campo filtrado, e a faixa só compara valores do mesmo tipo.
+  4. **`tests/integracao/suporte.ts`:** o `apagarDocumentos` saiu de dentro do `limparEmulador`.
+- **Diferenças que ficam, de propósito** (no cabeçalho do `ambiente.ts`):
+  - `criar` sobre um documento que existe: a memória recusa, como as regras. No Firestore, quem recusa são as regras;
+  - a memória recusa o lote no `enviar()`, e o Firestore, na resposta do servidor. O contrato olha o resultado final;
+  - sem rede, a transação e a leitura do servidor: já cobertas no emulador por `casosDeUso.test.ts`, `limites.test.ts` e `falhasDeLeitura.test.ts`.
+- **Fora da suíte:** a porta `Autenticacao`, que não é do Firestore. Os adaptadores dela (Firebase, com o SDK simulado, e memória) são testados em `src/plataforma/infra/auth/autenticacao.test.ts`.
+- **O app não muda:** os arquivos alterados em `src/` são do adaptador em memória, que só os testes e o `scripts/admin/empresa.ts` usam. O `ordenarDocumentos`, que o app usa na lista que sai do cache, ficou como estava.
+- **Mudança visível:** nenhuma.
+- **Testes:**
+  - 38 casos novos em cada adaptador;
+  - `src/plataforma/infra/leitura.test.ts`: um teste esperava na lista ordenada o documento sem o campo da ordem, o que o Firestore não faz. A expectativa foi corrigida;
+  - com a memória mais rígida, nenhum outro teste mudou: nenhum caso de uso testado gravava dado inválido.
+- **Verificações:**
+  - `vitest run`: 260 arquivos e 1.442 testes aprovados;
+  - `npm run test:integracao`: 11 arquivos e 96 testes aprovados (91 s);
+  - `typecheck`, `lint:base`, `format:check`, `check:tamanho`, `check:caminhos`, `check:dependencias` e `knip`: ok;
+  - o `verify` roda no pre-commit.
+- **O que se aprendeu:** com a pasta aberta em `c:` minúsculo, como o terminal do VS Code a abre, o Vitest carrega duas cópias de si mesmo e falha com "failed to find the runner", em qualquer teste. Basta entrar na pasta por `C:` maiúsculo.
+- **MAPA:** a linha "Testes: não havia".
+- **Impacto em dados de produção:** nenhum.
+- **Como verificar:** `npx vitest run tests/unidade/contratoEmMemoria.test.ts` e `npm run test:integracao -- contrato`.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma. Faltam na T01 a cobertura por módulo e os testes dos fluxos que as regras recusam (T01.b).

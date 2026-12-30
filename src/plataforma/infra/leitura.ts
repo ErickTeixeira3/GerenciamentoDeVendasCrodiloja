@@ -31,7 +31,7 @@ import {
   casaFiltroDocumento,
   compararValores,
   montarRestricoesFirestore,
-  ordenarDocumentos,
+  ordenarComoConsulta,
   paginaDosDocumentos,
   type AoFalhar,
   type DocumentoLido,
@@ -340,8 +340,9 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
     filtros: readonly FiltroDeLeitura[],
     ordem: OrdemDaLeitura | null | undefined,
   ) =>
-    ordenarDocumentos(
+    ordenarComoConsulta(
       daColecao(chave).filter((d) => filtros.every((f) => casaFiltroDocumento(d, f))),
+      filtros,
       ordem,
     );
 
@@ -354,7 +355,7 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
     );
 
   return {
-    ouvirColecao: (chave, ordem, aoMudar) => ouvir(() => aoMudar(ordenarDocumentos(daColecao(chave), ordem))),
+    ouvirColecao: (chave, ordem, aoMudar) => ouvir(() => aoMudar(filtrarEOrdenar(chave, [], ordem))),
     ouvirColecaoComFiltros: (chave, filtros, ordem, aoMudar) =>
       ouvir(() => aoMudar(filtrarEOrdenar(chave, filtros, ordem))),
     ouvirColecaoNoCache: (chave, aoMudar) => ouvir(() => aoMudar(daColecao(chave))),

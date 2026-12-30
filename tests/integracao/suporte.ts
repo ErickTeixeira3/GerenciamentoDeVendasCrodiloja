@@ -127,12 +127,17 @@ export function metaV2(versao = 1) {
   };
 }
 
-/** Apaga todos os documentos do emulador (somente Firestore) e recarrega a empresa/loja/membro base v2. */
-export async function limparEmulador(): Promise<void> {
+/** Apaga todos os documentos do emulador (somente Firestore). */
+export async function apagarDocumentos(): Promise<void> {
   const resposta = await fetch(`http://${host}:${port}/emulator/v1/projects/${projeto}/databases/(default)/documents`, {
     method: 'DELETE',
   });
   if (!resposta.ok) throw new Error(`Falha ao limpar o emulador: ${resposta.status}`);
+}
+
+/** Apaga todos os documentos do emulador (somente Firestore) e recarrega a empresa/loja/membro base v2. */
+export async function limparEmulador(): Promise<void> {
+  await apagarDocumentos();
   const agora = new Date();
   const meta = metaV2();
   const plano = {
