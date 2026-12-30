@@ -12,7 +12,7 @@
 | [01-diagnostico.md](01-diagnostico.md) | Estado atual, bugs (A1–A10, M1–M21), checklist de regressão com 203 IDs (§9) e inspeção da produção (§10) |
 | [REGISTRO.md](REGISTRO.md) | O que foi feito, passo a passo. Só recebe entradas novas |
 | [MAPA.md](MAPA.md) | Para onde vai cada trecho do código antigo |
-| [08-auditoria-de-conformidade.md](08-auditoria-de-conformidade.md) | Auditoria de 2026-12-21: achados `AF-01` a `AF-59` (os do `AF-48` em diante são do mapeamento e da execução das fases F14 e F15), cada um ligado à tarefa das fases F11 a F15 que o corrige |
+| [08-auditoria-de-conformidade.md](08-auditoria-de-conformidade.md) | Auditoria de 2026-12-21: achados `AF-01` a `AF-79` (os do `AF-48` ao `AF-59` são do mapeamento e da execução das fases F14 e F15; os do `AF-60` em diante, da auditoria final, F15-T05), cada um ligado à tarefa das fases F11 a F15 que o corrige |
 | [AGENTS.md](../../AGENTS.md) | Regras obrigatórias para qualquer IA que trabalhe no projeto |
 
 ---
@@ -413,6 +413,10 @@ Respostas do usuário em 2026-12-07 (primeira rodada) e 2026-12-08 (da segunda �
 - **Q-39 · Cor dos três botões principais no tema claro** (AF-58, DoD-20). "Entrar no Sistema", a barra do carrinho no celular e "Finalizar" têm texto branco sobre um degradê azul-claro. O contraste vai de 2,1:1 a 4,1:1, e a WCAG AA pede 4,5:1. O axe não avalia texto sobre degradê, e a D-106 mantém os botões como estão; por isso a F15-T03.d não mexeu neles.
   - (a) Trocar o degradê pelos tokens da cor primária (`--primary` e `--primary-hover`): no tema claro, os três ficam no azul mais escuro que os outros botões já usam (5,9:1 ou mais). No escuro, o degradê é o mesmo de hoje, e só o texto branco da barra e do "Finalizar" passa a escuro. **Recomendada.**
   - (b) Manter como está e registrar a exceção na DoD-20.
+- **Q-40 · Quem lê o estoque de outra loja da mesma empresa** (AF-71, D-25, D-56, D-58). O estoque é da empresa (D-58), e hoje qualquer membro lê os depósitos, os saldos e os movimentos de todas as lojas dela. Pela D-25 e pela D-56, cada membro só acessa as lojas em que tem papel. Sem efeito enquanto a Crodiloja tiver uma loja só.
+  - (a) O gerente de loja e o vendedor leem só o estoque dos depósitos das suas lojas; o titular e o gerente da empresa leem tudo, como na equipe (D-94). É feito numa tarefa própria, antes da segunda loja. **Recomendada.**
+  - (b) Todo membro continua lendo o estoque da empresa inteira, o que fica registrado como decisão.
+- **Q-41 · Textos dos Termos de Uso e da Política de Privacidade** (AF-78, D-49, F8-T13). O app pede o aceite de textos provisórios, de uma frase cada. Os textos finais são seus. Quando existirem, a versão do documento sobe, e cada conta aceita de novo.
 
 As Q-29 a Q-31 e a S-13 foram respondidas em 2026-12-08. As Q-32 a Q-38, abertas pela auditoria de conformidade (R-0183), foram respondidas em 2026-12-21: todas seguem a recomendação da IA (D-88 a D-94, R-0184). Veja o §2.4.
 
@@ -2561,7 +2565,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - `check:registro` verde;
     - nenhuma citação a arquivo inexistente na matriz e no MAPA, conferida por um script ou por uma busca registrada.
   - Status: concluída (R-0261). A busca, com o resultado, está na entrada.
-- **F15-T05 · Auditoria final de conformidade** (AF-41, DoD-29).
+- **F15-T05 · Auditoria final de conformidade** (AF-41, AF-60 a AF-79, DoD-29).
   - **Auditoria nova e independente:** confronta o plano, o REGISTRO e o código sem partir das conclusões desta.
   - **Achados:** cada `AF-xx` tem a tarefa e o teste que o fecharam, ou a decisão que o aceitou.
   - **`audit:tudo`:** roda com backup.
@@ -2569,7 +2573,17 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Aceite:**
     - nenhum desvio sem registro;
     - o que aparecer de novo vira um `AF` novo, com tarefa, antes da T06.
-  - Status: planejada.
+  - **Em nove subtarefas,** cada uma com commit e entrada do REGISTRO:
+    - **T05.a:** a auditoria e o registro dos 20 achados novos (08, §3.7);
+    - **T05.b:** a edição de venda, as quantidades e o carrinho (AF-60, AF-61, AF-68);
+    - **T05.c:** as consultas sem rede e o custo dos filtros combinados (AF-62, AF-63);
+    - **T05.d:** a atualização do app, a abertura sem rede, o modo só leitura, as falhas de tela, os textos e a troca de loja (AF-64 a AF-67, AF-69, AF-70);
+    - **T05.e:** as regras do estoque e as auditorias dos dados (AF-71, AF-72);
+    - **T05.f:** o rollback, a versão mínima, a `main` e o CSV (AF-73, AF-74);
+    - **T05.g:** os encaixes de extensão, as sobras e as promessas sem código (AF-76 a AF-78);
+    - **T05.h:** as regras de empresa e de admin na `aplicacao` (AF-75);
+    - **T05.i:** os documentos, a restauração ensaiada, o `audit:tudo` e o relatório final (AF-41, AF-79).
+  - Status: em andamento (T05.a: R-0262).
 - **F15-T06 · Release R12 (`v2.1.0`), UAT e fechamento** (DoD-24; R11 até a D-99).
   - Roteiro do §9:
     1. roteiro de UAT (`07-roteiro-uat-final.md`) atualizado com os fluxos corrigidos;

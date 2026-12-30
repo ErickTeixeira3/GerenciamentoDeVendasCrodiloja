@@ -285,6 +285,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0259](#r-0259) | 2026-12-30 | F15-T03.c | `Tabs` nas cinco barras de abas e `Field` nos 41 campos das telas; abas que não encolhem nem passam da tela no celular; `autoComplete` no login e no convite | Não |
 | [R-0260](#r-0260) | 2026-12-30 | F15-T03.d | Axe em cada tela, aba e janela e uso só com o teclado em cada seção, nos dois temas (AF-37, AF-58; SHELL-43): contraste, alvos das origens e nomes dos botões das listas corrigidos; Q-39 aberta (degradê dos três botões principais) | Não |
 | [R-0261](#r-0261) | 2026-12-30 | F15-T04 | Documentos conferidos contra o código: texto apagado das R-0115, R-0116 e R-0117 devolvido (D-92), oito afirmações de entradas antigas corrigidas (AF-40), checklist, matriz, MAPA, modelo de dados, segurança e plano atualizados (AF-42 a AF-47, AF-59) | Não |
+| [R-0262](#r-0262) | 2026-12-30 | F15-T05.a | Auditoria final: seis análises independentes sobre o `96c5d15`, 20 achados novos (AF-60 a AF-79), nove subtarefas na F15-T05 e as perguntas Q-40 e Q-41; dados de produção conferidos sem erro no backup do dia | Não |
 
 ## Modelo de entrada
 
@@ -9857,3 +9858,34 @@ Copie o bloco abaixo para cada entrada nova.
   - escolher uma nota "Mudou na" do diagnóstico §9 e abrir a entrada citada.
 - **Como reverter:** `git revert` do commit. Isso apagaria de novo o texto devolvido, então prefira corrigir o documento errado.
 - **Pendências geradas:** nenhuma. O `05-relatorio-final.md` (AF-41) é da F15-T05.
+
+## R-0262
+
+**2026-12-30 · F15-T05.a · Auditoria final: 20 achados novos, com tarefa para cada um, antes da R12**
+
+- **Decisões e IDs:**
+  - F15-T05, subtarefa a;
+  - DoD-29 e D-85 (achado novo vira `AF`, com tarefa);
+  - AF-60 a AF-79, novos;
+  - Q-40 e Q-41, abertas.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0262)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local, só leitura. As auditorias de dados rodaram sobre o backup `2026-12-30-f15-completo`, feito mais cedo (R-0254). Nada foi lido da produção nesta subtarefa.
+- **O que foi feito:**
+  1. **Seis análises independentes** sobre o commit `96c5d15`, cada uma por um agente que não recebeu as conclusões anteriores: dados e regras; vendas, estoque e catálogo; arquitetura e testes; telas, sessão e checklist; operação e documentos; decisões e tarefas.
+  2. **Conferência:** li no código os trechos dos achados com efeito no app e nas regras. Os outros são conferidos na subtarefa que os corrige. Os achados repetidos entre as análises foram juntados.
+  3. **Registro:** `08-auditoria-de-conformidade.md` §3.7 e §6. No plano, a F15-T05 passa a ter nove subtarefas, e o §2.5 ganha a Q-40 (quem lê o estoque de outra loja) e a Q-41 (textos dos termos).
+- **O que a auditoria mostrou:**
+  - **AF-01 a AF-59:** fechados, com três restos. O modo só leitura (AF-17) falha em dois pontos (AF-66); as leituras sem rede (AF-31 e AF-51), nas consultas (AF-62); e as regras de empresa e de admin (AF-33) continuam na `infra` (AF-75). O AF-41 é da subtarefa i.
+  - **Mais importantes entre os novos:** a edição de uma venda sem regra pode mudar o total (AF-60); sem rede, o lucro pode sair incompleto (AF-62); e o "Atualizar agora" não atualiza o app instalado (AF-64).
+  - **Efeito na R12:** a v2.0.3 em produção tem o AF-64. Se a R12 subisse a versão mínima, os tablets ficariam presos na tela de atualização.
+- **Dados de produção,** no backup do dia:
+  - `audit:schema`: 1.932 documentos v2, 0 erros; os 436 da raiz v1 continuam arquivados;
+  - `audit:invariantes`: ok;
+  - `audit:recalcular`: 0 contadores diferentes;
+  - nenhuma venda atingida pelo AF-60 ou pelo AF-61.
+- **Mudança visível no app:** nenhuma.
+- **Impacto em dados de produção:** nenhum.
+- **Verificações:** `npm run check:registro`: ok; o `verify` roda no pre-commit.
+- **Como verificar:** ler o §3.7 da auditoria e abrir os arquivos citados em cada achado no commit `96c5d15`.
+- **Como reverter:** `git revert` do commit. São só documentos.
+- **Pendências geradas:** as subtarefas b a i da F15-T05 e as respostas da Q-39, da Q-40 e da Q-41.

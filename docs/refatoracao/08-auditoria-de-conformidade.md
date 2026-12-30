@@ -601,6 +601,147 @@ Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pon
 - **Efeito:** quem investiga um bug pelo checklist (AGENTS §7, passo 4) toma por defeito o que é o comportamento certo de hoje.
 - **Tarefa:** F15-T04.
 
+### 3.7 Achados da auditoria final (2026-12-30, F15-T05, R-0262)
+
+Seis análises só de leitura, feitas por agentes que não participaram das correções, confrontaram de novo o plano, o REGISTRO e o código no commit `96c5d15`. Cada uma cobriu uma área: dados e regras; vendas, estoque e catálogo; arquitetura e testes; telas, sessão e checklist; operação e documentos; decisões e tarefas. O coordenador conferiu no código os achados com efeito no app e nas regras; os outros são conferidos na subtarefa que os corrige.
+
+Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do backup `2026-12-30-f15-completo`, uma só usa o contexto novo e está cancelada, e nenhuma das duas regras de preço tem desconto ou comissão.
+
+**AF-60 · A edição de venda usa preços, comissões e custos que não valiam na venda.**
+- **Onde:**
+  - `src/app/layout/edicaoDeVenda.ts`: a venda gravada sem regra (`contextoPreco.regra` nulo) é tratada como se faltasse o dado, e a edição procura uma regra da origem;
+  - `src/modulos/precificacao/infra/repositoriosV2.ts` (`lerVigenteComVersaoEm`): aceita uma regra pausada, excluída ou criada depois da venda;
+  - `src/modulos/vendas/dominio/edicao/edicaoV2Legado.ts` (`comissaoParaCalculo`): sem regra com comissão, mantém o valor gravado e esvazia `comissoes[]`;
+  - `src/modulos/vendas/ui/historico/editar/useEditarVenda.ts` (`adicionar`): o produto incluído entra com o custo de hoje.
+- **Contraria:** D-13, D-14, D-15 e D-29; plano §5.6 e §5.7.
+- **Efeito:** corrigir só a observação de uma venda de R$ 100,00 sem regra pode levar o total a R$ 90,00 e criar comissão. A comissão mantida sem `comissoes[]` faz o `audit:invariantes` falhar. O custo errado só muda o lucro mostrado na tela.
+- **Tarefa:** F15-T05.b.
+
+**AF-61 · Campos de quantidade aceitam o que não devem.**
+- **Onde:**
+  - `ItensDaEdicao.tsx` e `alterarQuantidadeEditavel`: uma quantidade com casa decimal derruba a tela de edição;
+  - `src/modulos/estoque/ui/slots/SlotDefinirEstoque.tsx`: o campo vazio vale 0 e zera o saldo do depósito.
+- **Contraria:** D-33; VENEDI-05, PROD-18 e EST-08.
+- **Tarefa:** F15-T05.b.
+
+**AF-62 · Sem rede, uma consulta devolve o que está no aparelho como se fosse o resultado completo.**
+- **Onde:** `src/plataforma/infra/leitura.ts` (`consultarSnapshots`). Sem rede, o `getDocs` não falha: devolve o cache, vazio ou parcial, com `fromCache`. O código e o teste supunham uma falha.
+- **Contraria:** AF-31, AF-51 e a R-0240, que diz que a leitura falha em vez de devolver `[]`.
+- **Efeito, sem rede:** o "Calcular lucro" soma só as vendas do aparelho; a equipe, os convites e os movimentos do produto aparecem vazios ou incompletos, sem aviso; e a ordem das categorias do PDV, gravada para o dia inteiro, pode ficar errada até o dia seguinte.
+- **Tarefa:** F15-T05.c.
+
+**AF-63 · Com filtros combinados, cada venda relê a página e o período inteiro do histórico.**
+- **Onde:** `useHistorico.ts`, `agregacaoResumos.ts` (modo `local`) e `consultaVendasV2.ts`. Acontece com origem mais categoria ou coleção, com categoria mais coleção, e com "Sem categoria" ou "Sem coleção".
+- **Contraria:** plano §10 e F9-T02, que pedia uma medição antes; DoD-17.
+- **Efeito:** no pico real da loja, de 3 mil a 10 mil leituras por dia num aparelho. Na escala do §10, pode passar da cota de 50 mil. O §10 e o E2E de custo não contam esse caso.
+- **Tarefa:** F15-T05.c.
+
+**AF-64 · O "Atualizar agora" da versão mínima não atualiza o app instalado.**
+- **Onde:** `src/app/gates/VersionGate.tsx` só recarrega a página. Com o service worker ativo, a recarga traz de novo a versão antiga; quem ativa a nova é o `aplicarAtualizacao` (`src/app/pwa.ts`), chamado só pelo aviso do `AppShell`, que o gate esconde.
+- **Contraria:** D-44, D-86 e a finalidade do SHELL-29.
+- **Efeito:** o tablet fica preso na tela "Atualização necessária" até alguém fechar o app por completo. **A v2.0.3, em produção, tem o defeito:** subir o `versaoMinimaApp` junto com a R12 prenderia os tablets.
+- **Tarefa:** F15-T05.d; a R12 (F15-T06) não sobe a versão mínima antes de os tablets se atualizarem.
+
+**AF-65 · Nenhum teste prova que o app abre sem rede.**
+- **Onde:** `tests/e2e/pdvSemRede.spec.ts` abre o app com rede e só depois a corta. O service worker não é registrado no build do emulador (`deveRegistrarPwa`).
+- **Contraria:** DoD-18.
+- **Tarefa:** F15-T05.d.
+
+**AF-66 · O modo só leitura ainda falha em dois pontos** (resto do AF-17).
+- **Onde:**
+  - `src/app/entradaNaLoja.ts` lê a situação da empresa e da loja só na entrada: a sessão já aberta continua oferecendo vender;
+  - `AbaDaTaxonomia.tsx`, `LinhaDaTaxonomia.tsx` e `LinhaDoEstoque.tsx` oferecem criar, renomear, excluir e ajustar em só leitura.
+- **Contraria:** SHELL-35, D-47 e plano §4.6.
+- **Tarefa:** F15-T05.d.
+
+**AF-67 · Falhas de tela sem saída ou sem registro.**
+- **Onde:**
+  - `src/app/gates/ErrorBoundary.tsx`: o "Tentar de novo" não baixa de novo o arquivo que falhou, porque o `React.lazy` guarda a falha;
+  - `src/app/App.tsx`: o erro do shell não vai para o `ErrosApp`, e a rota do convite não tem `ErrorBoundary`.
+- **Contraria:** SHELL-32, F8-T08 e plano §4.4.
+- **Tarefa:** F15-T05.d.
+
+**AF-68 · Dois passos do PDV perdem o que estava na tela.**
+- **Onde:**
+  - `AppShell.tsx` e `carrinho.ts` (`restaurar`): "Restaurar no carrinho" troca, sem perguntar, os itens que já estavam no carrinho;
+  - `Fechamento.module.css`: no celular deitado, desligar os descontos automáticos esconde os interruptores que os religam.
+- **Contraria:** PDVVEN-14 e PDVVEN-15 (D-12); D-20.
+- **Tarefa:** F15-T05.b.
+
+**AF-69 · Textos da tela.**
+- **Onde:**
+  - três botões de lista não dizem de qual item são (`PriceOverrideGrid.tsx`, `ProdutosDaRegra.tsx` e `ItensDaEdicao.tsx`), contra o SHELL-43;
+  - o histórico diz "Nenhuma venda registrada ainda" quando só os últimos 31 dias estão vazios (VENHIS-08, D-105);
+  - alguns textos ficam fora do `t()` (D-67), e a Equipe mostra a situação do convite como está no banco.
+- **Tarefa:** F15-T05.d.
+
+**AF-70 · Quem tem mais de uma loja não consegue trocar de loja pelo app.**
+- **Onde:** nada no app leva à escolha da loja depois da entrada, e a `TelaDeEscolha` mostra os ids no lugar dos nomes.
+- **Contraria:** D-56 e plano §4.6 (passo 3) e §4.7. Sem efeito hoje: a Crodiloja tem uma loja.
+- **Tarefa:** F15-T05.d.
+
+**AF-71 · O estoque de uma loja é visível e pode ser registrado por membros de outra loja da mesma empresa.**
+- **Onde:** `src/modulos/estoque/regras.rules`:
+  - depósitos, saldos, movimentos e lotes são lidos por qualquer membro da empresa, e o histórico do produto mostra os movimentos de todas as lojas;
+  - um movimento pode citar um depósito de outra loja, sem mudar o saldo. Só pela API: o app não faz isso.
+- **Contraria:** AGENTS §2.13, D-25 e D-56. A D-58 diz que o estoque é da empresa, sem dizer quem o lê: é a Q-40. Sem efeito hoje, com uma loja só.
+- **Tarefa:** F15-T05.e para o movimento e a tela; a leitura depende da resposta à Q-40.
+
+**AF-72 · As conferências deixam passar erros que deveriam acusar.**
+- **Onde:**
+  - `audit:invariantes`: não confere as referências dos itens 1 e 9 do §5.3 (movimento, promoção e custo com ids que não existem);
+  - `audit:schema`: aceita um valor desconhecido numa lista de valores e uma coleção não declarada dentro da empresa;
+  - `test:rules`: os 100% de cobertura não são exigidos no CI nem no `audit:tudo`.
+- **Contraria:** DoD-02, DoD-03 e DoD-06.
+- **Tarefa:** F15-T05.e.
+
+**AF-73 · O rollback, a versão mínima e a `main` não seguem o plano.**
+- **Onde:**
+  - `docs/runbooks/deploy-e-rollback.md`: a volta das regras, como está escrita, é recusada pelo `deploy:prod`, e nada avisa que voltar para antes da versão mínima bloqueia os aparelhos;
+  - nenhum comando do repositório muda o `versaoMinimaApp`: a R9 e a R10 usaram um script de rascunho;
+  - `scripts/deploy/publicar.mjs`: repetir o deploy do mesmo commit no mesmo dia falha, porque a pasta do backup já existe;
+  - a `main` local está na v2.0.0, e as releases R9 a R11 não têm a tag `prod-AAAAMMDD-n`.
+- **Contraria:** plano §9 e §12; D-04, D-76 e D-86; DoD-23.
+- **Tarefa:** F15-T05.f.
+
+**AF-74 · Na exportação em CSV, as datas saem com aspas e os números negativos viram texto.**
+- **Onde:** `src/modulos/empresa/dominio/exportacao.ts` (`escaparCelulaCsv`). O JSON está certo.
+- **Contraria:** F8-T10.
+- **Tarefa:** F15-T05.f.
+
+**AF-75 · As regras de empresa e de admin continuam na `infra`** (resto do AF-33).
+- **Onde:** criar e encerrar loja (`empresa/infra/repositoriosV2.ts`), criar empresa (`criadorDeEmpresaV2.ts`) e as operações do admin (`admin/infra/repositoriosV2.ts`). A recusa pelo limite do plano ao criar loja e ao ativar membro não tem teste no app.
+- **Contraria:** a ficha da F14-T07, que pede a mudança para a `aplicacao`; plano §4.3 e DoD-15.
+- **Tarefa:** F15-T05.h.
+
+**AF-76 · Encaixes de extensão que não têm efeito.**
+- **Onde:**
+  - um tipo de promoção novo, vindo do banco, é calculado como "lote" (`promocaoDoDocumento.ts` e `promocoes.ts`);
+  - os registros de tipos de movimento, de canais de venda e de relatórios não são lidos por nenhum caso de uso;
+  - o evento `EstoqueAjustado` nunca é publicado, e só as vendas publicam eventos;
+  - o slot `vendas.pdv.*`, citado no §4.8, não existe.
+- **Contraria:** D-63, D-64, D-69 e D-73; plano §4.8; DoD-27.
+- **Tarefa:** F15-T05.g.
+
+**AF-77 · Sobras no código.**
+- **Onde:** funções e componentes usados só por testes, que o `knip` não acusa; estilos sem uso; o texto do histórico v1 em `src/modulos/estoque/dominio/eventos.ts`, que a F13-T07 devia ter tirado; e uma comparação com o id da loja `principal` em `src/modulos/estoque/modulo.dados.ts`.
+- **Contraria:** DoD-14 e AGENTS §2.15.
+- **Tarefa:** F15-T05.g.
+
+**AF-78 · Promessas do plano sem código e sem decisão.**
+- **Onde:**
+  - o documento com `schemaVersao` maior que a conhecida deveria abrir só para leitura (§5.1) e continua editável;
+  - a troca da foto para o Storage deveria ter um adaptador (D-21);
+  - passar do limite de vendas do mês deveria avisar (Q-30), e a tela só mostra "N / M";
+  - `Sistema/app.manutencao` é gravado, e nada o lê;
+  - o teste com leitor de tela (F9-T07) não foi feito nem dispensado;
+  - os Termos de Uso e a Política de Privacidade são textos provisórios (F8-T13): é a Q-41.
+- **Tarefa:** F15-T05.g, que corrige ou registra a decisão; o leitor de tela entra no roteiro de UAT (F15-T06).
+
+**AF-79 · Documentos que ainda não batem com o código.**
+- **Onde:** comandos, rótulos e releases nos runbooks e no README; sete linhas do MAPA que citam funções que saíram; dois títulos de teste na matriz; o `DepositosModal` no diagnóstico; testes que não provam o item inteiro (SHELL-29, SHELL-32, SHELL-35, DADOS-01, DADOS-03, DADOS-06, DADOS-08 e COMUM-02); e pontos do plano (§4.1, §4.2, §4.8, §5.2, §5.4, §5.5, §8 e as decisões revistas sem aviso).
+- **Tarefa:** F15-T05.i, com a restauração completa de um backup v2 no emulador (DoD-05), que nunca foi ensaiada.
+
 ## 4. Interpretações registradas
 
 São fatos confirmados cuja leitura varia. Ficam registrados para a tarefa indicada decidir, sem virar achado por si.
@@ -667,4 +808,11 @@ Não reabra estes pontos sem um fato novo:
 | F15-T02 | AF-36, AF-55, AF-56 |
 | F15-T03 | AF-37, AF-54, AF-57, AF-58 |
 | F15-T04 | AF-39, AF-40, AF-42 a AF-47, AF-59 |
-| F15-T05 | AF-41 e a conferência de todos (DoD-29) |
+| F15-T05.b | AF-60, AF-61, AF-68 |
+| F15-T05.c | AF-62, AF-63 |
+| F15-T05.d | AF-64 a AF-67, AF-69, AF-70 |
+| F15-T05.e | AF-71, AF-72 |
+| F15-T05.f | AF-73, AF-74 |
+| F15-T05.g | AF-76 a AF-78 |
+| F15-T05.h | AF-75 |
+| F15-T05.i | AF-41, AF-79 e a conferência de todos (DoD-29) |
