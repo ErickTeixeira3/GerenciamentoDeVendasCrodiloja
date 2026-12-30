@@ -8,6 +8,7 @@ import { useState, type FormEvent } from 'react';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
+import { Field } from '@plataforma/ui/componentes/Field';
 import { Janela } from '@plataforma/ui/componentes/Janela';
 import { SegmentedControl } from '@plataforma/ui/componentes/SegmentedControl';
 import type { PromocaoCadastrada } from '../../../dominio/promocao';
@@ -68,20 +69,19 @@ export function PromocaoFormModal({ promocao, origens, alvos, acoes, aoFechar }:
       classes={{ fundo: css.fundo, painel: `${css.painel} animate-slide-up`, icone: css.icone, fechar: css.fechar }}
     >
       <form className={css.corpo} onSubmit={(e) => void enviar(e)}>
-        <div>
-          <label className={css.rotulo} htmlFor="promocao-nome">
-            {t('promocoes.form.nome')}
-          </label>
-          <input
-            id="promocao-nome"
-            type="text"
-            className={css.largo}
-            value={f.nome}
-            onChange={(e) => mudar({ nome: e.target.value })}
-            placeholder={t('promocoes.form.exemploNome')}
-            required
-          />
-        </div>
+        <Field rotulo={t('promocoes.form.nome')} classeDoRotulo={css.rotulo}>
+          {(campo) => (
+            <input
+              {...campo}
+              type="text"
+              className={css.largo}
+              value={f.nome}
+              onChange={(e) => mudar({ nome: e.target.value })}
+              placeholder={t('promocoes.form.exemploNome')}
+              required
+            />
+          )}
+        </Field>
 
         <AlvosDaPromocao
           tipoAlvo={f.tipoAlvo}
@@ -92,34 +92,32 @@ export function PromocaoFormModal({ promocao, origens, alvos, acoes, aoFechar }:
         />
 
         <div className={css.duasColunas}>
-          <div>
-            <label className={css.rotulo} htmlFor="promocao-quantidade">
-              {t('promocoes.form.quantidade')}
-            </label>
-            <input
-              id="promocao-quantidade"
-              type="number"
-              min="1"
-              className={css.numero}
-              value={f.quantidadeMinima}
-              onChange={(e) => mudar({ quantidadeMinima: Math.max(1, Number.parseInt(e.target.value, 10) || 1) })}
-              required
-            />
-          </div>
-          <div>
-            <label className={css.rotulo} htmlFor="promocao-modo">
-              {t('promocoes.form.regra')}
-            </label>
-            <select
-              id="promocao-modo"
-              className={css.modo}
-              value={f.modoAplicacao}
-              onChange={(e) => mudar({ modoAplicacao: e.target.value as ModoDeAplicacao })}
-            >
-              <option value="lote">{t('promocoes.form.aCada', { n: f.quantidadeMinima })}</option>
-              <option value="atingiu">{t('promocoes.form.aPartirDe', { n: f.quantidadeMinima })}</option>
-            </select>
-          </div>
+          <Field rotulo={t('promocoes.form.quantidade')} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <input
+                {...campo}
+                type="number"
+                min="1"
+                className={css.numero}
+                value={f.quantidadeMinima}
+                onChange={(e) => mudar({ quantidadeMinima: Math.max(1, Number.parseInt(e.target.value, 10) || 1) })}
+                required
+              />
+            )}
+          </Field>
+          <Field rotulo={t('promocoes.form.regra')} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <select
+                {...campo}
+                className={css.modo}
+                value={f.modoAplicacao}
+                onChange={(e) => mudar({ modoAplicacao: e.target.value as ModoDeAplicacao })}
+              >
+                <option value="lote">{t('promocoes.form.aCada', { n: f.quantidadeMinima })}</option>
+                <option value="atingiu">{t('promocoes.form.aPartirDe', { n: f.quantidadeMinima })}</option>
+              </select>
+            )}
+          </Field>
         </div>
 
         <div className={css.desconto}>
@@ -137,22 +135,21 @@ export function PromocaoFormModal({ promocao, origens, alvos, acoes, aoFechar }:
               className={css.tipoDoDesconto}
             />
           </div>
-          <div>
-            <label className={css.rotulo} htmlFor="promocao-valor">
-              {t('promocoes.form.valor')}
-            </label>
-            <input
-              id="promocao-valor"
-              type="number"
-              step="any"
-              min="0.01"
-              className={css.numero}
-              value={f.valorDesconto}
-              onChange={(e) => mudar({ valorDesconto: e.target.value })}
-              placeholder={f.tipoDesconto === 'val' ? '5,00' : '10'}
-              required
-            />
-          </div>
+          <Field rotulo={t('promocoes.form.valor')} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <input
+                {...campo}
+                type="number"
+                step="any"
+                min="0.01"
+                className={css.numero}
+                value={f.valorDesconto}
+                onChange={(e) => mudar({ valorDesconto: e.target.value })}
+                placeholder={f.tipoDesconto === 'val' ? '5,00' : '10'}
+                required
+              />
+            )}
+          </Field>
         </div>
 
         <div>

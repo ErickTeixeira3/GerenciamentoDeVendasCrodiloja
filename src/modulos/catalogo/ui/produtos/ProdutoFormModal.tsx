@@ -1,10 +1,10 @@
 // Novo e editar produto (F5-T05.b; antes `ProdutosManager.jsx` 2700-3058; PROD-15 a PROD-20): foto, nome, categoria,
-// coleção, preços, estoque e situação. Sobre o `Modal`, fechando só pelo X, como hoje. Quem abre monta o modal com a
+// coleção, preços, estoque e situação. Sobre a `Janela`, fechando só pelo X, como hoje. Quem abre monta o modal com a
 // chave do produto (`key`), e o formulário nasce dele uma vez só (M12).
-import { useId } from 'react';
 
 import type { NomeDoLimite } from '@plataforma/assinatura/assinatura';
 import { t } from '@plataforma/i18n/t';
+import { Field } from '@plataforma/ui/componentes/Field';
 import { Janela } from '@plataforma/ui/componentes/Janela';
 import { Spinner } from '@plataforma/ui/componentes/Spinner';
 import { Slot } from '@plataforma/ui/layout/Slots';
@@ -37,7 +37,6 @@ export function ProdutoFormModal({
   aoAmpliarFoto,
   produtosExistentes = [],
 }: PropsDoFormulario) {
-  const id = useId();
   const form = useProdutoForm(produto, categorias, colecoes, acoes, aoFechar, produtosExistentes);
   const ocupado = form.salvando || form.convertendo;
   // O "N de M" do plano (F14-T03.c; plano §4.6): o produto novo conta em produtos, e a foto, só num produto sem foto
@@ -63,89 +62,84 @@ export function ProdutoFormModal({
       >
         <FotoDoProduto form={form} aoAmpliar={aoAmpliarFoto} />
 
-        <div>
-          <label htmlFor={`${id}-nome`} className={css.rotuloDoCampo}>
-            {t('catalogo.form.nome')}
-          </label>
-          <input
-            id={`${id}-nome`}
-            type="text"
-            required
-            placeholder={t('catalogo.form.nomeExemplo')}
-            value={form.nome}
-            onChange={(e) => form.setNome(e.target.value)}
-            className={css.largo}
-          />
-        </div>
-
-        <div>
-          <label htmlFor={`${id}-categoria`} className={css.rotuloDoCampo}>
-            {t('catalogo.form.categoria')}
-          </label>
-          <select
-            id={`${id}-categoria`}
-            value={form.categoriaId}
-            onChange={(e) => form.setCategoriaId(e.target.value)}
-            className={css.largo}
-          >
-            <option value="">{t('catalogo.form.selecioneCategoria')}</option>
-            {categorias.map((c) => (
-              <option key={c.id} value={c.id} className={css.opcao}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor={`${id}-colecao`} className={css.rotuloDoCampo}>
-            {t('catalogo.form.colecao')}
-          </label>
-          <select
-            id={`${id}-colecao`}
-            value={form.colecaoId}
-            onChange={(e) => form.setColecaoId(e.target.value)}
-            className={css.largo}
-          >
-            <option value="">{t('catalogo.form.selecioneColecao')}</option>
-            {colecoes.map((c) => (
-              <option key={c.id} value={c.id} className={css.opcao}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className={css.duasColunas}>
-          <div>
-            <label htmlFor={`${id}-preco`} className={css.rotuloDoCampo}>
-              {t('catalogo.form.precoVenda')}
-            </label>
+        <Field rotulo={t('catalogo.form.nome')} classeDoRotulo={css.rotuloDoCampo}>
+          {(campo) => (
             <input
-              id={`${id}-preco`}
+              {...campo}
               type="text"
-              inputMode="numeric"
               required
-              placeholder="R$ 0,00"
-              value={form.preco}
-              onChange={(e) => form.setPreco(e.target.value)}
-              className={`${css.largo} ${css.forte}`}
-            />
-          </div>
-          <div>
-            <label htmlFor={`${id}-custo`} className={css.rotuloDoCampo}>
-              {t('catalogo.form.precoCusto')}
-            </label>
-            <input
-              id={`${id}-custo`}
-              type="text"
-              inputMode="numeric"
-              placeholder="R$ 0,00"
-              value={form.precoCusto}
-              onChange={(e) => form.setPrecoCusto(e.target.value)}
+              placeholder={t('catalogo.form.nomeExemplo')}
+              value={form.nome}
+              onChange={(e) => form.setNome(e.target.value)}
               className={css.largo}
             />
-          </div>
+          )}
+        </Field>
+
+        <Field rotulo={t('catalogo.form.categoria')} classeDoRotulo={css.rotuloDoCampo}>
+          {(campo) => (
+            <select
+              {...campo}
+              value={form.categoriaId}
+              onChange={(e) => form.setCategoriaId(e.target.value)}
+              className={css.largo}
+            >
+              <option value="">{t('catalogo.form.selecioneCategoria')}</option>
+              {categorias.map((c) => (
+                <option key={c.id} value={c.id} className={css.opcao}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+
+        <Field rotulo={t('catalogo.form.colecao')} classeDoRotulo={css.rotuloDoCampo}>
+          {(campo) => (
+            <select
+              {...campo}
+              value={form.colecaoId}
+              onChange={(e) => form.setColecaoId(e.target.value)}
+              className={css.largo}
+            >
+              <option value="">{t('catalogo.form.selecioneColecao')}</option>
+              {colecoes.map((c) => (
+                <option key={c.id} value={c.id} className={css.opcao}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+
+        <div className={css.duasColunas}>
+          <Field rotulo={t('catalogo.form.precoVenda')} classeDoRotulo={css.rotuloDoCampo}>
+            {(campo) => (
+              <input
+                {...campo}
+                type="text"
+                inputMode="numeric"
+                required
+                placeholder="R$ 0,00"
+                value={form.preco}
+                onChange={(e) => form.setPreco(e.target.value)}
+                className={`${css.largo} ${css.forte}`}
+              />
+            )}
+          </Field>
+          <Field rotulo={t('catalogo.form.precoCusto')} classeDoRotulo={css.rotuloDoCampo}>
+            {(campo) => (
+              <input
+                {...campo}
+                type="text"
+                inputMode="numeric"
+                placeholder="R$ 0,00"
+                value={form.precoCusto}
+                onChange={(e) => form.setPrecoCusto(e.target.value)}
+                className={css.largo}
+              />
+            )}
+          </Field>
         </div>
 
         <div className={css.duasColunas}>

@@ -1,5 +1,5 @@
 // Editar venda (F5-T04.b; antes `components/Vendas/EditSaleModal.jsx`; VENEDI-01 a VENEDI-14; A8, M12, M19, A9): a
-// origem, a forma e as observações; os itens; o desconto e os totais; a prévia do estoque. Sobre o `Modal`, sem fechar
+// origem, a forma e as observações; os itens; o desconto e os totais; a prévia do estoque. Sobre a `Janela` do kit (F15-T03.b), que usa o `Modal`, sem fechar
 // no ESC nem no fundo (VENEDI-14: perderia a edição). Só "Salvar Alterações" salva: Enter num campo não envia (A8).
 // Quem abre monta o modal com a chave da venda (`key`), e o formulário nasce dela uma vez só (M12). Desde a F13-T06
 // (AF-25), recebe a `VendaListada` e os produtos da sessão.

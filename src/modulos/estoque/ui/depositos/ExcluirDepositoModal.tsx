@@ -1,8 +1,9 @@
 // Confirmação ao excluir depósito com saldo diferente de zero (F7-T07): zerar ou transferir para outro depósito.
 import { AlertTriangle } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { t } from '@plataforma/i18n/t';
+import { Field } from '@plataforma/ui/componentes/Field';
 import { Janela } from '@plataforma/ui/componentes/Janela';
 import type { Deposito } from '../../dominio/deposito';
 import type { OrigemDoDeposito } from './useDepositos';
@@ -29,7 +30,6 @@ export function ExcluirDepositoModal({
   aoTransferir,
   aoCancelar,
 }: Props) {
-  const id = useId();
   const [destinoId, setDestinoId] = useState(() => outros[0]?.id ?? '');
   return (
     <Janela
@@ -47,24 +47,23 @@ export function ExcluirDepositoModal({
       )}
 
       {outros.length > 0 && (
-        <div className={css.campo}>
-          <label htmlFor={`${id}-destino`} className={css.rotulo}>
-            {t('estoque.depositos.transferirPara')}
-          </label>
-          <select
-            id={`${id}-destino`}
-            value={destinoId}
-            onChange={(e) => setDestinoId(e.target.value)}
-            disabled={enviando}
-            className={css.seletor}
-          >
-            {outros.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nome}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Field rotulo={t('estoque.depositos.transferirPara')} className={css.campo} classeDoRotulo={css.rotulo}>
+          {(campo) => (
+            <select
+              {...campo}
+              value={destinoId}
+              onChange={(e) => setDestinoId(e.target.value)}
+              disabled={enviando}
+              className={css.seletor}
+            >
+              {outros.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
       )}
 
       <div className={css.acoes}>

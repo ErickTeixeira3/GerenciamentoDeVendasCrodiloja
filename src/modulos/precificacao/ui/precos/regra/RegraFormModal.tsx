@@ -2,7 +2,7 @@
 // abas internas, o resumo e a gravação. Montado por regra (`key`), nasce dela uma vez só (M12). Como hoje, não fecha
 // no ESC nem no clique fora (perderia o que foi digitado). Desde a F13-T04, as listas são as entidades.
 import { Calendar, Check, Layers, Sliders, Sparkles, Tag } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
@@ -10,6 +10,7 @@ import { toast } from '@plataforma/ui/avisos/toast';
 import type { Produto } from '@modulos/catalogo/publico/dominio';
 import { ordenarPorNome } from '@plataforma/dominio/ordenacao';
 import { Janela } from '@plataforma/ui/componentes/Janela';
+import { Tabs } from '@plataforma/ui/componentes/Tabs';
 import type { RegraCadastrada } from '../../../dominio/regra';
 import type { AcoesDasRegras } from '../dependencias';
 import type { ItemComNome } from '../regrasDaTela';
@@ -82,14 +83,6 @@ export function RegraFormModal(props: Props) {
     aoFechar();
   };
 
-  const botaoDaAba = (id: AbaInterna, icone: ReactNode, rotulo: string, contagem = 0) => (
-    <button type="button" className={css.aba} aria-pressed={aba === id} onClick={() => setAba(id)}>
-      {icone}
-      <span>{rotulo}</span>
-      {contagem > 0 && <span className="badge badge-primary">{contagem}</span>}
-    </button>
-  );
-
   return (
     <Janela
       aoFechar={aoFechar}
@@ -100,12 +93,34 @@ export function RegraFormModal(props: Props) {
       fecharNoFundo={false}
       classes={{ fundo: css.fundo, painel: `${css.painel} animate-fade-in`, icone: css.icone, fechar: css.fechar }}
     >
-      <div className={css.abas}>
-        {botaoDaAba('geral', <Calendar size={15} />, t('precos.regra.aba.geral'))}
-        {botaoDaAba('categorias', <Tag size={15} />, t('precos.regra.aba.categorias'), contagens.categorias)}
-        {botaoDaAba('colecoes', <Layers size={15} />, t('precos.regra.aba.colecoes'), contagens.colecoes)}
-        {botaoDaAba('produtos', <Sparkles size={15} />, t('precos.regra.aba.produtos'), contagens.produtos)}
-      </div>
+      <Tabs
+        variante="sublinhado"
+        rotulo={t(regra ? 'precos.regra.editar' : 'precos.regra.nova')}
+        ocultarZero
+        ativa={aba}
+        aoMudar={setAba}
+        abas={[
+          { id: 'geral', rotulo: t('precos.regra.aba.geral'), icone: <Calendar size={15} /> },
+          {
+            id: 'categorias',
+            rotulo: t('precos.regra.aba.categorias'),
+            icone: <Tag size={15} />,
+            contagem: contagens.categorias,
+          },
+          {
+            id: 'colecoes',
+            rotulo: t('precos.regra.aba.colecoes'),
+            icone: <Layers size={15} />,
+            contagem: contagens.colecoes,
+          },
+          {
+            id: 'produtos',
+            rotulo: t('precos.regra.aba.produtos'),
+            icone: <Sparkles size={15} />,
+            contagem: contagens.produtos,
+          },
+        ]}
+      />
 
       <div className={css.conteudo}>
         {aba === 'geral' && (

@@ -1,6 +1,6 @@
 // Gestão das origens (F5-T07; antes `components/Eventos/EventosModal.jsx`; ORIG-01 a ORIG-06): criar com o depósito,
 // escolher, trocar o depósito de cada uma, renomear e excluir. O visual e os textos são os de hoje (D-66).
-// - Monta só aberto, sobre o `Modal` (foco preso e devolvido; ESC fecha, o que antes não havia). O clique no fundo
+// - Monta só aberto, sobre a `Janela` (foco preso e devolvido; ESC fecha, o que antes não havia). O clique no fundo
 //   continua sem fechar, como hoje.
 // - O que foi digitado fica no rascunho da sessão (`rascunho.ts`), e não se perde ao fechar e abrir (ORIG-06).
 // - As gravações passam pela porta `AcoesDasOrigens`; o erro vem no `Result` e vira o aviso de hoje.

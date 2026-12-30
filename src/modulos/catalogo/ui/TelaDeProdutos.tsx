@@ -2,6 +2,7 @@
 // com as contagens e o botão da aba ativa, e o conteúdo dela. As abas vêm do registro (`AbaDef`): a lista, as
 // categorias e as coleções são do catálogo; o estoque, do módulo de estoque (D-73). É a tela da seção `produtos`.
 import { t } from '@plataforma/i18n/t';
+import { Tabs } from '@plataforma/ui/componentes/Tabs';
 import { useAbasDaSecao } from '@plataforma/ui/layout/abas';
 import { ConteudoDaAba, LugarDaAcao } from '@plataforma/ui/layout/ProvedorDasAbas';
 import css from './TelaDeProdutos.module.css';
@@ -16,19 +17,16 @@ export function TelaDeProdutos() {
       </div>
 
       <div className={css.barra}>
-        <div className={css.abas}>
-          {abas.map(({ sub, rotulo, icone: Icone, contagem }) => (
-            <button
-              key={sub}
-              type="button"
-              aria-pressed={sub === ativa}
-              onClick={() => irPara(sub)}
-              className={`${css.aba} ${sub === ativa ? css.ativa : ''} ${Icone ? css.comIcone : ''}`}
-            >
-              {Icone && <Icone size={14} />} {contagem === undefined ? rotulo : `${rotulo} (${contagem})`}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          rotulo={t('catalogo.secao.titulo')}
+          ativa={ativa}
+          aoMudar={irPara}
+          abas={abas.map(({ sub, rotulo, icone: Icone, contagem }) => ({
+            id: sub,
+            rotulo: contagem === undefined ? rotulo : `${rotulo} (${contagem})`,
+            icone: Icone && <Icone size={14} />,
+          }))}
+        />
         <LugarDaAcao className={css.acao} />
       </div>
 

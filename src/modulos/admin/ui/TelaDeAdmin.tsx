@@ -9,7 +9,9 @@ import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
+import { Field } from '@plataforma/ui/componentes/Field';
 import { Janela } from '@plataforma/ui/componentes/Janela';
+import { Tabs } from '@plataforma/ui/componentes/Tabs';
 import { useLeituras } from '@plataforma/ui/dados/useLeituras';
 
 import type { EntradaDePlano, PlanoCadastrado } from '../aplicacao/planos';
@@ -146,17 +148,16 @@ export function TelaDeAdmin() {
         />
       )}
 
-      <div className={css.abas}>
-        <button type="button" aria-pressed={aba === 'empresas'} onClick={() => setAba('empresas')} className={css.aba}>
-          {t('admin.aba.empresas')} ({empresas.length})
-        </button>
-        <button type="button" aria-pressed={aba === 'planos'} onClick={() => setAba('planos')} className={css.aba}>
-          {t('admin.aba.planos')} ({planos.length})
-        </button>
-        <button type="button" aria-pressed={aba === 'erros'} onClick={() => setAba('erros')} className={css.aba}>
-          {t('admin.aba.erros')} ({erros.length})
-        </button>
-      </div>
+      <Tabs
+        rotulo={t('admin.titulo')}
+        ativa={aba}
+        aoMudar={setAba}
+        abas={[
+          { id: 'empresas', rotulo: `${t('admin.aba.empresas')} (${empresas.length})` },
+          { id: 'planos', rotulo: `${t('admin.aba.planos')} (${planos.length})` },
+          { id: 'erros', rotulo: `${t('admin.aba.erros')} (${erros.length})` },
+        ]}
+      />
 
       {aba === 'empresas' && (
         <div className={css.lista}>
@@ -264,16 +265,18 @@ export function TelaDeAdmin() {
           focoInicial={campoDoMotivo}
         >
           <form onSubmit={(e) => void confirmarAcesso(e)} className={css.formulario}>
-            <label className={css.campo}>
-              <span className={css.rotulo}>{t('admin.acesso.motivo')}</span>
-              <input
-                ref={campoDoMotivo}
-                value={motivoAcesso}
-                onChange={(e) => setMotivoAcesso(e.target.value)}
-                required
-                className={css.entrada}
-              />
-            </label>
+            <Field rotulo={t('admin.acesso.motivo')} className={css.campo} classeDoRotulo={css.rotulo}>
+              {(campo) => (
+                <input
+                  {...campo}
+                  ref={campoDoMotivo}
+                  value={motivoAcesso}
+                  onChange={(e) => setMotivoAcesso(e.target.value)}
+                  required
+                  className={css.entrada}
+                />
+              )}
+            </Field>
             <div className={css.acoes}>
               <button type="button" onClick={() => setModalAcesso(null)} className={css.secundario}>
                 {t('equipe.cancelar')}

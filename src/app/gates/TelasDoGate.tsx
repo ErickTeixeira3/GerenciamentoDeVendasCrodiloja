@@ -8,6 +8,7 @@ import type { LojaAcessivel } from '@plataforma/aplicacao/participacoes';
 import type { Result } from '@plataforma/dominio/erros';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
+import { Field } from '@plataforma/ui/componentes/Field';
 
 import css from './Gates.module.css';
 
@@ -107,10 +108,11 @@ export function TelaDoMotivo({
   return (
     <Moldura titulo={t('shell.gate.motivo.titulo')} mensagem={t('shell.gate.motivo.mensagem', { empresa })}>
       <form className={css.formulario} onSubmit={(e) => void enviar(e)}>
-        <label className={css.campo}>
-          <span>{t('admin.acesso.motivo')}</span>
-          <textarea value={motivo} rows={3} maxLength={500} onChange={(e) => setMotivo(e.target.value)} />
-        </label>
+        <Field rotulo={t('admin.acesso.motivo')} className={css.campo} classeDoRotulo={css.rotulo}>
+          {(campo) => (
+            <textarea {...campo} value={motivo} rows={3} maxLength={500} onChange={(e) => setMotivo(e.target.value)} />
+          )}
+        </Field>
         {erro && (
           <p role="alert" className={css.aviso}>
             {erro}

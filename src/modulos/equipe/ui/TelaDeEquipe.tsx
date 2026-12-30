@@ -7,6 +7,7 @@ import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
+import { Tabs } from '@plataforma/ui/componentes/Tabs';
 import { useLeituras } from '@plataforma/ui/dados/useLeituras';
 import { useSessao } from '@plataforma/ui/sessao/useSessao';
 
@@ -146,14 +147,15 @@ export function TelaDeEquipe() {
         />
       )}
 
-      <div className={css.abas}>
-        <button type="button" aria-pressed={aba === 'membros'} onClick={() => setAba('membros')} className={css.aba}>
-          {t('equipe.aba.membros')} ({membros.length})
-        </button>
-        <button type="button" aria-pressed={aba === 'convites'} onClick={() => setAba('convites')} className={css.aba}>
-          {t('equipe.aba.convites')} ({convites.length})
-        </button>
-      </div>
+      <Tabs
+        rotulo={t('equipe.titulo')}
+        ativa={aba}
+        aoMudar={setAba}
+        abas={[
+          { id: 'membros', rotulo: `${t('equipe.aba.membros')} (${membros.length})` },
+          { id: 'convites', rotulo: `${t('equipe.aba.convites')} (${convites.length})` },
+        ]}
+      />
 
       {!carregando && aba === 'membros' && (
         <div className={css.lista}>

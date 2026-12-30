@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 
 import type { PapelDaEmpresa, PapelDaLoja } from '@plataforma/acesso/acesso';
 import { t } from '@plataforma/i18n/t';
+import { Field } from '@plataforma/ui/componentes/Field';
 import { Janela } from '@plataforma/ui/componentes/Janela';
 
 import type { EntradaDeConvite } from '../aplicacao/convites';
@@ -51,30 +52,34 @@ export function ConviteFormModal({ aberto, aoFechar, lojas, lojaAtualId, escopo,
   return (
     <Janela aberta={aberto} aoFechar={aoFechar} titulo={t('equipe.novoConvite')} focoInicial={primeiroCampo}>
       <form onSubmit={(e) => void enviar(e)} className={css.formulario}>
-        <label className={css.campo}>
-          <span className={css.rotulo}>{t('equipe.campo.email')}</span>
-          <input
-            ref={primeiroCampo}
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className={css.entrada}
-          />
-        </label>
-        {escopo === 'empresa' && (
-          <label className={css.campo}>
-            <span className={css.rotulo}>{t('equipe.campo.papelEmpresa')}</span>
-            <select
-              value={papelEmpresa}
-              onChange={(e) => setPapelEmpresa(e.target.value as PapelDaEmpresa | '')}
+        <Field rotulo={t('equipe.campo.email')} className={css.campo} classeDoRotulo={css.rotulo}>
+          {(campo) => (
+            <input
+              {...campo}
+              ref={primeiroCampo}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
               className={css.entrada}
-            >
-              <option value="">{t('equipe.papel.nenhum')}</option>
-              {/* D-93: nenhum convite leva o papel de titular. */}
-              <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
-            </select>
-          </label>
+            />
+          )}
+        </Field>
+        {escopo === 'empresa' && (
+          <Field rotulo={t('equipe.campo.papelEmpresa')} className={css.campo} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <select
+                {...campo}
+                value={papelEmpresa}
+                onChange={(e) => setPapelEmpresa(e.target.value as PapelDaEmpresa | '')}
+                className={css.entrada}
+              >
+                <option value="">{t('equipe.papel.nenhum')}</option>
+                {/* D-93: nenhum convite leva o papel de titular. */}
+                <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
+              </select>
+            )}
+          </Field>
         )}
         <div className={css.campo}>
           <span className={css.rotulo}>{t('equipe.campo.lojas')}</span>

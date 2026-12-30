@@ -38,6 +38,7 @@
 }
 
 .rotulo {
+  margin-bottom: 0;
   font-size: 12px;
   font-weight: 700;
   color: var(--text-secondary);

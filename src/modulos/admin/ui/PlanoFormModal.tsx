@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 
 import { LIMITES } from '@plataforma/assinatura/assinatura';
 import { t } from '@plataforma/i18n/t';
+import { Field } from '@plataforma/ui/componentes/Field';
 import { Janela } from '@plataforma/ui/componentes/Janela';
 
 import type { EntradaDePlano, PlanoCadastrado } from '../aplicacao/planos';
@@ -64,48 +65,56 @@ export function PlanoFormModal({ aberto, aoFechar, plano, aoSalvar }: Props) {
     >
       <form onSubmit={(e) => void enviar(e)} className={css.formulario}>
         {!plano && (
-          <label className={css.campo}>
-            <span className={css.rotulo}>{t('admin.plano.id')}</span>
+          <Field rotulo={t('admin.plano.id')} className={css.campo} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <input
+                {...campo}
+                ref={primeiroCampo}
+                value={id}
+                onChange={(e) => setId(e.target.value)}
+                required
+                className={css.entrada}
+              />
+            )}
+          </Field>
+        )}
+        <Field rotulo={t('admin.plano.nome')} className={css.campo} classeDoRotulo={css.rotulo}>
+          {(campo) => (
             <input
-              ref={primeiroCampo}
-              value={id}
-              onChange={(e) => setId(e.target.value)}
+              {...campo}
+              ref={plano ? primeiroCampo : undefined}
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
               required
               className={css.entrada}
             />
-          </label>
-        )}
-        <label className={css.campo}>
-          <span className={css.rotulo}>{t('admin.plano.nome')}</span>
-          <input
-            ref={plano ? primeiroCampo : undefined}
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            required
-            className={css.entrada}
-          />
-        </label>
+          )}
+        </Field>
         <div className={css.grade2}>
-          <label className={css.campo}>
-            <span className={css.rotulo}>{t('admin.plano.testeDias')}</span>
-            <input
-              type="number"
-              min={0}
-              value={testeDias}
-              onChange={(e) => setTesteDias(e.target.value)}
-              className={css.entrada}
-            />
-          </label>
-          <label className={css.campo}>
-            <span className={css.rotulo}>{t('admin.plano.ordem')}</span>
-            <input
-              type="number"
-              min={0}
-              value={ordem}
-              onChange={(e) => setOrdem(e.target.value)}
-              className={css.entrada}
-            />
-          </label>
+          <Field rotulo={t('admin.plano.testeDias')} className={css.campo} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <input
+                {...campo}
+                type="number"
+                min={0}
+                value={testeDias}
+                onChange={(e) => setTesteDias(e.target.value)}
+                className={css.entrada}
+              />
+            )}
+          </Field>
+          <Field rotulo={t('admin.plano.ordem')} className={css.campo} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <input
+                {...campo}
+                type="number"
+                min={0}
+                value={ordem}
+                onChange={(e) => setOrdem(e.target.value)}
+                className={css.entrada}
+              />
+            )}
+          </Field>
         </div>
         <label className={css.acoes}>
           <input type="checkbox" checked={publico} onChange={(e) => setPublico(e.target.checked)} />
@@ -113,17 +122,19 @@ export function PlanoFormModal({ aberto, aoFechar, plano, aoSalvar }: Props) {
         </label>
         <div className={css.grade2}>
           {LIMITES.map((k) => (
-            <label key={k} className={css.campo}>
-              <span className={css.rotulo}>{k}</span>
-              <input
-                type="number"
-                min={0}
-                placeholder="∞"
-                value={limites[k] ?? ''}
-                onChange={(e) => setLimites({ ...limites, [k]: e.target.value })}
-                className={css.entrada}
-              />
-            </label>
+            <Field key={k} rotulo={k} className={css.campo} classeDoRotulo={css.rotulo}>
+              {(campo) => (
+                <input
+                  {...campo}
+                  type="number"
+                  min={0}
+                  placeholder="∞"
+                  value={limites[k] ?? ''}
+                  onChange={(e) => setLimites({ ...limites, [k]: e.target.value })}
+                  className={css.entrada}
+                />
+              )}
+            </Field>
           ))}
         </div>
         <div className={css.acoes}>

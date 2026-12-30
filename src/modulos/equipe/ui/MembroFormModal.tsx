@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 
 import type { PapelDaEmpresa, PapelDaLoja } from '@plataforma/acesso/acesso';
 import { t } from '@plataforma/i18n/t';
+import { Field } from '@plataforma/ui/componentes/Field';
 import { Janela } from '@plataforma/ui/componentes/Janela';
 import { UsoDoPlano } from '@plataforma/ui/sessao/UsoDoPlano';
 import { useLimitesDoCadastro } from '@plataforma/ui/sessao/useLimitesDoCadastro';
@@ -65,41 +66,47 @@ export function MembroFormModal({ aberto, aoFechar, membro, lojas, lojaAtualId, 
     >
       <form onSubmit={(e) => void enviar(e)} className={css.formulario}>
         {!membro && (
-          <label className={css.campo}>
-            <span className={css.rotulo}>{t('equipe.campo.uid')}</span>
+          <Field rotulo={t('equipe.campo.uid')} className={css.campo} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <input
+                {...campo}
+                ref={primeiroCampo}
+                value={uid}
+                onChange={(e) => setUid(e.target.value)}
+                required
+                className={css.entrada}
+              />
+            )}
+          </Field>
+        )}
+        <Field rotulo={t('equipe.campo.nome')} className={css.campo} classeDoRotulo={css.rotulo}>
+          {(campo) => (
             <input
-              ref={primeiroCampo}
-              value={uid}
-              onChange={(e) => setUid(e.target.value)}
+              {...campo}
+              ref={membro ? primeiroCampo : undefined}
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
               required
               className={css.entrada}
             />
-          </label>
-        )}
-        <label className={css.campo}>
-          <span className={css.rotulo}>{t('equipe.campo.nome')}</span>
-          <input
-            ref={membro ? primeiroCampo : undefined}
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-            required
-            className={css.entrada}
-          />
-        </label>
+          )}
+        </Field>
         {escopo === 'empresa' && (
-          <label className={css.campo}>
-            <span className={css.rotulo}>{t('equipe.campo.papelEmpresa')}</span>
-            <select
-              value={papelEmpresa}
-              onChange={(e) => setPapelEmpresa(e.target.value as PapelDaEmpresa | '')}
-              className={css.entrada}
-            >
-              <option value="">{t('equipe.papel.nenhum')}</option>
-              <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
-              {/* D-93: ninguém vira titular pela tela; o titular só aparece no próprio membro titular (o admin o vê). */}
-              {membro?.papelEmpresa === 'titular' && <option value="titular">{t('equipe.papel.titular')}</option>}
-            </select>
-          </label>
+          <Field rotulo={t('equipe.campo.papelEmpresa')} className={css.campo} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <select
+                {...campo}
+                value={papelEmpresa}
+                onChange={(e) => setPapelEmpresa(e.target.value as PapelDaEmpresa | '')}
+                className={css.entrada}
+              >
+                <option value="">{t('equipe.papel.nenhum')}</option>
+                <option value="gerente">{t('equipe.papel.gerenteEmpresa')}</option>
+                {/* D-93: ninguém vira titular pela tela; o titular só aparece no próprio membro titular (o admin o vê). */}
+                {membro?.papelEmpresa === 'titular' && <option value="titular">{t('equipe.papel.titular')}</option>}
+              </select>
+            )}
+          </Field>
         )}
         <div className={css.campo}>
           <span className={css.rotulo}>{t('equipe.campo.lojas')}</span>

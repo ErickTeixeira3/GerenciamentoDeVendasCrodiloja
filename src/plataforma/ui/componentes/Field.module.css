@@ -1,9 +1,4 @@
-.campo {
-  display: flex;
-  flex-direction: column;
-}
-
-.rotulo {
+label:where(.rotulo) {
   display: block;
   margin-bottom: var(--espaco-3);
   font-size: 12px;
@@ -17,6 +12,7 @@
 
 .ajuda,
 .erro {
+  display: block;
   margin-top: var(--espaco-2);
   font-size: 11px;
 }

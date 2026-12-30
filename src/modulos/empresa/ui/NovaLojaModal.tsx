@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
+import { Field } from '@plataforma/ui/componentes/Field';
 import { Janela } from '@plataforma/ui/componentes/Janela';
 import { UsoDoPlano } from '@plataforma/ui/sessao/UsoDoPlano';
 import { useLimitesDoCadastro } from '@plataforma/ui/sessao/useLimitesDoCadastro';
@@ -55,16 +56,18 @@ export function NovaLojaModal({ aberta, aoFechar, aoCriar }: Props) {
   return (
     <Janela aberta={aberta} aoFechar={aoFechar} titulo={t('empresa.novaLoja')} focoInicial={campoDoNome}>
       <form onSubmit={(e) => void criarLoja(e)} className={css.formulario}>
-        <label className={css.campo}>
-          <span className={css.rotuloUso}>{t('empresa.campo.nomeLoja')}</span>
-          <input
-            ref={campoDoNome}
-            value={nomeLoja}
-            onChange={(e) => setNomeLoja(e.target.value)}
-            required
-            className={css.entrada}
-          />
-        </label>
+        <Field rotulo={t('empresa.campo.nomeLoja')} className={css.campo} classeDoRotulo={css.rotuloUso}>
+          {(campo) => (
+            <input
+              {...campo}
+              ref={campoDoNome}
+              value={nomeLoja}
+              onChange={(e) => setNomeLoja(e.target.value)}
+              required
+              className={css.entrada}
+            />
+          )}
+        </Field>
         <UsoDoPlano limites={limitesDaLoja} />
         <div className={css.acoes}>
           <button type="button" onClick={aoFechar} className={css.secundario}>

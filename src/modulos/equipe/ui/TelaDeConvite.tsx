@@ -9,6 +9,7 @@ import type { Autenticacao, ContaLogada } from '@plataforma/aplicacao/autenticac
 import type { ErroApp, Result } from '@plataforma/dominio/erros';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
+import { Field } from '@plataforma/ui/componentes/Field';
 
 import { podeAceitarConvite, type ConviteDaEquipe } from '../aplicacao/convites';
 import type { AceiteDeConvitePublico } from '../aplicacao/equipe';
@@ -168,32 +169,45 @@ export function TelaDeConvite(props: Props) {
         )}
         {!carregando && !contaBloqueadaNoConvite && (
           <form onSubmit={(e) => void autenticarEAceitar(e)} className={css.formulario}>
-            <label>
-              <span className={css.rotulo}>{t('convite.campo.nome')}</span>
-              <input value={nome} onChange={(e) => setNome(e.target.value)} required className={css.entrada} />
-            </label>
+            <Field rotulo={t('convite.campo.nome')} classeDoRotulo={css.rotulo}>
+              {(campo) => (
+                <input
+                  {...campo}
+                  value={nome}
+                  onChange={(e) => setNome(e.target.value)}
+                  required
+                  className={css.entrada}
+                />
+              )}
+            </Field>
             {!conta && (
               <>
-                <label>
-                  <span className={css.rotulo}>{t('login.email')}</span>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    className={css.entrada}
-                  />
-                </label>
-                <label>
-                  <span className={css.rotulo}>{t('convite.campo.senha')}</span>
-                  <input
-                    type="password"
-                    value={senha}
-                    onChange={(e) => setSenha(e.target.value)}
-                    required
-                    className={css.entrada}
-                  />
-                </label>
+                <Field rotulo={t('login.email')} classeDoRotulo={css.rotulo}>
+                  {(campo) => (
+                    <input
+                      {...campo}
+                      type="email"
+                      autoComplete="username"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      className={css.entrada}
+                    />
+                  )}
+                </Field>
+                <Field rotulo={t('convite.campo.senha')} classeDoRotulo={css.rotulo}>
+                  {(campo) => (
+                    <input
+                      {...campo}
+                      type="password"
+                      autoComplete="current-password"
+                      value={senha}
+                      onChange={(e) => setSenha(e.target.value)}
+                      required
+                      className={css.entrada}
+                    />
+                  )}
+                </Field>
               </>
             )}
             <button type="submit" disabled={processando} className={css.entrar}>

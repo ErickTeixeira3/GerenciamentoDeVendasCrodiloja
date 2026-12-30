@@ -64,6 +64,7 @@
 }
 
 .rotuloUso {
+  margin-bottom: 0;
   font-size: 12px;
   color: var(--text-secondary);
   font-weight: 600;

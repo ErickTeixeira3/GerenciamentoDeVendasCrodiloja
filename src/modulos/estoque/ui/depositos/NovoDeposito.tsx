@@ -1,9 +1,9 @@
 // Criar depósito (F5-T05.e; antes `DepositosModal.jsx` 267-352): nome, descrição e "padrão" (o primeiro é sempre o
 // padrão: a caixa fica marcada e travada).
 import { Plus } from 'lucide-react';
-import { useId } from 'react';
 
 import { t } from '@plataforma/i18n/t';
+import { Field } from '@plataforma/ui/componentes/Field';
 import { UsoDoPlano } from '@plataforma/ui/sessao/UsoDoPlano';
 import { useLimitesDoCadastro } from '@plataforma/ui/sessao/useLimitesDoCadastro';
 import type { GestaoDosDepositos } from './useDepositos';
@@ -16,7 +16,6 @@ export function NovoDeposito({
   readonly gestao: GestaoDosDepositos;
   readonly primeiro: boolean;
 }) {
-  const id = useId();
   // O "N de M" do plano e, com limite, só com conexão (F14-T03.c; plano §4.6).
   const limites = useLimitesDoCadastro(['depositos']);
   return (
@@ -33,33 +32,31 @@ export function NovoDeposito({
         className={css.formulario}
       >
         <div className={css.campos}>
-          <div>
-            <label htmlFor={`${id}-nome`} className={css.rotulo}>
-              {t('estoque.depositos.nome')}
-            </label>
-            <input
-              id={`${id}-nome`}
-              type="text"
-              required
-              placeholder={t('estoque.depositos.nomeExemplo')}
-              value={g.nome}
-              onChange={(e) => g.setNome(e.target.value)}
-              className={css.largo}
-            />
-          </div>
-          <div>
-            <label htmlFor={`${id}-descricao`} className={css.rotulo}>
-              {t('estoque.depositos.descricao')}
-            </label>
-            <input
-              id={`${id}-descricao`}
-              type="text"
-              placeholder={t('estoque.depositos.descricaoExemplo')}
-              value={g.descricao}
-              onChange={(e) => g.setDescricao(e.target.value)}
-              className={css.largo}
-            />
-          </div>
+          <Field rotulo={t('estoque.depositos.nome')} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <input
+                {...campo}
+                type="text"
+                required
+                placeholder={t('estoque.depositos.nomeExemplo')}
+                value={g.nome}
+                onChange={(e) => g.setNome(e.target.value)}
+                className={css.largo}
+              />
+            )}
+          </Field>
+          <Field rotulo={t('estoque.depositos.descricao')} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <input
+                {...campo}
+                type="text"
+                placeholder={t('estoque.depositos.descricaoExemplo')}
+                value={g.descricao}
+                onChange={(e) => g.setDescricao(e.target.value)}
+                className={css.largo}
+              />
+            )}
+          </Field>
         </div>
         <UsoDoPlano limites={limites} />
         <div className={css.rodapeDoFormulario}>

@@ -1,5 +1,5 @@
-/* `<fieldset>` sem a borda, a margem e o recuo do navegador */
-.barra {
+/* `<fieldset>` sem a borda, a margem e o recuo do navegador. O :where não pesa: a classe da tela sempre vale. */
+fieldset:where(.barra) {
   display: flex;
   min-inline-size: 0;
   margin: 0;
@@ -66,8 +66,9 @@
   font-weight: 700;
 }
 
-/* Sublinhado: as abas de dentro de um modal */
+/* Sublinhado: as abas de dentro de um modal. Numa tela baixa, quem encolhe é o conteúdo da janela, e não elas. */
 .sublinhado {
+  flex-shrink: 0;
   gap: var(--espaco-2);
   padding: 0 var(--espaco-8);
   overflow-x: auto;

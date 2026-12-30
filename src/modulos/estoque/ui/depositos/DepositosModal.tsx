@@ -1,5 +1,5 @@
 // Depósitos (F5-T05.e; antes `components/Produtos/DepositosModal.jsx`; TAXDEP-07 a TAXDEP-12): criar, ligar as
-// origens aos depósitos e a lista dos depósitos, com o resumo do estoque de cada um. Sobre o `Modal`, fechando pelo
+// origens aos depósitos e a lista dos depósitos, com o resumo do estoque de cada um. Sobre a `Janela`, fechando pelo
 // X e por "Fechar", como hoje.
 import { Boxes, Plus, Warehouse } from 'lucide-react';
 import { useMemo } from 'react';

@@ -9,6 +9,7 @@ import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { Result } from '@plataforma/dominio/erros';
 import { mensagemDoLogin } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
+import { Field } from '@plataforma/ui/componentes/Field';
 
 import css from './TelaDeLogin.module.css';
 
@@ -117,50 +118,50 @@ export function TelaDeLogin({
 
         {/* Formulário de Login */}
         <form onSubmit={(e) => void handleLogin(e)} className={css.formulario}>
-          <div>
-            <label htmlFor="login-email" className={css.rotulo}>
-              {t('login.email')}
-            </label>
-            <div className={css.campo}>
-              <Mail size={18} className={css.iconeDoCampo} />
-              <input
-                id="login-email"
-                type="email"
-                required
-                placeholder={t('login.emailExemplo')}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={css.entrada}
-              />
-            </div>
-          </div>
+          <Field rotulo={t('login.email')} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <div className={css.campo}>
+                <Mail size={18} className={css.iconeDoCampo} />
+                <input
+                  {...campo}
+                  type="email"
+                  autoComplete="username"
+                  required
+                  placeholder={t('login.emailExemplo')}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={css.entrada}
+                />
+              </div>
+            )}
+          </Field>
 
-          <div>
-            <label htmlFor="login-senha" className={css.rotulo}>
-              {t('login.senha')}
-            </label>
-            <div className={css.campo}>
-              <Lock size={18} className={css.iconeDoCampo} />
-              <input
-                id="login-senha"
-                type={showPassword ? 'text' : 'password'}
-                required
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={`${css.entrada} ${css.entradaComBotao}`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? t('login.ocultarSenha') : t('login.mostrarSenha')}
-                aria-pressed={showPassword}
-                className={css.verSenha}
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
-          </div>
+          <Field rotulo={t('login.senha')} classeDoRotulo={css.rotulo}>
+            {(campo) => (
+              <div className={css.campo}>
+                <Lock size={18} className={css.iconeDoCampo} />
+                <input
+                  {...campo}
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${css.entrada} ${css.entradaComBotao}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? t('login.ocultarSenha') : t('login.mostrarSenha')}
+                  aria-pressed={showPassword}
+                  className={css.verSenha}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            )}
+          </Field>
 
           <button type="submit" disabled={loading} className={css.entrar}>
             {loading ? (

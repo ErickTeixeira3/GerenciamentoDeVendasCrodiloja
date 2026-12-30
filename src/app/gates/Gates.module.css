@@ -63,6 +63,12 @@
   text-align: left;
 }
 
+.rotulo {
+  margin-bottom: 0;
+  font: inherit;
+  color: inherit;
+}
+
 .campo textarea {
   padding: var(--espaco-5);
   border: 1px solid var(--border-strong);

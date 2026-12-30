@@ -282,6 +282,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0256](#r-0256) | 2026-12-30 | F15-T02.c | `admin:empresa` roda e grava (AF-55): faltava o `principal`, e a trava recusava toda escrita; semente com uma empresa fictícia de duas lojas, criada pelo criador do app (AF-36); loja sem depósito é aviso no `audit:invariantes`; F15-T02 concluída | Não |
 | [R-0257](#r-0257) | 2026-12-30 | F15-T03.a | Enter na quantidade aplica o estoque em vez de salvar o produto (AF-54); `Spinner` do kit no lugar da classe que não existia; campo da foto ao alcance do teclado; base visual `f15-base` com 260 capturas; AF-57 (novo) | Não |
 | [R-0258](#r-0258) | 2026-12-30 | F15-T03.b | As 16 janelas sobre a `Janela` do kit; as 6 da F8 ganham fundo, painel e "Fechar"; o formulário do produto rola no celular deitado (AF-57); `NovaLojaModal` separado da tela da empresa | Não |
+| [R-0259](#r-0259) | 2026-12-30 | F15-T03.c | `Tabs` nas cinco barras de abas e `Field` nos 41 campos das telas; abas que não encolhem nem passam da tela no celular; `autoComplete` no login e no convite | Não |
 
 ## Modelo de entrada
 
@@ -9696,3 +9697,39 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:e2e -- produtos`. No app, abrir "Editar produto" com o celular deitado e rolar até o "Atualizar Produto".
 - **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer.
 - **Pendências geradas:** estilos sem uso em `FiltrosDeProdutos.module.css`, `CartaoDoProduto.module.css` e `Fechamento.module.css`, que o `knip` não vê: ficam para a F15-T05.
+
+## R-0259
+
+**2026-12-30 · F15-T03.c · As cinco barras de abas e os 41 campos das telas usam o kit**
+
+- **Decisões e IDs:**
+  - F15-T03, subtarefa c;
+  - AF-37 (em parte: os campos e as abas);
+  - D-106 (só janelas, campos, abas e carregamento; Equipe e Plataforma no padrão do kit; o resto fica igual), DoD-13 e DoD-20.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0259)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local, emulador próprio (`demo-teste-9`), com os dados sintéticos do E2E. Nada foi lido nem gravado na produção ou na homologação.
+- **O que estava errado:** o `Tabs` e o `Field` existiam no kit desde a R-0104, mas nenhuma tela os usava. Cada uma repetia a barra de abas, o rótulo e a ligação dele com o campo.
+- **O que foi feito:**
+  1. **`Tabs`** em Produtos, Regras de Preço, regra de preço, Equipe e Plataforma. A barra passa a ser um grupo com nome para o leitor de tela. As contagens continuam no nome de cada aba.
+  2. **`Field`** nos 41 pares de rótulo e campo de 15 arquivos: nova empresa, plano, acesso da plataforma, nova loja, convite, membro, login, aceite do convite, produto, exclusão de depósito, novo depósito, transferência, promoção, edição de venda e o motivo do acesso no gate. O componente cria o id e liga o rótulo.
+  3. **`Field.tsx`** ganha `classeDoRotulo`, e os estilos dele e os do `Tabs` passam a ter peso mínimo (`:where`): a classe da tela sempre vale.
+  4. **`Tabs.module.css`:** a barra não encolhe mais. No celular deitado, as abas da regra de preço ficavam cortadas ao meio.
+  5. **Login e aceite do convite:** o e-mail e a senha dizem ao navegador o que são (`autoComplete`), como pede a WCAG 1.3.5.
+- **Mudança visível no app:**
+  - Equipe e Plataforma: a barra de abas igual à das outras telas;
+  - Regras de Preço, no celular em pé: as abas quebram a linha. Antes, a terceira passava da tela e ficava cortada;
+  - regra de preço, no celular deitado: as abas aparecem inteiras.
+- **Testes:** nenhum caso mudou. Os de unidade e os E2E acham as abas e os campos pelos mesmos nomes.
+- **Verificações:**
+  - `npm run test:e2e`, completo: 86 aprovados;
+  - `npx vitest run src/modulos src/plataforma/ui src/app`: 605 aprovados;
+  - `test:visual`: as 260 imagens gravadas em `capturas\f15-t03c` e comparadas uma a uma com a `f15-t03b`. Só mudam as três telas da lista acima e a regra de preço no celular em pé (as abas 8 pixels mais altas, sem o corte de baixo); o resto é só suavização de texto. Duas diferenças achadas na primeira comparação foram corrigidas antes do commit: o espaço entre o rótulo e o campo, em dobro em cinco telas, e as abas de Produtos passando da tela no celular;
+  - depois desses ajustes, que são de estilo, rodaram de novo o `test:visual` e os testes de unidade do kit, dos gates, da equipe, da plataforma e da empresa (161 aprovados); o E2E é o de antes deles;
+  - `typecheck`, `lint:base`, `check:tamanho`, `check:estilos` e `knip`: ok; o `verify` roda no pre-commit.
+- **Base visual da próxima subtarefa:** `crodiloja-dados\capturas\f15-t03c`.
+- **Pacote (D-79):** o limite do total subiu de 486 para 487,5 kB (medido em 486,2 kB), pelas chamadas do `Field` e do `Tabs`. O "depois do login" ficou em 264,94 kB e a abertura, em 140,56 kB, dentro dos limites.
+- **Documentos:** plano (status) e MAPA.
+- **Impacto em dados de produção:** nenhum.
+- **Como verificar:** abrir Equipe, Plataforma, Produtos e Regras de Preço e trocar de aba; tocar no rótulo de um campo leva o foco para ele.
+- **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer.
+- **Pendências geradas:** `Button`, `Badge` e `EmptyState` continuam sem uso nas telas, por decisão (D-106, item 2). O `knip` não os aponta, porque têm teste. A F15-T05 decide se ficam.

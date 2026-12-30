@@ -3,6 +3,7 @@
 // de módulos diferentes (origens: precificação; promoções; formas de pagamento), declaradas por cada um (`AbaDef`) e
 // dadas pelo `app/`; a contagem vem do tamanho da coleção que a aba pede.
 import { t } from '@plataforma/i18n/t';
+import { Tabs } from '@plataforma/ui/componentes/Tabs';
 import { useAbasDaSecao } from '@plataforma/ui/layout/abas';
 import { ConteudoDaAba, LugarDaAcao } from '@plataforma/ui/layout/ProvedorDasAbas';
 import css from './TelaDePrecos.module.css';
@@ -16,24 +17,19 @@ export function TelaDePrecos() {
         <LugarDaAcao className={css.acao ?? ''} />
       </div>
 
-      <div className={css.abas}>
-        {abas.map((aba) => {
-          const Icone = aba.icone;
-          return (
-            <button
-              key={aba.sub}
-              type="button"
-              className={css.aba}
-              aria-pressed={aba.sub === ativa}
-              onClick={() => irPara(aba.sub)}
-            >
-              {Icone && <Icone size={16} />}
-              <span>{aba.rotulo}</span>
-              {aba.contagem !== undefined && <span className={css.contagem}>{aba.contagem}</span>}
-            </button>
-          );
-        })}
-      </div>
+      <Tabs
+        rotulo={t('precos.titulo')}
+        tamanho="grande"
+        ativa={ativa}
+        aoMudar={irPara}
+        className={css.abas}
+        abas={abas.map(({ sub, rotulo, icone: Icone, contagem }) => ({
+          id: sub,
+          rotulo,
+          icone: Icone && <Icone size={16} />,
+          contagem,
+        }))}
+      />
 
       <ConteudoDaAba />
     </div>

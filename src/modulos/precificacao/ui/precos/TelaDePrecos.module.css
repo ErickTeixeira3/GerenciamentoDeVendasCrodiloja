@@ -29,43 +29,5 @@
 }
 
 .abas {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px;
-  background: var(--bg-surface-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
   margin-bottom: 24px;
-  width: fit-content;
-}
-
-.aba {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 700;
-  background: transparent;
-  color: var(--text-secondary);
-}
-
-.aba[aria-pressed='true'] {
-  background: var(--primary);
-  color: var(--texto-sobre-primaria);
-}
-
-.contagem {
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: var(--raio-pilula);
-  background: var(--bg-surface-hover);
-  color: var(--text-muted);
-}
-
-.aba[aria-pressed='true'] .contagem {
-  background: rgb(var(--rgb-branco) / 0.25);
-  color: var(--texto-sobre-primaria);
 }

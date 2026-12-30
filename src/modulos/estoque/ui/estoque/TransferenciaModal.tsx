@@ -1,12 +1,13 @@
 // Transferência entre depósitos (F7-T07; A3): origem, destino diferente, busca, motivo e quantidades inteiras.
 import { ArrowLeftRight } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { CampoDeBusca, type ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { Result } from '@plataforma/dominio/erros';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
+import { Field } from '@plataforma/ui/componentes/Field';
 import { Janela } from '@plataforma/ui/componentes/Janela';
 import type { TransferenciaDeEstoque } from '../../aplicacao/transferenciaV2';
 import type { Deposito } from '../../dominio/deposito';
@@ -23,7 +24,6 @@ interface Props {
 }
 
 export function TransferenciaModal({ depositos, produtos, depositoInicial, transferir, aoFechar }: Props) {
-  const id = useId();
   const inicial = depositos.find((d) => d.id === depositoInicial)?.id ?? depositos[0]?.id ?? '';
   const [origemId, setOrigemId] = useState(inicial);
   const [destinoId, setDestinoId] = useState(() => depositos.find((d) => d.id !== inicial)?.id ?? '');
@@ -74,55 +74,42 @@ export function TransferenciaModal({ depositos, produtos, depositoInicial, trans
       classes={{ painel: css.painel }}
     >
       <div className={css.depositos}>
-        <div className={css.campoGrupo}>
-          <label htmlFor={`${id}-origem`} className={css.rotulo}>
-            {t('estoque.transferencia.origem')}
-          </label>
-          <select
-            id={`${id}-origem`}
-            value={origemId}
-            onChange={(e) => setOrigemId(e.target.value)}
-            className={css.seletor}
-          >
-            {depositos.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className={css.campoGrupo}>
-          <label htmlFor={`${id}-destino`} className={css.rotulo}>
-            {t('estoque.transferencia.destino')}
-          </label>
-          <select
-            id={`${id}-destino`}
-            value={destinoId}
-            onChange={(e) => setDestinoId(e.target.value)}
-            className={css.seletor}
-          >
-            {depositos.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nome}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Field rotulo={t('estoque.transferencia.origem')} className={css.campoGrupo} classeDoRotulo={css.rotulo}>
+          {(campo) => (
+            <select {...campo} value={origemId} onChange={(e) => setOrigemId(e.target.value)} className={css.seletor}>
+              {depositos.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field rotulo={t('estoque.transferencia.destino')} className={css.campoGrupo} classeDoRotulo={css.rotulo}>
+          {(campo) => (
+            <select {...campo} value={destinoId} onChange={(e) => setDestinoId(e.target.value)} className={css.seletor}>
+              {depositos.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nome}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
       </div>
 
-      <div className={css.campoGrupo}>
-        <label htmlFor={`${id}-motivo`} className={css.rotulo}>
-          {t('estoque.transferencia.motivo')}
-        </label>
-        <input
-          id={`${id}-motivo`}
-          type="text"
-          value={motivo}
-          onChange={(e) => setMotivo(e.target.value)}
-          placeholder={t('estoque.transferencia.motivoPlaceholder')}
-          className={css.input}
-        />
-      </div>
+      <Field rotulo={t('estoque.transferencia.motivo')} className={css.campoGrupo} classeDoRotulo={css.rotulo}>
+        {(campo) => (
+          <input
+            {...campo}
+            type="text"
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            placeholder={t('estoque.transferencia.motivoPlaceholder')}
+            className={css.input}
+          />
+        )}
+      </Field>
 
       <CampoDeBusca
         valor={busca}

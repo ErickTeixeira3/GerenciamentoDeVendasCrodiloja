@@ -35,36 +35,6 @@
   width: 100%;
 }
 
-.abas {
-  display: flex;
-  background: var(--bg-surface-elevated);
-  padding: 4px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.aba {
-  padding: 6px 14px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 600;
-  background: transparent;
-  color: var(--text-secondary);
-}
-
-.aba.ativa {
-  background: var(--primary);
-  color: var(--texto-sobre-primaria);
-}
-
-.aba.comIcone {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .acao {
   display: flex;
   margin-left: auto;

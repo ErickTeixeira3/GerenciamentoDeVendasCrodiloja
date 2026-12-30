@@ -22,38 +22,6 @@
   padding: 6px;
 }
 
-.abas {
-  display: flex;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  padding: 0 16px;
-  overflow-x: auto;
-  gap: 4px;
-}
-
-.aba {
-  padding: 12px 16px;
-  font-size: 13px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border-bottom: 2px solid transparent;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.aba[aria-pressed='true'] {
-  border-bottom-color: var(--primary);
-  color: var(--primary);
-}
-
-.aba :global(.badge) {
-  font-size: 10px;
-  padding: 1px 6px;
-}
-
 .conteudo {
   flex: 1;
   overflow-y: auto;

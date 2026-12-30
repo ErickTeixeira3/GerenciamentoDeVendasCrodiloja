@@ -22,27 +22,6 @@
   color: var(--text-primary);
 }
 
-.abas {
-  display: flex;
-  gap: var(--espaco-4);
-  border-bottom: 1px solid var(--border-subtle);
-  padding-bottom: var(--espaco-4);
-}
-
-.aba {
-  padding: var(--espaco-4) var(--espaco-7);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface-elevated);
-  color: var(--text-secondary);
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.aba[aria-pressed='true'] {
-  background: var(--primary);
-  color: var(--texto-sobre-primaria);
-}
-
 .lista {
   display: flex;
   flex-direction: column;
@@ -122,6 +101,7 @@
 }
 
 .rotulo {
+  margin-bottom: 0;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
