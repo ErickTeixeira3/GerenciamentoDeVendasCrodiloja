@@ -113,7 +113,7 @@ describe('RegraFormModal', () => {
     expect(screen.queryByText('Adesivo')).toBeNull();
     expect(screen.getByText('+R$ 2,00')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /2\. Preço por Categoria/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remover preço da categoria' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Remover preço da categoria: / }));
     await salvar('Salvar Alterações');
     expect(acoes.atualizar).toHaveBeenCalledWith(
       'r1',

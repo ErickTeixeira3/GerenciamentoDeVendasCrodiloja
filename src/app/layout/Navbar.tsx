@@ -1,8 +1,8 @@
 // A barra do app (F4-T05.a; antes `src/components/Navbar.jsx`, sem mudança visível): logo, nome e versão (SHELL-27),
 // o seletor de origem, as abas, o tema e o logout com confirmação (SHELL-15 a SHELL-19; desde a F4-T06.b, só sem envios pendentes). Desde a F4-T08.b as abas vêm
 // das seções que os módulos declaram (`modulos.ui.ts`). Desde a F5-T02.d, com CSS Modules; a aba atual tem
-// `aria-current="page"`.
-import { LogOut, Moon, Sun, WifiOff } from 'lucide-react';
+// `aria-current="page"`. Desde a F15-T05.d, a conta com mais de uma loja tem "Trocar de loja" (AF-70).
+import { LogOut, Moon, Store, Sun, WifiOff } from 'lucide-react';
 
 import { classes } from '@plataforma/ui/componentes/classes';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
@@ -32,6 +32,8 @@ interface Props {
   readonly setCurrentEventId: (id: string) => void;
   readonly onOpenNewEventModal: () => void;
   readonly user: ContaLogada | null;
+  /** Leva à escolha da loja; ausente para a conta com uma loja só. */
+  readonly trocarDeLoja?: (() => void) | undefined;
   readonly isHeaderHidden?: boolean;
   readonly pendentesCount?: number;
 }
@@ -45,6 +47,7 @@ export function Navbar({
   setCurrentEventId,
   onOpenNewEventModal,
   user,
+  trocarDeLoja,
   isHeaderHidden = false,
   pendentesCount = 0,
 }: Props) {
@@ -116,6 +119,18 @@ export function Navbar({
             </button>
           ))}
         </nav>
+
+        {trocarDeLoja && (
+          <button
+            type="button"
+            onClick={trocarDeLoja}
+            title={t('shell.trocarDeLoja')}
+            aria-label={t('shell.trocarDeLoja')}
+            className={css.icone}
+          >
+            <Store size={17} aria-hidden="true" />
+          </button>
+        )}
 
         {/* Alternador de Tema Claro / Escuro */}
         <button

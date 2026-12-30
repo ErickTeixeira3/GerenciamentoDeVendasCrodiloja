@@ -25,8 +25,9 @@ function iniciar() {
 }
 
 // Com o emulador (npm run dev), o app só abre se ele estiver rodando (F0-T04).
-// No build de produção a condição vira `false` e o Vite remove este trecho.
-if (import.meta.env.VITE_USAR_EMULADOR === 'true') {
+// No build de produção a condição vira `false` e o Vite remove este trecho. O build do E2E do app instalado abre sem
+// conferir, como o publicado, para provar a abertura sem rede (F15-T05.d, AF-65).
+if (import.meta.env.VITE_USAR_EMULADOR === 'true' && import.meta.env.VITE_PWA_NO_EMULADOR !== 'true') {
   verificarEmulador(ambiente.emulador).then(iniciar, (erro: Error) => falhaFatal(erro.message));
 } else {
   iniciar();

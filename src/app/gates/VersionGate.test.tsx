@@ -23,7 +23,7 @@ function montar(online: boolean, recarregar = vi.fn<() => void>(), versaoDoApp =
   const falso = sistemaFalso();
   render(
     <ContextoDaConexao value={{ online, relogioDesajustado: false, desvioMs: 0 }}>
-      <VersionGate sistema={falso.sistema} versaoDoApp={versaoDoApp} recarregar={recarregar}>
+      <VersionGate sistema={falso.sistema} versaoDoApp={versaoDoApp} atualizar={recarregar}>
         <div>app</div>
       </VersionGate>
     </ContextoDaConexao>,
@@ -73,6 +73,16 @@ describe('VersionGate (F4-T03.d)', () => {
     expect(screen.getByText('app')).toBeTruthy();
     act(() => entregar({ versaoMinimaApp: '1.9.9' }));
     expect(screen.getByText('app')).toBeTruthy();
+  });
+
+  it('"Atualizar agora" mostra o andamento e não é pedido duas vezes (F15-T05.d, AF-64)', () => {
+    const { entregar, recarregar } = montar(true);
+    act(() => entregar({ versaoMinimaApp: '1.2.0' }));
+    act(() => screen.getByRole('button', { name: 'Atualizar agora' }).click());
+    const andamento = screen.getByRole<HTMLButtonElement>('button', { name: 'Atualizando...' });
+    expect(andamento.disabled).toBe(true);
+    act(() => andamento.click());
+    expect(recarregar).toHaveBeenCalledTimes(1);
   });
 
   it('erro na leitura: libera e avisa no console', () => {

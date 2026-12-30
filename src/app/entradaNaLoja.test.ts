@@ -24,7 +24,11 @@ async function entrarComALoja(loja: Dados | null): Promise<OpcoesDaSessao> {
         lojasPorEmpresa: { crodiloja: ['principal'] },
       },
     }),
-    leitorGlobal: { lerDocumento: () => Promise.resolve({ formatoDosDados: 2, situacao: 'ativa' }) },
+    leitorGlobal: {
+      lerDocumento: () => Promise.resolve({ formatoDosDados: 2, situacao: 'ativa' }),
+      lerDoCache: () => Promise.resolve(null),
+      ouvirDocumento: () => () => undefined,
+    },
     abrirDados: () => ({ leitor: { lerDocumento: () => Promise.resolve(loja) } }) as unknown as DadosDaSessao,
     relogio: criarRelogioManual(new Date('2026-12-29T12:00:00Z')),
     usuario: { salvarUltimoContexto: () => Promise.resolve(sucesso(undefined)) },

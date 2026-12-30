@@ -56,11 +56,14 @@ interface Props {
   readonly user: ContaLogada;
   readonly admin?: RepositorioDoAdmin;
   readonly errosApp?: RegistradorDeErros;
+  /** Leva à escolha da loja; só para a conta com mais de uma (F15-T05.d, AF-70). */
+  readonly trocarDeLoja?: (() => void) | undefined;
   /** Os provedores das telas dos módulos (F14-T02.e); padrão: os do app. */
   readonly provedores?: ProvedoresDoShell;
 }
 
-export function AppShell({ sessao, onde, user, admin, errosApp, provedores = PROVEDORES_DO_SHELL }: Props) {
+export function AppShell(props: Props) {
+  const { sessao, onde, user, admin, errosApp, trocarDeLoja, provedores = PROVEDORES_DO_SHELL } = props;
   const rota = lerRota(useLocation().pathname);
   const navegar = useNavigate();
   const secaoAtual: Secao = rota.tipo === 'loja' && rota.secao ? rota.secao : SECAO_INICIAL;
@@ -174,6 +177,7 @@ export function AppShell({ sessao, onde, user, admin, errosApp, provedores = PRO
         setCurrentEventId={setCurrentEventId}
         onOpenNewEventModal={() => setIsEventModalOpen(true)}
         user={user}
+        trocarDeLoja={trocarDeLoja}
         isHeaderHidden={isHeaderHidden}
         pendentesCount={pendentesCount}
       />

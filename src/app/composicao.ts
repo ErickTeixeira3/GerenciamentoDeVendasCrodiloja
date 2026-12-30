@@ -387,8 +387,7 @@ export function criarComposicaoDoApp(
     usuario: servicosF8.usuario,
     admin: servicosF8.admin,
     convitePublico: servicosF8.convitePublico,
-    lojasDaConta: entrada.lojasDaConta,
-    entrarNaLoja: entrada.entrarNaLoja,
+    ...entrada,
   };
 }
 

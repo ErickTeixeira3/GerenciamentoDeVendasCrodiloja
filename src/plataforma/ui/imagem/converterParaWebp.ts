@@ -1,6 +1,8 @@
 // A foto do produto em WebP (ou JPEG quando o navegador não suporta WebP, ex. Safari/iOS), convertida no navegador
 // (F5-T05, F9-T06; antes `services/storageService.js`): o DataURL vai direto no documento do produto, como hoje (D-82).
 // Sem o Firebase.
+import { t } from '../../i18n/t';
+
 export interface FotoConvertida {
   readonly dataUrl: string;
   readonly bytes: number;
@@ -50,18 +52,18 @@ export function converterParaWebp(
 ): Promise<FotoConvertida> {
   return new Promise((resolver, rejeitar) => {
     if (!arquivo.type.startsWith('image/') && !EXTENSOES.test(arquivo.name)) {
-      rejeitar(new Error('Arquivo inválido.'));
+      rejeitar(new Error(t('comum.imagem.arquivoInvalido')));
       return;
     }
     const leitor = new FileReader();
-    leitor.onerror = () => rejeitar(new Error('Erro ao ler imagem.'));
+    leitor.onerror = () => rejeitar(new Error(t('comum.imagem.erroAoLer')));
     leitor.onload = () => {
       const img = new Image();
-      img.onerror = () => rejeitar(new Error('Erro ao processar imagem.'));
+      img.onerror = () => rejeitar(new Error(t('comum.imagem.erroAoProcessar')));
       img.onload = () => {
         let { width: largura, height: altura } = img;
         if (largura < 1 || altura < 1) {
-          rejeitar(new Error('Erro ao processar imagem.'));
+          rejeitar(new Error(t('comum.imagem.erroAoProcessar')));
           return;
         }
         if (largura > dimensaoMaxima || altura > dimensaoMaxima) {
@@ -76,7 +78,7 @@ export function converterParaWebp(
         const tela = document.createElement('canvas');
         const ctx = tela.getContext('2d');
         if (!ctx) {
-          rejeitar(new Error('Erro no canvas.'));
+          rejeitar(new Error(t('comum.imagem.erroNoCanvas')));
           return;
         }
         desenhar(tela, ctx, img, largura, altura, false);

@@ -9,7 +9,11 @@
 // Desde a F14-T05 (AF-51), a leitura da loja que falha também não abre a sessão, como a da empresa: antes, a loja virava
 // "sem fuso", e a sessão abria no fuso padrão. Desde a F14-T06 (D-53, AF-32), a cor da loja (`marca.tema`) vai para a
 // sessão, e o shell a aplica. Desde a F14-T07.d (AF-53), a empresa é lida pelo `empresaDoDocumento` da plataforma
-// (a assinatura, a situação e a das lojas), no lugar da leitura à mão que havia aqui.
+// (a assinatura, a situação e a das lojas), no lugar da leitura à mão que havia aqui. Desde a F15-T05.d:
+// - a sessão aberta acompanha a situação da empresa e da loja (`acompanharSituacao`, AF-66): antes, ela só era lida na
+//   entrada, e um tablet aberto continuava oferecendo vender com a empresa suspensa;
+// - a escolha da loja mostra os nomes (`nomesDasLojas`, AF-70), lidos só quando ela aparece.
+import { acompanharDocumento } from './acompanharDocumento';
 import { MOTIVO_NECESSARIO } from './acessosDaPlataforma';
 import type { Ator } from '@plataforma/acesso/acesso';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
@@ -37,6 +41,7 @@ import {
 import { empresaDoDocumento } from '@plataforma/infra/empresaGravada';
 import type { DadosDaSessao } from '@plataforma/infra/fonteDeDados';
 import type { Leitor } from '@plataforma/infra/leitura';
+import type { StoreDaSessao } from '@plataforma/ui/sessao/store';
 
 /** A empresa e a loja em que a conta entra (a conta vem à parte). */
 export type EmpresaELoja = Omit<ContextoDaSessao, 'uid'>;
@@ -54,9 +59,43 @@ export interface OpcoesDaSessao {
 
 export const FUSO_PADRAO = 'America/Sao_Paulo';
 
+/** Uma loja da escolha, com os nomes que a pessoa conhece. */
+export interface LojaComNome extends LojaAcessivel {
+  readonly nomeDaEmpresa: string;
+  readonly nomeDaLoja: string;
+}
+
+interface SituacaoNaLoja {
+  readonly avisos: readonly AvisoDaSituacao[];
+  readonly soLeitura: boolean;
+}
+
+/** O que a empresa e a loja deixam fazer agora (D-83); a encerrada e o formato desconhecido (AF-26) não abrem. */
+function situacaoNaLoja(onde: EmpresaELoja, doc: Dados, admin: boolean, agora: Date): Result<SituacaoNaLoja> {
+  const formato = doc['formatoDosDados'];
+  if (!formatoConhecido(formato)) {
+    return falha(erroApp('empresa.formatoDesconhecido', { detalhes: { empresaId: onde.empresaId, formato } }));
+  }
+  const { situacao, situacaoLojas, assinatura } = empresaDoDocumento(onde.empresaId, doc);
+  const acesso = acessoPelaSituacao(
+    { situacao, testeAte: assinatura.testeAte, situacaoLojas },
+    onde.lojaId,
+    admin,
+    agora,
+  );
+  if (!acesso.entra) return falha(erroApp('acesso.negado', { detalhes: { motivo: acesso.motivo } }));
+  return sucesso({ avisos: acesso.avisos, soLeitura: acesso.soLeitura });
+}
+
+/** O nome gravado no documento; sem ele (ou sem a leitura), o id. */
+function nomeLido(lido: Result<Dados | null>, id: string): string {
+  const nome = lido.ok ? lido.valor?.['nome'] : null;
+  return typeof nome === 'string' && nome.trim() ? nome : id;
+}
+
 export interface DependenciasDaEntrada<S> {
   readonly participacoes: FonteDeParticipacoes;
-  readonly leitorGlobal: Pick<Leitor, 'lerDocumento'>;
+  readonly leitorGlobal: Pick<Leitor, 'lerDocumento' | 'lerDoCache' | 'ouvirDocumento'>;
   readonly abrirDados: (onde: EmpresaELoja) => DadosDaSessao;
   readonly relogio: Relogio;
   readonly usuario: Pick<RepositorioDeUsuario, 'salvarUltimoContexto'>;
@@ -86,31 +125,21 @@ export function criarEntradaNaLoja<S>(deps: DependenciasDaEntrada<S>) {
 
       let empresaDoc: Dados | null;
       try {
-        empresaDoc = await deps.leitorGlobal.lerDocumento({ colecao: deps.chaves.empresas, id: onde.empresaId });
+        const alvo = { colecao: deps.chaves.empresas, id: onde.empresaId };
+        // As participações acabaram de ler a empresa de quem a vê inteira: a do cache é a mesma, sem outra leitura
+        // (F15-T05.d). Depois de aberta, a sessão a acompanha (`acompanharSituacao`).
+        const jaLida = r.valor.lojasPorEmpresa?.[onde.empresaId] ? await deps.leitorGlobal.lerDoCache(alvo) : null;
+        empresaDoc = jaLida ?? (await deps.leitorGlobal.lerDocumento(alvo));
       } catch (causa) {
         return falha(ehErroApp(causa) ? causa : erroApp(ERRO_INESPERADO, { causa }));
       }
       // Sem o documento da empresa, o plano interno (sem limites), sem aviso e sem conferir a situação.
       const empresa = empresaDoc ? empresaDoDocumento(onde.empresaId, empresaDoc) : null;
       const assinatura = empresa?.assinatura ?? { limites: PLANO_INTERNO.limites, recursos: PLANO_INTERNO.recursos };
-      let avisos: readonly AvisoDaSituacao[] = [];
-      let soLeitura = false;
-      if (empresaDoc && empresa) {
-        const formato = empresaDoc['formatoDosDados'];
-        if (!formatoConhecido(formato)) {
-          return falha(erroApp('empresa.formatoDesconhecido', { detalhes: { empresaId: onde.empresaId, formato } }));
-        }
-        const { situacao, situacaoLojas } = empresa;
-        const acesso = acessoPelaSituacao(
-          { situacao, testeAte: empresa.assinatura.testeAte, situacaoLojas },
-          onde.lojaId,
-          ator.admin,
-          deps.relogio.agora(),
-        );
-        if (!acesso.entra) return falha(erroApp('acesso.negado', { detalhes: { motivo: acesso.motivo } }));
-        avisos = acesso.avisos;
-        soLeitura = acesso.soLeitura;
-      }
+      const situacao: Result<SituacaoNaLoja> = empresaDoc
+        ? situacaoNaLoja(onde, empresaDoc, ator.admin, deps.relogio.agora())
+        : sucesso({ avisos: [], soLeitura: false });
+      if (!situacao.ok) return situacao;
       const dados = deps.abrirDados(onde);
       const lojaLida = await resultadoDe(dados.leitor.lerDocumento({ colecao: deps.chaves.lojas, id: onde.lojaId }));
       if (!lojaLida.ok) return lojaLida;
@@ -121,12 +150,51 @@ export function criarEntradaNaLoja<S>(deps: DependenciasDaEntrada<S>) {
       return sucesso(
         deps.abrirSessao(conta, onde, ator, {
           assinatura: { limites: assinatura.limites, recursos: assinatura.recursos },
-          avisos,
-          soLeitura,
+          ...situacao.valor,
           fusoHorario: typeof fuso === 'string' && fuso ? fuso : FUSO_PADRAO,
           ...(typeof tema === 'string' && tema ? { corDaLoja: tema } : {}),
           dados,
         }),
+      );
+    },
+
+    /**
+     * Enquanto a sessão está aberta, ouve a empresa: a suspensão, o encerramento da loja e a volta ao normal mudam as
+     * telas na hora. Encerrada a empresa (ou num formato que o app não abre), para de ouvir e avisa uma vez: o gate
+     * entra de novo e mostra o motivo.
+     */
+    acompanharSituacao(
+      aberta: { readonly contexto: ContextoDaSessao; readonly sessao: StoreDaSessao },
+      aoPerderAcesso: () => void,
+    ): () => void {
+      const { contexto, sessao } = aberta;
+      const alvo = { colecao: deps.chaves.empresas, id: contexto.empresaId };
+      return acompanharDocumento(
+        (aoMudar, aoFalhar) => deps.leitorGlobal.ouvirDocumento(alvo, aoMudar, aoFalhar),
+        (doc) => {
+          const { ator, atualizarSituacao } = sessao.getState();
+          const situacao = situacaoNaLoja(contexto, doc, ator.admin, deps.relogio.agora());
+          if (situacao.ok) atualizarSituacao(situacao.valor);
+          else aoPerderAcesso();
+          return situacao.ok;
+        },
+        'a situação da empresa',
+      );
+    },
+
+    /** Os nomes das empresas e das lojas, para a escolha da loja; o que não deu para ler fica com o id. */
+    async nomesDasLojas(lojas: readonly LojaAcessivel[]): Promise<readonly LojaComNome[]> {
+      const ler = async (leitor: Pick<Leitor, 'lerDocumento'>, colecao: string, id: string) =>
+        nomeLido(await resultadoDe(leitor.lerDocumento({ colecao, id })), id);
+      const ids = [...new Set(lojas.map((l) => l.empresaId))];
+      const nomes = await Promise.all(ids.map((id) => ler(deps.leitorGlobal, deps.chaves.empresas, id)));
+      const empresas = new Map(ids.map((id, i) => [id, nomes[i]] as const));
+      return Promise.all(
+        lojas.map(async (loja) => ({
+          ...loja,
+          nomeDaEmpresa: empresas.get(loja.empresaId) ?? loja.empresaId,
+          nomeDaLoja: await ler(deps.abrirDados(loja).leitor, deps.chaves.lojas, loja.lojaId),
+        })),
       );
     },
   };

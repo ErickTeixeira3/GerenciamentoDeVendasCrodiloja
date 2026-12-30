@@ -35,10 +35,13 @@ function criarServiceWorkerFalso(opcoes?: {
 
   const registro: RegistroServiceWorker & {
     definirWaiting(w: RegistroServiceWorker['waiting']): void;
+    /** A versão nova começa a instalar, sem terminar. */
+    simularInstalacao(): void;
     simularUpdateInstalled(): void;
   } = {
     waiting: opcoes?.waiting ?? null,
     installing: null,
+    update: vi.fn<RegistroServiceWorker['update']>(async () => undefined),
     addEventListener(evento, ouvinte) {
       const lista = ouvintesRegistro.get(evento) ?? [];
       lista.push(ouvinte);
@@ -46,6 +49,9 @@ function criarServiceWorkerFalso(opcoes?: {
     },
     definirWaiting(w) {
       (this as { waiting: RegistroServiceWorker['waiting'] }).waiting = w;
+    },
+    simularInstalacao() {
+      (this as { installing: RegistroServiceWorker['installing'] }).installing = installing;
     },
     simularUpdateInstalled() {
       (this as { installing: RegistroServiceWorker['installing'] }).installing = installing;
@@ -78,6 +84,7 @@ function criarServiceWorkerFalso(opcoes?: {
 
 afterEach(() => {
   redefinirPwaParaTeste();
+  vi.restoreAllMocks();
 });
 
 describe('pwa (F9-T04)', () => {
@@ -153,7 +160,69 @@ describe('pwa (F9-T04)', () => {
   });
 
   it('aplicarAtualizacao sem registro prévio é seguro', async () => {
+    // Recarrega a página; o jsdom só avisa que não navega.
     await expect(aplicarAtualizacao()).resolves.toBeUndefined();
     expect(atualizacaoDisponivel()).toBe(false);
+  });
+});
+
+describe('atualização pedida pela versão mínima (F15-T05.d, AF-64)', () => {
+  const abrir = async (opcoes: Parameters<typeof criarServiceWorkerFalso>[0] = {}) => {
+    const falso = criarServiceWorkerFalso(opcoes);
+    const recarregar = vi.fn<() => void>();
+    await iniciarPwa({ producao: true, emulador: false, serviceWorker: falso.serviceWorker, recarregar });
+    return { ...falso, recarregar };
+  };
+  const emEspera = () => ({ postMessage: vi.fn<(mensagem: { readonly type: 'SKIP_WAITING' }) => void>() });
+
+  it('sem versão em espera, procura a do servidor, espera instalar, ativa e só então recarrega', async () => {
+    const { registro, serviceWorker, recarregar } = await abrir();
+    const nova = emEspera();
+    const pronto = aplicarAtualizacao();
+    expect(registro.update).toHaveBeenCalledOnce();
+    registro.simularInstalacao();
+    await new Promise((pronto) => setTimeout(pronto));
+    expect(recarregar).not.toHaveBeenCalled();
+
+    registro.definirWaiting(nova);
+    registro.simularUpdateInstalled();
+    await pronto;
+    expect(nova.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    expect(recarregar).not.toHaveBeenCalled();
+    serviceWorker.simularControllerChange();
+    expect(recarregar).toHaveBeenCalledOnce();
+  });
+
+  it('a versão que não assume a página no prazo recarrega assim mesmo, uma vez só', async () => {
+    vi.useFakeTimers();
+    try {
+      const { recarregar } = await abrir({ waiting: emEspera() });
+      await aplicarAtualizacao();
+      expect(recarregar).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(recarregar).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sem versão nova, sem rede para procurar ou na 1ª visita (sem o service worker no comando), só recarrega', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const semNova = await abrir();
+    await aplicarAtualizacao();
+    expect(semNova.recarregar).toHaveBeenCalledOnce();
+
+    redefinirPwaParaTeste();
+    const semRede = await abrir();
+    vi.mocked(semRede.registro.update).mockRejectedValue(new Error('sem rede'));
+    await aplicarAtualizacao();
+    expect(semRede.recarregar).toHaveBeenCalledOnce();
+    expect(aviso).toHaveBeenCalledOnce();
+
+    redefinirPwaParaTeste();
+    const primeiraVisita = await abrir({ controller: null });
+    await aplicarAtualizacao();
+    expect(primeiraVisita.recarregar).toHaveBeenCalledOnce();
+    expect(primeiraVisita.registro.update).not.toHaveBeenCalled();
   });
 });

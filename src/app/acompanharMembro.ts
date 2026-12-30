@@ -3,6 +3,7 @@
 // (`atualizarAtor`), e as telas, que perguntam "pode fazer esta ação?", mudam junto. Membro desativado, excluído ou
 // sem papel nesta loja: para de ouvir e avisa uma vez; o gate tira a conta da loja. O admin da plataforma não é
 // acompanhado: o acesso dele vem da claim, não de um membro.
+import { acompanharDocumento } from './acompanharDocumento';
 import type { ContextoDaSessao } from '@plataforma/aplicacao/portas';
 import { acessaLoja } from '@plataforma/aplicacao/participacoes';
 import type { Permissoes } from '@plataforma/acesso/acesso';
@@ -38,33 +39,18 @@ function mesmasPermissoes(a: Permissoes, b: Permissoes): boolean {
 export function acompanharMembro(sessao: SessaoAcompanhada, aoPerderAcesso: () => void): () => void {
   if (sessao.sessao.getState().ator.admin) return () => undefined;
   const { uid, lojaId } = sessao.contexto;
-  let encerrado = false;
-  let parar: (() => void) | null = null;
-  const encerrar = () => {
-    encerrado = true;
-    parar?.();
-    parar = null;
-  };
-  const desligar = sessao.dados.leitor.ouvirDocumento(
-    { colecao: MEMBROS, id: uid },
+  return acompanharDocumento(
+    (aoMudar, aoFalhar) => sessao.dados.leitor.ouvirDocumento({ colecao: MEMBROS, id: uid }, aoMudar, aoFalhar),
     (dados) => {
-      // Sem o documento, nada muda: o membro nunca é apagado (exclusão lógica, regra 10); fora da rede, o cache do
-      // aparelho pode ainda não tê-lo, e isso não tira ninguém da loja.
-      if (encerrado || dados === null) return;
       const ator = atorDoMembro(dados);
       if (!ator || !acessaLoja(ator, lojaId)) {
-        encerrar();
         aoPerderAcesso();
-        return;
+        return false;
       }
       const estado = sessao.sessao.getState();
       if (!mesmasPermissoes(estado.ator.permissoes, ator.permissoes)) estado.atualizarAtor(ator);
+      return true;
     },
-    // Uma falha da escuta não tira ninguém da loja: as regras continuam conferindo cada gravação (F12-T07). Ela fica no
-    // console (F14-T05).
-    (erro) => console.error('Erro ao acompanhar o membro da sessão:', erro),
+    'o membro',
   );
-  if (encerrado) desligar();
-  else parar = desligar;
-  return encerrar;
 }

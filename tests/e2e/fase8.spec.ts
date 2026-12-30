@@ -169,7 +169,7 @@ test('DoD-25 e F8-T03: nova empresa começa vazia e isolada; vendedor da 2ª loj
 
   // Não vê vendas da 1ª loja nem lucro
   await irPara(page, 'Vendas');
-  await expect(page.getByText('Nenhuma venda registrada ainda')).toBeVisible();
+  await expect(page.getByText('Nenhuma venda nos últimos 31 dias')).toBeVisible();
   await expect(page.getByText('LUCRO BRUTO ESTIMADO')).toHaveCount(0);
 
   // Em Produtos, não vê custo nem botão Novo Produto

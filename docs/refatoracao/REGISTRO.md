@@ -288,6 +288,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0262](#r-0262) | 2026-12-30 | F15-T05.a | Auditoria final: seis análises independentes sobre o `96c5d15`, 20 achados novos (AF-60 a AF-79), nove subtarefas na F15-T05 e as perguntas Q-40 e Q-41; dados de produção conferidos sem erro no backup do dia | Não |
 | [R-0263](#r-0263) | 2026-12-30 | F15-T05.b | A edição usa só a regra, as formas e o custo que valiam na venda (AF-60); quantidade sempre inteira e campo vazio recusado (AF-61); restaurar a venda recusada pergunta antes de trocar o carrinho, e os descontos desligados continuam no celular deitado (AF-68) | Não |
 | [R-0264](#r-0264) | 2026-12-30 | F15-T05.c | Sem rede, uma consulta falha com o motivo, em vez de trazer só o que está no aparelho (AF-62); com filtros combinados, o histórico ouve as vendas do período e uma venda nova custa 2 leituras (AF-63) | Não |
+| [R-0265](#r-0265) | 2026-12-30 | F15-T05.d | "Atualizar agora" traz a versão nova no app instalado (AF-64), a abertura sem rede tem teste (AF-65), a situação da empresa chega à sessão aberta (AF-66), "Tentar de novo" baixa a parte que falhou (AF-67), textos (AF-69) e "Trocar de loja" (AF-70) | Não |
 
 ## Modelo de entrada
 
@@ -9972,4 +9973,51 @@ Copie o bloco abaixo para cada entrada nova.
   - `npm run check:registro`: ok; o `verify` roda no pre-commit.
 - **Como verificar:** no app, abrir Vendas, escolher uma origem e uma categoria e registrar uma venda noutro aparelho: ela aparece na lista e nos indicadores sem recarregar. Sem rede, "Calcular lucro" mostra "Falha de conexão. Verifique sua internet.".
 - **Como reverter:** `git revert` do commit. Nenhum dado muda de formato.
+- **Pendências geradas:** nenhuma.
+
+## R-0265
+
+**2026-12-30 · F15-T05.d · O app instalado, o modo só leitura, as falhas de tela, os textos e a troca de loja**
+
+- **Decisões e IDs:**
+  - F15-T05, subtarefa d;
+  - AF-64, AF-65, AF-66, AF-67, AF-69 e AF-70;
+  - D-44, D-47, D-56, D-67, D-83, D-86, D-105, DoD-17 e DoD-18; plano §4.4, §4.6 e §4.7;
+  - SHELL-29, SHELL-30, SHELL-32, SHELL-35, SHELL-43, PDVVEN-22 e VENHIS-08.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0265)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emulador próprio do E2E. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **"Atualizar agora" traz a versão nova (AF-64).** Com o app instalado, recarregar a página trazia de novo a versão guardada no aparelho, e a tela "Atualização necessária" voltava.
+     - Agora o botão chama o `aplicarAtualizacao` (`src/app/pwa.ts`), que procura a versão publicada, espera ela instalar (até 60 s), a ativa e recarrega. O botão mostra "Atualizando..." enquanto isso.
+     - Se nada novo for achado, ou se a troca não acontecer em 5 s, a página só recarrega, como antes.
+  2. **O app instalado sem rede tem teste (AF-65).** O E2E `appInstalado.spec.ts` faz dois builds com o service worker e os serve num servidor próprio, que troca de versão e sai do ar (`tests/e2e/suporte/appInstalado.ts`). Sem rede e sem servidor, o app abre já logado, mostra o catálogo e vende; a venda sobe quando a rede volta.
+     - Os builds desse teste usam a variável `VITE_PWA_NO_EMULADOR`, que registra o service worker e abre sem conferir se o emulador responde, como o app publicado. As travas de ambiente (F0-T04) continuam valendo neles. Nenhum arquivo `.env.*` define a variável.
+  3. **A situação chega à sessão aberta (AF-66).** O app ouve o documento da empresa. Suspensa a empresa ou encerrada a loja, as telas passam à leitura sem recarregar, e voltam do mesmo jeito. Encerrada a empresa, a pessoa sai da loja com o motivo.
+     - Peças: `acompanharSituacao` (`src/app/entradaNaLoja.ts`), sobre a escuta comum `src/app/acompanharDocumento.ts`, que o `acompanharMembro.ts` também passou a usar.
+     - Em só leitura, Categorias, Coleções e Estoque não oferecem mais criar, renomear, excluir, ajustar nem definir.
+  4. **Falhas de tela (AF-67).** "Tentar de novo" baixa outra vez a parte que falhou: o `React.lazy` guardava a falha para sempre. Todas as cargas sob demanda usam o `telaSobDemanda` (`src/plataforma/ui/carga/`). O erro que nenhuma seção contém vai para o `ErrosApp`, e a tela do convite ganhou o `ErrorBoundary`.
+  5. **Textos (AF-69).** Três botões de lista passaram a dizer o item. O histórico sem filtro e sem vendas diz "Nenhuma venda nos últimos 31 dias". A Equipe mostra a situação do convite em português ("Pendente", "Aceito"…). Os textos que estavam no código foram para o catálogo (`src/plataforma/i18n/textos/fase15.pt-BR.ts`).
+  6. **Trocar de loja (AF-70).** A conta com mais de uma loja tem o botão "Trocar de loja" na barra, e a escolha mostra os nomes da empresa e da loja. Com uma loja só, como na Crodiloja, nada aparece.
+- **Mudanças visíveis no app:** as dos itens 1 e 3 a 6.
+- **Custo:** igual ao de antes. Ouvir a empresa custaria 1 leitura e 1 pedido por abertura; em troca, a entrada na loja usa a empresa que as participações acabaram de ler, em vez de lê-la de novo. O E2E `custoDeLeituras.spec.ts` mediu 13 leituras da sessão e 29 pedidos, como na projeção do §10. Para quem só tem papel numa loja (o vendedor), a abertura passa de 1 para 2 leituras da empresa, ainda abaixo das 3 da projeção.
+- **Tamanho do app:** a abertura foi a 141,49 kB (limite 142,5; a meta da DoD-16 é 250), o que vem depois do login a 266,44 kB (267,5) e o total a 489,1 kB (490). Os três limites do `.size-limit.mjs` subiram pelo código novo dos itens 1 e 3 a 6: o primeiro commit parou neles.
+- **Impacto em dados de produção:** nenhum.
+- **A v2.0.3, em produção, tem o defeito do AF-64.** Subir o `versaoMinimaApp` junto com a R12 prenderia os tablets na tela de atualização. A F15-T06 só pode subi-lo depois que eles estiverem na v2.1.0.
+- **Prova de que falhava antes:** com o `VersionGate.tsx` e o `telasDasSecoes.ts` antigos, os testes E2E do AF-64 e do AF-67 falham. O do AF-65 passa também com eles: faltava o teste, e não o comportamento. Os outros casos novos não foram rodados contra o código antigo.
+- **Testes novos:**
+  - E2E: `appInstalado.spec.ts` (2), `falhasDeTela.spec.ts` (1), `trocaDeLoja.spec.ts` (1) e `somenteLeitura.spec.ts` (2);
+  - unidade: `acompanharSituacao.test.ts`, `App.test.tsx`, `telaSobDemanda.test.tsx` e casos em `pwa.test.ts`, `VersionGate.test.tsx`, `ErrorBoundary.test.tsx` e `EmpresaLojaGate.test.tsx`.
+- **Testes mudados:** `tests/e2e/fase8.spec.ts` espera o texto novo do histórico vazio (AF-69). `RegraFormModal.test.tsx` e `EditarVendaModal.test.tsx` procuram os botões pelo nome com o item (SHELL-43).
+- **Verificações:**
+  - `npm run test:e2e`, completo: 116 de 116;
+  - `npm run test:cobertura`: 1.541 testes de unidade aprovados, em 270 arquivos;
+  - `npm run check:registro`: ok; o `verify` roda no pre-commit.
+- **Como verificar:**
+  - `npm run test:e2e -- tests/e2e/appInstalado.spec.ts`;
+  - com o app aberto e a empresa suspensa pelo painel, o PDV passa a "SOMENTE LEITURA" sem recarregar.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda de formato.
+- **Limites conhecidos:**
+  - uma loja criada com o app aberto só entra em "Trocar de loja" na próxima abertura do app;
+  - a tela do convite não passa pela versão mínima;
+  - se a versão nova não instalar (disco cheio, por exemplo), "Atualizar agora" só recarrega, e a tela continua: a saída é limpar os dados do site no aparelho.
 - **Pendências geradas:** nenhuma.

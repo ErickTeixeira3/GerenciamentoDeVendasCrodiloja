@@ -5,7 +5,7 @@
 import { X } from 'lucide-react';
 
 import { lerCampoDeReaisV1 } from '@plataforma/dominio/dinheiroLegado';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import { CurrencyInput } from '@plataforma/ui/componentes/CurrencyInput';
 import type { ItemComNome } from '../regrasDaTela';
@@ -51,7 +51,7 @@ export function PriceOverrideGrid({ itens, precos, produtosPorItem, vazio, titul
                   type="button"
                   className={css.remover}
                   title={tituloDoRemover}
-                  aria-label={tituloDoRemover}
+                  aria-label={acaoDoItem(tituloDoRemover, nome)}
                   onClick={() => aoMudar(item.id, null)}
                 >
                   <X size={15} />

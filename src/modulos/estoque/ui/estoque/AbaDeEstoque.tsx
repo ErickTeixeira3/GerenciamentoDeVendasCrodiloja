@@ -30,6 +30,9 @@ export default function AbaDeEstoque() {
   const podeEditarDeposito = usePodeOpcional('deposito.editar', true);
   const podeConfigurarEstoque = usePodeOpcional('estoque.configurar', true);
   const podeGerirDepositos = podeEditarDeposito || podeConfigurarEstoque;
+  // Sem a permissão ou em só leitura, a linha não oferece ajustar nem definir (F15-T05.d, AF-66).
+  const podeAjustar = usePodeOpcional('estoque.ajustar', true);
+  const podeDefinir = usePodeOpcional('estoque.definir', true);
   const fontes = useMemo(
     () => ({
       categorias: listas.categorias,
@@ -122,12 +125,12 @@ export default function AbaDeEstoque() {
                 colecao={p.colecaoId ? nomes.colecoes.get(p.colecaoId) : undefined}
                 deposito={e.deposito}
                 temDepositos={e.depositos.length > 0}
-                edicao={e.editando?.id === p.id ? e.editando.valor : null}
+                edicao={podeDefinir && e.editando?.id === p.id ? e.editando.valor : null}
                 aoMudarEdicao={e.mudarEdicao}
-                aoEditar={() => e.editar(p)}
+                aoEditar={podeDefinir ? () => e.editar(p) : undefined}
                 aoCancelar={e.cancelarEdicao}
                 aoSalvar={() => void e.salvarDireto(p, e.editando?.valor ?? '')}
-                aoPasso={(delta) => void e.passo(p, delta)}
+                aoPasso={podeAjustar ? (delta) => void e.passo(p, delta) : undefined}
                 {...(acoes.listarMovimentos ? { aoHistorico: () => setMovimentoProduto(p) } : {})}
               />
             )}

@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X, type LucideIcon } from 'lucide-react';
 
+import { t } from '../../i18n/t';
 import { avisos } from '../avisos/toast';
 import type { TipoDeAviso } from '../avisos/toasts';
 import css from './Toasts.module.css';
@@ -32,7 +33,12 @@ export function Toasts() {
               <Icone size={20} className={css.icone} />
               <span className={css.mensagem}>{aviso.message}</span>
             </div>
-            <button type="button" className={css.fechar} onClick={() => avisos.remover(aviso.id)} title="Fechar">
+            <button
+              type="button"
+              className={css.fechar}
+              onClick={() => avisos.remover(aviso.id)}
+              title={t('comum.fechar')}
+            >
               <X size={15} />
             </button>
           </div>

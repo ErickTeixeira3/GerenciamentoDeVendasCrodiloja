@@ -5,6 +5,8 @@
 // Desde a F12-T04 (AF-18), a sessão acompanha o membro: quem perde o acesso à loja sai dela, e as lojas são lidas de novo.
 // Desde a F12-T06 (AF-20, AF-21; D-71): a última loja vem de `Usuarios/{uid}.ultimoContexto` (§4.6, passo 3); a falha
 // diz o motivo e separa "sem acesso" de "não deu para ler"; o admin informa o motivo antes de abrir uma empresa de cliente.
+// Desde a F15-T05.d: a sessão acompanha também a situação da empresa e da loja (AF-66), e quem tem mais de uma loja
+// troca de loja pelo app (`trocarDeLoja`, AF-70).
 import { type ReactNode, useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
@@ -28,7 +30,7 @@ import { toast } from '@plataforma/ui/avisos/toast';
 
 interface Props {
   readonly conta: ContaLogada;
-  readonly app: Pick<ComposicaoDoApp, 'lojasDaConta' | 'entrarNaLoja'>;
+  readonly app: Pick<ComposicaoDoApp, 'lojasDaConta' | 'entrarNaLoja' | 'nomesDasLojas' | 'acompanharSituacao'>;
   /** O armazenamento do aparelho: a última loja, quando `Usuarios/{uid}` não a tem (sem rede, por exemplo). */
   readonly armazenamento: ArmazenamentoLocal;
   /** O perfil da conta, com a última loja (`ultimoContexto`). */
@@ -36,7 +38,8 @@ interface Props {
   /** O registro do acesso da plataforma, para o admin informar o motivo (D-71). */
   readonly admin?: Pick<RepositorioDoAdmin, 'registrarAcessoDaPlataforma'>;
   readonly sair: () => void;
-  readonly children: (sessao: ComposicaoDaSessao, onde: EmpresaELoja) => ReactNode;
+  /** `trocarDeLoja` leva à escolha; só vem para a conta com mais de uma loja. */
+  readonly children: (sessao: ComposicaoDaSessao, onde: EmpresaELoja, trocarDeLoja?: () => void) => ReactNode;
 }
 
 type Lojas =
@@ -46,6 +49,7 @@ type Lojas =
 
 const chaveDa = (uid: string, loja: LojaAcessivel) => `${uid}/${loja.empresaId}/${loja.lojaId}`;
 const mesma = (a: LojaAcessivel, b: LojaAcessivel) => a.empresaId === b.empresaId && a.lojaId === b.lojaId;
+const SEM_LOJAS: readonly LojaAcessivel[] = [];
 const codigoDe = (erro: unknown): string => (ehErroApp(erro) ? erro.codigo : '');
 
 /** O texto da loja negada: o motivo da situação (`empresa.encerrada`), ou o geral. */
@@ -146,18 +150,26 @@ export function EmpresaLojaGate({ conta, app, armazenamento, usuario, admin, sai
   useColecoesLigadas(sessao);
   useEffect(() => {
     if (!sessao) return;
-    return acompanharMembro(sessao, () => {
-      toast.error(t('shell.gate.acessoPerdido'), 0);
+    const entrarDeNovo = () => {
       setAberta(null);
       setTentativa((n) => n + 1);
-    });
-  }, [sessao]);
+    };
+    const parar = [
+      acompanharMembro(sessao, () => {
+        toast.error(t('shell.gate.acessoPerdido'), 0);
+        entrarDeNovo();
+      }),
+      app.acompanharSituacao(sessao, entrarDeNovo),
+    ];
+    return () => parar.forEach((p) => p());
+  }, [app, sessao]);
 
   const tentarDeNovo = () => {
     setFalhaAoAbrir(null);
     setTentativa((n) => n + 1);
   };
   const email = conta.email ?? conta.uid;
+  const trocarDeLoja = () => void navegar(CAMINHO_DA_ESCOLHA);
 
   if (daConta.estado === 'falha') {
     if (codigoDe(daConta.erro) === 'acesso.negado') return <TelaSemAcesso email={email} sair={sair} />;
@@ -189,7 +201,7 @@ export function EmpresaLojaGate({ conta, app, armazenamento, usuario, admin, sai
           email={email}
           sair={sair}
           mensagem={mensagemDaNegacao(falha, email, alvo)}
-          outraLoja={outras ? () => void navegar(CAMINHO_DA_ESCOLHA) : undefined}
+          outraLoja={outras ? trocarDeLoja : undefined}
         />
       );
     }
@@ -208,7 +220,8 @@ export function EmpresaLojaGate({ conta, app, armazenamento, usuario, admin, sai
     if (rota.tipo !== 'escolher') return <Navigate to={CAMINHO_DA_ESCOLHA} replace />;
     return (
       <TelaDeEscolha
-        lojas={daConta.estado === 'pronto' ? daConta.lojas : []}
+        lojas={daConta.estado === 'pronto' ? daConta.lojas : SEM_LOJAS}
+        lerNomes={app.nomesDasLojas}
         escolher={(loja) => {
           lembrarLoja(armazenamento, conta.uid, loja);
           void navegar(caminhoDaSecao(loja, SECAO_INICIAL));
@@ -219,5 +232,6 @@ export function EmpresaLojaGate({ conta, app, armazenamento, usuario, admin, sai
   if (!sessao) return <TelaDeCarregamento />;
   const destino = destinoDaRota(rota, true, entrada.loja);
   if (destino) return <Navigate to={destino} replace />;
-  return children(sessao, entrada.loja);
+  const variasLojas = daConta.estado === 'pronto' && daConta.lojas.length > 1;
+  return children(sessao, entrada.loja, variasLojas ? trocarDeLoja : undefined);
 }

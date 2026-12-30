@@ -37,12 +37,14 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * produtos e o slot do estoque na F15-T03.a, R-0257, pelo `Spinner` do kit, que virou um bloco compartilhado, medidos em
  * 14,59 kB e 9,01 kB; `depoisDoLogin` na F15-T03.b, R-0258, pela `Janela` do kit, medido em 265,03 kB; `todos`
  * na F15-T03.c, R-0259, pelas chamadas do `Field` e do `Tabs` nas telas, medido em 486,2 kB; a seção da
- * equipe na F15-T03.d, R-0260, pelo nome da pessoa nos botões da lista, medida em 5,52 kB; as seções e as abas pelo
- * arquivo da tela carregada sob demanda.
+ * equipe na F15-T03.d, R-0260, pelo nome da pessoa nos botões da lista, medida em 5,52 kB; `abertura`, `depoisDoLogin`
+ * e `todos` na F15-T05.d, R-0265, pela atualização do app instalado, pela tela sob demanda que se refaz, pela situação
+ * da empresa na sessão, pela troca de loja e pelos textos, medidos em 141,49 kB, 266,44 kB e 489,1 kB; as seções e as
+ * abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
-  abertura: 141,
-  depoisDoLogin: 266,
+  abertura: 142.5,
+  depoisDoLogin: 267.5,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
@@ -63,7 +65,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 4.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 487.5,
+  todos: 490,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);

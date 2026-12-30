@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { multiplicar, reaisDeCentavos } from '@plataforma/dominio/dinheiro';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/produtosDaTela';
 import { AdicionarProduto } from './AdicionarProduto';
 import type { EdicaoDaVenda } from './useEditarVenda';
@@ -65,6 +65,7 @@ export function ItensDaEdicao({ edicao, produtos }: Props) {
                     type="button"
                     className={css.remover}
                     title={t('vendas.editar.removerDica')}
+                    aria-label={acaoDoItem(t('vendas.editar.remover'), item.nome)}
                     onClick={() => edicao.remover(posicao)}
                   >
                     <Trash2 size={15} aria-hidden="true" />

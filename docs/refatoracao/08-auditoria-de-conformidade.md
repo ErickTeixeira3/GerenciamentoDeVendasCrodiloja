@@ -640,26 +640,26 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
 - **Onde:** `src/app/gates/VersionGate.tsx` só recarrega a página. Com o service worker ativo, a recarga traz de novo a versão antiga; quem ativa a nova é o `aplicarAtualizacao` (`src/app/pwa.ts`), chamado só pelo aviso do `AppShell`, que o gate esconde.
 - **Contraria:** D-44, D-86 e a finalidade do SHELL-29.
 - **Efeito:** o tablet fica preso na tela "Atualização necessária" até alguém fechar o app por completo. **A v2.0.3, em produção, tem o defeito:** subir o `versaoMinimaApp` junto com a R12 prenderia os tablets.
-- **Tarefa:** F15-T05.d; a R12 (F15-T06) não sobe a versão mínima antes de os tablets se atualizarem.
+- **Tarefa:** F15-T05.d; a R12 (F15-T06) não sobe a versão mínima antes de os tablets se atualizarem. **Corrigido (R-0265).**
 
 **AF-65 · Nenhum teste prova que o app abre sem rede.**
 - **Onde:** `tests/e2e/pdvSemRede.spec.ts` abre o app com rede e só depois a corta. O service worker não é registrado no build do emulador (`deveRegistrarPwa`).
 - **Contraria:** DoD-18.
-- **Tarefa:** F15-T05.d.
+- **Tarefa:** F15-T05.d. **Corrigido (R-0265).**
 
 **AF-66 · O modo só leitura ainda falha em dois pontos** (resto do AF-17).
 - **Onde:**
   - `src/app/entradaNaLoja.ts` lê a situação da empresa e da loja só na entrada: a sessão já aberta continua oferecendo vender;
   - `AbaDaTaxonomia.tsx`, `LinhaDaTaxonomia.tsx` e `LinhaDoEstoque.tsx` oferecem criar, renomear, excluir e ajustar em só leitura.
 - **Contraria:** SHELL-35, D-47 e plano §4.6.
-- **Tarefa:** F15-T05.d.
+- **Tarefa:** F15-T05.d. **Corrigido (R-0265).**
 
 **AF-67 · Falhas de tela sem saída ou sem registro.**
 - **Onde:**
   - `src/app/gates/ErrorBoundary.tsx`: o "Tentar de novo" não baixa de novo o arquivo que falhou, porque o `React.lazy` guarda a falha;
   - `src/app/App.tsx`: o erro do shell não vai para o `ErrosApp`, e a rota do convite não tem `ErrorBoundary`.
 - **Contraria:** SHELL-32, F8-T08 e plano §4.4.
-- **Tarefa:** F15-T05.d.
+- **Tarefa:** F15-T05.d. **Corrigido (R-0265).**
 
 **AF-68 · Dois passos do PDV perdem o que estava na tela.**
 - **Onde:**
@@ -673,12 +673,12 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
   - três botões de lista não dizem de qual item são (`PriceOverrideGrid.tsx`, `ProdutosDaRegra.tsx` e `ItensDaEdicao.tsx`), contra o SHELL-43;
   - o histórico diz "Nenhuma venda registrada ainda" quando só os últimos 31 dias estão vazios (VENHIS-08, D-105);
   - alguns textos ficam fora do `t()` (D-67), e a Equipe mostra a situação do convite como está no banco.
-- **Tarefa:** F15-T05.d.
+- **Tarefa:** F15-T05.d. **Corrigido (R-0265).**
 
 **AF-70 · Quem tem mais de uma loja não consegue trocar de loja pelo app.**
 - **Onde:** nada no app leva à escolha da loja depois da entrada, e a `TelaDeEscolha` mostra os ids no lugar dos nomes.
 - **Contraria:** D-56 e plano §4.6 (passo 3) e §4.7. Sem efeito hoje: a Crodiloja tem uma loja.
-- **Tarefa:** F15-T05.d.
+- **Tarefa:** F15-T05.d. **Corrigido (R-0265).**
 
 **AF-71 · O estoque de uma loja é visível e pode ser registrado por membros de outra loja da mesma empresa.**
 - **Onde:** `src/modulos/estoque/regras.rules`:

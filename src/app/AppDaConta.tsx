@@ -102,7 +102,7 @@ function Conta({ user }: { user: ContaLogada }) {
         admin={app.admin}
         sair={() => void sairComAviso()}
       >
-        {(sessao, onde) => (
+        {(sessao, onde, trocarDeLoja) => (
           <TermosGate
             uid={user.uid}
             usuario={app.usuario}
@@ -110,7 +110,14 @@ function Conta({ user }: { user: ContaLogada }) {
             sair={() => void sairComAviso()}
           >
             <ProvedorDaSessao store={sessao.sessao}>
-              <AppShell sessao={sessao} onde={onde} user={user} admin={app.admin} errosApp={app.errosApp} />
+              <AppShell
+                sessao={sessao}
+                onde={onde}
+                user={user}
+                admin={app.admin}
+                errosApp={app.errosApp}
+                trocarDeLoja={trocarDeLoja}
+              />
             </ProvedorDaSessao>
           </TermosGate>
         )}

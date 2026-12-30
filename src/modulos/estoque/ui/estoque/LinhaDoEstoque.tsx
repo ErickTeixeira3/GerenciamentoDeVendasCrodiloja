@@ -1,6 +1,6 @@
 // Um produto na aba Estoque (F5-T05.c; antes `ProdutosManager.jsx` 1626-1856; EST-07 a EST-10): categoria, coleção,
 // situação, nome e preços; o estoque no depósito (ou a soma); com um depósito escolhido, −1, +1 e "Definir X", que
-// abre o campo (Enter salva, Esc cancela).
+// abre o campo (Enter salva, Esc cancela). Sem `aoPasso` ou `aoEditar`, o botão não aparece (F15-T05.d, AF-66).
 import { AlertTriangle, Check, Edit3, History, Layers, Minus, Plus, X } from 'lucide-react';
 import { memo } from 'react';
 
@@ -21,15 +21,15 @@ export interface PropsDaLinha {
   /** O valor digitado em "Definir X"; `null` = sem edição. */
   readonly edicao: string | null;
   readonly aoMudarEdicao: (valor: string) => void;
-  readonly aoEditar: () => void;
+  readonly aoEditar: (() => void) | undefined;
   readonly aoCancelar: () => void;
   readonly aoSalvar: () => void;
-  readonly aoPasso: (delta: number) => void;
+  readonly aoPasso: ((delta: number) => void) | undefined;
   readonly aoHistorico?: () => void;
 }
 
 export const LinhaDoEstoque = memo(function LinhaDoEstoque(props: PropsDaLinha) {
-  const { produto: p, estoque, categoria, colecao, deposito, edicao } = props;
+  const { produto: p, estoque, categoria, colecao, deposito, edicao, aoPasso, aoEditar } = props;
   const negativo = estoque < 0;
   return (
     <div className={`${css.linha} ${negativo ? css.negativo : ''}`}>
@@ -69,7 +69,7 @@ export const LinhaDoEstoque = memo(function LinhaDoEstoque(props: PropsDaLinha) 
           ) : null}
         </div>
 
-        {deposito && (
+        {deposito && (aoPasso || aoEditar) && (
           <div className={css.ajuste}>
             {edicao !== null ? (
               <div className={css.edicao}>
@@ -101,33 +101,39 @@ export const LinhaDoEstoque = memo(function LinhaDoEstoque(props: PropsDaLinha) 
               </div>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={() => props.aoPasso(-1)}
-                  title={t('estoque.linha.menos')}
-                  aria-label={acaoDoItem(t('estoque.linha.menos'), p.nome)}
-                  className={css.passo}
-                >
-                  <Minus size={14} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => props.aoPasso(1)}
-                  title={t('estoque.linha.mais')}
-                  aria-label={acaoDoItem(t('estoque.linha.mais'), p.nome)}
-                  className={css.passo}
-                >
-                  <Plus size={14} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={props.aoEditar}
-                  title={t('estoque.linha.definirTitulo')}
-                  aria-label={acaoDoItem(t('estoque.linha.definir'), p.nome)}
-                  className={css.definir}
-                >
-                  <Edit3 size={12} aria-hidden="true" /> {t('estoque.linha.definir')}
-                </button>
+                {aoPasso && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => aoPasso(-1)}
+                      title={t('estoque.linha.menos')}
+                      aria-label={acaoDoItem(t('estoque.linha.menos'), p.nome)}
+                      className={css.passo}
+                    >
+                      <Minus size={14} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => aoPasso(1)}
+                      title={t('estoque.linha.mais')}
+                      aria-label={acaoDoItem(t('estoque.linha.mais'), p.nome)}
+                      className={css.passo}
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+                {aoEditar && (
+                  <button
+                    type="button"
+                    onClick={aoEditar}
+                    title={t('estoque.linha.definirTitulo')}
+                    aria-label={acaoDoItem(t('estoque.linha.definir'), p.nome)}
+                    className={css.definir}
+                  >
+                    <Edit3 size={12} aria-hidden="true" /> {t('estoque.linha.definir')}
+                  </button>
+                )}
               </>
             )}
           </div>

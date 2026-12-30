@@ -8,7 +8,7 @@ import type { Produto } from '@modulos/catalogo/publico/dominio';
 import { centavos, subtrair, type Centavos } from '@plataforma/dominio/dinheiro';
 import { formatarCentavosV1, lerCampoDeReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 import { compararPorNome } from '@plataforma/dominio/ordenacao';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import { CurrencyInput } from '@plataforma/ui/componentes/CurrencyInput';
 import type { ItemComNome } from '../regrasDaTela';
@@ -149,7 +149,7 @@ export function ProdutosDaRegra({ produtos, categorias, colecoes, precos, person
                       type="button"
                       className={css.limpar}
                       title={t('precos.regra.limparProduto')}
-                      aria-label={t('precos.regra.limparProduto')}
+                      aria-label={acaoDoItem(t('precos.regra.limparProduto'), p.nome)}
                       onClick={() => aoMudar(p.id, null)}
                     >
                       <X size={15} />

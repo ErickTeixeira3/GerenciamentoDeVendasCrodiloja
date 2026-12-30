@@ -36,6 +36,8 @@ export interface EstadoDaSessao {
   readonly soLeitura: boolean;
   /** Troca o ator (permissões atualizadas), sem trocar a sessão. */
   readonly atualizarAtor: (ator: Ator) => void;
+  /** Troca a situação da empresa e da loja (F15-T05.d, AF-66), sem trocar a sessão; igual à atual, nada muda. */
+  readonly atualizarSituacao: (nova: Pick<EstadoDaSessao, 'avisos' | 'soLeitura'>) => void;
   /** Recebe o `Uso/atual` lido (ou `null`, depois de uma falha). */
   readonly receberUso: (uso: Readonly<Record<string, unknown>> | null) => void;
 }
@@ -66,6 +68,10 @@ export function criarStoreDaSessao(
     avisos: opcoes.avisos ?? [],
     soLeitura: opcoes.soLeitura ?? false,
     atualizarAtor: (novo) => set({ ator: novo }),
+    atualizarSituacao: ({ avisos, soLeitura }) =>
+      set((atual) =>
+        atual.soLeitura === soLeitura && atual.avisos.join() === avisos.join() ? atual : { avisos, soLeitura },
+      ),
     receberUso: (uso) => set({ usoDoPlano: uso }),
   }));
 }

@@ -228,7 +228,9 @@ export function TelaDeEquipe() {
                   <div className={css.info}>
                     <span className={css.nome}>{c.email}</span>
                     <div className={css.meta}>
-                      <span className={css.badge}>{situacaoEfetivaDoConvite(c, agora)}</span>
+                      <span className={css.badge}>
+                        {t(`equipe.convite.situacao.${situacaoEfetivaDoConvite(c, agora)}`)}
+                      </span>
                       <span>{c.expiraEm.toLocaleDateString('pt-BR')}</span>
                     </div>
                   </div>

@@ -183,7 +183,7 @@ describe('EditarVendaModal', () => {
 
   it('sem itens, não salva; a recusa do servidor fica no modal, com a mensagem', async () => {
     abrir();
-    fireEvent.click(screen.getByRole('button', { name: 'Remover' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Remover: / }));
     expect(screen.getByText(/Nenhum item restante na venda!/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Salvar Alterações' })).toHaveProperty('disabled', true);
     cleanup();

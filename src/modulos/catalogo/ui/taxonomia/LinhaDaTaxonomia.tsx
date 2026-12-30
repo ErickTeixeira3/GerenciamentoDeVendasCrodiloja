@@ -11,6 +11,8 @@ export interface PropsDaLinha {
   readonly item: ClassificacaoDoCatalogo;
   readonly tipo: TipoDeTaxonomia;
   readonly produtos: number;
+  /** Sem permissão ou em só leitura, a linha não tem botões (AF-66). */
+  readonly podeEditar: boolean;
   /** O nome em edição; `null` = não está sendo editada. */
   readonly editando: string | null;
   readonly aoEditar: (nome: string) => void;
@@ -23,6 +25,7 @@ export function LinhaDaTaxonomia({
   item,
   tipo,
   produtos,
+  podeEditar,
   editando,
   aoEditar,
   aoCancelar,
@@ -30,7 +33,7 @@ export function LinhaDaTaxonomia({
   aoExcluir,
 }: PropsDaLinha) {
   const colecao = tipo === 'colecoes';
-  if (editando !== null)
+  if (podeEditar && editando !== null)
     return (
       <div className={css.linha}>
         <div className={css.edicao}>
@@ -80,26 +83,28 @@ export function LinhaDaTaxonomia({
       ) : (
         nome
       )}
-      <div className={css.acoes}>
-        <button
-          type="button"
-          onClick={() => aoEditar(item.nome)}
-          title={t(`catalogo.${tipo}.renomear`)}
-          aria-label={acaoDoItem(t(`catalogo.${tipo}.renomear`), item.nome)}
-          className={css.editar}
-        >
-          <Edit3 size={15} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={aoExcluir}
-          title={t(`catalogo.${tipo}.excluir`)}
-          aria-label={acaoDoItem(t(`catalogo.${tipo}.excluir`), item.nome)}
-          className={css.excluir}
-        >
-          <Trash2 size={15} aria-hidden="true" />
-        </button>
-      </div>
+      {podeEditar && (
+        <div className={css.acoes}>
+          <button
+            type="button"
+            onClick={() => aoEditar(item.nome)}
+            title={t(`catalogo.${tipo}.renomear`)}
+            aria-label={acaoDoItem(t(`catalogo.${tipo}.renomear`), item.nome)}
+            className={css.editar}
+          >
+            <Edit3 size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={aoExcluir}
+            title={t(`catalogo.${tipo}.excluir`)}
+            aria-label={acaoDoItem(t(`catalogo.${tipo}.excluir`), item.nome)}
+            className={css.excluir}
+          >
+            <Trash2 size={15} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

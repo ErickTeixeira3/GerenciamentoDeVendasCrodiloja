@@ -20,7 +20,7 @@ export function NovaEmpresaModal({ aberto, aoFechar, planos, aoCriar }: Props) {
   const [nome, setNome] = useState('');
   const [titularUid, setTitularUid] = useState('');
   const [titularNome, setTitularNome] = useState('');
-  const [nomeDaLoja, setNomeDaLoja] = useState('Principal');
+  const [nomeDaLoja, setNomeDaLoja] = useState(() => t('admin.empresa.lojaPadrao'));
   const [planoId, setPlanoId] = useState(planos[0]?.id ?? 'interno');
   const [salvando, setSalvando] = useState(false);
   const primeiroCampo = useRef<HTMLInputElement>(null);
@@ -36,8 +36,8 @@ export function NovaEmpresaModal({ aberto, aoFechar, planos, aoCriar }: Props) {
           empresaId: empresaId.trim(),
           nome: nome.trim(),
           titularUid: titularUid.trim(),
-          titularNome: titularNome.trim() || 'Titular',
-          nomeDaLoja: nomeDaLoja.trim() || 'Principal',
+          titularNome: titularNome.trim() || t('admin.empresa.titularPadrao'),
+          nomeDaLoja: nomeDaLoja.trim() || t('admin.empresa.lojaPadrao'),
         },
         plano,
       );

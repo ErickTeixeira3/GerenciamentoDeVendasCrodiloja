@@ -18,6 +18,7 @@ import { useValores } from '@plataforma/ui/dados/useValores';
 import { Slot } from '@plataforma/ui/layout/Slots';
 import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import type { VendaListada } from '../../dominio/historicoV2';
+import { DIAS_DO_PERIODO_PADRAO } from '../../dominio/periodoDoHistorico';
 import { CartaoDaVenda } from './CartaoDaVenda';
 import { useDependenciasDoHistorico, type DependenciasDoHistorico } from './dependencias';
 import { EditarVendaModal } from './editar/EditarVendaModal';
@@ -121,7 +122,9 @@ export function TelaDoHistorico() {
   };
 
   const agora = useMemo(() => RELOGIO(h.filtradas), [h.filtradas]);
+  // Sem filtro, a lista paginada só diz que o período padrão está vazio (F15-T05.d, AF-69): pode haver vendas antes.
   const semVendas = fontePaginada ? !h.comFiltros && !h.periodoAlterado : dados.vendas.length === 0;
+  const vazio = !semVendas ? 'nenhumaNoFiltro' : fontePaginada ? 'nenhumaNoPeriodo' : 'nenhumaVenda';
   return (
     <div className={css.pagina}>
       <div className={css.topo}>
@@ -153,12 +156,8 @@ export function TelaDoHistorico() {
       {h.erro !== null && h.filtradas.length === 0 ? null : h.filtradas.length === 0 && !h.carregando ? (
         <div className={css.vazio}>
           <Receipt size={48} strokeWidth={1.2} aria-hidden="true" className={css.iconeVazio} />
-          <h3 className={css.tituloVazio}>
-            {t(semVendas ? 'vendas.historico.nenhumaVenda' : 'vendas.historico.nenhumaNoFiltro')}
-          </h3>
-          <p className={css.dicaVazio}>
-            {t(semVendas ? 'vendas.historico.nenhumaVendaDica' : 'vendas.historico.nenhumaNoFiltroDica')}
-          </p>
+          <h3 className={css.tituloVazio}>{t(`vendas.historico.${vazio}`, { dias: DIAS_DO_PERIODO_PADRAO })}</h3>
+          <p className={css.dicaVazio}>{t(`vendas.historico.${vazio}Dica`)}</p>
           {!semVendas && h.comFiltros && (
             <button type="button" className={css.limparVazio} onClick={h.limparFiltros}>
               {t('vendas.historico.limparFiltros')}

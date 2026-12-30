@@ -4,6 +4,7 @@
 import { useId, useRef, useSyncExternalStore } from 'react';
 import { AlertTriangle, HelpCircle, X } from 'lucide-react';
 
+import { t } from '../../i18n/t';
 import { filaDeConfirmacao } from '../confirmacao/confirmar';
 import { Modal } from './Modal';
 import css from './ConfirmDialog.module.css';
@@ -36,7 +37,7 @@ export function ConfirmDialog() {
               </div>
               <h3 id={`${id}-titulo`}>{dialogo.title}</h3>
             </div>
-            <button type="button" className={css.fechar} onClick={cancelar} aria-label="Fechar">
+            <button type="button" className={css.fechar} onClick={cancelar} aria-label={t('comum.fechar')}>
               <X size={18} />
             </button>
           </div>

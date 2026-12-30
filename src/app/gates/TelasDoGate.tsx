@@ -1,7 +1,8 @@
 // As telas do `EmpresaLojaGate` (F4-T06.a; plano §4.6): a escolha da loja (`/escolher`), "sem acesso" e a falha ao
 // carregar as lojas da conta (e, desde a F4-T06.b, ao preparar o aparelho para a conta). CSS Modules desde a F5-T02.d.
-// Desde a F12-T06: o motivo da falha ou da falta de acesso, e o motivo do acesso da plataforma (D-71, AF-20).
-import { useState, type FormEvent, type ReactNode } from 'react';
+// Desde a F12-T06: o motivo da falha ou da falta de acesso, e o motivo do acesso da plataforma (D-71, AF-20). Desde a
+// F15-T05.d, a escolha mostra os nomes da empresa e da loja (AF-70); antes, os ids.
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 
 import { validarMotivoDeAcesso } from '@modulos/admin/publico/dominio';
 import type { LojaAcessivel } from '@plataforma/aplicacao/participacoes';
@@ -10,6 +11,7 @@ import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { t } from '@plataforma/i18n/t';
 import { Field } from '@plataforma/ui/componentes/Field';
 
+import type { LojaComNome } from '../entradaNaLoja';
 import css from './Gates.module.css';
 
 function Moldura({ titulo, mensagem, children }: { titulo: string; mensagem: string; children: ReactNode }) {
@@ -22,24 +24,38 @@ function Moldura({ titulo, mensagem, children }: { titulo: string; mensagem: str
   );
 }
 
+const chaveDe = (loja: LojaAcessivel) => `${loja.empresaId}/${loja.lojaId}`;
+
 export function TelaDeEscolha({
   lojas,
+  lerNomes,
   escolher,
 }: {
   lojas: readonly LojaAcessivel[];
+  lerNomes: (lojas: readonly LojaAcessivel[]) => Promise<readonly LojaComNome[]>;
   escolher: (loja: LojaAcessivel) => void;
 }) {
+  const [nomes, setNomes] = useState<ReadonlyMap<string, LojaComNome>>(() => new Map());
+  useEffect(() => {
+    let valendo = true;
+    lerNomes(lojas).then(
+      (lidas) => valendo && setNomes(new Map(lidas.map((l) => [chaveDe(l), l]))),
+      // Sem os nomes, a escolha continua, com os ids.
+      (erro: unknown) => console.warn('Sem os nomes das lojas; a escolha mostra os códigos.', erro),
+    );
+    return () => {
+      valendo = false;
+    };
+  }, [lojas, lerNomes]);
   return (
     <Moldura titulo={t('shell.gate.escolher.titulo')} mensagem={t('shell.gate.escolher.mensagem')}>
       <div className={css.lojas}>
         {lojas.map((loja) => (
-          <button
-            key={`${loja.empresaId}/${loja.lojaId}`}
-            type="button"
-            className={css.botao}
-            onClick={() => escolher(loja)}
-          >
-            {t('shell.gate.loja', { empresa: loja.empresaId, loja: loja.lojaId })}
+          <button key={chaveDe(loja)} type="button" className={css.botao} onClick={() => escolher(loja)}>
+            {t('shell.gate.loja', {
+              empresa: nomes.get(chaveDe(loja))?.nomeDaEmpresa ?? loja.empresaId,
+              loja: nomes.get(chaveDe(loja))?.nomeDaLoja ?? loja.lojaId,
+            })}
           </button>
         ))}
       </div>

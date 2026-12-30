@@ -61,3 +61,47 @@ for (const caso of CASOS) {
     await expect(page.getByRole('button', { name: /Salvar Configurações/ })).toHaveCount(0);
   });
 }
+
+for (const caso of CASOS) {
+  test(`[AF-66 corrigido] ${caso.nome} com o app aberto: as telas passam à leitura sem recarregar, e Produtos não oferece gravar @SHELL-35`, async ({
+    page,
+    banco,
+  }) => {
+    await entrar(page);
+    const finalizar = page.getByRole('complementary', { name: 'Venda Atual' });
+    await page.getByTitle(D.bottonG.nome, { exact: true }).click();
+    await expect(finalizar.getByTitle('Finalizar Venda')).toBeVisible();
+
+    // Categorias, com um nome digitado, e Estoque num depósito, com os botões de gravar.
+    await irPara(page, 'Produtos');
+    await page.getByRole('button', { name: /^Categorias/ }).click();
+    const novaCategoria = page.getByPlaceholder('Nome da nova categoria (ex: Chaveiros, Canecas...)');
+    await expect(novaCategoria).toBeVisible();
+    await expect(page.getByTitle('Alterar nome da categoria').first()).toBeVisible();
+
+    await banco.alterar(EMPRESA, caso.campos);
+    await expect(page.getByText(caso.aviso)).toBeVisible();
+    await expect(novaCategoria).toHaveCount(0);
+    await expect(page.getByTitle('Alterar nome da categoria')).toHaveCount(0);
+    await expect(page.getByTitle('Excluir categoria')).toHaveCount(0);
+    await page.getByRole('button', { name: /^Coleções/ }).click();
+    await expect(page.getByTitle('Alterar nome da coleção')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Estoque', exact: true }).click();
+    await page.locator('select', { has: page.locator('option[value="all"]') }).selectOption(D.depLoja);
+    await expect(page.getByRole('button', { name: `Histórico de movimentos: ${D.bottonG.nome}` })).toBeVisible();
+    await expect(page.getByTitle('Aumentar 1 unidade')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Definir/ })).toHaveCount(0);
+
+    await irPara(page, 'PDV');
+    await expect(finalizar.getByRole('button', { name: 'SOMENTE LEITURA' })).toBeDisabled();
+
+    // A volta ao normal também chega sem recarregar.
+    await banco.alterar(EMPRESA, {
+      situacao: { stringValue: 'ativa' },
+      situacaoLojas: { mapValue: { fields: { principal: { stringValue: 'ativa' } } } },
+    });
+    await expect(finalizar.getByTitle('Finalizar Venda')).toBeVisible();
+    await expect(page.getByText(caso.aviso)).toHaveCount(0);
+  });
+}

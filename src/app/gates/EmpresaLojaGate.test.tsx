@@ -48,8 +48,12 @@ function Onde() {
   return <p data-testid="caminho">{useLocation().pathname}</p>;
 }
 
+/** O app do teste pode trazer só a entrada: sem os nomes, a escolha mostra os ids, e a situação não muda. */
+type AppDoTeste = Pick<ComposicaoDoApp, 'lojasDaConta' | 'entrarNaLoja'> &
+  Partial<Pick<ComposicaoDoApp, 'nomesDasLojas' | 'acompanharSituacao'>>;
+
 function renderizar(
-  app: Pick<ComposicaoDoApp, 'lojasDaConta' | 'entrarNaLoja'>,
+  app: AppDoTeste,
   armazenamento: ReturnType<typeof criarArmazenamentoEmMemoria>,
   caminho: string,
   uid = 'u1',
@@ -63,12 +67,21 @@ function renderizar(
     <MemoryRouter initialEntries={[caminho]}>
       <EmpresaLojaGate
         conta={{ uid, email: `${uid}@teste.local` }}
-        app={app}
+        app={{ nomesDasLojas: async () => [], acompanharSituacao: () => () => undefined, ...app }}
         armazenamento={armazenamento}
         sair={sair}
         {...extras}
       >
-        {(sessao, onde) => <p>{`sessão em ${onde.empresaId}/${onde.lojaId} de ${sessao.contexto.uid}`}</p>}
+        {(sessao, onde, trocarDeLoja) => (
+          <>
+            <p>{`sessão em ${onde.empresaId}/${onde.lojaId} de ${sessao.contexto.uid}`}</p>
+            {trocarDeLoja && (
+              <button type="button" onClick={trocarDeLoja}>
+                Trocar de loja
+              </button>
+            )}
+          </>
+        )}
       </EmpresaLojaGate>
       <Onde />
     </MemoryRouter>,
@@ -195,6 +208,54 @@ describe('EmpresaLojaGate (F4-T06.a)', () => {
       await Promise.resolve();
     });
     await screen.findByText('Sem acesso');
+  });
+
+  it('a sessão acompanha a empresa: suspensa, fica na loja em só leitura; encerrada, sai com o motivo (F15-T05.d)', async () => {
+    const { app, armazenamento, banco } = montar();
+    const empresa = { situacao: 'ativa', formatoDosDados: 2, situacaoLojas: { l1: 'ativa', l2: 'ativa' } };
+    banco.semear('Empresas/e1', empresa);
+    const entrar = vi.spyOn(app, 'entrarNaLoja');
+    renderizar(app, armazenamento, '/e/e1/l/l1/pdv');
+    await screen.findByText('sessão em e1/l1 de u1');
+    const sessao = await entrar.mock.results[0]?.value;
+    if (!sessao?.ok) throw new Error('esperava a sessão aberta');
+    const mudar = (situacao: string) =>
+      act(async () => {
+        banco.semear('Empresas/e1', { ...empresa, situacao });
+        await Promise.resolve();
+      });
+
+    await mudar('suspensa');
+    expect(screen.getByText('sessão em e1/l1 de u1')).toBeTruthy();
+    expect(sessao.valor.sessao.getState()).toMatchObject({ soLeitura: true, avisos: ['empresa.suspensa'] });
+    expect(entrar).toHaveBeenCalledOnce();
+
+    await mudar('encerrada');
+    await screen.findByText('A empresa e1 está encerrada: as lojas dela não abrem mais.');
+  });
+
+  it('com mais de uma loja, troca pela escolha, com os nomes; com uma só, não há o que trocar (F15-T05.d, AF-70)', async () => {
+    const { app, armazenamento, banco } = montar({
+      u1: GERENTE_DE_DUAS,
+      u2: { ...GERENTE_DE_DUAS, lojasPorEmpresa: { e1: ['l1'] } },
+    });
+    banco.semear('Empresas/e1', {
+      nome: 'Crodiloja',
+      situacao: 'ativa',
+      formatoDosDados: 2,
+      situacaoLojas: { l1: 'ativa', l2: 'ativa' },
+    });
+    banco.semear('Empresas/e1/Lojas/l2', { nome: 'Loja da Praça', situacao: 'ativa' });
+    renderizar(app, armazenamento, '/e/e1/l/l1/pdv');
+    fireEvent.click(await screen.findByRole('button', { name: 'Trocar de loja' }));
+    expect(await screen.findByRole('button', { name: 'Crodiloja · l1' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Crodiloja · Loja da Praça' }));
+    await screen.findByText('sessão em e1/l2 de u1');
+    cleanup();
+
+    renderizar(app, armazenamento, '/', 'u2');
+    await screen.findByText('sessão em e1/l1 de u2');
+    expect(screen.queryByRole('button', { name: 'Trocar de loja' })).toBeNull();
   });
 
   it('a falha ao abrir a loja mostra o motivo, e "Tentar de novo" abre (F12-T06, AF-21)', async () => {

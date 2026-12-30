@@ -1,6 +1,7 @@
 // Categorias e coleções (F5-T05.d; antes `ProdutosManager.jsx` 488-584 e 2251-2698, duas cópias; TAXDEP-01 a 06):
 // um componente para os dois tipos — criar, pesquisar, renomear e excluir (com o aviso dos produtos vinculados).
-// Os nomes repetidos são aceitos, como hoje (TAXDEP-01).
+// Os nomes repetidos são aceitos, como hoje (TAXDEP-01). Desde a F15-T05.d (AF-66), sem a permissão ou em só leitura, a
+// aba só lista.
 import { Layers, Plus, Tag } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 
@@ -11,6 +12,7 @@ import { toast } from '@plataforma/ui/avisos/toast';
 import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { useValores } from '@plataforma/ui/dados/useValores';
 import { useEstadoDaAba } from '@plataforma/ui/layout/abas';
+import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import { useDependenciasDoCatalogo } from '../dependencias';
 import { CampoDeBusca } from '../filtros/CampoDeBusca';
 import type { ClassificacaoDoCatalogo } from '../../dominio/entidades';
@@ -24,6 +26,7 @@ const SEM_DADOS = Object.freeze({ produtos: [], categorias: [], colecoes: [] });
 
 export function AbaDaTaxonomia({ tipo }: { readonly tipo: TipoDeTaxonomia }) {
   const { listas, acoes } = useDependenciasDoCatalogo();
+  const podeEditar = usePodeOpcional('catalogo.editar', true);
   const fontes = useMemo(
     () => ({ produtos: listas.produtos, categorias: listas.categorias, colecoes: listas.colecoes }),
     [listas],
@@ -91,20 +94,22 @@ export function AbaDaTaxonomia({ tipo }: { readonly tipo: TipoDeTaxonomia }) {
   const Icone = colecao ? Layers : Tag;
   return (
     <div className={css.aba}>
-      <form onSubmit={(e) => void criar(e)} className={css.novo}>
-        <input
-          type="text"
-          required
-          aria-label={texto('novaPlaceholder')}
-          placeholder={texto('novaPlaceholder')}
-          value={novo}
-          onChange={(e) => setNovo(e.target.value)}
-          className={css.campoNovo}
-        />
-        <button type="submit" className={`${css.adicionar} ${colecao ? css.daColecao : ''}`}>
-          <Plus size={16} aria-hidden="true" /> {t('catalogo.taxonomia.adicionar')}
-        </button>
-      </form>
+      {podeEditar && (
+        <form onSubmit={(e) => void criar(e)} className={css.novo}>
+          <input
+            type="text"
+            required
+            aria-label={texto('novaPlaceholder')}
+            placeholder={texto('novaPlaceholder')}
+            value={novo}
+            onChange={(e) => setNovo(e.target.value)}
+            className={css.campoNovo}
+          />
+          <button type="submit" className={`${css.adicionar} ${colecao ? css.daColecao : ''}`}>
+            <Plus size={16} aria-hidden="true" /> {t('catalogo.taxonomia.adicionar')}
+          </button>
+        </form>
+      )}
 
       {itens.length > 0 && (
         <CampoDeBusca valor={busca} aoMudar={setBusca} placeholder={texto('busca')} variante="taxonomia" />
@@ -126,6 +131,7 @@ export function AbaDaTaxonomia({ tipo }: { readonly tipo: TipoDeTaxonomia }) {
               item={item}
               tipo={tipo}
               produtos={contagem(item.id)}
+              podeEditar={podeEditar}
               editando={editando?.id === item.id ? editando.nome : null}
               aoEditar={(nome) => setEditando({ id: item.id, nome })}
               aoCancelar={() => setEditando(null)}

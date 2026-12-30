@@ -1,13 +1,12 @@
-// As telas das seções carregadas sob demanda (F4-T04): cada uma num bloco (`React.lazy`), com uma recarga se a carga
+// As telas das seções carregadas sob demanda (F4-T04): cada uma num bloco (`telaSobDemanda`), com uma recarga se a carga
 // falhar depois de um deploy (`recarga.ts`); `precarregarTelas` as baixa logo depois do login, para as seções abrirem
 // mesmo sem rede, sem a recarga: uma falha em segundo plano não recarrega a página no meio do uso (F11-T08, AF-11).
 // Desde a F5-T06, todas são telas dos módulos, pela `carregarTela` da seção (F5-T03.b2) ou da aba (F5-T05.a), que
 // leem a sessão sozinhas; as telas antigas saíram.
-import { lazy } from 'react';
-
 import type { AbaDef } from '@plataforma/registros/modulo';
 import type { AbaDaSecao } from '@plataforma/ui/layout/abas';
 import { t } from '@plataforma/i18n/t';
+import { telaSobDemanda } from '@plataforma/ui/carga/telaSobDemanda';
 
 import { ABAS_DECLARADAS, MODULOS_DE_UI, SECOES_DECLARADAS, type ComponenteDaSecao } from '../modulos.ui';
 import { cargaSobDemanda } from '../recarga';
@@ -16,7 +15,7 @@ const TELAS_DOS_MODULOS = new Map(
   SECOES_DECLARADAS.flatMap((s) => {
     if (!s.carregarTela) return [];
     const carga = cargaSobDemanda(s.carregarTela);
-    return [[s.id, { carga, Tela: lazy<ComponenteDaSecao>(carga.abrir) }] as const];
+    return [[s.id, { carga, Tela: telaSobDemanda(carga.abrir) }] as const];
   }),
 );
 
@@ -24,7 +23,7 @@ const TELAS_DOS_MODULOS = new Map(
 const TELAS_DAS_ABAS = new Map(
   [...ABAS_DECLARADAS.values()].flat().map((a) => {
     const carga = cargaSobDemanda(a.carregarTela);
-    return [`${a.secao}/${a.sub}`, { carga, Tela: lazy<ComponenteDaSecao>(carga.abrir) }] as const;
+    return [`${a.secao}/${a.sub}`, { carga, Tela: telaSobDemanda(carga.abrir) }] as const;
   }),
 );
 

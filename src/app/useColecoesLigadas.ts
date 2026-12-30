@@ -2,6 +2,7 @@
 // F4-T06.a). M8 (F1-T08): um erro de listener vira um aviso fixo na tela, um por tipo de erro na sessão.
 import { useEffect } from 'react';
 
+import { t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import type { ComposicaoDaSessao } from './composicao';
 
@@ -13,10 +14,7 @@ export function useColecoesLigadas(sessao: ComposicaoDaSessao | null): void {
       const codigo = (error as { code?: string } | null)?.code || 'erro-desconhecido';
       if (errosAvisados.has(codigo)) return;
       errosAvisados.add(codigo);
-      toast.error(
-        `Falha ao sincronizar os dados (${nome}: ${codigo}). Os dados na tela podem estar incompletos ou desatualizados. Recarregue a página; se o aviso continuar, fale com o administrador.`,
-        0,
-      );
+      toast.error(t('shell.sincronia.falha', { colecao: nome, codigo }), 0);
     });
     return () => {
       desligar();

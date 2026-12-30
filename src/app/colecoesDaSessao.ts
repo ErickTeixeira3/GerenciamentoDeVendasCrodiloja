@@ -20,6 +20,7 @@ import {
   type ArmazenamentoLocal,
 } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { ContextoDaSessao } from '@plataforma/aplicacao/portas';
+import { t } from '@plataforma/i18n/t';
 import type { EstadoDaLeitura } from '@plataforma/infra/leitura';
 import type { StoreDeColecao } from '@plataforma/ui/dados/storeDeColecao';
 
@@ -45,18 +46,18 @@ export type FontesDasColecoes = {
   readonly [K in keyof ColecoesDaSessao]: { readonly ouvir: Ouvir<ValorDa<ColecoesDaSessao[K]>> };
 };
 
-/** O rótulo do console (o de antes, da fachada) e o do aviso na tela (o do App.jsx). */
+/** O rótulo do console (o de antes, da fachada) e a chave do nome no aviso da tela (`shell.colecao.*`). */
 const ROTULOS: Readonly<Record<keyof ColecoesDaSessao, readonly [string, string]>> = {
-  categorias: ['Categorias', 'Categorias'],
-  colecoes: ['Coleções', 'Coleções'],
-  origens: ['Origens', 'Origens'],
-  depositos: ['Depósitos', 'Depósitos'],
-  produtos: ['Produtos', 'Produtos'],
+  categorias: ['Categorias', 'categorias'],
+  colecoes: ['Coleções', 'colecoes'],
+  origens: ['Origens', 'origens'],
+  depositos: ['Depósitos', 'depositos'],
+  produtos: ['Produtos', 'produtos'],
   // Os saldos vinham com os produtos (F13-T01): o aviso na tela continua o dos produtos.
-  saldos: ['Estoques', 'Produtos'],
-  regras: ['Regras de Preço', 'Regras de Preço'],
-  promocoes: ['Promoções', 'Promoções'],
-  formas: ['descontos de formas de pagamento', 'Formas de Pagamento'],
+  saldos: ['Estoques', 'produtos'],
+  regras: ['Regras de Preço', 'regras'],
+  promocoes: ['Promoções', 'promocoes'],
+  formas: ['descontos de formas de pagamento', 'formas'],
 };
 
 /** Liga um listener por coleção às stores; devolve o cancelamento de todos. */
@@ -77,7 +78,7 @@ export function ligarColecoes(
         const original = estado.erro.causa ?? estado.erro;
         console.error(`Erro ao escutar ${noConsole}:`, original);
         store.falhar(estado.erro);
-        avisar(naTela, original);
+        avisar(t(`shell.colecao.${naTela}`), original);
       }),
     );
   });

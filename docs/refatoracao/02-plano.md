@@ -729,8 +729,8 @@ As versões exatas são as estáveis no momento da instalação e ficam anotadas
 
 1. Login no Auth.
 2. O app consulta as participações da conta: `collectionGroup('Membros').where('uid', '==', uid)`. Cada documento é de uma empresa e diz o papel na empresa e as lojas da conta. As regras só devolvem os documentos da própria conta. O admin da plataforma também vê a lista de empresas.
-3. Com uma loja só, entra direto. Com mais de uma, na mesma empresa ou em empresas diferentes, mostra a escolha e lembra a última (`Usuarios/{uid}.ultimoContexto`).
-4. A empresa e a loja ficam na URL (`/e/{empresaId}/l/{lojaId}/pdv`). O `EmpresaLojaGate` confere a participação, a situação da empresa e da loja e os recursos do plano. Se faltar algo, mostra "sem acesso", "empresa suspensa" ou "recurso fora do plano".
+3. Com uma loja só, entra direto. Com mais de uma, na mesma empresa ou em empresas diferentes, mostra a escolha e lembra a última (`Usuarios/{uid}.ultimoContexto`). O botão "Trocar de loja" da barra volta à escolha (F15-T05.d).
+4. A empresa e a loja ficam na URL (`/e/{empresaId}/l/{lojaId}/pdv`). O `EmpresaLojaGate` confere a participação, a situação da empresa e da loja e os recursos do plano. Se faltar algo, mostra "sem acesso", "empresa suspensa" ou "recurso fora do plano". Com a loja aberta, a sessão continua acompanhando o membro (F12-T04) e a situação da empresa e da loja (F15-T05.d).
 5. Se a conta que entrou for diferente da anterior neste aparelho, o cache local do Firestore e os rascunhos são apagados antes de carregar qualquer dado. Apagar o cache também apagaria as vendas ainda não enviadas: por isso, a saída e a troca de conta só acontecem sem envios pendentes (`waitForPendingWrites`), e sem rede o app bloqueia a troca com um aviso. Só então encerra o Firestore e limpa o cache (F4-T06).
 
 **Registrar venda (funciona offline)**
@@ -2583,7 +2583,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T05.g:** os encaixes de extensão, as sobras e as promessas sem código (AF-76 a AF-78);
     - **T05.h:** as regras de empresa e de admin na `aplicacao` (AF-75);
     - **T05.i:** os documentos, a restauração ensaiada, o `audit:tudo` e o relatório final (AF-41, AF-79).
-  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264).
+  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265).
 - **F15-T06 · Release R12 (`v2.1.0`), UAT e fechamento** (DoD-24; R11 até a D-99).
   - Roteiro do §9:
     1. roteiro de UAT (`07-roteiro-uat-final.md`) atualizado com os fluxos corrigidos;
