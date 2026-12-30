@@ -184,30 +184,37 @@ describe('edicaoV2 (F7-T04; §5.7, A9, S-03, S-04)', () => {
   });
 
   it('checkout@1 não-legado também recalcula promoções, forma, taxa e comissão', () => {
-    const r = calcularEdicaoV2(
-      {
-        legado: false,
-        versaoMotor: 'checkout@1',
-        semContextoHistorico: false,
-        origemId: 'o1',
-        origemOriginalId: 'o1',
-        formaId: 'pix',
-        formaOriginalId: 'pix',
-        itens: [itemGravado({ quantidade: 3 })],
-        descontoManual: null,
-        descontoOriginalCentavos: centavos(0),
-        taxaOriginalCentavos: centavos(0),
-        comissaoOriginalCentavos: centavos(0),
-        descontosDesligados: [],
-        descontoEditadoManualmente: false,
-        contexto: { regra: regraFeira, promocoes: promos, pagamentos },
-      },
-      REGISTROS,
-    );
+    const comForma = (formaId: string) =>
+      calcularEdicaoV2(
+        {
+          legado: false,
+          versaoMotor: 'checkout@1',
+          semContextoHistorico: false,
+          origemId: 'o1',
+          origemOriginalId: 'o1',
+          formaId,
+          formaOriginalId: 'pix',
+          itens: [itemGravado({ quantidade: 3 })],
+          descontoManual: null,
+          descontoOriginalCentavos: centavos(0),
+          taxaOriginalCentavos: centavos(0),
+          comissaoOriginalCentavos: centavos(0),
+          descontosDesligados: [],
+          descontoEditadoManualmente: false,
+          contexto: { regra: regraFeira, promocoes: promos, pagamentos },
+        },
+        REGISTROS,
+      );
+    const r = comForma('pix');
     // subtotal 2400 -> promo 500 (1900) -> pix 10% (190) -> total 1710, comissao 5% = 86
     expect(r.totalCentavos).toBe(1710);
     expect(r.comissaoCentavos).toBe(86);
     expect(r.ajustes.map((a) => a.tipo)).toEqual(['PROMOCAO', 'FORMA_PAGAMENTO']);
+
+    // A forma sem desconto não deixa ajuste: 1900, com a taxa de 2% do débito.
+    const semDescontoDaForma = comForma('debito');
+    expect(semDescontoDaForma).toMatchObject({ totalCentavos: 1900, taxaCentavos: 38 });
+    expect(semDescontoDaForma.ajustes.map((a) => a.tipo)).toEqual(['PROMOCAO']);
   });
 
   it('S-04/A9 legado ou semContextoHistorico: mantém desconto gravado e recalcula taxa só ao trocar forma', () => {

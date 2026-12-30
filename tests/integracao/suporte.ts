@@ -14,6 +14,7 @@ import {
   terminate,
 } from 'firebase/firestore';
 import { criarComposicaoDoApp, type ComposicaoDaSessao, type ComposicaoDoApp } from '@app/composicao';
+import type { Relogio } from '@plataforma/aplicacao/portas';
 import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { resolverPermissoes, type Ator } from '@plataforma/acesso/acesso';
 import { erroApp, falha } from '@plataforma/dominio/erros';
@@ -63,6 +64,10 @@ export interface OpcoesDoAparelho {
   readonly envolverFonte?: (fonte: FonteDeDados) => FonteDeDados;
   /** A assinatura da sessão (padrão: a do plano interno), por exemplo um plano de limite baixo (F14-T03.b). */
   readonly assinatura?: Pick<Assinatura, 'limites' | 'recursos'>;
+  /** Outra conta no lugar da do titular, por exemplo a de um convidado (F15-T01). */
+  readonly conta?: { readonly uid: string; readonly email: string };
+  /** O relógio do aparelho, por exemplo um atrasado (F15-T01). */
+  readonly relogio?: Relogio;
 }
 
 /**
@@ -71,18 +76,19 @@ export interface OpcoesDoAparelho {
  */
 export function criarAparelho(porta: number = port, opcoes: OpcoesDoAparelho = {}): Aparelho {
   aparelhos += 1;
+  const conta = opcoes.conta ?? CONTA;
   const app = initializeApp({ projectId: projeto, apiKey: 'chave-do-emulador' }, `aparelho-${aparelhos}`);
   const db = initializeFirestore(app, { localCache: memoryLocalCache() });
   connectFirestoreEmulator(db, host, porta, {
-    mockUserToken: { sub: CONTA.uid, email: CONTA.email, ...(opcoes.admin ? { plataformaAdmin: true } : {}) },
+    mockUserToken: { sub: conta.uid, email: conta.email, ...(opcoes.admin ? { plataformaAdmin: true } : {}) },
   });
   const envolver = opcoes.envolverFonte ?? ((fonte: FonteDeDados) => fonte);
   const composicao = criarComposicaoDoApp({
     criarFonteDeDados: (colecoes) => envolver(criarFonteFirestore(db, colecoes)),
-    relogio: RELOGIO_DO_SISTEMA,
+    relogio: opcoes.relogio ?? RELOGIO_DO_SISTEMA,
     geradorDeId: criarGeradorAleatorio(),
     armazenamento: criarArmazenamentoEmMemoria(),
-    autenticacao: criarAutenticacaoEmMemoria([], CONTA),
+    autenticacao: criarAutenticacaoEmMemoria([], conta),
     appVersao: APP_VERSAO,
   });
   const registrar = composicao.errosApp.registrar.bind(composicao.errosApp);
@@ -94,7 +100,7 @@ export function criarAparelho(porta: number = port, opcoes: OpcoesDoAparelho = {
   };
   return {
     app: composicao,
-    sessao: composicao.abrirSessao(CONTA, CONTEXTO_CRODILOJA, ATOR_TITULAR, {
+    sessao: composicao.abrirSessao(conta, CONTEXTO_CRODILOJA, ATOR_TITULAR, {
       assinatura: opcoes.assinatura ?? { limites: PLANO_INTERNO.limites, recursos: PLANO_INTERNO.recursos },
     }),
     async ler(caminho) {
@@ -135,6 +141,35 @@ export async function apagarDocumentos(): Promise<void> {
   if (!resposta.ok) throw new Error(`Falha ao limpar o emulador: ${resposta.status}`);
 }
 
+/** O documento da empresa base, com o que o teste muda (F15-T01): a situação, as lojas ou os limites do plano. */
+export function documentoDaEmpresa(
+  mudar: {
+    readonly situacao?: string;
+    readonly situacaoLojas?: Readonly<Record<string, string>>;
+    readonly limites?: Assinatura['limites'];
+  } = {},
+) {
+  const { limites = { ...PLANO_INTERNO.limites }, ...resto } = mudar;
+  return {
+    ...metaV2(),
+    nome: 'Crodiloja',
+    documento: null,
+    situacao: 'ativa',
+    assinatura: {
+      planoId: 'interno',
+      planoVersao: 1,
+      limites,
+      recursos: { ...PLANO_INTERNO.recursos },
+      testeAte: null,
+      desde: new Date(),
+    },
+    titularUid: CONTA.uid,
+    situacaoLojas: { principal: 'ativa' },
+    formatoDosDados: 2,
+    ...resto,
+  };
+}
+
 /** Apaga todos os documentos do emulador (somente Firestore) e recarrega a empresa/loja/membro base v2. */
 export async function limparEmulador(): Promise<void> {
   await apagarDocumentos();
@@ -151,26 +186,7 @@ export async function limparEmulador(): Promise<void> {
   };
   await emulador.gravar([
     { caminho: 'Planos/interno', fields: campos(plano as never) },
-    {
-      caminho: EMPRESA,
-      fields: campos({
-        ...meta,
-        nome: 'Crodiloja',
-        documento: null,
-        situacao: 'ativa',
-        assinatura: {
-          planoId: 'interno',
-          planoVersao: 1,
-          limites: plano.limites,
-          recursos: plano.recursos,
-          testeAte: null,
-          desde: agora,
-        },
-        titularUid: CONTA.uid,
-        situacaoLojas: { principal: 'ativa' },
-        formatoDosDados: 2,
-      } as never),
-    },
+    { caminho: EMPRESA, fields: campos(documentoDaEmpresa() as never) },
     {
       caminho: LOJA,
       fields: campos({

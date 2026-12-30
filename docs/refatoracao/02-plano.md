@@ -2508,7 +2508,8 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - o `test:cobertura` falha se um módulo ficar abaixo;
     - a suíte roda no CI.
   - **Na T01.a:** a suíte vale para as portas com os dois adaptadores (`FonteDeDados`, `UnidadeDeTrabalho`, `Leitor` e `LeituraDasParticipacoesV2`) e para as portas-base montadas sobre elas (`EntidadesV2`, `RegistrosV2`, `ContadoresV2`, `ContadorDeUso` e `LimitesDoPlano`). As dos módulos têm uma implementação só, testada em memória e na integração. Onde os dois diferiam, quem mudou foi a memória.
-  - Status: em andamento (T01.a: R-0252).
+  - **Na T01.b:** os fluxos recusados ficam em `tests/integracao/fluxosRecusados.test.ts`, com o aparelho desatualizado e um controle por motivo. O piso de 95% vale para o `dominio/` de cada módulo e para `src/plataforma/dominio` (`vitest.config.ts`).
+  - Status: concluída (R-0252 e R-0253), uma subtarefa por commit.
 - **F15-T02 · Operação** (AF-36, D-78).
   - **Backup:** `scripts/ops/backup-prod.mjs` ganha modo incremental e `--empresa`.
   - **Exportação:** traz todas as coleções da empresa e mostra os erros.

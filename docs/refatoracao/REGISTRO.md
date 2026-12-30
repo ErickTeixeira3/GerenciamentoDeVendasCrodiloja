@@ -276,6 +276,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0250](#r-0250) | 2026-12-29 | F14-T07.d | O documento `Empresas` é lido num lugar só (`empresaDoDocumento`, na plataforma) pelos 5 leitores do AF-53 e por mais 3 leituras do módulo empresa; o admin usa a regra do `testeAte` da plataforma; o `Usuarios/{uid}` já estava num lugar só; F14-T07 concluída (AF-33, AF-53; D-72) | Não |
 | [R-0251](#r-0251) | 2026-12-29 | F14 | Fechamento da F14: portões no `76ddbb6` (verify, regras 100%, integração, E2E, knip, gitleaks e bundle), homologação publicada (Hosting `0b31fcae296668b3`, ruleset `200c5e34-…`) com fumaça, e §8 do AGENTS.md; a produção não muda (D-99) | Não |
 | [R-0252](#r-0252) | 2026-12-30 | F15-T01.a | Suíte de contrato das portas da plataforma: os mesmos 38 casos no adaptador em memória e no Firestore do emulador; o adaptador em memória passa a recusar o dado que o Firestore recusa e a ordenar e filtrar como ele (AF-35, DoD-15) | Não |
+| [R-0253](#r-0253) | 2026-12-30 | F15-T01.b | Os fluxos que o servidor recusa testados na integração (teto de estoque, recriar, limite do plano, só leitura e convite), com controles, e o piso de 95% de cobertura em cada módulo; F15-T01 concluída (AF-35, DoD-15) | Não |
 
 ## Modelo de entrada
 
@@ -9447,3 +9448,39 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run tests/unidade/contratoEmMemoria.test.ts` e `npm run test:integracao -- contrato`.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma. Faltam na T01 a cobertura por módulo e os testes dos fluxos que as regras recusam (T01.b).
+
+## R-0253
+
+**2026-12-30 · F15-T01.b · Fluxos que o servidor recusa testados na integração e piso de cobertura por módulo; F15-T01 concluída (AF-35, DoD-15)**
+
+- **Decisões e IDs:**
+  - F15-T01, subtarefa b: "Cobertura: de branches por módulo, com pelo menos 95% no `dominio/` de cada módulo" e "Testes de integração dos fluxos que as regras recusam: teto de estoque, recriar depois de excluir, limite do plano, só leitura e convite";
+  - AF-35: "a cobertura não é medida por módulo" e "os fluxos que as regras recusam não têm teste de integração";
+  - DoD-15; D-59, D-87, D-88, D-89 e D-90 (o que cada recusa protege).
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0253)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emulador próprio (`demo-teste-9`). Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **`tests/integracao/fluxosRecusados.test.ts`** (novo, 12 testes): o app inteiro contra as regras v2, com o aparelho desatualizado. O caso de uso deixa passar, o servidor recusa com `acesso.negado`, e nada fica gravado.
+     - **Teto de estoque:** a venda de 16 pares produto × depósito é recusada, sem venda, auditoria nem baixa. A de 15, que é o teto, entra.
+     - **Recriar depois de excluir:** o aparelho que não sabe da regra de preço excluída não grava uma nova por cima dela. O caminho aceito, a restauração, já era coberto por `correcoesF11.test.ts`.
+     - **Limite do plano:** a sessão aberta antes da troca do plano não conhece o limite, e o segundo produto é recusado. A recusa pelo próprio caso de uso já era coberta por `limites.test.ts`.
+     - **Só leitura:** com a empresa suspensa, a venda, o ajuste de estoque, a origem e o produto são recusados, e a leitura continua. Com a loja encerrada, só o que é da loja é recusado. Com a empresa encerrada, nem a leitura passa.
+     - **Convite:** aceito uma vez, é recusado na segunda. Também são recusados o cancelado com a página ainda aberta, o vencido para o servidor com o relógio do aparelho atrasado, a conta com outro e-mail e o plano sem vaga para mais um membro.
+     - **Controles:** nos casos de só leitura, do prazo e do limite de membros, a mesma gravação entra quando o motivo da recusa some. No teto e no plano, a gravação dentro do limite entra.
+  2. **`tests/integracao/suporte.ts`:** o `criarAparelho` aceita outra conta e outro relógio, e o `documentoDaEmpresa` monta a empresa base com a situação, as lojas ou os limites que o teste muda.
+  3. **`vitest.config.ts`:** o piso de 95% (branches, statements, functions e lines) vale também para `src/plataforma/dominio` e para o `dominio/` de cada módulo. A lista sai de `src/modulos`: um módulo novo já nasce com o piso.
+  4. **`src/modulos/vendas/dominio/edicao/edicaoV2.test.ts`:** um caso que faltava. No `checkout@1`, a forma sem desconto não deixa ajuste de forma na venda editada.
+- **Cobertura de branches medida** (`dominio/`): 100% em admin, catalogo, empresa, equipe, estoque, pagamentos, precificacao e relatorios; origens não tem ramos; promocoes, 96,23%; vendas, 95,40% antes do caso novo (394 de 413); `plataforma/dominio`, 98,37%; o conjunto, 97,87%. Os 18 ramos que restam em vendas são reservas que não acontecem, como o `?? ZERO` depois de ler um índice que sempre existe. Por isso não ganharam teste.
+- **Prova do piso:** com os testes de promocoes e de vendas fora da execução, o comando falha e cita cada módulo ("does not meet \"src/modulos/promocoes/dominio/**/*.ts\" threshold (95%)").
+- **Nenhum defeito encontrado** nas regras nem nos casos de uso: as recusas já funcionavam, e faltava o teste.
+- **Mudança visível:** nenhuma. Só testes e configuração de teste.
+- **Verificações:**
+  - `npm run test:integracao`: 12 arquivos e 108 testes aprovados (80 s);
+  - `typecheck`, `format:check` e `knip`: ok;
+  - o `verify` roda no pre-commit.
+- **MAPA e matriz:** a linha "Testes: não havia" do MAPA; na matriz, SHELL-35, SHELL-39 e SHELL-41 ganham o teste de integração.
+- **Plano:** F15-T01 "concluída (R-0252 e R-0253)". **AGENTS.md §5:** o `test:cobertura` exige o piso em cada módulo.
+- **Impacto em dados de produção:** nenhum.
+- **Como verificar:** `npm run test:integracao -- fluxosRecusados` e `npm run test:cobertura`.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** nenhuma. Sugestão fora do escopo (AGENTS §2.12): o aceite relê o convite, mas não confere a situação relida. Quando ele foi cancelado com a página aberta, a recusa vem do servidor como "sem acesso", e não como "convite cancelado".
