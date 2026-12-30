@@ -3,7 +3,7 @@
 **Data:** 2026-12-07
 **Base:** commit `e08771e`, em produção desde o registro R-0003
 **Branch de trabalho:** `refactor/arquitetura`
-**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório), R-0008 (segunda rodada de respostas e expansões futuras), R-0009 (terceira rodada: empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível), R-0010 (quarta rodada: catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja), R-0011 (revisão final antes da F0: fases, trabalho com vários agentes, camadas, contadores, virada e custo), R-0012 (descontos das vendas legadas confirmados e início da F0), R-0183 (auditoria de conformidade de 2026-12-21 e fases de correção F11 a F15), R-0184 (Q-32 a Q-38 respondidas: D-88 a D-94) e R-0223 (liberação da F14: D-100 a D-104 e os achados AF-48 a AF-53)
+**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório), R-0008 (segunda rodada de respostas e expansões futuras), R-0009 (terceira rodada: empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível), R-0010 (quarta rodada: catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja), R-0011 (revisão final antes da F0: fases, trabalho com vários agentes, camadas, contadores, virada e custo), R-0012 (descontos das vendas legadas confirmados e início da F0), R-0183 (auditoria de conformidade de 2026-12-21 e fases de correção F11 a F15), R-0184 (Q-32 a Q-38 respondidas: D-88 a D-94), R-0223 (liberação da F14: D-100 a D-104 e os achados AF-48 a AF-53) e R-0254 (liberação da F15: D-106 e os achados AF-54 e AF-55)
 
 **Documentos relacionados**
 
@@ -286,6 +286,7 @@ A coluna "Origem" indica quem decidiu:
 | D-103 | **Peças do §4.2 que já têm equivalente** (F14-T06, AF-32):<br>• a `CentralDeAvisos` (reservada, D-61) é a faixa de avisos do shell (`BannersDoShell`), que passa a mostrar também os alertas das fontes montadas (F14-T02); o `SeletorEmpresaLoja` é a escolha do `EmpresaLojaGate` (`TelaDeEscolha`, rota `/escolher`); o `AuthProvider` é a porta `Autenticacao`, com o `observarConta` no `App.tsx`. Não se criam componentes com esses nomes (AGENTS §2.12 e §2.14), e o §4.2 passa a citar os equivalentes;<br>• o `plataforma/i18n/formatacao.ts` sai: usá-lo mudaria o jeito de escrever o dinheiro, que a D-81 mantém. A formatação pela localidade volta como decisão própria, quando for pedida | Usuário (recomendação da IA aceita) | F14-T06, §4.2, D-61, D-81 |
 | D-104 | **Vendas lê os outros módulos por porta** (F14-T07, AF-33, AF-53; revisa o texto da F14-T07):<br>• a regra `infra-nao-usa-outros-modulos` do dependency-cruiser proíbe a `infra` de importar outro módulo, até pelo `publico/`;<br>• o que a venda precisa ler do catálogo, da precificação, das promoções, dos pagamentos e do estoque passa a ser uma porta em `vendas/aplicacao`, implementada pela infra de cada módulo dono e ligada no `app/`;<br>• a `vendas/infra` deixa de ler os campos gravados das coleções dos outros módulos | Usuário (recomendação da IA aceita) | F14-T07, §4.3, D-72 |
 | D-105 | **Período do histórico e do lucro** (2026-12-29, respostas do usuário na F14-T04 à proposta da D-91: "por padrão fica em 31 dias mas pode ser expandido até 92" e, sobre pedir confirmação acima de 31 dias, "sem ficar dando aviso desnecessário. O usuário aumenta pelo período que quer analisar"):<br>• o histórico abre nos últimos 31 dias até hoje (VENHIS-02; antes, 90);<br>• o lucro do período é calculado no botão "Calcular lucro", direto, sem confirmação, para o período do filtro de até 92 dias (o fim menos o início); acima disso, ou sem uma das datas, o botão fica desligado com o motivo;<br>• o valor calculado vale para o filtro em que foi pedido; uma venda, edição ou cancelamento no período depois do cálculo o mantém na tela com o botão "Recalcular", sem reler as vendas sozinho;<br>• sem configuração nova, por empresa ou por plano | Usuário | F14-T04, D-91, §10, DoD-17 |
+| D-106 | **Escolhas da F15** (2026-12-30, liberação da fase: "pode começar a fase 15 pela T01, com as recomendações"):<br>• **aparência (T03):** as 6 janelas da F8 que ficaram sem fundo e sem painel ganham os dois, e as abas de Equipe e Admin passam ao padrão do kit; o resto fica igual;<br>• **escopo do kit (T03):** janelas, campos, abas e carregamento. Botões, indicadores e buscas ficam como estão;<br>• **base visual (T03):** capturas novas antes da tarefa, para separar o efeito da F14 do da F15;<br>• **suíte de contrato (T01):** só para as portas que rodam nos dois bancos;<br>• **backup parcial (T02):** o incremental e o de uma empresa nunca valem como `--backup-antes`; antes de escrever na produção, o backup continua sendo o completo;<br>• os achados do mapeamento da F15 entram na tarefa que mexe nos mesmos arquivos (AF-54 na T03 e AF-55 na T02) | Usuário (recomendação da IA aceita) | F15, D-85, DoD-29 |
 
 ### 2.2 Correção dos bugs do diagnóstico
 
@@ -502,7 +503,7 @@ O Spark não tem PITR nem exportação gerenciada. Por isso:
   - Lê todas as coleções e subcoleções, a configuração de Auth (sem hashes) e as regras.
   - Grava em `C:\Users\erick\crodiloja-backups\<data-hora>\`, fora do repositório e do OneDrive, com SHA-256 de cada arquivo.
   - Custo: cerca de 1 leitura por documento (hoje, cerca de 360).
-  - **Incremental a partir da F6** (D-78): depois de um backup completo, cada backup lê só o que mudou desde o anterior (`atualizadoEm`, ou `em` nas coleções só de inclusão) e confere a contagem de cada coleção com `count()`. Um backup completo, com dezenas de milhares de documentos, gastaria boa parte da cota diária do Spark.
+  - **Incremental a partir da F6** (D-78; construído na F15-T02.a): depois de um backup completo, cada backup lê só o que mudou desde o anterior (`atualizadoEm`, ou `em` nas coleções só de inclusão) e confere a contagem de cada coleção com `count()`. Um backup completo, com dezenas de milhares de documentos, gastaria boa parte da cota diária do Spark. Antes de escrever na produção, só o completo vale (D-106).
   - Os scripts `audit:*` rodam sobre o backup local, sem ler a produção (D-78).
   - Depois da F6, percorre as coleções globais e `Empresas/*`, guiado pelas coleções declaradas pelos módulos (§4.8), e também pode rodar para uma empresa só (`--empresa`). A mesma rotina serve à exportação de uma empresa ou loja (F8-T10).
 - **Quando fazer backup:**
@@ -2510,7 +2511,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Na T01.a:** a suíte vale para as portas com os dois adaptadores (`FonteDeDados`, `UnidadeDeTrabalho`, `Leitor` e `LeituraDasParticipacoesV2`) e para as portas-base montadas sobre elas (`EntidadesV2`, `RegistrosV2`, `ContadoresV2`, `ContadorDeUso` e `LimitesDoPlano`). As dos módulos têm uma implementação só, testada em memória e na integração. Onde os dois diferiam, quem mudou foi a memória.
   - **Na T01.b:** os fluxos recusados ficam em `tests/integracao/fluxosRecusados.test.ts`, com o aparelho desatualizado e um controle por motivo. O piso de 95% vale para o `dominio/` de cada módulo e para `src/plataforma/dominio` (`vitest.config.ts`).
   - Status: concluída (R-0252 e R-0253), uma subtarefa por commit.
-- **F15-T02 · Operação** (AF-36, D-78).
+- **F15-T02 · Operação** (AF-36, AF-55, D-78, D-106).
   - **Backup:** `scripts/ops/backup-prod.mjs` ganha modo incremental e `--empresa`.
   - **Exportação:** traz todas as coleções da empresa e mostra os erros.
   - **`audit:invariantes`:** confere os saldos dos depósitos excluídos.
@@ -2519,7 +2520,11 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Aceite:**
     - testes com backup sintético e rede bloqueada (`tests/suporte/`, R-0017);
     - runbooks de backup e exportação atualizados.
-  - Status: planejada.
+  - **Subtarefas**, uma por commit:
+    - **T02.a:** o backup incremental e o de uma empresa, a trava do `--backup-antes`, o `audit:tudo` sem backup e o depósito excluído no `audit:invariantes`;
+    - **T02.b:** a exportação completa;
+    - **T02.c:** o `admin:empresa` (AF-55) e a segunda empresa da semente.
+  - Status: em andamento (T02.a: R-0254).
 - **F15-T03 · Kit de UI e acessibilidade** (AF-37, F5-T02, DoD-20).
   - **Kit:** as telas usam os componentes do kit onde hoje os duplicam.
   - **Carregamento:** a animação existe nos tokens.

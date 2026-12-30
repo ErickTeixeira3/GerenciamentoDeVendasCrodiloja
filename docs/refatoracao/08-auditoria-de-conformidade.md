@@ -545,6 +545,22 @@ Antes da F14, quatro análises só de leitura conferiram no código (HEAD `14af0
 - **Efeito:** o mesmo do AF-33.
 - **Tarefa:** F14-T07 (D-104).
 
+### 3.6 Achados do mapeamento da F15 (2026-12-30, D-106, R-0254)
+
+Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pontos abaixo não estavam na auditoria; cada um entra na tarefa da F15 que mexe nos mesmos arquivos.
+
+**AF-54 · O Enter no campo de estoque do produto descarta o valor digitado.**
+- **Onde:** `src/modulos/estoque/ui/slots/SlotDefinirEstoque.tsx`. O campo da quantidade fica dentro do formulário do produto, e o Enter nele envia o formulário.
+- **Contraria:** F5-T02 e DoD-20 (uso só com o teclado).
+- **Efeito:** o produto é salvo, e o estoque digitado e não aplicado se perde sem aviso. Deduzido do código, sem execução: a F15-T03 começa por um teste que o reproduz.
+- **Tarefa:** F15-T03.
+
+**AF-55 · O `npm run admin:empresa` não roda.**
+- **Onde:** o `package.json` roda `scripts/admin/empresa.ts` pelo `scripts/modelo/executar.mjs`, que exige a função `principal(argumentos)`, e o script não a exporta. Todo comando termina com "não exporta principal(argumentos)". É assim desde que o script entrou, na F8 (`41ef97b`). O teste dele chama as funções direto, e não o comando.
+- **Contraria:** F8-T09, F8-T10 e o runbook `empresas-lojas-planos.md`, que mandam criar e encerrar empresa por ele.
+- **Efeito:** criar ou encerrar uma empresa só é possível pelo app. Nada foi gravado errado: o comando para antes de qualquer leitura.
+- **Tarefa:** F15-T02.
+
 ## 4. Interpretações registradas
 
 São fatos confirmados cuja leitura varia. Ficam registrados para a tarefa indicada decidir, sem virar achado por si.
@@ -608,7 +624,7 @@ Não reabra estes pontos sem um fato novo:
 | F14-T06 | AF-32, AF-52 |
 | F14-T07 | AF-33, AF-53 |
 | F15-T01 | AF-35 |
-| F15-T02 | AF-36 |
-| F15-T03 | AF-37 |
+| F15-T02 | AF-36, AF-55 |
+| F15-T03 | AF-37, AF-54 |
 | F15-T04 | AF-39, AF-40, AF-42 a AF-47 |
 | F15-T05 | AF-41 e a conferência de todos (DoD-29) |

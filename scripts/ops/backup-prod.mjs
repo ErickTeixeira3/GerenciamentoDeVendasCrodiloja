@@ -1,6 +1,15 @@
-// Backup completo da produção, SOMENTE LEITURA (F0-T03, plano §3.4).
+// Backup da produção, SOMENTE LEITURA (F0-T03, plano §3.4): completo, incremental ou de uma empresa só (F15-T02, D-78).
 //
-// Uso (na raiz do repositório): npm run backup:prod -- [--rotulo nome]
+// Uso (na raiz do repositório):
+//   npm run backup:prod -- [--rotulo nome]                                    completo
+//   npm run backup:prod -- --incremental [--base <pasta>] [--rotulo nome]      só o que mudou desde o backup `--base`
+//   npm run backup:prod -- --empresa <id> [--incremental [--base <pasta>]]     só uma empresa
+//
+// - Só o completo vale como backup antes de escrever na produção (`--backup-antes`, AGENTS.md §6).
+// - O incremental grava a pasta inteira, como o completo, mas lê do Firestore só o que mudou e confere as contagens
+//   (`lib/arvore.mjs`). Sem `--base`, parte do backup mais recente. Depois de uma escrita por script (migração ou
+//   `ops:restaurar`), faça um completo.
+// - O de uma empresa traz a empresa com todas as lojas, o plano dela e as contas dos membros, e nada das outras.
 //
 // Grava em `<CRODILOJA_BACKUPS ou ~/crodiloja-backups>/<AAAA-MM-DD>-<rotulo>/`, fora do repositório
 // e do OneDrive, e nunca sobrescreve uma pasta existente. O `manifesto.json` traz o SHA-256 de
@@ -8,21 +17,58 @@
 //
 // Firestore: cada coleção da raiz vai para `firestore/collections/<Colecao>.json`, e as subcoleções,
 // em qualquer nível, para `firestore/subcolecoes.json` (`{ "<Colecao>/<id>/<Sub>": [documentos] }`),
-// gravado mesmo vazio para registrar que a consulta foi feita. A consulta custa 1 leitura por documento.
+// gravado mesmo vazio para registrar que a consulta foi feita. No completo, a consulta custa 1 leitura por documento.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { caminhoNaUrl, caminhoRelativo } from './lib/documentos.mjs';
+import { criarLeituraDaArvore, lerArvoreDoBackup } from './lib/arvore.mjs';
+import { abrirBackup, backupMaisRecente, tipoDoBackup } from './lib/backup-local.mjs';
 import { abrirSessaoDeLeitura, mascararEmail, PROJETO_PRODUCAO } from './lib/leitura.mjs';
 import { criarPastaNova, exigirPastaSegura, pastaDosBackups, RAIZ_DO_REPOSITORIO } from './lib/pastas.mjs';
 
-const { values: opcoes } = parseArgs({ options: { rotulo: { type: 'string', default: 'completo' } } });
-if (!/^[a-z0-9-]+$/.test(opcoes.rotulo)) throw new Error('O rótulo aceita só letras minúsculas, números e hífen.');
+/** Confere os parâmetros e abre o backup anterior, antes de qualquer acesso à rede. */
+function lerOpcoes() {
+  const { values: op } = parseArgs({
+    options: {
+      rotulo: { type: 'string' },
+      incremental: { type: 'boolean', default: false },
+      base: { type: 'string' },
+      empresa: { type: 'string' },
+    },
+  });
+  if (op.base && !op.incremental) throw new Error('--base só vale com --incremental.');
+  if (op.empresa !== undefined && !/^[A-Za-z0-9_-]+$/.test(op.empresa)) throw new Error('--empresa: id inválido.');
+  const hora = new Date().toISOString().slice(11, 16).replace(':', 'h');
+  const padrao = [op.empresa && 'empresa', op.incremental && `incremental-${hora}`].filter(Boolean).join('-');
+  const rotulo = op.rotulo ?? (padrao || 'completo');
+  if (!/^[a-z0-9-]+$/.test(rotulo)) throw new Error('O rótulo aceita só letras minúsculas, números e hífen.');
+  const empresa = op.empresa ?? null;
+  return { rotulo, empresa, anterior: op.incremental ? abrirAnterior(op.base ?? backupMaisRecente(), empresa) : null };
+}
 
-const dia = new Date().toISOString().slice(0, 10);
-const destino = criarPastaNova(exigirPastaSegura(path.join(pastaDosBackups(), `${dia}-${opcoes.rotulo}`)));
+/** O backup de onde o incremental parte: da produção, sem falhas e com tudo o que este vai trazer. */
+function abrirAnterior(/** @type {string | null} */ pasta, /** @type {string | null} */ empresa) {
+  if (!pasta)
+    throw new Error('Nenhum backup anterior com todos os documentos: faça um completo antes (sem --incremental).');
+  const anterior = abrirBackup(pasta);
+  const { resumo } = anterior;
+  if (resumo.projeto !== PROJETO_PRODUCAO)
+    throw new Error(`O backup anterior é do projeto ${resumo.projeto}, não da produção.`);
+  if (resumo.falhas?.length) throw new Error('O backup anterior teve leituras com falha: faça um completo.');
+  if (!anterior.consultouSubcolecoes) throw new Error('O backup anterior não consultou subcoleções: faça um completo.');
+  if (tipoDoBackup(resumo) === 'empresa' && resumo.empresa !== empresa)
+    throw new Error(
+      `O backup anterior é só da empresa ${resumo.empresa}: use --empresa ${resumo.empresa} ou outra base.`,
+    );
+  return anterior;
+}
+
+const { rotulo, empresa, anterior } = lerOpcoes();
 const sessao = await abrirSessaoDeLeitura(RAIZ_DO_REPOSITORIO, PROJETO_PRODUCAO);
+const dia = new Date().toISOString().slice(0, 10);
+const destino = exigirPastaSegura(path.join(pastaDosBackups(), `${dia}-${rotulo}`));
+if (fs.existsSync(destino)) throw new Error(`A pasta já existe e não será sobrescrita: ${destino}`);
 const P = PROJETO_PRODUCAO;
 const FS = `https://firestore.googleapis.com/v1/projects/${P}/databases/(default)`;
 
@@ -44,9 +90,26 @@ async function lerOuFalhar(nome, metodo, url, corpo) {
   return r;
 }
 
-const resumo = { projeto: P, conta: sessao.conta, inicio: new Date().toISOString() };
+const resumo = {
+  projeto: P,
+  conta: sessao.conta,
+  tipo: anterior ? 'incremental' : 'completo',
+  empresa,
+  ...(anterior
+    ? { base: { pasta: path.basename(anterior.pasta), manifesto: anterior.sha256, inicio: anterior.resumo.inicio } }
+    : {}),
+  inicio: new Date().toISOString(),
+};
 
-// 1. Hosting: releases do canal live e arquivos da versão publicada.
+// 1. Firestore, antes do resto: os documentos, só com o que mudou no incremental e só da empresa com `--empresa`.
+const leitura = criarLeituraDaArvore({ ler: sessao.ler, raiz: FS, falhas });
+const arvore = await lerArvoreDoBackup(leitura, {
+  empresa,
+  anterior: anterior ? { arvore: anterior, inicio: anterior.resumo.inicio } : null,
+});
+criarPastaNova(destino);
+
+// 2. Hosting: releases do canal live e arquivos da versão publicada.
 const releases = await lerOuFalhar(
   'hosting',
   'GET',
@@ -72,7 +135,7 @@ if (versaoPublicada) {
   gravar('hosting/live-files.json', arquivos.json);
 }
 
-// 2. Regras publicadas.
+// 3. Regras publicadas.
 const regras = await lerOuFalhar('regras', 'GET', `https://firebaserules.googleapis.com/v1/projects/${P}/releases`);
 gravar('rules/releases.json', regras.json);
 resumo.regras = [];
@@ -87,7 +150,7 @@ for (const release of regras.json?.releases ?? []) {
   resumo.regras.push({ release: nome, atualizadaEm: release.updateTime });
 }
 
-// 3. Banco, índices, Auth e Storage.
+// 4. Banco, índices, Auth e Storage. No backup de uma empresa, só as contas dos membros dela.
 const banco = await lerOuFalhar('banco', 'GET', FS);
 gravar('firestore/database.json', banco.json);
 resumo.banco = { local: banco.json?.locationId, protecaoContraExclusao: banco.json?.deleteProtectionState };
@@ -107,7 +170,11 @@ const contas = await lerOuFalhar(
   `https://identitytoolkit.googleapis.com/v1/projects/${P}/accounts:query`,
   { returnUserInfo: true, limit: '500' },
 );
-const listaDeContas = (contas.json?.userInfo ?? []).map((u) => ({
+const uidsDaEmpresa = new Set(
+  (arvore.colecoes.get(`Empresas/${empresa}/Membros`) ?? []).map((m) => m.name.split('/').pop()),
+);
+const contasDoBackup = (contas.json?.userInfo ?? []).filter((u) => !empresa || uidsDaEmpresa.has(u.localId));
+const listaDeContas = contasDoBackup.map((u) => ({
   uid: u.localId,
   email: u.email,
   disabled: Boolean(u.disabled),
@@ -123,85 +190,24 @@ const buckets = await sessao.ler('GET', `https://firebasestorage.googleapis.com/
 gravar('storage/buckets.json', buckets.json);
 resumo.storage = (buckets.json?.buckets ?? []).length;
 
-// 4. Firestore: as coleções da raiz e as subcoleções de cada documento, em qualquer nível (plano §3.4).
-//    `showMissing` traz também os documentos ausentes que têm subcoleções; eles não são gravados.
-async function listarDocumentos(caminhoDaColecao) {
-  const documentos = [];
-  let pagina = '';
-  do {
-    const sufixo = pagina ? `&pageToken=${encodeURIComponent(pagina)}` : '';
-    const r = await lerOuFalhar(
-      `coleção ${caminhoDaColecao}`,
-      'GET',
-      `${FS}/documents/${caminhoNaUrl(caminhoDaColecao)}?pageSize=300&showMissing=true${sufixo}`,
-    );
-    if (r.status !== 200) break;
-    documentos.push(...(r.json?.documents ?? []));
-    pagina = r.json?.nextPageToken ?? '';
-  } while (pagina);
-  return documentos;
-}
-async function listarSubcolecoes(caminhoDoDocumento) {
-  const ids = [];
-  let pagina = '';
-  do {
-    const corpo = { pageSize: 100, ...(pagina ? { pageToken: pagina } : {}) };
-    const r = await lerOuFalhar(
-      `subcoleções de ${caminhoDoDocumento}`,
-      'POST',
-      `${FS}/documents/${caminhoNaUrl(caminhoDoDocumento)}:listCollectionIds`,
-      corpo,
-    );
-    if (r.status !== 200) break;
-    ids.push(...(r.json?.collectionIds ?? []));
-    pagina = r.json?.nextPageToken ?? '';
-  } while (pagina);
-  return ids;
-}
-/** Executa `tarefa` para cada item, com no máximo `limite` ao mesmo tempo. */
-async function emParalelo(itens, limite, tarefa) {
-  let proximo = 0;
-  const trabalhar = async () => {
-    while (proximo < itens.length) await tarefa(itens[proximo++]);
-  };
-  await Promise.all(Array.from({ length: Math.min(limite, itens.length) }, trabalhar));
-}
-const subcolecoes = {};
-let documentosConsultados = 0;
-let ausentesComSubcolecoes = 0;
-async function percorrerSubcolecoes(documentos) {
-  await emParalelo(documentos, 8, async (documento) => {
-    const caminho = caminhoRelativo(documento.name);
-    documentosConsultados += 1;
-    for (const id of await listarSubcolecoes(caminho)) {
-      const caminhoDaSub = `${caminho}/${id}`;
-      const daSub = await listarDocumentos(caminhoDaSub);
-      subcolecoes[caminhoDaSub] = daSub.filter((d) => d.createTime);
-      ausentesComSubcolecoes += daSub.length - subcolecoes[caminhoDaSub].length;
-      await percorrerSubcolecoes(daSub);
-    }
-  });
-}
-
-const colecoes = await lerOuFalhar('coleções', 'POST', `${FS}/documents:listCollectionIds`, { pageSize: 200 });
+// 5. Os arquivos do Firestore: as coleções da raiz, cada uma no seu, e as subcoleções num só.
 resumo.colecoes = {};
-for (const colecao of colecoes.json?.collectionIds ?? []) {
-  const listados = await listarDocumentos(colecao);
-  const documentos = listados.filter((d) => d.createTime);
-  ausentesComSubcolecoes += listados.length - documentos.length;
-  gravar(`firestore/collections/${colecao}.json`, documentos);
-  resumo.colecoes[colecao] = documentos.length;
-  await percorrerSubcolecoes(listados);
+/** @type {Record<string, unknown[]>} */
+const subcolecoes = {};
+for (const caminho of [...arvore.colecoes.keys()].sort()) {
+  const documentos = arvore.colecoes.get(caminho) ?? [];
+  if (caminho.includes('/')) subcolecoes[caminho] = documentos;
+  else {
+    gravar(`firestore/collections/${caminho}.json`, documentos);
+    resumo.colecoes[caminho] = documentos.length;
+  }
 }
-const subcolecoesEmOrdem = Object.fromEntries(
-  Object.keys(subcolecoes)
-    .sort()
-    .map((c) => [c, subcolecoes[c]]),
-);
-gravar('firestore/subcolecoes.json', subcolecoesEmOrdem);
-resumo.subcolecoes = Object.fromEntries(Object.entries(subcolecoesEmOrdem).map(([c, docs]) => [c, docs.length]));
-resumo.documentosConsultadosPorSubcolecoes = documentosConsultados;
-resumo.ausentesComSubcolecoes = ausentesComSubcolecoes;
+gravar('firestore/subcolecoes.json', subcolecoes);
+resumo.subcolecoes = Object.fromEntries(Object.entries(subcolecoes).map(([c, docs]) => [c, docs.length]));
+resumo.documentosConsultadosPorSubcolecoes = arvore.consultados;
+resumo.ausentesComSubcolecoes = arvore.ausentes;
+resumo.leiturasEstimadas = leitura.leituras();
+if (anterior) resumo.colecoesRelidas = arvore.relidas;
 
 resumo.fim = new Date().toISOString();
 resumo.falhas = falhas;
@@ -210,7 +216,11 @@ const textoDoManifesto = JSON.stringify(manifesto, null, 2);
 fs.writeFileSync(path.join(destino, 'manifesto.json'), textoDoManifesto);
 
 const totalDeBytes = Object.values(manifesto).reduce((soma, a) => soma + a.bytes, 0);
-console.log(`Backup em: ${destino}`);
+const descricao = [
+  anterior ? `incremental, a partir de ${path.basename(anterior.pasta)}` : 'completo',
+  empresa ? `só da empresa ${empresa}` : '',
+].filter(Boolean);
+console.log(`Backup ${descricao.join(', ')}, em: ${destino}`);
 console.log(
   `Conta: ${sessao.conta} | hosting: ${versaoPublicada?.split('/').pop() ?? '-'} | índices: ${resumo.indices} | contas: ${resumo.auth.contas} (${resumo.auth.desabilitadas} desabilitadas)`,
 );
@@ -221,7 +231,10 @@ console.log(
 );
 const totalSub = Object.values(resumo.subcolecoes).reduce((soma, n) => soma + n, 0);
 console.log(
-  `Subcoleções: ${Object.keys(resumo.subcolecoes).length} (${totalSub} documentos), em ${documentosConsultados} documentos consultados; ausentes com subcoleções: ${ausentesComSubcolecoes}`,
+  `Subcoleções: ${Object.keys(resumo.subcolecoes).length} (${totalSub} documentos), em ${arvore.consultados} documentos consultados; ausentes com subcoleções: ${arvore.ausentes}`,
+);
+console.log(
+  `Leituras do Firestore (estimativa): ${leitura.leituras()}${anterior ? `; coleções relidas inteiras: ${arvore.relidas.join(', ') || 'nenhuma'}` : ''}`,
 );
 console.log(
   `${Object.keys(manifesto).length} arquivos, ${totalDeBytes} bytes; SHA-256 do manifesto: ${crypto.createHash('sha256').update(textoDoManifesto).digest('hex')}`,

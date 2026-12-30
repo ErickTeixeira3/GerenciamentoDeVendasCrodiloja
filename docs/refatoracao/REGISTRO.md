@@ -277,6 +277,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0251](#r-0251) | 2026-12-29 | F14 | Fechamento da F14: portões no `76ddbb6` (verify, regras 100%, integração, E2E, knip, gitleaks e bundle), homologação publicada (Hosting `0b31fcae296668b3`, ruleset `200c5e34-…`) com fumaça, e §8 do AGENTS.md; a produção não muda (D-99) | Não |
 | [R-0252](#r-0252) | 2026-12-30 | F15-T01.a | Suíte de contrato das portas da plataforma: os mesmos 38 casos no adaptador em memória e no Firestore do emulador; o adaptador em memória passa a recusar o dado que o Firestore recusa e a ordenar e filtrar como ele (AF-35, DoD-15) | Não |
 | [R-0253](#r-0253) | 2026-12-30 | F15-T01.b | Os fluxos que o servidor recusa testados na integração (teto de estoque, recriar, limite do plano, só leitura e convite), com controles, e o piso de 95% de cobertura em cada módulo; F15-T01 concluída (AF-35, DoD-15) | Não |
+| [R-0254](#r-0254) | 2026-12-30 | F15-T02.a | Backup incremental (igual ao completo, com 108 leituras em vez de 4.737) e de uma empresa só, nunca aceitos como `--backup-antes`; `audit:tudo` falha sem backup, e as auditorias, sem nada para conferir; depósito excluído com saldo é erro (AF-36, D-78, D-106); achados AF-54 e AF-55 | Leitura (backups) |
 
 ## Modelo de entrada
 
@@ -9484,3 +9485,53 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:integracao -- fluxosRecusados` e `npm run test:cobertura`.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** nenhuma. Sugestão fora do escopo (AGENTS §2.12): o aceite relê o convite, mas não confere a situação relida. Quando ele foi cancelado com a página aberta, a recusa vem do servidor como "sem acesso", e não como "convite cancelado".
+
+## R-0254
+
+**2026-12-30 · F15-T02.a · Backup incremental e de uma empresa só, trava do backup parcial e auditorias que falham quando não têm o que conferir (AF-36, D-78, D-106)**
+
+- **Decisões e IDs:**
+  - F15-T02, subtarefa a: "`scripts/ops/backup-prod.mjs` ganha modo incremental e `--empresa`", "`audit:invariantes`: confere os saldos dos depósitos excluídos" e "`audit:tudo`: falha sem backup, a menos que receba `--sem-dados` explicitamente";
+  - AF-36; D-78 (backup incremental e auditorias sobre o backup local); §3.4 e §5.3, item 2 (depósito excluído com os saldos zerados); D-75 (`Versoes`); R-0017 (testes com backup sintético e rede bloqueada);
+  - **D-106 (nova):** as escolhas da F15 que o usuário liberou em 2026-12-30 ("pode começar a fase 15 pela T01, com as recomendações"). A desta tarefa: o backup parcial nunca vale como `--backup-antes`;
+  - **AF-54 e AF-55 (novos)**, no `08-auditoria-de-conformidade.md` §3.6: o Enter no campo de estoque (F15-T03) e o `npm run admin:empresa`, que não roda (F15-T02.c).
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0254)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local, emulador próprio (`demo-teste-9`) e **leitura** da produção (3 backups). Nada foi gravado na produção nem na homologação.
+- **O que foi feito:**
+  1. **`scripts/ops/lib/arvore.mjs`** (novo): a leitura da árvore do Firestore, que saiu do `backup-prod.mjs`. Um caminho só serve aos três tipos de backup.
+     - **Incremental:** em cada coleção, consulta os documentos com `atualizadoEm` (ou `em`) a partir do início do backup anterior, menos 10 minutos de margem para a diferença de relógio. Junta com os do backup anterior e confere a contagem com `count()`. Se não bate, consulta mais uma vez e, se continua sem bater, relê a coleção inteira.
+     - Uma coleção em que algum documento não tem carimbo é relida inteira. Hoje são duas, da raiz v1: `Categorias` e `Colecoes` (40 documentos).
+     - As subcoleções são listadas só para o que mudou, para as empresas e para as lojas. As dos outros documentos vêm do backup anterior: `Versoes` só muda no mesmo lote da entidade.
+     - **Não usa `collectionGroup`** (AGENTS §2.13).
+     - **Recusa continuar** se uma migração rodou depois do backup anterior: ela pode regravar documentos com o carimbo antigo. Um `ops:restaurar` tem o mesmo efeito e não deixa rastro, então o runbook manda fazer um completo depois dele.
+     - **De uma empresa:** a empresa com todas as lojas, o plano dela e as contas dos membros.
+  2. **`scripts/ops/backup-prod.mjs`:** `--incremental`, `--base <pasta>` e `--empresa <id>`, com as recusas antes de qualquer acesso à rede. O `summary.json` diz o tipo, a empresa, o backup de onde partiu, a estimativa de leituras e as coleções relidas. A pasta só é criada depois da leitura: uma recusa não deixa mais uma pasta vazia. No de uma empresa, o arquivo de contas traz só as dos membros.
+  3. **`scripts/ops/lib/backup-local.mjs`:** `tipoDoBackup` (um backup de antes da F15 é completo) e `backupMaisRecente`, que saiu do `audit:tudo` e passa a deixar de fora o que teve leituras com falha e o de uma empresa só.
+  4. **`scripts/ops/lib/travaDaProducao.mjs`:** o `--backup-antes` incremental ou de uma empresa é recusado. A trava é a mesma para o `ops:restaurar`, o `migrate`, o `audit:recalcular` e o `admin:empresa`. O `deploy:prod` já faz o próprio completo e não mudou.
+  5. **`scripts/audit/tudo.mjs`:** sem nenhum backup, falha antes do primeiro passo. A opção `--pular-dados` passou a se chamar `--sem-dados`, como pede o plano, e o resumo final avisa que os dados não foram auditados.
+  6. **`scripts/audit/auditar.ts`:** `audit:schema`, `audit:invariantes` e `audit:recalcular` falham quando a origem não tem nada para conferir. Antes, diziam "ok". Um teste existente passava assim, com um backup sem nenhum documento v2; ele ganhou um documento v2.
+  7. **`scripts/audit/lib/invariantes.ts` e `invariantesDeVenda.ts`:** um depósito excluído com algum saldo diferente de zero, por variante ou por lote, é erro.
+- **Prova com os dados da produção** (só leitura):
+
+  | Backup | Documentos | Leituras (estimativa) | Resultado |
+  |---|---|---|---|
+  | `2026-12-30-f15-completo` | 2.368 | 4.737 | base da comparação |
+  | `2026-12-30-f15-incremental`, a partir do `2026-12-28-pos-r11` | 2.368 | 108 | igual ao completo, documento a documento |
+  | `2026-12-30-f15-empresa` (`crodiloja`, incremental) | 1.914 | 50 | igual ao completo nas coleções da empresa |
+
+  `audit:schema`, `audit:invariantes` e `audit:recalcular` passam sobre o incremental, com 0 erros e 0 diferenças. **Limite desta prova:** nenhum documento mudou na produção desde o backup da R11. O caso com mudanças foi provado no emulador e no Firestore simulado.
+- **Testes:**
+  - `scripts/ops/lib/arvore.test.ts` (13): num Firestore simulado (`tests/suporte/firestoreRest.ts`, novo), o incremental tem de ser igual a um completo de agora. Cobre documento novo, editado, apagado e sem carimbo, loja nova, mais de uma página de mudanças, documento ausente com subcoleções, a margem do corte, a migração nova, a falha de leitura e o de uma empresa. Toda chamada passa pela lista fechada de leitura;
+  - `tests/integracao/backupIncremental.test.ts` (1): o mesmo no emulador, com gravações do app;
+  - `scripts/ops/backup-prod.test.ts` (10): as recusas do comando, com a rede bloqueada;
+  - casos novos em `backup-local`, `restaurar`, `tudo`, `auditoria` e `migrar`.
+- **Mudança visível no app:** nenhuma.
+- **Verificações:**
+  - `npm run test:integracao`: 13 arquivos e 109 testes aprovados;
+  - `typecheck`, `lint:base`, `format:check` e `knip`: ok;
+  - o `verify` roda no pre-commit.
+- **Documentos:** runbooks de backup, de migrações e de empresas; README; AGENTS §5; plano (D-106, §3.4 e F15-T02); MAPA.
+- **Impacto em dados de produção:** nenhum.
+- **Como verificar:** `npx vitest run scripts/ops scripts/audit`, `npm run test:integracao -- backupIncremental` e, com leitura da produção, `npm run backup:prod -- --incremental`.
+- **Como reverter:** `git revert` do commit. As pastas de backup continuam legíveis pela versão anterior.
+- **Pendências geradas:** AF-54 (F15-T03) e AF-55 (F15-T02.c).

@@ -73,6 +73,20 @@ describe('audit:invariantes', () => {
     expect(r.avisos.join('\n')).toContain('origem sumiu órfã');
   });
 
+  it('depósito excluído com saldo, na variante ou só no lote, é erro (F15-T02, AF-36)', () => {
+    const estado = migrado();
+    const excluido = [...estado].find(([c, d]) => c.startsWith(`${E}/Depositos/`) && d['excluido'] === true)?.[0];
+    const caminho = excluido!.replace('/Depositos/', '/Estoques/');
+    expect(auditarInvariantes(estado, 'crodiloja')).toMatchObject({
+      erros: [],
+      conferidos: { '2. depósitos excluídos': 1 },
+    });
+    mudar(estado, caminho, { porVariante: { p1: 0, p2: 3 }, porLote: { p2: { l1: 3, l2: 0 } } });
+    expect(auditarInvariantes(estado, 'crodiloja').erros).toContain(
+      `${caminho}: depósito excluído com 2 saldo(s) diferente(s) de zero.`,
+    );
+  });
+
   it('origem de outra loja é erro de isolamento', () => {
     const estado = migrado();
     const loja2 = `${E}/Lojas/segunda`;

@@ -5,12 +5,16 @@
 // regras do Firestore com 100% de cobertura, integração e, opcionalmente, E2E).
 //
 // Uso:
-//   npm run audit:tudo -- [--backup <pasta>] [--empresa <id>] [--com-e2e] [--pular-dados]
+//   npm run audit:tudo -- [--backup <pasta>] [--empresa <id>] [--com-e2e] [--sem-dados]
+//
+// Sem `--backup`, audita os dados do backup mais recente que tenha todos os documentos (completo ou incremental). Sem
+// nenhum backup, falha antes de começar: só pula os dados com `--sem-dados` explícito (F15-T02, AF-36).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { pastaDosBackups, RAIZ_DO_REPOSITORIO } from '../ops/lib/pastas.mjs';
+import { backupMaisRecente } from '../ops/lib/backup-local.mjs';
+import { RAIZ_DO_REPOSITORIO } from '../ops/lib/pastas.mjs';
 
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
@@ -22,43 +26,15 @@ function resolverNpm() {
   return { executavel: NPM, prefixo: [] };
 }
 
-function instanteDoBackup(pasta) {
-  const resumo = path.join(pasta, 'summary.json');
-  if (fs.existsSync(resumo)) {
-    try {
-      const dados = JSON.parse(fs.readFileSync(resumo, 'utf8'));
-      const ms = Date.parse(String(dados?.fim ?? dados?.inicio ?? ''));
-      if (!Number.isNaN(ms)) return ms;
-    } catch {
-      // Cai para a data de modificação do manifesto.
-    }
-  }
-  return fs.statSync(path.join(pasta, 'manifesto.json')).mtimeMs;
-}
-
-/** Localiza o backup de produção mais recente (com `manifesto.json`) na pasta padrão fora do repositório. */
-export function backupMaisRecente(pastaBase = pastaDosBackups()) {
-  if (!fs.existsSync(pastaBase)) return null;
-  const candidatos = fs
-    .readdirSync(pastaBase, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && fs.existsSync(path.join(pastaBase, d.name, 'manifesto.json')))
-    .map((d) => {
-      const caminho = path.join(pastaBase, d.name);
-      return { nome: d.name, caminho, instante: instanteDoBackup(caminho) };
-    })
-    .sort((a, b) => b.instante - a.instante || b.nome.localeCompare(a.nome));
-  return candidatos[0]?.caminho ?? null;
-}
-
 /**
  * Monta a lista de passos da auditoria final (função pura, testável sem rede nem subprocessos).
- * @param {{ backup: string | null, empresa?: string, comE2e?: boolean, pularDados?: boolean }} op
+ * @param {{ backup: string | null, empresa?: string, comE2e?: boolean }} op `backup: null` pula os dados
  */
 export function montarPassosDaAuditoria(op) {
   /** @type {{ nome: string, comando: string, args: string[] }[]} */
   const passos = [];
-  const argsDados = [...(op.backup ? ['--backup', op.backup] : []), ...(op.empresa ? ['--empresa', op.empresa] : [])];
-  if (!op.pularDados && op.backup) {
+  if (op.backup) {
+    const argsDados = ['--backup', op.backup, ...(op.empresa ? ['--empresa', op.empresa] : [])];
     passos.push(
       { nome: 'audit:schema (DoD-02)', comando: NPM, args: ['run', 'audit:schema', '--', ...argsDados] },
       {
@@ -94,22 +70,29 @@ function executar(argumentos) {
       backup: { type: 'string' },
       empresa: { type: 'string' },
       'com-e2e': { type: 'boolean', default: false },
-      'pular-dados': { type: 'boolean', default: false },
+      'sem-dados': { type: 'boolean', default: false },
     },
   });
-  const backup = op['pular-dados'] ? null : (op.backup ?? backupMaisRecente());
-  if (!op['pular-dados'] && !backup) {
-    console.warn(
-      'Aviso: nenhum backup local encontrado; audit:schema/invariantes/recalcular serão pulados (informe --backup <pasta>).',
-    );
-  } else if (backup) {
-    console.log(`Auditoria de dados sobre backup local (somente leitura): ${backup}`);
+  if (op['sem-dados'] && op.backup) {
+    console.error('Use --backup ou --sem-dados, um dos dois.');
+    return 1;
   }
+  const backup = op['sem-dados'] ? null : (op.backup ?? backupMaisRecente());
+  if (!op['sem-dados'] && !backup) {
+    console.error(
+      'Nenhum backup com todos os documentos: os dados não seriam auditados. Faça um (npm run backup:prod), informe --backup <pasta> ou use --sem-dados para auditar só o repositório.',
+    );
+    return 1;
+  }
+  console.log(
+    backup
+      ? `Auditoria de dados sobre backup local (somente leitura): ${backup}`
+      : 'Sem auditoria de dados (--sem-dados): só o repositório.',
+  );
   const passos = montarPassosDaAuditoria({
     backup,
     empresa: op.empresa,
     comE2e: op['com-e2e'],
-    pularDados: op['pular-dados'],
   });
   const npm = resolverNpm();
   /** @type {{ nome: string, ok: boolean, segundos: string }[]} */
@@ -134,7 +117,9 @@ function executar(argumentos) {
     console.log(`[${r.ok ? 'OK' : 'FALHA'}] ${r.nome} (${r.segundos}s)`);
   }
   const falhas = resultados.filter((r) => !r.ok).length;
-  console.log(`\nTotal: ${resultados.length - falhas}/${resultados.length} aprovados.`);
+  console.log(
+    `\nTotal: ${resultados.length - falhas}/${resultados.length} aprovados.${backup ? '' : ' Os dados não foram auditados (--sem-dados).'}`,
+  );
   return falhas ? 1 : 0;
 }
 

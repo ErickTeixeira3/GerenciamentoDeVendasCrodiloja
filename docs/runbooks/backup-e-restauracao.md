@@ -2,13 +2,38 @@
 
 Os backups ficam sempre fora do repositório e do OneDrive, em `C:\Users\erick\crodiloja-backups\` (configurável por `CRODILOJA_BACKUPS`), com manifesto e hash SHA-256 de cada arquivo. **Nunca** copie backups ou sementes para dentro do repositório.
 
-## 1. Backup completo da produção (somente leitura)
+## 1. Backup da produção (somente leitura)
+
+| Tipo | Quando usar | Vale como `--backup-antes`? |
+|---|---|---|
+| **Completo** | Antes de qualquer escrita na produção, antes de cada release e depois de uma escrita por script | Sim, por 60 minutos |
+| **Incremental** | No dia a dia: a pasta tem todos os documentos, mas o script só lê o que mudou | Não |
+| **De uma empresa** | Guardar ou auditar os dados de um cliente, por exemplo antes de encerrar a empresa | Não |
 
 ```bash
+# Completo. O rótulo é opcional.
 npm run backup:prod
-# Com rótulo personalizado:
 npm run backup:prod -- --rotulo pre-operacao
+
+# Incremental: parte do backup mais recente que tenha todos os documentos, ou do que você indicar.
+npm run backup:prod -- --incremental
+npm run backup:prod -- --incremental --base C:\Users\erick\crodiloja-backups\<pasta>
+
+# Só uma empresa, inteira ou incremental.
+npm run backup:prod -- --empresa crodiloja
+npm run backup:prod -- --empresa crodiloja --incremental
 ```
+
+**Como o incremental funciona**
+- Lê de cada coleção os documentos com `atualizadoEm` (ou `em`) a partir do backup anterior, com 10 minutos de margem, e confere a contagem no servidor. Quando a contagem não bate, relê a coleção inteira. A saída mostra quais foram relidas.
+- A pasta gravada serve para auditar, comparar e restaurar, como a de um completo.
+- Em 2026-12-30, com 2.368 documentos, o completo custou cerca de 4.700 leituras, e o incremental, cerca de 110. A cota do Spark é de 50 mil por dia.
+
+**Quando fazer um completo, e não um incremental**
+- Depois de uma escrita por script: `ops:restaurar`, `migrate` ou `migrate:reverter`. Eles podem regravar um documento com o carimbo antigo, e o incremental não o veria. Depois de uma migração nova, ele se recusa a rodar; depois de um `ops:restaurar`, não tem como saber.
+- Depois de alguém mexer nos dados pelo console do Firebase.
+
+**O que o backup de uma empresa traz:** a empresa com todas as lojas, o plano dela e as contas dos membros. Nada de outra empresa nem da raiz v1. Hosting, regras e índices vão junto, como nos outros.
 
 O script usa lista fechada de métodos somente leitura (`GET`/listagem) e grava:
 - `firestore/collections/*.json` e `firestore/subcolecoes.json` (todas as coleções e subcoleções em qualquer nível);
@@ -24,7 +49,7 @@ O script usa lista fechada de métodos somente leitura (`GET`/listagem) e grava:
 npm run ops:comparar -- <caminho-backup-A> <caminho-backup-B>
 ```
 
-Mostra diferenças por coleção (documentos adicionados, removidos ou alterados) sem imprimir segredos nem e-mails completos.
+Mostra diferenças por coleção (documentos adicionados, removidos ou alterados) sem imprimir segredos nem e-mails completos. Num backup de uma empresa só, o resto aparece como removido.
 
 ## 3. Gerar e carregar semente anonimizada (emulador)
 
@@ -58,11 +83,11 @@ npm run ops:restaurar -- --semente C:\Users\erick\crodiloja-dados\seed\teste --t
 ```
 
 ### Em produção (`crodiloja-599eb`)
-1. Tirar backup novo da produção (`npm run backup:prod -- --rotulo pre-restauracao`).
+1. Tirar um backup **completo** novo da produção (`npm run backup:prod -- --rotulo pre-restauracao`).
 2. Rodar simulação filtrando apenas as coleções/documentos necessários (`--colecao <caminho>[,<caminho>…]` e opcionalmente `--ids <id>[,<id>…]`):
    ```bash
    npm run ops:restaurar -- --backup C:\Users\erick\crodiloja-backups\<origem> --colecao <caminho-da-colecao> --destino producao --backup-antes C:\Users\erick\crodiloja-backups\<backup-agora>
    ```
 3. Obter confirmação explícita do responsável (`AGENTS.md §6`).
 4. Repetir o comando com `--confirmar <CODIGO>` dentro da validade do backup prévio (60 minutos).
-5. Validar com `npm run audit:schema` e `npm run audit:invariantes` sobre um novo backup pós-operação.
+5. Validar com `npm run audit:schema` e `npm run audit:invariantes` sobre um novo backup **completo**, pós-operação.

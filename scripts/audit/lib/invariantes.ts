@@ -8,6 +8,7 @@ import { mesmoDocumento, type Documento } from '../../migrations/lib/valores';
 import { calcularResumos, calcularUsoAtual, calcularUsoDosMeses, lojasDaEmpresa, resumoComparavel } from './contadores';
 import { filhos, type Instantaneo } from './instantaneo';
 import {
+  conferirDepositoExcluido,
   conferirEstoques,
   conferirOrigemDaLoja,
   conferirReferenciasDaVenda,
@@ -83,6 +84,11 @@ export function auditarInvariantes(instantaneo: Instantaneo, empresaId: string):
 
   // 2. Estoque.
   contar('2. depósitos', conferirEstoques(instantaneo, empresaId, v2.colecao('empresa/Estoques'), a));
+  for (const [id, d] of c.depositos) {
+    if (ativo(d)) continue;
+    contar('2. depósitos excluídos');
+    conferirDepositoExcluido(instantaneo, v2.documento('empresa/Estoques', id), a);
+  }
 
   for (const loja of lojas) {
     const daLoja = caminhosDaEmpresa(empresaId, loja.id).v2;

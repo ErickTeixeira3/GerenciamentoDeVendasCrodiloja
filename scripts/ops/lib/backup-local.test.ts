@@ -2,10 +2,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { criarBackupSintetico, documento } from '../../../tests/suporte/backupSintetico';
 import { apagarPastaTemporaria, pastaTemporaria } from '../../../tests/suporte/pastaTemporaria';
-import { abrirBackup } from './backup-local.mjs';
+import { abrirBackup, backupMaisRecente, tipoDoBackup } from './backup-local.mjs';
 
 const P = 'demo-sintetico';
 let temporaria = '';
@@ -32,6 +32,41 @@ function backupCompleto() {
     },
   });
 }
+
+describe('tipoDoBackup', () => {
+  it('um backup de antes da F15, sem o tipo, é completo', () => {
+    expect(tipoDoBackup({})).toBe('completo');
+    expect(tipoDoBackup({ tipo: 'completo', empresa: null })).toBe('completo');
+    expect(tipoDoBackup({ tipo: 'incremental', empresa: null })).toBe('incremental');
+    expect(tipoDoBackup({ tipo: 'incremental', empresa: 'crodiloja' })).toBe('empresa');
+  });
+});
+
+describe('backupMaisRecente', () => {
+  const criar = (nome: string, hora: string, extras: Partial<Parameters<typeof criarBackupSintetico>[1]> = {}) =>
+    criarBackupSintetico(path.join(temporaria, nome), { projeto: P, fim: `2026-12-18T${hora}:00Z`, ...extras });
+
+  it('escolhe pelo fim, entre os que têm todos os documentos: completo ou incremental', () => {
+    criar('2026-12-18-z', '12:00');
+    const incremental = criar('2026-12-18-a', '13:00', { tipo: 'incremental' });
+    criar('2026-12-18-com-falhas', '14:00', { falhas: ['Vendas: HTTP 500'] });
+    criar('2026-12-18-de-uma-empresa', '15:00', { empresa: 'crodiloja' });
+    criar('2026-12-19-sem-manifesto', '16:00', { comManifesto: false });
+    expect(backupMaisRecente(temporaria)).toBe(incremental);
+  });
+
+  it('usa a pasta de CRODILOJA_BACKUPS e devolve null quando não há nenhum', () => {
+    vi.stubEnv('CRODILOJA_BACKUPS', temporaria);
+    try {
+      expect(backupMaisRecente()).toBeNull();
+      const unico = criar('unico', '12:00');
+      expect(backupMaisRecente()).toBe(unico);
+      expect(backupMaisRecente(path.join(temporaria, 'nao-existe'))).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
 
 describe('abrirBackup', () => {
   it('lista as coleções da raiz e as subcoleções e lê os documentos de cada uma', () => {

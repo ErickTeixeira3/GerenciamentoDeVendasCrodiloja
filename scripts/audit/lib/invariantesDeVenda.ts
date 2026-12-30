@@ -95,6 +95,18 @@ export function conferirReferenciasDaVenda(
   if (orfaos) a.avisos.push(`${caminho}: ${orfaos} item(ns) com produto órfão.`);
 }
 
+/**
+ * Item 2: um depósito excluído tem todos os saldos zerados (F15-T02, AF-36). O estoque que ficasse ali sumiria das telas
+ * sem baixa: a exclusão zera ou transfere os saldos antes (D-95).
+ */
+export function conferirDepositoExcluido(instantaneo: Instantaneo, caminho: string, a: Achados): void {
+  const estoque = instantaneo.get(caminho);
+  const comSaldo = Object.values((estoque?.['porVariante'] as Record<string, unknown> | undefined) ?? {});
+  const lotes = Object.values((estoque?.['porLote'] as Record<string, Documento> | undefined) ?? {});
+  const restantes = [...comSaldo, ...lotes.flatMap((l) => Object.values(l))].filter((q) => n(q) !== 0).length;
+  if (restantes) a.erros.push(`${caminho}: depósito excluído com ${restantes} saldo(s) diferente(s) de zero.`);
+}
+
 /** Item 2: o saldo gravado de cada depósito é a soma dos movimentos e das auditorias de venda. */
 export function conferirEstoques(instantaneo: Instantaneo, empresaId: string, colecao: string, a: Achados): number {
   const calculados = calcularEstoques(instantaneo, empresaId);

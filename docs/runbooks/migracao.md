@@ -57,6 +57,7 @@ npm run backup:prod
 npm run audit:recalcular -- --env prod --backup-antes C:\Users\erick\crodiloja-backups\<pasta de agora>
 npm run audit:recalcular -- --env prod --backup-antes <a mesma pasta> --apply --confirmar <código>
 
-# Auditoria completa (dados + código + regras + integração + segredos + knip)
+# Auditoria completa (dados + código + regras + integração + segredos + knip). Sem --backup, usa o mais recente que
+# tenha todos os documentos; sem nenhum, falha. Só o repositório, sem os dados: --sem-dados.
 npm run audit:tudo -- --backup C:\Users\erick\crodiloja-backups\<pasta>
 ```

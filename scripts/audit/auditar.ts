@@ -103,18 +103,23 @@ async function auditar(argumentos: string[]): Promise<number> {
 
   if (comando === 'schema') {
     let erros = 0;
+    let conferidos = 0;
     for (const empresaId of empresas.length ? empresas : [undefined]) {
       const r = auditarEsquemas(instantaneo, empresaId);
       erros += r.erros.length;
+      conferidos += r.conferidos;
       console.log(
         `- ${empresaId ?? '(globais)'}: ${r.conferidos} documento(s) v2 conferidos, ${r.erros.length} erro(s)`,
       );
       for (const e of r.erros.slice(0, 50)) console.log(`    ${e}`);
       for (const [colecao, n] of r.foraDoModelo) console.log(`    fora do modelo v2 (raiz v1): ${colecao} ${n}`);
     }
+    if (!conferidos) throw new Error('nenhum documento v2 na origem: nada foi conferido.');
     console.log(erros ? `audit:schema: ${erros} erro(s).` : 'audit:schema: ok.');
     return erros ? 1 : 0;
   }
+
+  if (!empresas.length) throw new Error('nenhuma empresa na origem: nada foi conferido.');
 
   if (comando === 'invariantes') {
     let erros = 0;

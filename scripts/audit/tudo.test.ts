@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { criarBackupSintetico } from '../../tests/suporte/backupSintetico';
+import { apagarPastaTemporaria, pastaTemporaria } from '../../tests/suporte/pastaTemporaria';
 import { RAIZ_DO_REPOSITORIO } from '../ops/lib/pastas.mjs';
-import { backupMaisRecente, montarPassosDaAuditoria } from './tudo.mjs';
+import { montarPassosDaAuditoria } from './tudo.mjs';
 
 describe('audit:tudo (F10-T03)', () => {
   it('monta todos os passos com backup, empresa e E2E opcional', () => {
@@ -30,39 +30,10 @@ describe('audit:tudo (F10-T03)', () => {
     expect(passos[0].args).toContain('crodiloja');
   });
 
-  it('pula passos de dados quando --pular-dados ou sem backup', () => {
+  it('sem backup (só com --sem-dados), pula os passos de dados e mantém os do repositório', () => {
     const passos = montarPassosDaAuditoria({ backup: null, comE2e: false });
     expect(passos.map((p: { nome: string }) => p.nome)).not.toContain('audit:schema (DoD-02)');
     expect(passos.map((p: { nome: string }) => p.nome)).toContain('knip (DoD-14)');
-  });
-
-  it('encontra o backup válido mais recente por manifesto.json e summary.json (inclusive via CRODILOJA_BACKUPS)', () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'crodiloja-audit-tudo-'));
-    try {
-      fs.mkdirSync(path.join(tmp, '2026-12-18-pre-deploy'));
-      fs.writeFileSync(path.join(tmp, '2026-12-18-pre-deploy', 'manifesto.json'), '{}');
-      fs.writeFileSync(
-        path.join(tmp, '2026-12-18-pre-deploy', 'summary.json'),
-        JSON.stringify({ fim: '2026-12-18T12:00:00Z' }),
-      );
-      fs.mkdirSync(path.join(tmp, '2026-12-18-auditoria-final'));
-      fs.writeFileSync(path.join(tmp, '2026-12-18-auditoria-final', 'manifesto.json'), '{}');
-      fs.writeFileSync(
-        path.join(tmp, '2026-12-18-auditoria-final', 'summary.json'),
-        JSON.stringify({ fim: '2026-12-18T13:00:00Z' }),
-      );
-      fs.mkdirSync(path.join(tmp, '2026-12-19-incompleto'));
-      fs.writeFileSync(path.join(tmp, '2026-12-19-incompleto', 'manifest.json'), '{}');
-      expect(backupMaisRecente(tmp)).toBe(path.join(tmp, '2026-12-18-auditoria-final'));
-      vi.stubEnv('CRODILOJA_BACKUPS', tmp);
-      try {
-        expect(backupMaisRecente()).toBe(path.join(tmp, '2026-12-18-auditoria-final'));
-      } finally {
-        vi.unstubAllEnvs();
-      }
-    } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
-    }
   });
 
   it('carrega como módulo ESM nativo no Node sem erros de importação', () => {
@@ -72,5 +43,41 @@ describe('audit:tudo (F10-T03)', () => {
     });
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
+  });
+});
+
+// O script de verdade, com a pasta de backups trocada por uma temporária. Nenhum caso chega a rodar um passo.
+describe('audit:tudo sem backup (F15-T02, AF-36)', () => {
+  let pasta = '';
+  beforeEach(() => {
+    pasta = pastaTemporaria();
+  });
+  afterEach(() => apagarPastaTemporaria(pasta));
+  const auditarTudo = (...argumentos: string[]) => {
+    const r = spawnSync(process.execPath, ['scripts/audit/tudo.mjs', ...argumentos], {
+      cwd: RAIZ_DO_REPOSITORIO,
+      encoding: 'utf8',
+      env: { ...process.env, CRODILOJA_BACKUPS: pasta },
+      timeout: 30_000,
+    });
+    return { status: r.status, saida: `${r.stdout}${r.stderr}` };
+  };
+
+  it('falha antes de rodar qualquer passo, em vez de terminar com sucesso sem auditar os dados', () => {
+    const r = auditarTudo();
+    expect(r.saida).toContain('os dados não seriam auditados');
+    expect(r.saida).not.toContain('====');
+    expect(r.status).toBe(1);
+  });
+
+  it('um backup de uma empresa só não basta', () => {
+    criarBackupSintetico(path.join(pasta, 'parcial'), { projeto: 'crodiloja-599eb', empresa: 'crodiloja' });
+    expect(auditarTudo().status).toBe(1);
+  });
+
+  it('--sem-dados com --backup é recusado', () => {
+    const r = auditarTudo('--sem-dados', '--backup', 'x');
+    expect(r.saida).toContain('Use --backup ou --sem-dados, um dos dois.');
+    expect(r.status).toBe(1);
   });
 });

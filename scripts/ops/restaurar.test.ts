@@ -45,6 +45,8 @@ beforeAll(() => {
   criar('semManifesto', { projeto: PRODUCAO, comManifesto: false });
   criar('antesComFalhas', { projeto: PRODUCAO, fim: minutosAtras(1), falhas: ['Produtos: HTTP 500'] });
   criar('antesDeOutroProjeto', { projeto: 'demo-sintetico', fim: minutosAtras(1) });
+  criar('antesIncremental', { projeto: PRODUCAO, fim: minutosAtras(1), tipo: 'incremental' });
+  criar('antesDeUmaEmpresa', { projeto: PRODUCAO, fim: minutosAtras(1), tipo: 'completo', empresa: 'crodiloja' });
 });
 
 /** Backup da produção que terminou há `minutos`, criado na hora para a idade não variar durante os testes. */
@@ -170,6 +172,12 @@ describe('restaurar: travas da produção', () => {
     ],
     ['com falhas', 'antesComFalhas', 'O --backup-antes precisa ser um backup completo da produção, sem falhas.'],
     ['sem manifesto', 'semManifesto', 'Backup recusado: não tem manifesto.json'],
+    [
+      'incremental',
+      'antesIncremental',
+      'O --backup-antes é incremental. Antes de escrever na produção, faça um completo',
+    ],
+    ['de uma empresa só', 'antesDeUmaEmpresa', 'O --backup-antes é de uma empresa só.'],
   ])('recusa um --backup-antes %s', (_, nome, mensagem) => {
     const r = producao('--backup-antes', b[nome]!);
     expect(r.saida).toContain(mensagem);

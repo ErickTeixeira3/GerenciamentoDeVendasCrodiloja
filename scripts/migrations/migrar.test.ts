@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { principal as auditarNoProcesso } from '../audit/auditar';
 import { criarBackupSintetico } from '../../tests/suporte/backupSintetico';
+import { docRest } from '../../tests/suporte/firestoreRest';
 import { apagarPastaTemporaria, pastaTemporaria } from '../../tests/suporte/pastaTemporaria';
 import { RAIZ_DO_REPOSITORIO } from '../ops/lib/pastas.mjs';
 import { principal as migrarNoProcesso } from './migrar';
@@ -55,6 +56,15 @@ beforeAll(() => {
   b.velho = criarBackupSintetico(path.join(temporaria, 'velho'), { projeto: PRODUCAO, fim: minutosAtras(61) });
   b.outro = criarBackupSintetico(path.join(temporaria, 'outro'), { projeto: 'demo-sintetico', fim: minutosAtras(1) });
   b.recente = criarBackupSintetico(path.join(temporaria, 'recente'), { projeto: PRODUCAO, fim: minutosAtras(1) });
+  const contador = { ultimaOperacao: { stringValue: 'a1' }, schemaVersao: { integerValue: '2' } };
+  b.v2 = criarBackupSintetico(path.join(temporaria, 'v2'), {
+    projeto: PRODUCAO,
+    rest: {
+      'Empresas/e1/Uso': [
+        docRest('Empresas/e1/Uso/2026-12', '2026-12-01T12:00:00Z', { ...contador, vendas: { integerValue: '3' } }),
+      ],
+    },
+  });
 });
 afterAll(() => apagarPastaTemporaria(temporaria));
 
@@ -128,8 +138,16 @@ describe('migrate e audit: sem rede, param no bloqueio', () => {
   });
 
   it('audit sobre um backup local (o script de verdade, sem rede)', () => {
-    const r = rodar('scripts/audit/auditar.ts', 'schema', '--backup', b.recente!);
+    const r = rodar('scripts/audit/auditar.ts', 'schema', '--backup', b.v2!);
     expect(r.saida).toContain('audit:schema: ok.');
     expect(r.status).toBe(0);
+  });
+
+  it('audit sem nada para conferir falha, em vez de dizer "ok" (F15-T02, AF-36)', async () => {
+    for (const comando of ['schema', 'invariantes', 'recalcular']) {
+      const r = await auditar(comando, '--backup', b.recente!);
+      expect(r.saida).toContain('na origem: nada foi conferido.');
+      expect(r.status).toBe(1);
+    }
   });
 });

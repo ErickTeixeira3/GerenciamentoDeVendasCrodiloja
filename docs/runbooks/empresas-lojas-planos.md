@@ -54,7 +54,7 @@ npm run admin:empresa -- criar-empresa --env prod --empresa <id> --nome "<Nome>"
 ## 5. Encerramento de loja ou empresa
 
 Exclusão definitiva é proibida nas regras do app; encerramento é sempre lógico e auditado:
-1. Exportar os dados da empresa/loja (ou tirar backup via `npm run backup:prod -- --rotulo pre-encerramento-<empresa>`).
+1. Exportar os dados da empresa/loja (ou tirar um backup só dela: `npm run backup:prod -- --empresa <empresaId> --rotulo pre-encerramento-<empresa>`).
 2. **Encerrar loja:** na seção **Empresa**, o `titular` (ou `admin`) encerra a loja (`situacao = 'encerrada'`, refletido em `Empresas/{e}.situacaoLojas`). A loja passa a somente leitura.
 3. **Encerrar empresa:** o `admin` altera a situação da empresa para `encerrada` na seção **Admin → Empresas** ou via CLI (com backup prévio e confirmação §6 em produção):
    ```bash

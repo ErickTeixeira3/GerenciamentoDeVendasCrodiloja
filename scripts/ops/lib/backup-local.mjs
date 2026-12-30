@@ -5,6 +5,50 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pastaDosBackups } from './pastas.mjs';
+
+/**
+ * O que o backup traz (F15-T02): `completo`, `incremental` ou `empresa` (parcial, só uma empresa). Os dois primeiros
+ * têm todos os documentos, mas só o completo leu todos eles do servidor. Um backup de antes da F15 é completo.
+ * @param {{ tipo?: string, empresa?: string | null }} resumo o `summary.json`
+ * @returns {'completo' | 'incremental' | 'empresa'}
+ */
+export function tipoDoBackup(resumo) {
+  if (resumo.empresa) return 'empresa';
+  return resumo.tipo === 'incremental' ? 'incremental' : 'completo';
+}
+
+/**
+ * O backup mais recente da pasta, pela hora em que terminou. Fica de fora o que não tem todos os documentos: o sem
+ * manifesto, o que teve leituras com falha e o de uma empresa só.
+ * @param {string} [pastaBase]
+ * @returns {string | null}
+ */
+export function backupMaisRecente(pastaBase = pastaDosBackups()) {
+  if (!fs.existsSync(pastaBase)) return null;
+  const candidatos = fs
+    .readdirSync(pastaBase, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(pastaBase, d.name, 'manifesto.json')))
+    .flatMap((d) => {
+      const caminho = path.join(pastaBase, d.name);
+      const resumo = resumoSemConferir(caminho);
+      if (resumo.falhas?.length || tipoDoBackup(resumo) === 'empresa') return [];
+      const fim = Date.parse(String(resumo.fim ?? resumo.inicio ?? ''));
+      const instante = Number.isNaN(fim) ? fs.statSync(path.join(caminho, 'manifesto.json')).mtimeMs : fim;
+      return [{ nome: d.name, caminho, instante }];
+    })
+    .sort((a, b) => b.instante - a.instante || b.nome.localeCompare(a.nome));
+  return candidatos[0]?.caminho ?? null;
+}
+
+/** O `summary.json` só para escolher a pasta: quem usa o backup confere o manifesto em `abrirBackup`. */
+function resumoSemConferir(/** @type {string} */ pasta) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(pasta, 'summary.json'), 'utf8')) ?? {};
+  } catch {
+    return {};
+  }
+}
 
 /** Abre um backup e confere a integridade de cada arquivo que for lido. */
 export function abrirBackup(pasta) {
