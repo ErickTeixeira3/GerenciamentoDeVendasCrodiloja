@@ -1037,7 +1037,7 @@ Verificadas por `npm run audit:invariantes`, empresa por empresa.
    - `Σ pagamentos.valor == total`;
    - `estoqueAplicado` corresponde aos itens no depósito da venda. Numa venda cancelada, ele está vazio.
 4. Existe exatamente uma regra por origem. O id garante isso.
-5. `depositoPadraoId` aponta para um depósito não excluído que a loja usa.
+5. `depositoPadraoId` aponta para um depósito não excluído que a loja usa. Só fica vazio na loja que ainda não tem nenhum depósito (aviso, F15-T02).
 6. **Equipe e catálogo:**
    - toda empresa ativa tem exatamente um titular ativo;
    - toda loja ativa tem quem a administre (gerente da loja ou da empresa);
@@ -2525,7 +2525,8 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T02.b:** a exportação completa, com o documento da empresa (ou da loja) e as `Versoes`, lida só do servidor (AF-56);
     - **T02.c:** o `admin:empresa` (AF-55) e a segunda empresa da semente.
   - **Na T02.b:** a coleção versionada é marcada na declaração (`versionada: true`), e o `conferirEsquemas` exige que bata com o esquema da versão. A exportação fica em `src/modulos/empresa/infra/exportacaoV2.ts`.
-  - Status: em andamento (T02.a: R-0254; T02.b: R-0255).
+  - **Na T02.c:** o plano da criação fica em `scripts/admin/lib/criacaoDeEmpresa.ts`, usado pelo `admin:empresa` e pela semente. A segunda empresa (`empresa-ficticia`) tem duas lojas e um titular próprio e entra em toda semente nova. No `audit:invariantes`, a loja que ainda não tem nenhum depósito é aviso, e não erro: é como o app a cria.
+  - Status: concluída (T02.a: R-0254; T02.b: R-0255; T02.c: R-0256).
 - **F15-T03 · Kit de UI e acessibilidade** (AF-37, F5-T02, DoD-20).
   - **Kit:** as telas usam os componentes do kit onde hoje os duplicam.
   - **Carregamento:** a animação existe nos tokens.

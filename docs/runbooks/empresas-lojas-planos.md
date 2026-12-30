@@ -11,7 +11,7 @@ Uma empresa nasce com seu documento `Empresas/{empresaId}` (com cópia resolvida
 4. Se a criação falhar no meio (por exemplo, a rede cai), repita com o **mesmo ID e o mesmo titular**: o app termina só o que faltou, sem duplicar nem contar de novo (F11-T07.b). O mesmo ID com outro titular é recusado.
 
 ### Via CLI (`admin:empresa`)
-O script roda a mesma criação do app num banco em memória e grava o resultado num commit só, com cada documento exigindo que ainda não exista: ou a empresa inteira é criada, ou nada (F11-T07.b). A simulação mostra quantos documentos serão gravados.
+O script roda a mesma criação do app num banco em memória e grava o resultado num commit só, com cada documento exigindo que ainda não exista: ou a empresa inteira é criada, ou nada (F11-T07.b). A simulação mostra quantos documentos serão gravados e o código de confirmação, que muda com qualquer dado da empresa: repita os mesmos parâmetros ao aplicar. Na produção, simule já com o `--backup-antes`, que também entra no código.
 ```bash
 # Simulação (padrão; cria no plano interno — outro plano pode ser ajustado depois em Admin → Empresas)
 npm run admin:empresa -- criar-empresa --env <emulator|hml|prod> --empresa <id> --nome "<Nome>" --loja-id principal --loja "<Nome da Loja>" --titular <UID> --titular-nome "<Nome do Titular>"
@@ -22,6 +22,8 @@ npm run admin:empresa -- criar-empresa --env hml --empresa <id> --nome "<Nome>" 
 # Aplicação em produção (exige --backup-antes recente < 60 min e confirmação §6)
 npm run admin:empresa -- criar-empresa --env prod --empresa <id> --nome "<Nome>" --loja-id principal --loja "<Nome da Loja>" --titular <UID> --backup-antes C:\Users\erick\crodiloja-backups\<pasta> --confirmar <CODIGO>
 ```
+
+**Confira o UID do titular:** o script não verifica se a conta existe. Até o titular entrar pela primeira vez, o `npm run audit:invariantes` acusa "o membro não tem conta". Se o erro continuar depois disso, o UID está errado.
 
 ## 2. Criar uma nova loja em uma empresa existente
 

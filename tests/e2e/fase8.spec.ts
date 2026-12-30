@@ -1,6 +1,6 @@
 // Aceite E2E da Fase 8 (F8-T01, F8-T03, F8-T09, F8-T10, F8-T11, F8-T12, F8-T13; DoD-25).
 import { resolverPermissoes } from '../../src/plataforma/acesso/acesso';
-import { documentoParaRest, planejarCriacaoDeEmpresa } from '../../scripts/admin/empresa';
+import { documentoParaRest, planejarCriacaoDeEmpresa } from '../../scripts/admin/lib/criacaoDeEmpresa';
 import { SENHA_DO_EMULADOR } from '../../scripts/seed/lib/carga.mjs';
 import { entrar, expect, irPara, preencherLogin, test } from './suporte/app';
 import { CONTA, doc, EMPRESA, metaSemente } from './suporte/dados';

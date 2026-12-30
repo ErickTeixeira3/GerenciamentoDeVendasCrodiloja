@@ -6,42 +6,12 @@
 //
 // Uso: npm run admin:empresa -- criar-empresa --env emulator --empresa <id> --nome <nome> --titular <uid> --loja <nome> [--aplicar]
 import crypto from 'node:crypto';
-import { pathToFileURL } from 'node:url';
-
-import { COLECOES_DECLARADAS, MODULOS_DE_DADOS } from '@app/modulos';
-import { PLANO_INTERNO, type PlanoDef } from '@plataforma/assinatura/assinatura';
-import { ehIdDeDocumento } from '@plataforma/dominio/ids';
-import { criarCriadorDeEmpresaV2 } from '@modulos/empresa/publico/infra';
-import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
-import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
-import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
-import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
-import {
-  COLECAO_DE_AUDITORIA,
-  COLECAO_DE_EMPRESAS,
-  COLECAO_DE_LOJAS,
-  COLECAO_DE_MEMBROS,
-  COLECAO_DOS_ALERTAS,
-  COLECAO_DO_USO_ATUAL,
-  COLECAO_DO_USO_DO_MES,
-} from '@plataforma/modulo.dados';
-import { chaveDaColecao, criarRegistroDeColecoes } from '@plataforma/registros/colecoes';
-import { criarInicializadores } from '@plataforma/registros/inicializadores';
 
 import { abrirDestinoNoEmulador, abrirDestinoNaHomologacao, abrirDestinoNaProducao } from '../ops/lib/destinos.mjs';
 import { nomeNoProjeto } from '../ops/lib/documentos.mjs';
 import { RAIZ_DO_REPOSITORIO } from '../ops/lib/pastas.mjs';
 import { conferirBackupAntes } from '../ops/lib/travaDaProducao.mjs';
-
-const CHAVES_DA_EMPRESA = {
-  empresas: chaveDaColecao(COLECAO_DE_EMPRESAS),
-  lojas: chaveDaColecao(COLECAO_DE_LOJAS),
-  membros: chaveDaColecao(COLECAO_DE_MEMBROS),
-  usoAtual: chaveDaColecao(COLECAO_DO_USO_ATUAL),
-  usoDoMes: chaveDaColecao(COLECAO_DO_USO_DO_MES),
-  alertas: chaveDaColecao(COLECAO_DOS_ALERTAS),
-  auditoria: chaveDaColecao(COLECAO_DE_AUDITORIA),
-};
+import { documentoParaRest, planejarCriacaoDeEmpresa } from './lib/criacaoDeEmpresa';
 
 export interface ParametrosEmpresaScript {
   readonly acao: string;
@@ -98,68 +68,6 @@ export function codigoConfirmacaoEmpresa(resumo: Record<string, unknown>): strin
   return crypto.createHash('sha256').update(JSON.stringify(resumo)).digest('hex').slice(0, 8).toUpperCase();
 }
 
-export function valorParaRest(v: unknown): Record<string, unknown> {
-  if (v === null || v === undefined) return { nullValue: null };
-  if (typeof v === 'boolean') return { booleanValue: v };
-  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
-  if (typeof v === 'string') return { stringValue: v };
-  if (v instanceof Date) return { timestampValue: v.toISOString() };
-  if (Array.isArray(v)) return { arrayValue: { values: v.map(valorParaRest) } };
-  const fields: Record<string, unknown> = {};
-  for (const [k, val] of Object.entries(v as Record<string, unknown>)) fields[k] = valorParaRest(val);
-  return { mapValue: { fields } };
-}
-
-export function documentoParaRest(dados: Record<string, unknown>): Record<string, unknown> {
-  const fields: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(dados)) fields[k] = valorParaRest(v);
-  return fields;
-}
-
-/**
- * Os documentos v2 iniciais de uma empresa nova. F11-T07.b (AF-09): é a mesma criação do app
- * (`criarCriadorDeEmpresaV2`, com os inicializadores dos módulos, D-73), rodada num banco em memória; o resultado é
- * gravado num commit só, com `exists: false` em cada documento: ou a empresa inteira é criada, ou nada.
- */
-export async function planejarCriacaoDeEmpresa(
-  params: Pick<ParametrosEmpresaScript, 'empresaId' | 'nome' | 'titularUid' | 'titularNome' | 'lojaId' | 'nomeDaLoja'>,
-  plano: PlanoDef = PLANO_INTERNO,
-  agora = new Date(),
-  autorUid = 'script-admin',
-): Promise<{ readonly caminho: string; readonly dados: Record<string, unknown> }[]> {
-  if (!ehIdDeDocumento(params.empresaId) || !ehIdDeDocumento(params.lojaId)) {
-    throw new Error('empresaId ou lojaId inválido.');
-  }
-  const relogio = { agora: () => agora };
-  const banco = criarBancoEmMemoria(relogio);
-  const inicializadores = criarInicializadores();
-  for (const m of MODULOS_DE_DADOS) {
-    for (const [i, init] of (m.inicializadores ?? []).entries())
-      inicializadores.registrar(`${m.id}.${init.escopo}.${i}`, init);
-  }
-  inicializadores.congelar();
-  let sequencia = 0;
-  const criador = criarCriadorDeEmpresaV2({
-    fonteDeDados: criarFonteEmMemoria(banco, criarRegistroDeColecoes(COLECOES_DECLARADAS)),
-    geradorDeId: { novoId: () => `script-${++sequencia}` },
-    relogio,
-    uid: () => autorUid,
-    appVersao: 'script-admin',
-    origem: 'script',
-    chaves: CHAVES_DA_EMPRESA,
-    inicializadores,
-    criarContadorDeUso: (fusoHorario) =>
-      criarContadorDeUsoV2({
-        usoAtual: criarContadoresV2(CHAVES_DA_EMPRESA.usoAtual),
-        usoDoMes: criarContadoresV2(CHAVES_DA_EMPRESA.usoDoMes),
-        fusoHorario,
-      }),
-  });
-  const r = await criador.criarEmpresa(params, 'interno', plano, 1);
-  if (!r.ok) throw new Error(`Criação recusada: ${r.erro.codigo}`);
-  return banco.caminhos().map((caminho) => ({ caminho, dados: banco.ler(caminho) ?? {} }));
-}
-
 export async function executarScriptEmpresa(
   argv: readonly string[],
   opcoes: {
@@ -176,6 +84,14 @@ export async function executarScriptEmpresa(
     sair(`Ação inválida: "${params.acao}". Use criar-empresa ou encerrar-empresa.`);
   }
   if (!params.empresaId) sair('Informe --empresa <empresaId>.');
+  const criar = params.acao === 'criar-empresa';
+  if (criar && (!params.nome || !params.titularUid)) sair('Informe --nome <nome> e --titular <uid>.');
+
+  // Os parâmetros e o backup são conferidos antes de abrir o destino (a rede e a credencial).
+  const backupDesc =
+    params.env === 'prod' && (params.aplicar || params.backupAntes)
+      ? (opcoes.conferirBackup ?? conferirBackupAntes)(params.backupAntes, sair)
+      : (params.backupAntes ?? null);
 
   const destino =
     opcoes.destino ??
@@ -185,16 +101,19 @@ export async function executarScriptEmpresa(
         ? await abrirDestinoNaHomologacao(RAIZ_DO_REPOSITORIO)
         : await abrirDestinoNaProducao(RAIZ_DO_REPOSITORIO));
 
-  const backupDesc =
-    params.env === 'prod' && (params.aplicar || params.backupAntes)
-      ? (opcoes.conferirBackup ?? conferirBackupAntes)(params.backupAntes, sair)
-      : (params.backupAntes ?? null);
-
+  // O código cobre tudo o que será gravado: com outro titular ou outra loja, é preciso confirmar de novo.
   const codigo = codigoConfirmacaoEmpresa({
     acao: params.acao,
     env: params.env,
     projeto: destino.projeto,
     empresaId: params.empresaId,
+    ...(criar && {
+      nome: params.nome,
+      titularUid: params.titularUid,
+      titularNome: params.titularNome,
+      lojaId: params.lojaId,
+      nomeDaLoja: params.nomeDaLoja,
+    }),
     backupAntes: backupDesc,
   });
 
@@ -202,8 +121,10 @@ export async function executarScriptEmpresa(
     sair(`Produção exige --backup-antes <pasta> e --confirmar ${codigo} (protocolo AGENTS.md §6).`);
   }
 
-  if (params.acao === 'criar-empresa') {
-    if (!params.nome || !params.titularUid) sair('Informe --nome <nome> e --titular <uid>.');
+  // A trava da escrita confere o nome completo de cada documento.
+  const nomeDe = (caminho: string) => nomeNoProjeto(destino.projeto, caminho);
+
+  if (criar) {
     const docs = await planejarCriacaoDeEmpresa(params);
     if (!params.aplicar) {
       return {
@@ -215,10 +136,10 @@ export async function executarScriptEmpresa(
       };
     }
     const writes = docs.map((d) => ({
-      update: { name: nomeNoProjeto(destino.projeto, d.caminho), fields: documentoParaRest(d.dados) },
+      update: { name: nomeDe(d.caminho), fields: documentoParaRest(d.dados) },
       currentDocument: { exists: false },
     }));
-    const permitidos = new Set(docs.map((d) => d.caminho));
+    const permitidos = new Set(docs.map((d) => nomeDe(d.caminho)));
     const r = await destino.gravar(writes, permitidos);
     if (r.status !== 200) sair(`Falha ao criar empresa: HTTP ${r.status}`);
     return {
@@ -273,27 +194,23 @@ export async function executarScriptEmpresa(
   });
   const writes = [
     {
-      update: { name: nomeNoProjeto(destino.projeto, caminho), fields },
+      update: { name: nomeDe(caminho), fields },
       currentDocument: { updateTime: leitura.json.updateTime },
     },
     {
-      update: { name: nomeNoProjeto(destino.projeto, caminhoAud), fields: audDados },
+      update: { name: nomeDe(caminhoAud), fields: audDados },
       currentDocument: { exists: false },
     },
   ];
-  const r = await destino.gravar(writes, new Set([caminho, caminhoAud]));
+  const r = await destino.gravar(writes, new Set([nomeDe(caminho), nomeDe(caminhoAud)]));
   if (r.status !== 200) sair(`Falha ao encerrar empresa: HTTP ${r.status}`);
   return { ok: true, simulado: false, mensagem: `Empresa ${params.empresaId} encerrada em ${destino.descricao}.` };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  executarScriptEmpresa(process.argv.slice(2))
-    .then((res) => {
-      console.log(res.mensagem);
-      if (res.simulado && res.codigo) console.log(`Código de confirmação: ${res.codigo}`);
-    })
-    .catch((erro) => {
-      console.error(erro instanceof Error ? erro.message : String(erro));
-      process.exit(1);
-    });
+/** O comando: `npm run admin:empresa`, pelo `scripts/modelo/executar.mjs`, que mostra o erro e sai com 1. */
+export async function principal(argumentos: string[]): Promise<number> {
+  const r = await executarScriptEmpresa(argumentos);
+  console.log(r.mensagem);
+  if (r.simulado && r.codigo) console.log(`Código de confirmação: ${r.codigo}`);
+  return 0;
 }

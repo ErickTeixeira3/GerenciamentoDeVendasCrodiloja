@@ -31,6 +31,8 @@ export interface OpcoesDoBackup {
   tipo?: 'completo' | 'incremental';
   /** A empresa de um backup parcial (F15-T02). */
   empresa?: string;
+  /** As contas do `auth/users.json` (F15-T02.c). Padrão: sem o arquivo. */
+  contas?: readonly object[];
 }
 
 /** Grava um backup sintético em `pasta` (que não pode existir) e devolve a pasta. */
@@ -45,6 +47,7 @@ export function criarBackupSintetico(pasta: string, opcoes: OpcoesDoBackup): str
     rest = {},
     tipo,
     empresa,
+    contas,
   } = opcoes;
   fs.mkdirSync(pasta);
   const manifesto: Record<string, { bytes: number; sha256: string }> = {};
@@ -72,6 +75,7 @@ export function criarBackupSintetico(pasta: string, opcoes: OpcoesDoBackup): str
     );
     gravar('firestore/subcolecoes.json', { ...porCaminho, ...rest });
   }
+  if (contas) gravar('auth/users.json', contas);
   gravar('summary.json', { projeto, inicio: fim, fim, falhas, ...(tipo && { tipo }), ...(empresa && { empresa }) });
   if (comManifesto) fs.writeFileSync(path.join(pasta, 'manifesto.json'), JSON.stringify(manifesto, null, 2));
   return pasta;

@@ -1,11 +1,45 @@
+// O `admin:empresa` (F8-T09, F8-T10; F15-T02.c, AF-55), sem rede: o plano, as travas e as recusas do comando de verdade.
+// A gravação no emulador, com a trava de escrita, está em `tests/integracao/empresaPorScript.test.ts`.
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  codigoConfirmacaoEmpresa,
-  executarScriptEmpresa,
-  interpretarArgsEmpresa,
-  planejarCriacaoDeEmpresa,
-} from './empresa';
+import { RAIZ_DO_REPOSITORIO } from '../ops/lib/pastas.mjs';
+import { codigoConfirmacaoEmpresa, executarScriptEmpresa, interpretarArgsEmpresa } from './empresa';
+import { planejarCriacaoDeEmpresa } from './lib/criacaoDeEmpresa';
+
+/** O comando carrega o app num processo à parte: com a suíte inteira rodando, passa dos 20 s do padrão. */
+const LIMITE_DO_COMANDO_MS = 60_000;
+const SEM_REDE = pathToFileURL(path.join(RAIZ_DO_REPOSITORIO, 'tests', 'suporte', 'sem-rede.mjs')).href;
+
+describe(
+  'npm run admin:empresa (AF-55): o comando do package.json, com a rede bloqueada',
+  { timeout: LIMITE_DO_COMANDO_MS },
+  () => {
+    const NOVA = ['--empresa', 'nova', '--nome', 'Nova', '--titular', 'u-tit'];
+    it.each([
+      ['ação desconhecida', ['apagar'], 'Ação inválida: "apagar"'],
+      ['sem a empresa', ['criar-empresa'], 'Informe --empresa'],
+      [
+        'criar sem o nome e o titular',
+        ['criar-empresa', '--empresa', 'nova'],
+        'Informe --nome <nome> e --titular <uid>',
+      ],
+      ['produção sem backup', ['criar-empresa', '--env', 'prod', ...NOVA, '--aplicar'], 'informe --backup-antes'],
+      ['emulador fora do ar', ['criar-empresa', ...NOVA], 'O emulador do Firestore não responde'],
+    ])('%s: diz o motivo e sai com 1', (_, argumentos, mensagem) => {
+      const comando = ['scripts/modelo/executar.mjs', 'scripts/admin/empresa.ts', ...argumentos];
+      const r = spawnSync(process.execPath, ['--import', SEM_REDE, ...comando], {
+        cwd: RAIZ_DO_REPOSITORIO,
+        encoding: 'utf8',
+        timeout: LIMITE_DO_COMANDO_MS,
+      });
+      expect(`${r.stdout}${r.stderr}`).toContain(mensagem);
+      expect(r.status).toBe(1);
+    });
+  },
+);
 
 describe('scripts/admin/empresa.ts (F8-T09 e F8-T10)', () => {
   it('interpreta argumentos e recusa ambiente desconhecido', () => {
@@ -107,8 +141,47 @@ describe('scripts/admin/empresa.ts (F8-T09 e F8-T10)', () => {
     expect(r).toMatchObject({ simulado: false, documentos: 17 });
     expect(gravacoes).toHaveLength(1);
     expect(gravacoes[0]!.writes).toHaveLength(17);
-    expect(gravacoes[0]!.permitidos.size).toBe(17);
+    // A trava da escrita confere o nome completo: com o caminho curto, ela recusava tudo (AF-55).
+    const nomes = (gravacoes[0]!.writes as unknown as { update: { name: string } }[]).map((w) => w.update.name);
+    expect([...gravacoes[0]!.permitidos]).toEqual(nomes);
+    expect(nomes[0]).toMatch(/^projects\/demo-crodiloja\/databases\/\(default\)\/documents\/Empresas\/nova-emp/);
     for (const w of gravacoes[0]!.writes) expect(w.currentDocument).toEqual({ exists: false });
+  });
+
+  it('o código de confirmação muda com qualquer dado da empresa nova', async () => {
+    const destino = { projeto: 'demo-crodiloja', descricao: 'emulador' } as never;
+    const codigo = async (...extras: string[]) => {
+      const base = ['criar-empresa', '--empresa', 'nova-emp', '--nome', 'Nova', '--titular', 'u-tit'];
+      const r = await executarScriptEmpresa([...base, ...extras], { destino });
+      return r.codigo;
+    };
+    const codigos = await Promise.all([
+      codigo(),
+      codigo('--nome', 'Outra'),
+      codigo('--titular', 'u-outro'),
+      codigo('--titular-nome', 'Bia'),
+      codigo('--loja-id', 'matriz'),
+      codigo('--loja', 'Matriz'),
+    ]);
+    expect(new Set(codigos).size).toBe(codigos.length);
+    expect(await codigo()).toBe(codigos[0]);
+  });
+
+  it('cria mais de uma loja, cada uma com as configurações dela e contada no uso (F15-T02.c)', async () => {
+    const docs = await planejarCriacaoDeEmpresa({
+      empresaId: 'duas',
+      nome: 'Duas',
+      titularUid: 'u-tit',
+      titularNome: 'Ana',
+      lojaId: 'loja-1',
+      nomeDaLoja: 'Loja 1',
+      outrasLojas: [{ lojaId: 'loja-2', nome: 'Loja 2' }],
+    });
+    const de = (caminho: string) => docs.find((d) => d.caminho === `Empresas/duas${caminho}`)?.dados;
+    expect(de('')).toMatchObject({ situacaoLojas: { 'loja-1': 'ativa', 'loja-2': 'ativa' } });
+    expect(de('/Uso/atual')).toMatchObject({ lojas: 2, membros: 1 });
+    expect(de('/Lojas/loja-2/Configuracoes/formasPagamento')).toBeDefined();
+    expect(de('/Auditoria/Loja-loja-2-1')).toMatchObject({ origem: 'script' });
   });
 
   it('recusa empresaId inválido antes de planejar', async () => {
@@ -176,7 +249,11 @@ describe('scripts/admin/empresa.ts (F8-T09 e F8-T10)', () => {
     );
     expect(aplicado.simulado).toBe(false);
     expect(gravacoes).toHaveLength(1);
-    expect([...gravacoes[0]!.permitidos]).toEqual(['Empresas/emp-x', 'Empresas/emp-x/Auditoria/Empresa-emp-x-4']);
+    const DOCUMENTOS = 'projects/crodiloja-599eb/databases/(default)/documents';
+    expect([...gravacoes[0]!.permitidos]).toEqual([
+      `${DOCUMENTOS}/Empresas/emp-x`,
+      `${DOCUMENTOS}/Empresas/emp-x/Auditoria/Empresa-emp-x-4`,
+    ]);
     const [wEmp, wAud] = gravacoes[0]!.writes as { update: { fields: Record<string, unknown> } }[];
     expect(wEmp?.update.fields['versao']).toEqual({ integerValue: '4' });
     expect(wEmp?.update.fields['situacao']).toEqual({ stringValue: 'encerrada' });

@@ -73,6 +73,22 @@ describe('audit:invariantes', () => {
     expect(r.avisos.join('\n')).toContain('origem sumiu órfã');
   });
 
+  it('loja sem depósito: aviso enquanto nenhum a atende; erro quando há um e o padrão está vazio (F15-T02)', () => {
+    const estado = migrado();
+    const config = `${L}/Configuracoes/estoque`;
+    mudar(estado, config, { depositoPadraoId: null });
+    expect(auditarInvariantes(estado, 'crodiloja').erros).toEqual([expect.stringContaining('depositoPadraoId')]);
+    for (const [caminho] of estado)
+      if (caminho.startsWith(`${E}/Depositos/`) || caminho.startsWith(`${E}/Estoques/`))
+        mudar(estado, caminho, { lojaIds: [] });
+    const r = auditarInvariantes(estado, 'crodiloja');
+    expect(r.erros.join('\n')).not.toContain('depositoPadraoId');
+    expect(r.avisos).toContain(`${config}: a loja ainda não tem depósito.`);
+    // Um id que não existe é erro mesmo sem nenhum depósito.
+    mudar(estado, config, { depositoPadraoId: 'sumiu' });
+    expect(auditarInvariantes(estado, 'crodiloja').erros.join('\n')).toContain('depositoPadraoId');
+  });
+
   it('depósito excluído com saldo, na variante ou só no lote, é erro (F15-T02, AF-36)', () => {
     const estado = migrado();
     const excluido = [...estado].find(([c, d]) => c.startsWith(`${E}/Depositos/`) && d['excluido'] === true)?.[0];

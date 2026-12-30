@@ -557,8 +557,11 @@ Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pon
 
 **AF-55 · O `npm run admin:empresa` não roda.**
 - **Onde:** o `package.json` roda `scripts/admin/empresa.ts` pelo `scripts/modelo/executar.mjs`, que exige a função `principal(argumentos)`, e o script não a exporta. Todo comando termina com "não exporta principal(argumentos)". É assim desde que o script entrou, na F8 (`41ef97b`). O teste dele chama as funções direto, e não o comando.
+- **Mais dois defeitos no mesmo script,** vistos ao fazê-lo rodar (R-0256):
+  - a trava de escrita (`exigirEscritaDeRestauracao`) recusava toda gravação, porque a lista de documentos permitidos levava o caminho curto, e ela confere o nome completo;
+  - o código de confirmação não dependia do nome, do titular nem da loja: o mesmo código servia para uma empresa diferente da simulada.
 - **Contraria:** F8-T09, F8-T10 e o runbook `empresas-lojas-planos.md`, que mandam criar e encerrar empresa por ele.
-- **Efeito:** criar ou encerrar uma empresa só é possível pelo app. Nada foi gravado errado: o comando para antes de qualquer leitura.
+- **Efeito:** criar ou encerrar uma empresa só é possível pelo app. Nada foi gravado errado: o comando para antes de qualquer leitura, e a trava recusaria a escrita.
 - **Tarefa:** F15-T02.
 
 **AF-56 · Sem rede, a exportação sai só com o que está no aparelho; e o `Uso/atual` sai duas vezes e vira um erro falso.**

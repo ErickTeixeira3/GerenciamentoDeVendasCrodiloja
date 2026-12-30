@@ -19,7 +19,8 @@
     "scripts/migrations/migrar.ts",
     "scripts/migrations/reverter-corte.ts",
     "scripts/audit/auditar.ts",
-    "scripts/admin/empresa.ts"
+    "scripts/admin/empresa.ts",
+    "scripts/seed/gerar.ts"
   ],
   "ignoreExportsUsedInFile": true,
   "rules": {

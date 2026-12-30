@@ -279,6 +279,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0253](#r-0253) | 2026-12-30 | F15-T01.b | Os fluxos que o servidor recusa testados na integração (teto de estoque, recriar, limite do plano, só leitura e convite), com controles, e o piso de 95% de cobertura em cada módulo; F15-T01 concluída (AF-35, DoD-15) | Não |
 | [R-0254](#r-0254) | 2026-12-30 | F15-T02.a | Backup incremental (igual ao completo, com 108 leituras em vez de 4.737) e de uma empresa só, nunca aceitos como `--backup-antes`; `audit:tudo` falha sem backup, e as auditorias, sem nada para conferir; depósito excluído com saldo é erro (AF-36, D-78, D-106); achados AF-54 e AF-55 | Leitura (backups) |
 | [R-0255](#r-0255) | 2026-12-30 | F15-T02.b | Exportação completa: documento da empresa (ou da loja) e `Versoes`, lida só do servidor; sem rede, não sai, em vez de sair parcial; `Uso/atual` uma vez só e sem o erro falso no `ErrosApp` (AF-36, AF-56) | Não |
+| [R-0256](#r-0256) | 2026-12-30 | F15-T02.c | `admin:empresa` roda e grava (AF-55): faltava o `principal`, e a trava recusava toda escrita; semente com uma empresa fictícia de duas lojas, criada pelo criador do app (AF-36); loja sem depósito é aviso no `audit:invariantes`; F15-T02 concluída | Não |
 
 ## Modelo de entrada
 
@@ -9573,4 +9574,46 @@ Copie o bloco abaixo para cada entrada nova.
 - **Impacto em dados de produção:** nenhum. Na versão publicada (R11), a exportação continua com os quatro defeitos até a R12.
 - **Como verificar:** `npm run test:integracao -- exportacao`. No app, **Empresa → Exportar empresa (JSON)** com e sem conexão.
 - **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer.
+- **Pendências geradas:** nenhuma.
+
+## R-0256
+
+**2026-12-30 · F15-T02.c · O `admin:empresa` roda e grava, e a semente traz uma empresa fictícia de duas lojas, criada pelo app (AF-55, AF-36)**
+
+- **Decisões e IDs:**
+  - F15-T02, subtarefa c, a última da tarefa: "Semente: a segunda empresa é criada pelo criador de empresa (F11-T07.b)";
+  - AF-55 e AF-36; F8-T09, F8-T10 e AF-09 (uma criação só para o app e os scripts); D-73 (inicializadores dos módulos); R-0017 (testes com backup sintético e rede bloqueada).
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0256)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local, emuladores próprios (`demo-teste-9`). Nada foi lido nem gravado na produção ou na homologação. A semente nova saiu do backup local `2026-12-30-f15-completo` (R-0254).
+- **O que estava errado no `scripts/admin/empresa.ts`:**
+  1. não exportava `principal`, e todo comando terminava sem fazer nada (AF-55);
+  2. mesmo rodando, a trava de escrita recusava toda gravação ("Escrita recusada: documento fora do plano simulado"): a lista de permitidos levava o caminho curto, e a trava confere o nome completo. Provado no emulador antes da correção;
+  3. o código de confirmação não dependia do nome, do titular nem da loja;
+  4. o backup só era conferido depois de abrir o destino e a credencial.
+- **O que foi feito:**
+  1. **`scripts/admin/empresa.ts`:** exporta `principal`; os permitidos levam o nome completo; o código cobre todos os dados da criação; os parâmetros e o backup são conferidos antes de abrir o destino.
+  2. **`scripts/admin/lib/criacaoDeEmpresa.ts`** (novo): `planejarCriacaoDeEmpresa` e `documentoParaRest` saíram do script. `outrasLojas` cria mais lojas pelo `criarLoja` do app.
+  3. **`scripts/seed/lib/empresaFicticia.ts`** (novo): a `empresa-ficticia`, com `loja-1`, `loja-2` e o titular `titular.ficticio@teste.local`. A empresa vem do criador do app, e o `Usuarios/{uid}`, do repositório do app. Entra em toda semente nova; um backup que já tenha a empresa é recusado.
+  4. **`scripts/seed/gerar.mjs` → `gerar.ts`**, rodado pelo `scripts/modelo/executar.mjs`, que resolve os módulos do app. O comando é o mesmo.
+  5. **`scripts/seed/lib/carga.mjs`:** `contar` aceita subcoleção. Sem isso, o `emu:seed` não conferia uma semente com dados v2 dentro de `Empresas/`.
+  6. **`audit:invariantes`:** a loja com o depósito padrão vazio e sem nenhum depósito é aviso. É assim que o app cria a segunda loja em diante, e a auditoria a dava como erro. Com um depósito ativo na loja, o padrão vazio continua erro.
+- **Mudança visível no app:** nenhuma.
+- **Testes:**
+  - `scripts/admin/empresa.test.ts`: o comando do `package.json` num processo à parte, com a rede bloqueada (5 recusas), o código que muda com cada dado, os permitidos com o nome completo e a empresa de duas lojas;
+  - `tests/integracao/empresaPorScript.test.ts` (novo): simula, cria, recusa a repetição (HTTP 409) e encerra, com o destino e a trava de verdade, e o `audit:schema` e o `audit:invariantes` depois de cada escrita;
+  - `scripts/seed/gerar.test.ts` (novo): o comando de verdade com um backup sintético;
+  - `scripts/audit/lib/auditoria.test.ts`: loja sem depósito.
+- **Verificações:**
+  - `npx vitest run scripts tests/unidade`: 59 arquivos e 485 testes aprovados;
+  - `npm run test:integracao`: 112 de 113 na primeira rodada. O caso novo esperava a auditoria limpa antes de o titular entrar; corrigido e rodado de novo sozinho, aprovado;
+  - `npm run test:migracoes`: 12 aprovados;
+  - `npm run test:e2e -- fase8`: 5 de 6 na primeira rodada e 6 de 6 na segunda. A falha foi a instabilidade conhecida da primeira espera de 5 s, com o app ainda em "Carregando Crodiloja..." (R-0035);
+  - `typecheck`, `lint:base`, `format:check`, `knip`, `check:tamanho`, `check:caminhos` e `check:dependencias`: ok; o `verify` roda no pre-commit;
+  - a 1ª tentativa de commit foi barrada pelo `verify` (1 de 1.487 testes): o `gerar.test.ts` abria dois processos num caso só e, com a suíte inteira rodando, passou dos 20 s do padrão. Os casos foram separados, e o limite deles é agora o do processo (60 s), também no `empresa.test.ts`.
+- **Prova com dados reais anonimizados:** semente `crodiloja-dados\seed\teste-v2` (2.394 documentos, 4 contas, nenhum e-mail fora de `teste.local`). Uma geração idêntica, com outro nome, foi carregada no emulador e auditada: `audit:schema` com 0 erros, `audit:invariantes` com 0 erros e 1 aviso (a `loja-2` sem depósito) e `audit:recalcular` com 0 diferenças, nas duas empresas.
+- **Descoberto no caminho:** a semente padrão (`seed\teste`) é do formato antigo e não tem nada em `Empresas/`: o app atual não abre com ela desde a F6. Ela não foi alterada, porque o `test:golden` a usa. O `AGENTS.md` §5 e o runbook agora mandam usar a `teste-v2`.
+- **Documentos:** `AGENTS.md` §5, runbooks de backup (§3 e §4) e de empresas (§1), plano (F15-T02 concluída e §5.3, item 5), auditoria (AF-55) e MAPA.
+- **Impacto em dados de produção:** nenhum.
+- **Como verificar:** `npm run test:integracao -- empresaPorScript`. Com o emulador no ar, `npm run admin:empresa -- criar-empresa --empresa x --nome X --titular u1` simula a criação.
+- **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer; a pasta `seed\teste-v2` pode ser apagada.
 - **Pendências geradas:** nenhuma.

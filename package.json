@@ -9,7 +9,7 @@
     "emu:parar": "node scripts/emu/parar.mjs",
     "emu:seed": "node scripts/seed/carregar.mjs",
     "emu:exportar": "node scripts/emu/exportar.mjs",
-    "seed:gerar": "node scripts/seed/gerar.mjs",
+    "seed:gerar": "node scripts/modelo/executar.mjs scripts/seed/gerar.ts",
     "build": "vite build",
     "build:hml": "vite build --mode hml",
     "lint": "oxlint",

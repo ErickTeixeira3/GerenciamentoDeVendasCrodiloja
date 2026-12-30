@@ -4,7 +4,7 @@
 // emulador ("owner"), que ignora as regras. A limpeza usa os endpoints do próprio emulador, que não
 // existem na nuvem.
 import { configuracaoDoEmulador } from '../../emu/portas.mjs';
-import { referenciasNoProjeto } from '../../ops/lib/documentos.mjs';
+import { caminhoNaUrl, referenciasNoProjeto } from '../../ops/lib/documentos.mjs';
 
 /** Senha das contas no emulador. Só vale nesta máquina; a homologação usa outra, que não é gravada. */
 export const SENHA_DO_EMULADOR = 'emulador-crodiloja';
@@ -71,11 +71,13 @@ export function emuladorDaInstancia(env = process.env) {
         await chamar('POST', `${documentos}:commit`, { writes });
       }
     },
-    /** Quantos documentos uma coleção da raiz tem. */
+    /** Quantos documentos uma coleção tem, na raiz ou abaixo de um documento (`Empresas/x/Produtos`). */
     async contar(/** @type {string} */ colecao) {
-      const resposta = await chamar('POST', `${documentos}:runAggregationQuery`, {
+      const corte = colecao.lastIndexOf('/');
+      const pai = corte < 0 ? '' : `/${caminhoNaUrl(colecao.slice(0, corte))}`;
+      const resposta = await chamar('POST', `${documentos}${pai}:runAggregationQuery`, {
         structuredAggregationQuery: {
-          structuredQuery: { from: [{ collectionId: colecao }] },
+          structuredQuery: { from: [{ collectionId: colecao.slice(corte + 1) }] },
           aggregations: [{ alias: 'n', count: {} }],
         },
       });

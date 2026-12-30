@@ -58,11 +58,15 @@ Mostra diferenças por coleção (documentos adicionados, removidos ou alterados
 npm run seed:gerar -- --backup C:\Users\erick\crodiloja-backups\<pasta> --tipo ensaio
 
 # Carrega no emulador em execução (apaga e recarrega a instância)
-npm run emu:seed
+npm run emu:seed -- --semente C:\Users\erick\crodiloja-dados\seed\teste-v2
 
 # Exporta o estado atual do emulador sem encerrá-lo
 npm run emu:exportar
 ```
+
+**O que vem na semente:** os dados do backup, com os e-mails trocados por `usuarioN@teste.local`, e uma empresa fictícia (`empresa-ficticia`), com as lojas `loja-1` e `loja-2` e o titular `titular.ficticio@teste.local`. Ela serve para conferir que uma empresa não vê os dados da outra. A `loja-2` começa sem depósito, como toda loja nova.
+
+**Sem `--semente`**, o `emu:seed` carrega a `seed\teste`, congelada no formato antigo (raiz v1): serve ao `npm run test:golden`, e o app atual não abre com ela.
 
 ## 4. Restauração seletiva (`ops:restaurar`)
 
@@ -78,8 +82,8 @@ npm run ops:restaurar -- --backup C:\Users\erick\crodiloja-backups\<pasta> --tud
 
 ### Em homologação (`crodiloja-hml`)
 ```bash
-npm run ops:restaurar -- --semente C:\Users\erick\crodiloja-dados\seed\teste --tudo --destino hml
-npm run ops:restaurar -- --semente C:\Users\erick\crodiloja-dados\seed\teste --tudo --destino hml --confirmar <CODIGO>
+npm run ops:restaurar -- --semente C:\Users\erick\crodiloja-dados\seed\teste-v2 --tudo --destino hml
+npm run ops:restaurar -- --semente C:\Users\erick\crodiloja-dados\seed\teste-v2 --tudo --destino hml --confirmar <CODIGO>
 ```
 
 ### Em produção (`crodiloja-599eb`)

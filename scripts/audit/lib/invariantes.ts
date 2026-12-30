@@ -111,8 +111,11 @@ export function auditarInvariantes(instantaneo: Instantaneo, empresaId: string):
     const caminhoDaConfig = daLoja.documento('loja/Configuracoes/estoque');
     const padrao = instantaneo.get(caminhoDaConfig)?.['depositoPadraoId'];
     contar('5. depósito padrão');
-    const deposito = typeof padrao === 'string' ? c.depositos.get(padrao) : undefined;
-    if (!deposito || !ativo(deposito) || !ids(deposito['lojaIds']).includes(loja.id))
+    const daLojaEAtivo = (d: Documento | undefined) => !!d && ativo(d) && ids(d['lojaIds']).includes(loja.id);
+    // A loja nova começa sem depósito, com o padrão vazio (inicializador do estoque): é aviso até o primeiro.
+    if (padrao === null && ![...c.depositos.values()].some(daLojaEAtivo))
+      a.avisos.push(`${caminhoDaConfig}: a loja ainda não tem depósito.`);
+    else if (!daLojaEAtivo(typeof padrao === 'string' ? c.depositos.get(padrao) : undefined))
       a.erros.push(`${caminhoDaConfig}: depositoPadraoId não aponta para um depósito ativo da loja.`);
     // 7. Resumos do dia, no fuso da loja.
     const resumos = calcularResumos(instantaneo, empresaId, loja);
