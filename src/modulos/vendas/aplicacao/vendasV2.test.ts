@@ -221,6 +221,17 @@ describe('vendasV2 (casos de uso)', () => {
     expect(edCancelada.ok ? null : edCancelada.erro.codigo).toBe('vendas.canceladaNaoEdita');
   });
 
+  it('cancelar uma venda num status que esta versão não conhece diz isso, e não "já cancelada" (F15-T05.b)', async () => {
+    const { deps, banco } = criarAmbiente();
+    const criada = registrarVendaV2(deps, vendaEntrada());
+    if (!criada.ok) throw new Error('esperava sucesso');
+    const caminho = `Empresas/emp1/Lojas/loja1/Vendas/${criada.valor.id}`;
+    banco.semear(caminho, { ...banco.ler(caminho), status: 'devolvida' });
+    const r = await cancelarVendaV2(deps, criada.valor.id);
+    expect(r.ok ? null : r.erro.codigo).toBe('vendas.statusDesconhecido');
+    expect(banco.ler(caminho)?.['status']).toBe('devolvida');
+  });
+
   it('propaga falha quando o lote falha ao enviar', () => {
     const { deps, ut } = criarAmbiente();
     vi.spyOn(ut, 'lote').mockReturnValue({

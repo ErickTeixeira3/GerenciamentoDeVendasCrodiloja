@@ -615,14 +615,14 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
   - `src/modulos/vendas/ui/historico/editar/useEditarVenda.ts` (`adicionar`): o produto incluído entra com o custo de hoje.
 - **Contraria:** D-13, D-14, D-15 e D-29; plano §5.6 e §5.7.
 - **Efeito:** corrigir só a observação de uma venda de R$ 100,00 sem regra pode levar o total a R$ 90,00 e criar comissão. A comissão mantida sem `comissoes[]` faz o `audit:invariantes` falhar. O custo errado só muda o lucro mostrado na tela.
-- **Tarefa:** F15-T05.b.
+- **Tarefa:** F15-T05.b. **Corrigido (R-0263).**
 
 **AF-61 · Campos de quantidade aceitam o que não devem.**
 - **Onde:**
   - `ItensDaEdicao.tsx` e `alterarQuantidadeEditavel`: uma quantidade com casa decimal derruba a tela de edição;
   - `src/modulos/estoque/ui/slots/SlotDefinirEstoque.tsx`: o campo vazio vale 0 e zera o saldo do depósito.
 - **Contraria:** D-33; VENEDI-05, PROD-18 e EST-08.
-- **Tarefa:** F15-T05.b.
+- **Tarefa:** F15-T05.b. **Corrigido (R-0263).**
 
 **AF-62 · Sem rede, uma consulta devolve o que está no aparelho como se fosse o resultado completo.**
 - **Onde:** `src/plataforma/infra/leitura.ts` (`consultarSnapshots`). Sem rede, o `getDocs` não falha: devolve o cache, vazio ou parcial, com `fromCache`. O código e o teste supunham uma falha.
@@ -666,7 +666,7 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
   - `AppShell.tsx` e `carrinho.ts` (`restaurar`): "Restaurar no carrinho" troca, sem perguntar, os itens que já estavam no carrinho;
   - `Fechamento.module.css`: no celular deitado, desligar os descontos automáticos esconde os interruptores que os religam.
 - **Contraria:** PDVVEN-14 e PDVVEN-15 (D-12); D-20.
-- **Tarefa:** F15-T05.b.
+- **Tarefa:** F15-T05.b. **Corrigido (R-0263).**
 
 **AF-69 · Textos da tela.**
 - **Onde:**

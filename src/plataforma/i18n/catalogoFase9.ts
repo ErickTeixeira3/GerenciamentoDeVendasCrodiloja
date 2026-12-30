@@ -8,6 +8,11 @@ export const TEXTOS_FASE_9 = {
   'shell.offline.rejeitadas': '{n} venda(s) recusada(s)',
   'shell.offline.restaurar': 'Restaurar no carrinho',
   'shell.offline.dispensar': 'Dispensar',
+  'shell.offline.substituirTitulo': 'Substituir o carrinho atual?',
+  'shell.offline.substituirMensagem':
+    'O carrinho já tem itens. Restaurar a venda recusada apaga esses itens do carrinho.',
+  'shell.offline.substituirConfirmar': 'Substituir',
+  'shell.offline.substituirCancelar': 'Manter o carrinho',
   'shell.offline.relogioDesajustado': 'Relógio desajustado',
   'shell.offline.vendaRecusada': 'Venda recusada pelo servidor: {mensagem}',
   'shell.pwa.novaVersao': 'Nova versão disponível',

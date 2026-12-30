@@ -242,6 +242,56 @@ describe('EditarVendaModal: correções da F11-T04.b', () => {
   });
 });
 
+describe('EditarVendaModal: só o que valia na venda (F15-T05.b, AF-60, AF-61)', () => {
+  it('[AF-61] a quantidade com casa decimal vira inteira, e a tela continua de pé', async () => {
+    await abrir(VENDA_V2);
+    const campo = screen.getByRole('spinbutton', { name: 'Quantidade de Botton' });
+    fireEvent.change(campo, { target: { value: '3.5' } });
+    expect(campo).toHaveProperty('value', '3');
+    await salvar();
+    expect(documentoSalvo()?.calculo.itens).toMatchObject([{ produtoId: 'p1', quantidade: 3 }]);
+  });
+
+  it('[AF-60] a venda antiga salva a comissão gravada com a linha dela', async () => {
+    const comissao = {
+      tipo: 'origem',
+      refId: 'o1',
+      beneficiarioUid: null,
+      config: null,
+      baseCentavos: 1800,
+      valorCentavos: 90,
+    } as const;
+    await abrir({
+      ...VENDA_V2,
+      legado: true,
+      contextoPreco: null,
+      comissaoCentavos: 90,
+      comissoes: [comissao],
+    });
+    await salvar();
+    expect(documentoSalvo()?.calculo).toMatchObject({ comissaoCentavos: 90, comissoes: [comissao] });
+  });
+
+  it('[AF-60] voltar à origem da venda repõe a regra que valeu nela, sem procurar outra', async () => {
+    const regraDaVenda = { ...REGRA_O2, id: 'o1', origemId: 'o1', precosPorProduto: { p1: centavos(990) } };
+    const contexto = await fonte().carregarContexto(VENDA_V2);
+    const carregarRegraVigente = vi.fn<FonteDeEdicaoV2['carregarRegraVigente']>(async () => ({
+      regra: REGRA_O2,
+      versao: 5,
+    }));
+    await abrir(VENDA_V2, {
+      edicaoV2: fonte({ carregarContexto: async () => ({ ...contexto, regra: regraDaVenda }), carregarRegraVigente }),
+    });
+    await trocarOrigem('o2');
+    await trocarOrigem('o1');
+    expect(carregarRegraVigente.mock.calls).toEqual([['o2', VENDA_V2.registradaEm, false]]);
+    await salvar();
+    // A comissão de 5% da regra da venda, e nenhum contexto novo: a origem não mudou.
+    expect(documentoSalvo()?.calculo.comissoes).toMatchObject([{ refId: 'o1' }]);
+    expect(documentoSalvo()).not.toHaveProperty('contextoPreco');
+  });
+});
+
 describe('EditarVendaModal: a leitura do produto e da regra (F14-T05, AF-51)', () => {
   const escolherAdesivo = () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar Produto' }));

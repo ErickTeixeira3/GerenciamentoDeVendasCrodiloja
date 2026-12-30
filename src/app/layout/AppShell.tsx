@@ -24,7 +24,7 @@ import type { RepositorioDoAdmin } from '@modulos/admin/publico/aplicacao';
 import { depositosEmOrdem } from '@modulos/estoque/publico/dominio';
 import { origensEmOrdem } from '@modulos/origens/publico/dominio';
 import { OrigensModal } from '@modulos/origens/publico/ui';
-import { restaurarRascunhoNoCarrinho } from '@modulos/vendas/publico/ui';
+import { restaurarVendaRecusada } from '@modulos/vendas/publico/ui';
 import type { ContaLogada } from '@plataforma/aplicacao/autenticacao';
 import type { RegistradorDeErros } from '@plataforma/aplicacao/registradorDeErros';
 import { t } from '@plataforma/i18n/t';
@@ -151,11 +151,9 @@ export function AppShell({ sessao, onde, user, admin, errosApp, provedores = PRO
 
   const depositosDoModal = useMemo(() => depositosEmOrdem(deposits), [deposits]);
   const primeiraRejeitada = rejeitadas[0];
-  const restaurarPrimeiraRejeitada = () => {
+  const restaurarPrimeiraRejeitada = async () => {
     if (!primeiraRejeitada) return;
-    restaurarRascunhoNoCarrinho(sessao.carrinho, primeiraRejeitada.rascunho);
-    sessao.vendasPendentes.removerRejeitada(primeiraRejeitada.id);
-    irParaSecao('pdv');
+    if (await restaurarVendaRecusada(sessao.carrinho, sessao.vendasPendentes, primeiraRejeitada)) irParaSecao('pdv');
   };
   const dispensarPrimeiraRejeitada = () => {
     if (primeiraRejeitada) sessao.vendasPendentes.removerRejeitada(primeiraRejeitada.id);
@@ -189,7 +187,7 @@ export function AppShell({ sessao, onde, user, admin, errosApp, provedores = PRO
           aoAtualizarPwa={() => void aplicarAtualizacao()}
           relogioDesajustado={relogioDesajustado}
           rejeitadasCount={rejeitadas.length}
-          aoRestaurarRejeitada={restaurarPrimeiraRejeitada}
+          aoRestaurarRejeitada={() => void restaurarPrimeiraRejeitada()}
           aoDispensarRejeitada={dispensarPrimeiraRejeitada}
         />
         <ProvedorDoLayout valor={layout}>

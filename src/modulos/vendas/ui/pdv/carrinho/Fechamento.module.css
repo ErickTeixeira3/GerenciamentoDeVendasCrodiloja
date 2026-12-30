@@ -282,13 +282,12 @@
     display: none;
   }
 
-  /* 4. O desconto só aparece se for maior que 0 */
+  /* 4. O campo de desconto só aparece se houver desconto; os automáticos ficam, para poder religar (AF-68) */
   .linhaDoDesconto {
     padding: 2px 0;
     margin: 0;
   }
-  .linhaDoDesconto.semDesconto,
-  .automaticos.semDesconto {
+  .linhaDoDesconto.semDesconto {
     display: none;
   }
 

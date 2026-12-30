@@ -12,6 +12,7 @@
 //   vem pelas portas de `aplicacao/outrosModulos.ts`, que a infra de cada dono implementa e o `app/` liga: esta infra
 //   não lê mais os campos gravados das coleções deles.
 import { diaNoFuso } from '@plataforma/dominio/datas';
+import { centavos } from '@plataforma/dominio/dinheiro';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { criarEntidadesV2 } from '@plataforma/infra/repositorioBaseV2';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
@@ -33,6 +34,7 @@ import { CANAL_PDV, type VendaV2 } from '../dominio/vendaV2';
 import { idDaTela, primeiroTexto } from './documentoGravado';
 import { edicaoV2ParaVendaV2 } from './edicaoParaVendaV2';
 import { camposAlteradosDaVendaV2, vendaDeDocumentoV2, vendaParaDocumentoV2 } from './mapperV2';
+import { custoDoItemV2 } from './vendaDoHistorico';
 import { conteudoDoPdvV2, type ReferenciasDoCatalogo } from './vendaV2DoPdv';
 
 /** O `paraAVenda` do catálogo, da precificação, das promoções, dos pagamentos e do estoque (D-104), mais o resto. */
@@ -194,6 +196,11 @@ export function criarRepositoriosDeVendasV2(ctx: ContextoDoRepositorioV2, opcoes
   // `existe`: a venda está no banco? Lida depois de os envios do aparelho terminarem (F11-T03, AF-03). Sem rede e fora
   // do cache, a leitura falha, e a conferência tenta de novo, em vez de recusar a venda (F14-T05, AF-51).
   const existe = async (id: string) => (await ctx.leitor.lerDocumento(entidades.alvo(id))) !== null;
+  /** O custo do produto na data da venda, pela conta do histórico (F15-T05.b, AF-60; D-29); 0 para quem não vê custo. */
+  const custoDoProdutoEm = async (produtoId: string, em: Date) => {
+    const custos = await opcoes.catalogo.custosDosProdutos();
+    return centavos(custoDoItemV2({ produtoId, varianteId: produtoId }, null, custos.get(produtoId), em));
+  };
   const cancelar = (vendaId: string, motivo = '') => cancelarVendaV2(deps, vendaId, motivo);
-  return { vendas: { existe }, consultaPaginada, casosDeUso: { registrar, editar, cancelar } };
+  return { vendas: { existe, custoDoProdutoEm }, consultaPaginada, casosDeUso: { registrar, editar, cancelar } };
 }

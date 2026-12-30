@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { configDeTeste, pct } from '../../../../../tests/suporte/entidades';
 import { centavos } from '@plataforma/dominio/dinheiro';
-import type { AjusteDaVendaV2 } from '../vendaV2';
-import { calcularEdicaoV2, type EntradaDaEdicaoV2, type ItemEditavelV2 } from './edicaoV2';
+import type { AjusteDaVendaV2, ComissaoDaVendaV2 } from '../vendaV2';
+import { alterarQuantidadeEditavel, calcularEdicaoV2, type EntradaDaEdicaoV2, type ItemEditavelV2 } from './edicaoV2';
 import { REGISTROS } from '../../../../../tests/suporte/registros';
 
 const pagamentos = configDeTeste({ pix: { desconto: { ativo: true, ajuste: pct(10) } } });
@@ -108,5 +108,45 @@ describe('calcularModoLegado (F11-T04.a, AF-04)', () => {
     expect(r).toMatchObject({ subtotalCentavos: 200, descontoCentavos: 200, totalCentavos: 0 });
     expect(r.ajustes).toMatchObject([{ tipo: 'MANUAL', baseCentavos: 200, valorCentavos: 200 }]);
     fecha(r);
+  });
+});
+
+describe('a comissão gravada (F15-T05.b, AF-60)', () => {
+  const GRAVADA: ComissaoDaVendaV2 = {
+    tipo: 'origem',
+    refId: 'o1',
+    beneficiarioUid: null,
+    config: pct(5),
+    baseCentavos: 1500,
+    valorCentavos: 75,
+  };
+  const comComissao = (extra: Partial<EntradaDaEdicaoV2> = {}) =>
+    calcularEdicaoV2(
+      entrada({ comissaoOriginalCentavos: centavos(75), comissoesOriginais: [GRAVADA], ...extra }),
+      REGISTROS,
+    );
+
+  it('sem regra com comissão, fica como estava, com a linha dela: o valor e a soma das linhas batem', () => {
+    const r = comComissao();
+    expect(r.comissaoCentavos).toBe(75);
+    expect(r.comissoes).toEqual([GRAVADA]);
+  });
+
+  it('trocar a origem não leva a comissão da anterior', () => {
+    expect(comComissao({ origemId: 'o2' })).toMatchObject({ comissaoCentavos: 0, comissoes: [] });
+  });
+});
+
+describe('a quantidade editada (F15-T05.b, AF-61; D-33, VENEDI-05)', () => {
+  it.each([
+    [3, 3],
+    [1.5, 1],
+    [2.99, 2],
+    [0, 1],
+    [-4, 1],
+    [Number.NaN, 1],
+    [Number.POSITIVE_INFINITY, 1],
+  ])('%s vira %s', (digitada, esperada) => {
+    expect(alterarQuantidadeEditavel(item('p1', 1, 800), digitada).quantidade).toBe(esperada);
   });
 });

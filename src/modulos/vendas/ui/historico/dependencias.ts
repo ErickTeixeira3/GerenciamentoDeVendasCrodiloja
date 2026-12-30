@@ -51,9 +51,11 @@ export interface RegraVigenteDaEdicao {
 /** Leituras históricas (`Versoes`) e depósito atual da origem para a edição v2 (§5.7, F7-T04). */
 export interface FonteDeEdicaoV2 {
   readonly carregarContexto: (venda: VendaListada) => Promise<ContextoHistoricoCarregado>;
-  readonly carregarRegraVigente: (origemId: string, em: Date) => Promise<RegraVigenteDaEdicao | null>;
+  /** A regra da origem na data da venda; na venda antiga (`legado`), a versão 1 cobre o que veio antes (S-05). */
+  readonly carregarRegraVigente: (origemId: string, em: Date, legado: boolean) => Promise<RegraVigenteDaEdicao | null>;
   /** O depósito da origem; sem ele, o padrão da loja, como a gravação faz (F11-T04). */
   readonly lerDepositoDaOrigem: (origemId: string) => Promise<string | null>;
+  /** O produto na versão da data da venda, com o custo daquela data (D-29). */
   readonly carregarProdutoVigente: (produtoId: string, em: Date) => Promise<ProdutoParaEdicaoV2 | null>;
 }
 

@@ -29,7 +29,14 @@ import {
 import type { VendaListada } from '../../../dominio/historicoV2';
 import type { ReferenciaVersionadaV2 } from '../../../dominio/vendaV2';
 import type { EditarVenda, FonteDeEdicaoV2, RegistrosDoHistorico } from '../dependencias';
-import { ajustesGravados, descontoInicialDoCampo, edicaoDaTela, previaDaTela, texto } from './edicaoDaTela';
+import {
+  ajustesGravados,
+  comissoesGravadas,
+  descontoInicialDoCampo,
+  edicaoDaTela,
+  previaDaTela,
+  texto,
+} from './edicaoDaTela';
 
 export type { EditarVenda };
 
@@ -56,7 +63,7 @@ function descontoManualInicial(venda: VendaListada, legado: boolean, semContexto
   return venda.ajustes.find((a) => a.tipo === 'MANUAL')?.config ?? null;
 }
 
-/** O custo do produto da sessão (D-29: quem não vê custo recebe o produto sem ele, e fica 0). */
+/** O custo de hoje do produto da sessão (D-29: quem não vê custo recebe o produto sem ele, e fica 0). */
 const custoDoProduto = (produto: ProdutoDaTela): Centavos => gravado(produto.custoCentavos ?? 0);
 
 export function useEditarVenda(
@@ -81,6 +88,7 @@ export function useEditarVenda(
 
   // M12: o estado editável nasce da venda uma vez só.
   const [ajustesOriginais] = useState(() => ajustesGravados(venda));
+  const [comissoesOriginais] = useState(() => comissoesGravadas(venda));
   const [origemId, setOrigemId] = useState(() => origemOriginalId);
   const [forma, setForma] = useState(() => formaOriginalId);
   const [observacoes, setObservacoes] = useState(() => venda.observacoes);
@@ -94,6 +102,8 @@ export function useEditarVenda(
   );
   const [itens, setItens] = useState<readonly ItemEditavelV2[]>(() => venda.itens.map(itemEditavelDaVenda));
   const [regraAtual, setRegraAtual] = useState<RegraDePreco | null>(null);
+  // A regra que valeu na venda (`undefined` até o contexto carregar): voltar à origem original a repõe (AF-60).
+  const [regraDaVenda, setRegraDaVenda] = useState<RegraDePreco | null | undefined>(undefined);
   const [regraDaOrigem, setRegraDaOrigem] = useState<ReferenciaVersionadaV2 | null>(null);
   const [promocoes, setPromocoes] = useState<readonly Promocao[]>([]);
   const [pagamentos, setPagamentos] = useState<ConfigDePagamentos>({});
@@ -117,6 +127,7 @@ export function useEditarVenda(
       (ctx) => {
         if (!ativo) return;
         if (origemReqRef.current === 0) setRegraAtual(ctx.regra);
+        setRegraDaVenda(ctx.regra);
         setPromocoes(ctx.promocoes);
         setPagamentos(ctx.pagamentos);
         setProdutosHistoricos(ctx.produtosPorId);
@@ -153,6 +164,7 @@ export function useEditarVenda(
           descontosDesligados,
           descontoEditadoManualmente,
           ajustesOriginais,
+          comissoesOriginais,
           contexto: { regra: regraAtual, promocoes, pagamentos },
         },
         registros,
@@ -173,6 +185,7 @@ export function useEditarVenda(
       descontosDesligados,
       descontoEditadoManualmente,
       ajustesOriginais,
+      comissoesOriginais,
       regraAtual,
       promocoes,
       pagamentos,
@@ -196,10 +209,17 @@ export function useEditarVenda(
     setOrigemId(novaOrigemId);
     if (!edicaoV2) return;
     const req = ++origemReqRef.current;
-    setOrigemPendente(true);
     setErroDaOrigem(null);
+    if (novaOrigemId === origemOriginalId && regraDaVenda !== undefined) {
+      setRegraAtual(regraDaVenda);
+      setRegraDaOrigem(null);
+      setDepositoNovoId(undefined);
+      setOrigemPendente(false);
+      return;
+    }
+    setOrigemPendente(true);
     void Promise.all([
-      edicaoV2.carregarRegraVigente(novaOrigemId, registradaEm),
+      edicaoV2.carregarRegraVigente(novaOrigemId, registradaEm, legado),
       edicaoV2.lerDepositoDaOrigem(novaOrigemId),
     ]).then(
       ([vigente, dep]) => {
@@ -268,7 +288,8 @@ export function useEditarVenda(
     void edicaoV2
       .carregarProdutoVigente(produto.id, registradaEm)
       .then(
-        (v) => inserir(v ? { ...v, custoUnitarioCentavos: custoDoProduto(produto) } : fallback),
+        // O custo é o da data da venda, que vem com a versão (D-29, AF-60).
+        (v) => inserir(v ?? fallback),
         (falhou: unknown) => toast.error(t('vendas.editar.erroDoProduto', { mensagem: mensagemDoErro(falhou) })),
       )
       .finally(() => setAdicionando((n) => n - 1));

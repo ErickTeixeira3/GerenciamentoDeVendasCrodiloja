@@ -319,6 +319,19 @@ test.describe('checkout', () => {
   });
 });
 
+// F15-T05.b (AF-68): sem desconto nenhum, o celular deitado escondia também os interruptores que os religam.
+test('[F15-T05] no celular deitado, os descontos automáticos desligados continuam na tela e religam @PDVVEN-14', async ({
+  page,
+}) => {
+  await abrirPdv(page);
+  await adicionar(page, D.adesivo.nome); // subtotal 3,00; pix 10% (-0,30)
+  await page.setViewportSize({ width: 740, height: 360 });
+  await carrinho(page).getByRole('button', { name: 'Desligar todos' }).click();
+  await expect(carrinho(page).getByText(reais(3), { exact: true }).last()).toBeVisible();
+  await carrinho(page).getByRole('button', { name: 'Religar todos' }).click();
+  await expect(carrinho(page).getByText(reais(2.7), { exact: true })).toBeVisible();
+});
+
 // F3-T07: a versão do build vai na venda e na entrada do histórico (campo novo, sem efeito na tela).
 test('a venda grava a versão do app que a registrou @PDVVEN-25', async ({ page, banco }) => {
   await abrirPdv(page);

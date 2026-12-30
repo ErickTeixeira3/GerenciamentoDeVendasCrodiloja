@@ -3,6 +3,7 @@
 // `DadosDaRegra`, em centavos e bp. O PDV lê as entidades (F13-T05), e o histórico não lê as regras (F13-T06). Desde
 // a F14-T07.c (AF-33), as regras da gravação são os casos de uso de `aplicacao/regras.ts`: aqui só se ligam as portas e
 // se lê.
+import { dataDoInstante } from '@plataforma/dominio/datas';
 import { bp, centavos, type Ajuste } from '@plataforma/dominio/dinheiro';
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { ouvirComEstado, type EstadoDaLeitura } from '@plataforma/infra/leitura';
@@ -44,10 +45,17 @@ export function criarRepositoriosDaPrecificacaoV2(ctx: ContextoDoRepositorioV2) 
     daLoja: true,
   });
   const deps: DependenciasDasRegras = { unidadeDeTrabalho: ctx.unidadeDeTrabalho, regras: base.entidades };
-  /** A regra vigente e o número da versão dela, para o `contextoPreco` da venda editada (F11-T04, AF-05). */
-  const lerVigenteComVersaoEm = async (origemId: string, em: Date) => {
+  /**
+   * A regra que valia para a origem em `em` e o número da versão dela, para o `contextoPreco` da venda editada (F11-T04,
+   * AF-05). Pausada ou excluída naquela data, não valia; criada depois, ainda não existia (F15-T05.b, AF-60). Só para a
+   * venda de antes do histórico (`antesDoHistorico`), a regra criada depois vale pela versão 1 (S-04, S-05).
+   */
+  const lerVigenteComVersaoEm = async (origemId: string, em: Date, antesDoHistorico = false) => {
     const dados = await ctx.leitor.lerVersaoVigente({ colecao: REGRAS_DE_PRECO, id: origemId }, em);
-    return dados ? { regra: regraDoDocumento(origemId, dados), versao: versaoGravadaDe(dados) } : null;
+    if (!dados || dados['ativo'] === false || dados['excluido'] === true) return null;
+    const criadaEm = dataDoInstante(dados['criadoEm']);
+    if (!antesDoHistorico && criadaEm && criadaEm > em) return null;
+    return { regra: regraDoDocumento(origemId, dados), versao: versaoGravadaDe(dados) };
   };
   return {
     regras: {
@@ -68,7 +76,8 @@ export function criarRepositoriosDaPrecificacaoV2(ctx: ContextoDoRepositorioV2) 
         return dados ? regraDoDocumento(id, dados) : null;
       },
       /** Lê a versão vigente da regra da `origemId` no instante `em` (D-15, §5.7). */
-      lerVigenteEm: async (origemId: string, em: Date) => (await lerVigenteComVersaoEm(origemId, em))?.regra ?? null,
+      lerVigenteEm: async (origemId: string, em: Date, antesDoHistorico = false) =>
+        (await lerVigenteComVersaoEm(origemId, em, antesDoHistorico))?.regra ?? null,
       lerVigenteComVersaoEm,
     },
     /** O que a venda lê da precificação (F14-T07.a, D-104): a versão da regra, do cache, para o `contextoPreco`. */

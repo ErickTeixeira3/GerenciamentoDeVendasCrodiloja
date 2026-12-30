@@ -67,7 +67,7 @@ export function BlocoDeDescontos({
       </div>
 
       {automaticos.length > 0 && (
-        <div className={classes(css.automaticos, !comDesconto && css.semDesconto)}>
+        <div className={css.automaticos}>
           <div className={css.automaticosTopo}>
             <span className={css.automaticosTitulo}>{t('pdv.desconto.automaticos')}</span>
             <button

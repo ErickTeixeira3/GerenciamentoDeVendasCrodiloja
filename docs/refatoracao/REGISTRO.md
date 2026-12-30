@@ -286,6 +286,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0260](#r-0260) | 2026-12-30 | F15-T03.d | Axe em cada tela, aba e janela e uso só com o teclado em cada seção, nos dois temas (AF-37, AF-58; SHELL-43): contraste, alvos das origens e nomes dos botões das listas corrigidos; Q-39 aberta (degradê dos três botões principais) | Não |
 | [R-0261](#r-0261) | 2026-12-30 | F15-T04 | Documentos conferidos contra o código: texto apagado das R-0115, R-0116 e R-0117 devolvido (D-92), oito afirmações de entradas antigas corrigidas (AF-40), checklist, matriz, MAPA, modelo de dados, segurança e plano atualizados (AF-42 a AF-47, AF-59) | Não |
 | [R-0262](#r-0262) | 2026-12-30 | F15-T05.a | Auditoria final: seis análises independentes sobre o `96c5d15`, 20 achados novos (AF-60 a AF-79), nove subtarefas na F15-T05 e as perguntas Q-40 e Q-41; dados de produção conferidos sem erro no backup do dia | Não |
+| [R-0263](#r-0263) | 2026-12-30 | F15-T05.b | A edição usa só a regra, as formas e o custo que valiam na venda (AF-60); quantidade sempre inteira e campo vazio recusado (AF-61); restaurar a venda recusada pergunta antes de trocar o carrinho, e os descontos desligados continuam no celular deitado (AF-68) | Não |
 
 ## Modelo de entrada
 
@@ -9889,3 +9890,41 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** ler o §3.7 da auditoria e abrir os arquivos citados em cada achado no commit `96c5d15`.
 - **Como reverter:** `git revert` do commit. São só documentos.
 - **Pendências geradas:** as subtarefas b a i da F15-T05 e as respostas da Q-39, da Q-40 e da Q-41.
+
+## R-0263
+
+**2026-12-30 · F15-T05.b · A edição de venda, as quantidades e o carrinho**
+
+- **Decisões e IDs:**
+  - F15-T05, subtarefa b;
+  - AF-60, AF-61 e AF-68;
+  - D-12, D-13, D-15, D-29, D-33, S-04 e S-05;
+  - VENEDI-05, VENEDI-12, PDVVEN-14, PDVVEN-28 e PROD-18.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0263)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emulador próprio do E2E. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **A regra que valia na venda (AF-60).**
+     - `src/app/layout/edicaoDeVenda.ts`: `contextoPreco.regra` nulo quer dizer que a venda não teve regra, e a edição não procura outra. O mesmo vale para `contextoPreco.pagamentos` nulo.
+     - `src/modulos/precificacao/infra/repositoriosV2.ts` (`lerVigenteComVersaoEm`): uma regra pausada ou excluída na data da venda não é devolvida, nem uma criada depois dela. Na venda antiga, a regra criada depois continua valendo pela versão 1, como dizem a S-04 e a S-05.
+     - `useEditarVenda.ts`: trocar a origem e voltar à da venda repõe a regra que valeu nela, sem nova busca.
+  2. **A comissão gravada (AF-60).** `comissaoParaCalculo` (`edicaoV2Legado.ts`): quando a regra não tem comissão, o valor gravado fica com as linhas dele (`comissoesOriginais`). Antes, `comissoes[]` saía vazio e não somava o valor.
+  3. **O custo da data da venda (AF-60).** O produto incluído na edição recebe o custo vigente naquela data, pela mesma conta do histórico (`vendas.custoDoProdutoEm`, sobre `custoDoItemV2`). Quem não vê custo continua recebendo 0.
+  4. **Quantidades (AF-61).** `alterarQuantidadeEditavel` corta a parte decimal e garante um inteiro de pelo menos 1. O `SlotDefinirEstoque.tsx` recusa o campo vazio com o aviso que já existia.
+  5. **Carrinho (AF-68).**
+     - "Restaurar no carrinho" pergunta antes de substituir os itens que já estão lá (`restaurarVendaRecusada`, em `vendasPendentes.ts`). Sem a confirmação, nada muda, e a venda continua entre as recusadas.
+     - `Fechamento.module.css`: no celular deitado, os descontos automáticos desligados continuam na tela, para poderem ser religados.
+  6. **Cancelamento.** `cancelarVendaV2` responde `vendas.statusDesconhecido` a um status que a versão do app não conhece. Antes, dizia que a venda já estava cancelada.
+- **Mudanças visíveis no app:** as dos itens 1 a 6, todas com base nos achados. Há um texto novo: "Substituir o carrinho atual?".
+- **Impacto em dados de produção:** nenhum. No backup do dia, nenhuma venda foi atingida pelo AF-60 ou pelo AF-61 (R-0262).
+- **Testes novos:**
+  - `src/app/layout/edicaoDeVenda.test.ts`: 7 casos, com a sessão inteira em memória;
+  - `src/modulos/estoque/ui/slots/SlotDefinirEstoque.test.tsx`: 2 casos;
+  - casos novos em `edicaoV2Legado.test.ts`, `EditarVendaModal.correcoes.test.tsx`, `vendasPendentes.test.ts` e `vendasV2.test.ts`;
+  - `tests/e2e/pdv.spec.ts`: 1 caso, no celular deitado.
+- **Prova de que falhavam antes:** com o código antigo no lugar, falharam 5 dos 7 casos da edição e outros 9 casos da edição, da quantidade, do estoque e do cancelamento. A tela de edição caía com `RangeError: Fator precisa ser um inteiro seguro; recebido 3.5`. O caso do carrinho e o E2E do celular deitado não foram rodados contra o código antigo.
+- **Verificações:**
+  - `npm run test:e2e -- tests/e2e/pdv.spec.ts tests/e2e/vendas.spec.ts tests/e2e/pdvSemRede.spec.ts tests/e2e/teclado.spec.ts`: 35 aprovados;
+  - `npm run check:registro`: ok; o `verify` roda no pre-commit.
+- **Como verificar:** no app, pausar a regra de uma origem, registrar uma venda nela e abrir a edição: o total e a comissão ficam como estavam. Na edição, digitar 3,5 na quantidade: vira 3.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda de formato.
+- **Pendências geradas:** nenhuma.

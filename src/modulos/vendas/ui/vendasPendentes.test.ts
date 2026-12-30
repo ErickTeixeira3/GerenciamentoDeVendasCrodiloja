@@ -4,11 +4,13 @@ import { criarArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoL
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { erroApp, type ErroApp } from '@plataforma/dominio/erros';
 import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
+import { filaDeConfirmacao } from '@plataforma/ui/confirmacao/confirmar';
 import { criarCarrinhoDaSessao, DESCONTO_MANUAL_ZERADO, type RascunhoDoCarrinho } from './carrinho';
 import {
   criarStoreDeVendasPendentes,
   reconciliarVendasPendentes,
   restaurarRascunhoNoCarrinho,
+  restaurarVendaRecusada,
   VENDA_NAO_CONFIRMADA,
 } from './vendasPendentes';
 
@@ -79,6 +81,54 @@ describe('vendasPendentes (F9-T05)', () => {
 
     recarregada.removerRejeitada('v2');
     expect(recarregada.getState().rejeitadas).toEqual([]);
+  });
+});
+
+describe('restaurarVendaRecusada (F15-T05.b, AF-68)', () => {
+  function preparar(itensAtuais: RascunhoDoCarrinho['itens']) {
+    const arm = criarArmazenamentoDaSessao(criarArmazenamentoEmMemoria(), {
+      uid: 'u1',
+      empresaId: 'emp1',
+      lojaId: 'l1',
+    });
+    const carrinho = criarCarrinhoDaSessao(arm, () => 'nova');
+    if (itensAtuais.length > 0) carrinho.alterar('itens', itensAtuais);
+    const pendentes = criarStoreDeVendasPendentes(arm);
+    pendentes.adicionarPendente({
+      id: 'v2',
+      rascunho: { ...rascunhoBase, vendaId: 'v2' },
+      totalCentavos: centavos(2000),
+      criadaEmMs: 1,
+    });
+    pendentes.rejeitarPendente('v2', 'acesso.negado');
+    const restaurar = () => restaurarVendaRecusada(carrinho, pendentes, pendentes.getState().rejeitadas[0]!);
+    return { carrinho, pendentes, restaurar };
+  }
+  const OUTRO = rascunhoBase.itens.map((i) => ({ ...i, produtoId: 'p9', nome: 'Chaveiro' }));
+
+  it('com o carrinho vazio, restaura sem perguntar', async () => {
+    const { carrinho, pendentes, restaurar } = preparar([]);
+    expect(await restaurar()).toBe(true);
+    expect(carrinho.getState().vendaId).toBe('v2');
+    expect(pendentes.getState().rejeitadas).toEqual([]);
+  });
+
+  it('com itens no carrinho, pergunta antes: sem a confirmação, nada se perde', async () => {
+    const { carrinho, pendentes, restaurar } = preparar(OUTRO);
+    const sair = filaDeConfirmacao.assinar(() => undefined);
+    const recusado = restaurar();
+    expect(filaDeConfirmacao.atual()?.dados.title).toBe('Substituir o carrinho atual?');
+    filaDeConfirmacao.responder(false);
+    expect(await recusado).toBe(false);
+    expect(carrinho.getState().itens.map((i) => i.produtoId)).toEqual(['p9']);
+    expect(pendentes.getState().rejeitadas).toHaveLength(1);
+
+    const aceito = restaurar();
+    filaDeConfirmacao.responder(true);
+    expect(await aceito).toBe(true);
+    expect(carrinho.getState()).toMatchObject({ vendaId: 'v2', itens: [{ produtoId: 'p1' }] });
+    expect(pendentes.getState().rejeitadas).toEqual([]);
+    sair();
   });
 });
 

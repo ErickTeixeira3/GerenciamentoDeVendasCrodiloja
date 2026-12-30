@@ -295,7 +295,8 @@ export function cancelarVendaV2(deps: DependenciasDeVendasV2, vendaId: string, m
       acao: 'cancelar',
       evento: (id) => VENDA_CANCELADA.criar(id, {}),
       recusar: (lida) => {
-        if (lida.venda.status === 'cancelada') return 'vendas.jaCancelada';
+        // Um status que esta versão não conhece não é "já cancelada" (F15-T05.b, AF-52): a mensagem diz o motivo.
+        if (!deps.status.tem(lida.venda.status)) return 'vendas.statusDesconhecido';
         return podeTransitar(lida.venda.status, 'cancelada', deps.status) ? null : 'vendas.jaCancelada';
       },
       mudar: (atual) =>

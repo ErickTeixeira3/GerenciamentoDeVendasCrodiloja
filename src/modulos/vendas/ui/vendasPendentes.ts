@@ -5,6 +5,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ArmazenamentoDaSessao } from '@plataforma/aplicacao/armazenamentoLocal';
 import type { Centavos } from '@plataforma/dominio/dinheiro';
 import { comoErroApp, type ErroApp } from '@plataforma/dominio/erros';
+import { t } from '@plataforma/i18n/t';
+import { confirmDialog } from '@plataforma/ui/confirmacao/confirmar';
 import { ehRascunhoDoCarrinho, type RascunhoDoCarrinho, type StoreDoCarrinho } from './carrinho';
 
 export interface VendaPendenteSync {
@@ -114,6 +116,29 @@ export function restaurarRascunhoNoCarrinho(
   rascunho: RascunhoDoCarrinho,
 ): void {
   carrinho.restaurar(rascunho);
+}
+
+/**
+ * "Restaurar no carrinho": repõe a venda recusada e a tira das recusadas. Com itens no carrinho, pergunta antes de
+ * trocá-los; sem a confirmação, nada muda, e a venda continua entre as recusadas (F15-T05.b, AF-68). Devolve se repôs.
+ */
+export async function restaurarVendaRecusada(
+  carrinho: Pick<StoreDoCarrinho, 'restaurar' | 'getState'>,
+  pendentes: Pick<StoreDeVendasPendentes, 'removerRejeitada'>,
+  recusada: VendaRejeitadaSync,
+): Promise<boolean> {
+  if (carrinho.getState().itens.length > 0) {
+    const substituir = await confirmDialog({
+      title: t('shell.offline.substituirTitulo'),
+      message: t('shell.offline.substituirMensagem'),
+      confirmText: t('shell.offline.substituirConfirmar'),
+      cancelText: t('shell.offline.substituirCancelar'),
+    });
+    if (!substituir) return false;
+  }
+  restaurarRascunhoNoCarrinho(carrinho, recusada.rascunho);
+  pendentes.removerRejeitada(recusada.id);
+  return true;
 }
 
 // ——— Reconciliação depois de recarregar (F11-T03; AF-03, DoD-18; plano §4.6, passo 7) ———

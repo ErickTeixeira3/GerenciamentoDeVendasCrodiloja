@@ -10,6 +10,7 @@ import { estoqueAplicadoDaVendaV2, previaDaEdicaoV2 } from '../../../dominio/est
 import type { VendaListada } from '../../../dominio/historicoV2';
 import type {
   AjusteDaVendaV2,
+  ComissaoDaVendaV2,
   ContextoPrecoV2,
   EstoqueAplicadoV2,
   ReferenciaVersionadaV2,
@@ -29,6 +30,14 @@ export const ajustesGravados = (venda: VendaListada): AjusteDaVendaV2[] =>
     baseCentavos: inteiro(a.baseCentavos),
     valorCentavos: inteiro(a.valorCentavos),
     automatico: a.automatico === true,
+  }));
+
+/** As comissões gravadas na venda, para o modo legado preservá-las com o valor (F15-T05.b, AF-60). */
+export const comissoesGravadas = (venda: VendaListada): ComissaoDaVendaV2[] =>
+  venda.comissoes.map((c) => ({
+    ...c,
+    baseCentavos: inteiro(c.baseCentavos),
+    valorCentavos: inteiro(c.valorCentavos),
   }));
 
 /**

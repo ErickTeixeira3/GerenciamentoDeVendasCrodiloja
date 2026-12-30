@@ -679,7 +679,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Se foi editado, o valor manual é sobrescrito sempre que o automático **aumenta**. **[DECIDIR M6]**
   - Carrinho vazio reseta tudo.
   - **Mudou na F7-T02 (R-0144; D-09, D-31, M6 corrigido):** o campo é só do desconto manual, que começa vazio, soma aos automáticos e nunca é sobrescrito. Os automáticos (promoções, regra da origem e forma de pagamento) aparecem numa lista própria, na ordem da cascata.
-- [ ] **PDVVEN-14** Botão "⚡ Auto (R$ X)" restaura o automático. Aparece quando o desconto foi editado à mão e o automático é maior que 0. **Mudou na F7-T02 (R-0144; D-12):** o botão saiu. Cada desconto automático tem um interruptor, e "Desligar todos"/"Religar todos" vale para a lista.
+- [ ] **PDVVEN-14** Botão "⚡ Auto (R$ X)" restaura o automático. Aparece quando o desconto foi editado à mão e o automático é maior que 0. **Mudou na F7-T02 (R-0144; D-12):** o botão saiu. Cada desconto automático tem um interruptor, e "Desligar todos"/"Religar todos" vale para a lista. **Mudou na F15-T05.b (R-0263; AF-68):** no celular deitado, os interruptores continuam na tela com todos desligados.
 - [ ] **PDVVEN-15** Botão "⚡ Aplicar X% / R$ X": aparece quando a regra tem `descontoPadrao.valor > 0` e o desconto atual é 0.
   - Aplica o tipo e o valor da regra e marca a origem como `REGRA_ORIGEM`.
   - Toast "Desconto padrão da regra aplicado!".
@@ -729,7 +729,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Modal "Venda Registrada!" com a forma de pagamento, "(N itens)", o total e o botão "Nova Venda (Próximo Cliente)".
   - Toast de sucesso, `clearCart` e o bottom sheet fecha.
   - **Mudou na F7-T10 e na F9-T05 (R-0151, R-0170):** "DÉBITO" e "CRÉDITO" com acento; sem rede, o modal mostra "Pendente de envio".
-- [ ] **PDVVEN-28** Erro: toast "Houve um erro ao registrar a venda: {msg}". O carrinho é mantido. **Mudou no R-0065 (A6; texto acrescentado no R-0117):** sem rede, a venda é aceita na hora no aparelho e sobe quando a rede volta; o toast de erro aparece quando a gravação no aparelho falha. A recusa do servidor só vai para o console. **Mudou na F9-T05 e na F11-T03 (R-0170, R-0186):** a venda recusada pelo servidor aparece num aviso no topo, com "Restaurar no carrinho" e "Dispensar", e vai para o `ErrosApp`.
+- [ ] **PDVVEN-28** Erro: toast "Houve um erro ao registrar a venda: {msg}". O carrinho é mantido. **Mudou no R-0065 (A6; texto acrescentado no R-0117):** sem rede, a venda é aceita na hora no aparelho e sobe quando a rede volta; o toast de erro aparece quando a gravação no aparelho falha. A recusa do servidor só vai para o console. **Mudou na F9-T05 e na F11-T03 (R-0170, R-0186):** a venda recusada pelo servidor aparece num aviso no topo, com "Restaurar no carrinho" e "Dispensar", e vai para o `ErrosApp`. **Mudou na F15-T05.b (R-0263; AF-68):** com itens no carrinho, "Restaurar no carrinho" pergunta antes de substituí-los.
 - [ ] **PDVVEN-29** Não são resetados após a venda: forma de pagamento, busca, filtros e expansão dos chips.
 - [ ] **PDVVEN-36** A venda do carrinho tem um id desde o 1º item, guardado no rascunho do aparelho: o mesmo id enquanto houver itens, e o carrinho vazio fica sem id. Enviar de novo a mesma venda (o carrinho não chegou a ser limpo depois da gravação, como numa queda do app) não cria outra: aparece o aviso "Esta venda já estava registrada. O carrinho foi limpo." e o carrinho é limpo como depois de uma venda. A venda recusada pelo servidor volta ao carrinho com o id dela. Os itens postos durante a gravação ficam no carrinho, com um id novo. **Novo na F13-T05 (AF-27; plano §4.6, passo 1):** antes, o id nascia na gravação, e um reenvio criava outra venda.
 
@@ -799,7 +799,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **VENEDI-02** Select de origem com as ativas em A-Z (sem opção vazia). **Mudou na F7-T04 (R-0147; S-03):** trocar a origem não muda os preços dos itens; o botão "Reaplicar preços da nova origem", que aparece na troca, os recalcula.
 - [ ] **VENEDI-03** 4 botões de forma de pagamento.
 - [ ] **VENEDI-04** Observações, salvas com `trim()`.
-- [ ] **VENEDI-05** Itens: −/qtd/+ (o − fica desabilitado com quantidade ≤ 1; valor inválido vira 1). Preço unitário com passo de 0,01; editar marca `EDICAO_MANUAL`. Botão "Remover (estornará o estoque)". Lista vazia mostra um aviso. **Mudou na F7-T04 (R-0147):** o preço editado fica com a origem `MANUAL`.
+- [ ] **VENEDI-05** Itens: −/qtd/+ (o − fica desabilitado com quantidade ≤ 1; valor inválido vira 1). Preço unitário com passo de 0,01; editar marca `EDICAO_MANUAL`. Botão "Remover (estornará o estoque)". Lista vazia mostra um aviso. **Mudou na F7-T04 (R-0147):** o preço editado fica com a origem `MANUAL`. **Mudou na F15-T05.b (R-0263; AF-61):** a quantidade é sempre um inteiro; a parte decimal digitada é cortada.
 - [ ] **VENEDI-06** Adicionar produto:
   - Busca por nome com `autoFocus`, até 15 resultados (A-Z quando a busca está vazia).
   - Mostra o estoque legado e o preço de tabela. Inclui inativos. **[BUG M19]**
@@ -875,7 +875,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
   - Preço (obrigatório) e custo, com máscara de centavos.
   - "Estoque Atual": `type=number`, sufixo "un", vermelho se negativo. Aceita negativo e decimal.
   - Switch de status.
-  - **Mudou na F7-T08 (R-0149; A4 corrigido):** "Estoque Atual" não é mais um campo do formulário. O produto novo começa com 0; na edição, "Definir estoque" escolhe o depósito e grava na hora, só com números inteiros.
+  - **Mudou na F7-T08 (R-0149; A4 corrigido):** "Estoque Atual" não é mais um campo do formulário. O produto novo começa com 0; na edição, "Definir estoque" escolhe o depósito e grava na hora, só com números inteiros. **Mudou na F15-T05.b (R-0263; AF-61):** o campo vazio é recusado com aviso; antes, valia 0.
 - [ ] **PROD-19** Validação: "Informe o nome do produto e um preço de venda válido!". O custo não é validado.
 - [ ] **PROD-20** Botão "Salvando..." / "Atualizar Produto" / "Cadastrar Produto". Enter submete. Fecha só se der certo. Payload com `previousProduct` para o diff do log.
 

@@ -40,7 +40,8 @@ function ControleDefinir({ produto, deps }: { readonly produto: ProdutoDaTela; r
   };
 
   const aplicar = async () => {
-    const novo = Number(valor);
+    // O campo vazio não é 0: sem isto, apagar o número e aplicar zerava o saldo (F15-T05.b, AF-61).
+    const novo = valor.trim() === '' ? NaN : Number(valor);
     if (!Number.isInteger(novo)) {
       toast.warning(t('estoque.ajuste.invalido'));
       return;

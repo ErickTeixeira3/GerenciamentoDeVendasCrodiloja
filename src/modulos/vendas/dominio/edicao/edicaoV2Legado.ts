@@ -81,6 +81,8 @@ export interface EntradaDaEdicaoV2 {
   readonly descontosDesligados: readonly string[];
   readonly descontoEditadoManualmente: boolean;
   readonly ajustesOriginais?: readonly AjusteDaVendaV2[];
+  /** As comissões gravadas, mantidas com o valor quando a regra não tem comissão (F15-T05.b, AF-60). */
+  readonly comissoesOriginais?: readonly ComissaoDaVendaV2[];
   readonly contexto: ContextoDoCalculoDaEdicaoV2;
 }
 
@@ -149,9 +151,10 @@ export function itemEditavelNovo(
   };
 }
 
+/** A quantidade é um inteiro de pelo menos 1 (D-33): a parte decimal digitada é cortada (F15-T05.b, AF-61). */
 export const alterarQuantidadeEditavel = (item: ItemEditavelV2, quantidade: number): ItemEditavelV2 => ({
   ...item,
-  quantidade: Math.max(1, Number(quantidade) || 1),
+  quantidade: Number.isSafeInteger(Math.trunc(quantidade)) ? Math.max(1, Math.trunc(quantidade)) : 1,
 });
 
 export const alterarPrecoEditavel = (item: ItemEditavelV2, precoCentavos: Centavos): ItemEditavelV2 => ({
@@ -188,10 +191,11 @@ export function reaplicarPrecosDaOrigem(
   });
 }
 
+/** A comissão da regra sobre o total; sem regra com comissão, a gravada (`preservar`), com as linhas dela, ou zero. */
 export function comissaoParaCalculo(
   regra: RegraDePreco | null,
   totalCentavos: Centavos,
-  preservar?: Centavos,
+  preservar?: { readonly valorCentavos: Centavos; readonly comissoes: readonly ComissaoDaVendaV2[] },
 ): { readonly comissoes: ComissaoDaVendaV2[]; readonly comissaoCentavos: Centavos } {
   const cfg = regra?.comissao ?? null;
   if (regra && cfg) {
@@ -210,8 +214,10 @@ export function comissaoParaCalculo(
       ],
     };
   }
-  const valor = preservar ?? ZERO;
-  return { comissaoCentavos: valor, comissoes: [] };
+  return {
+    comissaoCentavos: preservar?.valorCentavos ?? ZERO,
+    comissoes: (preservar?.comissoes ?? []).map((c) => ({ ...c })),
+  };
 }
 
 export function custoELucro(
@@ -278,7 +284,9 @@ export function calcularModoLegado(entrada: EntradaDaEdicaoV2): ResultadoDaEdica
   const { comissoes, comissaoCentavos } = comissaoParaCalculo(
     entrada.contexto.regra,
     totalCentavos,
-    origemTrocada ? ZERO : entrada.comissaoOriginalCentavos,
+    origemTrocada
+      ? undefined
+      : { valorCentavos: entrada.comissaoOriginalCentavos, comissoes: entrada.comissoesOriginais ?? [] },
   );
   const liquidoCentavos = subtrair(totalCentavos, taxaCentavos);
 
