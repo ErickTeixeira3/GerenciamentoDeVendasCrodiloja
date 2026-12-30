@@ -33,6 +33,10 @@ function fontes() {
     buscarPagina: vi.fn<FonteDeHistoricoPaginado['buscarPagina']>(() =>
       Promise.resolve({ vendas: [VENDA], proximoCursor: null, temMais: false }),
     ),
+    ouvirPrimeiraPagina: vi.fn<FonteDeHistoricoPaginado['ouvirPrimeiraPagina']>((_filtro, aoMudar) => {
+      aoMudar({ vendas: [VENDA], proximoCursor: null, temMais: false });
+      return () => undefined;
+    }),
     contar: vi.fn<FonteDeHistoricoPaginado['contar']>(() => Promise.resolve(1)),
     listarParaCalculo: vi.fn<FonteDeHistoricoPaginado['listarParaCalculo']>(() => Promise.resolve([VENDA])),
   };
@@ -72,15 +76,14 @@ describe('useHistorico: a página ouvida (F14-T04.d, AF-50)', () => {
   it('a página ouvida chega sozinha; uma mudança nos resumos recalcula só os indicadores', async () => {
     const f = fontes();
     let entregar: (pagina: PaginaDeVendas) => void = () => undefined;
-    const ouvir = vi.fn<NonNullable<FonteDeHistoricoPaginado['ouvirPrimeiraPagina']>>((_filtro, aoMudar) => {
+    vi.mocked(f.paginada.ouvirPrimeiraPagina).mockImplementation((_filtro, aoMudar) => {
       entregar = aoMudar;
       return () => undefined;
     });
-    const paginada: FonteDeHistoricoPaginado = { ...f.paginada, ouvirPrimeiraPagina: ouvir };
     const { result } = renderHook(() =>
       useHistorico({
         ...ENTRADA,
-        fontePaginada: paginada,
+        fontePaginada: f.paginada,
         fonteIndicadores: f.indicadores,
         observarMudancas: f.observar,
       }),
@@ -95,13 +98,17 @@ describe('useHistorico: a página ouvida (F14-T04.d, AF-50)', () => {
     expect(f.paginada.buscarPagina).not.toHaveBeenCalled();
     expect(result.current.carregando).toBe(false);
 
-    // Um filtro que a fonte não ouve volta à página consultada, relida a cada mudança, como antes.
-    ouvir.mockReturnValue(null);
+    // [AF-63 corrigido] Com filtros combinados, a página também é ouvida, e os indicadores, que saem das mesmas vendas,
+    // são refeitos com ela. Antes, a página e o período inteiro eram consultados de novo a cada mudança.
     act(() => result.current.escolherOrigem('o1'));
-    await waitFor(() => expect(f.paginada.buscarPagina).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(result.current.carregando).toBe(false));
-    f.mudou();
-    await waitFor(() => expect(f.paginada.buscarPagina).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(f.indicadores.calcular).toHaveBeenCalledTimes(3));
+    expect(result.current.carregando).toBe(true);
+    act(() => entregar({ vendas: [VENDA], proximoCursor: null, temMais: false, doPeriodoOuvido: true }));
+    await waitFor(() => expect(f.indicadores.calcular).toHaveBeenCalledTimes(4));
+    act(() => entregar({ vendas: [], proximoCursor: null, temMais: false, doPeriodoOuvido: true }));
+    await waitFor(() => expect(f.indicadores.calcular).toHaveBeenCalledTimes(5));
+    expect(result.current.filtradas).toEqual([]);
+    expect(f.paginada.buscarPagina).not.toHaveBeenCalled();
   });
 });
 
@@ -111,7 +118,8 @@ describe('useHistorico: a leitura que falha mostra o motivo (F14-T05, AF-51)', (
     const semRede = erroApp('rede.indisponivel');
     let falharAoOuvir: (erro: unknown) => void = () => undefined;
     let entregar: (pagina: PaginaDeVendas) => void = () => undefined;
-    const ouvir = vi.fn<NonNullable<FonteDeHistoricoPaginado['ouvirPrimeiraPagina']>>((_filtro, aoMudar, aoFalhar) => {
+    const ouvir = vi.mocked(f.paginada.ouvirPrimeiraPagina);
+    ouvir.mockImplementation((_filtro, aoMudar, aoFalhar) => {
       entregar = aoMudar;
       falharAoOuvir = aoFalhar;
       return () => undefined;
@@ -124,11 +132,10 @@ describe('useHistorico: a leitura que falha mostra o motivo (F14-T05, AF-51)', (
       aoFalhar(semRede);
       return () => undefined;
     });
-    const paginada: FonteDeHistoricoPaginado = { ...f.paginada, ouvirPrimeiraPagina: ouvir };
     const { result } = renderHook(() =>
       useHistorico({
         ...ENTRADA,
-        fontePaginada: paginada,
+        fontePaginada: f.paginada,
         fonteIndicadores: f.indicadores,
         observarMudancas: observar,
       }),
@@ -149,23 +156,28 @@ describe('useHistorico: a leitura que falha mostra o motivo (F14-T05, AF-51)', (
     erroNoConsole.mockRestore();
   });
 
-  it('a página consultada que falha dá o motivo; a seguinte que falha fica com as já carregadas', async () => {
+  it('a página seguinte que falha fica com as já carregadas, e "Carregar mais" tenta de novo', async () => {
     const f = fontes();
-    const semRede = erroApp('rede.indisponivel');
-    vi.mocked(f.paginada.buscarPagina)
-      .mockRejectedValueOnce(semRede)
-      .mockResolvedValueOnce({ vendas: [VENDA], proximoCursor: 'c1', temMais: true })
-      .mockRejectedValueOnce(semRede);
+    vi.mocked(f.paginada.ouvirPrimeiraPagina).mockImplementation((_filtro, aoMudar) => {
+      aoMudar({ vendas: [VENDA], proximoCursor: 'c1', temMais: true });
+      return () => undefined;
+    });
+    vi.mocked(f.paginada.buscarPagina).mockRejectedValueOnce(erroApp('rede.indisponivel'));
     const { result } = renderHook(() => useHistorico({ ...ENTRADA, fontePaginada: f.paginada }));
-    await waitFor(() => expect(result.current.erro).toBe('Falha de conexão. Verifique sua internet.'));
-    act(() => result.current.tentarDeNovo());
-    await waitFor(() => expect(result.current.filtradas.map((v) => v.id)).toEqual(['v1']));
-    expect(result.current.erro).toBeNull();
     await act(async () => result.current.carregarMais());
+    expect(f.paginada.buscarPagina).toHaveBeenCalledWith(expect.anything(), { cursor: 'c1' });
     expect(result.current.filtradas.map((v) => v.id)).toEqual(['v1']);
     expect(result.current.carregandoMais).toBe(false);
     expect(result.current.temMais).toBe(true);
     expect(result.current.erro).toBeNull();
+    vi.mocked(f.paginada.buscarPagina).mockResolvedValueOnce({
+      vendas: [{ ...VENDA, id: 'v2' }],
+      proximoCursor: null,
+      temMais: false,
+    });
+    await act(async () => result.current.carregarMais());
+    expect(result.current.filtradas.map((v) => v.id)).toEqual(['v1', 'v2']);
+    expect(result.current.temMais).toBe(false);
   });
 });
 

@@ -238,8 +238,6 @@ describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, 
         falhar(colecao) ? Promise.reject(semRede) : sessao.leitor.consultarColecao(colecao, filtros),
       lerDoServidor: async (alvo: Parameters<typeof sessao.leitor.lerDoServidor>[0]) =>
         falhar(alvo.colecao) ? Promise.reject(semRede) : sessao.leitor.lerDoServidor(alvo),
-      consultarNoServidor: async (colecao: string) =>
-        falhar(colecao) ? Promise.reject(semRede) : sessao.leitor.consultarNoServidor(colecao),
     });
     expect(await repoComLeitor(falhando((c) => c === CHAVES.empresas)).carregar()).toEqual({
       ok: false,

@@ -1,7 +1,13 @@
 // Participações v2 no emulador (F6-T02.b, F6-T02.f): o `collectionGroup` dos `Membros` pelo `uid`, a empresa tirada
 // do caminho e as lojas de `situacaoLojas`, com o SDK de verdade e `firestore.rules` v2 ativas. Dados sintéticos.
 import { deleteApp, initializeApp } from 'firebase/app';
-import { connectFirestoreEmulator, initializeFirestore, memoryLocalCache, terminate } from 'firebase/firestore';
+import {
+  connectFirestoreEmulator,
+  disableNetwork,
+  initializeFirestore,
+  memoryLocalCache,
+  terminate,
+} from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { resolverPermissoes } from '@plataforma/acesso/acesso';
 import { criarLeituraDasParticipacoesFirestore } from '@plataforma/infra/participacoes/firestore';
@@ -45,6 +51,30 @@ afterAll(async () => {
 beforeEach(() => limparEmulador());
 
 describe('participações v2 no Firestore', () => {
+  it('[AF-62 corrigido] sem rede e sem nada no aparelho, a conta não vira "sem acesso": a falha vem com o motivo', async () => {
+    const appSemRede = initializeApp({ projectId: projeto, apiKey: 'chave-do-emulador' }, 'participacoes-v2-sem-rede');
+    const dbSemRede = initializeFirestore(appSemRede, { localCache: memoryLocalCache() });
+    connectFirestoreEmulator(dbSemRede, emuladores.firestore.host, emuladores.firestore.port, {
+      mockUserToken: { sub: CONTA.uid, email: CONTA.email },
+    });
+    try {
+      const fonte = (admin: boolean) =>
+        criarParticipacoesV2(criarLeituraDasParticipacoesFirestore(dbSemRede, caminhos, chaves), () =>
+          Promise.resolve(admin),
+        );
+      await disableNetwork(dbSemRede);
+      for (const admin of [false, true]) {
+        expect(await fonte(admin).daConta(CONTA.uid)).toMatchObject({
+          ok: false,
+          erro: { codigo: 'rede.indisponivel' },
+        });
+      }
+    } finally {
+      await terminate(dbSemRede);
+      await deleteApp(appSemRede);
+    }
+  });
+
   it('acha os membros da conta em várias empresas, com as lojas da empresa onde tem papel na empresa', async () => {
     const membro = (papelEmpresa: 'titular' | null, lojas: Record<string, 'vendedor'>) => ({
       ...metaV2(),

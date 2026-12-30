@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SEM_CATEGORIA } from '@modulos/catalogo/publico/dominio';
 import type { FonteDeHistoricoPaginado } from '@modulos/vendas/publico/aplicacao';
 import { TODAS_AS_ORIGENS } from '@modulos/vendas/publico/dominio';
+import { erroApp } from '@plataforma/dominio/erros';
 import { criarRelogioManual } from '@plataforma/infra/adaptadores';
 import { resumoDeDados } from '../dominio/agregacaoResumos';
 import type { ResumoDoDia } from '../dominio/resumoDoDia';
@@ -33,6 +34,7 @@ function criarMock(
     buscarPagina: vi.fn<FonteDeHistoricoPaginado['buscarPagina']>(() =>
       Promise.resolve({ vendas: [], proximoCursor: null, temMais: false }),
     ),
+    ouvirPrimeiraPagina: vi.fn<FonteDeHistoricoPaginado['ouvirPrimeiraPagina']>(() => () => undefined),
     contar: vi.fn<FonteDeHistoricoPaginado['contar']>(() => Promise.resolve(1)),
     listarParaCalculo: vi.fn<FonteDeHistoricoPaginado['listarParaCalculo']>(() =>
       // F13-T06: a consulta entrega a venda listada (`VendaListada`), com os mesmos valores de antes (o subtotal e o
@@ -109,8 +111,9 @@ describe('criarServicosDeRelatorios (F9-T02, F9-T03)', () => {
       colecoes: [],
     };
     const local = await servicos.indicadores.calcular(filtroLocal);
-    // F14-T04.c (AF-50): os indicadores não leem custos; o lucro é à parte, sob pedido.
-    expect(vendas.listarParaCalculo).toHaveBeenCalledWith(filtroLocal, { veCusto: false });
+    // F14-T04.c (AF-50): os indicadores não leem custos; o lucro é à parte, sob pedido. F15-T05.c (AF-63): saem das
+    // vendas que a tela já ouve, também as que só o aparelho tem.
+    expect(vendas.listarParaCalculo).toHaveBeenCalledWith(filtroLocal, { veCusto: false, doAparelho: true });
     expect(local).not.toHaveProperty('lucroCentavos');
   });
 
@@ -218,6 +221,57 @@ describe('criarServicosDeRelatorios (F9-T02, F9-T03)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('F15-T05.c (AF-62): sem rede, os indicadores saem do que o aparelho tem do período, e nunca de um vazio', async () => {
+    vi.useFakeTimers();
+    try {
+      const { resumos, servicos } = criarMock();
+      const semRede = erroApp('rede.indisponivel');
+      vi.mocked(resumos.consultarPeriodo).mockRejectedValue(semRede);
+      let entregar: (lista: readonly ResumoDoDia[], sincronizado: boolean) => void = () => undefined;
+      vi.mocked(resumos.ouvirPeriodo).mockImplementation((_inicio, _fim, aoMudar) => {
+        entregar = aoMudar;
+        return () => undefined;
+      });
+      const nada = () => undefined;
+      servicos.ouvirMudancas('2026-12-01', '2026-12-17', nada, nada);
+      const filtro = {
+        origemId: TODAS_AS_ORIGENS,
+        inicio: '2026-12-01',
+        fim: '2026-12-17',
+        categorias: [],
+        colecoes: [],
+      };
+      entregar([], false);
+      const vazio = servicos.indicadores.calcular(filtro).catch((erro: unknown) => erro);
+      await vi.advanceTimersByTimeAsync(ESPERA_DO_RETRATO_MS);
+      expect(await vazio).toBe(semRede);
+
+      entregar([resumoDeDados({ vendas: 2, itensQtd: 3, totalCentavos: 5000, subtotalTabelaCentavos: 5000 })], false);
+      const doAparelho = servicos.indicadores.calcular(filtro);
+      await vi.advanceTimersByTimeAsync(ESPERA_DO_RETRATO_MS);
+      expect(await doAparelho).toMatchObject({ faturamentoCentavos: 5000, pedidos: 2 });
+
+      // Outra falha (a cota, por exemplo) sobe com o motivo.
+      const cota = erroApp('cota.esgotada');
+      vi.mocked(resumos.consultarPeriodo).mockRejectedValue(cota);
+      const semCota = servicos.indicadores.calcular(filtro).catch((erro: unknown) => erro);
+      await vi.advanceTimersByTimeAsync(ESPERA_DO_RETRATO_MS);
+      expect(await semCota).toBe(cota);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('F15-T05.c (AF-62): sem rede, a ordem das categorias do PDV falha e não fica gravada para o dia', async () => {
+    const { resumos, servicos } = criarMock();
+    const semRede = erroApp('rede.indisponivel');
+    vi.mocked(resumos.consultarPeriodo).mockRejectedValueOnce(semRede);
+    const agora = new Date('2026-12-17T15:00:00Z');
+    await expect(servicos.rankingCategorias.obterRanking(agora)).rejects.toBe(semRede);
+    expect(resumos.gravarCacheRanking).not.toHaveBeenCalled();
+    expect(await servicos.rankingCategorias.obterRanking(agora)).toEqual({ c1: 2 });
   });
 
   it('ranking de categorias do PDV lê resumos dos últimos 6 meses e usa cache diário', async () => {

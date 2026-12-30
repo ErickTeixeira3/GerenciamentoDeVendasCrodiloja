@@ -105,7 +105,6 @@ describe('leitura conferida', () => {
     expect((await leitor.lerDocumento({ ...alvo, versao: 1 }))?.['apelido']).toBe('Caneca');
     expect((await leitor.lerVersaoVigente(alvo, new Date('2026-12-28T00:00:00Z')))?.['apelido']).toBe('Caneca');
     expect(apelidos(await leitor.consultarColecao(CHAVE, []))).toEqual(['Caneca']);
-    expect(apelidos(await leitor.consultarNoServidor(CHAVE))).toEqual(['Caneca']);
     const pagina = await leitor.consultarColecaoPaginada(CHAVE, { filtros: [], limite: 10 });
     expect([apelidos(pagina.documentos), pagina.temMais]).toEqual([['Caneca'], false]);
     const ouvida = await primeiro<PaginaDeDocumentos>((f) =>

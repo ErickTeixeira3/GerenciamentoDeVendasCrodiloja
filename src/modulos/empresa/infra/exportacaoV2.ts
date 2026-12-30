@@ -25,7 +25,7 @@ const VERSOES_POR_VEZ = 50;
 
 async function documentosDe(leitor: Leitor, d: DeclaracaoDeColecao): Promise<readonly DocumentoExportado[]> {
   const chave = chaveDaColecao(d);
-  if (!d.documento) return leitor.consultarNoServidor(chave);
+  if (!d.documento) return leitor.consultarColecao(chave, []);
   const dados = await leitor.lerDoServidor({ colecao: chave });
   return dados ? [{ id: d.documento, dados }] : [];
 }

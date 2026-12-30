@@ -1,7 +1,9 @@
 // Leitura dos dados da sessão (F3-T03, F7-T04, F7-T07, F9-T01, F9-T02, F11-T05; D-72, D-75): ouvir coleções/filtros
 // (também só no cache, ou sabendo se o resultado está em dia com o servidor), ler versões históricas (`Versoes/{n}` ou
-// `vigenteDesde <= em`), consultar com paginação/contagem e ler do cache. Sem rede, a leitura usa o cache; fora dele, falha
-// com `rede.indisponivel`, e nunca devolve "não existe" ou vazio no lugar da falha (F14-T05, AF-31, AF-51).
+// `vigenteDesde <= em`), consultar com paginação/contagem e ler do cache. Sem rede, a leitura de um documento usa o cache;
+// fora dele, falha com `rede.indisponivel`, e nunca devolve "não existe" no lugar da falha (F14-T05, AF-31, AF-51). Desde a
+// F15-T05.c (AF-62), a consulta e a contagem só valem com a resposta do servidor: sem rede, falham, porque o aparelho pode
+// ter só uma parte. Quem aceita o que o aparelho tem ouve a consulta, que diz se está em dia, ou lê do cache.
 import {
   collection,
   doc,
@@ -9,7 +11,6 @@ import {
   getDoc,
   getDocFromCache,
   getDocFromServer,
-  getDocs,
   getDocsFromCache,
   getDocsFromServer,
   limit,
@@ -66,13 +67,14 @@ export interface Leitor {
   ): () => void;
   /**
    * Como `ouvirColecaoComFiltros`, dizendo também se o resultado já está em dia com o servidor (`sincronizado`), e não
-   * só com o cache (F11-T05): um aviso a mais quando só isso muda.
+   * só com o cache (F11-T05): um aviso a mais quando só isso muda. A `ordem` é também a do índice que a consulta usa.
    */
   ouvirFiltrosComSincronia(
     chave: string,
     filtros: readonly FiltroDeLeitura[],
     aoMudar: (documentos: readonly DocumentoLido[], sincronizado: boolean) => void,
     aoFalhar: AoFalhar,
+    ordem?: OrdemDaLeitura | null,
   ): () => void;
   ouvirDocumento(alvo: Alvo, aoMudar: (dados: Dados | null) => void, aoFalhar: AoFalhar): () => void;
   /** O documento (ou versão `alvo.versao`) como está no cache do aparelho, sem ir à rede; fora do cache, `null`. */
@@ -92,31 +94,29 @@ export interface Leitor {
    * (caso de entidades migradas após vendas antigas) e, na falta, o documento atual.
    */
   lerVersaoVigente(alvo: Alvo, em: Date): Promise<Dados | null>;
-  /** Consulta uma coleção com filtros, ordenação e limite opcionais (usada em `MovimentosEstoque`, F7-T07). */
+  /**
+   * Consulta uma coleção com filtros, ordenação e limite opcionais (F7-T07), só com a resposta do servidor: sem rede,
+   * falha com `rede.indisponivel` (F15-T05.c, AF-62).
+   */
   consultarColecao(
     chave: string,
     filtros: readonly FiltroDeLeitura[],
     ordem?: OrdemDaLeitura | null,
     limite?: number,
   ): Promise<readonly DocumentoLido[]>;
-  /**
-   * A coleção inteira, só do servidor (F15-T02.b, AF-56): sem rede, falha com `rede.indisponivel`. Para o que não pode
-   * sair só com o que o aparelho tem, como a exportação.
-   */
-  consultarNoServidor(chave: string): Promise<readonly DocumentoLido[]>;
-  /** Consulta paginada por cursor (`startAfter` no Firestore; `id` do último doc em memória). */
+  /** Consulta paginada por cursor (`startAfter` no Firestore; `id` do último doc em memória), só do servidor. */
   consultarColecaoPaginada(chave: string, opcoes: OpcoesDeConsultaPaginada): Promise<PaginaDeDocumentos>;
   /**
    * Ouve a primeira página da consulta (sem cursor), com o mesmo cursor da seguinte (F14-T04.d, AF-50): depois do
-   * 1º retrato, o servidor só cobra o que entra ou muda na página.
+   * 1º retrato, o servidor só cobra o que entra ou muda na página. `sincronizado` diz se ela está em dia com o servidor.
    */
   ouvirPagina(
     chave: string,
     opcoes: OpcoesDeConsultaPaginada,
-    aoMudar: (pagina: PaginaDeDocumentos) => void,
+    aoMudar: (pagina: PaginaDeDocumentos, sincronizado: boolean) => void,
     aoFalhar: AoFalhar,
   ): () => void;
-  /** Contagem no servidor com `getCountFromServer` (1 leitura por consulta); sem rede, conta o que está no cache. */
+  /** Contagem no servidor com `getCountFromServer` (1 leitura por consulta); sem rede, falha com `rede.indisponivel`. */
   contarColecao(chave: string, filtros?: readonly FiltroDeLeitura[]): Promise<number>;
   /**
    * Os documentos da coleção que estão no cache do aparelho, sem ir à rede (F6-T02.e: as promoções ativas no registro
@@ -147,15 +147,14 @@ export const caminhoDoAlvo = (caminhos: CaminhosDeLeitura, alvo: Alvo): string =
     ? caminhos.versao(alvo.colecao, alvo.id, alvo.versao)
     : caminhos.documento(alvo.colecao, alvo.id);
 
+/** Sem rede, o `getDocs` não falha: devolve o que o aparelho tem, vazio ou só uma parte (F15-T05.c, AF-62). */
 async function consultarSnapshots(q: Query, origem: string): Promise<readonly QueryDocumentSnapshot[]> {
   try {
-    const snap = await getDocs(q);
+    const snap = await getDocsFromServer(q);
     medirLeitura(origem, snap);
     return snap.docs;
   } catch (causa) {
-    const traduzido = erroDoFirebase(causa);
-    if (traduzido.codigo !== 'rede.indisponivel') throw traduzido;
-    return (await doCache(() => getDocsFromCache(q), traduzido)).docs;
+    throw erroDoFirebase(causa);
   }
 }
 
@@ -234,8 +233,8 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
-    ouvirFiltrosComSincronia(chave, filtros, aoMudar, aoFalhar) {
-      const restricoes = montarRestricoesFirestore(filtros, null);
+    ouvirFiltrosComSincronia(chave, filtros, aoMudar, aoFalhar, ordem = null) {
+      const restricoes = montarRestricoesFirestore(filtros, ordem);
       const ref = collection(db, caminhos.colecao(chave));
       return onSnapshot(
         restricoes.length > 0 ? query(ref, ...restricoes) : ref,
@@ -289,15 +288,6 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       const ref = collection(db, caminhos.colecao(chave));
       return consultarQuery(restricoes.length > 0 ? query(ref, ...restricoes) : ref, chave);
     },
-    async consultarNoServidor(chave) {
-      try {
-        const snap = await getDocsFromServer(collection(db, caminhos.colecao(chave)));
-        medirLeitura(chave, snap);
-        return snap.docs.map((d) => ({ id: d.id, dados: dadosDoSnapshot(d) }));
-      } catch (causa) {
-        throw erroDoFirebase(causa);
-      }
-    },
     async consultarColecaoPaginada(chave, { filtros, ordem = null, limite, cursor = null }) {
       const tamanho = Math.max(1, Math.floor(limite));
       const restricoes = montarRestricoesFirestore(filtros, ordem, tamanho + 1, cursor);
@@ -309,7 +299,13 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
       const restricoes = montarRestricoesFirestore(filtros, ordem, tamanho + 1);
       return onSnapshot(
         query(collection(db, caminhos.colecao(chave)), ...restricoes),
-        medido(chave, (snap) => aoMudar(paginaDosDocumentos(snap.docs, tamanho, dadosDoSnapshot, (d) => d))),
+        { includeMetadataChanges: true },
+        medido(chave, (snap) =>
+          aoMudar(
+            paginaDosDocumentos(snap.docs, tamanho, dadosDoSnapshot, (d) => d),
+            !snap.metadata.fromCache,
+          ),
+        ),
         (causa) => aoFalhar(erroDoFirebase(causa)),
       );
     },
@@ -322,9 +318,7 @@ export function criarLeitorFirestore(db: Firestore, caminhos: CaminhosDeLeitura)
         medirContagem(chave, snap.data().count);
         return snap.data().count;
       } catch (causa) {
-        const traduzido = erroDoFirebase(causa);
-        if (traduzido.codigo !== 'rede.indisponivel') throw traduzido;
-        return (await doCache(() => getDocsFromCache(q), traduzido)).size;
+        throw erroDoFirebase(causa);
       }
     },
     async lerColecaoDoCache(chave) {

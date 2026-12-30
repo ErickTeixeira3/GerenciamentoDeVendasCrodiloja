@@ -21,16 +21,25 @@ export async function coletarAxe(page: Page, contexto: string): Promise<string[]
     const g = globalThis as unknown as {
       axe: { run: (doc: Document, opts?: unknown) => Promise<ResultadoAxe> };
     };
-    // Uma animação no meio (janela que surge) mudaria o contraste medido: espera todas terminarem.
-    await Promise.allSettled(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished),
-    );
-    return g.axe.run(document, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
-    });
+    // Uma animação no meio (janela ou aviso que surge) mudaria o contraste medido: espera todas terminarem e, se outra
+    // começou durante a medição, mede de novo.
+    const emAndamento = () =>
+      document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    let comecou = false;
+    const marcar = () => (comecou = true);
+    document.addEventListener('animationstart', marcar, true);
+    try {
+      for (let vez = 1; ; vez += 1) {
+        await Promise.allSettled(emAndamento().map((a) => a.finished));
+        comecou = false;
+        const medido = await g.axe.run(document, {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
+        });
+        if ((!comecou && emAndamento().length === 0) || vez === 5) return medido;
+      }
+    } finally {
+      document.removeEventListener('animationstart', marcar, true);
+    }
   })) as ResultadoAxe;
 
   const saida: string[] = [];

@@ -108,9 +108,8 @@ export function contratoDoLeitor(criar: CriarAmbiente): void {
       await amb.semear('Empresas/emp2/Lojas/loja1/Vendas/y', { n: 1 });
       expect(await consultar([])).toEqual(['a']);
       expect(await leitor.contarColecao(VENDAS)).toBe(1);
-      expect(comDatas((await leitor.consultarNoServidor(VENDAS))[0]?.dados ?? null)).toEqual({ n: 1 });
-      expect(idsDe(await leitor.consultarNoServidor(VENDAS))).toEqual(['a']);
-      expect(await leitor.consultarNoServidor('empresa/Produtos')).toEqual([]);
+      expect(comDatas((await leitor.consultarColecao(VENDAS, []))[0]?.dados ?? null)).toEqual({ n: 1 });
+      expect(await leitor.consultarColecao('empresa/Produtos', [])).toEqual([]);
     });
 
     it('a faixa sem ordem vem pela ordem do campo filtrado; o filtro de id e o campo com ponto valem', async () => {
@@ -207,6 +206,11 @@ export function contratoDoLeitor(criar: CriarAmbiente): void {
       await gravar('b', { em: DIA(2) });
       await expect.poll(tela.ultimo).toEqual({ ids: ['b'], emDia: true });
       tela.parar();
+
+      await gravar('c', { em: DIA(3) });
+      const emOrdem = acompanhar<Lista>((m, f) => leitor.ouvirFiltrosComSincronia(VENDAS, filtros, m, f, EM_DESC));
+      await expect.poll(() => idsDe(emOrdem.ultimo())).toEqual(['c', 'b']);
+      emOrdem.parar();
     });
 
     it('ouvirColecaoNoCache mostra o que o aparelho grava, também sem rede', async () => {
@@ -227,8 +231,20 @@ export function contratoDoLeitor(criar: CriarAmbiente): void {
     it('ouvirPagina entrega a primeira página, com o cursor da seguinte, e de novo a cada gravação', async () => {
       await semearVendas({ a: { em: DIA(1) }, b: { em: DIA(2) }, c: { em: DIA(3) } });
       const opcoes = { filtros: [], ordem: EM_DESC, limite: 2 };
-      const tela = acompanhar<PaginaDeDocumentos>((m, f) => leitor.ouvirPagina(VENDAS, opcoes, m, f));
+      let emDia = false;
+      const tela = acompanhar<PaginaDeDocumentos>((m, f) =>
+        leitor.ouvirPagina(
+          VENDAS,
+          opcoes,
+          (pagina, sincronizado) => {
+            emDia = sincronizado;
+            m(pagina);
+          },
+          f,
+        ),
+      );
       await expect.poll(() => idsDe(tela.ultimo()?.documentos)).toEqual(['c', 'b']);
+      await expect.poll(() => emDia).toBe(true);
       const seguinte = await leitor.consultarColecaoPaginada(VENDAS, {
         ...opcoes,
         cursor: tela.ultimo()?.proximoCursor,

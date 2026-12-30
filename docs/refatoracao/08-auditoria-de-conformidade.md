@@ -628,13 +628,13 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
 - **Onde:** `src/plataforma/infra/leitura.ts` (`consultarSnapshots`). Sem rede, o `getDocs` não falha: devolve o cache, vazio ou parcial, com `fromCache`. O código e o teste supunham uma falha.
 - **Contraria:** AF-31, AF-51 e a R-0240, que diz que a leitura falha em vez de devolver `[]`.
 - **Efeito, sem rede:** o "Calcular lucro" soma só as vendas do aparelho; a equipe, os convites e os movimentos do produto aparecem vazios ou incompletos, sem aviso; e a ordem das categorias do PDV, gravada para o dia inteiro, pode ficar errada até o dia seguinte.
-- **Tarefa:** F15-T05.c.
+- **Tarefa:** F15-T05.c. **Corrigido (R-0264).**
 
 **AF-63 · Com filtros combinados, cada venda relê a página e o período inteiro do histórico.**
 - **Onde:** `useHistorico.ts`, `agregacaoResumos.ts` (modo `local`) e `consultaVendasV2.ts`. Acontece com origem mais categoria ou coleção, com categoria mais coleção, e com "Sem categoria" ou "Sem coleção".
 - **Contraria:** plano §10 e F9-T02, que pedia uma medição antes; DoD-17.
 - **Efeito:** no pico real da loja, de 3 mil a 10 mil leituras por dia num aparelho. Na escala do §10, pode passar da cota de 50 mil. O §10 e o E2E de custo não contam esse caso.
-- **Tarefa:** F15-T05.c.
+- **Tarefa:** F15-T05.c. **Corrigido (R-0264).**
 
 **AF-64 · O "Atualizar agora" da versão mínima não atualiza o app instalado.**
 - **Onde:** `src/app/gates/VersionGate.tsx` só recarrega a página. Com o service worker ativo, a recarga traz de novo a versão antiga; quem ativa a nova é o `aplicarAtualizacao` (`src/app/pwa.ts`), chamado só pelo aviso do `AppShell`, que o gate esconde.

@@ -46,7 +46,6 @@ function criarAmbiente() {
         lerDoServidor: async () => null,
         lerVersaoVigente: async () => null,
         consultarColecao: async () => [],
-        consultarNoServidor: async () => [],
         consultarColecaoPaginada: async () => ({ documentos: [], proximoCursor: null, temMais: false }),
         ouvirPagina: () => () => undefined,
         contarColecao: async () => 0,

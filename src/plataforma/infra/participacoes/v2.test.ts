@@ -92,6 +92,19 @@ describe('participações v2', () => {
       ok: false,
       erro: { codigo: 'rede.indisponivel' },
     });
+    // F15-T05.c: o admin não precisa ser membro; sem rede e sem os membros no aparelho, entra pelas empresas guardadas.
+    const doAdmin: LeituraDasParticipacoesV2 = {
+      ...semRede,
+      empresas: () => Promise.resolve([{ id: 'e', dados: { situacaoLojas: { principal: 'ativa' } } }]),
+    };
+    expect(await criarParticipacoesV2(doAdmin, () => Promise.resolve(true)).daConta('adm')).toEqual({
+      ok: true,
+      valor: { admin: true, participacoes: [], lojasPorEmpresa: { e: ['principal'] } },
+    });
+    expect(await criarParticipacoesV2(falhando, () => Promise.resolve(true)).daConta('adm')).toMatchObject({
+      ok: false,
+      erro: { codigo: 'erro.inesperado' },
+    });
   });
 
   it('membro sem os mapas e empresa que sumiu: papéis vazios, sem lojas da empresa', async () => {

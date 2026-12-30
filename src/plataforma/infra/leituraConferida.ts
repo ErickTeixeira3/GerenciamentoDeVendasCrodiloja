@@ -113,12 +113,13 @@ export function conferirLeitor(leitor: Leitor, conferencia: ConferenciaDeLeitura
       ),
     ouvirColecaoNoCache: (chave, aoMudar, aoFalhar) =>
       leitor.ouvirColecaoNoCache(chave, (docs) => aoMudar(conferirDocumentos(conferir, chave, docs)), aoFalhar),
-    ouvirFiltrosComSincronia: (chave, filtros, aoMudar, aoFalhar) =>
+    ouvirFiltrosComSincronia: (chave, filtros, aoMudar, aoFalhar, ordem) =>
       leitor.ouvirFiltrosComSincronia(
         chave,
         filtros,
         (docs, sincronizado) => aoMudar(conferirDocumentos(conferir, chave, docs), sincronizado),
         aoFalhar,
+        ordem,
       ),
     ouvirDocumento: (alvo, aoMudar, aoFalhar) =>
       leitor.ouvirDocumento(alvo, (dados) => aoMudar(conferirDoAlvo(conferir, alvo, dados)), aoFalhar),
@@ -132,7 +133,6 @@ export function conferirLeitor(leitor: Leitor, conferencia: ConferenciaDeLeitura
     },
     consultarColecao: async (chave, filtros, ordem, limite) =>
       conferirDocumentos(conferir, chave, await leitor.consultarColecao(chave, filtros, ordem, limite)),
-    consultarNoServidor: async (chave) => conferirDocumentos(conferir, chave, await leitor.consultarNoServidor(chave)),
     consultarColecaoPaginada: async (chave, opcoes) => {
       const pagina = await leitor.consultarColecaoPaginada(chave, opcoes);
       return { ...pagina, documentos: conferirDocumentos(conferir, chave, pagina.documentos) };
@@ -141,7 +141,8 @@ export function conferirLeitor(leitor: Leitor, conferencia: ConferenciaDeLeitura
       leitor.ouvirPagina(
         chave,
         opcoes,
-        (pagina) => aoMudar({ ...pagina, documentos: conferirDocumentos(conferir, chave, pagina.documentos) }),
+        (pagina, sincronizado) =>
+          aoMudar({ ...pagina, documentos: conferirDocumentos(conferir, chave, pagina.documentos) }, sincronizado),
         aoFalhar,
       ),
     contarColecao: (chave, filtros) => leitor.contarColecao(chave, filtros),

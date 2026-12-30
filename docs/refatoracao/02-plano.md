@@ -2583,7 +2583,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T05.g:** os encaixes de extensão, as sobras e as promessas sem código (AF-76 a AF-78);
     - **T05.h:** as regras de empresa e de admin na `aplicacao` (AF-75);
     - **T05.i:** os documentos, a restauração ensaiada, o `audit:tudo` e o relatório final (AF-41, AF-79).
-  - Status: em andamento (T05.a: R-0262; T05.b: R-0263).
+  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264).
 - **F15-T06 · Release R12 (`v2.1.0`), UAT e fechamento** (DoD-24; R11 até a D-99).
   - Roteiro do §9:
     1. roteiro de UAT (`07-roteiro-uat-final.md`) atualizado com os fluxos corrigidos;
@@ -2659,11 +2659,12 @@ Premissas de volume (não medidas):
 - pico de 300 vendas por dia, com 3 itens por venda; 4 feiras por mês, ou 1.200 vendas e 8 dias com venda em 31 dias;
 - cada aparelho abre o app 4 vezes por dia e abre a aba Vendas ou troca o filtro dela 10 vezes;
 - 3 aparelhos com a aba Vendas, Produtos ou Estoque aberta enquanto se vende;
-- 2 pedidos de lucro por dia, sobre 31 dias (D-105), e 500 escritas administrativas (cerca de 167 edições de produto).
+- 2 pedidos de lucro por dia, sobre 31 dias (D-105), e 500 escritas administrativas (cerca de 167 edições de produto);
+- 2 filtros combinados por dia (origem com categoria, por exemplo), cada um sobre as 300 vendas de uma origem em 31 dias (F15-T05.c, AF-63).
 
 Para comparar: a loja real teve no máximo 116 vendas em 31 dias e 55 num dia (backup `2026-12-28-pos-r11`, R-0235).
 
-**Custo de cada operação, medido no emulador (F14-T04, R-0235 a R-0239).** O E2E `tests/e2e/custoDeLeituras.spec.ts` mede cada fluxo e confere os números que a projeção usa (`CUSTO_MEDIDO` em `scripts/ops/lib/cotaCalculo.mjs`). A homologação não foi medida (escolha do usuário, R-0236). As leituras das regras não passam pelo aparelho: ficam pela conta estática do cabeçalho do `firestore.rules`, sem descontar as leituras repetidas num mesmo pedido, que o servidor não cobra de novo. É um limite superior (RSK-24).
+**Custo de cada operação, medido no emulador (F14-T04, R-0235 a R-0239; filtros combinados: F15-T05.c, R-0264).** O E2E `tests/e2e/custoDeLeituras.spec.ts` mede cada fluxo e confere os números que a projeção usa (`CUSTO_MEDIDO` em `scripts/ops/lib/cotaCalculo.mjs`). A homologação não foi medida (escolha do usuário, R-0236). As leituras das regras não passam pelo aparelho: ficam pela conta estática do cabeçalho do `firestore.rules`, sem descontar as leituras repetidas num mesmo pedido, que o servidor não cobra de novo. É um limite superior (RSK-24).
 
 | Consumo | Cálculo | Por dia |
 |---|---|---:|
@@ -2672,13 +2673,16 @@ Para comparar: a loja real teve no máximo 116 vendas em 31 dias e 55 num dia (b
 | Ranking de categorias do PDV (cache diário) | 10 × 60 resumos | 600 |
 | Repercussão de cada venda nos aparelhos com Vendas, Produtos ou Estoque aberto | 300 × 3 × 2 (o resumo do dia e a venda na página ouvida; com Produtos ou Estoque, só o saldo) | 1.800 |
 | Aba Vendas: abrir e trocar o filtro | 10 × 10 × (26 da página + 8 resumos de 31 dias, lidos uma vez) | 3.400 |
+| Filtros combinados na aba Vendas (AF-63) | 2 × 300 vendas da origem em 31 dias, lidas uma vez para a lista, os indicadores e o lucro | 600 |
 | Lucro sob pedido (D-105) | 2 × 1.200 vendas de 31 dias | 2.400 |
 | Edições do cadastro nos outros aparelhos | 167 edições × 10 aparelhos × 1 (cada edição chega uma vez a cada aparelho, ao vivo ou no delta da abertura seguinte) | 1.670 |
-| Regras (conta estática) | 2 por pedido (1.362 pedidos) + 13 por venda + 8 por edição de produto | 7.960 |
-| **Leituras** | | **≈ 18.990 (38%)** |
+| Regras (conta estática) | 2 por pedido (1.364 pedidos) + 13 por venda + 8 por edição de produto | 7.964 |
+| **Leituras** | | **≈ 19.590 (39%)** |
 | **Escritas** | 300 vendas × 5 (venda, depósito, resumo, uso do mês e auditoria) + 500 administrativas (a edição de produto grava 3: o produto, a versão e a auditoria) | **≈ 2.000 (10%)** |
 
 Até a F14-T04, esta tabela era uma estimativa (≈ 12.300 leituras, 25%, e ≈ 2.300 escritas, 12%), sem o lucro, sem as edições do cadastro e com as regras a 2 leituras por pedido. A medição mostrou também custos que a estimativa não via e que a F14-T04 tirou: os saldos no PDV (AF-30), o custo gravado de cada venda e a releitura das vendas e dos resumos a cada venda com o histórico aberto (AF-50), e os resumos lidos duas vezes ao abrir o histórico.
+
+**Filtros combinados (F15-T05.c, AF-63, R-0264).** A conta da F14 não os incluía. Neles, a página e o período inteiro eram consultados de novo a cada venda: com 300 vendas no período e a tela aberta, cada venda nova custava mais de 300 leituras. Agora custa 2, como nos outros filtros. O que resta é a abertura, que lê uma vez cada venda da origem no período. A folga até os 40% é de um filtro combinado a mais por dia (com 3, 39,8%; com 4, 40,4%).
 
 **O que torna esses números possíveis**
 1. O estoque fica separado do produto, num documento por depósito (D-43). O PDV não escuta estoque, e uma venda grava 5 documentos (venda, depósito, resumo, uso e auditoria), qualquer que seja o número de itens. **Auditoria de 2026-12-21:** hoje o PDV escuta `Estoques` (AF-30); a F14-T04 corrige isso ou refaz esta conta. **Corrigido na F14-T04.b (R-0236):** os saldos só ficam ligados enquanto uma tela que os mostra (Produtos, Estoque, depósitos e o histórico) está aberta; o E2E de custo confere que a venda não custa leitura ao PDV de nenhum aparelho.
@@ -2689,7 +2693,7 @@ Até a F14-T04, esta tabela era uma estimativa (≈ 12.300 leituras, 25%, e ≈ 
 
 **Armazenamento (1 GiB no Spark):** cada venda ocupa cerca de 10 KB, contando a auditoria e os índices; cada foto, até 300 KB. Com 20 mil vendas por ano e 500 fotos, são cerca de 200 MB por ano, mais 150 MB de fotos. Cabe por alguns anos, e o monitor de cota acompanha (F9-T08). As isenções de índice (§5.4) reduzem o espaço.
 
-A meta da DoD-17 é usar no máximo 40% da cota. No pico, uma loja do porte da Crodiloja usa cerca de 38% das leituras e 10% das escritas, com o custo medido (F14-T04, R-0239). A folga é pequena: o que mais pesa são as regras (pelo limite superior), a aba Vendas e o lucro. O `npm run ops:cota` refaz a conta (`calcularProjecaoPicoSecao10`). A partir da segunda loja, a meta só se mantém no Blaze (Q-19).
+A meta da DoD-17 é usar no máximo 40% da cota. No pico, uma loja no volume destas premissas usa cerca de 39% das leituras e 10% das escritas, com o custo medido (F14-T04, R-0239; F15-T05.c, R-0264). A folga é pequena: o que mais pesa são as regras (pelo limite superior), a aba Vendas e o lucro. O `npm run ops:cota` refaz a conta (`calcularProjecaoPicoSecao10`). A partir da segunda loja, a meta só se mantém no Blaze (Q-19).
 
 ---
 

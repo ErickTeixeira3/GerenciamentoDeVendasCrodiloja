@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { SEM_CATEGORIA } from '@modulos/catalogo/publico/dominio';
 import { erroApp } from '@plataforma/dominio/erros';
+import type { Leitor } from '@plataforma/infra/leitura';
 import { criarRelogioManual } from '@plataforma/infra/adaptadores';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
 import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 import { criarRegistroDeColecoes, declararColecao } from '@plataforma/registros/colecoes';
+import type { PaginaDeVendas } from '../aplicacao/consultaHistorico';
 import { TODAS_AS_ORIGENS } from '../dominio/filtroDeVendasV1';
-import { criarFonteDeHistoricoPaginadoV2 } from './consultaVendasV2';
+import { criarFonteDeHistoricoPaginadoV2, ESPERA_DO_PERIODO_MS, TAMANHO_PAGINA_VENDAS } from './consultaVendasV2';
 
 const COLECOES = criarRegistroDeColecoes([
   declararColecao('empresa', 'ProdutosCustos', { dono: 'catalogo' }),
@@ -154,11 +156,10 @@ describe('consultaVendasV2 (F9-T02)', () => {
       }),
     ).toBe(2);
 
-    // F14-T04.d (AF-50): a primeira página ouvida traz a venda nova sem reler a página; um filtro com filtro local
-    // (origem e categoria) não é ouvido.
+    // F14-T04.d (AF-50): a primeira página ouvida traz a venda nova sem reler a página.
     const todas = { origemId: TODAS_AS_ORIGENS, inicio: '2026-12-01', fim: '2026-12-20', categorias: [], colecoes: [] };
     const paginas: string[][] = [];
-    const parar = fonteGerente.ouvirPrimeiraPagina?.(
+    const parar = fonteGerente.ouvirPrimeiraPagina(
       todas,
       (p) => paginas.push(p.vendas.map((v) => v.id)),
       () => undefined,
@@ -168,15 +169,7 @@ describe('consultaVendasV2 (F9-T02)', () => {
     lote.criar({ colecao: 'loja/Vendas', id: 'v5' }, vendaBase(5, null));
     lote.enviar();
     await vi.waitFor(() => expect(paginas.at(-1)).toEqual(['v5', 'v3', 'v2', 'v1']));
-    parar?.();
-    const comFiltroLocal = { ...todas, origemId: 'o1', categorias: ['c1'] };
-    expect(
-      fonteGerente.ouvirPrimeiraPagina?.(
-        comFiltroLocal,
-        () => undefined,
-        () => undefined,
-      ),
-    ).toBeNull();
+    parar();
 
     // F14-T05 (AF-51): o custo gravado que não pôde ser lido faz a consulta falhar com o motivo, e não vira "sem custo"
     // (o lucro sairia pelo custo do produto); a falha não fica guardada, e a próxima consulta lê de novo.
@@ -195,5 +188,123 @@ describe('consultaVendasV2 (F9-T02)', () => {
     falhar = false;
     const comRede = await fonteSemRede.buscarPagina(todas, { limite: 10 });
     expect(comRede.vendas.find((v) => v.id === 'v3')?.itens[0]?.custoUnitarioCentavos).toBe(400);
+  });
+});
+
+describe('filtros combinados: o período ouvido (F15-T05.c, AF-63)', () => {
+  const FILTRO = {
+    origemId: 'o1',
+    inicio: '2026-12-01',
+    fim: '2026-12-31',
+    categorias: ['c1'],
+    colecoes: [],
+  };
+
+  /** 30 vendas migradas da categoria c1 e 5 sem categoria, com as consultas e as leituras de custo espiadas. */
+  function montar(opcoes: { readonly mudarLeitor?: (leitor: Leitor) => Leitor } = {}) {
+    const banco = criarBancoEmMemoria(criarRelogioManual(new Date('2026-12-17T12:00:00Z')));
+    const sessao = criarFonteEmMemoria(banco, COLECOES).abrirSessao({ empresaId: 'crodiloja', lojaId: 'principal' });
+    for (let n = 0; n < 35; n += 1) {
+      const id = `v${String(n).padStart(2, '0')}`;
+      const registradaEm = new Date(Date.UTC(2026, 11, 2, 12, n));
+      banco.semear(`${LOJA}/Vendas/${id}`, { ...vendaBase(1, n < 30 ? 'c1' : null), registradaEm, legado: true });
+      banco.semear(`${LOJA}/VendasCustos/${id}`, { itens: [], custoCentavos: 0 });
+    }
+    const leitor = opcoes.mudarLeitor?.(sessao.leitor) ?? sessao.leitor;
+    const espias = {
+      ouvir: vi.spyOn(leitor, 'ouvirFiltrosComSincronia'),
+      consultar: vi.spyOn(leitor, 'consultarColecao'),
+      paginar: vi.spyOn(leitor, 'consultarColecaoPaginada'),
+      custos: vi.spyOn(leitor, 'lerDocumento'),
+    };
+    const fonte = criarFonteDeHistoricoPaginadoV2({ leitor, custosDosProdutos: SEM_CUSTOS_DE_PRODUTOS, veCusto: true });
+    return { sessao, fonte, espias };
+  }
+
+  it('a lista, os indicadores e o lucro saem das vendas ouvidas uma vez; o custo, só do que aparece ou soma', async () => {
+    const { sessao, fonte, espias } = montar();
+    const paginas: PaginaDeVendas[] = [];
+    const falhou = vi.fn<(erro: unknown) => void>();
+    const parar = fonte.ouvirPrimeiraPagina(FILTRO, (p) => paginas.push(p), falhou);
+    await vi.waitFor(() => expect(paginas).toHaveLength(1));
+    const [pagina] = paginas;
+    expect(pagina?.vendas.map((v) => v.id)).toEqual(
+      Array.from({ length: TAMANHO_PAGINA_VENDAS }, (_, i) => `v${String(29 - i).padStart(2, '0')}`),
+    );
+    expect(pagina).toMatchObject({ temMais: true, doPeriodoOuvido: true });
+    // A ordem é a do índice de `Vendas` (origem, situação e data, da mais nova para a mais antiga).
+    expect(espias.ouvir.mock.calls[0]?.[4]).toEqual({ campo: 'registradaEm', direcao: 'desc' });
+    expect(espias.custos).toHaveBeenCalledTimes(TAMANHO_PAGINA_VENDAS);
+
+    // A página seguinte já está no aparelho: só o custo das 5 vendas dela é lido.
+    const seguinte = await fonte.buscarPagina(FILTRO, { cursor: pagina?.proximoCursor });
+    expect(seguinte.vendas.map((v) => v.id)).toEqual(['v04', 'v03', 'v02', 'v01', 'v00']);
+    expect([seguinte.temMais, seguinte.proximoCursor]).toEqual([false, null]);
+    expect(espias.custos).toHaveBeenCalledTimes(30);
+    expect(await fonte.listarParaCalculo(FILTRO, { veCusto: false, doAparelho: true })).toHaveLength(30);
+    expect(await fonte.listarParaCalculo(FILTRO, { veCusto: true })).toHaveLength(30);
+    expect(await fonte.contar(FILTRO)).toBe(30);
+
+    // Uma venda noutro aparelho: chega pelo listener, e nada é consultado de novo.
+    const lote = sessao.unidadeDeTrabalho.lote();
+    lote.criar({ colecao: 'loja/Vendas', id: 'nova' }, { ...vendaBase(5, 'c1'), legado: true });
+    lote.enviar();
+    await vi.waitFor(() => expect(paginas.at(-1)?.vendas[0]?.id).toBe('nova'));
+    expect(await fonte.listarParaCalculo(FILTRO, { veCusto: false, doAparelho: true })).toHaveLength(31);
+    expect(espias.consultar).not.toHaveBeenCalled();
+    expect(espias.paginar).not.toHaveBeenCalled();
+    expect(falhou).not.toHaveBeenCalled();
+
+    // Sem a tela aberta, a consulta volta a ser feita; a página avulsa filtra no aparelho e guarda o que sobrou.
+    parar();
+    expect(await fonte.listarParaCalculo(FILTRO, { veCusto: false })).toHaveLength(31);
+    expect(espias.consultar).toHaveBeenCalledTimes(1);
+    const avulsa = await fonte.buscarPagina(FILTRO, { limite: 30 });
+    expect([avulsa.vendas.length, avulsa.temMais]).toEqual([30, true]);
+    const resto = await fonte.buscarPagina(FILTRO, { limite: 30, cursor: avulsa.proximoCursor });
+    expect(resto.vendas.map((v) => v.id)).toEqual(['v00']);
+  });
+
+  it('sem rede: a lista e os indicadores mostram o que o aparelho tem; o vazio e o lucro falham com o motivo', async () => {
+    const semRede = erroApp('rede.indisponivel');
+    let entregar: Parameters<Leitor['ouvirFiltrosComSincronia']>[2] = () => undefined;
+    const { sessao, fonte } = montar({
+      mudarLeitor: (leitor) => ({
+        ...leitor,
+        ouvirFiltrosComSincronia: (_chave, _filtros, aoMudar) => {
+          entregar = aoMudar;
+          return () => undefined;
+        },
+        consultarColecao: () => Promise.reject(semRede),
+      }),
+    });
+    const guardadas = await sessao.leitor.consultarColecao('loja/Vendas', []);
+    vi.useFakeTimers();
+    try {
+      const aoMudar = vi.fn<(pagina: PaginaDeVendas) => void>();
+      const aoFalhar = vi.fn<(erro: unknown) => void>();
+      fonte.ouvirPrimeiraPagina(FILTRO, aoMudar, aoFalhar);
+      const deTela = { veCusto: false, doAparelho: true };
+      entregar([], false);
+      expect(aoFalhar).toHaveBeenCalledWith(semRede);
+      await expect(fonte.listarParaCalculo(FILTRO, deTela)).rejects.toEqual(semRede);
+
+      entregar(guardadas.slice(0, 3), false);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aoMudar.mock.calls.at(-1)?.[0].vendas.map((v) => v.id)).toEqual(['v00', 'v01', 'v02']);
+      expect(await fonte.listarParaCalculo(FILTRO, deTela)).toHaveLength(3);
+      const lucro = fonte.listarParaCalculo(FILTRO, { veCusto: true }).catch((erro: unknown) => erro);
+      await vi.advanceTimersByTimeAsync(ESPERA_DO_PERIODO_MS);
+      expect(await lucro).toEqual(semRede);
+
+      // O período sem venda que o servidor confirma é uma lista vazia, sem falha.
+      entregar([], true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aoMudar.mock.calls.at(-1)?.[0].vendas).toEqual([]);
+      expect(aoFalhar).toHaveBeenCalledTimes(1);
+      expect(await fonte.listarParaCalculo(FILTRO, { veCusto: true })).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

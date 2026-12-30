@@ -5,10 +5,12 @@
 //   próprio aparelho cria, edita ou exclui, também sem rede, e o que o delta traz do servidor para o cache (AF-06). O
 //   delta (`atualizadoEm > ultimaSync − 5min`) é a leitura no servidor. Quando ele fica em dia com o servidor, a contagem
 //   é conferida com `count()` (1 leitura): só se o cache ainda divergir, a coleção inteira é relida, o que também
-//   atualiza o cache. Os erros dessa conferência vão para o `ErrosApp` (`registrarErro`), sem parar a tela.
+//   atualiza o cache. Os erros dessa conferência vão para o `ErrosApp` (`registrarErro`), sem parar a tela; a rede que
+//   caiu no meio não é erro: a conferência é refeita na próxima vez em que o delta ficar em dia (F15-T05.c).
 import type { ArmazenamentoDaSessao } from '../../aplicacao/armazenamentoLocal';
 import type { Relogio } from '../../aplicacao/portas';
 import { dataDoInstante } from '../../dominio/datas';
+import { comoErroApp } from '../../dominio/erros';
 import type { AoFalhar, DocumentoLido, Leitor, OrdemDaLeitura } from '../leitura';
 import { ordenarDocumentos } from '../leituraConsultas';
 
@@ -104,7 +106,8 @@ export function ouvirColecaoIncremental(
       ultimaConhecida = maiorAtualizadoEm(todos, relogio.agora().getTime());
       gravarMarca(ultimaConhecida);
     } catch (erro) {
-      registrarErro?.(erro);
+      if (comoErroApp(erro).codigo === 'rede.indisponivel') conferida = false;
+      else registrarErro?.(erro);
     }
   }
 

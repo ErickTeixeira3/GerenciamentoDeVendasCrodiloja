@@ -21,7 +21,6 @@ function leitorSimulado(substituicoes: Partial<Leitor> = {}): Leitor {
     lerDoServidor: vi.fn<Leitor['lerDoServidor']>(() => Promise.resolve(null)),
     lerVersaoVigente: vi.fn<Leitor['lerVersaoVigente']>(() => Promise.resolve(null)),
     consultarColecao: vi.fn<Leitor['consultarColecao']>(() => Promise.resolve([])),
-    consultarNoServidor: vi.fn<Leitor['consultarNoServidor']>(() => Promise.resolve([])),
     consultarColecaoPaginada: vi.fn<Leitor['consultarColecaoPaginada']>(() =>
       Promise.resolve({ documentos: [], proximoCursor: null, temMais: false }),
     ),
@@ -167,7 +166,7 @@ describe('ouvirColecaoIncremental (F9-T01)', () => {
   });
 
   it('carga quente: erros da conferência vão para o registrarErro, sem parar a tela', async () => {
-    const semContagem = erroApp('rede.indisponivel');
+    const semContagem = erroApp('cota.esgotada');
     const quente = montarQuente({ falhaNaContagem: semContagem });
     quente.cache([{ id: 'p1', dados: { nome: 'A' } }]);
     quente.delta([], true);
@@ -182,6 +181,21 @@ describe('ouvirColecaoIncremental (F9-T01)', () => {
     await aguardar();
     expect(outra.registrarErro).toHaveBeenCalledWith(semReleitura);
     expect(outra.entregas).toEqual([['p1:A']]);
+  });
+
+  it('carga quente: a rede que cai na conferência não vai para o ErrosApp, e ela é refeita quando a rede volta', async () => {
+    const quente = montarQuente({ falhaNaContagem: erroApp('rede.indisponivel') });
+    quente.cache([{ id: 'p1', dados: { nome: 'A' } }]);
+    quente.delta([], true);
+    await aguardar();
+    expect(quente.registrarErro).not.toHaveBeenCalled();
+    quente.delta([], false);
+    vi.mocked(quente.leitor.contarColecao).mockResolvedValue(1);
+    quente.delta([], true);
+    quente.delta([], true);
+    await aguardar();
+    expect(quente.leitor.contarColecao).toHaveBeenCalledTimes(2);
+    expect(quente.leitor.consultarColecao).not.toHaveBeenCalled();
   });
 
   it('carga quente: erro de um listener vai para o aoFalhar (M8); parar encerra os dois e nada mais chega', async () => {

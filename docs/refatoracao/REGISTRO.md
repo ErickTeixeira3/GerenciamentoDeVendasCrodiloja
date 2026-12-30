@@ -287,6 +287,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0261](#r-0261) | 2026-12-30 | F15-T04 | Documentos conferidos contra o código: texto apagado das R-0115, R-0116 e R-0117 devolvido (D-92), oito afirmações de entradas antigas corrigidas (AF-40), checklist, matriz, MAPA, modelo de dados, segurança e plano atualizados (AF-42 a AF-47, AF-59) | Não |
 | [R-0262](#r-0262) | 2026-12-30 | F15-T05.a | Auditoria final: seis análises independentes sobre o `96c5d15`, 20 achados novos (AF-60 a AF-79), nove subtarefas na F15-T05 e as perguntas Q-40 e Q-41; dados de produção conferidos sem erro no backup do dia | Não |
 | [R-0263](#r-0263) | 2026-12-30 | F15-T05.b | A edição usa só a regra, as formas e o custo que valiam na venda (AF-60); quantidade sempre inteira e campo vazio recusado (AF-61); restaurar a venda recusada pergunta antes de trocar o carrinho, e os descontos desligados continuam no celular deitado (AF-68) | Não |
+| [R-0264](#r-0264) | 2026-12-30 | F15-T05.c | Sem rede, uma consulta falha com o motivo, em vez de trazer só o que está no aparelho (AF-62); com filtros combinados, o histórico ouve as vendas do período e uma venda nova custa 2 leituras (AF-63) | Não |
 
 ## Modelo de entrada
 
@@ -9926,5 +9927,49 @@ Copie o bloco abaixo para cada entrada nova.
   - `npm run test:e2e -- tests/e2e/pdv.spec.ts tests/e2e/vendas.spec.ts tests/e2e/pdvSemRede.spec.ts tests/e2e/teclado.spec.ts`: 35 aprovados;
   - `npm run check:registro`: ok; o `verify` roda no pre-commit.
 - **Como verificar:** no app, pausar a regra de uma origem, registrar uma venda nela e abrir a edição: o total e a comissão ficam como estavam. Na edição, digitar 3,5 na quantidade: vira 3.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda de formato.
+- **Pendências geradas:** nenhuma.
+
+## R-0264
+
+**2026-12-30 · F15-T05.c · As consultas sem rede e o custo dos filtros combinados**
+
+- **Decisões e IDs:**
+  - F15-T05, subtarefa c;
+  - AF-62 e AF-63 (e, por eles, AF-31, AF-50 e AF-51);
+  - D-29, D-68, D-105, DoD-17 e DoD-18; plano §4.4 e §10;
+  - SHELL-37, SHELL-42, VENHIS-01, VENHIS-07 e PDVCAT-04.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0264)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emulador próprio da integração e do E2E. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **Consultas só com a resposta do servidor (AF-62).** Em `src/plataforma/infra/leitura.ts`, as consultas usam o `getDocsFromServer`, e a contagem não recorre mais ao cache. Sem rede, as duas falham com `rede.indisponivel`. Antes, o `getDocs` do SDK devolvia o que o aparelho tinha, e o código e o teste supunham uma falha.
+     - O `consultarNoServidor` (R-0255) ficou igual ao `consultarColecao` e saiu.
+     - O `lerDocumento` não mudou: sem rede, ele usa o cache, que guarda o documento inteiro.
+  2. **O que muda sem rede.** O lucro, a equipe, os convites, os movimentos do produto e os preços da época na edição mostram o motivo. A ordem das categorias do PDV não fica gravada para o dia.
+  3. **Histórico sem rede.** A lista mostra as vendas que o aparelho tem, e os indicadores saem dos resumos que ele tem. Com mais de uma categoria ou coleção, a contagem de pedidos só existe no servidor, e os indicadores mostram o motivo. Sem nenhum documento no aparelho, a tela diz o motivo, em vez de "Nenhuma venda". Para isso, o `ouvirPagina` passou a dizer se a página está em dia com o servidor.
+  4. **Entrada na conta.** Sem rede e sem os membros no aparelho, a conta vê a falha com o motivo, e não "Sem acesso" (`participacoes/firestore.ts`). O admin da plataforma, que não precisa ser membro, entra pelas empresas guardadas.
+  5. **Sincronização incremental.** Se a rede cai durante a conferência da contagem, ela é refeita quando a rede volta, e nada vai para o `ErrosApp`.
+  6. **Filtros combinados (AF-63).** Origem com categoria ou coleção, categoria com coleção, "Sem categoria" e "Sem coleção" agora ouvem as vendas do período e filtram no aparelho (`consultaVendasV2.ts`).
+     - A lista, os indicadores e o lucro saem das mesmas vendas, lidas uma vez. A peça comum é `criarRetratosOuvidos` (`src/plataforma/aplicacao/retratosOuvidos.ts`), que os resumos também usam.
+     - A consulta segue a ordem do índice que já existe em `Vendas` (da mais nova para a mais antiga). Nenhum índice novo.
+     - O custo gravado das vendas migradas só é lido para as vendas mostradas ou somadas. Antes, era lido para todas as do período.
+     - `useHistorico.ts` perdeu a consulta refeita a cada mudança: toda página é ouvida.
+- **Mudanças visíveis no app:** as dos itens 2 a 4 e a lista ao vivo com filtros combinados. Nenhum texto novo.
+- **Custo:** com um filtro combinado aberto, uma venda noutro aparelho custa 2 leituras (a venda e o resumo do dia). Antes, custava a página e o período inteiro: com 300 vendas no período, mais de 300. A projeção do §10 passou a contar 2 filtros combinados por dia, sobre 300 vendas cada um (premissa, não medida): 19.594 leituras, ou 39,2% da cota. **A folga até os 40% da DoD-17 é pequena:** com 4 filtros por dia, a conta vai a 40,4%.
+- **Impacto em dados de produção:** nenhum.
+- **Prova de que falhava antes:** o caso novo de `falhasDeLeitura.test.ts`, no emulador e com o código antigo, recebeu 1 das 2 lojas como se fossem todas. Os outros casos novos não foram rodados contra o código antigo.
+- **Testes novos:**
+  - `src/plataforma/aplicacao/retratosOuvidos.test.ts`: 3 casos;
+  - `tests/integracao/falhasDeLeitura.test.ts`: 2 casos, e `participacoes.test.ts`: 1;
+  - `consultaVendasV2.test.ts`: 2 casos, `relatoriosV2.test.ts`: 2, `sincronizacaoIncremental.test.ts`: 1 e `cota.test.ts`: 1;
+  - `tests/e2e/custoDeLeituras.spec.ts`: 1 caso, com os filtros combinados.
+- **Testes mudados:** `leituraFirestore.test.ts` esperava o cache sem rede, que era o defeito. `useHistorico.test.ts` e `TelaDoHistorico.test.tsx` usavam a página consultada, que deixou de existir. Nenhum caso E2E existente mudou.
+- **Verificações:**
+  - `npm run test:integracao`: 116 aprovados;
+  - `npm run test:e2e`, completo: 108 de 110 aprovados na 1ª rodada; os dois arquivos das falhas, rodados de novo inteiros (`produtos.spec.ts` e `acessibilidadeDasJanelas.spec.ts`), tiveram 27 de 27 aprovados;
+     - A 1ª falha foi do axe, em "Promoções › uma pausada", no tema escuro. O auxiliar do teste (`tests/e2e/suporte/acessibilidade.ts`) esperava as animações só antes de medir, e um aviso surgiu durante a medição, ainda meio transparente. Agora ele mede de novo quando uma animação começa no meio. A tela não mudou.
+     - A 2ª foi no login de "[M15 corrigido] depósito salvo que não existe mais": "Falha de conexão" com o emulador de Auth, enquanto outra tarefa ocupava o disco. O teste não chegou à tela que confere. Nesta rodada, passou sem mudança.
+  - `npm run check:registro`: ok; o `verify` roda no pre-commit.
+- **Como verificar:** no app, abrir Vendas, escolher uma origem e uma categoria e registrar uma venda noutro aparelho: ela aparece na lista e nos indicadores sem recarregar. Sem rede, "Calcular lucro" mostra "Falha de conexão. Verifique sua internet.".
 - **Como reverter:** `git revert` do commit. Nenhum dado muda de formato.
 - **Pendências geradas:** nenhuma.

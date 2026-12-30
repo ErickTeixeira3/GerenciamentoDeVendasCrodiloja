@@ -183,6 +183,10 @@ export const VOLUME_PICO_SECAO_10 = Object.freeze({
   /** As vendas de 31 dias, que um pedido de lucro lê (4 feiras de 300 vendas; D-105). */
   vendasEm31Dias: 1_200,
   pedidosDeLucroPorDia: 2,
+  /** Filtros combinados abertos por dia (origem com categoria, por exemplo; F15-T05.c, AF-63). */
+  filtrosCombinadosPorDia: 2,
+  /** As vendas de uma origem em 31 dias (uma feira), que um filtro combinado lê. */
+  vendasDeUmaOrigemEm31Dias: 300,
   escritasAdministrativas: 500,
   exclusoesPorDia: 0,
 });
@@ -211,6 +215,11 @@ export const CUSTO_MEDIDO = Object.freeze({
   pedidosPorConsultaDoHistorico: 2,
   /** O pedido do lucro lê as vendas do período, sem o custo gravado das v2 (F14-T04.c). */
   leiturasPorVendaNoLucro: 1,
+  /**
+   * Um filtro combinado ouve as vendas da origem no período e filtra no aparelho: a lista, os indicadores e o lucro
+   * saem delas, e uma venda nova custa o mesmo que na página ouvida (F15-T05.c).
+   */
+  leiturasPorVendaNoFiltroCombinado: 1,
   /** O produto, a versão nova e a auditoria. */
   escritasPorEdicaoDeProduto: 3,
   /** Num aparelho com o app aberto: o produto alterado, pelo delta da sincronização incremental. */
@@ -247,13 +256,18 @@ export function calcularProjecaoPicoSecao10(overrides = {}) {
   const repercussao = n('vendasPorDia') * n('aparelhosComVendasOuEstoque') * c.leiturasPorVendaComVendasAberta;
   const historico =
     consultas * (c.leiturasDosResumosPorDiaComVenda * n('diasComVendaEm31Dias') + c.leiturasDaPaginaDoHistorico);
+  const filtrosCombinados =
+    n('filtrosCombinadosPorDia') * n('vendasDeUmaOrigemEm31Dias') * c.leiturasPorVendaNoFiltroCombinado;
   const lucro = n('pedidosDeLucroPorDia') * n('vendasEm31Dias') * c.leiturasPorVendaNoLucro;
   const cadastro = edicoes * c.leiturasPorEdicaoNoOutroAparelho * n('aparelhos');
   const pedidos =
-    aberturas * c.pedidosPorAbertura + consultas * c.pedidosPorConsultaDoHistorico + n('pedidosDeLucroPorDia');
+    aberturas * c.pedidosPorAbertura +
+    consultas * c.pedidosPorConsultaDoHistorico +
+    n('pedidosDeLucroPorDia') +
+    n('filtrosCombinadosPorDia');
   const regras =
     pedidos * r.leiturasPorPedido + n('vendasPorDia') * r.leiturasPorVenda + edicoes * r.leiturasPorEdicaoDeProduto;
-  const totalLeituras = abertura + rankingPdv + repercussao + historico + lucro + cadastro + regras;
+  const totalLeituras = abertura + rankingPdv + repercussao + historico + filtrosCombinados + lucro + cadastro + regras;
 
   const escritasVendas = n('vendasPorDia') * c.escritasPorVenda;
   const escritasAdministrativas = n('escritasAdministrativas');
@@ -264,7 +278,7 @@ export function calcularProjecaoPicoSecao10(overrides = {}) {
 
   return {
     premissas: v,
-    detalheLeituras: { abertura, rankingPdv, repercussao, historico, lucro, cadastro, regras },
+    detalheLeituras: { abertura, rankingPdv, repercussao, historico, filtrosCombinados, lucro, cadastro, regras },
     detalheEscritas: { vendas: escritasVendas, administrativas: escritasAdministrativas },
     leituras,
     escritas,

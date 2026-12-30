@@ -305,14 +305,20 @@ describe('TelaDoHistorico', () => {
 
   it('F14-T05 (AF-51): a lista e os indicadores que não puderam ser lidos mostram o motivo, e "Tentar de novo" relê', async () => {
     const semRede = erroApp('rede.indisponivel');
-    const buscarPagina = vi
-      .fn<FonteDeHistoricoPaginado['buscarPagina']>()
-      .mockRejectedValueOnce(semRede)
-      .mockResolvedValue({ vendas: VENDAS, proximoCursor: null, temMais: false });
+    const ouvirPrimeiraPagina = vi
+      .fn<FonteDeHistoricoPaginado['ouvirPrimeiraPagina']>((_filtro, aoMudar) => {
+        aoMudar({ vendas: VENDAS, proximoCursor: null, temMais: false });
+        return () => undefined;
+      })
+      .mockImplementationOnce((_filtro, _aoMudar, aoFalhar) => {
+        aoFalhar(semRede);
+        return () => undefined;
+      });
     const calcular = vi.fn<FonteDeIndicadoresDeVendas['calcular']>().mockRejectedValue(semRede);
     abrir(VENDAS, '', true, {
       fontePaginada: {
-        buscarPagina,
+        buscarPagina: vi.fn<FonteDeHistoricoPaginado['buscarPagina']>(),
+        ouvirPrimeiraPagina,
         contar: vi.fn<FonteDeHistoricoPaginado['contar']>(),
         listarParaCalculo: vi.fn<FonteDeHistoricoPaginado['listarParaCalculo']>(),
       },
@@ -329,7 +335,7 @@ describe('TelaDoHistorico', () => {
     ]);
     expect(screen.queryByText('Nenhuma venda registrada')).toBeNull();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' })));
-    expect(buscarPagina).toHaveBeenCalledTimes(2);
+    expect(ouvirPrimeiraPagina).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
     expect(screen.getAllByText('Feira').length).toBeGreaterThan(0);
   });

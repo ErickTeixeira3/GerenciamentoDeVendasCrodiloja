@@ -126,7 +126,7 @@ describe('origens v2', () => {
       lojaId: ctx.lojaId,
     });
     armazenamento.gravarJson('sync', ORIGENS.replace(/[^a-zA-Z0-9_-]/g, '_'), { ultimaSyncMs: 1 });
-    const semContagem = erroApp('rede.indisponivel');
+    const semContagem = erroApp('cota.esgotada');
     const leitor: Leitor = { ...ctx.leitor, contarColecao: () => Promise.reject(semContagem) };
     const registrar = vi.fn<RegistradorDeErros['registrar']>(() => Promise.resolve());
     const repos = criarRepositoriosDeOrigensV2({ ...ctx, leitor, armazenamento, errosApp: { registrar } });

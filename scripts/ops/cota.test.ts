@@ -98,12 +98,13 @@ describe('cotaCalculo: limites Spark, percentuais e status', () => {
       rankingPdv: 600,
       repercussao: 1_800,
       historico: 3_400,
+      filtrosCombinados: 600,
       lucro: 2_400,
       cadastro: 1_670,
-      regras: 7_960,
+      regras: 7_964,
     });
-    expect(p.leituras.valor).toBe(18_990);
-    expect(p.leituras.percentual).toBeCloseTo(37.98, 5);
+    expect(p.leituras.valor).toBe(19_594);
+    expect(p.leituras.percentual).toBeCloseTo(39.188, 5);
     expect(p.leituras.status).toBe('ok');
 
     expect(p.detalheEscritas).toEqual({ vendas: 1_500, administrativas: 500 });
@@ -119,9 +120,17 @@ describe('cotaCalculo: limites Spark, percentuais e status', () => {
   it('a projeção acompanha o volume: o dobro de consultas do histórico passa dos 40%', () => {
     const p = calcularProjecaoPicoSecao10({ consultasDoHistoricoPorAparelho: 20 });
     expect(p.detalheLeituras.historico).toBe(6_800);
-    expect(p.leituras.valor).toBe(22_790);
+    expect(p.leituras.valor).toBe(23_394);
     expect(p.leituras.status).toBe('atencao');
     expect(p.atendeDoD17).toBe(false);
+  });
+
+  it('F15-T05.c (AF-63): a folga é de 1 filtro combinado a mais por dia; com 4, passa dos 40%', () => {
+    expect(calcularProjecaoPicoSecao10({ filtrosCombinadosPorDia: 3 }).atendeDoD17).toBe(true);
+    expect(calcularProjecaoPicoSecao10({ filtrosCombinadosPorDia: 4 })).toMatchObject({
+      leituras: { valor: 20_198, status: 'atencao' },
+      atendeDoD17: false,
+    });
   });
 
   it('agrega timeSeries por dia e aplica fallback de armazenamento quando storage/size não está disponível', () => {

@@ -50,8 +50,8 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
     ouvirColecaoComFiltros: (chave, filtros, ordem, aoMudar) =>
       ouvir(() => aoMudar(filtrarEOrdenar(chave, filtros, ordem))),
     ouvirColecaoNoCache: (chave, aoMudar) => ouvir(() => aoMudar(daColecao(chave))),
-    ouvirFiltrosComSincronia: (chave, filtros, aoMudar) =>
-      ouvir(() => aoMudar(filtrarEOrdenar(chave, filtros, null), true)),
+    ouvirFiltrosComSincronia: (chave, filtros, aoMudar, _aoFalhar, ordem = null) =>
+      ouvir(() => aoMudar(filtrarEOrdenar(chave, filtros, ordem), true)),
     ouvirDocumento(alvo, aoMudar) {
       const caminho = caminhoDoAlvo(caminhos, alvo);
       return ouvir(() => aoMudar(banco.ler(caminho)));
@@ -73,7 +73,6 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
       if (limite !== undefined) lista = lista.slice(0, limite);
       return Promise.resolve(lista);
     },
-    consultarNoServidor: async (chave) => Promise.resolve(filtrarEOrdenar(chave, [], null)),
     async consultarColecaoPaginada(chave, { filtros, ordem = null, limite, cursor = null }) {
       const ordenada = filtrarEOrdenar(chave, filtros, ordem);
       const inicio = typeof cursor === 'string' ? ordenada.findIndex((d) => d.id === cursor) + 1 : 0;
@@ -81,7 +80,7 @@ export function criarLeitorEmMemoria(banco: BancoEmMemoria, caminhos: CaminhosDe
       return Promise.resolve(paginaEmMemoria(restante, limite));
     },
     ouvirPagina: (chave, { filtros, ordem = null, limite }, aoMudar) =>
-      ouvir(() => aoMudar(paginaEmMemoria(filtrarEOrdenar(chave, filtros, ordem), limite))),
+      ouvir(() => aoMudar(paginaEmMemoria(filtrarEOrdenar(chave, filtros, ordem), limite), true)),
     contarColecao: async (chave, filtros = []) =>
       Promise.resolve(daColecao(chave).filter((d) => filtros.every((f) => casaFiltroDocumento(d, f))).length),
     lerColecaoDoCache: async (chave) => Promise.resolve(daColecao(chave)),

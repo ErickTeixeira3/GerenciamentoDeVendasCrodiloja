@@ -6,7 +6,7 @@ import type { FonteDeParticipacoes, Participacao, ParticipacoesDaConta } from '.
 import { empresaDoDocumento } from '../empresaGravada';
 import type { Dados } from '../../aplicacao/unidadeDeTrabalho';
 import { SEM_PERMISSOES, type Ator, type PapelDaEmpresa, type PapelDaLoja, type Permissoes } from '../../acesso/acesso';
-import { ehErroApp, ERRO_INESPERADO, erroApp, falha, sucesso } from '../../dominio/erros';
+import { comoErroApp, falha, resultadoDe, sucesso } from '../../dominio/erros';
 import type { DocumentoLido } from '../leitura';
 
 /** Um documento `Membros/{uid}`, com a empresa tirada do caminho. */
@@ -86,8 +86,10 @@ export function criarParticipacoesV2(
   return {
     async daConta(uid) {
       try {
-        const [admin, membros] = await Promise.all([ehAdmin(uid), leitura.membrosDaConta(uid)]);
-        const ativos = membros.filter(membroAtivo);
+        const [admin, membros] = await Promise.all([ehAdmin(uid), resultadoDe(leitura.membrosDaConta(uid))]);
+        // O admin entra sem ser membro: a falta de rede para saber se ele é não o barra (F15-T05.c).
+        if (!membros.ok && !(admin && membros.erro.codigo === 'rede.indisponivel')) return membros;
+        const ativos = membros.ok ? membros.valor.filter(membroAtivo) : [];
         const empresas = admin
           ? await leitura.empresas()
           : (
@@ -95,7 +97,7 @@ export function criarParticipacoesV2(
             ).filter((e): e is DocumentoLido => e !== null);
         return sucesso(participacoesV2(admin, ativos, empresas));
       } catch (erro) {
-        return falha(ehErroApp(erro) ? erro : erroApp(ERRO_INESPERADO, { causa: erro }));
+        return falha(comoErroApp(erro));
       }
     },
   };

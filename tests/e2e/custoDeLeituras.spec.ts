@@ -183,6 +183,42 @@ test('histórico: abrir a aba Vendas, pedir o lucro e a repercussão de uma vend
   await outro.context().close();
 });
 
+test('histórico com filtros combinados: abrir, pedir o lucro e a repercussão de uma venda noutro aparelho', async ({
+  page,
+  browser,
+  banco,
+}) => {
+  const outro = await abrirOutroAparelho(browser);
+  await irPara(outro, 'Vendas');
+  await expect(kpi(outro, 'FATURAMENTO TOTAL')).toContainText('R$ 23,00');
+  await medirQuandoParar(outro);
+  await zerar(outro);
+  // A origem do topo já está escolhida; com a categoria, o banco não resolve o filtro sozinho, e o aparelho filtra.
+  await outro.getByRole('button', { name: 'Todas as categorias' }).click();
+  await outro.getByRole('checkbox', { name: D.catBottons.nome }).click();
+  await expect(kpi(outro, 'FATURAMENTO TOTAL')).toContainText('R$ 20,00');
+  // [AF-63 corrigido] A lista e os indicadores saem das mesmas vendas da origem no período, lidas uma vez (aqui, a de
+  // hoje). Antes, a página e o período eram duas consultas, refeitas a cada venda.
+  const abrir = registrar('filtroCombinado', await medirQuandoParar(outro));
+  expect(abrir.leituras).toEqual({ 'loja/Vendas': CUSTO_MEDIDO.leiturasPorVendaNoFiltroCombinado });
+  expect(abrir.pedidos).toEqual({ 'loja/Vendas': 1 });
+
+  // O lucro do mesmo filtro não lê as vendas de novo.
+  await zerar(outro);
+  await outro.getByRole('button', { name: 'Calcular lucro' }).click();
+  await expect(kpi(outro, 'LUCRO BRUTO ESTIMADO')).toContainText('R$ 12,00');
+  expect(registrar('lucroDoFiltroCombinado', await medirQuandoParar(outro)).leituras).toEqual({});
+
+  await abrirPdv(page);
+  await vender(page, banco, D.bottonG.nome);
+  await expect(outro.getByText('2 pedidos', { exact: true })).toBeVisible();
+  const repercussao = registrar('repercussaoNoFiltroCombinado', await medirQuandoParar(outro));
+  expect(repercussao.leituras).toEqual({ 'loja/Resumos': 1, 'loja/Vendas': 1 });
+  expect(soma(repercussao.leituras)).toBe(CUSTO_MEDIDO.leiturasPorVendaComVendasAberta);
+  expect(repercussao.pedidos).toEqual({});
+  await outro.context().close();
+});
+
 test('editar um produto e a repercussão no PDV de outro aparelho', async ({ page, browser }) => {
   const outro = await abrirOutroAparelho(browser);
   await abrirPdv(page);
