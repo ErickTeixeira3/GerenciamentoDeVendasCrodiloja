@@ -53,6 +53,11 @@ export interface DeclaracaoDeColecao {
   readonly documento?: string;
   /** Nome da coleção no layout `raiz` (v1), quando é outro: `Eventos` para `Origens` (D-34). */
   readonly nomeNaRaiz?: string;
+  /**
+   * Entidade versionada (D-75): cada escrita grava também `{id}/Versoes/{versao}`. O `conferirEsquemas` exige que bata
+   * com o `esquemaDaVersao` do manifesto, que a abertura do app não carrega (D-79).
+   */
+  readonly versionada?: true;
   /** Reservada para uma expansão (§2.6): declarada, sem esquema, e as regras negam tudo até o recurso existir. */
   readonly reservada?: true;
 }
@@ -103,7 +108,7 @@ export function criarManifestoDeEsquemas(
 
 /**
  * Confere um manifesto de esquemas contra as declarações (vazio = ok): toda coleção não reservada tem esquema, uma
- * reservada não tem, e todo esquema é de uma coleção declarada.
+ * reservada não tem, todo esquema é de uma coleção declarada, e só a coleção `versionada` tem esquema de versão.
  */
 export function conferirEsquemas(declaracoes: readonly DeclaracaoDeColecao[], esquemas: ManifestoDeEsquemas): string[] {
   const problemas: string[] = [];
@@ -112,6 +117,9 @@ export function conferirEsquemas(declaracoes: readonly DeclaracaoDeColecao[], es
     const tem = Object.hasOwn(esquemas, chave);
     if (d.reservada && tem) problemas.push(`${chave}: reservada não tem esquema`);
     if (!d.reservada && !tem) problemas.push(`${chave}: sem esquema`);
+    const temDaVersao = esquemas[chave]?.esquemaDaVersao !== undefined;
+    if (tem && d.versionada && !temDaVersao) problemas.push(`${chave}: versionada sem esquema da versão`);
+    if (tem && !d.versionada && temDaVersao) problemas.push(`${chave}: esquema da versão sem ser versionada`);
   }
   for (const chave of Object.keys(esquemas)) {
     if (!declaradas.has(chave)) problemas.push(`${chave}: esquema de coleção não declarada`);

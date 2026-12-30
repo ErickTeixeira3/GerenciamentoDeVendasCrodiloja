@@ -290,6 +290,17 @@ describe('declarações da plataforma', () => {
       'global/Outra: esquema de coleção não declarada',
     ]);
   });
+
+  it('conferirEsquemas exige que a coleção versionada (D-75) e o esquema da versão andem juntos', () => {
+    const coisa = declararColecao('global', 'Coisa', { dono: 'plataforma' });
+    const versionada = { ...coisa, versionada: true as const };
+    const semVersao = { 'global/Coisa': { esquema: ESQUEMA_DO_PLANO } };
+    const comVersao = { 'global/Coisa': { esquema: ESQUEMA_DO_PLANO, esquemaDaVersao: ESQUEMA_DA_VERSAO_DO_PLANO } };
+    expect(conferirEsquemas([coisa], semVersao)).toEqual([]);
+    expect(conferirEsquemas([versionada], comVersao)).toEqual([]);
+    expect(conferirEsquemas([versionada], semVersao)).toEqual(['global/Coisa: versionada sem esquema da versão']);
+    expect(conferirEsquemas([coisa], comVersao)).toEqual(['global/Coisa: esquema da versão sem ser versionada']);
+  });
 });
 
 describe('criarManifestoDeEsquemas', () => {

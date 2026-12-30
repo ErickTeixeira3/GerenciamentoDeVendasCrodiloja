@@ -8,7 +8,7 @@ export const CATEGORIAS = chaveDaColecao(COLECAO_DE_CATEGORIAS);
 export const COLECAO_DE_COLECOES = declararColecao('empresa', 'Colecoes', { dono: 'catalogo' });
 export const COLECOES = chaveDaColecao(COLECAO_DE_COLECOES);
 
-export const COLECAO_DE_PRODUTOS = declararColecao('empresa', 'Produtos', { dono: 'catalogo' });
+export const COLECAO_DE_PRODUTOS = declararColecao('empresa', 'Produtos', { dono: 'catalogo', versionada: true });
 export const PRODUTOS = chaveDaColecao(COLECAO_DE_PRODUTOS);
 
 // Modelo v2 (F6-T01.b): só existem no layout `empresas` (F6-T02).

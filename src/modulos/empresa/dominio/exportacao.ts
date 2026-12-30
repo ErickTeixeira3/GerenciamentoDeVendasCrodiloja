@@ -1,5 +1,6 @@
 // Exportação de dados da empresa ou da loja em JSON e planilhas CSV (F8-T10; D-49, E-28).
-// Lê exatamente as coleções declaradas pelos módulos, sem hardcodar nomes de coleção (D-73).
+// Lê exatamente as coleções declaradas pelos módulos, sem hardcodar nomes de coleção (D-73). O pacote traz também o
+// documento da própria empresa (ou loja) e as versões das entidades versionadas (F15-T02.b, AF-36).
 import { chaveDaColecao, type DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
 
 export type EscopoDaExportacao = 'empresa' | 'loja';
@@ -40,6 +41,9 @@ export function colecoesParaExportar(
     return escopo === 'empresa' ? true : d.escopo === 'loja';
   });
 }
+
+/** As versões (D-75) de uma coleção versionada saem como uma coleção à parte, com o id `<id>/<versão>`. */
+export const chaveDasVersoes = (chave: string): string => `${chave}/Versoes`;
 
 function normalizarValor(valor: unknown): unknown {
   if (valor instanceof Date) return valor.toISOString();

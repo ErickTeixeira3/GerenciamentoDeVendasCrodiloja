@@ -105,6 +105,7 @@ describe('leitura conferida', () => {
     expect((await leitor.lerDocumento({ ...alvo, versao: 1 }))?.['apelido']).toBe('Caneca');
     expect((await leitor.lerVersaoVigente(alvo, new Date('2026-12-28T00:00:00Z')))?.['apelido']).toBe('Caneca');
     expect(apelidos(await leitor.consultarColecao(CHAVE, []))).toEqual(['Caneca']);
+    expect(apelidos(await leitor.consultarNoServidor(CHAVE))).toEqual(['Caneca']);
     const pagina = await leitor.consultarColecaoPaginada(CHAVE, { filtros: [], limite: 10 });
     expect([apelidos(pagina.documentos), pagina.temMais]).toEqual([['Caneca'], false]);
     const ouvida = await primeiro<PaginaDeDocumentos>((f) =>
@@ -190,6 +191,20 @@ describe('leitura conferida', () => {
     expect(doc?.dados).toEqual({ qualquer: true });
     expect(deNovo?.dados).toEqual({ qualquer: true });
     expect(problemas).toEqual([]);
+  });
+
+  it('na lista de uma coleção, o documento declarado à parte (Uso/atual, D-73) é conferido pelo formato dele', () => {
+    const conferencia = criarConferenciaDeLeitura({
+      'empresa/Uso': formatoDeLeitura('empresa/Uso', { esquema: z.object({ vendas: z.int() }) }),
+      'empresa/Uso/atual': formatoDeLeitura('empresa/Uso/atual', { esquema: z.object({ lojas: z.int() }) }),
+    });
+    const problemas: ProblemaDeFormato[] = [];
+    conferencia.ligar((p) => problemas.push(p));
+    conferencia.conferir('empresa/Uso', '2026-12', { schemaVersao: 2, vendas: 1 }, CTX);
+    conferencia.conferir('empresa/Uso', 'atual', { schemaVersao: 2, lojas: 1 }, CTX);
+    expect(problemas).toEqual([]);
+    conferencia.conferir('empresa/Uso', 'atual', { schemaVersao: 2, vendas: 1 }, CTX);
+    expect(problemas).toHaveLength(1);
   });
 
   it('o documento válido não é validado de novo enquanto a versao não muda; a conversão continua', async () => {

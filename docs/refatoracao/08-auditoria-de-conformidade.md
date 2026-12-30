@@ -545,9 +545,9 @@ Antes da F14, quatro análises só de leitura conferiram no código (HEAD `14af0
 - **Efeito:** o mesmo do AF-33.
 - **Tarefa:** F14-T07 (D-104).
 
-### 3.6 Achados do mapeamento da F15 (2026-12-30, D-106, R-0254)
+### 3.6 Achados do mapeamento e da execução da F15 (2026-12-30, D-106, R-0254 e R-0255)
 
-Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pontos abaixo não estavam na auditoria; cada um entra na tarefa da F15 que mexe nos mesmos arquivos.
+Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pontos abaixo não estavam na auditoria, e alguns só apareceram durante a execução; cada um entra na tarefa da F15 que mexe nos mesmos arquivos.
 
 **AF-54 · O Enter no campo de estoque do produto descarta o valor digitado.**
 - **Onde:** `src/modulos/estoque/ui/slots/SlotDefinirEstoque.tsx`. O campo da quantidade fica dentro do formulário do produto, e o Enter nele envia o formulário.
@@ -559,6 +559,14 @@ Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pon
 - **Onde:** o `package.json` roda `scripts/admin/empresa.ts` pelo `scripts/modelo/executar.mjs`, que exige a função `principal(argumentos)`, e o script não a exporta. Todo comando termina com "não exporta principal(argumentos)". É assim desde que o script entrou, na F8 (`41ef97b`). O teste dele chama as funções direto, e não o comando.
 - **Contraria:** F8-T09, F8-T10 e o runbook `empresas-lojas-planos.md`, que mandam criar e encerrar empresa por ele.
 - **Efeito:** criar ou encerrar uma empresa só é possível pelo app. Nada foi gravado errado: o comando para antes de qualquer leitura.
+- **Tarefa:** F15-T02.
+
+**AF-56 · Sem rede, a exportação sai só com o que está no aparelho; e o `Uso/atual` sai duas vezes e vira um erro falso.**
+- **Onde:**
+  - `exportarJson` (`src/modulos/empresa/infra/repositoriosV2.ts`) lia pelo `consultarColecao` e pelo `lerDocumento`, que sem rede respondem com o cache do aparelho;
+  - a coleção `Uso` é declarada duas vezes (`Uso/atual` e os meses, D-73), e a lista dos meses também traz o `atual`. A leitura conferida (`src/plataforma/infra/leituraConferida.ts`) o julgava pelo formato dos meses.
+- **Contraria:** F8-T10 e o AF-31 (a exportação incompleta sem aviso).
+- **Efeito:** sem conexão, a tela diz "Exportação concluída" com um arquivo parcial. Com conexão, cada exportação da empresa grava no `ErrosApp` um "Documento fora do formato em empresa/Uso" que não existe. Reproduzido no emulador (`tests/integracao/exportacao.test.ts`).
 - **Tarefa:** F15-T02.
 
 ## 4. Interpretações registradas
@@ -624,7 +632,7 @@ Não reabra estes pontos sem um fato novo:
 | F14-T06 | AF-32, AF-52 |
 | F14-T07 | AF-33, AF-53 |
 | F15-T01 | AF-35 |
-| F15-T02 | AF-36, AF-55 |
+| F15-T02 | AF-36, AF-55, AF-56 |
 | F15-T03 | AF-37, AF-54 |
 | F15-T04 | AF-39, AF-40, AF-42 a AF-47 |
 | F15-T05 | AF-41 e a conferência de todos (DoD-29) |

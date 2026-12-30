@@ -9,7 +9,7 @@ const dono = 'plataforma';
 
 // ——— Globais (fora das empresas, plano §5.1) ———
 export const COLECAO_DO_SISTEMA = declararColecao('global', 'Sistema', { dono });
-export const COLECAO_DE_PLANOS = declararColecao('global', 'Planos', { dono });
+export const COLECAO_DE_PLANOS = declararColecao('global', 'Planos', { dono, versionada: true });
 export const COLECAO_DE_USUARIOS = declararColecao('global', 'Usuarios', { dono });
 export const COLECAO_DE_ERROS = declararColecao('global', 'ErrosApp', { dono });
 export const COLECAO_DE_MIGRACOES = declararColecao('global', 'Migracoes', { dono });

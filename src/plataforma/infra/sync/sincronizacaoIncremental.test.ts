@@ -21,6 +21,7 @@ function leitorSimulado(substituicoes: Partial<Leitor> = {}): Leitor {
     lerDoServidor: vi.fn<Leitor['lerDoServidor']>(() => Promise.resolve(null)),
     lerVersaoVigente: vi.fn<Leitor['lerVersaoVigente']>(() => Promise.resolve(null)),
     consultarColecao: vi.fn<Leitor['consultarColecao']>(() => Promise.resolve([])),
+    consultarNoServidor: vi.fn<Leitor['consultarNoServidor']>(() => Promise.resolve([])),
     consultarColecaoPaginada: vi.fn<Leitor['consultarColecaoPaginada']>(() =>
       Promise.resolve({ documentos: [], proximoCursor: null, temMais: false }),
     ),

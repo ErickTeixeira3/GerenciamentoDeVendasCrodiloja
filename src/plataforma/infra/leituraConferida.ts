@@ -51,7 +51,10 @@ export function criarConferenciaDeLeitura(formatos: Readonly<Record<string, Form
 
   return {
     conferir(colecao, id, dados, onde, daVersao = false) {
-      const formato = Object.hasOwn(formatos, colecao) ? formatos[colecao] : undefined;
+      // O documento declarado à parte na mesma coleção (`Uso/atual`, D-73) tem o formato dele, e não o da lista.
+      const doDocumento = `${colecao}/${id}`;
+      const chaveDoFormato = Object.hasOwn(formatos, doDocumento) ? doDocumento : colecao;
+      const formato = Object.hasOwn(formatos, chaveDoFormato) ? formatos[chaveDoFormato] : undefined;
       if (!formato) return dados;
       // Sem a confirmação do servidor, o documento pode estar incompleto: só converte, sem julgar (`dadosProvisorios.ts`).
       if (saoProvisorios(dados)) return lerNoFormato(formato, dados, { daVersao, validar: false }).dados;
@@ -129,6 +132,7 @@ export function conferirLeitor(leitor: Leitor, conferencia: ConferenciaDeLeitura
     },
     consultarColecao: async (chave, filtros, ordem, limite) =>
       conferirDocumentos(conferir, chave, await leitor.consultarColecao(chave, filtros, ordem, limite)),
+    consultarNoServidor: async (chave) => conferirDocumentos(conferir, chave, await leitor.consultarNoServidor(chave)),
     consultarColecaoPaginada: async (chave, opcoes) => {
       const pagina = await leitor.consultarColecaoPaginada(chave, opcoes);
       return { ...pagina, documentos: conferirDocumentos(conferir, chave, pagina.documentos) };

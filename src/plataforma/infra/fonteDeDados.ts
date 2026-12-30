@@ -15,7 +15,8 @@ import {
   type ContextoDeTenancy,
   type LayoutDeCaminhos,
 } from '../tenancy/caminhos';
-import { criarLeitorEmMemoria, criarLeitorFirestore, type Leitor } from './leitura';
+import { criarLeitorFirestore, type Leitor } from './leitura';
+import { criarLeitorEmMemoria } from './leituraEmMemoria';
 import { criarLeituraDasParticipacoesFirestore } from './participacoes/firestore';
 import { criarLeituraDasParticipacoesEmMemoria } from './participacoes/memoria';
 import type { ChavesDasParticipacoes, LeituraDasParticipacoesV2 } from './participacoes/v2';

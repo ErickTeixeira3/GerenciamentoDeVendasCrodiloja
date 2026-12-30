@@ -137,11 +137,39 @@ describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, 
     expect((await repo.encerrarLoja('filial')).ok).toBe(true);
     expect(banco.ler('Empresas/nova-emp/Uso/atual')?.['lojas']).toBe(1);
 
+    // F15-T02.b (AF-36): com o documento da empresa (ou da loja) e as versões das entidades versionadas. O conjunto todo,
+    // com as regras do Firestore, está em `tests/integracao/exportacao.test.ts`.
     const json = await repo.exportarJson('empresa');
-    expect(json.ok).toBe(true);
+    const exportados = (json.ok ? json.valor.colecoes : []).map(
+      (c) => [c.chave, c.lojaId, c.documentos.map((d) => d.id)] as const,
+    );
+    const FORMAS = 'loja/Configuracoes/formasPagamento';
+    expect(exportados[0]).toEqual(['global/Empresas', null, ['nova-emp']]);
+    for (const esperado of [
+      ['empresa/Lojas', null, ['filial', 'principal']],
+      ['empresa/Uso/atual', null, ['atual']],
+      [FORMAS, 'filial', ['formasPagamento']],
+      [`${FORMAS}/Versoes`, 'filial', ['formasPagamento/1']],
+      [`${FORMAS}/Versoes`, 'principal', ['formasPagamento/1']],
+    ]) {
+      expect(exportados).toContainEqual(esperado);
+    }
+    expect(exportados.find(([chave]) => chave === 'empresa/Uso')?.[2]).not.toContain('atual');
+    expect(exportados.filter(([chave]) => chave.endsWith('/Versoes')).map(([chave]) => chave)).toEqual([
+      'empresa/Produtos/Versoes',
+      'empresa/Promocoes/Versoes',
+      `${FORMAS}/Versoes`,
+      'loja/RegrasPreco/Versoes',
+      `${FORMAS}/Versoes`,
+      'loja/RegrasPreco/Versoes',
+    ]);
     const planilhas = await repo.exportarPlanilhas('loja');
-    expect(planilhas.ok).toBe(true);
-    expect((planilhas.ok ? planilhas.valor : []).length).toBeGreaterThan(0);
+    expect((planilhas.ok ? planilhas.valor : []).map((p) => p.nomeArquivo)).toEqual(
+      expect.arrayContaining([
+        'nova-emp-principal-empresa-lojas.csv',
+        'nova-emp-principal-loja-configuracoes-formaspagamento-versoes.csv',
+      ]),
+    );
 
     // Gerente de loja com acesso restrito à própria loja não falha ao carregar TelaDaEmpresa
     const leitorRestrito = {
@@ -208,6 +236,10 @@ describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, 
         falhar(alvo.colecao) ? Promise.reject(semRede) : sessao.leitor.lerDocumento(alvo),
       consultarColecao: async (colecao: string, filtros: Parameters<typeof sessao.leitor.consultarColecao>[1]) =>
         falhar(colecao) ? Promise.reject(semRede) : sessao.leitor.consultarColecao(colecao, filtros),
+      lerDoServidor: async (alvo: Parameters<typeof sessao.leitor.lerDoServidor>[0]) =>
+        falhar(alvo.colecao) ? Promise.reject(semRede) : sessao.leitor.lerDoServidor(alvo),
+      consultarNoServidor: async (colecao: string) =>
+        falhar(colecao) ? Promise.reject(semRede) : sessao.leitor.consultarNoServidor(colecao),
     });
     expect(await repoComLeitor(falhando((c) => c === CHAVES.empresas)).carregar()).toEqual({
       ok: false,
@@ -236,10 +268,16 @@ describe('empresa v2: criarEmpresa, criarLoja, encerrarLoja e exportar (F8-T09, 
       ok: false,
       erro: { codigo: 'rede.indisponivel', detalhes: { colecao: 'loja/Vendas', lojaId: 'principal' } },
     });
-    expect(await repoComLeitor(falhando((c) => c === CHAVES.empresas)).exportarJson('empresa')).toEqual({
-      ok: false,
-      erro: semRede,
-    });
+    for (const [colecao, escopo, lojaId] of [
+      [CHAVES.empresas, 'empresa', null],
+      [CHAVES.lojas, 'loja', 'principal'],
+      ['empresa/Produtos', 'empresa', null],
+    ] as const) {
+      expect(await repoComLeitor(falhando((c) => c === colecao)).exportarJson(escopo)).toEqual({
+        ok: false,
+        erro: { codigo: 'rede.indisponivel', detalhes: { colecao, lojaId } },
+      });
+    }
 
     // Nova empresa com lojaId customizado também vincula Configuracoes/estoque ao depósito `principal`
     const empCustom = await criador.criarEmpresa(

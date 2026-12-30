@@ -9,7 +9,7 @@ import { criarRegistroDeColecoes, type EsquemaDaColecao } from '../registros/col
 import { criarCaminhos } from '../tenancy/caminhos';
 import { criarGeradorSequencial, criarRelogioManual } from './adaptadores';
 import { criarContadorDeUsoV2 } from './contadorDeUso';
-import { criarLeitorEmMemoria } from './leitura';
+import { criarLeitorEmMemoria } from './leituraEmMemoria';
 import { criarContadoresV2, criarEntidadesV2, criarRegistrosV2, type ContextoDaGravacaoV2 } from './repositorioBaseV2';
 import { criarBancoEmMemoria, criarUnidadeDeTrabalhoEmMemoria } from './unidadeDeTrabalho/memoria';
 

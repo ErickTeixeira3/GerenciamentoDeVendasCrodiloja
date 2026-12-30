@@ -47,7 +47,10 @@ npm run admin:empresa -- criar-empresa --env prod --empresa <id> --nome "<Nome>"
 
 - **Titular / Gerente da empresa:** seção **Empresa → Exportar dados da empresa**.
 - **Gerente da loja:** seção **Empresa → Exportar dados da loja**.
-- Os arquivos são gerados a partir das coleções declaradas pelos módulos:
+- Traz todas as coleções declaradas pelos módulos, o documento da própria empresa (ou loja) e o histórico das entidades versionadas (`Versoes` de produtos, promoções, regras de preço e formas de pagamento), com o id `<id>/<versão>`. Uma coleção nova entra sozinha.
+- **Precisa de conexão:** lê tudo do servidor. Se uma coleção não puder ser lida, a exportação não sai, e a tela diz qual foi e por quê. Nunca sai um arquivo incompleto.
+- **Custo:** uma leitura do Firestore por documento e por versão. Numa empresa grande, prefira o backup dela pelo script (§5).
+- Formatos:
   - **JSON:** snapshot estruturado completo do escopo autorizado.
   - **CSV:** UTF-8 com BOM (compatível com Excel) e proteção contra injeção de fórmulas (`=`, `+`, `-`, `@`, `\t`, `\r` prefixados com `'`).
 

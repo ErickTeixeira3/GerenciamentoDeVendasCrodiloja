@@ -108,6 +108,9 @@ export function contratoDoLeitor(criar: CriarAmbiente): void {
       await amb.semear('Empresas/emp2/Lojas/loja1/Vendas/y', { n: 1 });
       expect(await consultar([])).toEqual(['a']);
       expect(await leitor.contarColecao(VENDAS)).toBe(1);
+      expect(comDatas((await leitor.consultarNoServidor(VENDAS))[0]?.dados ?? null)).toEqual({ n: 1 });
+      expect(idsDe(await leitor.consultarNoServidor(VENDAS))).toEqual(['a']);
+      expect(await leitor.consultarNoServidor('empresa/Produtos')).toEqual([]);
     });
 
     it('a faixa sem ordem vem pela ordem do campo filtrado; o filtro de id e o campo com ponto valem', async () => {

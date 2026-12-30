@@ -1,27 +1,18 @@
 // Repositório v2 do módulo empresa (F8-T09, F8-T10, F8-T12): leitura de uso/assinatura, criação e encerramento de
-// lojas dentro do limite do plano e exportação de coleções declaradas em JSON e CSV. Desde a F14-T05 (AF-31, AF-51),
-// uma leitura que falha volta com o motivo, e não como "não existe" ou vazio: a exportação não sai incompleta. Desde a
-// F14-T07.d (AF-53), o documento da empresa é lido pelo `empresaDoDocumento` da plataforma.
+// lojas dentro do limite do plano; a exportação fica no `exportacaoV2.ts` (F15-T02.b). Desde a F14-T05 (AF-31, AF-51),
+// uma leitura que falha volta com o motivo, e não como "não existe" ou vazio. Desde a F14-T07.d (AF-53), o documento da
+// empresa é lido pelo `empresaDoDocumento` da plataforma.
 import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { diaNoFuso } from '@plataforma/dominio/datas';
-import {
-  erroApp,
-  exigirExistente,
-  falha,
-  resultadoDe,
-  sucesso,
-  type ErroApp,
-  type Result,
-} from '@plataforma/dominio/erros';
+import { erroApp, exigirExistente, falha, resultadoDe, sucesso } from '@plataforma/dominio/erros';
 import { ehIdDeDocumento } from '@plataforma/dominio/ids';
 import { empresaDoDocumento } from '@plataforma/infra/empresaGravada';
-import type { DadosDaSessao, FonteDeDados } from '@plataforma/infra/fonteDeDados';
+import type { FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import { criarEntidadesV2, gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 
 import type { DadosDaEmpresaParaTela, RepositorioDaEmpresa } from '../aplicacao/empresa';
 import {
-  chaveDaColecao,
   documentosIniciais,
   FUSO_BRASIL_PADRAO,
   montarDadosNovaLoja,
@@ -33,14 +24,8 @@ import {
   type Registro,
   type UsoDaEmpresa,
 } from '../aplicacao/empresaRegras';
-import {
-  colecoesParaExportar,
-  gerarPlanilhasDoPacote,
-  type ColecaoExportada,
-  type EscopoDaExportacao,
-  type PacoteDeExportacao,
-} from '../dominio/exportacao';
 import { aplicarInicializadores, lerSeExiste, type ChavesDaEmpresa } from './criadorDeEmpresaV2';
+import { criarExportacaoV2 } from './exportacaoV2';
 
 function lojaDeDoc(id: string, d: Dados): LojaResumo {
   const loc = (d['localizacao'] ?? {}) as Dados;
@@ -229,72 +214,6 @@ export function criarRepositorioDaEmpresaV2(
       });
     },
 
-    async exportarJson(escopo: EscopoDaExportacao) {
-      const alvoColecoes = colecoesParaExportar(deps.declaracoes, escopo);
-      const colecoesOut: ColecaoExportada[] = [];
-
-      // A coleção que não pôde ser lida para a exportação, com o motivo e qual era: nada sai incompleto (AF-31).
-      const naColecao = (erro: ErroApp, chave: string, lojaId: string | null): Result<never> =>
-        falha({ ...erro, detalhes: { ...erro.detalhes, colecao: chave, lojaId } });
-      const lerColecao = async (
-        leitor: DadosDaSessao['leitor'],
-        d: DeclaracaoDeColecao,
-        lojaId: string | null,
-      ): Promise<Result<void>> => {
-        const chave = chaveDaColecao(d);
-        if (d.documento) {
-          const doc = await resultadoDe(leitor.lerDocumento({ colecao: chave }));
-          if (!doc.ok) return naColecao(doc.erro, chave, lojaId);
-          colecoesOut.push({ chave, lojaId, documentos: doc.valor ? [{ id: d.documento, dados: doc.valor }] : [] });
-          return sucesso(undefined);
-        }
-        const docs = await resultadoDe(leitor.consultarColecao(chave, []));
-        if (!docs.ok) return naColecao(docs.erro, chave, lojaId);
-        colecoesOut.push({
-          chave,
-          lojaId,
-          documentos: docs.valor.map((x) => ({ id: x.id, dados: x.dados })),
-        });
-        return sucesso(undefined);
-      };
-
-      let lojasIds = [ctx.lojaId];
-      if (escopo !== 'loja') {
-        const empLida = exigirExistente(await lerEmpresaDoc());
-        if (!empLida.ok) return empLida;
-        const lojasDaEmpresa = Object.keys(empresaDoDocumento(ctx.empresaId, empLida.valor).situacaoLojas);
-        lojasIds = lojasDaEmpresa.length > 0 ? lojasDaEmpresa : [ctx.lojaId];
-      }
-
-      for (const d of alvoColecoes.filter((c) => c.escopo === 'empresa')) {
-        const lida = await lerColecao(ctx.leitor, d, null);
-        if (!lida.ok) return lida;
-      }
-      for (const lojaId of lojasIds) {
-        const sessaoLoja =
-          lojaId === ctx.lojaId ? null : deps.fonteDeDados.abrirSessao({ empresaId: ctx.empresaId, lojaId });
-        const leitorLoja = sessaoLoja ? sessaoLoja.leitor : ctx.leitor;
-        for (const d of alvoColecoes.filter((c) => c.escopo === 'loja')) {
-          const lida = await lerColecao(leitorLoja, d, lojaId);
-          if (!lida.ok) return lida;
-        }
-      }
-
-      const pacote: PacoteDeExportacao = {
-        versao: 1,
-        exportadoEm: ctx.relogio.agora().toISOString(),
-        escopo,
-        empresaId: ctx.empresaId,
-        lojaId: escopo === 'loja' ? ctx.lojaId : null,
-        colecoes: colecoesOut,
-      };
-      return sucesso(pacote);
-    },
-
-    async exportarPlanilhas(escopo: EscopoDaExportacao) {
-      const jsonRes = await this.exportarJson(escopo);
-      if (!jsonRes.ok) return jsonRes;
-      return sucesso(gerarPlanilhasDoPacote(jsonRes.valor));
-    },
+    ...criarExportacaoV2(ctx, deps),
   };
 }

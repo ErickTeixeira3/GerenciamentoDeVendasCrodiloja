@@ -2511,7 +2511,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Na T01.a:** a suíte vale para as portas com os dois adaptadores (`FonteDeDados`, `UnidadeDeTrabalho`, `Leitor` e `LeituraDasParticipacoesV2`) e para as portas-base montadas sobre elas (`EntidadesV2`, `RegistrosV2`, `ContadoresV2`, `ContadorDeUso` e `LimitesDoPlano`). As dos módulos têm uma implementação só, testada em memória e na integração. Onde os dois diferiam, quem mudou foi a memória.
   - **Na T01.b:** os fluxos recusados ficam em `tests/integracao/fluxosRecusados.test.ts`, com o aparelho desatualizado e um controle por motivo. O piso de 95% vale para o `dominio/` de cada módulo e para `src/plataforma/dominio` (`vitest.config.ts`).
   - Status: concluída (R-0252 e R-0253), uma subtarefa por commit.
-- **F15-T02 · Operação** (AF-36, AF-55, D-78, D-106).
+- **F15-T02 · Operação** (AF-36, AF-55, AF-56, D-78, D-106).
   - **Backup:** `scripts/ops/backup-prod.mjs` ganha modo incremental e `--empresa`.
   - **Exportação:** traz todas as coleções da empresa e mostra os erros.
   - **`audit:invariantes`:** confere os saldos dos depósitos excluídos.
@@ -2522,9 +2522,10 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - runbooks de backup e exportação atualizados.
   - **Subtarefas**, uma por commit:
     - **T02.a:** o backup incremental e o de uma empresa, a trava do `--backup-antes`, o `audit:tudo` sem backup e o depósito excluído no `audit:invariantes`;
-    - **T02.b:** a exportação completa;
+    - **T02.b:** a exportação completa, com o documento da empresa (ou da loja) e as `Versoes`, lida só do servidor (AF-56);
     - **T02.c:** o `admin:empresa` (AF-55) e a segunda empresa da semente.
-  - Status: em andamento (T02.a: R-0254).
+  - **Na T02.b:** a coleção versionada é marcada na declaração (`versionada: true`), e o `conferirEsquemas` exige que bata com o esquema da versão. A exportação fica em `src/modulos/empresa/infra/exportacaoV2.ts`.
+  - Status: em andamento (T02.a: R-0254; T02.b: R-0255).
 - **F15-T03 · Kit de UI e acessibilidade** (AF-37, F5-T02, DoD-20).
   - **Kit:** as telas usam os componentes do kit onde hoje os duplicam.
   - **Carregamento:** a animação existe nos tokens.

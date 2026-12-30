@@ -14,7 +14,7 @@ import { criarRegistroDeAssinantes } from '@plataforma/eventos/registros';
 import { criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/adaptadores';
 import { REGISTROS } from './registros';
 import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
-import { criarLeitorEmMemoria } from '@plataforma/infra/leitura';
+import { criarLeitorEmMemoria } from '@plataforma/infra/leituraEmMemoria';
 import { criarContadoresV2, criarEntidadesV2 } from '@plataforma/infra/repositorioBaseV2';
 import { criarBancoEmMemoria, criarUnidadeDeTrabalhoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 import { criarRegistroDeColecoes, declararColecao } from '@plataforma/registros/colecoes';

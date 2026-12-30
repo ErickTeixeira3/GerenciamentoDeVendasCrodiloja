@@ -8,7 +8,8 @@ import { criarGeradorSequencial, criarRelogioManual } from '@plataforma/infra/ad
 import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
 import { criarLimitesV2 } from '@plataforma/infra/limites';
 import { criarContadoresV2 } from '@plataforma/infra/repositorioBaseV2';
-import { criarLeitorEmMemoria, type EstadoDaLeitura } from '@plataforma/infra/leitura';
+import type { EstadoDaLeitura } from '@plataforma/infra/leitura';
+import { criarLeitorEmMemoria } from '@plataforma/infra/leituraEmMemoria';
 import type { ContextoDoRepositorioV2 } from '@plataforma/infra/repositorioDeTelaV2';
 import { criarBancoEmMemoria, criarUnidadeDeTrabalhoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 import { criarRegistroDeColecoes, declararColecao, type DeclaracaoDeColecao } from '@plataforma/registros/colecoes';

@@ -19,6 +19,7 @@ const sdk = vi.hoisted(() => ({
   getDocFromServer: vi.fn<(ref: unknown) => Promise<DocFalso>>(),
   getDocs: vi.fn<(q: unknown) => Promise<ConsultaFalsa>>(),
   getDocsFromCache: vi.fn<(q: unknown) => Promise<ConsultaFalsa>>(),
+  getDocsFromServer: vi.fn<(q: unknown) => Promise<ConsultaFalsa>>(),
   getCountFromServer: vi.fn<(q: unknown) => Promise<{ data: () => { count: number } }>>(),
 }));
 
@@ -118,10 +119,15 @@ describe('leitor do Firestore com falha simulada (F14-T05)', () => {
     await expect(leitor.contarColecao('loja/Vendas')).rejects.toMatchObject({ codigo: 'rede.indisponivel' });
   });
 
-  it('lerDoServidor: sem rede, rede.indisponivel, sem o cache', async () => {
+  it('lerDoServidor e consultarNoServidor: sem rede, rede.indisponivel, sem o cache', async () => {
     sdk.getDocFromServer.mockRejectedValueOnce(SEM_REDE);
     await expect(leitor.lerDoServidor(VENDA)).rejects.toEqual(erroApp('rede.indisponivel', { causa: SEM_REDE }));
+    sdk.getDocsFromServer.mockRejectedValueOnce(SEM_REDE);
+    await expect(leitor.consultarNoServidor('loja/Vendas')).rejects.toEqual(
+      erroApp('rede.indisponivel', { causa: SEM_REDE }),
+    );
     expect(sdk.getDocFromCache).not.toHaveBeenCalled();
+    expect(sdk.getDocsFromCache).not.toHaveBeenCalled();
   });
 
   it('leituras só do cache: fora dele, null ou vazio; outra falha chega a quem lê', async () => {

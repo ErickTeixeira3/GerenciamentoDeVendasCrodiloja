@@ -5,5 +5,6 @@ import { chaveDaColecao, declararColecao } from '@plataforma/registros/colecoes'
 export const DOCUMENTO_DAS_FORMAS = declararColecao('loja', 'Configuracoes', {
   dono: 'pagamentos',
   documento: 'formasPagamento',
+  versionada: true,
 });
 export const FORMAS_DE_PAGAMENTO = chaveDaColecao(DOCUMENTO_DAS_FORMAS);

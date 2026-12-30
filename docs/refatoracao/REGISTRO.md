@@ -278,6 +278,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0252](#r-0252) | 2026-12-30 | F15-T01.a | Suíte de contrato das portas da plataforma: os mesmos 38 casos no adaptador em memória e no Firestore do emulador; o adaptador em memória passa a recusar o dado que o Firestore recusa e a ordenar e filtrar como ele (AF-35, DoD-15) | Não |
 | [R-0253](#r-0253) | 2026-12-30 | F15-T01.b | Os fluxos que o servidor recusa testados na integração (teto de estoque, recriar, limite do plano, só leitura e convite), com controles, e o piso de 95% de cobertura em cada módulo; F15-T01 concluída (AF-35, DoD-15) | Não |
 | [R-0254](#r-0254) | 2026-12-30 | F15-T02.a | Backup incremental (igual ao completo, com 108 leituras em vez de 4.737) e de uma empresa só, nunca aceitos como `--backup-antes`; `audit:tudo` falha sem backup, e as auditorias, sem nada para conferir; depósito excluído com saldo é erro (AF-36, D-78, D-106); achados AF-54 e AF-55 | Leitura (backups) |
+| [R-0255](#r-0255) | 2026-12-30 | F15-T02.b | Exportação completa: documento da empresa (ou da loja) e `Versoes`, lida só do servidor; sem rede, não sai, em vez de sair parcial; `Uso/atual` uma vez só e sem o erro falso no `ErrosApp` (AF-36, AF-56) | Não |
 
 ## Modelo de entrada
 
@@ -9535,3 +9536,41 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npx vitest run scripts/ops scripts/audit`, `npm run test:integracao -- backupIncremental` e, com leitura da produção, `npm run backup:prod -- --incremental`.
 - **Como reverter:** `git revert` do commit. As pastas de backup continuam legíveis pela versão anterior.
 - **Pendências geradas:** AF-54 (F15-T03) e AF-55 (F15-T02.c).
+
+## R-0255
+
+**2026-12-30 · F15-T02.b · Exportação completa: documento da empresa, histórico de versões e leitura só do servidor (AF-36, AF-56)**
+
+- **Decisões e IDs:**
+  - F15-T02, subtarefa b: "Exportação: traz todas as coleções da empresa e mostra os erros";
+  - AF-36 (a exportação deixa coleções de fora); F8-T10 e D-49 (exportação da empresa e da loja); D-73 (coleções declaradas pelo dono); D-75 (`Versoes`); D-79 (limite do pacote);
+  - **AF-56 (novo)**, no `08-auditoria-de-conformidade.md` §3.6, achado pelo teste desta tarefa e corrigido nela.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0255)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local, emulador próprio (`demo-teste-9`). Nada foi lido nem gravado na produção ou na homologação.
+- **O que estava errado,** reproduzido antes da correção por `tests/integracao/exportacao.test.ts`, com as regras do Firestore:
+  1. faltavam o documento `Empresas/{id}` e todas as `Versoes` (AF-36). Na exportação da loja, faltava o documento dela;
+  2. sem conexão, a exportação saía só com o que estava no cache do aparelho, e a tela dizia "Exportação concluída" (AF-56);
+  3. o `Uso/atual` saía duas vezes: na declaração dele e na lista dos meses (AF-56);
+  4. a cada exportação da empresa, o `Uso/atual` era conferido pelo formato dos meses, e o app gravava no `ErrosApp` um "Documento fora do formato" que não existe (AF-56).
+- **O que foi feito:**
+  1. **`src/modulos/empresa/infra/exportacaoV2.ts`** (novo): a exportação saiu do `repositoriosV2.ts`. Traz o documento da empresa (ou da loja), as coleções declaradas e, nas versionadas, `Versoes/1` até a versão atual, como a coleção `<chave>/Versoes` com o id `<id>/<versão>`. As lojas são as que existem mais as que a empresa cita. A falha volta com a coleção e a loja, como antes; agora também na empresa e na loja.
+  2. **`consultarNoServidor` no `Leitor`:** a coleção inteira, só do servidor. Sem rede, falha com `rede.indisponivel`. Vale nos dois adaptadores e está na suíte de contrato.
+  3. **`versionada: true` na declaração da coleção** (`Produtos`, `Promocoes`, `RegrasPreco`, `formasPagamento` e `Planos`). O `conferirEsquemas` exige que bata com o esquema da versão no manifesto, que a abertura do app não carrega. Uma coleção versionada nova entra na exportação sozinha.
+  4. **`leituraConferida.ts`:** numa lista, o documento declarado à parte (`Uso/atual`) é conferido pelo formato dele.
+  5. **`leituraEmMemoria.ts`:** o leitor em memória saiu do `leitura.ts`, que passaria das 400 linhas. O código é o mesmo.
+  6. **Limite do pacote** (D-79): `depoisDoLogin` de 264 para 265 kB (medido 264,38) e `todos` de 485 para 486 kB (medido 485,3).
+- **Formato do arquivo:** o mesmo (`versao: 1`), com mais coleções: `global/Empresas` primeiro, `empresa/Lojas` na exportação da loja e as `…/Versoes`. Em CSV, cada uma é uma planilha a mais.
+- **Mudança visível:** a exportação traz mais dados; sem conexão, não sai e diz o motivo. SHELL-42 atualizado (diagnóstico §9 e matriz).
+- **Testes:**
+  - `tests/integracao/exportacao.test.ts` (3): o titular e o gerente da empresa exportam exatamente os documentos que o backup lê, uma vez cada; o gerente da loja, exatamente os da loja dele; sem o servidor, falha. A empresa do teste tem duas lojas e é gravada pelo app;
+  - `tests/unidade/empresaV2.test.ts`: as chaves, os ids e a falha em cada tipo de leitura;
+  - contrato do `Leitor`, `leituraFirestore`, `leituraConferida` e `conferirEsquemas`: casos novos.
+- **Verificações:**
+  - `npm run test:integracao`: 14 arquivos e 112 testes aprovados;
+  - `typecheck`, `lint:base`, `format:check`, `knip`, `check:tamanho`, `check:caminhos`, `check:dependencias` e `check:bundle`: ok;
+  - o `verify` roda no pre-commit.
+- **Documentos:** runbook de empresas (§4), plano (F15-T02), auditoria (§3.6 e §6), diagnóstico, matriz e MAPA.
+- **Impacto em dados de produção:** nenhum. Na versão publicada (R11), a exportação continua com os quatro defeitos até a R12.
+- **Como verificar:** `npm run test:integracao -- exportacao`. No app, **Empresa → Exportar empresa (JSON)** com e sem conexão.
+- **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer.
+- **Pendências geradas:** nenhuma.

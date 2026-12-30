@@ -32,11 +32,12 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * em 480,84 kB e 262,08 kB; `abertura`, `depoisDoLogin`, `todos` e as seções do histórico, da equipe e da empresa na
  * F14-T05.c, R-0242, pela leitura que falha mostrada com o motivo (os textos, o `AvisoDeFalha`, o `useLeituras`, a
  * exportação com a coleção e o registro da conferência das vendas pendentes), medidos em 140,15 kB, 263,04 kB,
- * 483,85 kB, 16,11 kB, 4,95 kB e 4,13 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
+ * 483,85 kB, 16,11 kB, 4,95 kB e 4,13 kB; `todos` e `depoisDoLogin` na F15-T02.b, R-0255, pela exportação completa (a
+ * leitura só no servidor, as versões e o documento da empresa), medidos em 485,3 kB e 264,38 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 141,
-  depoisDoLogin: 264,
+  depoisDoLogin: 265,
   secoes: {
     'src/app/TelaDeConviteRota.tsx': 2.5,
     'src/modulos/vendas/ui/pdv/TelaDoPdv.tsx': 15,
@@ -57,7 +58,7 @@ const LIMITES = {
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 4.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },
-  todos: 485,
+  todos: 486,
 };
 
 if (!existsSync(MANIFESTO)) throw new Error(`Falta ${MANIFESTO}: rode "npm run build" antes do check:bundle.`);
