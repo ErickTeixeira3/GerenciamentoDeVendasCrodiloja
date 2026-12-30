@@ -545,14 +545,14 @@ Antes da F14, quatro análises só de leitura conferiram no código (HEAD `14af0
 - **Efeito:** o mesmo do AF-33.
 - **Tarefa:** F14-T07 (D-104).
 
-### 3.6 Achados do mapeamento e da execução da F15 (2026-12-30, D-106, R-0254 e R-0255)
+### 3.6 Achados do mapeamento e da execução da F15 (2026-12-30, D-106, R-0254, R-0255 e R-0257)
 
 Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pontos abaixo não estavam na auditoria, e alguns só apareceram durante a execução; cada um entra na tarefa da F15 que mexe nos mesmos arquivos.
 
 **AF-54 · O Enter no campo de estoque do produto descarta o valor digitado.**
 - **Onde:** `src/modulos/estoque/ui/slots/SlotDefinirEstoque.tsx`. O campo da quantidade fica dentro do formulário do produto, e o Enter nele envia o formulário.
 - **Contraria:** F5-T02 e DoD-20 (uso só com o teclado).
-- **Efeito:** o produto é salvo, e o estoque digitado e não aplicado se perde sem aviso. Deduzido do código, sem execução: a F15-T03 começa por um teste que o reproduz.
+- **Efeito:** o produto é salvo, e o estoque digitado e não aplicado se perde sem aviso. Reproduzido no navegador (`tests/e2e/produtos.spec.ts`, R-0257).
 - **Tarefa:** F15-T03.
 
 **AF-55 · O `npm run admin:empresa` não roda.**
@@ -571,6 +571,12 @@ Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pon
 - **Contraria:** F8-T10 e o AF-31 (a exportação incompleta sem aviso).
 - **Efeito:** sem conexão, a tela diz "Exportação concluída" com um arquivo parcial. Com conexão, cada exportação da empresa grava no `ErrosApp` um "Documento fora do formato em empresa/Uso" que não existe. Reproduzido no emulador (`tests/integracao/exportacao.test.ts`).
 - **Tarefa:** F15-T02.
+
+**AF-57 · No celular deitado, o "Salvar" e o "Fechar" do formulário do produto ficam fora da tela.**
+- **Onde:** `src/modulos/catalogo/ui/produtos/ProdutoFormModal.module.css`. O painel não tem altura máxima nem rolagem, e o formulário é mais alto que a tela. O ESC e o clique no fundo não fecham esta janela, por decisão da F5-T05. A janela das origens (`OrigensModal.module.css`) tem a mesma falta e passaria da tela com mais origens.
+- **Contraria:** F5-T02 e o aceite da F5 (tablet, celular em pé e celular deitado).
+- **Efeito:** com o celular deitado, não dá para tocar no "Salvar" nem no "Fechar"; só girando o aparelho. Aparece nas capturas `produtos-formulario-celular-deitado` da F13 e da F15.
+- **Tarefa:** F15-T03.
 
 ## 4. Interpretações registradas
 
@@ -636,6 +642,6 @@ Não reabra estes pontos sem um fato novo:
 | F14-T07 | AF-33, AF-53 |
 | F15-T01 | AF-35 |
 | F15-T02 | AF-36, AF-55, AF-56 |
-| F15-T03 | AF-37, AF-54 |
+| F15-T03 | AF-37, AF-54, AF-57 |
 | F15-T04 | AF-39, AF-40, AF-42 a AF-47 |
 | F15-T05 | AF-41 e a conferência de todos (DoD-29) |

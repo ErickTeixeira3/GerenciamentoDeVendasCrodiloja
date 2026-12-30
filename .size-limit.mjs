@@ -33,7 +33,9 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * F14-T05.c, R-0242, pela leitura que falha mostrada com o motivo (os textos, o `AvisoDeFalha`, o `useLeituras`, a
  * exportação com a coleção e o registro da conferência das vendas pendentes), medidos em 140,15 kB, 263,04 kB,
  * 483,85 kB, 16,11 kB, 4,95 kB e 4,13 kB; `todos` e `depoisDoLogin` na F15-T02.b, R-0255, pela exportação completa (a
- * leitura só no servidor, as versões e o documento da empresa), medidos em 485,3 kB e 264,38 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
+ * leitura só no servidor, as versões e o documento da empresa), medidos em 485,3 kB e 264,38 kB; a aba de
+ * produtos e o slot do estoque na F15-T03.a, R-0257, pelo `Spinner` do kit, que virou um bloco compartilhado, medidos em
+ * 14,59 kB e 9,01 kB; as seções e as abas pelo arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
   abertura: 141,
@@ -44,12 +46,12 @@ const LIMITES = {
     'src/modulos/vendas/ui/historico/TelaDoHistorico.tsx': 16.5,
     'src/modulos/relatorios/ui/SlotIndicadoresDoHistorico.tsx': 1,
     'src/modulos/catalogo/ui/TelaDeProdutos.tsx': 1,
-    'src/modulos/catalogo/ui/produtos/AbaDeProdutos.tsx': 14.5,
+    'src/modulos/catalogo/ui/produtos/AbaDeProdutos.tsx': 15,
     'src/modulos/catalogo/ui/taxonomia/AbaDeCategorias.tsx': 4.5,
     'src/modulos/catalogo/ui/taxonomia/AbaDeColecoes.tsx': 4.5,
     'src/modulos/estoque/ui/estoque/AbaDeEstoque.tsx': 21,
     'src/modulos/estoque/ui/slots/SlotEstoqueDoCard.tsx': 1.5,
-    'src/modulos/estoque/ui/slots/SlotDefinirEstoque.tsx': 9,
+    'src/modulos/estoque/ui/slots/SlotDefinirEstoque.tsx': 9.5,
     'src/modulos/precificacao/ui/precos/TelaDePrecos.tsx': 1.5,
     'src/modulos/precificacao/ui/precos/AbaDeOrigens.tsx': 10.5,
     'src/modulos/promocoes/ui/promocoes/AbaDePromocoes.tsx': 8,

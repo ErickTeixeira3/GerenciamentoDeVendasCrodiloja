@@ -1,12 +1,13 @@
 // Novo e editar produto (F5-T05.b; antes `ProdutosManager.jsx` 2700-3058; PROD-15 a PROD-20): foto, nome, categoria,
 // coleção, preços, estoque e situação. Sobre o `Modal`, fechando só pelo X, como hoje. Quem abre monta o modal com a
 // chave do produto (`key`), e o formulário nasce dele uma vez só (M12).
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useId } from 'react';
 
 import type { NomeDoLimite } from '@plataforma/assinatura/assinatura';
 import { t } from '@plataforma/i18n/t';
 import { Modal } from '@plataforma/ui/componentes/Modal';
+import { Spinner } from '@plataforma/ui/componentes/Spinner';
 import { Slot } from '@plataforma/ui/layout/Slots';
 import { UsoDoPlano } from '@plataforma/ui/sessao/UsoDoPlano';
 import { useLimitesDoCadastro } from '@plataforma/ui/sessao/useLimitesDoCadastro';
@@ -185,7 +186,7 @@ export function ProdutoFormModal({
           disabled={ocupado || !limites.podeSalvar}
           className={`${css.salvar} ${form.salvando ? css.salvando : ''}`}
         >
-          {form.salvando && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+          {form.salvando && <Spinner />}
           {form.salvando
             ? t('catalogo.form.salvando')
             : t(form.editando ? 'catalogo.form.atualizar' : 'catalogo.form.cadastrar')}

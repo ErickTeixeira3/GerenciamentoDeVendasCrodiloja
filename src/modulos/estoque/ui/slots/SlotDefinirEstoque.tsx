@@ -1,6 +1,7 @@
-// Atalho "Definir estoque" no slot `catalogo.produto.formulario` (F7-T08; A4, D-43, D-73).
+// Atalho "Definir estoque" no slot `catalogo.produto.formulario` (F7-T08; A4, D-43, D-73). O slot fica dentro do
+// `<form>` do produto: o Enter na quantidade aplica o estoque, e não envia o formulário (F15-T03.a, AF-54).
 import { Edit3 } from 'lucide-react';
-import { useContext, useId, useMemo, useState } from 'react';
+import { useContext, useId, useMemo, useState, type KeyboardEvent } from 'react';
 
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
@@ -61,6 +62,12 @@ function ControleDefinir({ produto, deps }: { readonly produto: ProdutoDaTela; r
     }
   };
 
+  const aplicarNoEnter = (evento: KeyboardEvent<HTMLInputElement>) => {
+    if (evento.key !== 'Enter') return;
+    evento.preventDefault();
+    if (!salvando) void aplicar();
+  };
+
   return (
     <div className={css.bloco}>
       <span className={css.rotulo}>{t('catalogo.form.estoque')}</span>
@@ -100,6 +107,7 @@ function ControleDefinir({ produto, deps }: { readonly produto: ProdutoDaTela; r
             aria-label={t('estoque.definir.quantidade')}
             value={valor}
             onChange={(e) => setValor(e.target.value)}
+            onKeyDown={aplicarNoEnter}
             className={css.quantidade}
           />
           <div className={css.botoes}>

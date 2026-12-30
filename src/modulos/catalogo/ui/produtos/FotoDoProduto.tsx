@@ -1,9 +1,10 @@
 // A foto no formulário do produto (F5-T05.b; antes `ProdutosManager.jsx` 2734-2861): a miniatura (ampliada ao toque),
 // o tamanho, "Trocar Foto" e "Remover"; sem foto, a área de adicionar, com o aviso durante a conversão.
-import { Loader2, UploadCloud } from 'lucide-react';
+import { UploadCloud } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 
 import { t } from '@plataforma/i18n/t';
+import { Spinner } from '@plataforma/ui/componentes/Spinner';
 import type { FormularioDoProduto } from './useProdutoForm';
 import css from './ProdutoFormModal.module.css';
 
@@ -51,7 +52,7 @@ export function FotoDoProduto({
           <input type="file" accept="image/*" disabled={form.convertendo} onChange={escolher} className={css.arquivo} />
           {form.convertendo ? (
             <div className={css.carregando}>
-              <Loader2 size={20} className="animate-spin" aria-hidden="true" />
+              <Spinner tamanho={20} />
               <span>{t('catalogo.form.carregandoFoto')}</span>
             </div>
           ) : (

@@ -48,18 +48,18 @@ test.describe('PDV', () => {
 
   test('descontos promoções e desconto da regra', async ({ page }) => {
     const carrinho = page.getByRole('complementary', { name: 'Venda Atual' });
-    // 3 bottons: promoção por lote e pix de 10%; o desconto manual faz aparecer "⚡ Auto" (F5-T03.b1).
+    // 3 bottons: promoção por lote e pix de 10%; o desconto manual soma aos automáticos (F7-T01, M6).
     for (let i = 0; i < 3; i += 1) await page.getByTitle(D.bottonG.nome, { exact: true }).click();
-    await expect(carrinho.getByText(`${D.promoBottons.nome}:`)).toBeVisible();
+    await expect(carrinho.getByText(D.promoBottons.nome)).toBeVisible();
     await carrinho.getByPlaceholder('0,00').fill('5');
-    await expect(carrinho.getByRole('button', { name: /⚡ Auto/ })).toBeVisible();
+    await expect(carrinho.getByRole('button', { name: 'Desligar todos' })).toBeVisible();
     await fotografar(page, 'pdv-descontos');
-    // Na origem com regra e no crédito, sem desconto automático: "⚡ Aplicar 10%" e as etiquetas da regra.
+    // Na origem com regra e no crédito: o desconto da regra, já ligado (F7-T02), e as etiquetas dela.
     await carrinho.getByRole('button', { name: 'Limpar' }).click();
     await seletorDeOrigem(page).selectOption(D.origemBeta.id);
     await page.getByTitle(D.chaveiro.nome, { exact: true }).click();
     await carrinho.getByRole('button', { name: /^Crédito/ }).click();
-    await expect(carrinho.getByRole('button', { name: '⚡ Aplicar 10%' })).toBeVisible();
+    await expect(carrinho.getByRole('switch', { name: 'Desconto da regra (10%)' })).toBeVisible();
     await fotografar(page, 'pdv-desconto-da-regra', ['tablet', 'celular-deitado']);
   });
 
@@ -140,6 +140,24 @@ test.describe('Produtos', () => {
     await page.getByRole('button', { name: /Gerenciar Depósitos/ }).click();
     await expect(page.getByText('Estoque da loja').first()).toBeVisible();
     await fotografar(page, 'produtos-depositos');
+  });
+
+  // F15-T03: as janelas da F7 (transferência, movimentos e exclusão de depósito), sem captura até aqui.
+  test('transferência, movimentos e exclusão de depósito', async ({ page }) => {
+    await page.goto(secao('produtos/estoque'));
+    await expect(page.getByText(D.bottonG.nome).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Transferir' }).click();
+    await expect(page.getByRole('dialog', { name: 'Transferir entre Depósitos' })).toBeVisible();
+    await fotografar(page, 'produtos-transferencia');
+    await page.keyboard.press('Escape');
+    await page.getByTitle('Histórico de movimentos').first().click();
+    await expect(page.getByText('Nenhum movimento registrado para este produto.')).toBeVisible();
+    await fotografar(page, 'produtos-movimentos');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /Gerenciar Depósitos/ }).click();
+    await page.getByTitle('Excluir depósito').nth(1).click();
+    await expect(page.getByRole('dialog', { name: 'Excluir Depósito' })).toBeVisible();
+    await fotografar(page, 'produtos-excluir-deposito');
   });
 
   // F5-T02.c: o filtro aberto (MultiSelect) e a foto ampliada (Lightbox), gravadas como "antes" com o código anterior.

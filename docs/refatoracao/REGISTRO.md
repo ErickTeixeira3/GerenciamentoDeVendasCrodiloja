@@ -280,6 +280,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0254](#r-0254) | 2026-12-30 | F15-T02.a | Backup incremental (igual ao completo, com 108 leituras em vez de 4.737) e de uma empresa só, nunca aceitos como `--backup-antes`; `audit:tudo` falha sem backup, e as auditorias, sem nada para conferir; depósito excluído com saldo é erro (AF-36, D-78, D-106); achados AF-54 e AF-55 | Leitura (backups) |
 | [R-0255](#r-0255) | 2026-12-30 | F15-T02.b | Exportação completa: documento da empresa (ou da loja) e `Versoes`, lida só do servidor; sem rede, não sai, em vez de sair parcial; `Uso/atual` uma vez só e sem o erro falso no `ErrosApp` (AF-36, AF-56) | Não |
 | [R-0256](#r-0256) | 2026-12-30 | F15-T02.c | `admin:empresa` roda e grava (AF-55): faltava o `principal`, e a trava recusava toda escrita; semente com uma empresa fictícia de duas lojas, criada pelo criador do app (AF-36); loja sem depósito é aviso no `audit:invariantes`; F15-T02 concluída | Não |
+| [R-0257](#r-0257) | 2026-12-30 | F15-T03.a | Enter na quantidade aplica o estoque em vez de salvar o produto (AF-54); `Spinner` do kit no lugar da classe que não existia; campo da foto ao alcance do teclado; base visual `f15-base` com 260 capturas; AF-57 (novo) | Não |
 
 ## Modelo de entrada
 
@@ -9617,3 +9618,38 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run test:integracao -- empresaPorScript`. Com o emulador no ar, `npm run admin:empresa -- criar-empresa --empresa x --nome X --titular u1` simula a criação.
 - **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer; a pasta `seed\teste-v2` pode ser apagada.
 - **Pendências geradas:** nenhuma.
+
+## R-0257
+
+**2026-12-30 · F15-T03.a · O Enter na quantidade aplica o estoque (AF-54), o carregamento volta a girar, a foto fica ao alcance do teclado, e a base visual da F15**
+
+- **Decisões e IDs:**
+  - F15-T03, subtarefa a. A tarefa foi dividida em quatro, com a ficha no plano;
+  - AF-54 (corrigido), AF-37 (em parte: o carregamento e o campo da foto) e **AF-57 (novo)**, no `08-auditoria-de-conformidade.md` §3.6, para a T03.b;
+  - D-106 (capturas novas antes da tarefa), D-98 (o teste visual "PDV › descontos"), DoD-20 e item EST-07.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0257)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local, emulador próprio (`demo-teste-9`), com os dados sintéticos do E2E. Nada foi lido nem gravado na produção ou na homologação.
+- **O que estava errado:**
+  1. **AF-54:** o "Definir estoque" fica dentro do formulário do produto. O Enter na quantidade enviava o formulário: o produto era salvo, a janela fechava, e o estoque digitado se perdia sem aviso. O teste novo reproduziu o defeito antes da correção;
+  2. o ícone de carregamento da foto e do "Salvar" usava a classe `animate-spin`, que não existe nos estilos: ele não girava;
+  3. o campo do arquivo da foto tinha `display: none`, e quem usa só o teclado não conseguia escolher uma foto.
+- **O que foi feito:**
+  1. **`SlotDefinirEstoque.tsx`:** o Enter na quantidade aplica o estoque e não chega ao formulário.
+  2. **`FotoDoProduto.tsx` e `ProdutoFormModal.tsx`:** o carregamento usa o `Spinner` do kit, que gira e respeita o "reduzir movimento".
+  3. **`ProdutoFormModal.module.css`:** o campo do arquivo fica invisível, mas recebe o foco, e o rótulo mostra o contorno.
+  4. **`tests/visual/telas.spec.ts`:** três esperas do "PDV › descontos" citavam textos de antes da F7 e passaram a citar os de hoje (D-98). Teste novo com a transferência, os movimentos e a exclusão de depósito.
+  5. **`tests/visual/administracao.spec.ts`** (novo): Equipe, Empresa e Plataforma, com as seis janelas da F8. Nunca tinham sido fotografadas.
+- **Base visual da F15:** 260 capturas em `crodiloja-dados\capturas\f15-base`, gravadas com o `src/` do `42c3b72`, antes de qualquer mudança da T03 (42 testes aprovados). As próximas subtarefas comparam com ela.
+- **Mudança visível no app:** o ícone de carregamento gira; o campo da foto mostra o contorno do foco quando chega nele pelo teclado; o Enter na quantidade aplica o estoque.
+- **Testes:** `tests/e2e/produtos.spec.ts` › "[F15-T03] Enter na quantidade aplica o estoque, sem salvar nem fechar o produto (AF-54)": confere o aviso, a janela aberta, o saldo gravado e a `versao` do produto sem mudança.
+- **Verificações:**
+  - `npm run test:e2e -- produtos limites`: 16 aprovados. Antes da correção, o caso novo falhava;
+  - `CRODILOJA_CAPTURAS=f15-base npm run test:visual`: 42 aprovados, sem nenhuma diferença contra a base (a base é estável, inclusive a `precos-promocao-tablet`, instável na F13);
+  - `check:bundle`: a aba de produtos passou do limite por 86 B e o slot do estoque por 7 B, e o primeiro commit foi barrado. O `Spinner` virou um bloco compartilhado. Os limites sobem com registro no `.size-limit.mjs` (D-79): aba de produtos 14,59 kB (limite 15), slot do estoque 9,01 kB (9,5), depois do login 264,39 kB (265) e todos os blocos 485,5 kB (486);
+  - `typecheck`, `lint:base` e `format:check`: ok; o `verify` roda no pre-commit.
+- **Documentos:** plano (ficha da T03 em subtarefas), auditoria (AF-54 reproduzido e AF-57), MAPA e matriz (EST-07).
+- **Impacto em dados de produção:** nenhum.
+- **Como verificar:** `npm run test:e2e -- produtos`. No app, editar um produto, tocar em "Definir estoque", digitar e apertar Enter.
+- **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer.
+- **Sugestão, fora do escopo:** salvar o produto com uma quantidade digitada e não aplicada também a descarta. Avisar nesse caso seria uma mudança de comportamento.
+- **Pendências geradas:** AF-57 (F15-T03.b).

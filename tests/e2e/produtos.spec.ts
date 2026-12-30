@@ -229,3 +229,23 @@ test('F7-T08 (A4): editar produto não tem campo de estoque e "Definir estoque" 
     .poll(async () => (await banco.documento(`${EMPRESA}/Estoques/${D.depLoja}`)).porVariante)
     .toMatchObject({ [D.bottonG.id]: 9 });
 });
+
+test('[F15-T03] Enter na quantidade aplica o estoque, sem salvar nem fechar o produto (AF-54) @EST-07', async ({
+  page,
+  banco,
+}) => {
+  await abrirProdutos(page);
+  await page.getByPlaceholder('Pesquisar por nome do produto...').fill(D.bottonG.nome);
+  await page.getByTitle('Editar produto').click();
+  const modal = page.getByRole('dialog', { name: 'Editar Produto' });
+  await modal.getByRole('button', { name: 'Definir estoque' }).click();
+  await modal.getByLabel('Depósito para definir estoque').selectOption(D.depLoja);
+  await modal.getByLabel('Nova quantidade em estoque').fill('9');
+  await modal.getByLabel('Nova quantidade em estoque').press('Enter');
+  await expect(page.getByText('Estoque definido com sucesso!')).toBeVisible();
+  await expect(modal).toBeVisible();
+  await expect
+    .poll(async () => (await banco.documento(`${EMPRESA}/Estoques/${D.depLoja}`)).porVariante)
+    .toMatchObject({ [D.bottonG.id]: 9 });
+  expect((await banco.documento(`${EMPRESA}/Produtos/${D.bottonG.id}`)).versao).toBe(1);
+});

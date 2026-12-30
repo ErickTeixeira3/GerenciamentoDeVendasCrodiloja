@@ -2527,7 +2527,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Na T02.b:** a coleção versionada é marcada na declaração (`versionada: true`), e o `conferirEsquemas` exige que bata com o esquema da versão. A exportação fica em `src/modulos/empresa/infra/exportacaoV2.ts`.
   - **Na T02.c:** o plano da criação fica em `scripts/admin/lib/criacaoDeEmpresa.ts`, usado pelo `admin:empresa` e pela semente. A segunda empresa (`empresa-ficticia`) tem duas lojas e um titular próprio e entra em toda semente nova. No `audit:invariantes`, a loja que ainda não tem nenhum depósito é aviso, e não erro: é como o app a cria.
   - Status: concluída (T02.a: R-0254; T02.b: R-0255; T02.c: R-0256).
-- **F15-T03 · Kit de UI e acessibilidade** (AF-37, F5-T02, DoD-20).
+- **F15-T03 · Kit de UI e acessibilidade** (AF-37, AF-54, AF-57, D-106, F5-T02, DoD-20).
   - **Kit:** as telas usam os componentes do kit onde hoje os duplicam.
   - **Carregamento:** a animação existe nos tokens.
   - **Acessibilidade:** cada tela funciona só com o teclado e tem nomes acessíveis para leitor de tela.
@@ -2536,7 +2536,13 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - axe sem violação séria ou crítica;
     - `test:visual` com as diferenças explicadas no REGISTRO.
   - **Teste visual do PDV** (D-98): o "PDV › descontos" (`tests/visual/telas.spec.ts`) espera o texto da promoção de antes da F7 e falha desde o `0b80f69`; passa a esperar o texto de hoje.
-  - Status: planejada.
+  - **Base visual** (D-106): `crodiloja-dados\capturas\f15-base`, com 260 capturas do `42c3b72`, antes de qualquer mudança da T03. A comparação é `CRODILOJA_CAPTURAS=f15-base npm run test:visual`.
+  - **Em quatro subtarefas,** cada uma com commit e entrada do REGISTRO:
+    - **T03.a:** a base visual, o Enter na quantidade do estoque (AF-54), o ícone de carregamento e o campo da foto ao alcance do teclado;
+    - **T03.b:** as janelas sobre um componente só, a `Janela` (AF-57);
+    - **T03.c:** as abas e os campos do kit;
+    - **T03.d:** o uso só com o teclado, o axe em cada tela e janela e os nomes acessíveis.
+  - Status: em andamento (T03.a: R-0257).
 - **F15-T04 · Documentos** (AF-39, AF-40, AF-42 a AF-47, D-92).
   - **REGISTRO:** conforme a D-92, devolver o texto original das R-0115, R-0116 e R-0117 a partir do histórico do git e descartar a alteração não commitada que apaga linhas da R-0115; mais uma entrada nova que corrige as afirmações do AF-40.
   - **Matriz:** o resumo, os testes que não existem e o VENEDI-09.
