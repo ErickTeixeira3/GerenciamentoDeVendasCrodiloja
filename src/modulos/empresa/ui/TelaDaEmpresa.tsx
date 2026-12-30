@@ -5,7 +5,7 @@ import { Download, Plus } from 'lucide-react';
 import { useCallback, useState } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
 import { useLeituras } from '@plataforma/ui/dados/useLeituras';
@@ -179,7 +179,12 @@ export function TelaDaEmpresa() {
                 </div>
                 {podeEncerrarLoja(dados.empresa.situacaoLojas, l.id) && (
                   <PermissaoGate acao="loja.encerrar" escrita>
-                    <button type="button" onClick={() => void encerrar(l.id, l.nome)} className={css.perigo}>
+                    <button
+                      type="button"
+                      onClick={() => void encerrar(l.id, l.nome)}
+                      aria-label={acaoDoItem(t('empresa.encerrarLoja'), l.nome)}
+                      className={css.perigo}
+                    >
                       {t('empresa.encerrarLoja')}
                     </button>
                   </PermissaoGate>

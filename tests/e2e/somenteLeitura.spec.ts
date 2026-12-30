@@ -43,14 +43,14 @@ for (const caso of CASOS) {
     await expect(page.getByRole('heading', { name: 'Regras de Preço' })).toBeVisible();
     await expect(page.getByText('Ativa', { exact: true }).first()).toBeVisible();
     for (const nome of ['Nova Regra por Origem', 'Pausar', 'Ativar', 'Editar', 'Excluir']) {
-      await expect(page.getByRole('button', { name: nome, exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: new RegExp(`^${nome}`) })).toHaveCount(0);
     }
 
     // Promoções: a promoção aparece, sem criar, pausar, editar ou excluir.
     await page.getByRole('button', { name: /Promoções e Combos/ }).click();
     await expect(page.getByText(D.promoBottons.nome)).toBeVisible();
     for (const nome of ['Nova Promoção', 'Pausar', 'Ativar', 'Editar', 'Excluir']) {
-      await expect(page.getByRole('button', { name: nome, exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: new RegExp(`^${nome}`) })).toHaveCount(0);
     }
 
     // Formas de pagamento: os campos ficam desligados e "Salvar" não aparece.

@@ -10,6 +10,9 @@
   gap: 16px;
   box-shadow: var(--shadow-sm);
   transition: all 0.2s ease;
+
+  /* A cor da forma puxada para a do texto: 4,5:1 como texto e como fundo, nos dois temas (AF-58) */
+  --cor-forte-da-forma: color-mix(in srgb, var(--cor-da-forma), var(--text-primary) 45%);
 }
 
 .ligado {
@@ -90,7 +93,7 @@
 }
 
 .taxa.secaoLigada .estado {
-  color: var(--cor-da-forma);
+  color: var(--cor-forte-da-forma);
 }
 
 .desconto.secaoLigada .estado {
@@ -105,7 +108,6 @@
 
 .inativo {
   opacity: 0.45;
-  pointer-events: none;
 }
 
 .valor.valor {

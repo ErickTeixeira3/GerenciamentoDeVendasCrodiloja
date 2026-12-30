@@ -4,7 +4,7 @@ import { Copy, MailPlus, UserPlus } from 'lucide-react';
 import { useCallback, useState } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
 import { Tabs } from '@plataforma/ui/componentes/Tabs';
@@ -192,6 +192,7 @@ export function TelaDeEquipe() {
                       <button
                         type="button"
                         onClick={() => setModalMembro({ aberto: true, alvo: m })}
+                        aria-label={acaoDoItem(t('equipe.editar'), m.nome || m.uid)}
                         className={css.secundario}
                       >
                         {t('equipe.editar')}
@@ -199,6 +200,7 @@ export function TelaDeEquipe() {
                       <button
                         type="button"
                         onClick={() => void salvarMembro({ ...m, ativo: !m.ativo }, m)}
+                        aria-label={acaoDoItem(t(m.ativo ? 'equipe.desativar' : 'equipe.reativar'), m.nome || m.uid)}
                         className={m.ativo ? css.perigo : css.secundario}
                       >
                         {m.ativo ? t('equipe.desativar') : t('equipe.reativar')}
@@ -232,12 +234,22 @@ export function TelaDeEquipe() {
                   </div>
                   {pendente && (
                     <div className={css.acoes}>
-                      <button type="button" onClick={() => void copiarLink(c)} className={css.secundario}>
+                      <button
+                        type="button"
+                        onClick={() => void copiarLink(c)}
+                        aria-label={acaoDoItem(t('equipe.copiarLink'), c.email)}
+                        className={css.secundario}
+                      >
                         <Copy size={14} />
                         <span>{t('equipe.copiarLink')}</span>
                       </button>
                       {podeCancelar && (
-                        <button type="button" onClick={() => void cancelarConvite(c)} className={css.perigo}>
+                        <button
+                          type="button"
+                          onClick={() => void cancelarConvite(c)}
+                          aria-label={acaoDoItem(t('equipe.cancelarConvite'), c.email)}
+                          className={css.perigo}
+                        >
                           {t('equipe.cancelarConvite')}
                         </button>
                       )}

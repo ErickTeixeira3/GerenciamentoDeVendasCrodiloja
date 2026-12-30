@@ -100,7 +100,7 @@
   border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 700;
-  background: var(--bg-surface-hover);
+  background: var(--bg-surface-elevated);
   color: var(--accent);
 }
 
@@ -141,8 +141,9 @@
   font-size: 12px;
 }
 
+/* A cor da forma, escurecida: o texto branco precisa de 4,5:1 (AF-58) */
 .formaEscolhida {
-  background: var(--cor-da-forma);
+  background: color-mix(in srgb, var(--cor-da-forma), rgb(var(--rgb-preto)) 35%);
   color: rgb(var(--rgb-branco));
   border: 1px solid var(--cor-da-forma);
 }
@@ -157,7 +158,7 @@
 }
 
 .formaEscolhida .descontoDaForma {
-  background: rgb(var(--rgb-branco) / 0.28);
+  background: rgb(var(--rgb-preto) / 0.25);
   color: rgb(var(--rgb-branco));
 }
 

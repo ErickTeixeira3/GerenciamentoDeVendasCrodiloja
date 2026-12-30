@@ -1,6 +1,6 @@
 // Um produto na reposição em lote (F5-T05.c; antes `ProdutosManager.jsx` 3373-3486): o estoque atual no destino, o
 // novo (com a quantidade) e os controles +1, +5, +10 e o campo da quantidade.
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import css from './ReposicaoLoteModal.module.css';
 
@@ -40,6 +40,7 @@ export function LinhaDaReposicao({ produto: p, atual, quantidade, aoSomar, aoMud
             type="button"
             onClick={() => aoSomar(passo)}
             title={t('estoque.reposicao.somar', { passo })}
+            aria-label={acaoDoItem(`+${passo}`, p.nome)}
             className={css.somar}
           >
             +{passo}

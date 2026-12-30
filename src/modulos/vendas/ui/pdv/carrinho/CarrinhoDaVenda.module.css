@@ -58,7 +58,7 @@
 
 .regra {
   background: rgb(var(--rgb-azul) / 0.12);
-  color: rgb(var(--rgb-azul));
+  color: color-mix(in srgb, rgb(var(--rgb-azul)), var(--text-primary) 40%);
   border: 1px solid rgb(var(--rgb-azul) / 0.3);
 }
 

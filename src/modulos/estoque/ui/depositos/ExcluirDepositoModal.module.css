@@ -28,7 +28,7 @@
 .origens {
   margin: 0;
   font-size: 13px;
-  color: var(--cor-alerta-viva);
+  color: var(--warning);
 }
 
 .campo {

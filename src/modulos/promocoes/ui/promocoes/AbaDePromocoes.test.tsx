@@ -89,11 +89,11 @@ describe('AbaDePromocoes', () => {
 
   it('pausar e excluir (com confirmação)', async () => {
     montar();
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Pausar' })));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Pausar: Combo Bottons' })));
     expect(dependencias.acoes.alternarAtivo).toHaveBeenCalledWith('pr1', true);
     expect(avisos).toEqual(['Promoção "Combo Bottons" desativada.']);
     vi.spyOn(filaDeConfirmacao, 'pedir').mockImplementation(() => Promise.resolve(true));
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Excluir' })));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Excluir: Combo Bottons' })));
     expect(dependencias.acoes.excluir).toHaveBeenCalledWith('pr1');
     expect(avisos).toContain('Promoção excluída.');
   });

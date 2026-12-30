@@ -9,7 +9,7 @@ import { rotuloDaForma, type FormasDePagamento } from '@modulos/pagamentos/publi
 import { formatarMomentoDaVenda } from '@plataforma/dominio/datas';
 import { centavos } from '@plataforma/dominio/dinheiro';
 import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { diferencaGravadaDaVenda, diferencaGravadaDoItem, type VendaListada } from '../../dominio/historicoV2';
 import css from './CartaoDaVenda.module.css';
 
@@ -46,11 +46,14 @@ export const CartaoDaVenda = memo(function CartaoDaVenda({
   const taxa = venda.taxaCentavos;
   const desconto = venda.descontoCentavos;
   const diferenca = diferencaGravadaDaVenda(venda);
+  const momento = formatarMomentoDaVenda(venda.registradaEm, agora);
+  // O que distingue esta venda das outras, para o leitor de tela.
+  const identificacao = `${momento}, ${moeda(venda.totalCentavos)}`;
   return (
     <div className={css.cartao}>
       <div className={css.topo}>
         <div className={css.dados}>
-          <span className={css.momento}>{formatarMomentoDaVenda(venda.registradaEm, agora)}</span>
+          <span className={css.momento}>{momento}</span>
           <span className="badge badge-primary">{forma || t('vendas.historico.pagamento')}</span>
           {taxa > 0 && (
             <span className={`badge ${css.seloDaTaxa}`}>{t('vendas.historico.taxa', { valor: moeda(taxa) })}</span>
@@ -64,7 +67,13 @@ export const CartaoDaVenda = memo(function CartaoDaVenda({
           )}
           <span className={css.total}>{moeda(venda.totalCentavos)}</span>
           {aoEditar && (
-            <button type="button" className={css.editar} title={t('vendas.historico.editarDica')} onClick={aoEditar}>
+            <button
+              type="button"
+              className={css.editar}
+              title={t('vendas.historico.editarDica')}
+              aria-label={acaoDoItem(t('vendas.historico.editar'), identificacao)}
+              onClick={aoEditar}
+            >
               <Edit2 size={14} aria-hidden="true" />
               <span>{t('vendas.historico.editar')}</span>
             </button>
@@ -74,6 +83,7 @@ export const CartaoDaVenda = memo(function CartaoDaVenda({
               type="button"
               className={css.cancelar}
               title={t('vendas.historico.cancelarDica')}
+              aria-label={acaoDoItem(t('vendas.historico.cancelar'), identificacao)}
               disabled={cancelando}
               onClick={aoCancelar}
             >

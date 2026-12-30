@@ -101,5 +101,5 @@
 
 .lucro {
   font-weight: 600;
-  color: rgb(var(--rgb-ceu));
+  color: var(--cor-informacao);
 }

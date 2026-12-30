@@ -1,41 +1,6 @@
 // Acessibilidade WCAG 2.2 AA no navegador real (F9-T07; DoD-20): contraste, rótulos, foco e navegação por teclado.
-import { createRequire } from 'node:module';
-import type { Page } from '@playwright/test';
-
+import { coletarAxe } from './suporte/acessibilidade';
 import { entrar, expect, irPara, test } from './suporte/app';
-
-const requer = createRequire(import.meta.url);
-const AXE_CAMINHO = requer.resolve('axe-core/axe.min.js');
-
-interface ResultadoAxe {
-  readonly violations: {
-    readonly id: string;
-    readonly impact?: string | null;
-    readonly help: string;
-    readonly nodes: { readonly target: string[]; readonly failureSummary?: string }[];
-  }[];
-}
-
-async function coletarAxe(page: Page, contexto: string): Promise<string[]> {
-  await page.addScriptTag({ path: AXE_CAMINHO });
-  const resultado = (await page.evaluate(async () => {
-    const g = globalThis as unknown as {
-      axe: { run: (doc: Document, opts?: unknown) => Promise<ResultadoAxe> };
-    };
-    return g.axe.run(document, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] },
-    });
-  })) as ResultadoAxe;
-
-  const saida: string[] = [];
-  for (const v of resultado.violations) {
-    if (v.impact !== 'serious' && v.impact !== 'critical') continue;
-    for (const no of v.nodes) {
-      saida.push(`${contexto} -> ${v.id} (${v.impact}): ${no.target.join(' ')} | ${no.failureSummary ?? v.help}`);
-    }
-  }
-  return saida;
-}
 
 test.describe('acessibilidade WCAG 2.2 AA (F9-T07)', () => {
   test('tema claro: login e telas principais sem violações sérias ou críticas', async ({ page }) => {

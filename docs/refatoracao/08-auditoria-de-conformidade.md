@@ -545,7 +545,7 @@ Antes da F14, quatro análises só de leitura conferiram no código (HEAD `14af0
 - **Efeito:** o mesmo do AF-33.
 - **Tarefa:** F14-T07 (D-104).
 
-### 3.6 Achados do mapeamento e da execução da F15 (2026-12-30, D-106, R-0254, R-0255, R-0257 e R-0258)
+### 3.6 Achados do mapeamento e da execução da F15 (2026-12-30, D-106, R-0254, R-0255, R-0257, R-0258 e R-0260)
 
 Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pontos abaixo não estavam na auditoria, e alguns só apareceram durante a execução; cada um entra na tarefa da F15 que mexe nos mesmos arquivos.
 
@@ -576,6 +576,19 @@ Antes da F15, o código foi conferido de novo contra cada achado da fase. Os pon
 - **Onde:** `src/modulos/catalogo/ui/produtos/ProdutoFormModal.module.css`. O painel não tem altura máxima nem rolagem, e o formulário é mais alto que a tela. O ESC e o clique no fundo não fecham esta janela, por decisão da F5-T05. A janela das origens (`OrigensModal.module.css`) tem a mesma falta e passaria da tela com mais origens.
 - **Contraria:** F5-T02 e o aceite da F5 (tablet, celular em pé e celular deitado).
 - **Efeito:** com o celular deitado, não dá para tocar no "Salvar" nem no "Fechar"; só girando o aparelho. Aparece nas capturas `produtos-formulario-celular-deitado` da F13 e da F15. Reproduzido no navegador (`tests/e2e/produtos.spec.ts`, R-0258).
+- **Tarefa:** F15-T03.
+
+**AF-58 · Textos com pouco contraste e alvos pequenos, em estados que o teste de acessibilidade não abria.**
+- **Onde:** `tests/e2e/acessibilidade.spec.ts` media só o login e as quatro telas principais, sem abrir janelas, abas nem estados. Com o axe em cada tela, aba e janela, nos dois temas, apareceram:
+  - no PDV: a forma de pagamento escolhida (2,8:1), o desconto dela (2,1:1) e o "% | R$" no tema escuro (4,2:1);
+  - na edição da venda: o lucro (2,0:1); no produto: "Ativo" (2,1:1);
+  - na regra de preço: a coleção e a diferença negativa de cada produto;
+  - nas formas de pagamento: a taxa ligada, e o "% | R$" do ajuste desligado, que parecia travado mas recebia o foco e mudava pelo teclado;
+  - nos cartões pausados (regra e promoção) e no produto inativo, esmaecidos por inteiro: todos os textos, a partir de 3,1:1;
+  - nas origens: o nome e o depósito de cada linha com 20 e 21 pixels de altura (o mínimo é 24).
+- **Contraria:** DoD-20 (nenhuma violação séria ou crítica; WCAG 2.2 AA) e o que a R-0172 e o 05-relatorio-final dão como cumprido.
+- **Efeito:** textos difíceis de ler em tablets sob sol e para quem enxerga menos; alvos difíceis de tocar.
+- **Fora do alcance do axe:** o texto branco sobre degradê dos três botões principais (Q-39).
 - **Tarefa:** F15-T03.
 
 ## 4. Interpretações registradas
@@ -642,6 +655,6 @@ Não reabra estes pontos sem um fato novo:
 | F14-T07 | AF-33, AF-53 |
 | F15-T01 | AF-35 |
 | F15-T02 | AF-36, AF-55, AF-56 |
-| F15-T03 | AF-37, AF-54, AF-57 |
+| F15-T03 | AF-37, AF-54, AF-57, AF-58 |
 | F15-T04 | AF-39, AF-40, AF-42 a AF-47 |
 | F15-T05 | AF-41 e a conferência de todos (DoD-29) |

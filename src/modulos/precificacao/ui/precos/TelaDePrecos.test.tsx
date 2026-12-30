@@ -107,7 +107,7 @@ describe('TelaDePrecos e a aba de origens', () => {
 
   it('pausar, PDV e excluir (com confirmação)', async () => {
     montar();
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Pausar' })));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Pausar: Feira A' })));
     expect(dependencias.acoes.alternarAtivo).toHaveBeenCalledWith('r1', true);
     expect(avisos).toContain('Regra de "Feira A" pausada.');
 
@@ -120,7 +120,7 @@ describe('TelaDePrecos e a aba de origens', () => {
       pedidos.push(p);
       return Promise.resolve(true);
     });
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Excluir' })));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Excluir: Feira A' })));
     expect(pedidos).toEqual([expect.objectContaining({ message: 'Excluir regra de "Feira A"?' })]);
     expect(dependencias.acoes.excluir).toHaveBeenCalledWith('r1');
     expect(avisos).toContain('Regra excluída.');

@@ -283,6 +283,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0257](#r-0257) | 2026-12-30 | F15-T03.a | Enter na quantidade aplica o estoque em vez de salvar o produto (AF-54); `Spinner` do kit no lugar da classe que não existia; campo da foto ao alcance do teclado; base visual `f15-base` com 260 capturas; AF-57 (novo) | Não |
 | [R-0258](#r-0258) | 2026-12-30 | F15-T03.b | As 16 janelas sobre a `Janela` do kit; as 6 da F8 ganham fundo, painel e "Fechar"; o formulário do produto rola no celular deitado (AF-57); `NovaLojaModal` separado da tela da empresa | Não |
 | [R-0259](#r-0259) | 2026-12-30 | F15-T03.c | `Tabs` nas cinco barras de abas e `Field` nos 41 campos das telas; abas que não encolhem nem passam da tela no celular; `autoComplete` no login e no convite | Não |
+| [R-0260](#r-0260) | 2026-12-30 | F15-T03.d | Axe em cada tela, aba e janela e uso só com o teclado em cada seção, nos dois temas (AF-37, AF-58; SHELL-43): contraste, alvos das origens e nomes dos botões das listas corrigidos; Q-39 aberta (degradê dos três botões principais) | Não |
 
 ## Modelo de entrada
 
@@ -9733,3 +9734,44 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** abrir Equipe, Plataforma, Produtos e Regras de Preço e trocar de aba; tocar no rótulo de um campo leva o foco para ele.
 - **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer.
 - **Pendências geradas:** `Button`, `Badge` e `EmptyState` continuam sem uso nas telas, por decisão (D-106, item 2). O `knip` não os aponta, porque têm teste. A F15-T05 decide se ficam.
+
+## R-0260
+
+**2026-12-30 · F15-T03.d · Uso só com o teclado, axe em cada tela e janela, e contraste corrigido**
+
+- **Decisões e IDs:**
+  - F15-T03, subtarefa d, a última;
+  - AF-37 (fechado) e AF-58 (novo, fechado); DoD-20;
+  - D-106 (o resto do visual fica igual) e D-85 (achado novo registrado na auditoria);
+  - Q-39, pergunta nova em aberto;
+  - SHELL-43, item novo do checklist; PROD-11 e REGRA-07 mudaram.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0260)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local, emulador próprio (`demo-teste-9`), com os dados sintéticos do E2E. Nada foi lido nem gravado na produção ou na homologação.
+- **O que estava errado:** o teste de acessibilidade da F9 media o login e quatro telas, sem abrir janelas, abas nem estados. Com o axe em todas elas, 7 dos 14 testes novos reprovaram no código de antes (AF-58). E, para o leitor de tela, os botões das listas tinham todos o mesmo nome ("Editar", "Editar", "Editar").
+- **O que foi feito:**
+  1. **Testes novos:**
+     - `tests/e2e/acessibilidadeDasJanelas.spec.ts`: o axe em cada tela, aba e janela, nos dois temas (14 testes);
+     - `tests/e2e/teclado.spec.ts`: a tarefa principal de cada seção sem nenhum clique, com o foco conferido em cada parada (8 testes);
+     - `tests/e2e/suporte/acessibilidade.ts`: o `coletarAxe`, que saiu do `acessibilidade.spec.ts` sem mudar nenhum caso, o `tabAte` e o `acionar`.
+  2. **Nomes com o item:** `acaoDoItem` (`src/plataforma/i18n/t.ts`) monta "Editar: Chaveiro" nos botões das listas de produtos, categorias, coleções, estoque, depósitos, reposição, origens, regras, promoções, vendas, equipe, convites, lojas, empresas e PDV. Os campos do plano dizem "Limite de lojas", e não mais "lojas". O texto na tela é o mesmo, salvo nesses campos do plano.
+  3. **Contraste:** as cores fixas usadas em texto passaram aos tokens que acompanham o tema, em 12 folhas de estilo.
+  4. **Forma de pagamento:** a escolhida fica num tom mais escuro da própria cor. No cadastro das formas, o ajuste desligado fica travado de verdade: antes, recebia o foco e mudava pelo teclado.
+  5. **Pausado e inativo:** a regra e a promoção pausadas ficam com a borda tracejada, como o produto inativo, que agora esmaece só a foto. Antes, o cartão inteiro esmaecia.
+  6. **Origens:** o nome e o depósito de cada linha têm pelo menos 24 pixels de altura.
+- **Mudança visível no app:** as cores e os cartões dos itens 3 a 6, com base no AF-58 e na DoD-20.
+- **O que ficou de fora:** o texto branco sobre degradê de "Entrar no Sistema", da barra do carrinho e do "Finalizar" tem contraste de 2,1:1 a 4,1:1 no tema claro. O axe não mede texto sobre degradê, e a D-106 mantém os botões como estão. Virou a Q-39 do plano, com recomendação. Até a resposta, a DoD-20 fica atendida pelo axe e pelo teclado, mas não por esses três botões.
+- **Verificações:**
+  - `npm run test:e2e`, completo: 106 aprovados e 2 reprovados, em 18 minutos, com a máquina lenta. Os dois são casos antigos, que não mudaram: "[F4-T02] a seção fica na URL" passou dos 5 segundos de espera depois de recarregar, e "[M11 corrigido] filtro de categoria" clicou no filtro da tela de Produtos no instante em que ela dava lugar à de Vendas. Repetidos três vezes cada um, passaram nas seis. Uma rodada anterior nem começou: o servidor não ficou pronto em 60 segundos;
+  - axe: 14 de 14; teclado: 8 de 8 (dentro da mesma rodada);
+  - `somenteLeitura.spec.ts`: a conferência de que "Pausar", "Editar" e "Excluir" não aparecem usava o nome exato e, com os nomes novos, passaria mesmo com os botões na tela. Agora casa pelo começo do nome. Um teste provisório, já apagado, mostrou que ela encontra os botões com a empresa ativa; os 2 casos passaram;
+  - `npx vitest run`: 1.491 aprovados (264 arquivos). Os casos da equipe, da plataforma, dos preços e das promoções procuram os botões pelos nomes novos;
+  - `test:visual`: as 260 imagens gravadas em `capturas\f15-t03d` e comparadas com a `f15-t03c`: 186 iguais. As outras 74 mostram só o que está acima: a forma de pagamento e o "% | R$" no PDV, as formas de pagamento, os números e os filtros do estoque, "Ativo" no produto, os movimentos, o lucro na edição, a regra por produto, a janela de origens (alguns pixels mais alta) e os rótulos do plano. Duas ressalvas: a `precos-promocao-tablet` varia com a animação de abertura (R-0219), e atrás do formulário do produto a lista aparece em outra posição de rolagem;
+  - o roteiro das capturas (`tests/visual/administracao.spec.ts`) usa os nomes novos;
+  - `typecheck`, `lint:base`, `check:tamanho`, `check:estilos`, `check:bundle` e `knip`: ok; o `verify` roda no pre-commit.
+- **Pacote (D-79):** o limite da seção Equipe subiu de 5,5 para 6 kB (medido em 5,52 kB), pelos nomes nos botões. O total ficou em 486,54 kB, dentro dos 487,5 kB.
+- **Base visual da F15 depois da T03:** `crodiloja-dados\capturas\f15-t03d`.
+- **Documentos:** plano (status e Q-39), auditoria (AF-58), diagnóstico §9 (SHELL-43, PROD-11, REGRA-07), matriz (222 itens) e MAPA.
+- **Impacto em dados de produção:** nenhum.
+- **Como verificar:** `npm run test:e2e -- acessibilidadeDasJanelas teclado.spec`. No app: só com o Tab e o Enter, registrar uma venda e editar um produto.
+- **Como reverter:** `git revert` do commit. Não há dado gravado a desfazer.
+- **Pendências geradas:** a resposta da Q-39.

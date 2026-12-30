@@ -114,7 +114,7 @@
 }
 
 .colecao {
-  color: rgb(var(--rgb-roxo));
+  color: var(--cor-colecao);
 }
 
 .original {
@@ -178,8 +178,8 @@
 }
 
 .menos {
-  background: rgb(var(--rgb-vermelho) / 0.15);
-  color: rgb(var(--rgb-vermelho));
+  background: rgb(var(--rgb-vermelho) / 0.1);
+  color: var(--danger);
 }
 
 .limpar {

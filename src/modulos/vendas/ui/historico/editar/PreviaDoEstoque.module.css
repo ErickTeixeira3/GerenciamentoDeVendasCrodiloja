@@ -50,7 +50,7 @@
 }
 
 .seloDoEstorno {
-  color: rgb(var(--rgb-esmeralda));
+  color: var(--cor-sucesso);
   background: rgb(var(--rgb-esmeralda) / 0.1);
 }
 

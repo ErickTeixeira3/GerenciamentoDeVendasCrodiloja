@@ -95,7 +95,7 @@
 }
 
 .valor.valorZerado {
-  color: var(--cor-alerta-viva);
+  color: var(--warning);
 }
 
 .un {

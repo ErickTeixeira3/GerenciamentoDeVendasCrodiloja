@@ -24,3 +24,6 @@ export function criarTradutor(catalogo: Readonly<Record<string, string>>): Tradu
 export const temTexto = (chave: string): boolean => Object.hasOwn(CATALOGO_PT_BR, chave);
 
 export const t: Tradutor = criarTradutor(CATALOGO_PT_BR);
+
+/** O nome de um botão que se repete numa lista, para o leitor de tela: a ação e o item ("Editar: Chaveiro"). */
+export const acaoDoItem = (acao: string, nome: string): string => t('comum.acaoDoItem', { acao, nome });

@@ -5,7 +5,7 @@ import { AlertTriangle, Check, Edit3, History, Layers, Minus, Plus, X } from 'lu
 import { memo } from 'react';
 
 import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { Deposito } from '../../dominio/deposito';
 import css from './LinhaDoEstoque.module.css';
@@ -105,6 +105,7 @@ export const LinhaDoEstoque = memo(function LinhaDoEstoque(props: PropsDaLinha) 
                   type="button"
                   onClick={() => props.aoPasso(-1)}
                   title={t('estoque.linha.menos')}
+                  aria-label={acaoDoItem(t('estoque.linha.menos'), p.nome)}
                   className={css.passo}
                 >
                   <Minus size={14} aria-hidden="true" />
@@ -113,6 +114,7 @@ export const LinhaDoEstoque = memo(function LinhaDoEstoque(props: PropsDaLinha) 
                   type="button"
                   onClick={() => props.aoPasso(1)}
                   title={t('estoque.linha.mais')}
+                  aria-label={acaoDoItem(t('estoque.linha.mais'), p.nome)}
                   className={css.passo}
                 >
                   <Plus size={14} aria-hidden="true" />
@@ -121,6 +123,7 @@ export const LinhaDoEstoque = memo(function LinhaDoEstoque(props: PropsDaLinha) 
                   type="button"
                   onClick={props.aoEditar}
                   title={t('estoque.linha.definirTitulo')}
+                  aria-label={acaoDoItem(t('estoque.linha.definir'), p.nome)}
                   className={css.definir}
                 >
                   <Edit3 size={12} aria-hidden="true" /> {t('estoque.linha.definir')}
@@ -134,7 +137,7 @@ export const LinhaDoEstoque = memo(function LinhaDoEstoque(props: PropsDaLinha) 
             type="button"
             onClick={props.aoHistorico}
             title={t('estoque.movimentos.abrir')}
-            aria-label={t('estoque.movimentos.abrir')}
+            aria-label={acaoDoItem(t('estoque.movimentos.abrir'), p.nome)}
             className={css.historico}
           >
             <History size={15} aria-hidden="true" />

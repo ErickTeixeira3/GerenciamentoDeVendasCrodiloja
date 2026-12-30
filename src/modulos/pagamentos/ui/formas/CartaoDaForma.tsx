@@ -78,7 +78,8 @@ export function CartaoDaForma({ id, forma, config, aoMudar }: Props) {
               texto={ajuste.valor ? String(ajuste.valor) : ''}
               aoTrocarTipo={(tipo) => aoMudar(qual, { tipo })}
               aoDigitar={(texto) => aoMudar(qual, { valor: valorDigitado(texto) })}
-              corAtiva={qual === 'taxa' ? forma.cor : 'var(--cor-sucesso)'}
+              corAtiva={qual === 'taxa' ? 'var(--cor-forte-da-forma)' : 'var(--cor-sucesso)'}
+              desabilitado={!ativo}
               placeholder={{ pct: '0', val: '0' }}
               className={classes(css.ajuste, !ativo && css.inativo)}
               classeDoCampo={css.valor}

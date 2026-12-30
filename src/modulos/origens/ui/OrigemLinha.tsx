@@ -4,7 +4,7 @@
 import { Check, CheckCircle2, Edit3, Trash2, Warehouse, X } from 'lucide-react';
 import { useEffect, useRef, type MouseEvent } from 'react';
 
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import type { DepositoDaLista, OrigemDaLista } from './listas';
 import css from './OrigensModal.module.css';
@@ -117,6 +117,7 @@ export function OrigemLinha({
               type="button"
               className={css.renomear}
               title={t('origens.modal.renomear')}
+              aria-label={acaoDoItem(t('origens.modal.renomear'), origem.nome)}
               onClick={(e) => {
                 e.stopPropagation();
                 aoComecarRenomeacao();
@@ -128,6 +129,7 @@ export function OrigemLinha({
               type="button"
               className={css.excluir}
               title={t('origens.modal.excluir')}
+              aria-label={acaoDoItem(t('origens.modal.excluir'), origem.nome)}
               onClick={(e) => {
                 e.stopPropagation();
                 aoExcluir();

@@ -31,7 +31,7 @@ export function FotoDoProduto({
             title={t('catalogo.produto.verFoto')}
             onClick={() => aoAmpliar({ url: form.foto, nome: form.nome || t('catalogo.form.previa') })}
           >
-            <img src={form.foto} alt="Preview" />
+            <img src={form.foto} alt={form.nome || t('catalogo.form.previa')} />
           </button>
           <div className={css.dadosDaFoto}>
             {form.tamanhoDaFoto && <div className={css.tamanho}>{form.tamanhoDaFoto}</div>}

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 import { percentualDeBp, type Ajuste, type Centavos } from '@plataforma/dominio/dinheiro';
 import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import type { RegraDaTela } from './regrasDaTela';
 import css from './CartaoDaRegra.module.css';
@@ -91,20 +91,40 @@ export function CartaoDaRegra({ regra, daOrigemAtual, nomes, aoAlternar, aoEdita
         </div>
         <div className={css.acoes}>
           {aoAlternar && (
-            <button type="button" className={css.alternar} onClick={aoAlternar}>
+            <button
+              type="button"
+              className={css.alternar}
+              onClick={aoAlternar}
+              aria-label={acaoDoItem(t(ligada ? 'precos.pausar' : 'precos.ativar'), regra.nomeDaOrigem)}
+            >
               {t(ligada ? 'precos.pausar' : 'precos.ativar')}
             </button>
           )}
           {aoEditar && (
-            <button type="button" className={css.editar} onClick={aoEditar}>
+            <button
+              type="button"
+              className={css.editar}
+              onClick={aoEditar}
+              aria-label={acaoDoItem(t('precos.editar'), regra.nomeDaOrigem)}
+            >
               <Edit3 size={13} /> {t('precos.editar')}
             </button>
           )}
-          <button type="button" className={css.pdv} onClick={aoUsarNoPdv}>
+          <button
+            type="button"
+            className={css.pdv}
+            onClick={aoUsarNoPdv}
+            aria-label={acaoDoItem(t('precos.origens.pdv'), regra.nomeDaOrigem)}
+          >
             <ShoppingCart size={13} /> {t('precos.origens.pdv')}
           </button>
           {aoExcluir && (
-            <button type="button" className={css.excluir} onClick={aoExcluir} aria-label={t('precos.excluir')}>
+            <button
+              type="button"
+              className={css.excluir}
+              onClick={aoExcluir}
+              aria-label={acaoDoItem(t('precos.excluir'), regra.nomeDaOrigem)}
+            >
               <Trash2 size={14} />
             </button>
           )}

@@ -2,7 +2,7 @@
 // renomear e excluir; a descrição; as origens ligadas e o estoque (unidades e produtos com estoque, ativos ou não).
 import { Check, Edit3, Trash2 } from 'lucide-react';
 
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import type { Deposito } from '../../dominio/deposito';
 import { resumoDoDeposito, type SaldoPorDeposito } from '../../dominio/saldos';
 import type { GestaoDosDepositos, OrigemDoDeposito } from './useDepositos';
@@ -62,6 +62,7 @@ export function CartaoDoDeposito({ deposito: d, gestao: g, origens, saldos }: Pr
                   type="button"
                   onClick={() => void g.tornarPadrao(d.id)}
                   title={t('estoque.depositos.tornarPadraoTitulo')}
+                  aria-label={acaoDoItem(t('estoque.depositos.tornarPadrao'), d.nome)}
                   className={css.tornarPadrao}
                 >
                   {t('estoque.depositos.tornarPadrao')}
@@ -71,6 +72,7 @@ export function CartaoDoDeposito({ deposito: d, gestao: g, origens, saldos }: Pr
                 type="button"
                 onClick={() => g.editar(d)}
                 title={t('estoque.depositos.renomear')}
+                aria-label={acaoDoItem(t('estoque.depositos.renomear'), d.nome)}
                 className={css.editar}
               >
                 <Edit3 size={14} aria-hidden="true" />
@@ -79,6 +81,7 @@ export function CartaoDoDeposito({ deposito: d, gestao: g, origens, saldos }: Pr
                 type="button"
                 onClick={() => void g.excluir(d)}
                 title={t('estoque.depositos.excluir')}
+                aria-label={acaoDoItem(t('estoque.depositos.excluir'), d.nome)}
                 className={css.excluir}
               >
                 <Trash2 size={14} aria-hidden="true" />

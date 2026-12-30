@@ -180,7 +180,7 @@
 .semDepositos {
   background: rgb(var(--rgb-ambar) / 0.1);
   border: 1px solid rgb(var(--rgb-ambar) / 0.3);
-  color: var(--cor-alerta-viva);
+  color: var(--warning);
 }
 
 .origens {

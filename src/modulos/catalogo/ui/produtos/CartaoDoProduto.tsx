@@ -5,7 +5,7 @@ import { memo } from 'react';
 
 import { ZERO } from '@plataforma/dominio/dinheiro';
 import { formatarCentavosV1 } from '@plataforma/dominio/dinheiroLegado';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { Slot } from '@plataforma/ui/layout/Slots';
 import { usePodeOpcional } from '@plataforma/ui/sessao/useSessao';
 import { PermissaoGate } from '@plataforma/ui/sessao/PermissaoGate';
@@ -65,6 +65,7 @@ export const CartaoDoProduto = memo(function CartaoDoProduto({
               type="button"
               className={`${css.foto} ${css.fotoClicavel}`}
               title={t('catalogo.produto.verFoto')}
+              aria-label={acaoDoItem(t('catalogo.produto.verFoto'), p.nome)}
               onClick={() => aoAmpliarFoto({ id: p.id, url: p.fotoUrl ?? '', nome: p.nome })}
             >
               {p.fotoUrl ? (
@@ -101,7 +102,7 @@ export const CartaoDoProduto = memo(function CartaoDoProduto({
               type="button"
               onClick={() => aoAlternar(p)}
               title={t(inativo ? 'catalogo.produto.ativar' : 'catalogo.produto.inativar')}
-              aria-label={t(inativo ? 'catalogo.produto.ativar' : 'catalogo.produto.inativar')}
+              aria-label={acaoDoItem(t(inativo ? 'catalogo.produto.ativar' : 'catalogo.produto.inativar'), p.nome)}
               className={css.chave}
             >
               <span className={`${css.trilho} ${inativo ? '' : css.trilhoLigado}`}>
@@ -112,6 +113,7 @@ export const CartaoDoProduto = memo(function CartaoDoProduto({
               type="button"
               onClick={() => aoEditar(p)}
               title={t('catalogo.produto.editar')}
+              aria-label={acaoDoItem(t('catalogo.produto.editar'), p.nome)}
               className={css.editar}
             >
               <Edit3 size={15} aria-hidden="true" />
@@ -120,6 +122,7 @@ export const CartaoDoProduto = memo(function CartaoDoProduto({
               type="button"
               onClick={() => aoExcluir(p)}
               title={t('catalogo.produto.excluir')}
+              aria-label={acaoDoItem(t('catalogo.produto.excluir'), p.nome)}
               className={css.excluir}
             >
               <Trash2 size={15} aria-hidden="true" />

@@ -36,7 +36,8 @@ const DEPOIS_DO_LOGIN = 'src/app/AppDaConta.tsx';
  * leitura só no servidor, as versões e o documento da empresa), medidos em 485,3 kB e 264,38 kB; a aba de
  * produtos e o slot do estoque na F15-T03.a, R-0257, pelo `Spinner` do kit, que virou um bloco compartilhado, medidos em
  * 14,59 kB e 9,01 kB; `depoisDoLogin` na F15-T03.b, R-0258, pela `Janela` do kit, medido em 265,03 kB; `todos`
- * na F15-T03.c, R-0259, pelas chamadas do `Field` e do `Tabs` nas telas, medido em 486,2 kB; as seções e as abas pelo
+ * na F15-T03.c, R-0259, pelas chamadas do `Field` e do `Tabs` nas telas, medido em 486,2 kB; a seção da
+ * equipe na F15-T03.d, R-0260, pelo nome da pessoa nos botões da lista, medida em 5,52 kB; as seções e as abas pelo
  * arquivo da tela carregada sob demanda.
  */
 const LIMITES = {
@@ -58,7 +59,7 @@ const LIMITES = {
     'src/modulos/precificacao/ui/precos/AbaDeOrigens.tsx': 10.5,
     'src/modulos/promocoes/ui/promocoes/AbaDePromocoes.tsx': 8,
     'src/modulos/pagamentos/ui/formas/AbaDeFormas.tsx': 4.5,
-    'src/modulos/equipe/ui/TelaDeEquipe.tsx': 5.5,
+    'src/modulos/equipe/ui/TelaDeEquipe.tsx': 6,
     'src/modulos/empresa/ui/TelaDaEmpresa.tsx': 4.5,
     'src/modulos/admin/ui/TelaDeAdmin.tsx': 4.5,
   },

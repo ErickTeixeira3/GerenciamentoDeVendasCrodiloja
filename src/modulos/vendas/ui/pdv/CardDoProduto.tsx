@@ -7,7 +7,7 @@ import { memo } from 'react';
 
 import { reaisDeCentavos, type Centavos } from '@plataforma/dominio/dinheiro';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import css from './CardDoProduto.module.css';
 
@@ -58,6 +58,7 @@ export const CardDoProduto = memo(function CardDoProduto({
             type="button"
             className={classes(css.foto, css.comFoto)}
             title={t('pdv.catalogo.verFoto')}
+            aria-label={acaoDoItem(t('pdv.catalogo.verFoto'), nome)}
             onClick={(e) => {
               e.stopPropagation();
               aoVerFoto();
@@ -78,6 +79,7 @@ export const CardDoProduto = memo(function CardDoProduto({
                 type="button"
                 className={css.menos}
                 title={t('pdv.catalogo.removerUm')}
+                aria-label={acaoDoItem(t('pdv.catalogo.removerUm'), nome)}
                 onClick={(e) => {
                   e.stopPropagation();
                   aoRemoverUm();

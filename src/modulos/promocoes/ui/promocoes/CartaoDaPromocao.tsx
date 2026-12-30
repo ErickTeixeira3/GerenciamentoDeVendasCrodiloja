@@ -3,7 +3,7 @@
 // F13-T04, a promoção é a entidade.
 import { Edit3, Sparkles, Trash2 } from 'lucide-react';
 
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { classes } from '@plataforma/ui/componentes/classes';
 import { descreverPromocao } from '../../dominio/descricao';
 import type { EstrategiasDePromocao, PromocaoCadastrada } from '../../dominio/promocao';
@@ -51,17 +51,32 @@ export function CartaoDaPromocao({ promocao, listas, estrategias, aoAlternar, ao
         </div>
         <div className={css.acoes}>
           {aoAlternar && (
-            <button type="button" className={css.alternar} onClick={aoAlternar}>
+            <button
+              type="button"
+              className={css.alternar}
+              onClick={aoAlternar}
+              aria-label={acaoDoItem(t(ligada ? 'precos.pausar' : 'precos.ativar'), promocao.nome)}
+            >
               {t(ligada ? 'precos.pausar' : 'precos.ativar')}
             </button>
           )}
           {aoEditar && (
-            <button type="button" className={css.editar} onClick={aoEditar}>
+            <button
+              type="button"
+              className={css.editar}
+              onClick={aoEditar}
+              aria-label={acaoDoItem(t('precos.editar'), promocao.nome)}
+            >
               <Edit3 size={13} /> {t('precos.editar')}
             </button>
           )}
           {aoExcluir && (
-            <button type="button" className={css.excluir} onClick={aoExcluir} aria-label={t('precos.excluir')}>
+            <button
+              type="button"
+              className={css.excluir}
+              onClick={aoExcluir}
+              aria-label={acaoDoItem(t('precos.excluir'), promocao.nome)}
+            >
               <Trash2 size={14} />
             </button>
           )}

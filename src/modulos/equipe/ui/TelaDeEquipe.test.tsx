@@ -83,7 +83,8 @@ describe('TelaDeEquipe (F8-T01 e F8-T11)', () => {
     expect(await screen.findByText('Maria Titular')).toBeInTheDocument();
     expect(screen.getByText('João Vendedor')).toBeInTheDocument();
     // Apenas o outro membro (João) tem botão "Editar" (ninguém muda o próprio papel)
-    expect(screen.getAllByRole('button', { name: 'Editar' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Editar/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Editar: João Vendedor' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Convidar por e-mail' }));
     await user.type(screen.getByLabelText('E-mail'), 'novo@teste.local');
@@ -160,7 +161,7 @@ describe('TelaDeEquipe: a leitura que falha e o link que não copia (F14-T05, AF
 
     await user.click(screen.getByRole('button', { name: /Convites/ }));
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('NotAllowedError'));
-    await user.click(screen.getByRole('button', { name: 'Copiar link' }));
+    await user.click(screen.getByRole('button', { name: /^Copiar link: / }));
     expect(erros).toEqual([
       `Não foi possível copiar o link. Copie-o daqui: ${window.location.origin}/convite/crodiloja/conv-1`,
     ]);
@@ -243,11 +244,11 @@ describe('TelaDeEquipe: um titular só (F12-T03, D-93)', () => {
     await screen.findByText('Maria Titular');
 
     // O admin edita a titular: o formulário mostra o papel dela
-    await user.click(screen.getAllByRole('button', { name: 'Editar' })[0] as HTMLElement);
+    await user.click(screen.getByRole('button', { name: 'Editar: Maria Titular' }));
     expect(opcoesDoPapel()).toEqual(['Sem papel na empresa', 'Gerente da empresa', 'Titular']);
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
 
-    await user.click(screen.getAllByRole('button', { name: 'Desativar' })[0] as HTMLElement);
+    await user.click(screen.getByRole('button', { name: 'Desativar: Maria Titular' }));
     expect(salvarMembro).toHaveBeenCalledTimes(1);
     expect(erros).toEqual(['A empresa precisa manter ao menos um titular ativo.']);
   });
@@ -296,7 +297,7 @@ describe('TelaDeEquipe: o limite de membros do plano (F14-T03.c)', () => {
     expect(screen.getByText('Limite do plano atingido: 2 de 2 membros')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: t('equipe.salvar') })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: t('equipe.cancelar') }));
-    await user.click(screen.getByRole('button', { name: 'Editar' }));
+    await user.click(screen.getByRole('button', { name: 'Editar: João Vendedor' }));
     expect(screen.queryByText(/do plano/)).toBeNull();
     expect(screen.getByRole('button', { name: t('equipe.salvar') })).toBeEnabled();
   });

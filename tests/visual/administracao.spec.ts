@@ -8,7 +8,7 @@ import { CONTA, doc, metaSemente } from '../e2e/suporte/dados';
 import { DATA_FIXA, expect, fotografar, test } from './suporte';
 
 /** Abre a janela pelo botão, fotografa e a fecha pelo "Cancelar". */
-async function janela(page: Page, botao: string, nome: string) {
+async function janela(page: Page, botao: string | RegExp, nome: string) {
   await page.getByRole('button', { name: botao, exact: true }).first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await fotografar(page, nome);
@@ -50,9 +50,9 @@ test('plataforma', async ({ page }) => {
   await irPara(page, 'Plataforma');
   await expect(page.getByRole('button', { name: 'Acessar' })).toBeVisible();
   await fotografar(page, 'plataforma');
-  await janela(page, 'Acessar', 'plataforma-acesso');
+  await janela(page, /^Acessar: /, 'plataforma-acesso');
   await janela(page, 'Nova empresa', 'plataforma-empresa');
   await page.getByRole('button', { name: /Planos/ }).click();
   await janela(page, 'Novo plano', 'plataforma-plano');
-  await janela(page, 'Editar', 'plataforma-plano-editar');
+  await janela(page, /^Editar: /, 'plataforma-plano-editar');
 });

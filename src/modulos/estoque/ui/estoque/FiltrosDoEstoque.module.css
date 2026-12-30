@@ -47,7 +47,7 @@
 }
 
 .verde {
-  --cor-do-filtro: var(--cor-sucesso-viva);
+  --cor-do-filtro: var(--cor-sucesso);
 }
 
 .vermelho {
@@ -59,7 +59,7 @@
 }
 
 .ambar {
-  --cor-do-filtro: var(--cor-alerta-viva);
+  --cor-do-filtro: var(--warning);
 }
 
 .badge {
@@ -72,7 +72,7 @@
 }
 
 .marcado .badge {
-  background: rgb(var(--rgb-branco));
+  background: var(--texto-sobre-primaria);
   color: var(--cor-do-filtro);
 }
 

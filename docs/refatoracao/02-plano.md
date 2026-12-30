@@ -410,7 +410,11 @@ Respostas do usuário em 2026-12-07 (primeira rodada) e 2026-12-08 (da segunda �
 
 ### 2.5 Perguntas em aberto
 
-Nenhuma. As Q-29 a Q-31 e a S-13 foram respondidas em 2026-12-08. As Q-32 a Q-38, abertas pela auditoria de conformidade (R-0183), foram respondidas em 2026-12-21: todas seguem a recomendação da IA (D-88 a D-94, R-0184). Veja o §2.4.
+- **Q-39 · Cor dos três botões principais no tema claro** (AF-58, DoD-20). "Entrar no Sistema", a barra do carrinho no celular e "Finalizar" têm texto branco sobre um degradê azul-claro. O contraste vai de 2,1:1 a 4,1:1, e a WCAG AA pede 4,5:1. O axe não avalia texto sobre degradê, e a D-106 mantém os botões como estão; por isso a F15-T03.d não mexeu neles.
+  - (a) Trocar o degradê pelos tokens da cor primária (`--primary` e `--primary-hover`): no tema claro, os três ficam no azul mais escuro que os outros botões já usam (5,9:1 ou mais). No escuro, o degradê é o mesmo de hoje, e só o texto branco da barra e do "Finalizar" passa a escuro. **Recomendada.**
+  - (b) Manter como está e registrar a exceção na DoD-20.
+
+As Q-29 a Q-31 e a S-13 foram respondidas em 2026-12-08. As Q-32 a Q-38, abertas pela auditoria de conformidade (R-0183), foram respondidas em 2026-12-21: todas seguem a recomendação da IA (D-88 a D-94, R-0184). Veja o §2.4.
 
 Ficaram para depois, por decisão do usuário:
 - os níveis de assinatura, com limites, recursos e preços (Q-30 a), até a F8-T12 (§8);
@@ -2527,7 +2531,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
   - **Na T02.b:** a coleção versionada é marcada na declaração (`versionada: true`), e o `conferirEsquemas` exige que bata com o esquema da versão. A exportação fica em `src/modulos/empresa/infra/exportacaoV2.ts`.
   - **Na T02.c:** o plano da criação fica em `scripts/admin/lib/criacaoDeEmpresa.ts`, usado pelo `admin:empresa` e pela semente. A segunda empresa (`empresa-ficticia`) tem duas lojas e um titular próprio e entra em toda semente nova. No `audit:invariantes`, a loja que ainda não tem nenhum depósito é aviso, e não erro: é como o app a cria.
   - Status: concluída (T02.a: R-0254; T02.b: R-0255; T02.c: R-0256).
-- **F15-T03 · Kit de UI e acessibilidade** (AF-37, AF-54, AF-57, D-106, F5-T02, DoD-20).
+- **F15-T03 · Kit de UI e acessibilidade** (AF-37, AF-54, AF-57, AF-58, D-106, F5-T02, DoD-20).
   - **Kit:** as telas usam os componentes do kit onde hoje os duplicam.
   - **Carregamento:** a animação existe nos tokens.
   - **Acessibilidade:** cada tela funciona só com o teclado e tem nomes acessíveis para leitor de tela.
@@ -2542,7 +2546,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T03.b:** as janelas sobre um componente só, a `Janela` (AF-57);
     - **T03.c:** as abas e os campos do kit;
     - **T03.d:** o uso só com o teclado, o axe em cada tela e janela e os nomes acessíveis.
-  - Status: em andamento (T03.a: R-0257; T03.b: R-0258; T03.c: R-0259).
+  - Status: concluída (T03.a: R-0257; T03.b: R-0258; T03.c: R-0259; T03.d: R-0260).
 - **F15-T04 · Documentos** (AF-39, AF-40, AF-42 a AF-47, D-92).
   - **REGISTRO:** conforme a D-92, devolver o texto original das R-0115, R-0116 e R-0117 a partir do histórico do git e descartar a alteração não commitada que apaga linhas da R-0115; mais uma entrada nova que corrige as afirmações do AF-40.
   - **Matriz:** o resumo, os testes que não existem e o VENEDI-09.

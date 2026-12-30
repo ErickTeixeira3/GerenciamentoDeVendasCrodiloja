@@ -78,7 +78,7 @@ describe('TelaDeAdmin (F8-T08, F8-T09, F8-T12)', () => {
 
     expect(await screen.findByText('Cliente Alpha')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Acessar' }));
+    await user.click(screen.getByRole('button', { name: 'Acessar: Cliente Alpha' }));
     await user.type(screen.getByLabelText('Motivo do acesso'), 'Atendimento chamado #42');
     await user.click(screen.getByRole('button', { name: 'Registrar e acessar' }));
 

@@ -110,6 +110,7 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'login.ocultarSenha': 'Ocultar senha',
   'comum.busca.limpar': 'Limpar busca',
   'comum.fechar': 'Fechar',
+  'comum.acaoDoItem': '{acao}: {nome}',
   'comum.selecao.placeholder': 'Selecionar...',
   'comum.selecao.todos': 'Todos',
   'comum.selecao.item': 'item',

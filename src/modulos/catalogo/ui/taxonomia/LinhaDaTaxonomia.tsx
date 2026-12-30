@@ -2,7 +2,7 @@
 // de renomear com salvar e cancelar.
 import { Check, Edit3, Layers, Trash2, X } from 'lucide-react';
 
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import type { ClassificacaoDoCatalogo } from '../../dominio/entidades';
 import type { TipoDeTaxonomia } from './tipo';
 import css from './AbaDaTaxonomia.module.css';
@@ -85,11 +85,18 @@ export function LinhaDaTaxonomia({
           type="button"
           onClick={() => aoEditar(item.nome)}
           title={t(`catalogo.${tipo}.renomear`)}
+          aria-label={acaoDoItem(t(`catalogo.${tipo}.renomear`), item.nome)}
           className={css.editar}
         >
           <Edit3 size={15} aria-hidden="true" />
         </button>
-        <button type="button" onClick={aoExcluir} title={t(`catalogo.${tipo}.excluir`)} className={css.excluir}>
+        <button
+          type="button"
+          onClick={aoExcluir}
+          title={t(`catalogo.${tipo}.excluir`)}
+          aria-label={acaoDoItem(t(`catalogo.${tipo}.excluir`), item.nome)}
+          className={css.excluir}
+        >
           <Trash2 size={15} aria-hidden="true" />
         </button>
       </div>

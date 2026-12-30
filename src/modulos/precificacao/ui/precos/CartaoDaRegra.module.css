@@ -15,8 +15,13 @@
   border: 2px solid var(--primary);
 }
 
+/* Tracejado, como o produto inativo: com opacidade 0,72, os textos do cartão ficavam abaixo de 4,5:1 (AF-58) */
 .pausada {
-  opacity: 0.72;
+  border-style: dashed;
+}
+
+.pausada:not(.atual) {
+  border-color: var(--border-strong);
 }
 
 .cabecalho {

@@ -21,9 +21,10 @@
   border: 1px dashed var(--border-strong);
 }
 
-/* PROD-11: inativo fica com opacidade 0,8 mesmo com a borda vermelha do estoque negativo, como no app antigo (R-0117). */
-.apagado {
-  opacity: 0.8;
+/* PROD-11: o inativo tem a foto esmaecida, mesmo com a borda vermelha do estoque negativo (R-0117). O cartão inteiro com
+   opacidade 0,8 deixava os textos abaixo de 4,5:1 (AF-58). */
+.apagado .foto {
+  opacity: 0.6;
 }
 
 .topo {

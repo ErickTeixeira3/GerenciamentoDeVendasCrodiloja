@@ -122,7 +122,7 @@ export function PlanoFormModal({ aberto, aoFechar, plano, aoSalvar }: Props) {
         </label>
         <div className={css.grade2}>
           {LIMITES.map((k) => (
-            <Field key={k} rotulo={k} className={css.campo} classeDoRotulo={css.rotulo}>
+            <Field key={k} rotulo={t(`admin.plano.limite.${k}`)} className={css.campo} classeDoRotulo={css.rotulo}>
               {(campo) => (
                 <input
                   {...campo}

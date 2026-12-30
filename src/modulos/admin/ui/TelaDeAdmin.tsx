@@ -6,7 +6,7 @@ import { useCallback, useRef, useState, type FormEvent } from 'react';
 import type { EmpresaResumo, EntradaDeNovaEmpresa } from '@modulos/empresa/publico/aplicacao';
 import type { ErroDoAppLido } from '@plataforma/aplicacao/registradorDeErros';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
-import { t } from '@plataforma/i18n/t';
+import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
 import { AvisoDeFalha } from '@plataforma/ui/componentes/AvisoDeFalha';
 import { Field } from '@plataforma/ui/componentes/Field';
@@ -192,7 +192,12 @@ export function TelaDeAdmin() {
                       </option>
                     ))}
                   </select>
-                  <button type="button" onClick={() => setModalAcesso(emp)} className={css.secundario}>
+                  <button
+                    type="button"
+                    onClick={() => setModalAcesso(emp)}
+                    aria-label={acaoDoItem(t('admin.acessar'), emp.nome)}
+                    className={css.secundario}
+                  >
                     {t('admin.acessar')}
                   </button>
                 </div>
@@ -216,6 +221,7 @@ export function TelaDeAdmin() {
                 <button
                   type="button"
                   onClick={() => setModalPlano({ aberto: true, alvo: p })}
+                  aria-label={acaoDoItem(t('equipe.editar'), p.nome)}
                   className={css.secundario}
                 >
                   {t('equipe.editar')}
