@@ -15,7 +15,10 @@ export function emailValido(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpo) && limpo.length <= 320;
 }
 
-/** Valida força mínima no cliente (8+ caracteres, pelo menos 1 letra e 1 número). */
+/**
+ * Valida força mínima no cliente (8+ caracteres, pelo menos 1 letra e 1 número). Hoje só os testes a usam: fica, com o
+ * `criarConta` da porta `Autenticacao`, para quando o cadastro pelo convite for religado (D-90, opção b; F12-T05).
+ */
 export function validarSenha(senha: string): ValidacaoDeSenha {
   if (senha.length < TAMANHO_MINIMO_SENHA) return { valida: false, motivo: 'curta' };
   if (!/[a-zA-Z]/.test(senha)) return { valida: false, motivo: 'semLetra' };

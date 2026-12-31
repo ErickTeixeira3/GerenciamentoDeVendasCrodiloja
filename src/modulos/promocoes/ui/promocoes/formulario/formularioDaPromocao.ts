@@ -12,7 +12,8 @@ import {
 import type { DadosDaPromocao, PromocaoCadastrada } from '../../../dominio/promocao';
 
 export type TipoDoAlvo = 'categoria' | 'colecao' | 'produto' | 'geral';
-export type ModoDeAplicacao = 'lote' | 'atingiu';
+/** Os modos que o formulário oferece. O de uma promoção gravada por outra versão do app fica como está (AF-76). */
+export const MODOS_DO_FORMULARIO: readonly string[] = ['lote', 'atingiu'];
 export type TipoDoDesconto = 'val' | 'pct';
 
 export interface FormularioDaPromocao {
@@ -20,7 +21,7 @@ export interface FormularioDaPromocao {
   readonly tipoAlvo: TipoDoAlvo;
   readonly alvoIds: readonly string[];
   readonly quantidadeMinima: number;
-  readonly modoAplicacao: ModoDeAplicacao;
+  readonly modoAplicacao: string;
   readonly tipoDesconto: TipoDoDesconto;
   readonly valorDesconto: string;
   readonly todasOrigens: boolean;
@@ -54,7 +55,7 @@ export function formularioInicial(promocao: PromocaoCadastrada | null): Formular
     tipoAlvo: (promocao.tipoAlvo as TipoDoAlvo) || 'categoria',
     alvoIds: [...promocao.alvoIds],
     quantidadeMinima: promocao.quantidadeMinima || 3,
-    modoAplicacao: (promocao.modoAplicacao as ModoDeAplicacao) || 'lote',
+    modoAplicacao: promocao.modoAplicacao || 'lote',
     tipoDesconto: promocao.desconto.modo === 'percentual' ? 'pct' : 'val',
     valorDesconto: valorDoDesconto(promocao.desconto),
     todasOrigens: origens.length === 0,

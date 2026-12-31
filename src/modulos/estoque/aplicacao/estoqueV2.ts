@@ -6,12 +6,15 @@
 //   base que a tela mostrava (M3): a variante ausente vale 0 e o saldo só muda pelo delta.
 // - Definir: transação (D-43), que lê o saldo no servidor e grava a diferença; exige conexão.
 // - Sem depósito (`null` ou `''`, a tela em "todos"): o depósito padrão da loja (`Configuracoes/estoque`, A3 e M14).
+// - Cada operação publica o `EstoqueAjustado` depois de gravada no aparelho, como a venda (F15-T05.g, AF-76; D-69).
 import type { ContadoresV2, DeltasDoContador, EstoqueDelta, RegistrosV2 } from '@plataforma/aplicacao/documentosV2';
 import type { GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import type { Alvo, Escritas, UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { idDaAuditoria } from '@plataforma/dominio/auditoria';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
-import { ESTOQUE_AJUSTADO } from '../dominio/eventos';
+import type { EventoDeDominio } from '@plataforma/dominio/eventos';
+import { ESTOQUE_AJUSTADO, type EventoEstoqueAjustado } from '../dominio/eventos';
+
 export interface DefinicaoDeEstoque {
   readonly produtoId: string;
   readonly novo: number;
@@ -58,6 +61,8 @@ export interface DependenciasDoEstoqueV2 {
   readonly auditoria: RegistrosV2;
   /** O depósito padrão da loja, do cache do aparelho (`null` se não houver). */
   readonly depositoPadrao: () => Promise<string | null>;
+  /** Entrega o evento aos assinantes, depois da gravação no aparelho (D-69). */
+  readonly publicar: (evento: EventoDeDominio) => void;
 }
 
 /**
@@ -120,14 +125,23 @@ interface OperacaoDeEstoque {
   readonly resumo: string;
 }
 
-/** Grava os movimentos, a auditoria da operação e os incrementos; devolve o id da auditoria. */
+/**
+ * Grava os movimentos, a auditoria da operação e os incrementos; devolve o evento, que quem chama publica depois da
+ * gravação (`deps.publicar`).
+ */
 export function escreverOperacaoDeEstoque(
   deps: DependenciasDoEstoqueV2,
   escritas: Escritas,
   operacao: OperacaoDeEstoque,
   movimentos: readonly MovimentoPlanejado[],
-): string {
+): EventoEstoqueAjustado {
   const auditoriaId = idDaAuditoria(operacao.entidade, operacao.id, 1);
+  const evento = ESTOQUE_AJUSTADO.criar(operacao.id, {
+    acao: operacao.acao,
+    resumo: operacao.resumo,
+    lojaId: deps.lojaId,
+    movimentos,
+  });
   const registradoEm = deps.relogio.agora();
   const unico = operacao.entidade === 'Movimento';
   // O primeiro movimento leva o id da operação, que a auditoria confere nas regras (AF-15, F12-T02); os outros, `{id}-{n}`.
@@ -162,18 +176,18 @@ export function escreverOperacaoDeEstoque(
       entidadeId: operacao.id,
       lojaId: deps.lojaId,
       acao: operacao.acao,
-      evento: ESTOQUE_AJUSTADO.tipo,
+      evento: evento.tipo,
       versao: 1,
       appVersao: deps.appVersao,
       origem: 'app',
-      resumo: operacao.resumo,
+      resumo: evento.resumo,
       alteracoes: null,
       estoqueDelta,
     },
     auditoriaId,
   );
   aplicarDeltasDeEstoqueV2(escritas, deps.estoques, estoqueDelta, auditoriaId);
-  return auditoriaId;
+  return evento;
 }
 
 /** O depósito da operação: o escolhido, senão o padrão da loja. */
@@ -186,11 +200,20 @@ export async function depositoDaOperacao(
   return padrao ? sucesso(padrao) : falha(erroApp(SEM_DEPOSITO));
 }
 
-async function enviarEConfirmar(deps: DependenciasDoEstoqueV2, montar: (lote: Escritas) => void) {
+/**
+ * Uma operação num lote próprio: envia, publica o evento dela e devolve a confirmação do servidor. A falha é a de antes
+ * de sair do aparelho.
+ */
+export function enviarOperacaoDeEstoque(
+  deps: DependenciasDoEstoqueV2,
+  operacao: OperacaoDeEstoque,
+  movimentos: readonly MovimentoPlanejado[],
+): Result<{ readonly noServidor: Promise<Result<void>> }> {
   const lote = deps.unidadeDeTrabalho.lote();
-  montar(lote);
+  const evento = escreverOperacaoDeEstoque(deps, lote, operacao, movimentos);
   const envio = lote.enviar();
-  return envio.ok ? envio.valor.noServidor : envio;
+  if (envio.ok) deps.publicar(evento);
+  return envio;
 }
 
 const comSinal = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -201,13 +224,15 @@ export async function definirEstoqueV2(deps: DependenciasDoEstoqueV2, d: Definic
   const deposito = await depositoDaOperacao(deps, d.depositoId);
   if (!deposito.ok) return deposito;
   const depositoId = deposito.valor;
-  return deps.unidadeDeTrabalho.emTransacao(async (t) => {
+  let evento: EventoDeDominio | null = null;
+  const resultado = await deps.unidadeDeTrabalho.emTransacao(async (t) => {
+    evento = null;
     const estoque = await t.ler(deps.alvoDoEstoque(depositoId));
     const porVariante = (estoque?.['porVariante'] ?? {}) as Readonly<Record<string, unknown>>;
     const atual = typeof porVariante[d.produtoId] === 'number' ? (porVariante[d.produtoId] as number) : 0;
     const delta = d.novo - atual;
     if (delta !== 0) {
-      escreverOperacaoDeEstoque(
+      evento = escreverOperacaoDeEstoque(
         deps,
         t,
         {
@@ -221,6 +246,8 @@ export async function definirEstoqueV2(deps: DependenciasDoEstoqueV2, d: Definic
     }
     return sucesso(undefined);
   });
+  if (resultado.ok && evento) deps.publicar(evento);
+  return resultado;
 }
 
 /** Ajuste rápido (+/−): um incremento no depósito, em lote. */
@@ -229,28 +256,26 @@ export async function ajustarEstoqueV2(deps: DependenciasDoEstoqueV2, a: AjusteD
   const deposito = await depositoDaOperacao(deps, a.depositoId);
   if (!deposito.ok) return deposito;
   if (a.delta === 0) return sucesso(undefined);
-  return enviarEConfirmar(deps, (lote) =>
-    escreverOperacaoDeEstoque(
-      deps,
-      lote,
+  const envio = enviarOperacaoDeEstoque(
+    deps,
+    {
+      entidade: 'Movimento',
+      id: deps.geradorDeId.novoId(),
+      acao: 'ajustar',
+      resumo: `Ajuste rápido de estoque (${comSinal(a.delta)})`,
+    },
+    [
       {
-        entidade: 'Movimento',
-        id: deps.geradorDeId.novoId(),
-        acao: 'ajustar',
-        resumo: `Ajuste rápido de estoque (${comSinal(a.delta)})`,
+        produtoId: a.produtoId,
+        varianteId: a.produtoId,
+        depositoId: deposito.valor,
+        delta: a.delta,
+        tipo: 'AJUSTE',
+        motivo: '',
       },
-      [
-        {
-          produtoId: a.produtoId,
-          varianteId: a.produtoId,
-          depositoId: deposito.valor,
-          delta: a.delta,
-          tipo: 'AJUSTE',
-          motivo: '',
-        },
-      ],
-    ),
+    ],
   );
+  return envio.ok ? envio.valor.noServidor : envio;
 }
 
 /**
@@ -271,10 +296,8 @@ export async function reporEstoqueV2(
   const confirmacoes: Promise<Result<void>>[] = [];
   for (let inicio = 0; inicio < validos.length; inicio += ITENS_POR_LOTE_DA_REPOSICAO_V2) {
     const parte = validos.slice(inicio, inicio + ITENS_POR_LOTE_DA_REPOSICAO_V2);
-    const lote = deps.unidadeDeTrabalho.lote();
-    escreverOperacaoDeEstoque(
+    const envio = enviarOperacaoDeEstoque(
       deps,
-      lote,
       {
         entidade: 'Reposicao',
         id: deps.geradorDeId.novoId(),
@@ -290,7 +313,6 @@ export async function reporEstoqueV2(
         motivo: '',
       })),
     );
-    const envio = lote.enviar();
     if (!envio.ok) return envio;
     confirmacoes.push(envio.valor.noServidor);
   }

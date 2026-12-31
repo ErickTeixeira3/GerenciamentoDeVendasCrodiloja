@@ -30,8 +30,6 @@ export const BP = NAO_NEGATIVO;
 
 /** Data de calendário `AAAA-MM-DD`, no fuso da loja (validade, período, chave do resumo). */
 export const DIA = z.string().check(z.regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/));
-/** Mês `AAAA-MM` (chave do uso do mês). */
-export const MES = z.string().check(z.regex(/^\d{4}-(0[1-9]|1[0-2])$/));
 
 /** Instante gravado: `Timestamp` do Firestore (cliente ou admin), `{ seconds, nanoseconds }` ou `Date` válida. */
 export function ehInstante(valor: unknown): boolean {

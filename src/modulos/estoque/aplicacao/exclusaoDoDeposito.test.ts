@@ -66,6 +66,7 @@ function criarDeps(opcoes: { falharEnvio?: boolean; falharServidor?: boolean } =
       },
     } satisfies RegistrosV2,
     depositoPadrao: async () => null,
+    publicar: () => undefined,
   };
   return { deps, lotes };
 }

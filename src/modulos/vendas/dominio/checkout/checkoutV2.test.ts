@@ -83,6 +83,22 @@ describe('checkout@2 (D-09 a D-12, D-31, M6 e M17)', () => {
     expect(r.totalCentavos).toBe(1_600);
   });
 
+  it('uma promoção de um tipo que esta versão não conhece não é aplicada nem derruba o cálculo (AF-76)', () => {
+    const r = calcularCheckoutV2([item()], {
+      ...REGISTROS_DO_CHECKOUT,
+      contexto: {
+        origemId: 'orig-1',
+        regra: null,
+        promocoes: [promo({ id: 'nova', modoAplicacao: 'leve3pague2' }), promo({ id: 'p1' })],
+        pagamentos: configDeTeste(),
+        formaId: 'dinheiro',
+      },
+      descontoManual: null,
+      descontosDesligados: [],
+    });
+    expect(r.ajustes.map((a) => a.refId)).toEqual(['p1']);
+  });
+
   it('ordem D-31 completa: promoções → regra (automático, D-10) → forma → manual somando (D-09, M6)', () => {
     // Subtotal R$ 100,00 (10.000 c)
     // 1. Promoção 10% sobre cat-a (R$ 100 -> -10,00 -> sobra 90,00)

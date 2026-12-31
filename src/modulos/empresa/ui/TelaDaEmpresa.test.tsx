@@ -106,6 +106,29 @@ describe('TelaDaEmpresa (F8-T09, F8-T10, F8-T12)', () => {
     expect(exportarJson).toHaveBeenCalledWith('empresa');
   });
 
+  it('acima do limite de vendas do mês, avisa sem bloquear; dentro dele, não (Q-30, D-59; AF-78)', async () => {
+    const comLimite = (vendasMes: number) =>
+      montarTela(
+        vi.fn<RepositorioDaEmpresa['criarLoja']>(),
+        vi.fn<RepositorioDaEmpresa['exportarJson']>(),
+        (carregar) => async () => {
+          const r = await carregar();
+          if (!r.ok) return r;
+          const { empresa } = r.valor;
+          const assinatura = { ...empresa.assinatura, limites: { ...empresa.assinatura.limites, vendasMes } };
+          return sucesso({ ...r.valor, empresa: { ...empresa, assinatura } });
+        },
+      );
+    const aviso = 'Acima do limite do plano. As vendas continuam liberadas.';
+    comLimite(40);
+    expect(await screen.findByText('40 / 40')).toBeInTheDocument();
+    expect(screen.queryByText(aviso)).toBeNull();
+    cleanup();
+    comLimite(39);
+    expect(await screen.findByText('40 / 39')).toBeInTheDocument();
+    expect(screen.getByText(aviso)).toBeInTheDocument();
+  });
+
   it('os dados que não puderam ser lidos e a exportação que não saiu mostram o motivo (F14-T05, AF-31, AF-51)', async () => {
     const user = userEvent.setup();
     const semRede = erroApp('rede.indisponivel');

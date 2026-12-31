@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { temTexto } from '@plataforma/i18n/t';
+import { valoresConhecidos } from '@plataforma/infra/esquemas/base';
 import { conferirContrato } from '@plataforma/registros/registro';
+import { TIPOS_DE_MOVIMENTO_V2 } from '../infra/esquemas';
 import { criarTiposDeMovimentoV1, quantidadeValidaParaMovimento, type TipoDeMovimento } from './registrosDoEstoque';
 import { DADOS_DO_ESTOQUE } from '../modulo.dados';
 
@@ -15,13 +18,21 @@ describe('registros do estoque (D-63, D-73)', () => {
       'AJUSTE',
       'DEFINICAO',
       'REPOSICAO',
-      'TRANSFERENCIA',
+      'TRANSFERENCIA_SAIDA',
+      'TRANSFERENCIA_ENTRADA',
       'INVENTARIO',
       'MIGRACAO',
     ]);
     expect(conferirContrato(TIPOS_DE_MOVIMENTO, [acaoExiste])).toEqual([]);
     const comPerda = criarTiposDeMovimentoV1().registrar('PERDA', { sinal: 'saida', exigeMotivo: true, acao: 'x' });
     expect(conferirContrato(comPerda, [acaoExiste])).toEqual(['PERDA: ação desconhecida (x)']);
+  });
+
+  it('as chaves são os valores gravados em MovimentosEstoque, e cada uma tem nome na tela (AF-76)', () => {
+    expect([...TIPOS_DE_MOVIMENTO.chaves()].sort()).toEqual(
+      [...(valoresConhecidos(TIPOS_DE_MOVIMENTO_V2) ?? [])].sort(),
+    );
+    expect(TIPOS_DE_MOVIMENTO.chaves().filter((c) => !temTexto(`estoque.movimentos.tipo.${c}`))).toEqual([]);
   });
 
   it('a quantidade combina com o sinal do tipo', () => {

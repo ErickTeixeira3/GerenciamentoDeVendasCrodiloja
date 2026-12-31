@@ -131,7 +131,10 @@ const etapaPromocoes: EtapaDoCheckout = {
     const estrategias = entrada.estrategiasDePromocao;
     let atual = estado;
     for (const promo of ordenarPromocoes(entrada.contexto.promocoes)) {
+      // Um tipo que esta versão não conhece não é aplicado (D-64; F15-T05.g, AF-76).
+      const estrategia = estrategias.obter(promo.modoAplicacao);
       if (
+        !estrategia ||
         !promo.ativo ||
         !promocaoValeNaOrigem(promo, entrada.contexto.origemId) ||
         !promocaoTemDesconto(promo.desconto)
@@ -168,7 +171,7 @@ const etapaPromocoes: EtapaDoCheckout = {
         };
         continue;
       }
-      const bruto = estrategias.exigir(promo.modoAplicacao).calcular({
+      const bruto = estrategia.calcular({
         quantidade,
         subtotalCentavos: baseCentavos,
         quantidadeMinima: promo.quantidadeMinima,

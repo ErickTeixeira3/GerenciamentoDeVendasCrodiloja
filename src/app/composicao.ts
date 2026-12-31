@@ -54,11 +54,12 @@ import type { ContadorDeUso, ContextoDaSessao, GeradorDeId, Relogio } from '@pla
 import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
 import { diaNoFuso } from '@plataforma/dominio/datas';
 import type { ErroApp } from '@plataforma/dominio/erros';
-import type { IdentidadeDoEvento } from '@plataforma/dominio/eventos';
+import type { EventoDeDominio, IdentidadeDoEvento } from '@plataforma/dominio/eventos';
 import {
   assinantesSemEvento,
   criarRegistroDeAssinantes,
   criarRegistroDeEventos,
+  publicarEventos,
   type AssinanteDeEvento,
 } from '@plataforma/eventos/registros';
 import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
@@ -225,7 +226,12 @@ export function criarComposicaoDoApp(
 
     const veCusto = podeNaLoja(ator, 'custo.ver', onde.lojaId, acoes);
     const participantesDaExclusao = criarParticipantesDaExclusaoDoDeposito();
-    const estoque = criarRepositoriosDoEstoqueV2(ctxV2, { participantesDaExclusao });
+    const aoFalharAssinante = (erro: unknown, assinante: string, evento: EventoDeDominio) =>
+      console.error(`Assinante "${assinante}" falhou em ${evento.tipo}:`, erro);
+    const estoque = criarRepositoriosDoEstoqueV2(ctxV2, {
+      participantesDaExclusao,
+      publicar: (evento) => publicarEventos(extensoes.assinantesDeEventos, [evento], aoFalharAssinante),
+    });
     // O que a venda lê dos outros módulos vem pelo `paraAVenda` de cada um (F14-T07.a, D-104).
     const { paraAVenda: catalogoParaAVenda, ...catalogo } = criarRepositoriosDoCatalogoV2(ctxV2, {
       estoque: estoque.paraOCatalogo,
@@ -267,8 +273,7 @@ export function criarComposicaoDoApp(
       politicas: extensoes.politicasDeLote,
       status: extensoes.statusDaVenda,
       assinantes: extensoes.assinantesDeEventos,
-      aoFalharAssinante: (erro, assinante, evento) =>
-        console.error(`Assinante "${assinante}" falhou em ${evento.tipo}:`, erro),
+      aoFalharAssinante,
     });
 
     const relatorios = comRelatorios

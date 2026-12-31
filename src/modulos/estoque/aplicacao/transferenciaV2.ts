@@ -2,7 +2,7 @@
 // auditoria `Reposicao`, em lotes de até `ITENS_POR_LOTE_DA_TRANSFERENCIA_V2` (5) variantes para caber no
 // `TETO_DO_ESTOQUE_DELTA` das regras do Firestore (2 movimentos por item).
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
-import { escreverOperacaoDeEstoque, type DependenciasDoEstoqueV2, type MovimentoPlanejado } from './estoqueV2';
+import { enviarOperacaoDeEstoque, type DependenciasDoEstoqueV2, type MovimentoPlanejado } from './estoqueV2';
 
 export interface ItemDaTransferencia {
   readonly produtoId: string;
@@ -61,7 +61,6 @@ export async function transferirEstoqueV2(
   const confirmacoes: Promise<Result<void>>[] = [];
   for (let inicio = 0; inicio < validos.length; inicio += ITENS_POR_LOTE_DA_TRANSFERENCIA_V2) {
     const parte = validos.slice(inicio, inicio + ITENS_POR_LOTE_DA_TRANSFERENCIA_V2);
-    const lote = deps.unidadeDeTrabalho.lote();
     const movimentos: MovimentoPlanejado[] = parte.flatMap((item) => [
       {
         produtoId: item.produtoId,
@@ -80,9 +79,8 @@ export async function transferirEstoqueV2(
         motivo,
       },
     ]);
-    escreverOperacaoDeEstoque(
+    const envio = enviarOperacaoDeEstoque(
       deps,
-      lote,
       {
         entidade: 'Reposicao',
         id: deps.geradorDeId.novoId(),
@@ -91,7 +89,6 @@ export async function transferirEstoqueV2(
       },
       movimentos,
     );
-    const envio = lote.enviar();
     if (!envio.ok) return envio;
     confirmacoes.push(envio.valor.noServidor);
   }

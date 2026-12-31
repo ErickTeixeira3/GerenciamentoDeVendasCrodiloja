@@ -10,7 +10,7 @@ import {
 } from './registros';
 
 const evento = (tipo: string, versao = 1, dono = 'teste') =>
-  definirEvento<string, Record<string, never>>({ tipo, versao, dono, auditoriaV1: () => ({ acao: tipo }) });
+  definirEvento<string, Record<string, never>>({ tipo, versao, dono, resumo: () => tipo });
 
 describe('registro de eventos', () => {
   it('registra pela chave Tipo@versao; versões do mesmo tipo convivem', () => {

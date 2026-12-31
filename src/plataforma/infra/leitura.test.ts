@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { erroApp } from '../dominio/erros';
 import { declararColecao } from '../registros/colecoes';
 import { criarRegistroDeColecoes } from '../registros/colecoes';
-import { CONTEXTO_CRODILOJA, criarFonteEmMemoria } from './fonteDeDados';
+import { CONTEXTO_CRODILOJA } from '../../../tests/suporte/contextoCrodiloja';
+import { criarFonteEmMemoria } from './fonteDeDados';
 import { ouvirComEstado, type DocumentoLido, type EstadoDaLeitura } from './leitura';
 import { criarBancoEmMemoria } from './unidadeDeTrabalho/memoria';
 

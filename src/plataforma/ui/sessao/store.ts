@@ -7,7 +7,7 @@
 // listener do `Uso/atual`, que a sessão só liga quando o plano tem limite de cadastro.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { acessaLoja, podeNaLoja } from '../../aplicacao/participacoes';
+import { podeNaLoja } from '../../aplicacao/participacoes';
 import type { ContaLogada } from '../../aplicacao/autenticacao';
 import type { ContextoDaSessao } from '../../aplicacao/portas';
 import type { AcaoDef, Ator } from '../../acesso/acesso';
@@ -81,8 +81,6 @@ export const podeNaSessao =
   (acaoId: string) =>
   (estado: EstadoDaSessao): boolean =>
     podeNaLoja(estado.ator, acaoId, estado.contexto.lojaId, estado.acoes);
-
-export const acessaALojaDaSessao = (estado: EstadoDaSessao): boolean => acessaLoja(estado.ator, estado.contexto.lojaId);
 
 /** Recurso do plano ligado? Também uma pergunta, nunca "qual é o plano?" (D-59). */
 export const temRecursoNaSessao =

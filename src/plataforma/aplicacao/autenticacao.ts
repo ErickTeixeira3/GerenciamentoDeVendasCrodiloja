@@ -26,6 +26,9 @@ export interface Autenticacao {
   ehAdminPlataforma(): Promise<boolean>;
   /** Envia e-mail gratuito de redefinição de senha pelo Firebase Auth (F8-T11; D-48). */
   enviarRedefinicaoDeSenha?(email: string): Promise<Result<void>>;
-  /** Cria conta com e-mail e senha (fluxo Spark de aceite de convite, F8-T11). */
+  /**
+   * Cria conta com e-mail e senha (F8-T11). Nenhuma tela a usa: o cadastro público está desligado, e ela fica para
+   * quando ele for religado (D-90, opção b; F12-T05).
+   */
   criarConta?(email: string, senha: string): Promise<Result<ContaLogada>>;
 }

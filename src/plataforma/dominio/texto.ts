@@ -9,11 +9,6 @@ export function normalizarParaBusca(texto: string): string {
     .trim();
 }
 
-/** O texto contém o termo, ignorando maiúsculas e acentos? Termo vazio casa com tudo. */
-export function contemTermo(texto: string, termo: string): boolean {
-  return normalizarParaBusca(texto).includes(normalizarParaBusca(termo));
-}
-
 /** A busca das telas de hoje: ignora maiúsculas, mas não acentos (`toLowerCase().includes(termo.trim())`). */
 export function contemTermoV1(texto: string, termo: string): boolean {
   return texto.toLowerCase().includes(termo.toLowerCase().trim());

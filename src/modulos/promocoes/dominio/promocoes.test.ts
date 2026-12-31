@@ -142,6 +142,18 @@ describe('calcularPromocoesV1 (PDVVEN-11)', () => {
   });
 });
 
+describe('promoção de um tipo que esta versão não conhece (AF-76)', () => {
+  it('não é aplicada nem derruba o cálculo; as outras valem', () => {
+    const r = calcularPromocoesV1(
+      [linha({ quantidade: 3, subtotalCentavos: centavos(3000) })],
+      [promo({ id: 'x', modoAplicacao: 'sumiu' }), promo({ id: 'y' })],
+      null,
+      REGISTROS.estrategiasDePromocao,
+    );
+    expect(r.aplicadas.map((a) => a.id)).toEqual(['y']);
+  });
+});
+
 describe('descreverPromocao (REGRA-21)', () => {
   it('condição da estratégia, desconto e alvo', () => {
     expect(descreverPromocao(promo(), REGISTROS.estrategiasDePromocao)).toEqual({

@@ -291,6 +291,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0265](#r-0265) | 2026-12-30 | F15-T05.d | "Atualizar agora" traz a versão nova no app instalado (AF-64), a abertura sem rede tem teste (AF-65), a situação da empresa chega à sessão aberta (AF-66), "Tentar de novo" baixa a parte que falhou (AF-67), textos (AF-69) e "Trocar de loja" (AF-70) | Não |
 | [R-0266](#r-0266) | 2026-12-31 | F15-T05.e | O movimento de estoque só vale com o saldo do depósito dele, e o histórico do produto mostra só os depósitos da loja (AF-71); `audit:schema` e `audit:invariantes` acusam valor desconhecido, coleção não declarada e referência órfã, e o `test:rules` exige 100% (AF-72) | Não |
 | [R-0267](#r-0267) | 2026-12-31 | F15-T05.f | Comando `ops:versao-minima`, roteiro de rollback que funciona, backup repetível no mesmo dia, `main` e tags locais das releases R9 a R11 (AF-73); datas e números negativos certos no CSV (AF-74) | Não |
+| [R-0268](#r-0268) | 2026-12-31 | F15-T05.g | Promoção de tipo desconhecido não é aplicada nem trocada, evento de estoque publicado, documento de versão mais nova só para leitura, aviso no limite de vendas do mês e retirada do código usado só por testes (AF-76 a AF-78); D-107 a D-109 | Não |
 
 ## Modelo de entrada
 
@@ -10113,3 +10114,60 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `npm run ops:versao-minima -- --env hml` e `git tag -l "prod-*"`.
 - **Como reverter:** `git revert` do commit. As tags saem com `git tag -d`, e a `main` volta com `git branch -f main 515c233`.
 - **Pendências geradas:** o `versaoMinimaApp` da produção não pode subir na R12 (F15-T06) antes de os tablets se atualizarem.
+
+## R-0268
+
+**2026-12-31 · F15-T05.g · Encaixes de extensão, sobras e promessas do plano**
+
+- **Decisões e IDs:**
+  - F15-T05, subtarefa g;
+  - AF-76, AF-77 e AF-78;
+  - D-21, D-63, D-64, D-69, D-73 e Q-30; DoD-14 e DoD-27; plano §4.2, §4.4, §4.8 e §5.1;
+  - decisões novas, da IA (técnicas): D-107, D-108 e D-109;
+  - checklist: SHELL-40, SHELL-41, REGRA-21 e REGRA-29.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0268)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios dos testes. Nada em homologação nem em produção.
+- **O que foi feito:**
+  1. **Promoção de um tipo que o app não conhece (AF-76).** Antes, era lida e calculada como "a cada X itens", e uma edição gravava esse tipo no lugar do original.
+     - A leitura e a edição mantêm o `modoAplicacao` gravado (`promocaoDoDocumento.ts` e `aplicacao/promocoes.ts`). O `tipo: 'quantidade'` só é gravado na criação.
+     - Sem a estratégia no registro, a promoção não entra no cálculo (`vendas/dominio/checkout/etapas.ts`), e o card e o formulário dizem que o tipo não é conhecido.
+  2. **Evento `EstoqueAjustado` (AF-76).** Existia e nunca era publicado. Agora, ajustar, definir, repor, transferir, excluir um depósito com saldo e o acerto pelo formulário do produto o publicam, só depois de gravar. O agregado é a operação, e os dados trazem a ação, a loja e os movimentos.
+  3. **Tipos de movimento (AF-76).** O registro tinha `TRANSFERENCIA`, que nunca é gravado. Passou a ter `TRANSFERENCIA_SAIDA` e `TRANSFERENCIA_ENTRADA`. Um teste exige que as chaves do registro, o esquema e os textos sejam os mesmos.
+  4. **Documento de uma versão mais nova do app (AF-78, plano §5.1).** Abre só para leitura: ao salvar, a gravação é recusada com "Este registro foi salvo por uma versão mais nova do app. Atualize o app para poder alterá-lo.". A leitura conferida marca o documento (`src/plataforma/infra/documentoDeVersaoNova.ts`), pela versão que cada coleção declara, e o `editar` do repositório base recusa.
+  5. **Limite de vendas do mês (AF-78, Q-30).** O cartão da tela da Empresa avisa "Acima do limite do plano. As vendas continuam liberadas.". A venda continua sem trava.
+  6. **Sobras (AF-77).**
+     - O evento leva `resumo`, o texto da auditoria, no lugar do `auditoriaV1`, a entrada do histórico v1.
+     - `estoque/modulo.dados.ts` não compara mais o id da loja com `principal`: só a primeira loja ganha o depósito padrão.
+     - Saíram, com os testes: `Button`, `Badge`, `EmptyState`, `usePersistentState`, `useTablet`, `ehCelularDeitado`, `usePode` (as telas usam `usePodeOpcional`), `acessaALojaDaSessao`, `referenciaA` e o valor especial `referencia`, `cabeNoLimite`, `formatarPercentual`, `interpretarPercentualPtBr`, `contemTermo`, `MES`, `ordenarModulos` e `chaveExportavel`, além do texto `convite.aceito`.
+     - `CONTEXTO_CRODILOJA` foi para `tests/suporte/contextoCrodiloja.ts`.
+     - Estilos sem uso saíram de `FiltrosDeProdutos.module.css`, `CartaoDoProduto.module.css` e `Fechamento.module.css`.
+     - A mensagem de `npm run admin:plataforma -- politica-senha` dizia que o app valida senhas de 8 caracteres. O app não cria contas (D-90), e ela passou a dizer isso.
+  7. **Decisões registradas,** no lugar de construir o que ninguém pediu (AGENTS §2.14):
+     - D-107: os registros sem leitor, o slot do PDV e a troca da foto para o Storage nascem com a expansão que os usar;
+     - D-108: quais operações têm evento tipado;
+     - D-109: `Sistema/app.manutencao` fica reservado.
+- **Mantidos de propósito, embora só testes os usem:** o `criarConta` da porta `Autenticacao` e o `validarSenha`, com os textos deles, que a F12-T05 guardou para quando o cadastro pelo convite for religado (D-90, opção b); os adaptadores em memória, o relógio e o gerador de ids de teste; as conferências de contrato (`conferir*`, `entradasDisponiveis`); `RecursoGate`, `limiteNaSessao` e `usoNaSessao`; `quantidade.ts` (D-33) e `formatarMoeda` (D-67); `interpretarValorPtBr` e `quantidadeValidaParaMovimento`, usados nos exemplos de extensão e no contrato.
+- **Mudanças visíveis no app:** as mensagens dos itens 1, 4 e 5, que hoje não aparecem na Crodiloja: as 3 promoções são de tipos conhecidos, nenhum documento está numa versão mais nova, e o plano não tem limite.
+- **Impacto em dados de produção:** nenhum. Nenhum formato gravado mudou.
+- **Testes novos:**
+  - `src/modulos/estoque/infra/eventosDoEstoqueV2.test.ts`: cada operação publica o evento depois de gravar; a que falha ou não muda nada, não;
+  - tipo de promoção desconhecido em `checkoutV2.test.ts`, `promocoes.test.ts` (domínio e aplicação), `promocaoDoDocumento.test.ts` e `AbaDePromocoes.test.tsx`;
+  - o registro dos movimentos igual ao esquema e aos textos, em `registrosDoEstoque.test.ts`;
+  - documento de versão mais nova em `repositorioBaseV2.test.ts`;
+  - vendas acima do limite em `TelaDaEmpresa.test.tsx`.
+- **Testes mudados:** os que conferiam `auditoriaV1` conferem o `resumo`, com os mesmos textos; saíram os casos do código removido. Nenhum teste E2E mudou.
+- **Verificações:**
+  - Vitest de `src`, `tests/unidade`, `tests/extensao` e `scripts/admin`: 236 arquivos e 1.169 testes aprovados;
+  - `npm run test:golden`: 118 vendas, 0 diferenças;
+  - E2E: `vendas` e `produtos`, 22 aprovados; `regras`, `fase8`, `limites`, `custoDeLeituras` e `pdv`, 34 aprovados e 1 falha, explicada abaixo; depois da última mudança, `fase8` e `convite` de novo, 7 aprovados;
+  - `npm run build` e `check:bundle`: total de 489,03 kB (limite de 490);
+  - `typecheck`, `lint:base`, `check:tamanho`, `check:dependencias`, `check:caminhos`, `check:estilos` e `knip`: ok; o `verify` roda no pre-commit.
+- **Falha que não se repetiu:** na primeira rodada, `fase8.spec.ts` › "bloqueia acesso até aceitar termos" esperou 5 s com a página ainda em "Carregando Crodiloja...". A máquina estava com a CPU em 100% e 210 MB de memória livre, e cada teste levava mais que o dobro do normal. Na repetição, o arquivo inteiro passou. O teste não mudou.
+- **Não rodado:** `test:rules`, porque as regras não mudaram.
+- **Erros no caminho:**
+  - o `validarSenha` chegou a sair com as sobras. A conferência com a R-0208, antes do commit, mostrou que ele está reservado pela D-90, e o arquivo voltou como estava, com um comentário dizendo por que fica;
+  - a primeira trava do item 4 comparava com uma constante única e recusou os depósitos na `schemaVersao` 3, que o app conhece (E-27). O teste do depósito acusou, e a conferência passou a usar a versão de cada coleção.
+- **Como verificar:** `npx vitest run src/modulos/promocoes src/modulos/estoque src/plataforma/infra`.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda de formato.
+- **Limites conhecidos:** os contadores (`Estoques`, `Resumos` e `Uso`) só somam, sem ler antes, e não passam pela trava do item 4.
+- **Pendências geradas:** nenhuma. Do AF-78, continuam abertos o teste com leitor de tela, no roteiro de UAT (F15-T06), e os textos dos Termos e da Política (Q-41).

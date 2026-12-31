@@ -11,8 +11,6 @@ import {
   centavosDeReais,
   dividirArredondando,
   formatarMoeda,
-  formatarPercentual,
-  interpretarPercentualPtBr,
   interpretarValorPtBr,
   maximo,
   minimo,
@@ -142,13 +140,6 @@ describe('interpretarValorPtBr', () => {
   it.each(['', 'R$ ', 'abc', '1,2,3', '12.34.5', '-'])('"%s" → null', (texto) => {
     expect(interpretarValorPtBr(texto)).toBeNull();
   });
-
-  it('percentual', () => {
-    expect(interpretarPercentualPtBr('12,5')).toBe(1250);
-    expect(interpretarPercentualPtBr('10 %')).toBe(1000);
-    expect(interpretarPercentualPtBr('.5')).toBe(50);
-    expect(interpretarPercentualPtBr('x')).toBeNull();
-  });
 });
 
 describe('formatação', () => {
@@ -158,11 +149,6 @@ describe('formatação', () => {
     expect(formatarMoeda(centavos(-150))).toBe(`-R$${NBSP}1,50`);
     expect(formatarMoeda(centavos(123456), { localidade: 'en-US', moeda: 'USD' })).toBe('$1,234.56');
     expect(formatarMoeda(centavos(100), { localidade: 'en-US', moeda: 'USD' })).toBe('$1.00');
-  });
-
-  it('percentual', () => {
-    expect(formatarPercentual(bp(1250))).toBe('12,5%');
-    expect(formatarPercentual(bp(1000))).toBe('10%');
   });
 });
 

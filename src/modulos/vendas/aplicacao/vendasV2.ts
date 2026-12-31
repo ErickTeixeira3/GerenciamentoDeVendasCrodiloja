@@ -180,7 +180,7 @@ export function registrarVendaV2(
     lote,
     id,
     venda,
-    autoria('registrar', evento.tipo, evento.auditoriaV1.detalhes ?? '', deltas, deps.diaDe(venda.registradaEm)),
+    autoria('registrar', evento.tipo, evento.resumo, deltas, deps.diaDe(venda.registradaEm)),
   );
   aplicarDeltasDeEstoqueV2(lote, deps.estoques, deltas, gravacao.auditoriaId);
   aplicarContribuidoresV2(
@@ -243,7 +243,7 @@ async function operarNaVenda(
       vendaId,
       lida,
       nova,
-      autoria(operacao.acao, evento.tipo, evento.auditoriaV1.detalhes ?? '', deltas, deps.diaDe(nova.registradaEm)),
+      autoria(operacao.acao, evento.tipo, evento.resumo, deltas, deps.diaDe(nova.registradaEm)),
     );
     aplicarDeltasDeEstoqueV2(t, deps.estoques, deltas, gravacao.auditoriaId);
     aplicarContribuidoresV2(

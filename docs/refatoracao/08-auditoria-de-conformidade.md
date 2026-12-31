@@ -721,12 +721,12 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
   - o evento `EstoqueAjustado` nunca é publicado, e só as vendas publicam eventos;
   - o slot `vendas.pdv.*`, citado no §4.8, não existe.
 - **Contraria:** D-63, D-64, D-69 e D-73; plano §4.8; DoD-27.
-- **Tarefa:** F15-T05.g.
+- **Tarefa:** F15-T05.g. **Corrigido (R-0268):** a promoção de tipo desconhecido não é aplicada nem trocada, e o `EstoqueAjustado` é publicado. Os registros sem leitor e o slot do PDV ficam para a expansão que os usar (D-107), e os eventos das outras operações, como na D-108.
 
 **AF-77 · Sobras no código.**
 - **Onde:** funções e componentes usados só por testes, que o `knip` não acusa; estilos sem uso; o texto do histórico v1 em `src/modulos/estoque/dominio/eventos.ts`, que a F13-T07 devia ter tirado; e uma comparação com o id da loja `principal` em `src/modulos/estoque/modulo.dados.ts`.
 - **Contraria:** DoD-14 e AGENTS §2.15.
-- **Tarefa:** F15-T05.g.
+- **Tarefa:** F15-T05.g. **Corrigido (R-0268).**
 
 **AF-78 · Promessas do plano sem código e sem decisão.**
 - **Onde:**
@@ -736,7 +736,7 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
   - `Sistema/app.manutencao` é gravado, e nada o lê;
   - o teste com leitor de tela (F9-T07) não foi feito nem dispensado;
   - os Termos de Uso e a Política de Privacidade são textos provisórios (F8-T13): é a Q-41.
-- **Tarefa:** F15-T05.g, que corrige ou registra a decisão; o leitor de tela entra no roteiro de UAT (F15-T06).
+- **Tarefa:** F15-T05.g, que corrige ou registra a decisão; o leitor de tela entra no roteiro de UAT (F15-T06). **Corrigido (R-0268)** no documento de versão mais nova e no aviso de vendas do mês; a foto e a manutenção foram decididas (D-107 e D-109). Continuam abertos o leitor de tela (F15-T06) e os textos da Q-41.
 
 **AF-79 · Documentos que ainda não batem com o código.**
 - **Onde:** comandos, rótulos e releases nos runbooks e no README; sete linhas do MAPA que citam funções que saíram; dois títulos de teste na matriz; o `DepositosModal` no diagnóstico; testes que não provam o item inteiro (SHELL-29, SHELL-32, SHELL-35, DADOS-01, DADOS-03, DADOS-06, DADOS-08 e COMUM-02); e pontos do plano (§4.1, §4.2, §4.8, §5.2, §5.4, §5.5, §8 e as decisões revistas sem aviso).

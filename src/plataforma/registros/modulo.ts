@@ -60,24 +60,6 @@ export function conferirModulos(modulos: readonly ModuloDef[]): string[] {
   return problemas;
 }
 
-/** Os módulos numa ordem em que cada um vem depois das suas dependências (para montar os registros). */
-export function ordenarModulos<M extends ModuloDef>(modulos: readonly M[]): M[] {
-  const porId = new Map(modulos.map((m) => [m.id, m]));
-  const ordem: M[] = [];
-  const vistos = new Set<string>();
-  const visitar = (m: M) => {
-    if (vistos.has(m.id)) return;
-    vistos.add(m.id);
-    for (const d of m.dependeDe) {
-      const dep = porId.get(d);
-      if (dep) visitar(dep);
-    }
-    ordem.push(m);
-  };
-  for (const m of modulos) visitar(m);
-  return ordem;
-}
-
 /**
  * Uma seção do app (F4-T08.b; D-62, D-72): a rota `/e/{empresa}/l/{loja}/{id}` e o item do menu. O componente
  * (`Componente`) fica genérico porque os registros não conhecem o React; o `app/` o fixa.

@@ -17,11 +17,14 @@ import type { DadosDoProduto, Produto } from '../dominio/entidades';
 /** Quantidade do formulário que não é inteira. */
 export const ESTOQUE_INVALIDO = 'catalogo.estoqueInvalido';
 
-/** O acerto do campo de estoque do formulário (até a F7-T08, A4), gravado pelo estoque no lote do produto. */
+/**
+ * O acerto do campo de estoque do formulário (até a F7-T08, A4), gravado pelo estoque no lote do produto. Devolve o que
+ * o estoque faz depois da gravação (publicar o evento dele, D-69).
+ */
 export type AcertoDoCatalogo = (
   escritas: Escritas,
   acerto: { readonly produtoId: string; readonly varianteId: string; readonly delta: number; readonly motivo: string },
-) => void;
+) => () => void;
 
 /**
  * A porta do estoque que o catálogo recebe do `app/` (o `paraOCatalogo` do estoque v2). Os saldos da tela são uma
@@ -140,6 +143,7 @@ export async function criarProduto(
   const acerto = await acertoPara(deps, estoqueInicial);
   if (!acerto.ok) return acerto;
   const id = deps.geradorDeId.novoId();
+  let depoisDeGravar: (() => void) | undefined;
   const r = await gravarNoLote(deps.unidadeDeTrabalho, (lote) => {
     const produto = deps.produtos.criar(
       lote,
@@ -180,9 +184,12 @@ export async function criarProduto(
     } else {
       contar(deps, lote, 'produtos', 1, produto.auditoriaId);
     }
-    acerto.valor?.(lote, { produtoId: id, varianteId: id, delta: estoqueInicial, motivo: 'Estoque inicial' });
+    const motivo = 'Estoque inicial';
+    depoisDeGravar = acerto.valor?.(lote, { produtoId: id, varianteId: id, delta: estoqueInicial, motivo });
   });
-  return r.ok ? sucesso({ id }) : r;
+  if (!r.ok) return r;
+  depoisDeGravar?.();
+  return sucesso({ id });
 }
 
 interface AnterioresDaEdicao {

@@ -1,4 +1,4 @@
-// Leitura da sessão nos componentes (F4-T01.a): `useSessao(seletor)`, `usePode(acao)` (D-47) e `useRecurso(recurso)`
+// Leitura da sessão nos componentes (F4-T01.a): `useSessao(seletor)`, `usePodeOpcional(acao)` (D-47) e `useRecurso(recurso)`
 // (F4-T08.a; D-59).
 import { useContext } from 'react';
 import { useStore } from 'zustand';
@@ -15,8 +15,6 @@ function useStoreDaSessao(): StoreDaSessao {
 export function useSessao<T>(seletor: (estado: EstadoDaSessao) => T): T {
   return useStore(useStoreDaSessao(), seletor);
 }
-
-export const usePode = (acaoId: string): boolean => useSessao(podeNaSessao(acaoId));
 
 export const useRecurso = (recurso: string): boolean => useSessao(temRecursoNaSessao(recurso));
 

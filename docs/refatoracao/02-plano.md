@@ -3,7 +3,7 @@
 **Data:** 2026-12-07
 **Base:** commit `e08771e`, em produção desde o registro R-0003
 **Branch de trabalho:** `refactor/arquitetura`
-**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório), R-0008 (segunda rodada de respostas e expansões futuras), R-0009 (terceira rodada: empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível), R-0010 (quarta rodada: catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja), R-0011 (revisão final antes da F0: fases, trabalho com vários agentes, camadas, contadores, virada e custo), R-0012 (descontos das vendas legadas confirmados e início da F0), R-0183 (auditoria de conformidade de 2026-12-21 e fases de correção F11 a F15), R-0184 (Q-32 a Q-38 respondidas: D-88 a D-94), R-0223 (liberação da F14: D-100 a D-104 e os achados AF-48 a AF-53) e R-0254 (liberação da F15: D-106 e os achados AF-54 e AF-55)
+**Atualizações:** R-0006 (contenção executada), R-0007 (respostas do usuário e multi-loja obrigatório), R-0008 (segunda rodada de respostas e expansões futuras), R-0009 (terceira rodada: empresa acima das lojas, assinatura com limites, edições, lote e validade, todas as expansões preparadas e arquitetura modular extensível), R-0010 (quarta rodada: catálogo da empresa, limites, E-27 a E-30 e titular da Crodiloja), R-0011 (revisão final antes da F0: fases, trabalho com vários agentes, camadas, contadores, virada e custo), R-0012 (descontos das vendas legadas confirmados e início da F0), R-0183 (auditoria de conformidade de 2026-12-21 e fases de correção F11 a F15), R-0184 (Q-32 a Q-38 respondidas: D-88 a D-94), R-0223 (liberação da F14: D-100 a D-104 e os achados AF-48 a AF-53), R-0254 (liberação da F15: D-106 e os achados AF-54 e AF-55) e R-0268 (D-107 a D-109)
 
 **Documentos relacionados**
 
@@ -287,6 +287,9 @@ A coluna "Origem" indica quem decidiu:
 | D-104 | **Vendas lê os outros módulos por porta** (F14-T07, AF-33, AF-53; revisa o texto da F14-T07):<br>• a regra `infra-nao-usa-outros-modulos` do dependency-cruiser proíbe a `infra` de importar outro módulo, até pelo `publico/`;<br>• o que a venda precisa ler do catálogo, da precificação, das promoções, dos pagamentos e do estoque passa a ser uma porta em `vendas/aplicacao`, implementada pela infra de cada módulo dono e ligada no `app/`;<br>• a `vendas/infra` deixa de ler os campos gravados das coleções dos outros módulos | Usuário (recomendação da IA aceita) | F14-T07, §4.3, D-72 |
 | D-105 | **Período do histórico e do lucro** (2026-12-29, respostas do usuário na F14-T04 à proposta da D-91: "por padrão fica em 31 dias mas pode ser expandido até 92" e, sobre pedir confirmação acima de 31 dias, "sem ficar dando aviso desnecessário. O usuário aumenta pelo período que quer analisar"):<br>• o histórico abre nos últimos 31 dias até hoje (VENHIS-02; antes, 90);<br>• o lucro do período é calculado no botão "Calcular lucro", direto, sem confirmação, para o período do filtro de até 92 dias (o fim menos o início); acima disso, ou sem uma das datas, o botão fica desligado com o motivo;<br>• o valor calculado vale para o filtro em que foi pedido; uma venda, edição ou cancelamento no período depois do cálculo o mantém na tela com o botão "Recalcular", sem reler as vendas sozinho;<br>• sem configuração nova, por empresa ou por plano | Usuário | F14-T04, D-91, §10, DoD-17 |
 | D-106 | **Escolhas da F15** (2026-12-30, liberação da fase: "pode começar a fase 15 pela T01, com as recomendações"):<br>• **aparência (T03):** as 6 janelas da F8 que ficaram sem fundo e sem painel ganham os dois, e as abas de Equipe e Admin passam ao padrão do kit; o resto fica igual;<br>• **escopo do kit (T03):** janelas, campos, abas e carregamento. Botões, indicadores e buscas ficam como estão;<br>• **base visual (T03):** capturas novas antes da tarefa, para separar o efeito da F14 do da F15;<br>• **suíte de contrato (T01):** só para as portas que rodam nos dois bancos;<br>• **backup parcial (T02):** o incremental e o de uma empresa nunca valem como `--backup-antes`; antes de escrever na produção, o backup continua sendo o completo;<br>• os achados do mapeamento da F15 entram na tarefa que mexe nos mesmos arquivos (AF-54 na T03 e AF-55 na T02) | Usuário (recomendação da IA aceita) | F15, D-85, DoD-29 |
+| D-107 | **Encaixes que nascem com a expansão** (AF-76, AF-78):<br>• os registros de canais de venda, de relatórios e de tipos de movimento guardam o ponto de encaixe e o contrato, e nenhum caso de uso os lê hoje. A expansão que precisar deles os liga (E-08, E-14, E-10 e E-13);<br>• um tipo novo de promoção ou de movimento entra no registro, no esquema, nas regras e nos textos, as regras antes do app. Uma versão do app que não conhece o tipo de uma promoção não a aplica, mostra isso no card e mantém o valor gravado;<br>• o slot `vendas.pdv.*` não existe. Ele nasce, numa tarefa própria, com a primeira expansão que o usar (E-01, E-04, E-05 ou E-21);<br>• o "adapter" da foto (D-21) é a porta do repositório de produtos (`lerFoto` e a gravação da foto). As telas só recebem um endereço de imagem, então a troca para o Storage fica no `infra` do catálogo. Completa a D-21 e a D-73 | IA (técnica) | §4.8, F15-T05.g |
+| D-108 | **Quais operações têm evento tipado** (AF-76). Venda (registrar, editar e cancelar) e estoque (ajustar, definir, repor, transferir e excluir depósito com saldo) têm evento declarado, com o formato dos dados e o resumo da auditoria, e avisam os assinantes depois de gravar. As demais gravam na `Auditoria` o nome do evento (empresa, loja, membro, convite, plano e acesso do admin) ou só `entidade` e `acao` (cadastros). Uma expansão que precise reagir a uma delas declara o evento no módulo dono. Completa a D-69 | IA (técnica) | §4.4, §4.8, F15-T05.g |
+| D-109 | **`Sistema/app.manutencao` fica reservado** (AF-78). O campo existe no esquema e nas regras, e o app não o lê: para tirar uma versão de uso, vale a `versaoMinimaApp`, e para parar uma empresa, a situação dela. Mostrar um aviso de manutenção seria uma função nova, com tarefa própria | IA (técnica) | §5.2, F15-T05.g |
 
 ### 2.2 Correção dos bugs do diagnóstico
 
@@ -597,10 +600,10 @@ src/
                    local (chaves por conta, empresa e loja)
     i18n/          t() e catálogo pt-BR. A formatação pela localidade da loja (D-67) saiu na F14-T06 sem ter sido
                    usada (D-103) e volta como decisão própria, quando for pedida
-    ui/            componentes base (Button, Field, Modal, BottomSheet, Lightbox, Tabs, SegmentedControl,
-                   ToggleSwitch, CurrencyInput, PercentInput, SearchInput, Badge, KpiCard, EmptyState,
+    ui/            componentes base (Field, Modal, BottomSheet, Lightbox, Tabs, SegmentedControl,
+                   ToggleSwitch, CurrencyInput, PercentInput, SearchInput, KpiCard, AvisoDeFalha,
                    MultiSelect, AdjustmentField, Spinner, Toast, ConfirmDialog), hooks genéricos
-                   (useMediaQuery, useEscapeKey, usePersistentState, useAsyncAction, useOnlineStatus),
+                   (useMediaQuery, useEscapeKey, useAsyncAction, useOnlineStatus),
                    tokens.css, base.css e temas (D-53); sessao/: a store da sessão, os hooks e o PermissaoGate e o
                    RecursoGate (F14-T02.d)
     config/        ambiente (env), marca (nome do sistema, D-66) e breakpoints
@@ -682,13 +685,13 @@ Verificadas no CI pelo dependency-cruiser (DoD-11): 0 violações e 0 ciclos.
 | Monólito modular | `modulos/` | Contextos de negócio separados num único app, sem o custo de vários serviços. Um módulo pode virar serviço depois, porque já fala por portas |
 | Portas e adaptadores (hexagonal) | `aplicacao/` (portas) e `infra/` (adaptadores) | Casos de uso sem Firebase: testados em memória e prontos para rodar no servidor (D-50) |
 | Raízes de composição | `app/composicao.ts` | A do app monta Firebase, Auth e os registros, imutáveis. A da sessão monta repositórios, casos de uso, stores e listeners de uma empresa e loja e é descartada na troca, sem deixar dados de uma loja em outra (D-72) |
-| Registro (plugin) e Strategy | `plataforma/registros` e os registros dos módulos (§4.8) | Tipos novos (promoção, pagamento, produto, movimento, status) entram registrando uma estratégia, sem `if` espalhado |
+| Registro (plugin) e Strategy | `plataforma/registros` e os registros dos módulos (§4.8) | Tipos novos (promoção, pagamento, produto, movimento, status) entram registrando uma estratégia, sem `if` espalhado; o valor novo também entra no esquema, nas regras e nos textos (D-107) |
 | Pipeline | etapas da cascata, em `modulos/vendas/dominio/checkout` | Cada desconto é uma etapa pura. Uma etapa nova entra numa posição declarada, numa versão nova do motor |
 | Chain of Responsibility | cadeia de preço, em `modulos/precificacao` | Preço unitário: produto → coleção → categoria → tabela. Um elo novo (preço por loja ou por cliente) entra sem mexer nos outros |
 | Repository e Factory | `infra/` de cada módulo, sobre `plataforma/infra/RepositorioBase` | Metadados, exclusão lógica, versão e auditoria num lugar só (hoje o bloco de auditoria aparece 33×) |
 | Mapper / Anti-Corruption Layer, com upcasters | `infra/mappers` de cada módulo | O formato gravado não vaza. Documentos de versões antigas são lidos e convertidos para a atual (D-64) |
 | Unit of Work | porta em `plataforma/aplicacao`, adaptadores em `plataforma/infra` | Cada operação é um lote ou uma transação atômica, mesmo quando vários módulos contribuem: venda, estoque, resumo, uso e auditoria. O caso de uso declara intenções (criar, atualizar, incrementar, exigir versão), sem conhecer o Firestore |
-| Eventos de domínio com outbox | `plataforma/eventos` → `Auditoria` | Toda operação grava um evento tipado no mesmo lote. Notificações, integrações e nota fiscal leem dali depois, sem mudar quem gerou o evento (D-69) |
+| Eventos de domínio com outbox | `plataforma/eventos` → `Auditoria` | Toda operação grava na `Auditoria`, no mesmo lote, o que aconteceu; venda e estoque, com evento tipado (D-108). Notificações, integrações e nota fiscal leem dali depois, sem mudar quem gerou o evento (D-69) |
 | Feature toggle por plano | `plataforma/assinatura` e `RecursoGate` | Recursos ligados e desligados por empresa, pelo plano (D-59) |
 | Specification | `plataforma/acesso` e `plataforma/assinatura` | "Pode fazer X?" e "está dentro do limite?" são regras nomeadas e testáveis, espelhadas nas regras do Firestore |
 | Reducer / State Machine | carrinho, formulários e status da venda | Transições explícitas e testáveis. Status novos (orçamento, pedido) entram como estados novos (E-07) |
@@ -843,7 +846,7 @@ Cada registro é um mapa tipado criado por `criarRegistro<T>()` (`plataforma/reg
 | Formas de pagamento | `pagamentos` | Id, rótulo, se tem taxa, se aceita parcelas e o provedor | Pix, dinheiro, débito e crédito | Vale-troca (E-06), fiado (E-01), Pix integrado (E-04) |
 | Tipos de produto | `catalogo` | Como o item baixa estoque e como aparece no PDV | `simples` | `kit` e `servico` (E-11), `pesavel` (E-12) |
 | Políticas de lote | `estoque` | De que lote sai cada unidade | "sem lote" | FEFO, o que vence primeiro sai primeiro (E-13) |
-| Tipos de movimento de estoque | `estoque` | Sinal, se exige motivo e que ação o permite | Ajuste, definição, reposição, transferência, inventário e migração | Entrada de compra (E-10); perda e vencimento (E-13) |
+| Tipos de movimento de estoque | `estoque` | Sinal, se exige motivo e que ação o permite | Ajuste, definição, reposição, saída e entrada de transferência, inventário e migração, com as chaves gravadas em `MovimentosEstoque.tipo` (D-107) | Entrada de compra (E-10); perda e vencimento (E-13) |
 | Status da venda (máquina de estados) | `vendas` | Estados, transições permitidas e se o estado consome estoque | `ativa` e `cancelada` | Orçamento e pedido (E-07); devolvida (E-06) |
 | Canais de venda | `vendas` | Id e regras do canal | `pdv` | Loja virtual e marketplace (E-08) |
 | Contribuidores do lote de venda | `vendas` | Função pura que acrescenta criações ou incrementos ao lote da venda, da edição e do cancelamento. Só módulos acima de vendas registram (D-73) | Resumo diário (relatórios). Estoque e uso do mês não são contribuidores: a venda os chama diretamente (§4.6) | Caixa (E-05); histórico do cliente (E-01) |
@@ -855,7 +858,7 @@ Cada registro é um mapa tipado criado por `criarRegistro<T>()` (`plataforma/reg
 | Relatórios | `relatorios` | Consulta, permissão e recurso exigido | Os KPIs atuais | Relatórios avançados (E-14); resultado de edição (E-25) |
 | Migrações | `scripts/migrations` | `Mnnn`, com simulação, aplicação, verificação e desfazer | M001 a M016 | Qualquer mudança de dados |
 | Textos e temas | `plataforma/i18n` e `plataforma/ui` | Catálogo de textos por idioma e opções de tema | pt-BR e os temas básicos (D-53) | Outros idiomas (E-23); o layout novo |
-| Slots de interface | o módulo que desenha a tela | Componente que um módulo de cima põe num ponto declarado da tela: `catalogo.produto.card`, `catalogo.produto.formulario`, `vendas.pdv.*` e `vendas.historico.kpis` (D-73) | O estoque no card e no formulário do produto (F7-T08); os KPIs dos resumos no histórico (F9-T02) | Cliente e pagamento integrado no PDV (E-01, E-04); caixa (E-05); periféricos (E-21) |
+| Slots de interface | o módulo que desenha a tela | Componente que um módulo de cima põe num ponto declarado da tela: `catalogo.produto.card`, `catalogo.produto.formulario` e `vendas.historico.kpis` (D-73). Os do PDV nascem com a primeira expansão que os usar (D-107) | O estoque no card e no formulário do produto (F7-T08); os KPIs dos resumos no histórico (F9-T02) | Cliente e pagamento integrado no PDV (E-01, E-04); caixa (E-05); periféricos (E-21) |
 | Inicializadores de empresa e loja | `plataforma` | O que cada módulo cria numa empresa ou loja nova (D-73) | Depósito padrão e configuração de estoque; formas de pagamento | Dados iniciais de módulos novos (F8-T09) |
 
 **Receitas**
@@ -870,7 +873,7 @@ Cada registro é um mapa tipado criado por `criarRegistro<T>()` (`plataforma/reg
   Nenhum arquivo de outro módulo é editado.
 - **Campo novo:** opcional, com padrão no mapper. A `schemaVersao` da coleção sobe, e o upcaster converte os documentos antigos na leitura. As regras passam a aceitar o campo **antes** do app que o grava (expand). Remover ou renomear só depois que todos os aparelhos atualizaram (contract, com `versaoMinimaApp`).
 - **Coleção nova:** declarada no `ModuloDef`, com escopo. Ganha os metadados do §5.1, o trecho de regras e os testes de isolamento. Backup, exportação e auditoria passam a incluí-la sozinhos, porque leem o mesmo registro.
-- **Tipo novo** (promoção, pagamento, produto, movimento, status, canal): uma entrada no registro correspondente, com o teste de contrato. Os documentos antigos não mudam.
+- **Tipo novo** (promoção, pagamento, produto, movimento, status, canal): uma entrada no registro correspondente, com o teste de contrato, e o valor novo no esquema, nas regras e nos textos, com as regras antes do app (D-107). Os documentos antigos não mudam.
 - **Regra de negócio que muda com o tempo:** versão nova (motor `checkout@N`, `Versoes` das entidades), nunca alteração da antiga. O histórico continua sendo recalculado como era (D-13, D-14).
 - **Comportamento diferente por cliente:** recurso do plano ou configuração da empresa ou da loja.
 
@@ -943,7 +946,7 @@ Cada registro é um mapa tipado criado por `criarRegistro<T>()` (`plataforma/reg
   - `historicoLogs` deixa de existir dentro dos documentos. Tudo passa para `Auditoria`.
 - **Evolução do formato (D-64):**
   - o mapper de cada coleção lê qualquer `schemaVersao` conhecida (upcaster) e grava só a atual;
-  - um documento com versão maior do que o app conhece é aberto só para leitura, e o app pede atualização;
+  - um documento com versão maior do que o app conhece é aberto só para leitura: salvar é recusado, e a mensagem pede para atualizar o app (F15-T05.g). Os contadores, que só somam, não passam por essa conferência;
   - toda escrita é parcial (`update`, ou `set` com `merge`), para que um aparelho desatualizado nunca apague um campo que não conhece;
   - enums são abertos: um valor desconhecido aparece como "desconhecido", sem quebrar a tela;
   - `Empresas/{empresaId}.formatoDosDados` guarda o formato geral da empresa, usado pelas migrações grandes. O app só abre uma empresa num formato que conhece. (F6-T01.a, R-0120: o campo tinha o nome `schemaVersao`, que já é o metadado do formato do próprio documento; ganhou nome próprio para nenhum campo ter dois significados.)
@@ -959,7 +962,7 @@ As permissões são por ação (D-47), e o admin da plataforma pode tudo em qual
 
 | Coleção | Campos (além dos metadados) | Quem escreve | Observações |
 |---|---|---|---|
-| `Sistema/app` | `versaoMinimaApp`, `manutencao: { ativa, mensagem }` | só scripts | Leitura: qualquer conta logada, porque o VersionGate roda antes da escolha da loja (D-44) |
+| `Sistema/app` | `versaoMinimaApp`, `manutencao: { ativa, mensagem }` (reservado, D-109) | só scripts | Leitura: qualquer conta logada, porque o VersionGate roda antes da escolha da loja (D-44) |
 | `Planos/{planoId}` | `nome`, `publico` (aparece para contratar), `limites: { lojas, produtos, depositos, membros, fotos, vendasMes }` (`null` = sem limite), `recursos: { [recurso]: boolean }`, `testeDias`, `ordem` + `Versoes/{n}` | admin | Leitura: qualquer conta logada. A empresa guarda uma cópia resolvida do plano (D-59) |
 | `Usuarios/{uid}` | `nome`, `ultimoContexto: { empresaId, lojaId }`, `preferencias`, `aceites: [{ documento, versao, em }]` (termos de uso e privacidade, D-49) | a própria conta, só esses campos | Perfil global. Os papéis ficam em `Membros`; o de admin fica na claim |
 | `ErrosApp` | `em`, `uid`, `empresaId`, `lojaId`, `appVersao`, `rota`, `mensagem`, `pilha` (≤ 8 KB), `contexto` | qualquer conta logada (só criação) | Leitura: admin da plataforma. Ajuda a achar erros de execução |
@@ -2584,7 +2587,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T05.g:** os encaixes de extensão, as sobras e as promessas sem código (AF-76 a AF-78);
     - **T05.h:** as regras de empresa e de admin na `aplicacao` (AF-75);
     - **T05.i:** os documentos, a restauração ensaiada, o `audit:tudo` e o relatório final (AF-41, AF-79).
-  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265; T05.e: R-0266; T05.f: R-0267).
+  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265; T05.e: R-0266; T05.f: R-0267; T05.g: R-0268).
 - **F15-T06 · Release R12 (`v2.1.0`), UAT e fechamento** (DoD-24; R11 até a D-99).
   - Roteiro do §9:
     1. roteiro de UAT (`07-roteiro-uat-final.md`) atualizado com os fluxos corrigidos;

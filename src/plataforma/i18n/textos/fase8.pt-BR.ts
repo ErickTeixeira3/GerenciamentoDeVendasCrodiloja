@@ -80,7 +80,6 @@ export const TEXTOS_FASE_8: Readonly<Record<string, string>> = {
   'convite.campo.senha': 'Senha',
   'convite.aceitar': 'Aceitar convite',
   'convite.entrando': 'Processando...',
-  'convite.aceito': 'Convite aceito.',
   'convite.irParaLogin': 'Ir para o login',
 
   // Empresa, Lojas, Assinatura e Exportação (F8-T09, F8-T10, F8-T12)

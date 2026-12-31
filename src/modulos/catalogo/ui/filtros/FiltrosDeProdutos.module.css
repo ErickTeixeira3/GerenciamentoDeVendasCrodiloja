@@ -41,11 +41,6 @@
   align-items: center;
   gap: 10px;
 }
-
-.contadorAoFim {
-  margin-left: auto;
-}
-
 .mostrando {
   font-size: 13px;
   color: var(--text-secondary);

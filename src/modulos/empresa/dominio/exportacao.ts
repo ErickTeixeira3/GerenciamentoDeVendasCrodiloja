@@ -1,7 +1,7 @@
 // Exportação de dados da empresa ou da loja em JSON e planilhas CSV (F8-T10; D-49, E-28).
 // Lê exatamente as coleções declaradas pelos módulos, sem hardcodar nomes de coleção (D-73). O pacote traz também o
 // documento da própria empresa (ou loja) e as versões das entidades versionadas (F15-T02.b, AF-36).
-import { chaveDaColecao, type DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
+import type { DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
 
 export type EscopoDaExportacao = 'empresa' | 'loja';
 
@@ -106,5 +106,3 @@ export function gerarPlanilhasDoPacote(pacote: PacoteDeExportacao): readonly Pla
   }
   return saida;
 }
-
-export const chaveExportavel = (d: DeclaracaoDeColecao): string => chaveDaColecao(d);

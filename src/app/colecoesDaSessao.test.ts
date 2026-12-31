@@ -6,6 +6,8 @@
 // alguém assina a store deles. O Firestore é simulado.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CONTEXTO_CRODILOJA } from '../../tests/suporte/contextoCrodiloja';
+
 type AoMudar = (snapshot: unknown) => void;
 type AoFalhar = (erro: Error) => void;
 type Escuta = {
@@ -49,7 +51,6 @@ vi.mock('firebase/firestore', async (original) => ({
 }));
 
 const { composicaoDoApp } = await import('./composicao.firebase');
-const { CONTEXTO_CRODILOJA } = await import('../plataforma/infra/fonteDeDados');
 const { produtosEmOrdem } = await import('@modulos/catalogo/publico/ui/telas');
 const sessao = composicaoDoApp().abrirSessao(CONTA, CONTEXTO_CRODILOJA);
 

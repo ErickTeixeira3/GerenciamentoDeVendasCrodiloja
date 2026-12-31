@@ -4,7 +4,7 @@ import { History } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { mensagemDoErro } from '@plataforma/i18n/erros';
-import { t } from '@plataforma/i18n/t';
+import { t, temTexto } from '@plataforma/i18n/t';
 import { Janela } from '@plataforma/ui/componentes/Janela';
 import type { ProdutoDaTela } from '@modulos/catalogo/publico/ui/telas';
 import type { MovimentoDeEstoqueDto } from '../../aplicacao/transferenciaV2';
@@ -19,15 +19,11 @@ interface Props {
 }
 
 const DATA = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-const TIPOS_CONHECIDOS = new Set([
-  'AJUSTE',
-  'DEFINICAO',
-  'REPOSICAO',
-  'TRANSFERENCIA_SAIDA',
-  'TRANSFERENCIA_ENTRADA',
-  'INVENTARIO',
-  'MIGRACAO',
-]);
+/** O nome do tipo pelo catálogo de textos; o tipo sem texto (de outra versão do app) aparece como está gravado. */
+const nomeDoTipo = (tipo: string) => {
+  const chave = `estoque.movimentos.tipo.${tipo}`;
+  return temTexto(chave) ? t(chave) : tipo;
+};
 
 export function MovimentosProdutoModal({ produto, depositos, listar, aoFechar }: Props) {
   const [carregando, setCarregando] = useState(true);
@@ -75,9 +71,7 @@ export function MovimentosProdutoModal({ produto, depositos, listar, aoFechar }:
           {itens.map((m) => (
             <div key={m.id} className={css.item}>
               <div className={css.info}>
-                <span className={css.tipo}>
-                  {TIPOS_CONHECIDOS.has(m.tipo) ? t(`estoque.movimentos.tipo.${m.tipo}`) : m.tipo}
-                </span>
+                <span className={css.tipo}>{nomeDoTipo(m.tipo)}</span>
                 <span className={css.meta}>
                   {nomesDepositos.get(m.depositoId) ?? m.depositoId}
                   {m.em ? ` • ${DATA.format(m.em)}` : ''}

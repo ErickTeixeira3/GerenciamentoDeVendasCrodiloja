@@ -20,7 +20,7 @@ import {
   formularioInicial,
   promocaoParaGravar,
   type FormularioDaPromocao,
-  type ModoDeAplicacao,
+  MODOS_DO_FORMULARIO,
   type TipoDoDesconto,
 } from './formularioDaPromocao';
 import css from './PromocaoFormModal.module.css';
@@ -111,10 +111,13 @@ export function PromocaoFormModal({ promocao, origens, alvos, acoes, aoFechar }:
                 {...campo}
                 className={css.modo}
                 value={f.modoAplicacao}
-                onChange={(e) => mudar({ modoAplicacao: e.target.value as ModoDeAplicacao })}
+                onChange={(e) => mudar({ modoAplicacao: e.target.value })}
               >
                 <option value="lote">{t('promocoes.form.aCada', { n: f.quantidadeMinima })}</option>
                 <option value="atingiu">{t('promocoes.form.aPartirDe', { n: f.quantidadeMinima })}</option>
+                {!MODOS_DO_FORMULARIO.includes(f.modoAplicacao) && (
+                  <option value={f.modoAplicacao}>{t('promocoes.tipoDesconhecido')}</option>
+                )}
               </select>
             )}
           </Field>

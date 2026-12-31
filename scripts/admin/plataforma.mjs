@@ -110,7 +110,7 @@ export async function executarAdminPlataforma(argv, opcoes = {}) {
       return {
         ok: true,
         mensagem:
-          'Emulador: sem política de senha gerenciada (Identity Platform). O app valida mínimo de 8 caracteres com letra e número nos cadastros.',
+          'Emulador: sem política de senha gerenciada (Identity Platform). O app não cria contas (D-90): vale a do Firebase Auth.',
       };
     }
     const r = await cliente.chamar('GET', '/config');
@@ -121,7 +121,7 @@ export async function executarAdminPlataforma(argv, opcoes = {}) {
       politica,
       mensagem: politica
         ? `Política de senha ativa no projeto ${cliente.projeto}.`
-        : `Sem política de senha configurada no servidor (${cliente.projeto}; recurso depende do Identity Platform). O app valida mínimo de 8 caracteres com letra e número.`,
+        : `Sem política de senha configurada no servidor (${cliente.projeto}; recurso depende do Identity Platform). O app não cria contas (D-90): vale o mínimo do Firebase Auth, de 6 caracteres.`,
     };
   }
 

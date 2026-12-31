@@ -6,7 +6,13 @@
 import type { Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { erroApp, falha, sucesso, type Result } from '@plataforma/dominio/erros';
 import { criarRegistro, type Registro } from '@plataforma/registros/registro';
-import { escreverOperacaoDeEstoque, type DependenciasDoEstoqueV2, type MovimentoPlanejado } from './estoqueV2';
+import type { EventoDeDominio } from '@plataforma/dominio/eventos';
+import {
+  enviarOperacaoDeEstoque,
+  escreverOperacaoDeEstoque,
+  type DependenciasDoEstoqueV2,
+  type MovimentoPlanejado,
+} from './estoqueV2';
 
 /**
  * Entradas de `estoqueDelta` por operação da exclusão: o teto das regras (`TETO_DO_ESTOQUE_DELTA`, F11-T02), conferido
@@ -122,19 +128,19 @@ export function novoPadraoAoExcluir(
   return primeiro ? sucesso(primeiro.id) : falha(erroApp(ULTIMO_DEPOSITO, { detalhes: { depositoId } }));
 }
 
-/** Escreve uma operação da exclusão (os movimentos, a auditoria e os incrementos); devolve o id da auditoria. */
-export function escreverOperacaoDaExclusao(
+const operacaoDeEstoque = (deps: DependenciasDoEstoqueV2, { acao, resumo }: OperacaoDaExclusao) => ({
+  entidade: 'Reposicao' as const,
+  id: deps.geradorDeId.novoId(),
+  acao,
+  resumo,
+});
+
+/** Escreve uma operação da exclusão (os movimentos, a auditoria e os incrementos); devolve o evento, a publicar depois. */
+export const escreverOperacaoDaExclusao = (
   deps: DependenciasDoEstoqueV2,
   escritas: Escritas,
   operacao: OperacaoDaExclusao,
-): string {
-  return escreverOperacaoDeEstoque(
-    deps,
-    escritas,
-    { entidade: 'Reposicao', id: deps.geradorDeId.novoId(), acao: operacao.acao, resumo: operacao.resumo },
-    operacao.movimentos,
-  );
-}
+): EventoDeDominio => escreverOperacaoDeEstoque(deps, escritas, operacaoDeEstoque(deps, operacao), operacao.movimentos);
 
 /**
  * Envia cada operação num lote próprio e espera a confirmação do servidor de todas. Se um envio falha, espera as que já
@@ -146,9 +152,7 @@ export async function enviarOperacoesDaExclusao(
 ): Promise<Result<void>> {
   const confirmacoes: Promise<Result<void>>[] = [];
   for (const operacao of operacoes) {
-    const lote = deps.unidadeDeTrabalho.lote();
-    escreverOperacaoDaExclusao(deps, lote, operacao);
-    const envio = lote.enviar();
+    const envio = enviarOperacaoDeEstoque(deps, operacaoDeEstoque(deps, operacao), operacao.movimentos);
     if (!envio.ok) {
       await Promise.all(confirmacoes);
       return envio;

@@ -1,58 +1,33 @@
-// Eventos do estoque (F3-T10; D-69). Versão 1: os textos do histórico do produto de hoje (updateProductStock,
-// adjustProductStock, replenishStockBatch e o estorno do deleteSale). A venda não grava histórico no produto.
-import { definirEvento } from '@plataforma/dominio/eventos';
+// Eventos do estoque (D-69). `EstoqueAjustado` sai de cada operação de estoque fora de venda: definir, ajustar, repor,
+// transferir, o acerto do formulário do produto e a exclusão de um depósito. O tipo vai para a `Auditoria` da operação,
+// no mesmo lote, e o evento, para os assinantes, depois da gravação. A venda tem os próprios eventos.
+import { definirEvento, type EventoDeDominio } from '@plataforma/dominio/eventos';
 
-const naTela = (depositoId: string | null) => depositoId || 'all';
-const comSinal = (n: number) => (n > 0 ? `+${n}` : String(n));
+export interface MovimentoDoEvento {
+  readonly produtoId: string;
+  readonly varianteId: string;
+  readonly depositoId: string;
+  readonly delta: number;
+  readonly tipo: string;
+  readonly motivo: string;
+}
 
-export type EstoqueAjustadoV1 =
-  | {
-      readonly motivo: 'DEFINICAO' | 'AJUSTE' | 'REPOSICAO';
-      readonly quantidade: number;
-      /** O estoque que a tela mostrava, quando ela o informa. */
-      readonly anterior: number | null;
-      readonly depositoId: string | null;
-    }
-  | { readonly motivo: 'ESTORNO_VENDA'; readonly quantidade: number; readonly vendaId: string };
+/** O agregado é a operação (`Auditoria.entidadeId`). */
+export interface EstoqueAjustadoV1 {
+  /** `definir`, `ajustar`, `repor` ou `transferir`. */
+  readonly acao: string;
+  readonly resumo: string;
+  readonly lojaId: string;
+  readonly movimentos: readonly MovimentoDoEvento[];
+}
+
+export type EventoEstoqueAjustado = EventoDeDominio<'EstoqueAjustado', EstoqueAjustadoV1>;
 
 export const ESTOQUE_AJUSTADO = definirEvento<'EstoqueAjustado', EstoqueAjustadoV1>({
   tipo: 'EstoqueAjustado',
   versao: 1,
   dono: 'estoque',
-  auditoriaV1: (d) => {
-    switch (d.motivo) {
-      case 'DEFINICAO': {
-        const noDeposito = d.depositoId && d.depositoId !== 'all' ? ` (depósito: ${d.depositoId})` : '';
-        return {
-          acao: 'ESTOQUE_MANUAL',
-          detalhes: `Estoque definido manualmente para ${d.quantidade}${noDeposito}`,
-          alteracoes: { de: d.anterior, para: d.quantidade, depositoId: naTela(d.depositoId) },
-        };
-      }
-      case 'AJUSTE':
-        return {
-          acao: 'AJUSTE_ESTOQUE',
-          detalhes: `Ajuste rápido de estoque (${comSinal(d.quantidade)})`,
-          alteracoes: { delta: d.quantidade, estoqueAnterior: d.anterior, depositoId: naTela(d.depositoId) },
-        };
-      case 'REPOSICAO':
-        return {
-          acao: 'REPOSICAO_LOTE',
-          detalhes: `Reposição em lote (${comSinal(d.quantidade)} un.)`,
-          alteracoes: {
-            quantidadeAdicionada: d.quantidade,
-            estoqueAnterior: d.anterior,
-            depositoId: naTela(d.depositoId),
-          },
-        };
-      case 'ESTORNO_VENDA':
-        return {
-          acao: 'ESTORNO_VENDA',
-          detalhes: `Estorno de +${d.quantidade} un. por cancelamento de venda (${d.vendaId})`,
-          alteracoes: { vendaId: d.vendaId, quantidadeEstornada: d.quantidade },
-        };
-    }
-  },
+  resumo: (d) => d.resumo,
 });
 
 export const EVENTOS_DO_ESTOQUE = [ESTOQUE_AJUSTADO] as const;

@@ -87,6 +87,11 @@ describe('AbaDePromocoes', () => {
     expect((within(dialogo).getByLabelText('Valor do Desconto') as HTMLInputElement).value).toBe('5');
   });
 
+  it('uma promoção de tipo desconhecido diz que não é aplicada (AF-76)', () => {
+    montar([promocaoDeTeste('pr9', { nome: 'Nova', modoAplicacao: 'leve3pague2' })]);
+    expect(screen.getByText('tipo que esta versão do app não conhece (não é aplicada)')).toBeTruthy();
+  });
+
   it('pausar e excluir (com confirmação)', async () => {
     montar();
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Pausar: Combo Bottons' })));
@@ -125,6 +130,13 @@ describe('PromocaoFormModal', () => {
     );
     expect(avisos).toEqual(['Promoção atualizada!']);
     expect(aoFechar).toHaveBeenCalled();
+  });
+
+  it('a edição mantém o modo que esta versão não conhece (AF-76)', async () => {
+    const a = acoes();
+    render(elemento({ ...PROMO, modoAplicacao: 'leve3pague2' }, a));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Salvar Promoção/ })));
+    expect(a.atualizar).toHaveBeenCalledWith('pr1', expect.objectContaining({ modoAplicacao: 'leve3pague2' }));
   });
 
   it('M12: uma promoção com identidade nova (snapshot) não apaga o que foi digitado', () => {

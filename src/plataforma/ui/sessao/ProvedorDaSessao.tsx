@@ -1,5 +1,5 @@
 // A store da sessão para os componentes (F4-T01.a). O app põe o `ProvedorDaSessao` em volta da loja aberta; os
-// componentes leem com `useSessao(seletor)` e perguntam permissões com `usePode(acao)` (D-47), de `useSessao.ts`.
+// componentes leem com `useSessao(seletor)` e perguntam permissões com `usePodeOpcional(acao)` (D-47), de `useSessao.ts`.
 import type { ReactNode } from 'react';
 
 import { ContextoDaStoreDaSessao } from './contexto';

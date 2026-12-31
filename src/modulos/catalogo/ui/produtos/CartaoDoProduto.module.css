@@ -126,34 +126,6 @@
   line-height: 1.3;
 }
 
-.estoque {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  font-size: 12px;
-}
-
-.rotuloDoEstoque {
-  color: var(--text-muted);
-}
-
-.valorDoEstoque {
-  font-weight: 800;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.valorDoEstoque.estoqueNegativo {
-  color: var(--danger);
-}
-
-.valorDoEstoque.estoqueZerado {
-  color: var(--warning);
-}
-
 .rodape {
   background: var(--bg-surface-elevated);
   padding: 10px 12px;

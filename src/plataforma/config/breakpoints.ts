@@ -21,18 +21,9 @@ export const VALORES_DAS_MEDIAS: readonly number[] = [
   BREAKPOINTS.alturaBaixa,
 ];
 
-export interface Tela {
-  readonly largura: number;
-  readonly altura: number;
-}
-
-/** Celular deitado: a regra do cabeçalho que se esconde (`AppShell` e PDV). */
-export const ehCelularDeitado = ({ largura, altura }: Tela): boolean =>
-  largura > altura && altura <= BREAKPOINTS.alturaCelularDeitado && largura <= BREAKPOINTS.larguraCelularDeitado;
-
-/** As mesmas regras como consultas de mídia, para o `useMediaQuery` (F5-T02.c). */
+/** Os pontos como consultas de mídia, para o `useMediaQuery` (F5-T02.c). */
 export const MEDIAS = {
-  tablet: `(min-width: ${String(BREAKPOINTS.larguraTablet)}px)`,
+  /** Celular deitado: a regra do cabeçalho que se esconde (`AppShell` e PDV). */
   celularDeitado:
     `(orientation: landscape) and (max-height: ${String(BREAKPOINTS.alturaCelularDeitado)}px)` +
     ` and (max-width: ${String(BREAKPOINTS.larguraCelularDeitado)}px)`,

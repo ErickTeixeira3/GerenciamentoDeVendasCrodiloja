@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { avaliarAlertas, criarFontesDeAlerta, fontesLigadas } from '@plataforma/alertas/alertas';
 import { criarInicializadores, documentosIniciais } from './inicializadores';
-import { conferirModulos, ordenarModulos } from './modulo';
+import { conferirModulos } from './modulo';
 import { criarPontosDeSlot } from './slots';
 
 describe('ModuloDef (D-72, D-73)', () => {
@@ -11,10 +11,8 @@ describe('ModuloDef (D-72, D-73)', () => {
     { id: 'catalogo', dependeDe: [] },
   ];
 
-  it('lista válida e ordem de montagem com as dependências antes', () => {
+  it('lista válida', () => {
     expect(conferirModulos(modulos)).toEqual([]);
-    expect(ordenarModulos(modulos).map((m) => m.id)).toEqual(['catalogo', 'estoque', 'vendas']);
-    expect(ordenarModulos([{ id: 'a', dependeDe: ['fora'] }]).map((m) => m.id)).toEqual(['a']);
   });
 
   it('acusa id vazio ou repetido, dependência inexistente e ciclo', () => {

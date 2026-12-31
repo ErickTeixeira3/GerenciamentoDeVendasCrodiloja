@@ -34,4 +34,8 @@ describe('promocaoDoDocumento', () => {
       desconto: { modo: 'valor', centavos: 500 },
     });
   });
+
+  it('o modo que esta versão não conhece fica como está gravado, sem virar "lote" (AF-76)', () => {
+    expect(promocaoDoDocumento('pr3', { modoAplicacao: 'leve3pague2' }).modoAplicacao).toBe('leve3pague2');
+  });
 });

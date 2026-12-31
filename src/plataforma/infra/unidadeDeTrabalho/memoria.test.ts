@@ -5,7 +5,6 @@ import {
   horaDoServidor,
   incremento,
   LIMITE_DO_LOTE,
-  referenciaA,
   unirAoArray,
   type EnvioDoLote,
 } from '../../aplicacao/unidadeDeTrabalho';
@@ -80,13 +79,10 @@ describe('Unidade de Trabalho em memória: lote', () => {
 
     const lote = uow.lote();
     lote.mesclar({ colecao: 'loja/Configuracoes/formasPagamento' }, { pix: { taxa: 1 }, n: incremento(2) });
-    lote.mesclar(PRODUTO, { estoquePorDeposito: { d3: 7 }, venda: referenciaA(VENDA) });
+    lote.mesclar(PRODUTO, { estoquePorDeposito: { d3: 7 } });
     expect(lote.enviar().ok).toBe(true);
     expect(banco.ler('Configuracoes/formasPagamento')).toEqual({ pix: { taxa: 1 }, n: 2 });
-    expect(banco.ler('Produtos/p1')).toMatchObject({
-      estoquePorDeposito: { d1: 2, d3: 7 },
-      venda: { id: 'v1', caminho: 'Vendas/v1' },
-    });
+    expect(banco.ler('Produtos/p1')).toMatchObject({ estoquePorDeposito: { d1: 2, d3: 7 } });
   });
 
   it('recusa lote acima do limite sem gravar; lote vazio é sucesso', () => {

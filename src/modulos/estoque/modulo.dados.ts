@@ -51,7 +51,7 @@ const INICIALIZADORES_DO_ESTOQUE: readonly Inicializador[] = [
         id: ctx.lojaId ?? 'principal',
         entidade: 'ConfiguracaoEstoque',
         porDocumento: true,
-        dados: { depositoPadraoId: ctx.primeiraLoja || ctx.lojaId === 'principal' ? 'principal' : null },
+        dados: { depositoPadraoId: ctx.primeiraLoja ? 'principal' : null },
       },
     ],
   },

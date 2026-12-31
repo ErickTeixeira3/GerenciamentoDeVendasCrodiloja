@@ -35,12 +35,11 @@ function preparar() {
 describe('promoções: casos de uso (F14-T07.c)', () => {
   it('os campos gravados têm valor padrão: nome, tipo de alvo, quantidade mínima inteira ≥ 1 e modo', () => {
     const campos = camposDaPromocao(
-      dadosDaPromocao({ nome: ' ', tipoAlvo: '', quantidadeMinima: 0, modoAplicacao: 'outro', desconto: reais(5) }),
+      dadosDaPromocao({ nome: ' ', tipoAlvo: '', quantidadeMinima: 0, modoAplicacao: '', desconto: reais(5) }),
     );
     expect(campos).toEqual({
       nome: 'Promoção sem nome',
       ativo: true,
-      tipo: 'quantidade',
       tipoAlvo: 'categoria',
       alvoIds: ['c1'],
       quantidadeMinima: 1,
@@ -60,8 +59,18 @@ describe('promoções: casos de uso (F14-T07.c)', () => {
     expect(t.ler(id)).toMatchObject({
       escopo: { lojaIds: null, origemIds: ['o1'] },
       ordem: AGORA_V2.getTime(),
+      tipo: 'quantidade',
       versao: 1,
     });
+  });
+
+  it('a edição não troca o modo nem o tipo de uma promoção que esta versão não conhece (AF-76)', async () => {
+    const t = preparar();
+    const { id } = t.ok(await criarPromocao(t.deps, dadosDaPromocao()));
+    const nova = { tipo: 'progressiva', modoAplicacao: 'leve3pague2' };
+    t.banco.semear(`${DA_EMPRESA}/Promocoes/${id}`, { ...t.ler(id), ...nova });
+    t.ok(await editarPromocao(t.deps, id, dadosDaPromocao({ nome: 'Outro nome', modoAplicacao: 'leve3pague2' })));
+    expect(t.ler(id)).toMatchObject({ ...nova, nome: 'Outro nome' });
   });
 
   it('a edição mantém as lojas gravadas no escopo e troca as origens (AF-32); pausar e excluir', async () => {

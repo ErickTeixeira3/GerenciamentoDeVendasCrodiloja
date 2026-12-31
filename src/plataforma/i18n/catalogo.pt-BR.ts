@@ -16,6 +16,8 @@ export const CATALOGO_PT_BR: Readonly<Record<string, string>> = {
   'erro.rede.indisponivel': 'Falha de conexão. Verifique sua internet.',
   'erro.cota.esgotada': 'O limite diário de uso do banco de dados foi atingido. Tente de novo mais tarde.',
   'erro.documento.inexistente': 'O registro não foi encontrado. Ele pode ter sido excluído.',
+  'erro.documento.versaoNova':
+    'Este registro foi salvo por uma versão mais nova do app. Atualize o app para poder alterá-lo.',
   'erro.dados.invalidos': 'Dados inválidos para gravar.',
   'erro.documento.existente': 'Já existe um registro com este identificador. Tente de novo.',
   'erro.vendas.naoEncontrada': 'Venda não encontrada.',

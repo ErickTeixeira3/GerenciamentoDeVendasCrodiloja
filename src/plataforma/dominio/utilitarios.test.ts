@@ -11,7 +11,7 @@ import {
 } from './datas';
 import { codigoCurto, ehIdDeDocumento } from './ids';
 import { compararPorNome, compararTexto, naoExcluidosPorNome, ordenarPorNome } from './ordenacao';
-import { contemTermo, contemTermoV1, existeNomeDuplicado, normalizarParaBusca } from './texto';
+import { contemTermoV1, existeNomeDuplicado, normalizarParaBusca } from './texto';
 
 describe('datas', () => {
   it('lê Timestamp, { seconds }, texto e número; inválido vira null', () => {
@@ -61,11 +61,8 @@ describe('datas', () => {
 });
 
 describe('texto', () => {
-  it('normaliza e busca sem acento', () => {
+  it('normaliza sem acento, sem maiúsculas e sem espaços nas pontas', () => {
     expect(normalizarParaBusca('  Ação Ç ')).toBe('acao c');
-    expect(contemTermo('Camiseta Coração', 'coracao')).toBe(true);
-    expect(contemTermo('Boné', '')).toBe(true);
-    expect(contemTermo('Boné', 'x')).toBe(false);
   });
 
   it('a busca de hoje não ignora acentos', () => {

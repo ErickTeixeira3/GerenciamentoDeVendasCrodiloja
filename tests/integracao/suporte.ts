@@ -21,10 +21,11 @@ import { erroApp, falha } from '@plataforma/dominio/erros';
 import { PLANO_INTERNO, type Assinatura } from '@plataforma/assinatura/assinatura';
 import { criarArmazenamentoEmMemoria, criarGeradorAleatorio, RELOGIO_DO_SISTEMA } from '@plataforma/infra/adaptadores';
 import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
-import { CONTEXTO_CRODILOJA, criarFonteFirestore, type FonteDeDados } from '@plataforma/infra/fonteDeDados';
+import { criarFonteFirestore, type FonteDeDados } from '@plataforma/infra/fonteDeDados';
 import { configuracaoDoEmulador } from '../../scripts/emu/portas.mjs';
 import { emuladorDaInstancia } from '../../scripts/seed/lib/carga.mjs';
 import { campos } from '../e2e/suporte/dados';
+import { CONTEXTO_CRODILOJA } from '../suporte/contextoCrodiloja';
 
 export const CONTA = Object.freeze({ uid: 'Lul5uQB8UNNxoDjoSF8DfjFKvUE3', email: 'equipe@teste.local' });
 export const APP_VERSAO = '0.0.0+integracao';

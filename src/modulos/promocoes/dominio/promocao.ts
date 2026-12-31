@@ -177,7 +177,10 @@ export function ordenarPromocoes(promocoes: readonly Promocao[]): Promocao[] {
   });
 }
 
-/** Promoções aplicadas ao carrinho e o total (PDVVEN-11), na ordem da lista. */
+/**
+ * Promoções aplicadas ao carrinho e o total (PDVVEN-11), na ordem da lista. A promoção de um tipo que esta versão não
+ * conhece não é aplicada (D-64, AF-76).
+ */
 export function calcularPromocoesV1(
   linhas: readonly LinhaParaPromocao[],
   promocoes: readonly Promocao[],
@@ -186,12 +189,14 @@ export function calcularPromocoesV1(
 ): { totalCentavos: Centavos; aplicadas: PromocaoAplicada[] } {
   const aplicadas: PromocaoAplicada[] = [];
   for (const promo of promocoes) {
+    const estrategia = estrategias.obter(promo.modoAplicacao);
+    if (!estrategia) continue;
     if (!promo.ativo || !promocaoValeNaOrigem(promo, origemId) || !promocaoTemDesconto(promo.desconto)) continue;
     const doAlvo = itensDoAlvoDaPromocao(linhas, promo);
     const quantidade = doAlvo.reduce((t, l) => t + l.quantidade, 0);
     if (quantidade < promo.quantidadeMinima) continue;
     const subtotalCentavos = somar(...doAlvo.map((l) => l.subtotalCentavos));
-    const bruto = estrategias.exigir(promo.modoAplicacao).calcular({
+    const bruto = estrategia.calcular({
       quantidade,
       subtotalCentavos,
       quantidadeMinima: promo.quantidadeMinima,

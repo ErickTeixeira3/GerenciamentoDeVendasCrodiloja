@@ -139,13 +139,6 @@ export function interpretarValorPtBr(texto: string): Centavos | null {
   return negativo ? centavos(-valor) : valor;
 }
 
-/** Lê um percentual digitado ("12,5", "12.5", "10%") e devolve pontos-base, ou `null`. */
-export function interpretarPercentualPtBr(texto: string): Bp | null {
-  const s = texto.replace('%', '').replace(/[\s ]/g, '').replace(',', '.');
-  if (!/^-?(\d+(\.\d+)?|\.\d+)$/.test(s)) return null;
-  return bpDePercentual(Number(s));
-}
-
 export type OpcoesDeMoeda = { readonly localidade?: string; readonly moeda?: string };
 
 const formatadores = new Map<string, Intl.NumberFormat>();
@@ -161,11 +154,6 @@ export function formatarMoeda(valor: Centavos, opcoes: OpcoesDeMoeda = {}): stri
     formatadores.set(chave, formatador);
   }
   return formatador.format(valor / 100);
-}
-
-/** Formata pontos-base como percentual em pt-BR, sem casas desnecessárias (1250 → "12,5%"). */
-export function formatarPercentual(valor: Bp, localidade = 'pt-BR'): string {
-  return `${new Intl.NumberFormat(localidade, { maximumFractionDigits: 2 }).format(valor / 100)}%`;
 }
 
 /**

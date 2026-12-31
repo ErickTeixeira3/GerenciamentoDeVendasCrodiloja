@@ -8,10 +8,15 @@
 import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { dataDoInstante } from '@plataforma/dominio/datas';
 import { erroApp, falha, resultadoDe, sucesso, type Result } from '@plataforma/dominio/erros';
+import type { EventoDeDominio } from '@plataforma/dominio/eventos';
 import { ouvirComEstado, type DocumentoLido, type EstadoDaLeitura } from '@plataforma/infra/leitura';
 import { ordenarDocumentos, type OrdemDaLeitura } from '@plataforma/infra/leituraConsultas';
-import { gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
-import { criarContadoresV2, criarEntidadesV2, criarRegistrosV2 } from '@plataforma/infra/repositorioBaseV2';
+import {
+  criarContadoresV2,
+  criarEntidadesV2,
+  criarRegistrosV2,
+  gravarEConfirmar,
+} from '@plataforma/infra/repositorioBaseV2';
 import {
   criarRepositorioDeTelaV2,
   DOCUMENTO_INEXISTENTE,
@@ -72,11 +77,11 @@ export interface DadosDoNovoDeposito {
   readonly padrao?: boolean;
 }
 
-/** O acerto do campo de estoque do formulário do produto (até a F7-T08, A4), no lote do produto. */
+/** O acerto do campo de estoque do formulário do produto (até a F7-T08, A4), no lote do produto; devolve quem publica. */
 export type AcertoDeEstoque = (
   escritas: Escritas,
   acerto: { readonly produtoId: string; readonly varianteId: string; readonly delta: number; readonly motivo: string },
-) => void;
+) => () => void;
 
 export type { MovimentoDeEstoqueDto };
 
@@ -109,6 +114,8 @@ const saldosDe = (porVariante: unknown): Record<string, number> =>
 export interface OpcoesDoEstoqueV2 {
   /** Quem desfaz, no último lote da exclusão, um vínculo com o depósito (as origens; o `app/` registra, D-73). */
   readonly participantesDaExclusao?: ParticipantesDaExclusaoDoDeposito;
+  /** Entrega o `EstoqueAjustado` aos assinantes, depois da gravação no aparelho (D-69; o `app/` liga). */
+  readonly publicar?: (evento: EventoDeDominio) => void;
 }
 
 export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoes: OpcoesDoEstoqueV2 = {}) {
@@ -136,6 +143,7 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
     movimentos: criarRegistrosV2(MOVIMENTOS_DE_ESTOQUE, ctx),
     auditoria: criarRegistrosV2(ctx.auditoria, ctx),
     depositoPadrao,
+    publicar: opcoes.publicar ?? (() => undefined),
   };
   const padrao = { unidadeDeTrabalho: ctx.unidadeDeTrabalho, configuracao, lojaId: ctx.lojaId };
   const contar = (escritas: Escritas, quantidade: number, operacao: string) =>
@@ -260,12 +268,15 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
       const antes = await enviarOperacoesDaExclusao(deps, operacoes.slice(0, -1));
       if (!antes.ok) return antes;
       const ultima = operacoes.at(-1);
-      return base.excluir(id, { acao: 'excluir' }, (lote, gravacao) => {
-        if (ultima) escreverOperacaoDaExclusao(deps, lote, ultima);
+      let evento: EventoDeDominio | null = null;
+      const resultado = await base.excluir(id, { acao: 'excluir' }, (lote, gravacao) => {
+        if (ultima) evento = escreverOperacaoDaExclusao(deps, lote, ultima);
         contar(lote, -1, gravacao.auditoriaId);
         if (novoPadrao.valor !== undefined) escreverDepositoPadraoV2(padrao, lote, config, novoPadrao.valor);
         for (const escrever of desligar) escrever(lote);
       });
+      if (resultado.ok && evento) deps.publicar(evento);
+      return resultado;
     },
 
     /** Desfaz a exclusão: confere o limite do plano e soma o uso (+1). */
@@ -334,8 +345,8 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
       const depositoId = await depositoPadrao();
       if (!depositoId) return falha(erroApp(SEM_DEPOSITO));
       return sucesso((escritas, a) => {
-        if (a.delta === 0) return;
-        escreverOperacaoDeEstoque(
+        if (a.delta === 0) return () => undefined;
+        const evento = escreverOperacaoDeEstoque(
           deps,
           escritas,
           {
@@ -355,6 +366,7 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
             },
           ],
         );
+        return () => deps.publicar(evento);
       });
     },
   };

@@ -106,17 +106,6 @@ export function verificarLimite(
   };
 }
 
-/** Atalho para quem só precisa saber se a operação pode seguir. */
-export const cabeNoLimite = (
-  assinatura: Pick<Assinatura, 'limites'>,
-  nome: string,
-  usoAtual: number,
-  acrescimo = 1,
-) => {
-  const r = verificarLimite(assinatura, nome, usoAtual, acrescimo);
-  return r.situacao === 'sem_limite' || !r.bloqueia;
-};
-
 /**
  * Os cadastros com limite no plano (F14-T03.b): os limites com número, fora os que só avisam. Vazio no plano `interno`:
  * sem limite de cadastro, a sessão não lê o uso.

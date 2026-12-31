@@ -20,15 +20,17 @@ export interface DependenciasDasPromocoes {
 const ajusteGravavel = (a: Ajuste): Dados =>
   a.modo === 'percentual' ? { modo: 'percentual', bp: a.bp } : { modo: 'valor', centavos: a.centavos };
 
-/** A promoção da tela → os campos gravados, sem o `escopo` e sem a `ordem` (que só a criação dá). */
+/**
+ * A promoção da tela → os campos gravados, sem o `escopo` e sem os que só a criação dá (a `ordem` e o `tipo`, que é a
+ * família da promoção). O `modoAplicacao` é a chave de uma estratégia do registro e volta como a tela o recebeu.
+ */
 export const camposDaPromocao = (p: DadosDaPromocao): Dados => ({
   nome: p.nome.trim() || 'Promoção sem nome',
   ativo: p.ativo,
-  tipo: 'quantidade',
   tipoAlvo: p.tipoAlvo || 'categoria',
   alvoIds: [...p.alvoIds],
   quantidadeMinima: Math.max(1, Math.trunc(p.quantidadeMinima) || 1),
-  modoAplicacao: p.modoAplicacao === 'atingiu' ? 'atingiu' : 'lote',
+  modoAplicacao: p.modoAplicacao || 'lote',
   desconto: ajusteGravavel(p.desconto),
 });
 
@@ -54,6 +56,7 @@ export async function criarPromocao(
   const r = await gravarNoLote(deps.unidadeDeTrabalho, (lote) => {
     const dados = {
       ...camposDaPromocao(p),
+      tipo: 'quantidade',
       escopo: { lojaIds: null, origemIds: origensDoEscopo(p) },
       ordem: deps.relogio.agora().getTime(),
     };

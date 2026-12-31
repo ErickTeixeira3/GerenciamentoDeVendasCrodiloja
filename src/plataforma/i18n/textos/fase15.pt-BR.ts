@@ -30,4 +30,6 @@ export const TEXTOS_FASE_15: Readonly<Record<string, string>> = {
   'equipe.convite.situacao.cancelado': 'Cancelado',
   'admin.empresa.lojaPadrao': 'Principal',
   'admin.empresa.titularPadrao': 'Titular',
+  'promocoes.tipoDesconhecido': 'tipo que esta versão do app não conhece (não é aplicada)',
+  'empresa.uso.vendasAcima': 'Acima do limite do plano. As vendas continuam liberadas.',
 };

@@ -19,7 +19,7 @@ import {
   criarRegistroDeColecoes,
   declararColecao,
 } from '../../registros/colecoes';
-import { AJUSTE, DIA, ehInstante, enumAberto, ID, MES, valoresConhecidos } from './base';
+import { AJUSTE, DIA, ehInstante, enumAberto, ID, valoresConhecidos } from './base';
 import {
   ESQUEMA_DA_AUDITORIA,
   ESQUEMA_DA_EMPRESA,
@@ -55,8 +55,6 @@ describe('blocos dos esquemas v2', () => {
     for (const ruim of ['', 'a/b', '.', '..']) expect(ID.safeParse(ruim).success).toBe(false);
     expect(DIA.safeParse('2026-12-14').success).toBe(true);
     expect(DIA.safeParse('2026-13-01').success).toBe(false);
-    expect(MES.safeParse('2026-12').success).toBe(true);
-    expect(MES.safeParse('2026-1').success).toBe(false);
     expect(ehInstante(new Date())).toBe(true);
     expect(ehInstante(new Date('x'))).toBe(false);
     expect(ehInstante({ toDate: () => new Date() })).toBe(true);

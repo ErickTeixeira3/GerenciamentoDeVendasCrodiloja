@@ -7,7 +7,7 @@
 // - contador: só incremento, com `ultimaOperacao` (a auditoria da operação que o mudou).
 // Desde a F14-T07.c, também o lote com a confirmação do servidor e a edição sobre o documento do cache, que os casos de
 // uso dos cadastros usam sem a infra (AF-33).
-import { erroApp, falha, type Result } from '../dominio/erros';
+import { ehErroApp, erroApp, falha, type Result } from '../dominio/erros';
 import type { Alvo, Dados, Escritas, Lote, UnidadeDeTrabalho } from './unidadeDeTrabalho';
 
 /** O efeito de uma operação no estoque, guardado na auditoria (D-43; plano §5.3, invariante 2). */
@@ -85,10 +85,18 @@ export interface ContadoresV2 {
 /** O documento sumiu do cache (ou nunca chegou): a tela mostra "não encontrado". */
 export const DOCUMENTO_INEXISTENTE = 'documento.inexistente';
 
-/** Monta o lote e espera a confirmação do servidor (as gravações de cadastro mostram o erro na tela, como hoje). */
+/**
+ * Monta o lote e espera a confirmação do servidor (as gravações de cadastro mostram o erro na tela, como hoje). O
+ * `ErroApp` lançado ao montar (o documento de uma versão mais nova, por exemplo) volta como falha, e nada é enviado.
+ */
 export async function gravarNoLote(uow: UnidadeDeTrabalho, montar: (lote: Lote) => void): Promise<Result<void>> {
   const lote = uow.lote();
-  montar(lote);
+  try {
+    montar(lote);
+  } catch (causa) {
+    if (ehErroApp(causa)) return falha(causa);
+    throw causa;
+  }
   const envio = lote.enviar();
   return envio.ok ? envio.valor.noServidor : envio;
 }

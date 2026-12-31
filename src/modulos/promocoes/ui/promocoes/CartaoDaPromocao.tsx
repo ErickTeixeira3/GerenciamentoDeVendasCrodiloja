@@ -86,7 +86,7 @@ export function CartaoDaPromocao({ promocao, listas, estrategias, aoAlternar, ao
       <div className={css.regra}>
         <div>
           <span className={css.apagado}>{t('promocoes.condicao')} </span>
-          <strong>{descricao.condicao}</strong>
+          <strong>{descricao.condicao || t('promocoes.tipoDesconhecido')}</strong>
         </div>
         <div className={css.divisor} />
         <div>

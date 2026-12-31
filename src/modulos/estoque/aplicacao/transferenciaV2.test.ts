@@ -4,12 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { ContadoresV2, RegistrosV2 } from '@plataforma/aplicacao/documentosV2';
 import type { UnidadeDeTrabalho } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
+import type { EventoDeDominio } from '@plataforma/dominio/eventos';
 import type { DependenciasDoEstoqueV2 } from './estoqueV2';
 import { DEPOSITOS_IGUAIS, transferirEstoqueV2 } from './transferenciaV2';
 
 function criarDeps(opcoes: { falharEnvio?: boolean; falharServidor?: boolean } = {}) {
   let seq = 0;
   const lotes: { incrementos: unknown[]; registros: unknown[] }[] = [];
+  const eventos: EventoDeDominio[] = [];
   const deps: DependenciasDoEstoqueV2 = {
     unidadeDeTrabalho: {
       lote: () => {
@@ -56,8 +58,9 @@ function criarDeps(opcoes: { falharEnvio?: boolean; falharServidor?: boolean } =
       },
     } satisfies RegistrosV2,
     depositoPadrao: async () => null,
+    publicar: (evento) => eventos.push(evento),
   };
-  return { deps, lotes };
+  return { deps, lotes, eventos };
 }
 
 describe('transferirEstoqueV2 (F7-T07)', () => {
@@ -80,7 +83,7 @@ describe('transferirEstoqueV2 (F7-T07)', () => {
   });
 
   it('divide acima de 5 itens em múltiplos lotes de até 10 deltas e grava pares saída/entrada', async () => {
-    const { deps, lotes } = criarDeps();
+    const { deps, lotes, eventos } = criarDeps();
     const itens = Array.from({ length: 6 }, (_, i) => ({ produtoId: `p${i + 1}`, quantidade: i + 1 }));
     expect(await transferirEstoqueV2(deps, { origemId: 'd1', destinoId: 'd2', itens, motivo: 'Feira' })).toEqual(
       sucesso(undefined),
@@ -98,5 +101,11 @@ describe('transferirEstoqueV2 (F7-T07)', () => {
       { id: 'd1', deltas: { porVariante: { p6: -6 } }, ultimaOperacao: 'Reposicao-id-2-1' },
       { id: 'd2', deltas: { porVariante: { p6: 6 } }, ultimaOperacao: 'Reposicao-id-2-1' },
     ]);
+    // Cada operação gravada publica o evento dela (D-69, AF-76).
+    expect(eventos.map((e) => [e.tipo, e.agregadoId])).toEqual([
+      ['EstoqueAjustado', 'id-1'],
+      ['EstoqueAjustado', 'id-2'],
+    ]);
+    expect(eventos[1]?.dados).toMatchObject({ acao: 'transferir', lojaId: 'loja1' });
   });
 });

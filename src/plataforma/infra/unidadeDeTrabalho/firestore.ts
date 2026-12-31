@@ -32,16 +32,14 @@ import { erroDoFirebase } from '../firebase/erros';
 import { medirEscrita, medirLeitura } from '../firebase/medidorDeCusto';
 
 /** Troca os valores especiais pelos do SDK, em qualquer profundidade. */
-export function paraFirestore(valor: unknown, referencia: (alvo: Alvo) => DocumentReference): unknown {
-  const converter = (v: unknown) => paraFirestore(v, referencia);
+export function paraFirestore(valor: unknown): unknown {
   if (valor instanceof ValorEspecial) {
     if (valor.tipo === 'horaDoServidor') return serverTimestamp();
     if (valor.tipo === 'incremento') return increment(valor.numero);
-    if (valor.tipo === 'referencia') return referencia(valor.alvo as Alvo);
-    return arrayUnion(...valor.itens.map(converter));
+    return arrayUnion(...valor.itens.map(paraFirestore));
   }
-  if (Array.isArray(valor)) return valor.map(converter);
-  if (ehObjetoSimples(valor)) return Object.fromEntries(Object.entries(valor).map(([k, v]) => [k, converter(v)]));
+  if (Array.isArray(valor)) return valor.map(paraFirestore);
+  if (ehObjetoSimples(valor)) return Object.fromEntries(Object.entries(valor).map(([k, v]) => [k, paraFirestore(v)]));
   return valor;
 }
 
@@ -59,7 +57,7 @@ export function criarUnidadeDeTrabalhoFirestore(db: Firestore, caminhos: Caminho
   // `WriteBatch` e `Transaction` têm os mesmos métodos, mas o TypeScript não junta as sobrecargas da união.
   const aplicar = (destino: WriteBatch | Transaction, op: Operacao) => {
     const ref = referencia(op.alvo);
-    const dados = paraFirestore(op.dados, referencia) as Record<string, unknown>;
+    const dados = paraFirestore(op.dados) as Record<string, unknown>;
     const alvo = destino as WriteBatch;
     medirEscrita(op.alvo.colecao);
     if (op.tipo === 'criar') alvo.set(ref, dados);

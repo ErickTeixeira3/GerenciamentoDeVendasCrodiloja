@@ -3,12 +3,16 @@
 // `ultimaOperacao`), e o contador de uso soma no documento certo.
 import { describe, expect, it } from 'vitest';
 
+import { editarDoCache, gravarNoLote } from '../aplicacao/documentosV2';
+import { sucesso } from '../dominio/erros';
 import { COLECOES_DA_PLATAFORMA } from '../modulo.dados';
 import { ESQUEMAS_DA_PLATAFORMA } from '../modulo.esquemas';
-import { criarRegistroDeColecoes, type EsquemaDaColecao } from '../registros/colecoes';
+import { criarRegistroDeColecoes, type EsquemaDaColecao, type EsquemasDaColecao } from '../registros/colecoes';
 import { criarCaminhos } from '../tenancy/caminhos';
 import { criarGeradorSequencial, criarRelogioManual } from './adaptadores';
 import { criarContadorDeUsoV2 } from './contadorDeUso';
+import { formatoDeLeitura } from './esquemas/formato';
+import { conferirLeitor, conferirUnidade, criarConferenciaDeLeitura } from './leituraConferida';
 import { criarLeitorEmMemoria } from './leituraEmMemoria';
 import { criarContadoresV2, criarEntidadesV2, criarRegistrosV2, type ContextoDaGravacaoV2 } from './repositorioBaseV2';
 import { criarBancoEmMemoria, criarUnidadeDeTrabalhoEmMemoria } from './unidadeDeTrabalho/memoria';
@@ -45,7 +49,7 @@ function preparar() {
     if (!envio.ok) throw new Error(JSON.stringify(envio.erro));
     return envio.valor.noServidor;
   };
-  return { banco, ctx, gravar };
+  return { banco, ctx, gravar, uow };
 }
 
 const PLANO = {
@@ -126,6 +130,48 @@ describe('gravação v2: entidade editável', () => {
     expect(() => planos.editar(escritas, 'x', { versao: 1 }, { versao: 9 }, { acao: 'editar' })).toThrow(
       'metadado versao',
     );
+  });
+});
+
+describe('documento de uma versão mais nova do app (plano §5.1; AF-78)', () => {
+  it('só leitura: editar e excluir falham com o motivo, no lote e na transação, e nada é gravado', async () => {
+    const base = preparar();
+    const { banco } = base;
+    const conferencia = criarConferenciaDeLeitura({
+      'global/Planos': formatoDeLeitura('global/Planos', ESQUEMAS_DA_PLATAFORMA['global/Planos'] as EsquemasDaColecao),
+    });
+    const uow = conferirUnidade(base.uow, conferencia, null);
+    const ctx = { ...base.ctx, leitor: conferirLeitor(base.ctx.leitor, conferencia, null) };
+    const planos = criarEntidadesV2('global/Planos', ctx, { entidade: 'Plano', versionada: true, lojaId: null });
+    const novo = { ...PLANO, versao: 3, schemaVersao: 3, campoNovo: 'x' };
+    banco.semear('Planos/p', novo);
+    const recusa = { ok: false, erro: { codigo: 'documento.versaoNova', detalhes: { id: 'p', schemaVersao: 3 } } };
+
+    expect(
+      await editarDoCache(
+        uow,
+        planos,
+        'p',
+        (lote, a) => void planos.editar(lote, 'p', a, { nome: 'B' }, { acao: 'e' }),
+      ),
+    ).toMatchObject(recusa);
+    expect(
+      await uow.emTransacao(async (t) => {
+        const anterior = await t.ler(planos.alvo('p'));
+        planos.excluir(t, 'p', anterior ?? {}, { acao: 'excluir' });
+        return sucesso(undefined);
+      }),
+    ).toMatchObject(recusa);
+    expect(banco.ler('Planos/p')).toEqual(novo);
+    expect(banco.caminhos()).toEqual(['Planos/p']);
+  });
+
+  it('um erro que não é do app continua sendo exceção', async () => {
+    const { uow } = preparar();
+    const montar = () => {
+      throw new Error('bug');
+    };
+    await expect(gravarNoLote(uow, montar)).rejects.toThrow('bug');
   });
 });
 

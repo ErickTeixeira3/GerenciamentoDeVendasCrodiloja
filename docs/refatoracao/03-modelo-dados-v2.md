@@ -71,7 +71,7 @@ Declaradas em `src/plataforma/modulo.dados.ts`. Esquemas em `src/plataforma/infr
 | Campo | Tipo | Observação |
 |---|---|---|
 | `versaoMinimaApp` | texto (≤ 40) ou `null` | `null` = sem mínimo; o VersionGate não bloqueia |
-| `manutencao` | `{ ativa: booleano, mensagem: texto (≤ 500) }` | |
+| `manutencao` | `{ ativa: booleano, mensagem: texto (≤ 500) }` | reservado: o app não o lê (D-109) |
 
 **`Planos/{planoId}`** · entidade editável, **versionada** · admin grava; qualquer conta logada lê (D-59)
 
@@ -187,7 +187,7 @@ O plano da Crodiloja é `Planos/interno`, sem limites (F6-T10.a, M001).
 | `entidadeId` | id | |
 | `lojaId` | id ou `null` | `null` para dados da empresa |
 | `acao` | texto (≤ 60) | |
-| `evento` | texto (≤ 80) ou `null` | tipo do evento de domínio (outbox) |
+| `evento` | texto (≤ 80) ou `null` | tipo do evento de domínio (outbox); quais operações têm: D-108 |
 | `versao` | inteiro ≥ 1 ou `null` | `null` só nos logs migrados (`{Entidade}-{id}-legado-{n}`, M013) |
 | `appVersao` | texto (≤ 80) ou `null` | |
 | `origem` | enum aberto: `app`, `script`, `migracao` | |
@@ -317,7 +317,7 @@ O efeito das vendas fica na própria venda e na auditoria dela.
 | `tipoAlvo` | enum aberto: `geral`, `categoria`, `colecao`, `produto` | |
 | `alvoIds` | lista de ids | |
 | `quantidadeMinima` | inteiro ≥ 1 | |
-| `modoAplicacao` | enum aberto: `lote`, `atingiu` | a estratégia dentro do tipo |
+| `modoAplicacao` | enum aberto: `lote`, `atingiu` | a estratégia dentro do tipo, e a chave do registro de promoções. Um valor que o app não conhece não é aplicado nem trocado (D-107) |
 | `desconto` | Ajuste | |
 | `escopo` | `{ lojaIds, origemIds }`, cada um lista ou `null` | `null` = todas (fim do `['todas']`) |
 | `ordem` | inteiro ≥ 0 | |

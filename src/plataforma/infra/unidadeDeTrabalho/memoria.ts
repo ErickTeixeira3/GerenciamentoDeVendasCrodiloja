@@ -101,22 +101,20 @@ export function criarBancoEmMemoria(relogio: Relogio = { agora: () => new Date()
 function temDadoInvalido(valor: unknown, naLista = false): boolean {
   if (valor === undefined) return true;
   if (valor instanceof ValorEspecial) {
-    return (naLista && valor.tipo !== 'referencia') || valor.itens.some((item) => temDadoInvalido(item, true));
+    return naLista || valor.itens.some((item) => temDadoInvalido(item, true));
   }
   if (Array.isArray(valor)) return naLista || valor.some((item) => temDadoInvalido(item, true));
   return ehObjetoSimples(valor) && Object.values(valor).some((v) => temDadoInvalido(v, false));
 }
 
-/** Hora da gravação e caminho das referências. */
+/** Hora da gravação. */
 interface Contexto {
   readonly agora: Date;
-  readonly caminhoDe: (alvo: Alvo) => string;
 }
 
 function resolver(novo: unknown, atual: unknown, ctx: Contexto): unknown {
   if (novo instanceof ValorEspecial) {
     if (novo.tipo === 'horaDoServidor') return new Date(ctx.agora);
-    if (novo.tipo === 'referencia') return { id: novo.alvo?.id ?? '', caminho: ctx.caminhoDe(novo.alvo as Alvo) };
     if (novo.tipo === 'incremento') return (typeof atual === 'number' ? atual : 0) + novo.numero;
     const lista = Array.isArray(atual) ? [...atual] : [];
     for (const item of novo.itens) if (!lista.some((x) => iguais(x, item))) lista.push(clonar(item));
@@ -169,7 +167,7 @@ function aplicarTudo(
   operacoes: readonly Operacao[],
 ): Result<void> {
   const { documentos, relogio } = banco.interno;
-  const ctx: Contexto = { agora: relogio.agora(), caminhoDe };
+  const ctx: Contexto = { agora: relogio.agora() };
   const copia = new Map<string, Documento | null>();
   const atual = (caminho: string) => {
     if (!copia.has(caminho)) copia.set(caminho, banco.ler(caminho));

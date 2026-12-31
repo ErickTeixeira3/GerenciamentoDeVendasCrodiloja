@@ -18,7 +18,7 @@ export interface Alvo {
 
 export type Dados = Readonly<Record<string, unknown>>;
 
-type TipoEspecial = 'horaDoServidor' | 'incremento' | 'unirAoArray' | 'referencia';
+type TipoEspecial = 'horaDoServidor' | 'incremento' | 'unirAoArray';
 
 /** Valor que o banco resolve na gravação. Os adaptadores traduzem (Firestore: `serverTimestamp`, `increment` e `arrayUnion`). */
 export class ValorEspecial {
@@ -26,7 +26,6 @@ export class ValorEspecial {
     readonly tipo: TipoEspecial,
     readonly numero = 0,
     readonly itens: readonly unknown[] = [],
-    readonly alvo: Alvo | null = null,
   ) {}
 
   static horaDoServidor(): ValorEspecial {
@@ -41,17 +40,11 @@ export class ValorEspecial {
   static unirAoArray(itens: readonly unknown[]): ValorEspecial {
     return new ValorEspecial('unirAoArray', 0, itens);
   }
-
-  /** Referência a outro documento (no v1, o produto aponta para a coleção assim). */
-  static referencia(alvo: Alvo): ValorEspecial {
-    return new ValorEspecial('referencia', 0, [], alvo);
-  }
 }
 
 export const horaDoServidor = (): ValorEspecial => ValorEspecial.horaDoServidor();
 export const incremento = (numero: number): ValorEspecial => ValorEspecial.incremento(numero);
 export const unirAoArray = (...itens: readonly unknown[]): ValorEspecial => ValorEspecial.unirAoArray(itens);
-export const referenciaA = (alvo: Alvo): ValorEspecial => ValorEspecial.referencia(alvo);
 
 /**
  * Escritas de um lote ou transação.

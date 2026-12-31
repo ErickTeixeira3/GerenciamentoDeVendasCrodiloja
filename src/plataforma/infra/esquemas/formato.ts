@@ -4,6 +4,7 @@
 // tolerante (os padrões de hoje): um documento fora do formato é registrado (`ErrosApp`) e não derruba a tela.
 import type { Dados } from '../../aplicacao/unidadeDeTrabalho';
 import type { EsquemasDaColecao } from '../../registros/colecoes';
+import { marcarDeVersaoNova } from '../documentoDeVersaoNova';
 import { SCHEMA_VERSAO_V2 } from './base';
 
 /** Converte um documento da versão `n` para a `n + 1` (D-64): campos novos com o valor padrão, nada removido. */
@@ -70,7 +71,8 @@ export interface OpcoesDaLeitura {
 
 /**
  * Confere um documento lido: converte a versão antiga pelas conversões, valida com o esquema (o da versão, com
- * `daVersao`) e devolve o problema, sem lançar. Versão maior que a conhecida, ou sem conversão, é problema.
+ * `daVersao`) e devolve o problema, sem lançar. Versão maior que a conhecida, ou sem conversão, é problema; a maior também
+ * deixa o documento só para leitura (`documentoDeVersaoNova.ts`).
  */
 export function lerNoFormato(
   formato: FormatoDeLeitura,
@@ -83,6 +85,7 @@ export function lerNoFormato(
     return { ok: false, dados: atual, problema: 'schemaVersao ausente ou inválida' };
   }
   if (versao > formato.versaoAtual) {
+    marcarDeVersaoNova(atual);
     return {
       ok: false,
       dados: atual,

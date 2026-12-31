@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   aplicarPlanoNaAssinatura,
-  cabeNoLimite,
   LIMITES,
   limitesDeCadastro,
   PLANO_INTERNO,
@@ -28,7 +27,6 @@ describe('assinatura (D-59)', () => {
     for (const limite of LIMITES) {
       expect(verificarLimite(interno, limite, 1_000_000)).toEqual({ situacao: 'sem_limite', usoDepois: 1_000_001 });
     }
-    expect(cabeNoLimite(interno, 'produtos', 10_000)).toBe(true);
   });
 
   it('cópia resolvida do plano, com o fim do teste', () => {
@@ -50,14 +48,11 @@ describe('assinatura (D-59)', () => {
     expect(verificarLimite(a, 'produtos', 499)).toMatchObject({ situacao: 'dentro', restante: 0 });
     expect(verificarLimite(a, 'produtos', 500)).toMatchObject({ situacao: 'excedido', restante: 0, bloqueia: true });
     expect(verificarLimite(a, 'lojas', 0, 2)).toMatchObject({ situacao: 'excedido', bloqueia: true });
-    expect(cabeNoLimite(a, 'produtos', 500)).toBe(false);
-    expect(cabeNoLimite(a, 'produtos', 10)).toBe(true);
   });
 
   it('vendas do mês só avisam; limite nulo ou que o plano não cita não limita', () => {
     const a = resolverAssinatura('basico', 1, basico, desde);
     expect(verificarLimite(a, 'vendasMes', 1000)).toMatchObject({ situacao: 'excedido', bloqueia: false });
-    expect(cabeNoLimite(a, 'vendasMes', 5000)).toBe(true);
     expect(verificarLimite(a, 'membros', 99).situacao).toBe('sem_limite');
     expect(verificarLimite(a, 'depositos', 99).situacao).toBe('sem_limite');
   });

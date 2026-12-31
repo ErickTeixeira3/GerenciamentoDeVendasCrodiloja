@@ -1,5 +1,6 @@
-// Eventos da venda (F3-T10; D-69). Versão 1: os dados e os textos do histórico de hoje (createSale, updateSale e
-// deleteSale), com os valores em reais e vírgula ("R$ 12,50"; lista "baixa" do diagnóstico, §5.3).
+// Eventos da venda (F3-T10; D-69). Versão 1: os dados e os textos do histórico v1 (createSale, updateSale e
+// deleteSale), com os valores em reais e vírgula ("R$ 12,50"; lista "baixa" do diagnóstico, §5.3). O `resumo` é o texto
+// gravado na `Auditoria`.
 import { definirEvento } from '@plataforma/dominio/eventos';
 import { formatarReaisV1 } from '@plataforma/dominio/dinheiroLegado';
 
@@ -16,13 +17,9 @@ export const VENDA_REGISTRADA = definirEvento<'VendaRegistrada', VendaRegistrada
   tipo: 'VendaRegistrada',
   versao: 1,
   dono: 'vendas',
-  auditoriaV1: (d) => ({
-    acao: 'CRIACAO',
-    detalhes:
-      `Venda criada no PDV (Total: ${formatarReaisV1(d.valorTotal)}` +
-      `${d.desconto > 0 ? ` | Desc: ${formatarReaisV1(d.desconto)} [${d.naturezaDesconto}]` : ''})`,
-    alteracoes: { ...d },
-  }),
+  resumo: (d) =>
+    `Venda criada no PDV (Total: ${formatarReaisV1(d.valorTotal)}` +
+    `${d.desconto > 0 ? ` | Desc: ${formatarReaisV1(d.desconto)} [${d.naturezaDesconto}]` : ''})`,
 });
 
 interface DePara<T> {
@@ -67,19 +64,15 @@ export const VENDA_EDITADA = definirEvento<'VendaEditada', VendaEditadaV1>({
   tipo: 'VendaEditada',
   versao: 1,
   dono: 'vendas',
-  auditoriaV1: (d) => {
-    const resumo = [
+  resumo: (d) => {
+    const mudancas = [
       d.valorTotal && `total: ${formatarReaisV1(d.valorTotal.de)} -> ${formatarReaisV1(d.valorTotal.para)}`,
       d.desconto && `desconto: ${formatarReaisV1(d.desconto.de)} -> ${formatarReaisV1(d.desconto.para)}`,
       d.formaPagamento && `pagamento: ${d.formaPagamento.de} -> ${d.formaPagamento.para}`,
       d.eventoNome && `origem: ${d.eventoNome.de} -> ${d.eventoNome.para}`,
       d.itens && 'itens alterados',
     ].filter(Boolean);
-    return {
-      acao: 'EDICAO',
-      detalhes: resumo.length > 0 ? `Venda editada (${resumo.join(' | ')})` : 'Venda editada',
-      alteracoes: { ...d },
-    };
+    return mudancas.length > 0 ? `Venda editada (${mudancas.join(' | ')})` : 'Venda editada';
   },
 });
 
@@ -87,10 +80,7 @@ export const VENDA_CANCELADA = definirEvento<'VendaCancelada', Record<string, ne
   tipo: 'VendaCancelada',
   versao: 1,
   dono: 'vendas',
-  auditoriaV1: () => ({
-    acao: 'CANCELAMENTO',
-    detalhes: 'Venda cancelada/excluída em tela (estoque estornado, registro mantido no banco)',
-  }),
+  resumo: () => 'Venda cancelada/excluída em tela (estoque estornado, registro mantido no banco)',
 });
 
 export const EVENTOS_DE_VENDAS = [VENDA_REGISTRADA, VENDA_EDITADA, VENDA_CANCELADA] as const;

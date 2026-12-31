@@ -123,7 +123,7 @@ describe('scripts/admin/plataforma.mjs (F8-T01 e F8-T07)', () => {
 
   it('consulta política de senha sem erro no emulador e na nuvem', async () => {
     const emu = await executarAdminPlataforma(['politica-senha', '--env', 'emulator'], { cliente: clienteFake() });
-    expect(emu?.mensagem).toContain('8 caracteres');
+    expect(emu?.mensagem).toContain('não cria contas');
 
     const prod = await executarAdminPlataforma(['politica-senha', '--env', 'prod'], { cliente: clienteFake() });
     expect(prod?.mensagem).toContain('Identity Platform');

@@ -1,9 +1,11 @@
 // Tela de Empresa: assinatura e uso (F8-T12), gestão de lojas (F8-T09; a janela "Nova loja" fica no NovaLojaModal) e
 // exportação JSON/CSV (F8-T10). Desde a F14-T05 (AF-31, AF-51), os dados que não puderam ser lidos mostram o motivo, com
-// "Tentar de novo", e a exportação que não saiu diz a coleção que não pôde ser lida.
+// "Tentar de novo", e a exportação que não saiu diz a coleção que não pôde ser lida. Acima do limite de vendas do mês, o
+// cartão avisa (F15-T05.g, AF-78).
 import { Download, Plus } from 'lucide-react';
 import { useCallback, useState } from 'react';
 
+import { LIMITES, verificarLimite } from '@plataforma/assinatura/assinatura';
 import { mensagemDoErro } from '@plataforma/i18n/erros';
 import { acaoDoItem, t } from '@plataforma/i18n/t';
 import { toast } from '@plataforma/ui/avisos/toast';
@@ -93,6 +95,11 @@ export function TelaDaEmpresa() {
   const formatarLimite = (usado: number, limite: number | null | undefined) =>
     limite === null || limite === undefined ? `${usado} / ${t('empresa.uso.ilimitado')}` : `${usado} / ${limite}`;
 
+  // O limite de vendas do mês só avisa: a venda nunca é bloqueada (D-59, Q-30).
+  const uso = dados?.uso;
+  const acimaDasVendas =
+    !!uso && verificarLimite(dados.empresa.assinatura, 'vendasMes', uso.vendasMes, 0).situacao === 'excedido';
+
   return (
     <div className={css.pagina}>
       <div className={css.topo}>
@@ -106,7 +113,7 @@ export function TelaDaEmpresa() {
         />
       )}
 
-      {dados?.uso && (
+      {uso && (
         <PermissaoGate acao="assinatura.ver">
           <section className={css.bloco}>
             <div className={css.blocoTopo}>
@@ -116,42 +123,17 @@ export function TelaDaEmpresa() {
               </span>
             </div>
             <div className={css.gradeUso}>
-              <div className={css.cartaoUso}>
-                <span className={css.rotuloUso}>{t('empresa.uso.lojas')}</span>
-                <strong className={css.valorUso}>
-                  {formatarLimite(dados.uso.lojas, dados.empresa.assinatura.limites.lojas)}
-                </strong>
-              </div>
-              <div className={css.cartaoUso}>
-                <span className={css.rotuloUso}>{t('empresa.uso.produtos')}</span>
-                <strong className={css.valorUso}>
-                  {formatarLimite(dados.uso.produtos, dados.empresa.assinatura.limites.produtos)}
-                </strong>
-              </div>
-              <div className={css.cartaoUso}>
-                <span className={css.rotuloUso}>{t('empresa.uso.depositos')}</span>
-                <strong className={css.valorUso}>
-                  {formatarLimite(dados.uso.depositos, dados.empresa.assinatura.limites.depositos)}
-                </strong>
-              </div>
-              <div className={css.cartaoUso}>
-                <span className={css.rotuloUso}>{t('empresa.uso.membros')}</span>
-                <strong className={css.valorUso}>
-                  {formatarLimite(dados.uso.membros, dados.empresa.assinatura.limites.membros)}
-                </strong>
-              </div>
-              <div className={css.cartaoUso}>
-                <span className={css.rotuloUso}>{t('empresa.uso.fotos')}</span>
-                <strong className={css.valorUso}>
-                  {formatarLimite(dados.uso.fotos, dados.empresa.assinatura.limites.fotos)}
-                </strong>
-              </div>
-              <div className={css.cartaoUso}>
-                <span className={css.rotuloUso}>{t('empresa.uso.vendasMes', { mes: dados.uso.mesReferencia })}</span>
-                <strong className={css.valorUso}>
-                  {formatarLimite(dados.uso.vendasMes, dados.empresa.assinatura.limites.vendasMes)}
-                </strong>
-              </div>
+              {LIMITES.map((nome) => (
+                <div key={nome} className={css.cartaoUso}>
+                  <span className={css.rotuloUso}>{t(`empresa.uso.${nome}`, { mes: uso.mesReferencia })}</span>
+                  <strong className={css.valorUso}>
+                    {formatarLimite(uso[nome], dados.empresa.assinatura.limites[nome])}
+                  </strong>
+                  {nome === 'vendasMes' && acimaDasVendas && (
+                    <span className={css.avisoUso}>{t('empresa.uso.vendasAcima')}</span>
+                  )}
+                </div>
+              ))}
             </div>
           </section>
         </PermissaoGate>

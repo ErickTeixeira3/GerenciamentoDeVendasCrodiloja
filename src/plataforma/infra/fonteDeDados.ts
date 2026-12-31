@@ -23,9 +23,6 @@ import type { ChavesDasParticipacoes, LeituraDasParticipacoesV2 } from './partic
 import { criarUnidadeDeTrabalhoFirestore } from './unidadeDeTrabalho/firestore';
 import { criarUnidadeDeTrabalhoEmMemoria, type BancoEmMemoria } from './unidadeDeTrabalho/memoria';
 
-/** O contexto padrão da Crodiloja (F6: `Empresas/crodiloja/Lojas/principal`). */
-export const CONTEXTO_CRODILOJA: ContextoDeTenancy = Object.freeze({ empresaId: 'crodiloja', lojaId: 'principal' });
-
 export const LAYOUT_EMPRESAS: LayoutDeCaminhos = Object.freeze({ tipo: 'empresas' });
 
 export interface DadosDaSessao {

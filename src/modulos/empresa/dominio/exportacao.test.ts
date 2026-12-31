@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { declararColecao } from '@plataforma/registros/colecoes';
+import { chaveDaColecao, declararColecao } from '@plataforma/registros/colecoes';
 
 import {
-  chaveExportavel,
   colecoesParaExportar,
   escaparCelulaCsv,
   exportarParaJson,
@@ -20,11 +19,11 @@ describe('empresa/dominio/exportacao (F8-T10, E-28)', () => {
       declararColecao('empresa', 'Clientes', { dono: 'plataforma', reservada: true }),
       declararColecao('loja', 'Vendas', { dono: 'vendas' }),
     ];
-    expect(colecoesParaExportar(declaracoes, 'empresa').map(chaveExportavel)).toEqual([
+    expect(colecoesParaExportar(declaracoes, 'empresa').map(chaveDaColecao)).toEqual([
       'empresa/Produtos',
       'loja/Vendas',
     ]);
-    expect(colecoesParaExportar(declaracoes, 'loja').map(chaveExportavel)).toEqual(['loja/Vendas']);
+    expect(colecoesParaExportar(declaracoes, 'loja').map(chaveDaColecao)).toEqual(['loja/Vendas']);
   });
 
   it('escapa células CSV com proteção contra fórmulas e gera planilhas UTF-8 com BOM', () => {

@@ -18,17 +18,13 @@ const REGISTRADA = {
   eventoNome: 'Feira',
 };
 
-describe('eventos da venda (v1, no formato de auditoria de hoje)', () => {
+describe('eventos da venda (versão 1, com o resumo da auditoria)', () => {
   it('VendaRegistrada: total e desconto com vírgula; sem desconto, só o total', () => {
-    expect(VENDA_REGISTRADA.criar('v1', REGISTRADA).auditoriaV1).toEqual({
-      acao: 'CRIACAO',
-      detalhes: 'Venda criada no PDV (Total: R$ 90,00 | Desc: R$ 10,00 [MANUAL])',
-      alteracoes: REGISTRADA,
-    });
+    const evento = VENDA_REGISTRADA.criar('v1', REGISTRADA);
+    expect(evento.resumo).toBe('Venda criada no PDV (Total: R$ 90,00 | Desc: R$ 10,00 [MANUAL])');
+    expect(evento.dados).toEqual(REGISTRADA);
     const semDesconto = { ...REGISTRADA, valorTotal: 12.5, desconto: 0, naturezaDesconto: 'NENHUM' };
-    expect(VENDA_REGISTRADA.criar('v1', semDesconto).auditoriaV1.detalhes).toBe(
-      'Venda criada no PDV (Total: R$ 12,50)',
-    );
+    expect(VENDA_REGISTRADA.criar('v1', semDesconto).resumo).toBe('Venda criada no PDV (Total: R$ 12,50)');
   });
 
   it('VendaEditada: resumo na ordem de hoje; sem mudança, só "Venda editada"', () => {
@@ -39,25 +35,17 @@ describe('eventos da venda (v1, no formato de auditoria de hoje)', () => {
       eventoNome: { de: 'Feira', para: 'Loja' },
       itens: { de: '1x A', para: '2x A' },
     };
-    expect(VENDA_EDITADA.criar('v1', tudo).auditoriaV1).toEqual({
-      acao: 'EDICAO',
-      detalhes:
-        'Venda editada (total: R$ 10,00 -> R$ 12,50 | desconto: R$ 0,00 -> R$ 1,00 | pagamento: pix -> dinheiro | ' +
+    expect(VENDA_EDITADA.criar('v1', tudo).resumo).toBe(
+      'Venda editada (total: R$ 10,00 -> R$ 12,50 | desconto: R$ 0,00 -> R$ 1,00 | pagamento: pix -> dinheiro | ' +
         'origem: Feira -> Loja | itens alterados)',
-      alteracoes: tudo,
-    });
-    expect(VENDA_EDITADA.criar('v1', {}).auditoriaV1).toEqual({
-      acao: 'EDICAO',
-      detalhes: 'Venda editada',
-      alteracoes: {},
-    });
+    );
+    expect(VENDA_EDITADA.criar('v1', {}).resumo).toBe('Venda editada');
   });
 
-  it('VendaCancelada: o texto de hoje, sem alterações', () => {
-    expect(VENDA_CANCELADA.criar('v1', {}).auditoriaV1).toEqual({
-      acao: 'CANCELAMENTO',
-      detalhes: 'Venda cancelada/excluída em tela (estoque estornado, registro mantido no banco)',
-    });
+  it('VendaCancelada: o texto de hoje', () => {
+    expect(VENDA_CANCELADA.criar('v1', {}).resumo).toBe(
+      'Venda cancelada/excluída em tela (estoque estornado, registro mantido no banco)',
+    );
     expect(EVENTOS_DE_VENDAS.map((e) => `${e.tipo}@${e.versao}:${e.dono}`)).toEqual([
       'VendaRegistrada@1:vendas',
       'VendaEditada@1:vendas',
