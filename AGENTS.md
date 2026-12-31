@@ -17,7 +17,7 @@ Este arquivo vale para qualquer IA (Claude, Codex, Copilot, Cursor e outras). **
 | [docs/refatoracao/REGISTRO.md](docs/refatoracao/REGISTRO.md) | Tudo o que já foi feito. Leia as últimas entradas antes de começar |
 | [docs/refatoracao/MAPA.md](docs/refatoracao/MAPA.md) | De onde veio e para onde vai cada trecho do código |
 | `docs/refatoracao/04-matriz-verificacao.md` (criada na F0-T12) | Cada item do checklist ligado ao teste ou ao passo de UAT que o cobre |
-| [docs/refatoracao/08-auditoria-de-conformidade.md](docs/refatoracao/08-auditoria-de-conformidade.md) (R-0183) | Auditoria de 2026-12-21: os achados `AF-01` a `AF-79` e a tarefa das fases F11 a F15 que corrige cada um. Leia antes de pegar uma tarefa dessas fases |
+| [docs/refatoracao/08-auditoria-de-conformidade.md](docs/refatoracao/08-auditoria-de-conformidade.md) (R-0183) | Auditoria de 2026-12-21: os achados `AF-01` a `AF-80` e a tarefa das fases F11 a F15 que corrige cada um. Leia antes de pegar uma tarefa dessas fases |
 
 **Em caso de conflito**, vale nesta ordem:
 1. a decisão mais recente do usuário que estiver registrada;

@@ -1,5 +1,5 @@
-// Módulos ativos (F3-T08; D-62, D-72; plano §4.2 e §4.8). Por ora, só a parte de dados: as coleções que cada
-// módulo declara. A F4-T08 acrescenta a parte de interface (rotas, menus e slots) de cada um.
+// Módulos ativos (F3-T08; D-62, D-72; plano §4.2 e §4.8). A parte de dados: coleções, eventos,
+// ações, recurso do plano e inicializadores de cada módulo. A de interface (seções, abas e slots) fica em `modulos.ui.ts`.
 import { DADOS_DO_ADMIN } from '@modulos/admin/modulo.dados';
 import { DADOS_DO_CATALOGO } from '@modulos/catalogo/modulo.dados';
 import { DADOS_DA_EMPRESA } from '@modulos/empresa/modulo.dados';

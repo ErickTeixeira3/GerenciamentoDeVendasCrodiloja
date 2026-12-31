@@ -35,11 +35,13 @@ npm run migrate -- --empresa crodiloja --env prod --migracoes M015 --backup-ante
 ## 3. Desfazer uma execução ou reverter virada
 
 ```bash
-# Desfazer usando o arquivo gerado pela execução
+# Desfazer usando o arquivo gerado pela execução (na produção, também com --backup-antes e a confirmação do §6)
 npm run migrate -- --empresa crodiloja --desfazer <pasta-da-execucao> --env <ambiente> --confirmar <CODIGO>
 
-# Reversão pós-virada (copia vendas e movimentos posteriores à virada de volta para a raiz v1)
+# Reversão pós-virada (copia vendas e movimentos posteriores à virada de volta para a raiz v1): simula e mostra o código
 npm run migrate:reverter -- --empresa crodiloja --env <ambiente>
+# Grava (na produção, também com --backup-antes e a confirmação do §6)
+npm run migrate:reverter -- --empresa crodiloja --env <ambiente> --apply --confirmar <CODIGO>
 ```
 
 ## 4. Auditorias offline sobre backup local (D-78 — zero leituras em produção)

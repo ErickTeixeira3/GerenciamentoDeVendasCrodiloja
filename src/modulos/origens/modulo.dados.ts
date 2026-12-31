@@ -5,7 +5,7 @@ import type { ModuloDadosDef } from '@plataforma/registros/modulo';
 export const DADOS_DAS_ORIGENS: ModuloDadosDef = {
   id: 'origens',
   dependeDe: ['estoque'],
-  // Na raiz (v1), a coleção ainda se chama `Eventos`; vira `Origens`, com os mesmos ids, na M004 (D-34).
+  // Na raiz (v1), a coleção se chamava `Eventos`; virou `Origens`, com os mesmos ids, na M004 (D-34).
   colecoes: [COLECAO_DE_ORIGENS, COLECAO_DE_EDICOES],
   acoes: {
     'origem.editar': { grupo: 'loja.configurar' },

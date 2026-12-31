@@ -6,14 +6,14 @@ Uma empresa nasce com seu documento `Empresas/{empresaId}` (com cópia resolvida
 
 ### Via app (Admin da plataforma)
 1. Entrar com conta que possua claim `plataformaAdmin: true`.
-2. Abrir a seção **Admin → Nova Empresa**.
-3. Informar ID (opcional), nome da empresa, nome da primeira loja, UID do titular e plano (`interno`, etc.).
+2. Abrir a seção **Plataforma**, aba **Empresas**, e tocar em **Nova empresa**.
+3. Informar o ID (obrigatório), o nome da empresa, o UID e o nome do titular, o nome da 1ª loja e o plano inicial (`interno`, etc.).
 4. Se a criação falhar no meio (por exemplo, a rede cai), repita com o **mesmo ID e o mesmo titular**: o app termina só o que faltou, sem duplicar nem contar de novo (F11-T07.b). O mesmo ID com outro titular é recusado.
 
 ### Via CLI (`admin:empresa`)
 O script roda a mesma criação do app num banco em memória e grava o resultado num commit só, com cada documento exigindo que ainda não exista: ou a empresa inteira é criada, ou nada (F11-T07.b). A simulação mostra quantos documentos serão gravados e o código de confirmação, que muda com qualquer dado da empresa: repita os mesmos parâmetros ao aplicar. Na produção, simule já com o `--backup-antes`, que também entra no código.
 ```bash
-# Simulação (padrão; cria no plano interno — outro plano pode ser ajustado depois em Admin → Empresas)
+# Simulação (padrão; cria no plano interno — outro plano pode ser escolhido depois em Plataforma → Empresas)
 npm run admin:empresa -- criar-empresa --env <emulator|hml|prod> --empresa <id> --nome "<Nome>" --loja-id principal --loja "<Nome da Loja>" --titular <UID> --titular-nome "<Nome do Titular>"
 
 # Aplicação no emulador/hml
@@ -33,10 +33,10 @@ npm run admin:empresa -- criar-empresa --env prod --empresa <id> --nome "<Nome>"
 
 ## 3. Planos, limites e situação da empresa (D-59, D-83)
 
-1. **Planos (`Planos/{planoId}` + `Versoes/{n}`):** gerenciados pelo `admin` na seção **Admin → Planos**. Cada plano define `limites` (`lojas`, `produtos`, `depositos`, `membros`, `fotos`, `vendasMes`, onde `null` = sem limite) e `recursos` (flags liga/desliga).
+1. **Planos (`Planos/{planoId}` + `Versoes/{n}`):** gerenciados pelo `admin` na seção **Plataforma**, aba **Planos**. Cada plano define `limites` (`lojas`, `produtos`, `depositos`, `membros`, `fotos`, `vendasMes`, onde `null` = sem limite) e `recursos` (flags liga/desliga).
 2. **Aplicação de limites:**
    - Cadastros (`lojas`, `produtos`, `depositos`, `membros`, `fotos`) conferem `Uso/atual` contra `assinatura.limites` tanto no app quanto nas regras do Firestore.
-   - `vendasMes` (`Uso/{AAAA-MM}.vendas`) é contado em toda venda mas **nunca** bloqueia o PDV (Q-30).
+   - `vendasMes` (`Uso/{AAAA-MM}.vendas`) é contado em toda venda mas **nunca** bloqueia o PDV (Q-30). Acima do limite, a tela da Empresa avisa.
    - Reduzir o plano nunca apaga dados existentes nem bloqueia leitura.
 3. **Situação da empresa:**
    - `ativa` ou `em_teste`: operação normal. Após vencer `assinatura.testeAte`, o app exibe aviso em tela sem bloquear funções (D-83).
@@ -47,8 +47,8 @@ npm run admin:empresa -- criar-empresa --env prod --empresa <id> --nome "<Nome>"
 
 ## 4. Exportação de dados (JSON e CSV)
 
-- **Titular / Gerente da empresa:** seção **Empresa → Exportar dados da empresa**.
-- **Gerente da loja:** seção **Empresa → Exportar dados da loja**.
+- **Titular / Gerente da empresa:** seção **Empresa → Exportação**, botões **Exportar empresa (JSON)** e **(CSV)**.
+- **Gerente da loja:** na mesma seção, **Exportar loja (JSON)** e **(CSV)**.
 - Traz todas as coleções declaradas pelos módulos, o documento da própria empresa (ou loja) e o histórico das entidades versionadas (`Versoes` de produtos, promoções, regras de preço e formas de pagamento), com o id `<id>/<versão>`. Uma coleção nova entra sozinha.
 - **Precisa de conexão:** lê tudo do servidor. Se uma coleção não puder ser lida, a exportação não sai, e a tela diz qual foi e por quê. Nunca sai um arquivo incompleto.
 - **Custo:** uma leitura do Firestore por documento e por versão. Numa empresa grande, prefira o backup dela pelo script (§5).
@@ -61,7 +61,7 @@ npm run admin:empresa -- criar-empresa --env prod --empresa <id> --nome "<Nome>"
 Exclusão definitiva é proibida nas regras do app; encerramento é sempre lógico e auditado:
 1. Exportar os dados da empresa/loja (ou tirar um backup só dela: `npm run backup:prod -- --empresa <empresaId> --rotulo pre-encerramento-<empresa>`).
 2. **Encerrar loja:** na seção **Empresa**, o `titular` (ou `admin`) encerra a loja (`situacao = 'encerrada'`, refletido em `Empresas/{e}.situacaoLojas`). A loja passa a somente leitura.
-3. **Encerrar empresa:** o `admin` altera a situação da empresa para `encerrada` na seção **Admin → Empresas** ou via CLI (com backup prévio e confirmação §6 em produção):
+3. **Encerrar empresa:** o `admin` altera a situação da empresa para `encerrada` na seção **Plataforma**, aba **Empresas**, ou via CLI (com backup prévio e confirmação §6 em produção):
    ```bash
    # Simulação
    npm run admin:empresa -- encerrar-empresa --env <emulator|hml|prod> --empresa <empresaId>

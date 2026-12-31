@@ -80,6 +80,14 @@ describe('isolamento: toda coleção da empresa e da loja', () => {
       await assertFails(setDoc(doc(banco(SEM_EMPRESA), caminho), dados));
       await assertFails(setDoc(doc(banco(null), caminho), dados));
     });
+
+    it(`${chave}: ninguém apaga, nem o titular nem o admin (F15-T05.i, AF-80)`, async () => {
+      const caminho = caminhoDaDeclaracao(d);
+      for (const alvo of [caminho, `${caminho}/Versoes/1`]) {
+        await assertFails(deleteDoc(doc(banco(TITULAR), alvo)));
+        await assertFails(deleteDoc(doc(banco(ADMIN), alvo)));
+      }
+    });
   }
 
   for (const d of daLoja) {
@@ -102,6 +110,13 @@ describe('isolamento: fora das empresas', () => {
   it('Migracoes: fora do alcance de todos', async () => {
     await assertFails(ler(ADMIN, 'Migracoes/M001'));
     await assertFails(setDoc(doc(banco(ADMIN), 'Migracoes/M001'), { x: 1 }));
+  });
+
+  it('fora das empresas, ninguém apaga: nem o admin, nem a conta dona (F15-T05.i, AF-80)', async () => {
+    for (const caminho of ['Sistema/app', 'Planos/interno', `Usuarios/${TITULAR}`, 'ErrosApp/e1', 'Empresas/emp-a']) {
+      await assertFails(deleteDoc(doc(banco(ADMIN), caminho)));
+      await assertFails(deleteDoc(doc(banco(TITULAR), caminho)));
+    }
   });
 
   it('Usuarios: só a própria conta', async () => {

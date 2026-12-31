@@ -12,7 +12,7 @@
 | [01-diagnostico.md](01-diagnostico.md) | Estado atual, bugs (A1–A10, M1–M21), checklist de regressão com 203 IDs (§9) e inspeção da produção (§10) |
 | [REGISTRO.md](REGISTRO.md) | O que foi feito, passo a passo. Só recebe entradas novas |
 | [MAPA.md](MAPA.md) | Para onde vai cada trecho do código antigo |
-| [08-auditoria-de-conformidade.md](08-auditoria-de-conformidade.md) | Auditoria de 2026-12-21: achados `AF-01` a `AF-79` (os do `AF-48` ao `AF-59` são do mapeamento e da execução das fases F14 e F15; os do `AF-60` em diante, da auditoria final, F15-T05), cada um ligado à tarefa das fases F11 a F15 que o corrige |
+| [08-auditoria-de-conformidade.md](08-auditoria-de-conformidade.md) | Auditoria de 2026-12-21: achados `AF-01` a `AF-80` (os do `AF-48` ao `AF-59` são do mapeamento e da execução das fases F14 e F15; os do `AF-60` em diante, da auditoria final, F15-T05), cada um ligado à tarefa das fases F11 a F15 que o corrige |
 | [AGENTS.md](../../AGENTS.md) | Regras obrigatórias para qualquer IA que trabalhe no projeto |
 
 ---
@@ -262,16 +262,16 @@ A coluna "Origem" indica quem decidiu:
 | D-79 | **Limite de tamanho do JavaScript na F3 e na F4** (pedido de 2026-12-09, na liberação da F3: "aumente o limite da forma que precisa, mas de forma otimizada ainda"):<br>• o cache offline do Firestore (D-20, A6), o Zod e as camadas novas aumentam o bundle antes da divisão em partes (F4-T04);<br>• a cada tarefa, o limite do `check:bundle` sobe só o que foi medido, com folga de até 1,5 kB, e só depois das otimizações possíveis (por exemplo, Auth só com e-mail e senha e `zod/mini`), anotadas no REGISTRO;<br>• na F4-T04, o `check:bundle` passa a medir o JavaScript da abertura, com a meta de 250 kB da DoD-16. Exceção à regra de que as linhas de base só descem (AGENTS.md §2, regra 8) | Usuário | F3, F4-T04, DoD-16 |
 | D-80 | **Releases só quando necessárias** (pedido de 2026-12-10, na liberação da F4: "só publique se for necessário publicar. se não, vamos aguardar até estar tudo finalizado pra publicar"):<br>• a R2 (F3) não é publicada agora; o pedido de confirmação do R2 (código do `deploy:prod`) perde a validade;<br>• as próximas releases saem juntas, quando forem necessárias (por exemplo, antes da virada da F6, que exige o app novo na produção, ou para um hotfix) ou quando você pedir; cada uma segue o roteiro do §9 e o §6;<br>• uma fase cuja entrada cita uma release (F4: R2; F5: R3) começa quando a fase anterior termina; as fases que mexem em dados da produção (F6) continuam exigindo a release antes | Usuário | §7.0, §9, F3, F4, F5 |
 | D-81 | **Como a F5 é feita** (2026-12-11, na liberação da F5: "Pode fazer do jeito que recomendou"):<br>• as capturas "antes" são tiradas localmente, sem a R3: build servido pelo `vite preview`, no emulador, com os dados sintéticos do E2E e o relógio fixo, nos temas claro e escuro e nos três layouts (tablet, celular em pé e celular deitado). Ficam fora do repositório, em `C:\Users\erick\crodiloja-dados\capturas\`, como o golden master, e são comparadas pelo `toHaveScreenshot` do Playwright (`npm run test:visual`, fora do `verify` e do CI, porque dependem da renderização desta máquina);<br>• um agente só, em sequência, sem executores em paralelo. Sem paralelo, o corte mecânico dos arquivos grandes (§7.0) deixa de ser um passo próprio: cada subtarefa tira a sua faixa do arquivo antigo direto para o código novo;<br>• `axe-core` (versão exata) nos testes de componente (F5-T02);<br>• o dinheiro continua escrito como hoje (`formatarReaisV1`: "R$ 1234,56", sem separador de milhares e sem espaço fixo). Trocar pela formatação da localidade (`formatacao`, R-0091) é uma decisão à parte, depois da F5 | Usuário | F5, §7.0 |
-| D-82 | **As telas da F5 continuam no formato de hoje** (técnica, na liberação da F5): as telas novas leem as stores no formato que as telas antigas recebem (`ouvirParaTelaV1`), agora tipado em cada módulo. A troca para as entidades do domínio fica para a F6-T02, junto com os mappers v2 e o schema final (F6-T01): as entidades de hoje ainda não têm tudo o que as telas mostram (custo, estoque por depósito e campos legados), e trocar agora faria reescrever as telas duas vezes. Substitui a frase "as telas novas da F5 passam a usar o `ouvir` com os tipos do domínio" das decisões de implementação da F4 | IA (técnica) | F5, F6-T02, DoD-04 |
+| D-82 | **As telas da F5 continuam no formato de hoje** (técnica, na liberação da F5): as telas novas leem as stores no formato que as telas antigas recebem (`ouvirParaTelaV1`), agora tipado em cada módulo. A troca para as entidades do domínio fica para a F6-T02, junto com os mappers v2 e o schema final (F6-T01): as entidades de hoje ainda não têm tudo o que as telas mostram (custo, estoque por depósito e campos legados), e trocar agora faria reescrever as telas duas vezes. Substitui a frase "as telas novas da F5 passam a usar o `ouvir` com os tipos do domínio" das decisões de implementação da F4<br>**Revista pela D-84; as telas usam as entidades desde a F13 (D-97).** | IA (técnica) | F5, F6-T02, DoD-04 |
 | D-83 | **Empresa em teste depois do prazo** (pedido de 2026-12-14, ao liberar a R4: "Prazo vencido deixa uma notificação em tela mas nao bloqueia função"): uma empresa `em_teste` depois do `assinatura.testeAte` continua com o uso normal; o app só mostra um aviso na tela. Nenhuma função é bloqueada, nem pelas regras nem pelo app. Responde à pendência do R-0048; entra na F6-T06 (regras) e na F6-T10 (aviso) | Usuário | §5.5, F6-T06, F6-T10 |
-| D-84 | **As telas continuam no formato de hoje durante a F6** (técnica, na liberação da F6): na F6-T02, os repositórios v2 entregam às telas o formato que elas recebem hoje, por um adaptador v2 → tela no `infra/` de cada módulo; cada tela troca para as entidades do domínio na tarefa da F7 que a refaz (T02, T04, T06 e T07). Revisa a D-82. O que o modelo v2 muda sozinho na tela (como o total real do estoque, A2) é registrado na F6-T02 | IA (técnica) | F6-T02, F7, D-82, DoD-04 |
-| D-85 | **Fases de correção F11 a F15** (pedido do usuário de 2026-12-21: "com base nessa análise consolidada, quero que gere novas fases de finalização/ correção para que sejam aplicadas e levem o projeto à finalização completa da refatoração. Adicione toda essa análise e gere novas fases "relâmpago", apenas para essas correções, seguindo as mesmas regras"):<br>• a auditoria de conformidade fica em `08-auditoria-de-conformidade.md`, com os achados `AF-01` a `AF-47`;<br>• as fases F11 a F15 só corrigem esses achados. Nada fora deles entra (AGENTS §2.12); um achado novo vira `AF` novo no 08 e tarefa nova, com registro;<br>• "relâmpago": tarefas curtas, uma por commit, cada uma com um teste que falhava antes e passa depois (aceite padrão, §0.2);<br>• valem todas as regras do AGENTS: produção só pelo §6, REGISTRO e MAPA no mesmo commit e `verify` verde;<br>• a refatoração só termina com a DoD-29 | Usuário | §7 (F11 a F15), DoD-29, 08-auditoria |
-| D-86 | **A versão do app acompanha as releases** (técnica, AF-13):<br>• o `package.json` leva a versão semântica de cada release (R9 = `2.0.1`, R10 = `2.0.2`, R11 = `2.1.0`), que o build grava como `appVersao` e o app mostra;<br>• o `versaoMinimaApp` de `Sistema/app` só sobe quando uma release muda o formato gravado ou as regras de um jeito que a versão anterior não aceita, sempre pelo protocolo do AGENTS §6 | IA (técnica) | D-44, F11-T09, §9 |
+| D-84 | **As telas continuam no formato de hoje durante a F6** (técnica, na liberação da F6): na F6-T02, os repositórios v2 entregam às telas o formato que elas recebem hoje, por um adaptador v2 → tela no `infra/` de cada módulo; cada tela troca para as entidades do domínio na tarefa da F7 que a refaz (T02, T04, T06 e T07). Revisa a D-82. O que o modelo v2 muda sozinho na tela (como o total real do estoque, A2) é registrado na F6-T02<br>**Cumprida na F13, e não na F7: AF-34 e D-97.** | IA (técnica) | F6-T02, F7, D-82, DoD-04 |
+| D-85 | **Fases de correção F11 a F15** (pedido do usuário de 2026-12-21: "com base nessa análise consolidada, quero que gere novas fases de finalização/ correção para que sejam aplicadas e levem o projeto à finalização completa da refatoração. Adicione toda essa análise e gere novas fases "relâmpago", apenas para essas correções, seguindo as mesmas regras"):<br>• a auditoria de conformidade fica em `08-auditoria-de-conformidade.md`, com os achados `AF-01` a `AF-47`;<br>• as fases F11 a F15 só corrigem esses achados. Nada fora deles entra (AGENTS §2.12); um achado novo vira `AF` novo no 08 e tarefa nova, com registro;<br>• "relâmpago": tarefas curtas, uma por commit, cada uma com um teste que falhava antes e passa depois (aceite padrão, §0.2);<br>• valem todas as regras do AGENTS: produção só pelo §6, REGISTRO e MAPA no mesmo commit e `verify` verde;<br>• a refatoração só termina com a DoD-29<br>**As releases foram revistas pela D-99.** | Usuário | §7 (F11 a F15), DoD-29, 08-auditoria |
+| D-86 | **A versão do app acompanha as releases** (técnica, AF-13):<br>• o `package.json` leva a versão semântica de cada release (R9 = `2.0.1`, R10 = `2.0.2`, R11 = `2.0.3`, R12 = `2.1.0`; numeração revista pela D-99), que o build grava como `appVersao` e o app mostra;<br>• o `versaoMinimaApp` de `Sistema/app` só sobe quando uma release muda o formato gravado ou as regras de um jeito que a versão anterior não aceita, sempre pelo protocolo do AGENTS §6 | IA (técnica) | D-44, F11-T09, §9 |
 | D-87 | **Excluir tem volta** (técnica, AF-01; cumpre o §4.6, "restaurar consome de novo"):<br>• as regras aceitam a restauração de um documento excluído (`excluido: true → false`, com `versao + 1` e auditoria) por quem pode criar aquela entidade, e a restauração consome o limite do plano de novo;<br>• recriar a regra de preço de uma origem e reanexar uma foto gravam o conteúdo novo sobre o documento excluído, como uma restauração;<br>• nada é apagado de vez (AGENTS §2.10) | IA (técnica) | F11-T01, §4.6, §5.5 |
 | D-88 | **Teto de estoque por lote** (resposta à Q-32, AF-02):<br>• a F11-T02 mede, com a maior venda real, os limites de acessos e de expressões das regras;<br>• se a medição comportar essa venda com folga, o teto sobe;<br>• se não comportar, a baixa de estoque de uma venda, edição ou cancelamento acima do teto é gravada em mais de uma auditoria, no mesmo lote;<br>• impedir no PDV a venda acima do teto não entra; só com nova pergunta ao usuário | Usuário (recomendação da IA aceita) | F11-T02, §4.6, §5.5, RSK-24 |
 | D-89 | **Loja encerrada só volta pelo admin** (resposta à Q-33, AF-14):<br>• só o admin da plataforma reativa uma loja encerrada, com o acesso registrado (D-71);<br>• o titular só encerra;<br>• a cópia `situacaoLojas` em `Empresas` só muda junto com o documento da Loja correspondente, no mesmo lote, e só para uma Loja que existe | Usuário (recomendação da IA aceita) | F12-T01, F8-T10, DoD-28 |
 | D-90 | **Convite com o cadastro público desligado** (resposta à Q-34, AF-19):<br>• o cadastro público continua desligado;<br>• quem ainda não tem conta recebe uma conta criada pelo admin; o convite só liga uma conta que já existe, e a tela de convite explica isso;<br>• o `email_verified` entra no aceite do convite se as contas criadas pelo admin puderem nascer verificadas;<br>• religar o cadastro (F8-T11) só depois do *Enforce* do App Check (F8-T04), e então com o `email_verified` obrigatório no aceite | Usuário (recomendação da IA aceita) | F12-T05, F8-T04, F8-T11 |
-| D-91 | **Lucro do período sob pedido** (resposta à Q-35, AF-30):<br>• para quem vê custo, o lucro do período é calculado só quando a pessoa pede, num botão, com o período limitado;<br>• o tamanho máximo do período é proposto pela F14-T04, com a medição de custo, e confirmado com o usuário;<br>• nada novo é gravado no lote da venda, que já usa 17 dos 20 acessos das regras;<br>• é uma mudança visível: a F14-T04 atualiza o checklist e a matriz | Usuário (recomendação da IA aceita) | F14-T04, F9-T02, §10, DoD-17 |
+| D-91 | **Lucro do período sob pedido** (resposta à Q-35, AF-30):<br>• para quem vê custo, o lucro do período é calculado só quando a pessoa pede, num botão, com o período limitado;<br>• o tamanho máximo do período é proposto pela F14-T04, com a medição de custo, e confirmado com o usuário;<br>• nada novo é gravado no lote da venda, que já usa 17 dos 20 acessos das regras;<br>• é uma mudança visível: a F14-T04 atualiza o checklist e a matriz<br>**O período ficou decidido na D-105: até 92 dias.** | Usuário (recomendação da IA aceita) | F14-T04, F9-T02, §10, DoD-17 |
 | D-92 | **Devolução do texto apagado do REGISTRO** (resposta à Q-36, AF-39):<br>• o texto original das entradas R-0115, R-0116 e R-0117 volta, tirado do histórico do git. É a única exceção ao AGENTS §2.11, para desfazer uma edição indevida, e uma entrada nova registra a devolução;<br>• a alteração não commitada da cópia de trabalho, que apaga duas linhas da R-0115, é descartada;<br>• as duas coisas são feitas na F15-T04, ou antes, se o usuário pedir. Até lá, nenhum commit inclui aquela alteração | Usuário (recomendação da IA aceita) | F15-T04, AGENTS §2.11 |
 | D-93 | **Titularidade transferida só pelo admin** (resposta à Q-37, AF-16):<br>• cada empresa ativa tem exatamente um titular ativo (§5.3, item 6);<br>• só o admin da plataforma transfere a titularidade, por script ou pelo painel, com registro;<br>• a transferência pelo próprio titular não entra agora; pode virar uma expansão, se o usuário pedir | Usuário (recomendação da IA aceita) | F12-T03, §5.3 |
 | D-94 | **Gerente de loja vê só a equipe das suas lojas** (resposta à Q-38, AF-24):<br>• o gerente de uma loja lê só os membros e os convites das lojas em que é gerente;<br>• o titular e o gerente da empresa continuam vendo todos;<br>• se isso não couber no limite de acessos das regras, a F12-T07 traz a medição e o usuário decide de novo | Usuário (recomendação da IA aceita) | F12-T07, AGENTS §2.13 |
@@ -564,8 +564,8 @@ O app continua sendo um só (um build e um deploy), mas dividido em **módulos d
 | `aplicacao/` | Casos de uso (uma operação de negócio cada) e as **portas**, as interfaces de que eles precisam: repositórios, provedores externos, relógio | React, Firebase, APIs do navegador |
 | `infra/` | **Adaptadores** que implementam as portas: repositórios do Firestore, schemas Zod e mappers (formato gravado ↔ domínio, com upcasters, D-64) | Regras de negócio |
 | `ui/` | Telas, componentes, hooks e a store (Zustand) do módulo | Firebase e qualquer `infra/` |
-| `publico/` | A API pública, com uma entrada por camada: `dominio.ts`, `aplicacao.ts` e `ui.ts`. Outro módulo importa só daqui, e só a camada que pode usar (§4.3) | Arquivos internos das camadas |
-| `modulo.dados.ts` e `modulo.ui.ts` | A definição do módulo (`ModuloDef`, §4.8), em duas partes. Dados: coleções, schemas, ações, recursos, trecho das regras e migrações, sem React, carregável no Node pelos scripts. Interface: rotas, menus, slots e textos. Só `app/` e `scripts/` os importam (D-72) | — |
+| `publico/` | A API pública, com uma pasta por camada: `dominio/`, `aplicacao/`, `ui/` e `infra/`. Outro módulo importa só daqui, e só a camada que pode usar (§4.3); a `infra/` é só para `app/` e `scripts/` | Arquivos internos das camadas |
+| `modulo.dados.ts`, `modulo.ui.ts`, `modulo.esquemas.ts` e `regras.rules` | A definição do módulo (`ModuloDef`, §4.8). Dados: coleções, eventos, ações, recurso do plano e inicializadores, sem React, carregável no Node pelos scripts. Interface: seções, abas e slots. Os esquemas Zod e o trecho das regras ficam em arquivos próprios. Só `app/` e `scripts/` os importam (D-72). As migrações ficam em `scripts/migrations`, e os textos, em `plataforma/i18n/textos` | — |
 
 ### 4.2 Estrutura de pastas
 
@@ -603,7 +603,7 @@ src/
     ui/            componentes base (Field, Modal, BottomSheet, Lightbox, Tabs, SegmentedControl,
                    ToggleSwitch, CurrencyInput, PercentInput, SearchInput, KpiCard, AvisoDeFalha,
                    MultiSelect, AdjustmentField, Spinner, Toast, ConfirmDialog), hooks genéricos
-                   (useMediaQuery, useEscapeKey, useAsyncAction, useOnlineStatus),
+                   (useMediaQuery, useEscapeKey, useAsyncAction, useOnline),
                    tokens.css, base.css e temas (D-53); sessao/: a store da sessão, os hooks e o PermissaoGate e o
                    RecursoGate (F14-T02.d)
     config/        ambiente (env), marca (nome do sistema, D-66) e breakpoints
@@ -624,7 +624,9 @@ src/
 scripts/
   ops/         backup-prod (inteiro ou por empresa), restaurar, contas (somente leitura), cota
   admin/       empresas e lojas (criar, suspender), membros, planos e plataforma (claim); exigem --confirmar
-  migrations/  executor + M001…M016 + reverter-corte; os mappers v1 ficam só aqui
+  migrations/  executor + M001…M016 + reverter-corte.ts; os mappers v1 ficam só aqui
+  modelo/      executor dos scripts em TypeScript, caminhos v2 e validação dos documentos
+  build/, deploy/, emu/ e qualidade/   versão do build, publicação com travas, emulador e as conferências do verify
   seed/        backup → emulador e homologação (anonimizado), com uma segunda empresa fictícia de duas lojas
   audit/       schema, invariantes, isolamento, contadores de uso, resumos e estoque
   rules/       monta o firestore.rules: estrutura gerada dos schemas, permissões geradas das ações e trechos dos módulos
@@ -838,7 +840,7 @@ Cada registro é um mapa tipado criado por `criarRegistro<T>()` (`plataforma/reg
 
 | Registro | Dono | O que se registra | Já registrado na v2 | Exemplos futuros |
 |---|---|---|---|---|
-| Módulos (`ModuloDef`) | `app/modulos.ts` | Em duas partes (D-72). Dados: coleções, schemas, ações, recursos do plano, trecho das regras e migrações. Interface: rotas, itens de menu, slots e textos. E as extensões abaixo | Os 11 módulos | Clientes, fiscal, caixa, compras, financeiro |
+| Módulos (`ModuloDef`) | `app/modulos.ts` | Em duas partes (D-72). Dados: coleções, eventos, ações, recurso do plano e inicializadores, com os esquemas e o trecho das regras em arquivos próprios. Interface: seções do menu, abas e slots. E as extensões abaixo | Os 11 módulos | Clientes, fiscal, caixa, compras, financeiro |
 | Coleções | cada módulo, no manifesto de dados; a plataforma declara as suas | Chave `escopo/Nome`, schema e versão atual. `Configuracoes` é declarada por documento, cada um pelo seu dono (D-73) | Todas as do §5.2. A plataforma declara `Sistema`, `Planos`, `Usuarios`, `ErrosApp`, `Migracoes`, `Empresas`, `Lojas`, `Membros`, `Uso` e `Auditoria`, e guarda a lista das reservadas até o módulo dono nascer | `Clientes`, `Caixas`, `Lancamentos` |
 | Tipos de promoção (Strategy) | `promocoes` | Elegibilidade, cálculo, descrição e versão | `lote` e `atingiu`, por valor ou percentual | "Leve 3, pague 2"; desconto progressivo |
 | Motores e etapas da cascata (Pipeline) | `vendas` | Etapa pura `id@versão`. Um motor `checkout@N` é uma lista congelada de etapas: registrar uma etapa nunca muda um motor que já existe, e uma etapa desligada devolve ajuste 0 (D-73) | `checkout@1` na F2; as etapas da D-31 e o `checkout@2` na F7-T01 | Desconto de cliente ou de fidelidade (E-01) |
@@ -859,13 +861,14 @@ Cada registro é um mapa tipado criado por `criarRegistro<T>()` (`plataforma/reg
 | Migrações | `scripts/migrations` | `Mnnn`, com simulação, aplicação, verificação e desfazer | M001 a M016 | Qualquer mudança de dados |
 | Textos e temas | `plataforma/i18n` e `plataforma/ui` | Catálogo de textos por idioma e opções de tema | pt-BR e os temas básicos (D-53) | Outros idiomas (E-23); o layout novo |
 | Slots de interface | o módulo que desenha a tela | Componente que um módulo de cima põe num ponto declarado da tela: `catalogo.produto.card`, `catalogo.produto.formulario` e `vendas.historico.kpis` (D-73). Os do PDV nascem com a primeira expansão que os usar (D-107) | O estoque no card e no formulário do produto (F7-T08); os KPIs dos resumos no histórico (F9-T02) | Cliente e pagamento integrado no PDV (E-01, E-04); caixa (E-05); periféricos (E-21) |
+| Participantes da exclusão de depósito | `estoque` | Quem usa o depósito e precisa saber da exclusão: confere antes e desliga o vínculo no mesmo lote | Origens, que tiram o depósito excluído (F11-T07) | Compras (E-10) |
 | Inicializadores de empresa e loja | `plataforma` | O que cada módulo cria numa empresa ou loja nova (D-73) | Depósito padrão e configuração de estoque; formas de pagamento | Dados iniciais de módulos novos (F8-T09) |
 
 **Receitas**
 
 - **Módulo novo** (por exemplo, o caixa):
   1. criar `modulos/caixa/`, com as camadas do §4.1;
-  2. declarar o `ModuloDef`: rotas, menu, ações, recurso do plano, coleções e trecho das regras;
+  2. declarar o `ModuloDef`: seções, abas, ações, recurso do plano, coleções e eventos, com os esquemas e o trecho das regras;
   3. registrar as extensões: contribuidor do lote de venda, slots de interface, inicializadores, assinantes de eventos e fontes de alerta;
   4. acrescentar uma linha em `app/modulos.ts`;
   5. testar: domínio, casos de uso em memória, regras com um membro de outra empresa e de outra loja (AGENTS.md, regra 13) e E2E.
@@ -977,7 +980,7 @@ As permissões são por ação (D-47), e o admin da plataforma pode tudo em qual
 | `Convites/{id}` | `email`, `papelEmpresa`, `lojas`, `situacao`, `expiraEm` | quem administra a equipe | F8-T11 (D-48) |
 | `Uso/atual` | `lojas`, `produtos`, `depositos`, `membros`, `fotos`: contagem de itens ativos | por incremento, no mesmo lote do cadastro | Base dos limites de cadastro (D-59). Leitura: titular e gerentes |
 | `Uso/{AAAA-MM}` | `vendas` (registradas no mês) | por incremento, no lote da venda | O limite de vendas só avisa (Q-30) |
-| `Configuracoes/alertas` | `validade: { ativo: false, diasAntecedencia }`, e as próximas fontes de alerta | gerente da empresa | D-61: pronta para ligar quando o aviso for construído |
+| `Configuracoes/alertas` | `validade: { ativo: false, diasAntecedencia }`, e as próximas fontes de alerta (`estoqueMinimo`, E-27) | só na criação da empresa, pelo admin | D-61: pronta para ligar quando o aviso for construído. A escrita pelo gerente entra nas regras junto com a tela do aviso |
 | `Categorias`, `Colecoes` | `nome`, `nomeBusca` | gerente da empresa | Fim do `Nome` duplicado |
 | `Produtos` | `nome`, `nomeBusca`, `tipo` (`simples`; registro, E-11), `controlaEstoque` (`true`), `precoCentavos`, `categoriaId`, `colecaoId`, `disponivelEm` (`null` = todas as lojas, Q-29), `canais` (`['pdv']`, E-08), `opcoes` (eixos de variação, como Tamanho e Cor; vazio hoje), `variantes: [{ id, atributos, sku, codigoBarras, precoCentavos \| null, unidade ('un'), casasDecimais (0), controlaLote (false), ativo }]`, `componentes` (`[]`, para kits, E-11), `ativo` (bool), `miniatura` (WebP ≤ 8 KB), `temFoto` + `Versoes/{n}` (`vigenteDesde`) | gerente da empresa | Sem custo (D-29) e sem estoque. Todo produto tem pelo menos uma variante; a do produto simples tem o mesmo id do produto, e a tela não mostra variação (D-51) |
 | `ProdutosCustos/{produtoId}` | `porVariante: { varianteId: { custoCentavos, historico: [{ desde, custoCentavos }] } }` (o histórico só acrescenta) | gerente da empresa | **Leitura: só quem vê custo** (D-29). O histórico dá o custo vigente na data de cada venda |
@@ -1007,7 +1010,7 @@ As permissões são por ação (D-47), e o admin da plataforma pode tudo em qual
 
 **Venda v2 (`Empresas/{empresaId}/Lojas/{lojaId}/Vendas/{id}`)**
 
-- **Identificação:** `codigo` (6 caracteres do id, para exibição), `status` (máquina de estados; hoje `ativa` ou `cancelada`, E-07), `versao`, `schemaVersao`, `registradaEm`, `criadoEm`, `vendedorUid` (a conta que vendeu; pode ser compartilhada, D-48), `vendedorNome`, `appVersao`, `versaoMotor` (`checkout@2`), `canal` (`pdv`, E-08).
+- **Identificação:** `codigo` (código curto de exibição: 8 caracteres gerados para a venda, à parte do id; nas vendas migradas, os 6 primeiros do id), `status` (máquina de estados; hoje `ativa` ou `cancelada`, E-07), `versao`, `schemaVersao`, `registradaEm`, `criadoEm`, `vendedorUid` (a conta que vendeu; pode ser compartilhada, D-48), `vendedorNome`, `appVersao`, `versaoMotor` (`checkout@2`), `canal` (`pdv`, E-08).
 - **Contexto:**
   - `origemId`, `origemNome`, `edicaoId` (`null` até as edições existirem, D-60), `depositoId`, `depositoNome`, `caixaId` (`null`, E-05);
   - `pagamentos: [{ forma, valorCentavos, parcelas, transacao }]`, com um único item (D-55) e `transacao: null` até existir pagamento integrado (E-04);
@@ -1108,7 +1111,7 @@ O papel efetivo numa loja é o maior entre o papel na empresa e o papel naquela 
   - empresa `ativa` ou `em_teste`: uso normal. Depois do `testeAte`, o app mostra um aviso na tela, sem bloquear nenhuma função (D-83);
   - empresa `suspensa`: só leitura;
   - empresa `encerrada`: só o admin acessa;
-  - loja `encerrada`: só leitura.
+  - loja `encerrada`: só leitura em tudo o que é dela. No documento da loja, o titular ainda corrige o nome e a marca, e só o admin devolve a situação (D-89).
 - **Recursos e limites (D-59):**
   - a coleção de um recurso desligado nega escrita;
   - um cadastro com limite exige, no mesmo lote, o incremento em `Uso/atual`, e o valor depois do lote (`getAfter`) precisa estar dentro de `assinatura.limites` (limite `null` = sem limite);
@@ -1162,7 +1165,8 @@ O papel efetivo numa loja é o maior entre o papel na empresa e o papel naquela 
 Hoje não existe tela de auditoria nem de escolha de tema da loja. Elas ficam preparadas (ação, permissão e dados) e entram quando você pedir, junto com o layout novo (D-66). A exportação é a F8-T10.
 
 **Regras de contenção (F1-T01)**
-- Estão em produção desde 2026-12-07 às 19:59Z (R-0006). O texto completo está em `firestore.rules`.
+- **Encerradas:** as regras v2 as substituíram na janela da F6 (R-0142). O que segue é o histórico.
+- Ficaram em produção de 2026-12-07 às 19:59Z (R-0006) até a janela.
 - Só as 3 contas da equipe acessam o banco, e nenhuma exclusão definitiva passa.
 - Elas valem até a janela da F6, quando as regras v2 as substituem.
 - Até lá, para uma pessoa nova entrar na equipe, é preciso pôr o UID dela no arquivo e publicar as regras, com confirmação.
@@ -1260,7 +1264,7 @@ Entre a F6-T02 e a F6-T07, a `refactor/arquitetura` só roda com dados v2: nada 
 
 **Reversão depois da virada (F6-T08)**
 1. Republicar o app e as regras anteriores, com a raiz liberada para escrita.
-2. Copiar de volta para a raiz, no formato v1, as vendas e os movimentos de estoque feitos depois da virada. O script é `scripts/migrations/reverter-corte.mjs`, ensaiado na homologação.
+2. Copiar de volta para a raiz, no formato v1, as vendas e os movimentos de estoque feitos depois da virada. O script é `scripts/migrations/reverter-corte.ts`, ensaiado na homologação.
 
 ### 6.2 Executor de migrações (`scripts/migrations/`)
 
@@ -1886,7 +1890,7 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
 - **T06.a · Protótipo do RSK-15** (`agente/f6-rsk15`). Regras de protótipo só para o lote da venda (venda, estoque, resumo, uso e auditoria), com as conferências do §5.5 (membro, empresa, permissão, auditoria e contadores amarrados por `ultimaOperacao`), em `tests/rules/prototipo/`, no emulador. Mede os acessos com a maior venda real e com 1 e 2 contribuidores a mais. Se passar de 20, aplica a saída do RSK-15. Status: concluída (R-0121): 12 de 20 no pior caso, 3 no emulador; a saída não foi necessária.
 - **T06.b · Regras v2 e índices** (`agente/f6-t06`). Depende da T01 e da T06.a. `scripts/rules/` (gera o `firestore.rules` dos esquemas e das ações declaradas, com as funções comuns e o `regras.rules` de cada módulo), `tests/rules/` (a matriz do §5.5 como dado independente; isolamento com outra empresa, outra loja da mesma empresa, conta sem empresa, empresa suspensa, recurso desligado e limite atingido; a D-83; paridade com os esquemas; cobertura de 100%) e `firestore.indexes.json` (§5.4). Do protótipo (R-0121): o teste de folga de acessos (`tests/rules/prototipo/acessos.test.ts`) passa a medir as regras geradas, e o gerador conta as chamadas por documento do lote; decidir o teto de variantes por depósito na conferência do estoque (sem laço nas regras; 10 no protótipo, 7 na maior venda real), o que o app faz acima dele, e medir o limite de 1.000 expressões; fechar as duas brechas (o lote não pode incrementar o `Uso` de outro mês nem o `Resumo` de outro dia citando a mesma venda: a auditoria da venda guarda o dia no fuso da loja, e o resumo e o uso conferem a própria chave contra ela, sem acesso a mais); opcional: a venda exigir o estoque e o resumo no lote (+2). Status: concluída (R-0135).
 - **T07 · Janela.** Depende de tudo e da sua confirmação (§6.4). Status: concluída (R-0142): dados v1 → v2 migrados (`1.907` docs, `197` vendas conferidas sem diferença, auditorias pós-migração sem erros), 15 índices v2 `READY`, claim `plataformaAdmin` aplicada em `wItVVP…` (`eri…`), e R5 (`2ac6cf536f337db9`, commit `51e88df`) + regras v2 (`20bbecce-a721-48cf-9940-3675b68880ed`) publicados em produção (`crodiloja-599eb`).
-- **T08 · Reversão** (`agente/f6-t04`, depois da T04). `scripts/migrations/reverter-corte.mjs`, com teste no emulador; o ensaio na homologação fica com o coordenador (T05.b). Status: concluída (R-0132); o ensaio na homologação fica na T05.b.
+- **T08 · Reversão** (`agente/f6-t04`, depois da T04). `scripts/migrations/reverter-corte.ts`, com teste no emulador; o ensaio na homologação fica com o coordenador (T05.b). Status: concluída (R-0132); o ensaio na homologação fica na T05.b.
 - **T09 · Pontos de encaixe.** Coordenador, depois da T01 (dados e regras) e da T02 (os testes que passam pelos casos de uso). Subtarefas: **T09.a** as portas sem implementação e os testes de encaixe que não passam pelos casos de uso v2; **T09.b**, depois da T02.e, os que passam (um `kit` que baixa dois componentes no registro da venda, uma venda com dois pagamentos pelo domínio e pelas invariantes, a saída de lote pela política registrada). Status: concluída (R-0129 e R-0138).
   - Onde está o teste de cada expansão:
     - `tests/extensao/expansoes.test.ts`: E-01, E-05, E-10, E-15, E-19, E-29 e E-30 (coleções e campos reservados), E-02, E-03 e E-04, E-05 (contribuidor do caixa), E-09, E-14 e E-25 (resumo), E-10, E-16, E-20 e E-21;
@@ -1917,7 +1921,7 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
   - Inclui os índices v2 (§5.4), publicados antes da janela.
   - No começo da F6, um protótipo mede os acessos do lote da venda nas regras (RSK-15).
 - **F6-T07 · Janela de migração em produção** (§6.4). Você confirma a data e a lista.
-- **F6-T08 · Reversão da virada.** `scripts/migrations/reverter-corte.mjs`, ensaiado na homologação (§6.1).
+- **F6-T08 · Reversão da virada.** `scripts/migrations/reverter-corte.ts`, ensaiado na homologação (§6.1).
 - **F6-T09 · Pontos de encaixe das expansões** (§2.6, D-65).
   - Campos reservados, coleções reservadas (declaradas, com regras que negam tudo), entradas atuais dos registros, portas sem implementação e a configuração de alertas desligada.
   - Um teste para cada expansão, que prova o encaixe sem construir a função (DoD-26). Exemplos:
@@ -1999,7 +2003,7 @@ Tudo o que a virada usa fica pronto antes da F6-T07 (D-75). A ordem de execuçã
 - **F8-T07 · Revisão final das contas.**
   - Excluir a conta desconhecida `fir…` (D-38), com confirmação.
   - Política de senha, se o plano permitir.
-  - Status: concluída (R-0156 em script; exclusão de `fir…` em produção executada em R-0165). Auth no Spark sem `passwordPolicyConfig` gerenciado; validação aplicada no app.
+  - Status: concluída (R-0156 em script; exclusão de `fir…` em produção executada em R-0165). Auth no Spark sem `passwordPolicyConfig` gerenciado. O app não cria contas (D-90), e vale o mínimo do Firebase Auth, de 6 caracteres; a validação de 8 caracteres (`src/modulos/equipe/dominio/senha.ts`) fica para quando o cadastro for religado.
 - **F8-T08 · Erros do app.** Coleção global `ErrosApp`, com id determinístico (§5.1) e criação limitada, e tela de diagnóstico para o admin da plataforma.
   - Status: concluída (R-0157).
 - **F8-T09 · Criar empresa e loja.**
@@ -2123,7 +2127,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 - Cada achado corrigido ganha um teste que falhava antes e passa depois, no nível mais baixo possível: domínio, caso de uso, regras ou integração. Esse teste vira caracterização para as fases seguintes (RSK-25).
 - Ao concluir, o status da tarefa cita os `AF-xx` que ela fechou.
 - Uma mudança visível só entra com base num `AF` ou numa decisão `D-xx`, inclusive as D-88 a D-94, que respondem às Q-32 a Q-38 (AGENTS §2.6).
-- A produção só é tocada nas tarefas de release (F11-T10, F12-T08 e F15-T06), pelo protocolo do AGENTS §6 e com backup antes.
+- A produção só é tocada nas tarefas de release (F11-T10, F12-T08, F13-T08 e F15-T06), pelo protocolo do AGENTS §6 e com backup antes.
 - Ficam fora destas fases, e seguem como estão:
   - o *Enforce* do App Check (F8-T04);
   - o push de `main` e das tags (D-40);
@@ -2569,7 +2573,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - `check:registro` verde;
     - nenhuma citação a arquivo inexistente na matriz e no MAPA, conferida por um script ou por uma busca registrada.
   - Status: concluída (R-0261). A busca, com o resultado, está na entrada.
-- **F15-T05 · Auditoria final de conformidade** (AF-41, AF-60 a AF-79, DoD-29).
+- **F15-T05 · Auditoria final de conformidade** (AF-41, AF-60 a AF-80, DoD-29).
   - **Auditoria nova e independente:** confronta o plano, o REGISTRO e o código sem partir das conclusões desta.
   - **Achados:** cada `AF-xx` tem a tarefa e o teste que o fecharam, ou a decisão que o aceitou.
   - **`audit:tudo`:** roda com backup.
@@ -2586,8 +2590,8 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T05.f:** o rollback, a versão mínima, a `main` e o CSV (AF-73, AF-74);
     - **T05.g:** os encaixes de extensão, as sobras e as promessas sem código (AF-76 a AF-78);
     - **T05.h:** as regras de empresa e de admin na `aplicacao` (AF-75);
-    - **T05.i:** os documentos, a restauração ensaiada, o `audit:tudo` e o relatório final (AF-41, AF-79).
-  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265; T05.e: R-0266; T05.f: R-0267; T05.g: R-0268; T05.h: R-0269).
+    - **T05.i:** os documentos, a restauração ensaiada, o `audit:tudo` e o relatório final (AF-41, AF-79, AF-80).
+  - Status: concluída (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265; T05.e: R-0266; T05.f: R-0267; T05.g: R-0268; T05.h: R-0269; T05.i: R-0270).
 - **F15-T06 · Release R12 (`v2.1.0`), UAT e fechamento** (DoD-24; R11 até a D-99).
   - Roteiro do §9:
     1. roteiro de UAT (`07-roteiro-uat-final.md`) atualizado com os fluxos corrigidos;
@@ -2609,7 +2613,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 | Confirmar cada ação em produção | **Você** | A cada pedido |
 | Responder às perguntas Q-xx | **Você** | Até a fase indicada no §2.5 |
 | Definir os níveis de assinatura: nomes, limites, recursos e preços (Q-30) | **Você** | Antes de vender a primeira assinatura (F8-T12) |
-| Pedir a entrada de uma pessoa nova na equipe. Até a F8-T11, a conta é criada no console e as regras são publicadas com confirmação | **Você** | Quando houver |
+| Pedir a entrada de uma pessoa nova na equipe. O admin cria a conta no console do Firebase, e o convite do app a liga à empresa (D-90; `docs/runbooks/usuarios-e-papeis.md`) | **Você** | Quando houver |
 | Conferência física do estoque (F6-T03), na planilha preparada pela IA | **Você** | Antes da janela de migração |
 | Teste de aceitação nos tablets, com roteiro preparado pela IA | **Você** | Fim das F5, F7, F9, F10 e F15 |
 | Avisar a equipe e recarregar os tablets depois de um deploy (até o VersionGate existir) | **Você** | Depois de cada release |
@@ -2721,7 +2725,7 @@ A meta da DoD-17 é usar no máximo 40% da cota. No pico, uma loja no volume des
 | RSK-13 | Vazamento de dados entre empresas ou entre lojas | Verificação de membro em toda regra, construtor único de caminhos, testes de isolamento nas regras e no E2E com duas empresas e duas lojas, e cache local apagado na troca de conta (DoD-25) |
 | RSK-14 | Uma empresa consome a cota de todas | Monitor de cota, contadores de uso por empresa, limites do plano (D-59) e Blaze com alerta antes da segunda loja (D-50) |
 | RSK-15 | O limite de 20 acessos das regras por lote estoura na venda (5 documentos) | Contadores e auditoria só conferem a operação do lote (D-74), o que deixa a venda em 13 acessos no pior caso, e o lote que cria ou encerra uma loja em 17 (cabeçalho do `firestore.rules`; RSK-24). **Medido no protótipo (F6-T06.a, R-0121):** a venda em 12 no pior caso, antes das conferências da F12, e 3 no emulador, com a maior venda real (7 itens, 1 depósito); +2 por contribuidor, até 3 no pior caso de hoje. A saída não é necessária; a T06.b mantém um teste de folga sobre as regras geradas. Se um dia passar, o contador de vendas do mês sai do lote e passa a ser calculado pelos resumos, sem mudar o resto |
-| RSK-16 | A reversão depois da virada perde o que foi feito no modelo novo | `reverter-corte.mjs` ensaiado na homologação, janela sem feira e raiz intacta (§6.1) |
+| RSK-16 | A reversão depois da virada perde o que foi feito no modelo novo | `reverter-corte.ts` ensaiado na homologação, janela sem feira e raiz intacta (§6.1) |
 | RSK-17 | A arquitetura modular atrasa a entrega ou vira burocracia | "Prepare, não construa" (AGENTS.md, regra 14): um módulo só nasce com código real, os registros são mapas tipados simples, e cada fase continua entregando valor |
 | RSK-18 | Contadores de uso e resumos divergem dos dados (falha, sincronização offline, script) | Incremento no mesmo lote da operação, invariantes no `audit:invariantes` (§5.3) e script de recálculo com simulação |
 | RSK-19 | Um cliente fica acima do limite depois de mudar para um plano menor | As regras só bloqueiam cadastro novo: nada é apagado, nenhuma leitura é bloqueada, e a venda continua. A tela explica o que fazer |

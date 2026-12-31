@@ -16,13 +16,13 @@
 
 ## 2. Erro de execução em produção (`ErrosApp`)
 
-1. Identificar a versão afetada (`v<versão>+<SHA>`) no rodapé do app ou na tela **Admin → Diagnóstico (`ErrosApp`)**.
+1. Identificar a versão afetada (`v<versão>+<SHA>`) na tela de entrada, na barra do app ou na seção **Plataforma → Erros do App**, que lista o `ErrosApp`.
 2. Rastrear o commit e a entrada do histórico:
    ```bash
-   git log --grep="<SHA>" -n 1
+   git show --no-patch <SHA>
    ```
    Consultar a entrada `(R-nnnn)` correspondente em `docs/refatoracao/REGISTRO.md`.
-3. Se o erro impactar vendas no PDV, executar rollback imediato do Hosting conforme [Deploy e Rollback](deploy-e-rollback.md#41-hosting-tempo-estimado--1-minuto) (< 1 minuto).
+3. Se o erro impactar vendas no PDV, voltar o Hosting conforme [Deploy e Rollback](deploy-e-rollback.md#4-rollback) (menos de 1 minuto), com a confirmação do AGENTS.md §6. Antes, conferir a versão mínima do app (§4.3 daquele runbook): se ela for maior que a versão de destino, os aparelhos param em "Atualize o app".
 
 ## 3. Venda offline rejeitada pelo servidor
 

@@ -22,7 +22,7 @@ Sistema de Ponto de Venda (PDV) e gestão de vendas multiempresa e multi-loja, p
 
 Monólito modular com camadas hexagonais (`dominio`, `aplicacao`, `infra`, `ui`) e API pública por camada (`publico/`), validado no CI pelo `dependency-cruiser` e `check:caminhos`:
 
-- `src/app/` — shell, rotas lazy, providers, gates (`VersionGate`, `EmpresaLojaGate`, `TermosGate`, `PermissaoGate`, `RecursoGate`, `ErrorBoundary`) e raízes de composição (app e sessão).
+- `src/app/` — shell, rotas lazy, providers, gates (`VersionGate`, `TermosGate`, `EmpresaLojaGate`, `ErrorBoundary`) e raízes de composição (app e sessão).
 - `src/plataforma/` — domínio comum (`Centavos`, `Bp`, `Result`, datas, eventos), acesso/permissões, assinatura/limites, alertas, registros de extensão, i18n (`pt-BR`), tenancy (`caminhos.ts`), adaptadores Firebase/memória/sync incremental e kit de UI acessível com CSS Modules + tokens.
 - `src/modulos/` — módulos independentes: `catalogo`, `estoque`, `origens`, `precificacao`, `promocoes`, `pagamentos`, `vendas`, `relatorios`, `equipe`, `empresa` e `admin`.
 - `scripts/` — emulador isolado por instância, semente anonimizada, gerador de regras (`scripts/rules`), migrações (`scripts/migrations`), auditorias (`scripts/audit`), operação/backup/cota (`scripts/ops`), deploy com trava (`scripts/deploy`) e administração (`scripts/admin`).
@@ -48,10 +48,11 @@ Monólito modular com camadas hexagonais (`dominio`, `aplicacao`, `infra`, `ui`)
    ```bash
    npm run emu
    ```
-3. (Opcional) Carregue a semente local anonimizada:
+3. Carregue a semente local anonimizada, no formato v2, que traz também uma empresa fictícia de duas lojas:
    ```bash
-   npm run emu:seed
+   npm run emu:seed -- --semente C:\Users\erick\crodiloja-dados\seed\teste-v2
    ```
+   Sem `--semente`, o comando carrega a `seed\teste`, congelada no formato antigo, que o app não abre (ela serve ao `npm run test:golden`).
 4. Em outro terminal, inicie o app apontando para o emulador:
    ```bash
    npm run dev

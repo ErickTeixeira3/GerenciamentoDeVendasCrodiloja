@@ -14,7 +14,7 @@ Contas compartilhadas são aceitas (D-48); cada operação registra o `uid` da c
 
 ## 2. Convidar uma pessoa nova (via app)
 
-1. Quem administra a equipe (`titular`, `gerente` da empresa ou `gerente` da loja para vendedores da própria loja) abre a seção **Equipe → Convidar**.
+1. Quem administra a equipe (`titular`, `gerente` da empresa ou `gerente` da loja para vendedores da própria loja) abre a seção **Equipe**, aba **Convites**, e toca em **Convidar por e-mail**.
 2. Informa o e-mail, o papel na empresa ou nas lojas e gera o link de convite (`/convite/{empresaId}/{conviteId}`).
 3. Envia o link à pessoa convidada (expira em 7 dias).
 4. Ao abrir o link, a pessoa entra com a conta do e-mail convidado e aceita o convite atomicamente: o documento `Membros/{uid}` é criado com as `permissoes` resolvidas no mesmo lote em que o convite muda para `aceito`. Contas sem convite aceito não têm acesso a nenhuma empresa (barradas pelo `EmpresaLojaGate` e pelas regras do Firestore).
@@ -44,6 +44,12 @@ npm run admin:plataforma -- listar --env <emulator|hml|prod>
 # Conceder ou revogar claim plataformaAdmin (simula por padrão)
 npm run admin:plataforma -- conceder --env <emulator|hml|prod> --uid <UID>
 npm run admin:plataforma -- revogar --env <emulator|hml|prod> --uid <UID>
+
+# Excluir uma conta para sempre (simula por padrão; antes, backup e a auditoria dela preservada: runbook de incidentes, §1)
+npm run admin:plataforma -- excluir-conta --env <emulator|hml|prod> --uid <UID>
+
+# Consultar a política de senha do projeto (somente leitura)
+npm run admin:plataforma -- politica-senha --env <emulator|hml|prod>
 
 # Aplicar no emulador/hml:
 npm run admin:plataforma -- conceder --env hml --uid <UID> --aplicar

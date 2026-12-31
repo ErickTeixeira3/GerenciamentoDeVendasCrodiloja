@@ -1,6 +1,6 @@
 // Parte de dados do módulo (F3-T08; D-72, D-73; plano §4.1 e §5.2). Só `app/` e `scripts/` importam este arquivo.
-// Na v1, o estoque fica dentro de `Produtos` (`estoque` e `estoquePorDeposito`); `Estoques`, `MovimentosEstoque` e
-// `Configuracoes/estoque` entram com o modelo v2 (F6-T01).
+// Na raiz (v1), o estoque ficava dentro de `Produtos` (`estoque` e `estoquePorDeposito`); virou `Estoques` e
+// `MovimentosEstoque` na F6.
 import {
   COLECAO_DE_DEPOSITOS,
   COLECAO_DE_ESTOQUES,

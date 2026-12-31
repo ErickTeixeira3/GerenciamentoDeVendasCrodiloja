@@ -293,6 +293,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0267](#r-0267) | 2026-12-31 | F15-T05.f | Comando `ops:versao-minima`, roteiro de rollback que funciona, backup repetível no mesmo dia, `main` e tags locais das releases R9 a R11 (AF-73); datas e números negativos certos no CSV (AF-74) | Não |
 | [R-0268](#r-0268) | 2026-12-31 | F15-T05.g | Promoção de tipo desconhecido não é aplicada nem trocada, evento de estoque publicado, documento de versão mais nova só para leitura, aviso no limite de vendas do mês e retirada do código usado só por testes (AF-76 a AF-78); D-107 a D-109 | Não |
 | [R-0269](#r-0269) | 2026-12-31 | F15-T05.h | As regras de criar empresa, criar e encerrar loja e das operações do admin saem da `infra` para a `aplicacao`; limite de lojas e de membros com teste; plano gravado por versão mais nova só para leitura (AF-75) | Não |
+| [R-0270](#r-0270) | 2026-12-31 | F15-T05.i | Conferência final: restauração completa de um backup ensaiada (DoD-05), `audit:tudo` com backup e E2E, testes das regras para exclusão e autoria (AF-80), documentos e runbooks conferidos (AF-79), fechamento dos 80 achados e relatório final refeito (AF-41); F15-T05 concluída | Não |
 
 ## Modelo de entrada
 
@@ -10212,3 +10213,44 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como reverter:** `git revert` do commit. Nenhum dado muda de formato.
 - **Limites conhecidos:** o aceite dos termos em `Usuarios/{uid}` (`src/plataforma/infra/usuario/repositorio.ts`) não passa pela trava do item 5, de propósito: ele só acrescenta o aceite, e a recusa impediria a pessoa de entrar.
 - **Pendências geradas:** nenhuma.
+
+## R-0270
+
+**2026-12-31 · F15-T05.i · Conferência final: restauração ensaiada, `audit:tudo`, documentos e relatório**
+
+- **Decisões e IDs:**
+  - F15-T05, subtarefa i, que conclui a F15-T05;
+  - AF-41, AF-79 e AF-80 (novo);
+  - DoD-01 a DoD-29; D-85;
+  - checklist: COMUM-02, DADOS-01, DADOS-03, DADOS-06, DADOS-08, PDVVEN-09 e PDVVEN-10.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0270)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios. Na produção, só leitura: um backup incremental (108 leituras), `ops:contas`, `ops:cota` e os cabeçalhos do Hosting.
+- **O que foi feito:**
+  1. **Restauração completa ensaiada (DoD-05).** O backup `2026-12-30-f15-completo` foi restaurado inteiro num emulador vazio, com `ops:restaurar --tudo`: 2.368 documentos em 5 lotes, 2.368 iguais na conferência, 14 segundos. Uma segunda simulação não achou nada a gravar.
+  2. **Achado novo, AF-80.** Nenhum teste provava que as regras v2 negam o `delete`, nem que negam o autor e a hora forjados. As regras já negavam.
+     - `tests/rules/v2/autoria.test.ts`, novo: criar, editar, excluir e auditar com outra conta, com a hora do aparelho ou mudando a criação são negados, numa entidade da empresa e numa da loja.
+     - `tests/rules/v2/isolamento.test.ts`: em cada coleção, e em `Sistema`, `Planos`, `Usuarios`, `ErrosApp` e `Empresas`, nem o titular nem o admin apagam.
+     - **Prova:** enfraqueci oito trechos do `firestore.rules`, um por vez, e os testes acusaram os oito. O arquivo voltou ao original.
+  3. **COMUM-02:** teste novo dos textos padrão da confirmação (`ConfirmDialog.test.tsx`).
+  4. **Documentos (AF-79):**
+     - runbooks de incidente, empresas, usuários e migração, e o README: telas, comandos e opções como são hoje;
+     - plano: avisos nas decisões revistas (D-82, D-84, D-85, D-86 e D-91) e os trechos do §4.1, §4.2, §4.8, §5.2, §5.5, §6.1 e §8 que não batiam com o código;
+     - MAPA: sete linhas que citavam funções que saíram;
+     - matriz: os títulos de teste do M8, do PDVVEN-09 e do PDVVEN-10, e os testes que provam COMUM-02, DADOS-01, DADOS-03, DADOS-06 e DADOS-08;
+     - diagnóstico: a janela dos depósitos;
+     - comentários de `src/app/modulos.ts`, dos `modulo.dados.ts` do estoque e das origens, e dos IDs `TAXDEP` errados em duas telas do estoque.
+  5. **Fechamento (DoD-29):** `08-auditoria-de-conformidade.md` §7, com a tarefa, a entrada e o teste ou a decisão de cada um dos 80 achados.
+  6. **Relatório final (AF-41):** `05-relatorio-final.md` refeito, com a evidência de cada DoD: 24 cumpridos e 5 que dependem do usuário. `06-revisao-seguranca.md` com os números de hoje.
+- **Mudança visível no app:** nenhuma. Em `src/`, só comentários e um teste.
+- **Impacto em dados de produção:** nenhum.
+- **Verificações:**
+  - `npm run audit:tudo -- --backup …\2026-12-31-f15-auditoria-final --com-e2e`: 10 de 10 aprovados: as 3 auditorias dos dados, `verify` (276 arquivos, 1.570 testes), `knip`, `check:registro`, gitleaks (240 commits, 0 vazamentos), `test:rules` (279 testes, 100% das 6.001 expressões), `test:integracao` (118) e `test:e2e` (116);
+  - `test:migracoes`: 12 testes; `test:golden`: 118 vendas, 0 diferenças;
+  - Lighthouse no celular, com o build local e o emulador no ar: desempenho de 92 a 96 em 3 rodadas, acessibilidade 100 e boas práticas 100, na tela de login;
+  - o `verify` roda de novo no pre-commit.
+- **Erro no caminho:** a primeira medição do Lighthouse foi descartada. Sem o emulador no ar, a página mostrava o aviso de falta dele, e não a tela de login.
+- **Dados de produção,** no backup do dia: `audit:schema`, 1.932 documentos v2 e 0 erros; `audit:invariantes`, 0 erros e 0 avisos; `audit:recalcular`, 0 diferenças.
+- **Como verificar:** `npm run test:rules`; `npm run audit:tudo -- --backup <pasta>`; o ensaio está em `docs/runbooks/backup-e-restauracao.md`, §4.
+- **Como reverter:** `git revert` do commit. São documentos, testes e comentários.
+- **Limites conhecidos:** `ops:restaurar` restaura o Firestore. As contas do Auth ficam no backup sem as senhas, e nenhum comando do projeto as recria na produção. O runbook de backup passou a dizer isso.
+- **Pendências geradas:** a F15-T06 (release R12), e as respostas da Q-39, da Q-40 e da Q-41.

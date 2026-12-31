@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { violacoesGraves } from '../../../../tests/suporte/axe';
 import { confirmDialog } from '../confirmacao/confirmar';
 import { ConfirmDialog } from './ConfirmDialog';
+import css from './ConfirmDialog.module.css';
 
 afterEach(cleanup);
 
@@ -56,5 +57,25 @@ describe('ConfirmDialog', () => {
     await expect(a).resolves.toBe(false);
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Fechar' })));
     await expect(b).resolves.toBe(false);
+  });
+
+  it('sem textos no pedido, usa os padrões, em vermelho', async () => {
+    render(<ConfirmDialog />);
+    let resposta: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      resposta = confirmDialog({});
+    });
+    expect(screen.getByRole('dialog', { name: 'Confirmação' })).toHaveAccessibleDescription(
+      'Tem certeza que deseja prosseguir?',
+    );
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeTruthy();
+    const confirmar = screen.getByRole('button', { name: 'Confirmar' });
+    expect(confirmar).toHaveClass(css.perigo!);
+    act(() => fireEvent.click(confirmar));
+    await expect(resposta).resolves.toBe(true);
+
+    act(() => void confirmDialog({ danger: false }));
+    expect(screen.getByRole('button', { name: 'Confirmar' })).not.toHaveClass(css.perigo!);
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Cancelar' })));
   });
 });

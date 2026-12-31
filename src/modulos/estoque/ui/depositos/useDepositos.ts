@@ -1,4 +1,4 @@
-// As gravações do modal de depósitos (F5-T05.e; antes `DepositosModal.jsx` 34-183; TAXDEP-07 a TAXDEP-12): criar (o
+// As gravações do modal de depósitos (F5-T05.e; antes `DepositosModal.jsx` 34-183; TAXDEP-05 a TAXDEP-07): criar (o
 // primeiro é sempre o padrão), a criação rápida do principal, renomear, tornar padrão (todos num lote só), excluir
 // (o repositório desliga as origens no último lote da exclusão, F11-T07.a) e ligar uma origem a um depósito.
 import { useState } from 'react';

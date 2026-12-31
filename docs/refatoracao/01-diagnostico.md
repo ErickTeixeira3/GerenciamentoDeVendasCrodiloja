@@ -919,7 +919,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **TAXDEP-03** Renomear inline com ✓ e ✕. Toast "Categoria atualizada!". **Mudou na F7-T10 (R-0151):** o nome repetido mostra o aviso "Já existe…", sem impedir de salvar.
 - [ ] **TAXDEP-04** Excluir: confirmação; se houver produtos vinculados, mostra "ATENÇÃO: Existem N produto(s)…". Soft delete; o produto mantém o id órfão.
 
-**DepositosModal** (z-index 65; o estado persiste entre aberturas)
+**DepositosModal** (z-index 65; o estado persiste entre aberturas). **Mudou na F5-T05 (R-0114):** a janela é montada ao abrir, e o que foi digitado sem salvar não volta na próxima abertura.
 - [ ] **TAXDEP-05** Criar: nome obrigatório ("Informe o nome do depósito!") e descrição.
   - Checkbox "Definir como Depósito Principal": forçado e desabilitado no primeiro depósito.
   - "Criar Depósito Principal Automático" quando a lista está vazia.

@@ -11,8 +11,8 @@
 |---|---|
 | [02-plano.md](02-plano.md) | Referência do que devia ser feito. As fases F11 a F15 corrigem os achados daqui |
 | [REGISTRO.md](REGISTRO.md) | Referência do que foi declarado como feito |
-| [05-relatorio-final.md](05-relatorio-final.md) | Evidência dos DoD; parte dela é contestada aqui (AF-41) |
-| [04-matriz-verificacao.md](04-matriz-verificacao.md) | Ligação do checklist aos testes; parte dela é contestada aqui (AF-45) |
+| [05-relatorio-final.md](05-relatorio-final.md) | Evidência dos DoD. A versão de 2026-12-18 é contestada aqui (AF-41); a de hoje foi refeita na F15-T05.i |
+| [04-matriz-verificacao.md](04-matriz-verificacao.md) | Ligação do checklist aos testes. Os erros apontados aqui (AF-45) foram corrigidos na F15-T04 |
 
 ---
 
@@ -30,6 +30,8 @@
 - **Nada foi alterado** no código, nos dados ou na produção durante a auditoria.
 
 ## 2. Veredito
+
+> **Situação em 2026-12-31 (R-0270):** as fases F11 a F15 corrigiram os achados. O fechamento de cada um está no §7. O texto abaixo é o veredito de 2026-12-21.
 
 **A refatoração não foi concluída por completo.** A estrutura do plano existe, e passam os tipos, as camadas, o lint e a conferência do gerador de regras. Mas:
 - algumas tarefas marcadas como concluídas deixaram partes sem fazer, e nenhuma entrada do REGISTRO diz isso (§3.3);
@@ -740,7 +742,15 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
 
 **AF-79 · Documentos que ainda não batem com o código.**
 - **Onde:** comandos, rótulos e releases nos runbooks e no README; sete linhas do MAPA que citam funções que saíram; dois títulos de teste na matriz; o `DepositosModal` no diagnóstico; testes que não provam o item inteiro (SHELL-29, SHELL-32, SHELL-35, DADOS-01, DADOS-03, DADOS-06, DADOS-08 e COMUM-02); e pontos do plano (§4.1, §4.2, §4.8, §5.2, §5.4, §5.5, §8 e as decisões revistas sem aviso).
-- **Tarefa:** F15-T05.i, com a restauração completa de um backup v2 no emulador (DoD-05), que nunca foi ensaiada.
+- **Tarefa:** F15-T05.i, com a restauração completa de um backup v2 no emulador (DoD-05), que nunca foi ensaiada. **Corrigido (R-0270).**
+
+### 3.8 Achado da conferência final (2026-12-31, F15-T05.i, R-0270)
+
+**AF-80 · Nenhum teste das regras prova que apagar é negado, nem que o autor e a hora não podem ser forjados.**
+- **Onde:** `tests/rules/v2/`. O `delete` só era testado na raiz v1, e nenhum caso gravava com o UID de outra conta ou com a hora do aparelho. As regras já negavam os dois; faltava a prova.
+- **Contraria:** DoD-06 e DoD-10; plano §5.5.
+- **Efeito:** nenhum hoje. Uma mudança nas regras poderia liberar os dois sem que nenhum teste acusasse.
+- **Tarefa:** F15-T05.i. **Corrigido (R-0270):** `tests/rules/v2/autoria.test.ts` e os casos "ninguém apaga" de `isolamento.test.ts`. Com cada uma de oito regras enfraquecida de propósito, os testes falham.
 
 ## 4. Interpretações registradas
 
@@ -815,4 +825,93 @@ Não reabra estes pontos sem um fato novo:
 | F15-T05.f | AF-73, AF-74 |
 | F15-T05.g | AF-76 a AF-78 |
 | F15-T05.h | AF-75 |
-| F15-T05.i | AF-41, AF-79 e a conferência de todos (DoD-29) |
+| F15-T05.i | AF-41, AF-79, AF-80 e a conferência de todos (DoD-29) |
+
+## 7. Fechamento (2026-12-31, F15-T05.i, R-0270)
+
+Um achado por linha: a tarefa e a entrada que o fecharam, e o teste ou a decisão que o prova (DoD-29). Um script conferiu que cada teste e cada entrada citados existem. **Todos estão fechados, menos dois restos:**
+- **AF-71:** a leitura do estoque de outra loja da mesma empresa espera a resposta da Q-40;
+- **AF-78:** faltam o teste com leitor de tela, que vai na UAT (F15-T06), e os textos dos Termos e da Política (Q-41).
+
+| Achado | Tarefa | Entrada | Fechado por |
+|---|---|---|---|
+| AF-01 | F11-T01 | R-0185 | `tests/rules/v2/restauracao.test.ts`; `tests/integracao/correcoesF11.test.ts`; D-87 |
+| AF-02 | F11-T02 | R-0198 | `tests/integracao/correcoesF11Estoque.test.ts`; D-88 |
+| AF-03 | F11-T03 | R-0186 | `src/modulos/vendas/ui/vendasPendentes.test.ts` |
+| AF-04 | F11-T04 | R-0187, R-0189 | `src/modulos/vendas/dominio/edicao/edicaoV2Legado.test.ts` |
+| AF-05 | F11-T04 | R-0189 | `src/modulos/vendas/ui/historico/editar/EditarVendaModal.correcoes.test.tsx` |
+| AF-06 | F11-T05 | R-0195 | `src/plataforma/infra/sync/sincronizacaoIncremental.test.ts` |
+| AF-07 | F11-T06 | R-0190 | `src/modulos/vendas/dominio/semRegra.test.ts`; `tests/unidade/diferencial/semRegra.test.ts` |
+| AF-08 | F11-T07 | R-0199 | `src/modulos/estoque/infra/exclusaoDoDepositoV2.test.ts`; D-95 e D-96 |
+| AF-09 | F11-T07 | R-0197 | `tests/unidade/empresaV2.test.ts`; `scripts/admin/empresa.test.ts` |
+| AF-10 | F11-T07 | R-0196 | `tests/unidade/catalogoV2.test.ts` |
+| AF-11 | F11-T08 | R-0192, R-0193 | `src/app/recarga.test.ts`; `tests/e2e/shell.spec.ts` |
+| AF-12 | F12-T06 | R-0207 | `tests/integracao/usuario.test.ts` |
+| AF-13 | F11-T09 | R-0194 | `scripts/build/versao.test.ts`; `src/app/gates/VersionGate.test.tsx`; D-86 |
+| AF-14 | F12-T01 | R-0203 | `tests/rules/v2/lojas.test.ts`; D-89 |
+| AF-15 | F12-T02 | R-0202 | `tests/rules/v2/conferencia.test.ts` |
+| AF-16 | F12-T03 | R-0204 | `src/modulos/equipe/aplicacao/salvarMembro.test.ts`; `tests/rules/v2/equipe.test.ts`; D-93 |
+| AF-17 | F12-T04 | R-0206 | `tests/e2e/somenteLeitura.spec.ts`; O resto foi o AF-66 |
+| AF-18 | F12-T04 | R-0206 | `src/app/acompanharMembro.test.ts` |
+| AF-19 | F12-T05 | R-0208 | `tests/e2e/convite.spec.ts`; `tests/rules/v2/conviteAceite.test.ts`; D-90 |
+| AF-20 | F12-T06 | R-0207 | `tests/e2e/acessoDaPlataforma.spec.ts` |
+| AF-21 | F12-T06 | R-0207 | `src/app/gates/EmpresaLojaGate.test.tsx` |
+| AF-22 | F12-T07 | R-0205 | `src/plataforma/infra/errosApp/repositorio.test.ts` |
+| AF-23 | F12-T07 | R-0205 | `scripts/rules/regras.test.ts` |
+| AF-24 | F12-T07 | R-0205 | `tests/rules/v2/equipeDaLoja.test.ts`; `tests/e2e/equipeDaLoja.spec.ts`; D-94 |
+| AF-25 | F13-T01 a T07 | R-0213 a R-0219 | `tests/unidade/vendasV2.test.ts`; `src/modulos/vendas/infra/vendaDoHistorico.test.ts`; D-97 |
+| AF-26 | F14-T01 | R-0224 | `src/plataforma/infra/leituraConferida.test.ts`; `src/plataforma/infra/esquemas/formato.test.ts`; D-100 |
+| AF-27 | F13-T05 | R-0217 | `src/modulos/vendas/ui/carrinho.test.ts`; `tests/integracao/casosDeUso.test.ts` |
+| AF-28 | F14-T03 | R-0231 a R-0234 | `tests/integracao/limites.test.ts`; `tests/e2e/limites.spec.ts`; D-102 |
+| AF-29 | F14-T02 | R-0226 a R-0230 | `tests/extensao/extensao.test.tsx`; `src/app/composicao.test.ts` |
+| AF-30 | F14-T04 | R-0235 a R-0239 | `tests/e2e/custoDeLeituras.spec.ts`; D-91 e D-105 |
+| AF-31 | F14-T05 | R-0240 a R-0242 | `tests/integracao/falhasDeLeitura.test.ts`; O resto foi o AF-62 |
+| AF-32 | F13-T04, F14-T06 | R-0216, R-0243 a R-0246 | `src/modulos/catalogo/dominio/disponibilidade.test.ts`; `tests/extensao/importacaoDePlanilha.test.ts`; D-101 e D-103 |
+| AF-33 | F13-T07, F14-T07 | R-0219, R-0247 a R-0250 | `tests/unidade/vendasPorPortas.test.ts`; `src/modulos/catalogo/aplicacao/produtos.test.ts`; D-104; O resto foi o AF-75 |
+| AF-34 | F13-T07 | R-0219 | `npm run knip`, sem a máscara, no CI |
+| AF-35 | F15-T01 | R-0252, R-0253 | `tests/integracao/contrato.test.ts`; `tests/integracao/fluxosRecusados.test.ts`; D-106 |
+| AF-36 | F15-T02 | R-0254 a R-0256 | `scripts/audit/tudo.test.ts`; `tests/integracao/exportacao.test.ts`; D-106 |
+| AF-37 | F15-T03 | R-0257 a R-0260 | `tests/e2e/acessibilidadeDasJanelas.spec.ts`; `tests/e2e/teclado.spec.ts`; D-106 |
+| AF-38 | F11-T06 | R-0190 | `src/modulos/relatorios/dominio/resumoDoDia.test.ts` |
+| AF-39 | F15-T04 | R-0261 | D-92; Documento: texto devolvido |
+| AF-40 | F15-T04 | R-0261 | Documento: entrada de correção |
+| AF-41 | F15-T05.i | R-0270 | Documento: `05-relatorio-final.md` refeito |
+| AF-42 | F15-T04 | R-0261 | Documento: plano |
+| AF-43 | F15-T04, F15-T05.i | R-0261, R-0270 | Documento: revisão de segurança |
+| AF-44 | F15-T04 | R-0261 | Documento: modelo de dados |
+| AF-45 | F15-T04 | R-0261 | Documento: matriz, com cada teste citado conferido por busca |
+| AF-46 | F15-T04 | R-0261 | Documento: MAPA, com cada destino conferido por busca |
+| AF-47 | F15-T04 | R-0261 | Documento: diagnóstico e AGENTS |
+| AF-48 | F14-T02 | R-0225 | `src/plataforma/tenancy/caminhos.test.ts`; `tests/unidade/adminV2.test.ts` |
+| AF-49 | F14-T03 | R-0231 | `tests/rules/v2/usoDoPlano.test.ts`; D-102 |
+| AF-50 | F14-T04 | R-0235, R-0237, R-0238 | `src/modulos/vendas/infra/consultaVendasV2.test.ts`; `tests/e2e/custoDeLeituras.spec.ts`; D-105 |
+| AF-51 | F14-T05 | R-0240 a R-0242 | `tests/integracao/falhasDeLeitura.test.ts`; `tests/unidade/adminV2.test.ts`; O resto foi o AF-62 |
+| AF-52 | F14-T06 | R-0243 | `src/modulos/vendas/dominio/registrosDeVendas.test.ts`; `tests/extensao/edicaoV2.test.ts` |
+| AF-53 | F14-T07 | R-0247, R-0250 | `src/plataforma/infra/empresaGravada.test.ts`; `tests/unidade/vendasPorPortas.test.ts`; D-104 |
+| AF-54 | F15-T03 | R-0257 | `tests/e2e/produtos.spec.ts` |
+| AF-55 | F15-T02 | R-0256 | `tests/integracao/empresaPorScript.test.ts` |
+| AF-56 | F15-T02 | R-0255 | `tests/integracao/exportacao.test.ts` |
+| AF-57 | F15-T03 | R-0258 | `tests/e2e/produtos.spec.ts` |
+| AF-58 | F15-T03 | R-0260 | `tests/e2e/acessibilidadeDasJanelas.spec.ts`; O degradê dos três botões principais espera a Q-39 |
+| AF-59 | F15-T04 | R-0261 | Documento: checklist e modelo de dados |
+| AF-60 | F15-T05.b | R-0263 | `src/modulos/vendas/dominio/edicao/edicaoV2Legado.test.ts` |
+| AF-61 | F15-T05.b | R-0263 | `src/modulos/estoque/ui/slots/SlotDefinirEstoque.test.tsx`; `src/modulos/vendas/ui/historico/editar/EditarVendaModal.correcoes.test.tsx` |
+| AF-62 | F15-T05.c | R-0264 | `tests/integracao/falhasDeLeitura.test.ts`; `src/plataforma/infra/leituraFirestore.test.ts` |
+| AF-63 | F15-T05.c | R-0264 | `src/modulos/vendas/infra/consultaVendasV2.test.ts`; `tests/e2e/custoDeLeituras.spec.ts` |
+| AF-64 | F15-T05.d | R-0265 | `tests/e2e/appInstalado.spec.ts` |
+| AF-65 | F15-T05.d | R-0265 | `tests/e2e/appInstalado.spec.ts` |
+| AF-66 | F15-T05.d | R-0265 | `tests/e2e/somenteLeitura.spec.ts`; `src/app/acompanharSituacao.test.ts` |
+| AF-67 | F15-T05.d | R-0265 | `tests/e2e/falhasDeTela.spec.ts` |
+| AF-68 | F15-T05.b | R-0263 | `tests/e2e/pdv.spec.ts`; `src/modulos/vendas/ui/vendasPendentes.test.ts` |
+| AF-69 | F15-T05.d | R-0265 | `tests/e2e/fase8.spec.ts`; `src/modulos/vendas/ui/historico/editar/EditarVendaModal.test.tsx` |
+| AF-70 | F15-T05.d | R-0265 | `tests/e2e/trocaDeLoja.spec.ts` |
+| AF-71 | F15-T05.e | R-0266 | `tests/rules/v2/conferencia.test.ts`; `src/modulos/estoque/infra/repositoriosV2.test.ts`; **Aberto** só na leitura do estoque de outra loja, que espera a Q-40 e não tem efeito com uma loja só |
+| AF-72 | F15-T05.e | R-0266 | `scripts/audit/lib/auditoria.test.ts`; `tests/unidade/coberturaDasRegras.test.ts` |
+| AF-73 | F15-T05.f | R-0267 | `scripts/ops/versao-minima.test.ts`; `scripts/ops/lib/pastas.test.ts` |
+| AF-74 | F15-T05.f | R-0267 | `src/modulos/empresa/dominio/exportacao.test.ts` |
+| AF-75 | F15-T05.h | R-0269 | `src/modulos/empresa/aplicacao/lojas.test.ts`; `tests/integracao/limites.test.ts` |
+| AF-76 | F15-T05.g | R-0268 | `src/modulos/estoque/infra/eventosDoEstoqueV2.test.ts`; `src/modulos/vendas/dominio/checkout/checkoutV2.test.ts`; D-107 e D-108 |
+| AF-77 | F15-T05.g | R-0268 | Código removido; `npm run knip` e uma busca |
+| AF-78 | F15-T05.g | R-0268 | `src/plataforma/infra/repositorioBaseV2.test.ts`; `src/modulos/empresa/ui/TelaDaEmpresa.test.tsx`; D-107 e D-109; **Aberto** no teste com leitor de tela, que vai na UAT (F15-T06), e nos textos dos termos (Q-41) |
+| AF-79 | F15-T05.i | R-0270 | `src/plataforma/ui/componentes/ConfirmDialog.test.tsx`; Documentos, e a restauração completa ensaiada |
+| AF-80 | F15-T05.i | R-0270 | `tests/rules/v2/autoria.test.ts`; `tests/rules/v2/isolamento.test.ts` |

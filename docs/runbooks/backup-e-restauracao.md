@@ -72,6 +72,10 @@ npm run emu:exportar
 
 `ops:restaurar` **simula por padrão** (nunca apaga documentos existentes e grava com pré-condição `updateTime`/`exists:false` em lotes de até 500 operações).
 
+**Ensaiada em 2026-12-31 (R-0270):** o backup completo da produção, restaurado inteiro num emulador vazio, voltou com os 2.368 documentos iguais, em 14 segundos.
+
+**O que ela não traz:** as contas de acesso (Auth). O backup guarda a lista delas sem as senhas, e nenhum comando do projeto as recria na produção. O Hosting e as regras voltam pelo runbook [Deploy e Rollback](deploy-e-rollback.md#4-rollback).
+
 ### No emulador (ensaio)
 ```bash
 # Simulação (tudo ou filtrando por --colecao)
