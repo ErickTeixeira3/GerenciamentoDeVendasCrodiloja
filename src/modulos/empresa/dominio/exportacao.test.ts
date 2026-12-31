@@ -40,6 +40,14 @@ describe('empresa/dominio/exportacao (F8-T10, E-28)', () => {
     expect(csv).toBe('\uFEFFid;nome\r\n1;Botton');
   });
 
+  it('[AF-74] número negativo sai como número, data sem aspas, e só o texto ganha a proteção contra fórmulas', () => {
+    expect(escaparCelulaCsv(-150)).toBe('-150');
+    expect(escaparCelulaCsv('-150')).toBe("'-150");
+    const data = new Date('2026-12-31T12:00:00Z');
+    expect(escaparCelulaCsv(data)).toBe('2026-12-31T12:00:00.000Z');
+    expect(escaparCelulaCsv({ toDate: () => data })).toBe('2026-12-31T12:00:00.000Z');
+  });
+
   it('serializa JSON com datas ISO e gera planilhas apenas para coleções com documentos', () => {
     const data = new Date('2026-12-17T12:00:00Z');
     const pacote: PacoteDeExportacao = {

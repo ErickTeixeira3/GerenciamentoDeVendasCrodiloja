@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { apagarPastaTemporaria, pastaTemporaria } from '../../../tests/suporte/pastaTemporaria';
-import { criarPastaNova, exigirPastaSegura, RAIZ_DO_REPOSITORIO } from './pastas.mjs';
+import { criarPastaNova, exigirPastaSegura, pastaLivre, RAIZ_DO_REPOSITORIO } from './pastas.mjs';
 
 describe('exigirPastaSegura', () => {
   it('recusa uma pasta dentro do repositório', () => {
@@ -32,5 +32,15 @@ describe('criarPastaNova', () => {
     const pasta = path.join(temporaria, 'backup-1');
     expect(criarPastaNova(pasta)).toBe(pasta);
     expect(() => criarPastaNova(pasta)).toThrow('A pasta já existe e não será sobrescrita');
+  });
+
+  it('[AF-73] pastaLivre: a pasta pedida, ou a próxima com número quando ela já existe', () => {
+    temporaria = pastaTemporaria();
+    const pasta = path.join(temporaria, '2026-12-31-pre-deploy-abc1234');
+    expect(pastaLivre(pasta)).toBe(pasta);
+    criarPastaNova(pasta);
+    expect(pastaLivre(pasta)).toBe(`${pasta}-2`);
+    criarPastaNova(`${pasta}-2`);
+    expect(pastaLivre(pasta)).toBe(`${pasta}-3`);
   });
 });

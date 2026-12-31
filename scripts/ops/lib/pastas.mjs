@@ -24,6 +24,16 @@ export function exigirPastaSegura(pasta) {
   return absoluta;
 }
 
+/**
+ * A pasta pedida ou, se ela já existir, a primeira livre com `-2`, `-3`… no fim (F15-T05.f, AF-73): repetir um deploy no
+ * mesmo dia faz outro backup, sem tocar no anterior.
+ */
+export function pastaLivre(pasta) {
+  let livre = pasta;
+  for (let n = 2; fs.existsSync(livre); n++) livre = `${pasta}-${n}`;
+  return livre;
+}
+
 /** Cria uma pasta nova; recusa se ela já existir, para nunca sobrescrever um backup. */
 export function criarPastaNova(pasta) {
   if (fs.existsSync(pasta)) throw new Error(`A pasta já existe e não será sobrescrita: ${pasta}`);

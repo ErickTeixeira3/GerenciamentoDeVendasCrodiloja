@@ -290,6 +290,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0264](#r-0264) | 2026-12-30 | F15-T05.c | Sem rede, uma consulta falha com o motivo, em vez de trazer só o que está no aparelho (AF-62); com filtros combinados, o histórico ouve as vendas do período e uma venda nova custa 2 leituras (AF-63) | Não |
 | [R-0265](#r-0265) | 2026-12-30 | F15-T05.d | "Atualizar agora" traz a versão nova no app instalado (AF-64), a abertura sem rede tem teste (AF-65), a situação da empresa chega à sessão aberta (AF-66), "Tentar de novo" baixa a parte que falhou (AF-67), textos (AF-69) e "Trocar de loja" (AF-70) | Não |
 | [R-0266](#r-0266) | 2026-12-31 | F15-T05.e | O movimento de estoque só vale com o saldo do depósito dele, e o histórico do produto mostra só os depósitos da loja (AF-71); `audit:schema` e `audit:invariantes` acusam valor desconhecido, coleção não declarada e referência órfã, e o `test:rules` exige 100% (AF-72) | Não |
+| [R-0267](#r-0267) | 2026-12-31 | F15-T05.f | Comando `ops:versao-minima`, roteiro de rollback que funciona, backup repetível no mesmo dia, `main` e tags locais das releases R9 a R11 (AF-73); datas e números negativos certos no CSV (AF-74) | Não |
 
 ## Modelo de entrada
 
@@ -10068,3 +10069,47 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como reverter:** `git revert` do commit. Nenhum dado muda de formato. Se as regras já estiverem publicadas, republicar as anteriores (`docs/runbooks/deploy-e-rollback.md` §4.2).
 - **Limites conhecidos:** a leitura do estoque de outra loja da mesma empresa continua aberta aos membros nas regras. É a Q-40, sem efeito com uma loja só.
 - **Pendências geradas:** nenhuma.
+
+## R-0267
+
+**2026-12-31 · F15-T05.f · O rollback, a versão mínima, a `main` e o CSV**
+
+- **Decisões e IDs:**
+  - F15-T05, subtarefa f;
+  - AF-73 e AF-74;
+  - D-04, D-40, D-76, D-86 e D-99; DoD-23; plano §9 e §12; E-28.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0267)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emulador próprio (instância 3, `demo-t05f`, semente `teste-v2`). Na homologação e na produção, só leitura do `Sistema/app`: a versão mínima é `2.0.2` nas duas.
+- **O que foi feito:**
+  1. **Comando para a versão mínima (AF-73).** `npm run ops:versao-minima -- --env emulator|hml|prod` mostra o `Sistema/app.versaoMinimaApp`. Com `--para <x.y.z>` ou `--para nenhuma`, simula e mostra o código de confirmação; só grava com `--confirmar <código>`. A R9 e a R10 usaram um script de rascunho.
+     - Recusa uma versão maior que a do `package.json`, que nenhum aparelho teria.
+     - Grava com o `updateTime` lido como pré-condição, `versao` + 1 e `atualizadoEm`. Os outros campos ficam como estavam.
+     - Na produção, exige `--backup-antes`, com um backup completo de no máximo 60 minutos, e o protocolo do AGENTS.md §6.
+  2. **Roteiro de rollback corrigido (AF-73),** em `docs/runbooks/deploy-e-rollback.md`:
+     - conferir a versão mínima antes de voltar, e baixá-la se for maior que a versão de destino;
+     - as regras voltam a partir do commit anterior (`git checkout --detach`). O roteiro antigo deixava a cópia de trabalho suja, e o `deploy:prod` recusaria;
+     - o Hosting volta antes das regras;
+     - um índice novo é publicado antes, e só com ele `READY` vai o resto;
+     - as versões das releases acertadas: R11 = `2.0.3` e R12 = `2.1.0`;
+     - aviso: até a v2.0.3, "Atualizar agora" não troca a versão no app instalado (AF-64). A versão mínima só pode passar da `2.0.3` depois que os tablets estiverem na `2.1.0`.
+  3. **Backup repetível no mesmo dia (AF-73).** Se a pasta `<dia>-<rótulo>` já existe, o `backup:prod` usa `-2`, `-3`… no fim (`pastaLivre`, em `scripts/ops/lib/pastas.mjs`). Antes, repetir o deploy do mesmo commit no mesmo dia parava ali. Nenhum backup é sobrescrito.
+  4. **`main` e tags das releases (AF-73), só no repositório local:**
+     - a `main` avançou de `515c233` (v2.0.0) para `02f5299` (v2.0.3), sem conflito, porque era ancestral;
+     - tags criadas: `prod-20261222-1` (`dbec3a5`, R9), `prod-20261222-2` (`47fda34`, R10) e `prod-20261228-1` (`02f5299`, R11);
+     - nada foi enviado ao `origin` (D-40).
+  5. **CSV da exportação (AF-74).** Uma data sai como `2026-12-31T12:00:00.000Z`, sem aspas, e um número negativo, como número. A proteção contra fórmulas continua no texto, que alguém digitou. O JSON não mudou.
+- **Mudanças visíveis no app:** as planilhas da exportação (item 5).
+- **Impacto em dados de produção:** nenhum.
+- **Testes novos:**
+  - `scripts/ops/versao-minima.test.ts` (6 casos): mostrar, simular e gravar com a pré-condição, baixar e `nenhuma`, as recusas, o backup exigido na produção e a gravação recusada;
+  - `scripts/ops/lib/pastas.test.ts` › [AF-73] pastaLivre;
+  - `src/modulos/empresa/dominio/exportacao.test.ts` › [AF-74] número negativo sai como número, data sem aspas.
+- **Testes mudados:** nenhum.
+- **Verificações:**
+  - no emulador: mostrar (`2.0.2`), simular, recusar um código errado, gravar (`2.0.3`, com `versao` + 1), recusar o código já usado e recusar a `9.0.0`;
+  - Vitest de `scripts/ops` e `src/modulos/empresa`: 211 aprovados;
+  - `typecheck`, `lint:base`, `check:tamanho`, `check:dependencias`, `knip` e `check:registro`: ok; o `verify` roda no pre-commit.
+- **Não rodado:** E2E, integração e regras, porque a mudança não toca neles. O `backup:prod` real não foi repetido com o nome já usado; o teste cobre a escolha da pasta.
+- **Como verificar:** `npm run ops:versao-minima -- --env hml` e `git tag -l "prod-*"`.
+- **Como reverter:** `git revert` do commit. As tags saem com `git tag -d`, e a `main` volta com `git branch -f main 515c233`.
+- **Pendências geradas:** o `versaoMinimaApp` da produção não pode subir na R12 (F15-T06) antes de os tablets se atualizarem.

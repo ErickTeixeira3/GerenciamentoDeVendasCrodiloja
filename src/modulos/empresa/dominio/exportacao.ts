@@ -66,15 +66,15 @@ export function exportarParaJson(pacote: PacoteDeExportacao): string {
   return JSON.stringify(normalizarValor(pacote), null, 2);
 }
 
-/** Escapa uma célula CSV (RFC 4180 com separador `;` e proteção contra injeção de fórmulas em planilhas). */
+/**
+ * Escapa uma célula CSV (RFC 4180 com separador `;`). A proteção contra fórmulas vale para o texto, que alguém digitou: um
+ * número negativo sai como número, e uma data, como o texto dela, sem aspas (F15-T05.f, AF-74).
+ */
 export function escaparCelulaCsv(valor: unknown): string {
   if (valor === null || valor === undefined) return '';
-  let texto =
-    typeof valor === 'string'
-      ? valor
-      : typeof valor === 'number' || typeof valor === 'boolean'
-        ? String(valor)
-        : JSON.stringify(normalizarValor(valor));
+  if (typeof valor === 'number' || typeof valor === 'boolean') return String(valor);
+  const simples = normalizarValor(valor);
+  let texto = typeof simples === 'string' ? simples : JSON.stringify(simples);
   if (/^[=+\-@\t\r]/.test(texto)) texto = `'${texto}`;
   if (/[;"\r\n]/.test(texto)) return `"${texto.replace(/"/g, '""')}"`;
   return texto;

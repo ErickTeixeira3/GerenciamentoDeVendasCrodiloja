@@ -702,12 +702,12 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
   - `scripts/deploy/publicar.mjs`: repetir o deploy do mesmo commit no mesmo dia falha, porque a pasta do backup já existe;
   - a `main` local está na v2.0.0, e as releases R9 a R11 não têm a tag `prod-AAAAMMDD-n`.
 - **Contraria:** plano §9 e §12; D-04, D-76 e D-86; DoD-23.
-- **Tarefa:** F15-T05.f.
+- **Tarefa:** F15-T05.f. **Corrigido (R-0267).**
 
 **AF-74 · Na exportação em CSV, as datas saem com aspas e os números negativos viram texto.**
 - **Onde:** `src/modulos/empresa/dominio/exportacao.ts` (`escaparCelulaCsv`). O JSON está certo.
 - **Contraria:** F8-T10.
-- **Tarefa:** F15-T05.f.
+- **Tarefa:** F15-T05.f. **Corrigido (R-0267).**
 
 **AF-75 · As regras de empresa e de admin continuam na `infra`** (resto do AF-33).
 - **Onde:** criar e encerrar loja (`empresa/infra/repositoriosV2.ts`), criar empresa (`criadorDeEmpresaV2.ts`) e as operações do admin (`admin/infra/repositoriosV2.ts`). A recusa pelo limite do plano ao criar loja e ao ativar membro não tem teste no app.

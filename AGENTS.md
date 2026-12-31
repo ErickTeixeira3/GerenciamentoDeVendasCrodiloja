@@ -158,6 +158,7 @@ Faça isto para **cada** mudança (código, configuração, dados, infraestrutur
 | `npm run audit:schema`, `audit:invariantes`, `audit:recalcular` e `audit:tudo` | Já (F6-T04, R-0131; F10-T03, R-0179). Rodam sobre um backup local. O `audit:tudo` usa o mais recente e falha se não houver nenhum; sem os dados, só com `-- --sem-dados` (F15-T02, R-0254) |
 | `npm run hml:configurar` e `hml:contas` | Já (F0-T08, R-0025). Só tocam o `crodiloja-hml`, por uma lista fechada. O `hml:contas` cria as contas da semente com a senha de `CRODILOJA_HML_SENHA`, que nunca é gravada |
 | `npm run ops:restaurar` | Já (F0-T03, R-0017; R-0025: origem `--semente` e destino `hml`). Simula por padrão e só grava com `--confirmar <código>`. Na produção, exige `--backup-antes` e o protocolo do §6 |
+| `npm run ops:versao-minima` | Já (F15-T05.f, R-0267). Mostra o `Sistema/app.versaoMinimaApp` do ambiente (`--env emulator\|hml\|prod`). Com `--para <x.y.z>` ou `nenhuma`, simula, e só grava com `--confirmar <código>`. Na produção, exige `--backup-antes` e o protocolo do §6. Quando subir e quando baixar: `docs/runbooks/deploy-e-rollback.md` §4.3 |
 | `npm run deploy:hml`, `npm run deploy:prod` (com `-- --so <alvos>`; padrão: hosting, regras e índices) | Já (F0-T11, R-0026). O predeploy do `firebase.json` faz o build no modo do projeto. O `deploy:prod` só publica um commit, com `--confirmar <código>` (protocolo do §6); lê a versão de rollback e roda o `backup:prod` antes. Um `firebase deploy` direto na produção é barrado pelo predeploy |
 
 **Credenciais**

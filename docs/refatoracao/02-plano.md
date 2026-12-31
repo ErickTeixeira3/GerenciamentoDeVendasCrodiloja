@@ -2584,7 +2584,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T05.g:** os encaixes de extensão, as sobras e as promessas sem código (AF-76 a AF-78);
     - **T05.h:** as regras de empresa e de admin na `aplicacao` (AF-75);
     - **T05.i:** os documentos, a restauração ensaiada, o `audit:tudo` e o relatório final (AF-41, AF-79).
-  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265; T05.e: R-0266).
+  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265; T05.e: R-0266; T05.f: R-0267).
 - **F15-T06 · Release R12 (`v2.1.0`), UAT e fechamento** (DoD-24; R11 até a D-99).
   - Roteiro do §9:
     1. roteiro de UAT (`07-roteiro-uat-final.md`) atualizado com os fluxos corrigidos;
@@ -2637,7 +2637,8 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
 **Rollback**
 - **Hosting:** republicar a versão anterior pela API de releases (a IA faz, com confirmação) ou pelo console (Hosting → histórico → Reverter). A versão anterior fica sempre no REGISTRO.
   - Exemplo: no R-0003, a versão de rollback é `39964d4e00eab0fe`.
-- **Regras:** fazer de novo o deploy do arquivo da tag anterior.
+  - Antes, conferir a versão mínima: se ela for maior que a versão para a qual o app volta, baixá-la com `npm run ops:versao-minima` (R-0267). Senão, os aparelhos param em "Atualize o app".
+- **Regras:** fazer de novo o deploy a partir do commit da tag anterior, porque o `deploy:prod` só publica um commit (passos em `docs/runbooks/deploy-e-rollback.md` §4.2). O Hosting volta antes das regras.
 - **Virada da F6:** reversão do §6.1 (F6-T08).
 - **Dados:** restauração seletiva a partir do backup ou do arquivo de desfazer da migração (§3.4).
 

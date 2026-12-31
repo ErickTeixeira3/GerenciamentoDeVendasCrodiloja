@@ -12,8 +12,9 @@
 // - O de uma empresa traz a empresa com todas as lojas, o plano dela e as contas dos membros, e nada das outras.
 //
 // Grava em `<CRODILOJA_BACKUPS ou ~/crodiloja-backups>/<AAAA-MM-DD>-<rotulo>/`, fora do repositório
-// e do OneDrive, e nunca sobrescreve uma pasta existente. O `manifesto.json` traz o SHA-256 de
-// cada arquivo. Na tela aparecem só contagens; e-mails saem mascarados e o token nunca aparece.
+// e do OneDrive, e nunca sobrescreve uma pasta existente: se ela já existe, a nova ganha `-2`, `-3`… no
+// fim (F15-T05.f, AF-73). O `manifesto.json` traz o SHA-256 de cada arquivo. Na tela aparecem só contagens; e-mails
+// saem mascarados e o token nunca aparece.
 //
 // Firestore: cada coleção da raiz vai para `firestore/collections/<Colecao>.json`, e as subcoleções,
 // em qualquer nível, para `firestore/subcolecoes.json` (`{ "<Colecao>/<id>/<Sub>": [documentos] }`),
@@ -25,7 +26,7 @@ import { parseArgs } from 'node:util';
 import { criarLeituraDaArvore, lerArvoreDoBackup } from './lib/arvore.mjs';
 import { abrirBackup, backupMaisRecente, tipoDoBackup } from './lib/backup-local.mjs';
 import { abrirSessaoDeLeitura, mascararEmail, PROJETO_PRODUCAO } from './lib/leitura.mjs';
-import { criarPastaNova, exigirPastaSegura, pastaDosBackups, RAIZ_DO_REPOSITORIO } from './lib/pastas.mjs';
+import { criarPastaNova, exigirPastaSegura, pastaDosBackups, pastaLivre, RAIZ_DO_REPOSITORIO } from './lib/pastas.mjs';
 
 /** Confere os parâmetros e abre o backup anterior, antes de qualquer acesso à rede. */
 function lerOpcoes() {
@@ -67,8 +68,7 @@ function abrirAnterior(/** @type {string | null} */ pasta, /** @type {string | n
 const { rotulo, empresa, anterior } = lerOpcoes();
 const sessao = await abrirSessaoDeLeitura(RAIZ_DO_REPOSITORIO, PROJETO_PRODUCAO);
 const dia = new Date().toISOString().slice(0, 10);
-const destino = exigirPastaSegura(path.join(pastaDosBackups(), `${dia}-${rotulo}`));
-if (fs.existsSync(destino)) throw new Error(`A pasta já existe e não será sobrescrita: ${destino}`);
+const destino = pastaLivre(exigirPastaSegura(path.join(pastaDosBackups(), `${dia}-${rotulo}`)));
 const P = PROJETO_PRODUCAO;
 const FS = `https://firestore.googleapis.com/v1/projects/${P}/databases/(default)`;
 

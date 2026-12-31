@@ -20,6 +20,7 @@
     "scripts/migrations/reverter-corte.ts",
     "scripts/audit/auditar.ts",
     "scripts/admin/empresa.ts",
+    "scripts/ops/versao-minima.ts",
     "scripts/seed/gerar.ts"
   ],
   "ignoreExportsUsedInFile": true,

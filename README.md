@@ -79,6 +79,7 @@ Monólito modular com camadas hexagonais (`dominio`, `aplicacao`, `infra`, `ui`)
 | `npm run check:segredos -- --historico` | Varredura de segredos com `gitleaks` em todo o histórico Git |
 | `npm run check:registro` | Confere integridade de `docs/refatoracao/REGISTRO.md` e citações dos commits |
 | `npm run backup:prod` | Backup somente leitura da produção (fora do repositório e do OneDrive): completo, só o que mudou (`-- --incremental`) ou de uma empresa (`-- --empresa <id>`) |
+| `npm run ops:versao-minima` | Mostra e muda a versão mínima do app (`--env emulator\|hml\|prod`); simula por padrão |
 | `npm run ops:cota` | Monitor somente leitura de consumo do Firestore vs cota do plano Spark |
 | `npm run ops:contas` | Relatório somente leitura de contas do Auth (e-mails mascarados) |
 | `npm run deploy:hml` | Build e publicação em homologação (`crodiloja-hml`) |
