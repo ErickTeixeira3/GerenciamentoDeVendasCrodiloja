@@ -295,6 +295,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0269](#r-0269) | 2026-12-31 | F15-T05.h | As regras de criar empresa, criar e encerrar loja e das operações do admin saem da `infra` para a `aplicacao`; limite de lojas e de membros com teste; plano gravado por versão mais nova só para leitura (AF-75) | Não |
 | [R-0270](#r-0270) | 2026-12-31 | F15-T05.i | Conferência final: restauração completa de um backup ensaiada (DoD-05), `audit:tudo` com backup e E2E, testes das regras para exclusão e autoria (AF-80), documentos e runbooks conferidos (AF-79), fechamento dos 80 achados e relatório final refeito (AF-41); F15-T05 concluída | Não |
 | [R-0271](#r-0271) | 2026-12-31 | F15-T06 | Preparo da R12: `package.json` em `2.1.0`, roteiro de UAT refeito para a `v2.1.0` e a `v2.0.3` conferida contra as regras novas (54 testes de integração e 76 E2E) | Não |
+| [R-0272](#r-0272) | 2026-12-31 | F15-T06 | R12 `v2.1.0` na homologação: portões 10 de 10 no `d43bddf`, índice novo antes, Hosting e regras depois, conferência e fumaça; §8 do AGENTS.md. Falta a UAT do usuário | Não (homologação) |
 
 ## Modelo de entrada
 
@@ -10280,3 +10281,34 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como verificar:** `node -p "require('./package.json').version"` dá `2.1.0`.
 - **Como reverter:** `git revert` do commit.
 - **Pendências geradas:** os portões, a homologação, a UAT do usuário nos tablets e, só depois dela, o pedido de confirmação para a produção.
+
+## R-0272
+
+**2026-12-31 · F15-T06 · R12 `v2.1.0` publicada na homologação, a partir do `d43bddf`; a produção não muda até a UAT**
+
+- **Decisões e IDs:** F15-T06; D-85, D-86, D-99; DoD-01 e DoD-24 (a UAT vem antes da produção); plano §9; runbook `docs/runbooks/deploy-e-rollback.md` §2.
+- **Pedido do usuário:** "pode começar a fase 15 pela T01, com as recomendações" (2026-12-30). A ficha da tarefa inclui a homologação. Nenhuma escrita na produção foi pedida nem feita.
+- **Branch e commit:** `refactor/arquitetura`. O commit publicado é o `d43bddf` (R-0271). Este registro vai num commit próprio, com `(R-0272)` na mensagem. Nada foi enviado ao `origin`.
+- **Portões no `d43bddf`:** `npm run audit:tudo -- --backup …\2026-12-31-f15-auditoria-final --com-e2e`, 10 de 10:
+  - `audit:schema`, `audit:invariantes` e `audit:recalcular`: sem erros nem diferenças;
+  - `verify`: 276 arquivos, 1.570 testes, 97,95% dos branches do domínio; abertura com 141,57 kB (limite 142,5), depois do login 266,73 kB (267,5) e total 489,26 kB (490);
+  - `knip`: 0; `check:registro`: 271 entradas; gitleaks: 242 commits, 0 vazamentos;
+  - `test:rules`: 279 testes, 100% das 6.001 expressões;
+  - `test:integracao`: 118; `test:e2e`: 116, em 12,9 min.
+  - `rules:gerar -- --conferir`: `firestore.rules` em dia.
+- **Homologação (`crodiloja-hml`), com a cópia de trabalho limpa:**
+  1. **Antes:** `v2.0.3+76ddbb6` no ar, 11 índices compostos `READY`, e a consulta do "Histórico de movimentos" recusada com `FAILED_PRECONDITION`, por falta do índice.
+  2. **Índices, sozinhos:** `npm run deploy:hml -- --so firestore:indexes`. Os 12 índices ficaram `READY` em poucos minutos, e a consulta passou a responder 200.
+  3. **Hosting e regras:** `npm run deploy:hml -- --so hosting,firestore:rules`:
+     - Hosting `4a1add5db4b089d0` (antes `0b31fcae296668b3`), em 2026-12-31 às 15:06:20Z;
+     - ruleset `0ea0a36a-8e49-4168-a477-804c9ef8cac1` (antes `200c5e34-fe10-49a1-b68d-87c74d09adaa`).
+  4. **Conferência, só leitura:** a versão no ar é a publicada, e as regras no ar são idênticas ao `firestore.rules` do commit (1.585 linhas).
+  5. **Fumaça sem login:** ok nos 4 cenários (Galaxy Tab S4 simulado, em pé e deitado, em `/` e em `/e/crodiloja/l/principal/vendas`), com `v2.1.0+d43bddf` no login. `Cache-Control: no-cache` na página e um ano `immutable` no bundle, CSP e `X-Frame-Options: DENY` presentes. No console, só a linha de base do App Check (R-0251).
+  6. A `versaoMinimaApp` da homologação continua em `2.0.2`.
+- **O que não foi conferido:** nenhum fluxo com login na homologação, porque a senha não está no ambiente. É o que a UAT cobre.
+- **Documentos:** AGENTS.md §8 (F15, branch, perguntas em aberto e próximos passos) e o status da F15-T06 no plano.
+- **Mudança visível:** na homologação, a F15 inteira. Na produção, nenhuma.
+- **Impacto em dados de produção:** nenhum. Nada foi lido nem gravado na produção neste passo.
+- **Como verificar:** `https://crodiloja-hml.web.app` mostra `v2.1.0+d43bddf` no login.
+- **Como reverter (homologação):** `firebase hosting:clone crodiloja-hml@0b31fcae296668b3 crodiloja-hml:live` e, depois, as regras do `76ddbb6`: `git checkout --detach 76ddbb6` e `npm run deploy:hml -- --so firestore:rules`. O índice a mais não atrapalha a versão anterior.
+- **Pendências geradas:** a UAT do usuário nos tablets, com o `07-roteiro-uat-final.md`; as respostas da Q-39, da Q-40 e da Q-41; e, com a UAT aprovada, o backup completo e o pedido de confirmação do AGENTS.md §6 para a produção.
