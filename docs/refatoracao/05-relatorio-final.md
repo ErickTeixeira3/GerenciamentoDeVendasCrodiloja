@@ -65,7 +65,7 @@ Também espera o usuário a Q-41, com os textos finais dos Termos e da Política
 | **DoD-21** Commits no REGISTRO | Cumprido | `check:registro`: sequência, índice e citações íntegros |
 | **DoD-22** MAPA | Cumprido | Cada destino conferido contra a árvore de arquivos (R-0261), e as funções citadas (R-0270) |
 | **DoD-23** README e runbooks | Cumprido | Comandos e telas conferidos com o código (R-0267 e R-0270) |
-| **DoD-24** Aceite nos tablets | **Espera o usuário** | [Roteiro](07-roteiro-uat-final.md), que a F15-T06 atualiza para a `v2.1.0` |
+| **DoD-24** Aceite nos tablets | **Espera o usuário** | [Roteiro](07-roteiro-uat-final.md), atualizado para a `v2.1.0` (R-0271) |
 | **DoD-25** Isolamento | **Falta a Q-40** | Entre empresas: cumprido (`isolamento.test.ts`, `matriz.test.ts`, `fase8.spec.ts`; `check:caminhos` 0). Entre lojas da mesma empresa: cumprido, menos a leitura do estoque, que um membro de outra loja ainda consegue pelas regras. A tela já não mostra (R-0266) |
 | **DoD-26** Expansões preparadas | Cumprido | `tests/extensao/` (`expansoes`, `edicaoV2`, `cancelamentoV2`, `estoqueMinimo` e `importacaoDePlanilha`) e testes de domínio |
 | **DoD-27** Extensão sem editar módulos | Cumprido | O módulo de exemplo (`tests/extensao/extensao.test.tsx`) acrescenta seção, ação, recurso, coleção, contribuidor da venda, slot, assinante, alerta, promoção, relatório, provedor e etapa da cascata. Os outros registros são cobertos pelos testes da DoD-26. Os que nenhuma tela lê ainda estão na D-107 |

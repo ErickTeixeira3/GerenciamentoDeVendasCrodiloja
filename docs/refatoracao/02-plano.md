@@ -2599,8 +2599,12 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     3. backup;
     4. pedido de confirmação (AGENTS §6) e deploy;
     5. merge local em `main` e tag `v2.1.0`.
+  - Cuidados desta release:
+    - o índice novo de `MovimentosEstoque` (R-0266) vai antes, sozinho, e o resto só depois de ele estar `READY`;
+    - o Hosting e as regras vão juntos. As regras novas aceitam a `v2.0.3`, que os tablets usam até se atualizar (conferido na R-0271);
+    - a `versaoMinimaApp` continua em `2.0.2`. Ela só pode subir depois que os tablets estiverem na `v2.1.0`: na `v2.0.3`, "Atualizar agora" não troca a versão do app instalado (AF-64).
   - Push só com o seu pedido (D-40).
-  - Status: planejada.
+  - Status: em andamento (roteiro de UAT e versão `2.1.0`: R-0271).
 
 ---
 

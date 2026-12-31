@@ -39,7 +39,7 @@ O M8 ganhou na F1-T08 (R-0033) um teste E2E com uma conta fora das regras de con
 
 ## Passos de UAT
 
-Executados pelo usuário nos tablets, na homologação. Cada passo precisa da sua aprovação para valer como cobertura (plano §1, DoD-01).
+Executados pelo usuário nos tablets, na homologação. O roteiro passo a passo é o [07-roteiro-uat-final.md](07-roteiro-uat-final.md), atualizado para a `v2.1.0` na F15-T06 (R-0271). Cada passo precisa da sua aprovação para valer como cobertura (plano §1, DoD-01).
 
 | Passo | O que conferir | Itens |
 |---|---|---|

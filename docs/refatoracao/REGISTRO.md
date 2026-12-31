@@ -294,6 +294,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0268](#r-0268) | 2026-12-31 | F15-T05.g | Promoção de tipo desconhecido não é aplicada nem trocada, evento de estoque publicado, documento de versão mais nova só para leitura, aviso no limite de vendas do mês e retirada do código usado só por testes (AF-76 a AF-78); D-107 a D-109 | Não |
 | [R-0269](#r-0269) | 2026-12-31 | F15-T05.h | As regras de criar empresa, criar e encerrar loja e das operações do admin saem da `infra` para a `aplicacao`; limite de lojas e de membros com teste; plano gravado por versão mais nova só para leitura (AF-75) | Não |
 | [R-0270](#r-0270) | 2026-12-31 | F15-T05.i | Conferência final: restauração completa de um backup ensaiada (DoD-05), `audit:tudo` com backup e E2E, testes das regras para exclusão e autoria (AF-80), documentos e runbooks conferidos (AF-79), fechamento dos 80 achados e relatório final refeito (AF-41); F15-T05 concluída | Não |
+| [R-0271](#r-0271) | 2026-12-31 | F15-T06 | Preparo da R12: `package.json` em `2.1.0`, roteiro de UAT refeito para a `v2.1.0` e a `v2.0.3` conferida contra as regras novas (54 testes de integração e 76 E2E) | Não |
 
 ## Modelo de entrada
 
@@ -10254,3 +10255,28 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como reverter:** `git revert` do commit. São documentos, testes e comentários.
 - **Limites conhecidos:** `ops:restaurar` restaura o Firestore. As contas do Auth ficam no backup sem as senhas, e nenhum comando do projeto as recria na produção. O runbook de backup passou a dizer isso.
 - **Pendências geradas:** a F15-T06 (release R12), e as respostas da Q-39, da Q-40 e da Q-41.
+
+## R-0271
+
+**2026-12-31 · F15-T06 · Preparo da release R12: versão `2.1.0`, roteiro de UAT e a `v2.0.3` conferida contra as regras novas**
+
+- **Decisões e IDs:** F15-T06; D-85, D-86, D-99 (F14 e F15 saem juntas na R12, com a UAT antes); DoD-01 e DoD-24; plano §9; runbook `docs/runbooks/deploy-e-rollback.md` §3.
+- **Pedido do usuário:** "pode começar a fase 15 pela T01, com as recomendações" (2026-12-30). Ele cobre o preparo e a homologação. Cada escrita na produção continua com o seu pedido do AGENTS.md §6.
+- **Branch e commit:** `refactor/arquitetura`; o commit traz `(R-0271)` na mensagem. É o commit da release: a homologação publica o build dele.
+- **Ambiente:** local e emuladores próprios. Na homologação, só leitura: o estado dos índices e uma consulta. Nada foi lido nem gravado na produção.
+- **O que foi feito:**
+  1. **Versão.** `npm version 2.1.0 --no-git-tag-version`: `package.json` e as duas posições do `package-lock.json`. As dependências não mudaram.
+  2. **Roteiro de UAT.** `07-roteiro-uat-final.md` reescrito: os 12 passos da matriz, com as telas como são hoje, e quatro passos só da `v2.1.0` (atualizar o app instalado, leitor de tela, teclado e mais de uma loja).
+  3. **App antigo com regras novas.** Os tablets continuam na `v2.0.3` até se atualizar. Numa cópia do `02f5299` com o `firestore.rules` e o `firestore.indexes.json` de hoje:
+     - `test:integracao`: 54 de 54;
+     - `test:e2e`: 76 de 76.
+  4. **Ordem do deploy.** O índice novo de `MovimentosEstoque` (`produtoId`, `depositoId`, `em`) precisa ir antes do Hosting. Na homologação, que ainda não o tem, a consulta do "Histórico de movimentos" falha com `FAILED_PRECONDITION`.
+  5. **Plano:** os cuidados desta release na ficha da F15-T06. A `versaoMinimaApp` fica em `2.0.2`.
+  6. **MAPA, matriz e relatório final** citam a versão e o roteiro novos.
+- **Mudança visível no app:** a versão mostrada passa a `v2.1.0+<SHA>`.
+- **Impacto em dados de produção:** nenhum.
+- **Testes:** `scripts/build` (4 testes: a versão igual no `package.json` e no lock); o `verify` roda no pre-commit. Os portões da release rodam neste commit, e o resultado vai na entrada da homologação.
+- **Limite conhecido:** a conferência da `v2.0.3` usa o emulador, que não exige índices. O caminho contrário (a `v2.1.0` com as regras da `v2.0.3`) não foi testado; por isso o Hosting e as regras vão juntos.
+- **Como verificar:** `node -p "require('./package.json').version"` dá `2.1.0`.
+- **Como reverter:** `git revert` do commit.
+- **Pendências geradas:** os portões, a homologação, a UAT do usuário nos tablets e, só depois dela, o pedido de confirmação para a produção.
