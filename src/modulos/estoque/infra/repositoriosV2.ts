@@ -9,6 +9,7 @@ import type { Dados, Escritas } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { dataDoInstante } from '@plataforma/dominio/datas';
 import { erroApp, falha, resultadoDe, sucesso, type Result } from '@plataforma/dominio/erros';
 import { ouvirComEstado, type DocumentoLido, type EstadoDaLeitura } from '@plataforma/infra/leitura';
+import { ordenarDocumentos, type OrdemDaLeitura } from '@plataforma/infra/leituraConsultas';
 import { gravarEConfirmar } from '@plataforma/infra/repositorioBaseV2';
 import { criarContadoresV2, criarEntidadesV2, criarRegistrosV2 } from '@plataforma/infra/repositorioBaseV2';
 import {
@@ -90,6 +91,10 @@ const movimentoDeDocumentoV2 = (id: string, dados: Dados): MovimentoDeEstoqueDto
   uid: typeof dados['uid'] === 'string' ? dados['uid'] : '',
   em: dataDoInstante(dados['registradoEm'] ?? dados['em']),
 });
+
+/** O Firestore aceita no máximo 30 valores num filtro `in`. */
+const DEPOSITOS_POR_CONSULTA = 30;
+const MAIS_NOVOS_ANTES: OrdemDaLeitura = { campo: 'em', direcao: 'desc' };
 
 const daLoja = (dados: Dados, lojaId: string): boolean =>
   Array.isArray(dados['lojaIds']) && (dados['lojaIds'] as unknown[]).includes(lojaId);
@@ -280,14 +285,22 @@ export function criarRepositoriosDoEstoqueV2(ctx: ContextoDoRepositorioV2, opcoe
     ajustar: (ajuste: AjusteDeEstoque) => ajustarEstoqueV2(deps, ajuste),
     repor: (itens: readonly ItemDaReposicao[], depositoId: string | null) => reporEstoqueV2(deps, itens, depositoId),
     transferir: (transferencia: TransferenciaDeEstoque) => transferirEstoqueV2(deps, transferencia),
-    async listarMovimentos(produtoId: string, limite = 50): Promise<MovimentoDeEstoqueDto[]> {
-      const docs = await ctx.leitor.consultarColecao(
-        MOVIMENTOS_DE_ESTOQUE,
-        [{ campo: 'produtoId', op: '==', valor: produtoId }],
-        { campo: 'em', direcao: 'desc' },
-        limite,
-      );
-      return docs.map((d) => movimentoDeDocumentoV2(d.id, d.dados));
+    /** Os últimos movimentos do produto nos depósitos dados: os da loja (F15-T05.e, AF-71), e não os da empresa. */
+    async listarMovimentos(
+      produtoId: string,
+      depositoIds: readonly string[],
+      limite = 50,
+    ): Promise<MovimentoDeEstoqueDto[]> {
+      const consultas: Promise<readonly DocumentoLido[]>[] = [];
+      for (let i = 0; i < depositoIds.length; i += DEPOSITOS_POR_CONSULTA) {
+        const filtros = [
+          { campo: 'produtoId', op: '==', valor: produtoId },
+          { campo: 'depositoId', op: 'in', valor: depositoIds.slice(i, i + DEPOSITOS_POR_CONSULTA) },
+        ] as const;
+        consultas.push(ctx.leitor.consultarColecao(MOVIMENTOS_DE_ESTOQUE, filtros, MAIS_NOVOS_ANTES, limite));
+      }
+      const docs = ordenarDocumentos((await Promise.all(consultas)).flat(), MAIS_NOVOS_ANTES);
+      return docs.slice(0, limite).map((d) => movimentoDeDocumentoV2(d.id, d.dados));
     },
     /** A lista da tela (`ids`) não é mais necessária: o padrão é um campo só. */
     definirDepositoPadrao: (depositoId: string, _ids: readonly string[] = []) =>

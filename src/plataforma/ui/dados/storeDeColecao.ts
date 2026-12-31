@@ -84,6 +84,24 @@ export function criarStoreDeColecao<T>(inicial: T, opcoes: { readonly sobDemanda
   });
 }
 
+/**
+ * O valor da coleção quando ela estiver carregada (F15-T05.e). Se a leitura falhar antes do 1º valor, rejeita com o
+ * erro: quem parte dela não confunde "ainda não chegou" nem "não deu para ler" com a lista vazia.
+ */
+export function valorCarregado<T>(store: StoreDeColecao<T>): Promise<T> {
+  return new Promise((resolver, rejeitar) => {
+    let sair: (() => void) | null = null;
+    const conferir = ({ carregada, valor, erro }: EstadoDaColecao<T>): boolean => {
+      if (carregada) resolver(valor);
+      else if (erro) rejeitar(erro);
+      else return false;
+      sair?.();
+      return true;
+    };
+    if (!conferir(store.getState())) sair = store.subscribe(conferir);
+  });
+}
+
 type Fontes = Readonly<Record<string, StoreDeColecao<unknown>>>;
 type ValoresDas<F extends Fontes> = { readonly [K in keyof F]: F[K] extends StoreDeColecao<infer T> ? T : never };
 

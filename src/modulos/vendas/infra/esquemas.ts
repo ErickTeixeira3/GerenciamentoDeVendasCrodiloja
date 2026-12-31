@@ -49,7 +49,8 @@ export const ITEM_DA_VENDA = z.strictObject({
 /** Um ajuste da cascata, na ordem em que foi aplicado. */
 export const AJUSTE_DA_VENDA = z.strictObject({
   chave: texto(120),
-  tipo: enumAberto(['PROMOCAO', 'DESCONTO_REGRA', 'FORMA_PAGAMENTO', 'MANUAL']),
+  /** `LEGADO`: o desconto sem auditoria das vendas migradas (R-0012), que a edição delas só mantém. */
+  tipo: enumAberto(['PROMOCAO', 'DESCONTO_REGRA', 'FORMA_PAGAMENTO', 'MANUAL', 'LEGADO']),
   refId: ID_OU_NULO,
   nome: texto(200),
   /** `null` só nos descontos das vendas antigas sem configuração conhecida (R-0012). */

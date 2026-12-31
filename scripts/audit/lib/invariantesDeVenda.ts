@@ -61,6 +61,8 @@ export interface ColecoesDaEmpresa {
   readonly lojas: ReadonlySet<string>;
   readonly depositos: ReadonlyMap<string, Documento>;
   readonly produtos: ReadonlyMap<string, Documento>;
+  readonly categorias: ReadonlyMap<string, Documento>;
+  readonly colecoes: ReadonlyMap<string, Documento>;
   /** Origens de cada loja. */
   readonly origensPorLoja: ReadonlyMap<string, ReadonlySet<string>>;
 }

@@ -289,6 +289,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0263](#r-0263) | 2026-12-30 | F15-T05.b | A edição usa só a regra, as formas e o custo que valiam na venda (AF-60); quantidade sempre inteira e campo vazio recusado (AF-61); restaurar a venda recusada pergunta antes de trocar o carrinho, e os descontos desligados continuam no celular deitado (AF-68) | Não |
 | [R-0264](#r-0264) | 2026-12-30 | F15-T05.c | Sem rede, uma consulta falha com o motivo, em vez de trazer só o que está no aparelho (AF-62); com filtros combinados, o histórico ouve as vendas do período e uma venda nova custa 2 leituras (AF-63) | Não |
 | [R-0265](#r-0265) | 2026-12-30 | F15-T05.d | "Atualizar agora" traz a versão nova no app instalado (AF-64), a abertura sem rede tem teste (AF-65), a situação da empresa chega à sessão aberta (AF-66), "Tentar de novo" baixa a parte que falhou (AF-67), textos (AF-69) e "Trocar de loja" (AF-70) | Não |
+| [R-0266](#r-0266) | 2026-12-31 | F15-T05.e | O movimento de estoque só vale com o saldo do depósito dele, e o histórico do produto mostra só os depósitos da loja (AF-71); `audit:schema` e `audit:invariantes` acusam valor desconhecido, coleção não declarada e referência órfã, e o `test:rules` exige 100% (AF-72) | Não |
 
 ## Modelo de entrada
 
@@ -10020,4 +10021,50 @@ Copie o bloco abaixo para cada entrada nova.
   - uma loja criada com o app aberto só entra em "Trocar de loja" na próxima abertura do app;
   - a tela do convite não passa pela versão mínima;
   - se a versão nova não instalar (disco cheio, por exemplo), "Atualizar agora" só recarrega, e a tela continua: a saída é limpar os dados do site no aparelho.
+- **Pendências geradas:** nenhuma.
+
+## R-0266
+
+**2026-12-31 · F15-T05.e · As regras do estoque e as auditorias dos dados**
+
+- **Decisões e IDs:**
+  - F15-T05, subtarefa e;
+  - AF-71 (movimento e tela) e AF-72;
+  - D-25, D-56, D-58, D-64, D-73, D-74 e D-78; DoD-02, DoD-03, DoD-06 e DoD-25; plano §5.3, §5.4 e §5.5; R-0012;
+  - EST-07.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0266)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emulador próprio dos testes. As auditorias leram o backup local `2026-12-30-f15-completo`. Nada foi lido nem gravado na produção ou na homologação.
+- **O que foi feito:**
+  1. **O movimento só vale com o saldo (AF-71).** Nas regras, criar um `MovimentosEstoque` passou a exigir que o saldo do depósito citado mude na mesma operação. Quem confere se a loja usa o depósito é a regra do saldo, então um membro não registra mais movimento em depósito de outra loja nem em depósito que não existe. O app já gravava assim. Custa mais uma leitura nas regras de cada movimento (de 3 para 4).
+  2. **O histórico do produto é o da loja (AF-71).** "Histórico de movimentos" traz só os movimentos dos depósitos da loja, excluídos inclusive. Antes, trazia os da empresa toda.
+     - `listarMovimentos` recebe os depósitos. O Firestore aceita 30 por consulta; acima disso, são várias consultas, juntadas pela data.
+     - Se a lista de depósitos não pôde ser lida, a janela mostra o motivo, em vez de "nenhum movimento" (`valorCarregado`, em `src/plataforma/ui/dados/storeDeColecao.ts`; SHELL-42).
+     - Índice novo em `firestore.indexes.json`: `MovimentosEstoque` por `produtoId`, `depositoId` e `em`. O antigo fica, para o rollback.
+  3. **As auditorias acusam mais (AF-72).**
+     - `audit:schema`: um valor fora dos conhecidos num enum é erro (o app continua lendo um valor desconhecido sem quebrar, D-64). Uma coleção que nenhum módulo declara, dentro da empresa, também é erro.
+     - `audit:invariantes`: confere o que citam os movimentos, as promoções, os custos, as fotos, os preços das regras e as edições (`scripts/audit/lib/referencias.ts`). O movimento em depósito que não existe ou em loja de fora da empresa é erro; as outras referências órfãs são avisos, como nas vendas.
+  4. **O `test:rules` exige 100% de cobertura (AF-72).** Antes, só mostrava a porcentagem. Vale no comando sem opções, que é o do CI e o do `audit:tudo`; com um filtro (`-- <arquivo>`), continua só mostrando. `CRODILOJA_REGRAS_COBERTURA_MINIMA` troca o mínimo. O relatório mostra o mínimo da rodada.
+- **O que a auditoria nova achou:** 21 vendas migradas têm um ajuste do tipo `LEGADO`, que nenhum documento nem esquema declarava. É o desconto sem auditoria que a migração manteve (R-0012), e a edição dessas vendas o conserva (AF-04). O dado está certo; faltava a declaração, que entrou no esquema (`src/modulos/vendas/infra/esquemas.ts`), no plano §5.2 e no `03`. Nenhum dado foi alterado.
+- **Dados reais, com as conferências novas (backup `2026-12-30-f15-completo`):**
+  - `audit:schema`: 0 erros;
+  - `audit:invariantes`: 0 erros e 0 avisos, com 123 movimentos, 3 promoções e 185 custos e fotos conferidos;
+  - `audit:recalcular`: 0 diferenças.
+- **Mudanças visíveis no app:** nenhuma hoje. A Crodiloja tem uma loja só, e o histórico dela é o da empresa.
+- **Impacto em dados de produção:** nenhum.
+- **Para a R12 (F15-T06):** o índice novo precisa estar publicado e `READY` antes do Hosting. Sem ele, "Histórico de movimentos" falha com o motivo na tela. O emulador não cobra índices, então a consulta tem de ser conferida na homologação.
+- **Testes novos:**
+  - regras: `tests/rules/v2/conferencia.test.ts` › o movimento só vale com o saldo do depósito dele mudado pela mesma operação;
+  - `tests/unidade/coberturaDasRegras.test.ts` (2 casos): quando a cobertura é exigida;
+  - unidade: 3 casos em `scripts/audit/lib/auditoria.test.ts`, 1 em `src/modulos/estoque/infra/repositoriosV2.test.ts` (mais de 30 depósitos) e 1 em `src/plataforma/ui/dados/storeDeColecao.test.ts`.
+- **Testes mudados:** o `listarMovimentos` recebe os depósitos em `repositoriosV2.test.ts` e em `tests/integracao/casosDeUsoF7.test.ts`, com conferências a mais. `scripts/rules/regras.test.ts` espera 12 índices compostos.
+- **Verificações:**
+  - `npm run test:rules`: 247 testes aprovados, em 16 arquivos, com 100,0% de 6.001 expressões e o mínimo de 100%;
+  - prova da exigência: um arquivo só, com o mínimo em 101%, termina com erro (saída 1);
+  - `npm run test:integracao`: 116 aprovados; `npm run test:migracoes`: 12 aprovados;
+  - `npm run test:e2e -- tests/e2e/produtos.spec.ts`: 13 aprovados;
+  - `npm run check:registro`: ok; o `verify` roda no pre-commit.
+- **Erro no caminho:** a primeira versão da exigência comparava o número de arquivos com cobertura (13) com o de arquivos de teste (16). Três deles testam regras modificadas e não salvam cobertura, então ela nunca cobraria os 100%. O número no relatório mostrou isso, e a exigência passou a olhar o comando.
+- **Como verificar:** `npm run audit:schema -- --backup <pasta>`, `npm run audit:invariantes -- --backup <pasta>` e `npm run test:rules`.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda de formato. Se as regras já estiverem publicadas, republicar as anteriores (`docs/runbooks/deploy-e-rollback.md` §4.2).
+- **Limites conhecidos:** a leitura do estoque de outra loja da mesma empresa continua aberta aos membros nas regras. É a Q-40, sem efeito com uma loja só.
 - **Pendências geradas:** nenhuma.

@@ -14,6 +14,7 @@ import {
   banco,
   conferir,
   DEP1,
+  DEP2,
   encerrarAmbiente,
   GERENTE_EMPRESA,
   gravarEntidade,
@@ -120,6 +121,25 @@ describe('estoque: o saldo só muda com o registro (AF-15)', () => {
           ),
       }),
     );
+  });
+
+  it('o movimento só vale com o saldo do depósito dele mudado pela mesma operação (F15-T05.e, AF-71)', async () => {
+    const reposicaoCom = (depositoId: string, id: string) =>
+      moverEstoque(VENDEDOR, {
+        entidade: 'Reposicao',
+        id,
+        extras: (lote, db) => {
+          const em = (n: string) => doc(db, `Empresas/${A}/MovimentosEstoque/${n}`);
+          lote.set(em(id), movimento(VENDEDOR, { tipo: 'REPOSICAO', refId: id }));
+          lote.set(
+            em(`${id}-1`),
+            movimento(VENDEDOR, { tipo: 'REPOSICAO', refId: id, depositoId, varianteId: 'var-2' }),
+          );
+        },
+      });
+    await conferir('o 2º movimento no mesmo depósito', true, reposicaoCom(DEP1, 'rep-3'));
+    await conferir('o 2º movimento no depósito de outra loja', false, reposicaoCom(DEP2, 'rep-4'));
+    await conferir('num depósito que não existe', false, reposicaoCom('dep-x', 'rep-5'));
   });
 
   it('a auditoria de uma entidade que não move estoque não leva estoqueDelta', async () => {

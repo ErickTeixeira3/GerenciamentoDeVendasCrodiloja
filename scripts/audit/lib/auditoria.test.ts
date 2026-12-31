@@ -41,6 +41,33 @@ describe('audit:schema', () => {
     const r = auditarEsquemas(estado, 'crodiloja');
     expect(r.erros.map((e) => e.split(':')[0])).toEqual([`${E}/Categorias/cat1`, `${E}/Produtos/p1`]);
   });
+
+  it('recusa um valor que nenhum enum conhece, também dentro de lista e de mapa (F15-T05.e, AF-72)', () => {
+    const estado = migrado();
+    const venda = estado.get(`${L}/Vendas/v1`)!;
+    const itens = venda['itens'] as Documento[];
+    mudar(estado, `${L}/Vendas/v1`, { canal: 'marketplace', itens: [{ ...itens[0], origemPreco: 'PALPITE' }] });
+    mudar(estado, E, { situacaoLojas: { principal: 'de férias' } });
+    expect(auditarEsquemas(estado, 'crodiloja').erros).toEqual([
+      `${E}: situacaoLojas.principal: valor fora dos conhecidos`,
+      `${L}/Vendas/v1: canal: valor fora dos conhecidos`,
+      `${L}/Vendas/v1: itens.0.origemPreco: valor fora dos conhecidos`,
+    ]);
+  });
+
+  it('dentro da empresa, uma coleção que nenhum módulo declara é erro; a de outra empresa não conta (F15-T05.e)', () => {
+    const estado = migrado();
+    estado.set(`${E}/Rascunhos/r1`, {});
+    estado.set(`${E}/Rascunhos/r2`, {});
+    estado.set(`${L}/Vendas/v1/Anexos/a1`, {});
+    estado.set('Empresas/outra/Rascunhos/r3', {});
+    const r = auditarEsquemas(estado, 'crodiloja');
+    expect(r.erros).toEqual([
+      `${L}/Vendas/v1/Anexos: coleção que nenhum módulo declara (1 documento(s)).`,
+      `${E}/Rascunhos: coleção que nenhum módulo declara (2 documento(s)).`,
+    ]);
+    expect(r.foraDoModelo.size).toBe(0);
+  });
 });
 
 describe('audit:invariantes', () => {
@@ -111,6 +138,28 @@ describe('audit:invariantes', () => {
     mudar(estado, E, { situacaoLojas: { principal: 'ativa', segunda: 'ativa' } });
     mudar(estado, `${L}/Vendas/v1`, { origemId: 'evX' });
     expect(auditarInvariantes(estado, 'crodiloja').erros.join('\n')).toContain('é da loja segunda');
+  });
+
+  it('as referências fora das vendas: o movimento sem depósito ou de outra empresa é erro; o resto, aviso (F15-T05.e, AF-72)', () => {
+    const limpo = migrado();
+    const antes = auditarInvariantes(limpo, 'crodiloja');
+    expect(antes.erros).toEqual([]);
+    expect(antes.conferidos).toMatchObject({ '9. movimentos': expect.any(Number), '9. promoções': 1 });
+
+    const estado = migrado();
+    const movimentos = [...estado.keys()].filter((c) => c.startsWith(`${E}/MovimentosEstoque/`));
+    mudar(estado, movimentos[0]!, { depositoId: 'sumiu' });
+    mudar(estado, movimentos[1]!, { lojaId: 'vizinha' });
+    mudar(estado, movimentos[2]!, { produtoId: 'p-sumiu' });
+    mudar(estado, `${E}/Promocoes/pr1`, { alvoIds: ['cat-sumiu'], escopo: { lojaIds: null, origemIds: ['or-sumiu'] } });
+    estado.set(`${E}/ProdutosCustos/custo-sumiu`, { porVariante: {} });
+    mudar(estado, `${L}/RegrasPreco/ev2`, { precosPorProdutoCentavos: { 'regra-sumiu': 100 } });
+    const r = auditarInvariantes(estado, 'crodiloja');
+    expect(r.erros).toContain(`${movimentos[0]}: movimento no depósito sumiu, que não existe.`);
+    expect(r.erros).toContain(`${movimentos[1]}: cita loja(s) fora da empresa: vizinha (isolamento).`);
+    const avisos = r.avisos.filter((a) => a.includes('referência órfã'));
+    for (const id of ['p-sumiu', 'cat-sumiu', 'or-sumiu', 'custo-sumiu', 'regra-sumiu'])
+      expect(avisos.filter((a) => a.includes(id))).toHaveLength(1);
   });
 
   it('empresa ausente', () => {

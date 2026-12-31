@@ -1014,7 +1014,7 @@ As permissões são por ação (D-47), e o admin da plataforma pode tudo em qual
 - **Itens (`itens[]`):** `produtoId`, `varianteId`, `produtoVersao`, `tipoProduto`, `nome`, `varianteDescricao`, `categoriaId`, `categoriaNome`, `colecaoId`, `colecaoNome`, `unidade`, `quantidade`, `precoTabelaCentavos`, `precoUnitarioCentavos`, `origemPreco`, `subtotalCentavos`, `descontoAlocadoCentavos` e `totalCentavos`. **Sem custo** (D-29).
   - Valores de `origemPreco`: `TABELA`, `REGRA_PRODUTO`, `REGRA_COLECAO`, `REGRA_CATEGORIA` e `MANUAL`.
 - **Ajustes (`ajustes[]`), na ordem da cascata:** `chave`, `tipo`, `refId`, `nome`, `config` (Ajuste), `baseCentavos`, `valorCentavos` e `automatico`.
-  - Valores de `tipo`: `PROMOCAO`, `DESCONTO_REGRA`, `FORMA_PAGAMENTO` e `MANUAL`.
+  - Valores de `tipo`: `PROMOCAO`, `DESCONTO_REGRA`, `FORMA_PAGAMENTO` e `MANUAL`. Nas vendas migradas, também `LEGADO`, o desconto sem auditoria (R-0012), que a edição delas mantém (R-0266).
 - **Comissões (`comissoes[]`):** `tipo` (hoje só `origem`), `refId`, `beneficiarioUid` (`null`; por vendedor no futuro, E-09), `config`, `baseCentavos` e `valorCentavos`.
 - **Totais:** `subtotalCentavos`, `descontoCentavos`, `totalCentavos`, `taxaCentavos`, `comissaoCentavos` (a soma das comissões), `liquidoCentavos` e `itensQtd`. Custo e lucro não ficam na venda: são calculados na leitura, só para quem vê custo (D-29, D-30).
 - **Estoque:** `estoqueAplicado: [{ varianteId, depositoId, loteId, quantidade }]` é o que a versão atual da venda baixou (D-43), com `loteId: null` quando a variante não controla lote. Ele não precisa espelhar as linhas: um kit baixa os componentes (E-11). A edição e o cancelamento partem daqui.
@@ -1056,8 +1056,8 @@ Verificadas por `npm run audit:invariantes`, empresa por empresa.
    - `Uso/{AAAA-MM}.vendas` é igual ao número de vendas registradas no mês;
    - cada `Resumos/{dia}` é igual à soma das vendas daquele dia, no fuso da loja;
    - `Empresas.situacaoLojas` é igual à situação de cada loja, e as `permissoes` de cada membro correspondem aos papéis dele (D-71, D-74).
-8. Todo documento editável tem os metadados completos, `versao ≥ 1` e uma `schemaVersao` conhecida. Toda versão de uma entidade versionada tem seu documento em `Versoes`.
-9. Referências órfãs aparecem no relatório. Referências a itens excluídos são aceitas.
+8. Todo documento está numa coleção declarada por um módulo e só tem valores conhecidos nos enums (`audit:schema`, R-0266). Todo documento editável tem os metadados completos, `versao ≥ 1` e uma `schemaVersao` conhecida. Toda versão de uma entidade versionada tem seu documento em `Versoes`.
+9. Referências órfãs aparecem no relatório, como avisos. Desde a F15-T05.e (R-0266), isso vale também para o que citam os movimentos, as promoções, os custos, as fotos, os preços das regras e as edições. Referências a itens excluídos são aceitas. Um movimento num depósito que não existe é erro, porque o saldo ficaria certo sem ele.
 10. Nenhum documento passa de 900 KB. O limite do Firestore é 1 MiB. Os maiores previstos são `Estoques/{depositoId}`, com cerca de 30 bytes por variante e por lote, e `Resumos`, que cresce com categorias e vendedores.
 
 ### 5.4 Índices (`firestore.indexes.json`)
@@ -1072,7 +1072,8 @@ Os índices valem para a coleção de mesmo nome em todas as empresas e lojas (e
 | Vendas | `vendedorUid` ↑, `status` ↑, `registradaEm` ↓ | "Minhas vendas" e comissão por vendedor (E-09) |
 | Vendas | `categoriaIds` (array), `status` ↑, `registradaEm` ↓ | Filtro por categoria |
 | Vendas | `colecaoIds` (array), `status` ↑, `registradaEm` ↓ | Filtro por coleção |
-| MovimentosEstoque | `produtoId` ↑, `em` ↓ | Histórico do produto |
+| MovimentosEstoque | `produtoId` ↑, `em` ↓ | Histórico do produto até a v2.0.3; fica para o rollback (R-0266) |
+| MovimentosEstoque | `produtoId` ↑, `depositoId` ↑, `em` ↓ | Histórico do produto nos depósitos da loja (AF-71, R-0266) |
 | Lotes | `produtoId` ↑, `validade` ↑ | Saída por validade e lotes a vencer (E-13) |
 | Edicoes | `origemId` ↑, `inicio` ↓ | Edições de uma origem (E-25) |
 | Auditoria | `entidade` ↑, `entidadeId` ↑, `em` ↓ | Histórico da entidade |
@@ -2583,7 +2584,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T05.g:** os encaixes de extensão, as sobras e as promessas sem código (AF-76 a AF-78);
     - **T05.h:** as regras de empresa e de admin na `aplicacao` (AF-75);
     - **T05.i:** os documentos, a restauração ensaiada, o `audit:tudo` e o relatório final (AF-41, AF-79).
-  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265).
+  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265; T05.e: R-0266).
 - **F15-T06 · Release R12 (`v2.1.0`), UAT e fechamento** (DoD-24; R11 até a D-99).
   - Roteiro do §9:
     1. roteiro de UAT (`07-roteiro-uat-final.md`) atualizado com os fluxos corrigidos;

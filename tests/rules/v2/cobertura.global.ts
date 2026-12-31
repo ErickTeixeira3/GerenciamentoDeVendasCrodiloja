@@ -1,7 +1,9 @@
 // Cobertura das regras v2 (F6-T06.b; DoD-06, DoD-25, DoD-28): cada arquivo de teste usa um projeto próprio no
 // emulador e, no fim, salva quais expressões das regras foram avaliadas (`encerrarAmbiente`). Aqui, depois de todos
 // os arquivos, as coberturas se juntam e o relatório mostra a porcentagem e as linhas com expressões nunca avaliadas.
-// Com `CRODILOJA_REGRAS_COBERTURA_MINIMA` (de 0 a 100), a suíte falha abaixo do mínimo.
+// Desde a F15-T05.e (AF-72), a rodada completa falha abaixo de 100%; com qualquer opção a mais (`-- <arquivo>`,
+// `-- -t <nome>`), que pode deixar regras de fora, só mostra o relatório. `CRODILOJA_REGRAS_COBERTURA_MINIMA` (de 0 a
+// 100) troca o mínimo.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -31,6 +33,16 @@ export function resumirCobertura(relatorio: { readonly report?: readonly NoDaCob
   return saida;
 }
 
+/** O que o `npm run test:rules` passa ao Vitest depois do `run`; com qualquer coisa a mais, a rodada pode ser parcial. */
+const RODADA_COMPLETA = '--config vitest.rules.config.ts';
+
+/** A cobertura mínima: 100% na rodada completa e 0 na parcial, ou a da variável de ambiente. */
+export function coberturaMinima(argumentos: readonly string[], variavel: string | undefined): number {
+  if (variavel) return Number(variavel);
+  const run = argumentos.lastIndexOf('run');
+  return run >= 0 && argumentos.slice(run + 1).join(' ') !== RODADA_COMPLETA ? 0 : 100;
+}
+
 export function setup(): void {
   rmSync(PASTA, { recursive: true, force: true });
   mkdirSync(PASTA, { recursive: true });
@@ -52,12 +64,12 @@ export function teardown(): void {
   const total = avaliadas.size;
   const porcentagem = total === 0 ? 100 : (100 * (total - faltam.length)) / total;
   const texto = regras.split('\n');
+  const minimo = coberturaMinima(process.argv, process.env['CRODILOJA_REGRAS_COBERTURA_MINIMA']);
   console.info(
-    `\nCobertura das regras v2 (${arquivos.length} arquivo(s) de teste): ${porcentagem.toFixed(1)}% das ` +
-      `${total} expressões; ${linhas.length} linha(s) com expressão nunca avaliada:\n` +
+    `\nCobertura das regras v2 (${arquivos.length} arquivo(s) de teste; mínimo de ${minimo}%): ` +
+      `${porcentagem.toFixed(1)}% das ${total} expressões; ${linhas.length} linha(s) com expressão nunca avaliada:\n` +
       linhas.map((l) => `  L${l}: ${(texto[l - 1] ?? '').trim().slice(0, 120)}`).join('\n'),
   );
-  const minimo = Number(process.env['CRODILOJA_REGRAS_COBERTURA_MINIMA'] ?? 0);
   if (porcentagem < minimo) {
     throw new Error(`cobertura das regras v2 ${porcentagem.toFixed(1)}% abaixo do mínimo de ${minimo}%`);
   }

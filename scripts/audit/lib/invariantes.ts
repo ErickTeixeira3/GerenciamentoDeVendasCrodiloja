@@ -1,6 +1,7 @@
 // `audit:invariantes` (F6-T04; plano §5.3; DoD-02 e DoD-03): as invariantes de uma empresa num instantâneo (backup
 // local ou emulador, D-78). Erros quebram uma invariante; avisos são as referências órfãs (item 9), que o relatório
-// mostra sem reprovar. Os itens 1 a 3 ficam em `invariantesDeVenda.ts`.
+// mostra sem reprovar. Os itens 1 a 3 ficam em `invariantesDeVenda.ts`; as referências fora das vendas, em
+// `referencias.ts`.
 import { resolverPermissoes, type PapelDaEmpresa, type PapelDaLoja } from '@plataforma/acesso/acesso';
 import { caminhoDaVersao, caminhosDaEmpresa, classificarCaminho } from '../../modelo/caminhosV2';
 import { TODOS_OS_ESQUEMAS } from '../../modelo/manifestos';
@@ -16,6 +17,7 @@ import {
   type Achados,
   type ColecoesDaEmpresa,
 } from './invariantesDeVenda';
+import { conferirDoProduto, conferirMovimento, conferirPrecosDaRegra, conferirPromocao } from './referencias';
 import { LIMITE_DO_DOCUMENTO, tamanhoNoFirestore } from './tamanho';
 
 export interface ResultadoDasInvariantes extends Achados {
@@ -47,6 +49,8 @@ export function auditarInvariantes(instantaneo: Instantaneo, empresaId: string):
     lojas: lojaIds,
     depositos: mapa('empresa/Depositos'),
     produtos: mapa('empresa/Produtos'),
+    categorias: mapa('empresa/Categorias'),
+    colecoes: mapa('empresa/Colecoes'),
     origensPorLoja: new Map(
       lojas.map((l) => [
         l.id,
@@ -77,8 +81,22 @@ export function auditarInvariantes(instantaneo: Instantaneo, empresaId: string):
         a.avisos.push(`${v2.colecao('empresa/Produtos')}/${id}: ${campo} ${ref} órfão.`);
     }
   }
-  for (const p of filhos(instantaneo, v2.colecao('empresa/Promocoes')))
+  for (const p of filhos(instantaneo, v2.colecao('empresa/Promocoes'))) {
     lojasCitadas(p.caminho, ids((p.dados['escopo'] as Documento | undefined)?.['lojaIds']));
+    contar('9. promoções');
+    conferirPromocao(p.caminho, p.dados, c, a);
+  }
+  for (const m of filhos(instantaneo, v2.colecao('empresa/MovimentosEstoque'))) {
+    lojasCitadas(m.caminho, [String(m.dados['lojaId'])]);
+    contar('9. movimentos');
+    conferirMovimento(m.caminho, m.dados, c, a);
+  }
+  for (const chave of ['empresa/ProdutosCustos', 'empresa/FotosProdutos']) {
+    for (const d of filhos(instantaneo, v2.colecao(chave))) {
+      contar('9. custos e fotos');
+      conferirDoProduto(d.caminho, d.id, d.dados, c, a);
+    }
+  }
   const membros = filhos(instantaneo, v2.colecao('empresa/Membros'));
   for (const m of membros) lojasCitadas(m.caminho, Object.keys((m.dados['lojas'] as Documento | undefined) ?? {}));
 
@@ -102,7 +120,10 @@ export function auditarInvariantes(instantaneo: Instantaneo, empresaId: string):
     for (const r of filhos(instantaneo, daLoja.colecao('loja/RegrasPreco'))) {
       contar('4. regras');
       conferirOrigemDaLoja(r.caminho, r.id, loja.id, c, a);
+      conferirPrecosDaRegra(r.caminho, r.dados, c, a);
     }
+    for (const e of filhos(instantaneo, daLoja.colecao('loja/Edicoes')))
+      conferirOrigemDaLoja(e.caminho, e.dados['origemId'], loja.id, c, a);
     for (const o of filhos(instantaneo, daLoja.colecao('loja/Origens'))) {
       const dep = o.dados['depositoId'];
       if (typeof dep === 'string' && !c.depositos.has(dep)) a.avisos.push(`${o.caminho}: depósito ${dep} órfão.`);

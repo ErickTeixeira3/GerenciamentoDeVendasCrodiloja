@@ -60,7 +60,8 @@
     // ——— Movimentos fora de venda (registro só de criação) ———
     // Todo membro lê o histórico da empresa. Cria quem movimenta o estoque na loja do movimento, com a auditoria da
     // operação no mesmo lote (R-0130, R-0133): `Movimento-{id}-1` no movimento avulso e `Reposicao-{refId}-1` nos da
-    // reposição. Migração e inventário ficam com os scripts.
+    // reposição. O saldo do depósito citado tem de mudar pela mesma operação (F15-T05.e, AF-71): é ele que confere se a
+    // loja usa o depósito (`movimentadorDoDeposito`). Migração e inventário ficam com os scripts.
     match /Empresas/{e}/MovimentosEstoque/{id} {
       allow read: if leitorDaEmpresa(e);
       allow create: if esquemaEmpresaMovimentosEstoque(request.resource.data)
@@ -71,6 +72,8 @@
       return d.uid == request.auth.uid && d.em == request.time && noPassado(d.registradoEm)
         && d.tipo in ['AJUSTE', 'DEFINICAO', 'REPOSICAO', 'TRANSFERENCIA_SAIDA', 'TRANSFERENCIA_ENTRADA']
         && a.lojaId == d.lojaId && a.estoqueDelta != null
+        && getAfter(docNaEmpresa(e, 'Estoques', d.depositoId)).data.ultimaOperacao // [acesso]
+          == (d.refId == null ? idDaAuditoria('Movimento', id, 1) : idDaAuditoria('Reposicao', d.refId, 1))
         && (ehAdmin() || movimentadorDaLoja(membroDe(e), empresaDe(e), d.lojaId));
     }
     function movimentadorDaLoja(m, emp, l) { return gravaNaLoja(m, emp, l) && pode(m, 'estoque.ajustar', l); }

@@ -41,6 +41,12 @@ export interface CaminhoClassificado {
   readonly id: string;
 }
 
+/** A empresa dona do que está abaixo de `Empresas/{empresaId}/`, declarado ou não; fora dela, `null`. */
+export function empresaDoCaminho(caminho: string): string | null {
+  const partes = caminho.split('/');
+  return partes[0] === EMPRESAS && partes.length > 2 ? (partes[1] ?? null) : null;
+}
+
 /** A coleção declarada de um caminho de documento v2, ou `null` se o caminho não é de nenhuma. */
 export function classificarCaminho(caminho: string): CaminhoClassificado | null {
   let partes = caminho.split('/');

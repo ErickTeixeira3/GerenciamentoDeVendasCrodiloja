@@ -685,7 +685,7 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
   - depósitos, saldos, movimentos e lotes são lidos por qualquer membro da empresa, e o histórico do produto mostra os movimentos de todas as lojas;
   - um movimento pode citar um depósito de outra loja, sem mudar o saldo. Só pela API: o app não faz isso.
 - **Contraria:** AGENTS §2.13, D-25 e D-56. A D-58 diz que o estoque é da empresa, sem dizer quem o lê: é a Q-40. Sem efeito hoje, com uma loja só.
-- **Tarefa:** F15-T05.e para o movimento e a tela; a leitura depende da resposta à Q-40.
+- **Tarefa:** F15-T05.e para o movimento e a tela; a leitura depende da resposta à Q-40. **Movimento e tela corrigidos (R-0266).**
 
 **AF-72 · As conferências deixam passar erros que deveriam acusar.**
 - **Onde:**
@@ -693,7 +693,7 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
   - `audit:schema`: aceita um valor desconhecido numa lista de valores e uma coleção não declarada dentro da empresa;
   - `test:rules`: os 100% de cobertura não são exigidos no CI nem no `audit:tudo`.
 - **Contraria:** DoD-02, DoD-03 e DoD-06.
-- **Tarefa:** F15-T05.e.
+- **Tarefa:** F15-T05.e. **Corrigido (R-0266).**
 
 **AF-73 · O rollback, a versão mínima e a `main` não seguem o plano.**
 - **Onde:**

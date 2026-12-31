@@ -899,7 +899,7 @@ firestore.rules · storage.rules · firestore.indexes.json · firebase.json (rul
 - [ ] **EST-06** Estados vazios. No segundo ("Nenhum produto encontrado com os filtros selecionados"), "Limpar filtros" limpa a busca, os filtros rápidos e os filtros de categoria e de coleção. **Mudou na F1-T05 (R-0037, M9):** antes, o botão chamava funções que não existem e lançava `ReferenceError`.
 
 **Linha do produto**
-- [ ] **EST-07** Badges; preço • custo (custo só se maior que 0); "ESTOQUE ATUAL" com cores; "no {depósito}" ou "(total somado)". **Mudou na F7-T07 (R-0148):** cada linha tem "Histórico de movimentos", com os 50 últimos do produto. Com dois ou mais depósitos, a aba tem "Transferir", que passa unidades de um depósito a outro (A1).
+- [ ] **EST-07** Badges; preço • custo (custo só se maior que 0); "ESTOQUE ATUAL" com cores; "no {depósito}" ou "(total somado)". **Mudou na F7-T07 (R-0148):** cada linha tem "Histórico de movimentos", com os 50 últimos do produto. Com dois ou mais depósitos, a aba tem "Transferir", que passa unidades de um depósito a outro (A1). **Mudou na F15-T05.e (R-0266; AF-71):** o histórico traz só os movimentos dos depósitos da loja, e não os da empresa toda.
 - [ ] **EST-08** Os ajustes só aparecem com um depósito específico selecionado:
   - −1/+1 via `adjustProductStock` (só mostra toast de erro).
   - "Definir X" com input `autoFocus`: Enter salva, ESC cancela. Inteiro, aceita negativo. Toast "Estoque atualizado com sucesso!".

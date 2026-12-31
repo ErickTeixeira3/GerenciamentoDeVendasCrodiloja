@@ -296,7 +296,7 @@ describe('firestore.indexes.json (plano §5.4)', () => {
   it('o grupo de coleções de Membros.uid existe (sem ele, ninguém entra depois da virada)', () => {
     const uid = indices.fieldOverrides.find((o) => o.collectionGroup === 'Membros' && o.fieldPath === 'uid');
     expect(uid?.indexes.map((i) => i.queryScope)).toContain('COLLECTION_GROUP');
-    expect(indices.indexes).toHaveLength(11);
+    expect(indices.indexes).toHaveLength(12);
     expect(indices.fieldOverrides.filter((o) => o.indexes.length === 0)).toHaveLength(22);
   });
 });

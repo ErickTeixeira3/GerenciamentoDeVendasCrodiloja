@@ -1,7 +1,8 @@
 // A coleção sob demanda (F14-T04.b; AF-30, plano §10): a fonte só fica ligada enquanto alguém assina a store.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { criarStoreDeColecao } from './storeDeColecao';
+import { erroApp } from '../../dominio/erros';
+import { criarStoreDeColecao, valorCarregado } from './storeDeColecao';
 
 const nada = () => undefined;
 let desligarFonte = vi.fn<() => void>();
@@ -42,6 +43,21 @@ describe('store de coleção', () => {
 
     store.subscribe(nada);
     expect(fonte).toHaveBeenCalledTimes(2);
+  });
+
+  it('valorCarregado: espera o 1º valor, e a falha antes dele não vira lista vazia (F15-T05.e)', async () => {
+    const store = criarStoreDeColecao<readonly number[]>([]);
+    const espera = valorCarregado(store);
+    store.receber([1, 2]);
+    await expect(espera).resolves.toEqual([1, 2]);
+    // Já carregada, vale o último valor, mesmo com o listener em erro (M8).
+    store.falhar(erroApp('rede.indisponivel'));
+    await expect(valorCarregado(store)).resolves.toEqual([1, 2]);
+
+    const ilegivel = criarStoreDeColecao<readonly number[]>([]);
+    const falha = valorCarregado(ilegivel);
+    ilegivel.falhar(erroApp('rede.indisponivel'));
+    await expect(falha).rejects.toMatchObject({ codigo: 'rede.indisponivel' });
   });
 
   it('sob demanda: quem remonta antes da volta do laço não derruba a fonte', () => {

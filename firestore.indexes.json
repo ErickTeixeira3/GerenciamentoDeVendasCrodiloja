@@ -119,6 +119,24 @@
       ]
     },
     {
+      "collectionGroup": "MovimentosEstoque",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "produtoId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "depositoId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "em",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "Lotes",
       "queryScope": "COLLECTION",
       "fields": [

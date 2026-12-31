@@ -346,7 +346,7 @@ describe('estoque v2: movimentos', () => {
     expect(banco.ler(`${DA_EMPRESA}/Estoques/${d1}`)?.['porVariante']).toEqual({ p1: 7 });
     expect(banco.ler(`${DA_EMPRESA}/Estoques/${d2}`)?.['porVariante']).toEqual({ p1: 3 });
 
-    const lista = await estoque.casosDeUso.listarMovimentos('p1', 10);
+    const lista = await estoque.casosDeUso.listarMovimentos('p1', [d1, d2], 10);
     expect(lista.map((m) => [m.tipo, m.depositoId, m.delta])).toEqual(
       expect.arrayContaining([
         ['DEFINICAO', d1, 10],
@@ -354,11 +354,29 @@ describe('estoque v2: movimentos', () => {
         ['TRANSFERENCIA_ENTRADA', d2, 3],
       ]),
     );
+    // Só os depósitos pedidos, que são os da loja (F15-T05.e, AF-71).
+    const doD2 = await estoque.casosDeUso.listarMovimentos('p1', [d2], 10);
+    expect(doD2.map((m) => m.depositoId)).toEqual([d2]);
+    expect(await estoque.casosDeUso.listarMovimentos('p1', [], 10)).toEqual([]);
 
     ok(await estoque.depositos.excluir(d1, { transferirParaId: d2 }));
     expect(banco.ler(`${DA_EMPRESA}/Estoques/${d1}`)?.['porVariante']).toEqual({ p1: 0 });
     expect(banco.ler(`${DA_EMPRESA}/Estoques/${d2}`)?.['porVariante']).toEqual({ p1: 10 });
     expect(banco.ler(`${DA_LOJA}/Configuracoes/estoque`)).toMatchObject({ depositoPadraoId: d2, versao: 2 });
     conferirEsquemas(banco);
+  });
+
+  it('com mais de 30 depósitos, o limite do filtro `in`, junta as consultas pela data (F15-T05.e)', async () => {
+    const { banco, estoque } = preparar();
+    const depositos = Array.from({ length: 65 }, (_, i) => `dep${i}`);
+    // Do mais antigo para o mais novo: m0 (1ª consulta), m1 (3ª), m2 (2ª), m3 (1ª).
+    for (const [i, d] of [0, 64, 40, 1].entries()) {
+      const em = new Date(Date.UTC(2026, 11, 1 + i));
+      banco.semear(`${DA_EMPRESA}/MovimentosEstoque/m${i}`, { produtoId: 'p1', depositoId: `dep${d}`, em });
+    }
+    const ids = async (limite: number) =>
+      (await estoque.casosDeUso.listarMovimentos('p1', depositos, limite)).map((m) => m.id);
+    expect(await ids(10)).toEqual(['m3', 'm2', 'm1', 'm0']);
+    expect(await ids(3)).toEqual(['m3', 'm2', 'm1']);
   });
 });

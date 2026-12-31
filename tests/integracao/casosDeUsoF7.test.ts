@@ -256,12 +256,22 @@ describe('estoque (v2)', () => {
     expect(await b.ler(`${EMPRESA}/Estoques/d1`)).toMatchObject({ porVariante: { p1: 1, p2: 5 } });
     expect(await b.ler(`${EMPRESA}/Estoques/d2`)).toMatchObject({ porVariante: { p1: 3 } });
 
-    const movimentos = await a.sessao.casosDeUso.estoque.listarMovimentos('p1', 10);
+    const { listarMovimentos } = a.sessao.casosDeUso.estoque;
+    const movimentos = await listarMovimentos('p1', ['d1', 'd2'], 10);
     expect(movimentos.map((m) => [m.tipo, m.depositoId, m.delta])).toEqual(
       expect.arrayContaining([
         ['TRANSFERENCIA_SAIDA', 'd1', -3],
         ['TRANSFERENCIA_ENTRADA', 'd2', 3],
       ]),
+    );
+    // Só os depósitos pedidos, os da loja, do mais novo para o mais antigo (F15-T05.e, AF-71).
+    expect((await listarMovimentos('p1', ['d2'], 10)).map((m) => [m.tipo, m.depositoId])).toEqual([
+      ['TRANSFERENCIA_ENTRADA', 'd2'],
+    ]);
+    // Mais de 30 depósitos não cabem num filtro `in`: são duas consultas.
+    const muitos = ['d1', ...Array.from({ length: 35 }, (_, i) => `x${i}`), 'd2'];
+    expect(new Set((await listarMovimentos('p1', muitos, 10)).map((m) => m.id))).toEqual(
+      new Set(movimentos.map((m) => m.id)),
     );
 
     expect(await a.sessao.repositorios.depositos.excluir('d1', { transferirParaId: 'd2' })).toEqual({

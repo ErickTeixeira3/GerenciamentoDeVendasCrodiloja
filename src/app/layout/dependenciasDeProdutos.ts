@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 
 import type { DependenciasDoCatalogo } from '@modulos/catalogo/publico/ui';
 import type { DependenciasDoEstoque } from '@modulos/estoque/publico/ui';
+import { valorCarregado } from '@plataforma/ui/dados/storeDeColecao';
 
 import type { ComposicaoDaSessao } from '../composicao';
 
@@ -44,7 +45,11 @@ export function useDependenciasDeProdutos(sessao: ComposicaoDaSessao) {
         ajustar: casos.ajustar,
         repor: casos.repor,
         transferir: casos.transferir,
-        listarMovimentos: casos.listarMovimentos,
+        // Os depósitos da loja, excluídos inclusive: o histórico deles continua valendo.
+        listarMovimentos: async (produtoId, limite) => {
+          const daLoja = (await valorCarregado(depositos)).map((d) => d.id);
+          return casos.listarMovimentos(produtoId, daLoja, limite);
+        },
         definirDepositoPadrao: casos.definirDepositoPadrao,
         criarDeposito: (dados) => repos.depositos.criar(dados),
         atualizarDeposito: (id, dados) => repos.depositos.atualizar(id, dados),
