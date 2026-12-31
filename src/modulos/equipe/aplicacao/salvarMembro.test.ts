@@ -10,7 +10,7 @@ import {
   type PapelDaEmpresa,
   type PapelDaLoja,
 } from '@plataforma/acesso/acesso';
-import { SEM_LIMITES } from '@plataforma/aplicacao/limites';
+import { conferirNoPlano, SEM_LIMITES, type LimitesDoPlano } from '@plataforma/aplicacao/limites';
 import { erroApp, falha, sucesso } from '@plataforma/dominio/erros';
 import { criarContadorDeUsoV2 } from '@plataforma/infra/contadorDeUso';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
@@ -64,7 +64,7 @@ const comoNaTela = (e: ReturnType<typeof entrada>): MembroDaEquipe => ({
 });
 
 /** O banco em memória com a equipe dada e o repositório v2 sobre ele. */
-function montar(equipe: readonly ReturnType<typeof entrada>[]) {
+function montar(equipe: readonly ReturnType<typeof entrada>[], limites: LimitesDoPlano = SEM_LIMITES) {
   const relogio = { agora: () => new Date('2026-12-22T12:00:00Z') };
   const banco = criarBancoEmMemoria(relogio);
   banco.semear(`${EMPRESA}/Uso/atual`, { lojas: 1, produtos: 0, depositos: 1, membros: equipe.length, fotos: 0 });
@@ -102,7 +102,7 @@ function montar(equipe: readonly ReturnType<typeof entrada>[]) {
         usoDoMes: criarContadoresV2(chaveDaColecao(COLECAO_DO_USO_DO_MES)),
         fusoHorario: 'America/Sao_Paulo',
       }),
-      limites: SEM_LIMITES,
+      limites,
     },
     {
       membros: chaveDaColecao(COLECAO_DE_MEMBROS),
@@ -124,6 +124,23 @@ describe('salvarMembroDaEquipe (F12-T03, AF-16, D-93)', () => {
     expect(membro('u-vend')?.['ativo']).toBe(true);
     expect(banco.ler(`${EMPRESA}/Auditoria/Membro-u-vend-1`)?.['acao']).toBe('criar');
     expect(banco.ler(`${EMPRESA}/Uso/atual`)?.['membros']).toBe(3);
+  });
+
+  it('o membro ativo que passa do limite do plano é recusado, sem gravar; o inativo não conta (F15-T05.h, AF-75)', async () => {
+    const noLimite: LimitesDoPlano = {
+      conferir: (recurso, acrescimo) =>
+        Promise.resolve(conferirNoPlano({ limites: { membros: 2 } }, { membros: 2 }, recurso, acrescimo)),
+    };
+    const { banco, salvar, membro } = montar(EQUIPE_BASE, noLimite);
+    const recusa = falha(erroApp('limite.excedido', { detalhes: { recurso: 'membros', limite: 2, uso: 2 } }));
+    const vendedor = (ativo: boolean) => entrada('u-vend', null, { [L1]: 'vendedor' }, ativo);
+    expect(await salvar(TITULAR, vendedor(true))).toEqual(recusa);
+    expect(membro('u-vend')).toBeNull();
+
+    expect(await salvar(TITULAR, vendedor(false))).toEqual(sucesso(undefined));
+    expect(await salvar(TITULAR, vendedor(true), comoNaTela(vendedor(false)))).toEqual(recusa);
+    expect(membro('u-vend')).toMatchObject({ ativo: false, versao: 1 });
+    expect(banco.ler(`${EMPRESA}/Uso/atual`)?.['membros']).toBe(2);
   });
 
   it('recusa antes de gravar o que se confere só com a mudança', async () => {

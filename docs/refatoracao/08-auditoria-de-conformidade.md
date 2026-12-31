@@ -712,7 +712,7 @@ Os dados reais não têm nenhum caso do AF-60 nem do AF-61: das 198 vendas do ba
 **AF-75 · As regras de empresa e de admin continuam na `infra`** (resto do AF-33).
 - **Onde:** criar e encerrar loja (`empresa/infra/repositoriosV2.ts`), criar empresa (`criadorDeEmpresaV2.ts`) e as operações do admin (`admin/infra/repositoriosV2.ts`). A recusa pelo limite do plano ao criar loja e ao ativar membro não tem teste no app.
 - **Contraria:** a ficha da F14-T07, que pede a mudança para a `aplicacao`; plano §4.3 e DoD-15.
-- **Tarefa:** F15-T05.h.
+- **Tarefa:** F15-T05.h. **Corrigido (R-0269).**
 
 **AF-76 · Encaixes de extensão que não têm efeito.**
 - **Onde:**

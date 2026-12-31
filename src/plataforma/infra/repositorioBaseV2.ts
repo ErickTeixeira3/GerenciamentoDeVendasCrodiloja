@@ -13,9 +13,8 @@ import {
   type RegistrosV2,
 } from '../aplicacao/documentosV2';
 import type { GeradorDeId } from '../aplicacao/portas';
-import { erroApp } from '../dominio/erros';
 import { horaDoServidor, incremento, type Alvo, type Dados, type Escritas } from '../aplicacao/unidadeDeTrabalho';
-import { DOCUMENTO_DE_VERSAO_NOVA, ehDeVersaoNova } from './documentoDeVersaoNova';
+import { recusarVersaoNova } from './documentoDeVersaoNova';
 import type { Leitor } from './leitura';
 
 /** Grava um lote e espera a confirmação do servidor: o `gravarNoLote` da aplicação, com o nome de sempre na infra. */
@@ -107,8 +106,7 @@ export function criarEntidadesV2(colecao: string, ctx: ContextoDaGravacaoV2, opc
         throw new Error(`${opcoes.entidade}: o metadado ${campo} é da base, não do caso de uso`);
       }
     }
-    if (ehDeVersaoNova(anterior))
-      throw erroApp(DOCUMENTO_DE_VERSAO_NOVA, { detalhes: { ...alvo(id), schemaVersao: anterior['schemaVersao'] } });
+    recusarVersaoNova(alvo(id), anterior);
     const versao = versaoDe(anterior) + 1;
     const metadados = { atualizadoEm: horaDoServidor(), atualizadoPorUid: ctx.uid(), versao };
     escritas.atualizarParcial(alvo(id), { ...campos, ...metadados });

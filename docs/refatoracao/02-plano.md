@@ -946,7 +946,7 @@ Cada registro é um mapa tipado criado por `criarRegistro<T>()` (`plataforma/reg
   - `historicoLogs` deixa de existir dentro dos documentos. Tudo passa para `Auditoria`.
 - **Evolução do formato (D-64):**
   - o mapper de cada coleção lê qualquer `schemaVersao` conhecida (upcaster) e grava só a atual;
-  - um documento com versão maior do que o app conhece é aberto só para leitura: salvar é recusado, e a mensagem pede para atualizar o app (F15-T05.g). Os contadores, que só somam, não passam por essa conferência;
+  - um documento com versão maior do que o app conhece é aberto só para leitura: salvar é recusado, e a mensagem pede para atualizar o app (F15-T05.g; os planos, F15-T05.h). Os contadores, que só somam, e o aceite dos termos em `Usuarios/{uid}`, que só acrescenta, não passam por essa conferência;
   - toda escrita é parcial (`update`, ou `set` com `merge`), para que um aparelho desatualizado nunca apague um campo que não conhece;
   - enums são abertos: um valor desconhecido aparece como "desconhecido", sem quebrar a tela;
   - `Empresas/{empresaId}.formatoDosDados` guarda o formato geral da empresa, usado pelas migrações grandes. O app só abre uma empresa num formato que conhece. (F6-T01.a, R-0120: o campo tinha o nome `schemaVersao`, que já é o metadado do formato do próprio documento; ganhou nome próprio para nenhum campo ter dois significados.)
@@ -2587,7 +2587,7 @@ As fases F11 a F15 corrigem só esses achados (`AF-xx`), a pedido do usuário (D
     - **T05.g:** os encaixes de extensão, as sobras e as promessas sem código (AF-76 a AF-78);
     - **T05.h:** as regras de empresa e de admin na `aplicacao` (AF-75);
     - **T05.i:** os documentos, a restauração ensaiada, o `audit:tudo` e o relatório final (AF-41, AF-79).
-  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265; T05.e: R-0266; T05.f: R-0267; T05.g: R-0268).
+  - Status: em andamento (T05.a: R-0262; T05.b: R-0263; T05.c: R-0264; T05.d: R-0265; T05.e: R-0266; T05.f: R-0267; T05.g: R-0268; T05.h: R-0269).
 - **F15-T06 · Release R12 (`v2.1.0`), UAT e fechamento** (DoD-24; R11 até a D-99).
   - Roteiro do §9:
     1. roteiro de UAT (`07-roteiro-uat-final.md`) atualizado com os fluxos corrigidos;

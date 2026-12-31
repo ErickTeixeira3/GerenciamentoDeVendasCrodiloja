@@ -1,5 +1,6 @@
 // Portas do módulo de empresa e lojas (F8-T09, F8-T10, F8-T12).
 import type { PlanoDef } from '@plataforma/assinatura/assinatura';
+import type { Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import type { Result } from '@plataforma/dominio/erros';
 
 import type { EmpresaResumo, EntradaDeNovaEmpresa, EntradaDeNovaLoja, LojaResumo, UsoDaEmpresa } from './empresaRegras';
@@ -10,6 +11,17 @@ export interface DadosDaEmpresaParaTela {
   readonly lojas: readonly LojaResumo[];
   /** `null` quando a conta não pode ler o uso: só quem vê o plano o lê (`assinatura.ver`, F14-T05). */
   readonly uso: UsoDaEmpresa | null;
+}
+
+/** O documento da empresa e o que se lê dele: a edição grava sobre o documento lido. */
+export interface EmpresaLida {
+  readonly documento: Dados;
+  readonly empresa: EmpresaResumo;
+}
+
+export interface LojaLida {
+  readonly documento: Dados;
+  readonly loja: LojaResumo;
 }
 
 export interface RepositorioDaEmpresa extends ExportadorDePlanilha {

@@ -292,6 +292,7 @@ Este arquivo guarda **tudo o que foi feito**, do jeito que foi feito: código, c
 | [R-0266](#r-0266) | 2026-12-31 | F15-T05.e | O movimento de estoque só vale com o saldo do depósito dele, e o histórico do produto mostra só os depósitos da loja (AF-71); `audit:schema` e `audit:invariantes` acusam valor desconhecido, coleção não declarada e referência órfã, e o `test:rules` exige 100% (AF-72) | Não |
 | [R-0267](#r-0267) | 2026-12-31 | F15-T05.f | Comando `ops:versao-minima`, roteiro de rollback que funciona, backup repetível no mesmo dia, `main` e tags locais das releases R9 a R11 (AF-73); datas e números negativos certos no CSV (AF-74) | Não |
 | [R-0268](#r-0268) | 2026-12-31 | F15-T05.g | Promoção de tipo desconhecido não é aplicada nem trocada, evento de estoque publicado, documento de versão mais nova só para leitura, aviso no limite de vendas do mês e retirada do código usado só por testes (AF-76 a AF-78); D-107 a D-109 | Não |
+| [R-0269](#r-0269) | 2026-12-31 | F15-T05.h | As regras de criar empresa, criar e encerrar loja e das operações do admin saem da `infra` para a `aplicacao`; limite de lojas e de membros com teste; plano gravado por versão mais nova só para leitura (AF-75) | Não |
 
 ## Modelo de entrada
 
@@ -10171,3 +10172,43 @@ Copie o bloco abaixo para cada entrada nova.
 - **Como reverter:** `git revert` do commit. Nenhum dado muda de formato.
 - **Limites conhecidos:** os contadores (`Estoques`, `Resumos` e `Uso`) só somam, sem ler antes, e não passam pela trava do item 4.
 - **Pendências geradas:** nenhuma. Do AF-78, continuam abertos o teste com leitor de tela, no roteiro de UAT (F15-T06), e os textos dos Termos e da Política (Q-41).
+
+## R-0269
+
+**2026-12-31 · F15-T05.h · Regras de empresa, lojas e admin na `aplicacao`**
+
+- **Decisões e IDs:**
+  - F15-T05, subtarefa h;
+  - AF-75 (resto do AF-33) e o que faltava do AF-78 para os planos;
+  - D-59, D-71, D-72, D-73, D-89 e E-17; DoD-15 e DoD-28; plano §4.3 e §5.1;
+  - checklist: SHELL-41.
+- **Branch e commit:** `refactor/arquitetura`. O commit traz `(R-0269)` na mensagem e não leva a linha `Co-Authored-By` (R-0200).
+- **Ambiente:** local e emuladores próprios dos testes. Nada em homologação nem em produção.
+- **O que foi feito:**
+  1. **Empresa e lojas (AF-75).** As regras foram para `src/modulos/empresa/aplicacao/`:
+     - `criarEmpresa.ts`: a criação retomável da empresa, com a primeira loja e o titular;
+     - `lojas.ts`: `criarLoja` e `encerrarLoja`;
+     - `inicializacao.ts`: os dados iniciais dos módulos, em lotes (`lotesDosIniciais` e `gravarIniciais`).
+  2. **Admin (AF-75).** `src/modulos/admin/aplicacao/operacoesDoAdmin.ts` tem `salvarPlano`, `alterarSituacaoEmpresa`, `alterarPlanoEmpresa` e `registrarAcessoDaPlataforma`.
+  3. **A `infra` só liga as portas.** `criadorDeEmpresaV2.ts` foi de 299 para 115 linhas, o `repositoriosV2.ts` da empresa, de 219 para 131, e o do admin, de 236 para 174. As funções públicas não mudaram, e nenhuma tela nem script mudou.
+  4. **Mesmo comportamento.** Comparado com o commit `df9df27`: a mesma ordem de passos, os mesmos lotes e os mesmos textos de auditoria.
+  5. **Plano gravado por uma versão mais nova do app (AF-78, plano §5.1).** A gravação de `Planos` não passa pelo `editar` do repositório base e escapava da trava da R-0268. Agora é recusada com a mesma mensagem. A conferência virou uma função só, `recusarVersaoNova` (`src/plataforma/infra/documentoDeVersaoNova.ts`).
+- **Mudança visível no app:** só a do item 5, no painel do admin, e hoje ela não aparece: nenhum plano está numa versão mais nova.
+- **Impacto em dados de produção:** nenhum. Nenhum formato gravado mudou.
+- **Testes novos:**
+  - `src/modulos/empresa/aplicacao/inicializacao.test.ts` (3 casos) e `lojas.test.ts` (6);
+  - `src/modulos/admin/aplicacao/operacoesDoAdmin.test.ts` (4);
+  - limite de membros em `src/modulos/equipe/aplicacao/salvarMembro.test.ts`;
+  - segunda loja e segundo membro ativo recusados no emulador, em `tests/integracao/limites.test.ts`;
+  - plano de versão mais nova em `tests/unidade/adminV2.test.ts`. Sem a trava, este caso falha (conferido).
+- **Verificações:**
+  - Vitest de `src`, `tests/unidade`, `tests/extensao` e `scripts`: 276 arquivos e 1.569 testes aprovados;
+  - `npm run test:integracao`: 15 arquivos e 118 testes aprovados;
+  - E2E `acessoDaPlataforma`, `equipeDaLoja`, `fase8` e `limites`: 12 testes aprovados;
+  - `npm run build` e `check:bundle`: total de 489,41 kB (limite de 490);
+  - `typecheck`, `lint:base`, `check:tamanho`, `check:dependencias` (813 módulos), `check:caminhos`, `check:estilos` e `knip`: ok; o `verify` roda no pre-commit.
+- **Não rodado:** `test:rules`, `test:golden` e `test:migracoes`: as regras, o cálculo e as migrações não mudaram.
+- **Como verificar:** `npx vitest run src/modulos/empresa src/modulos/admin tests/unidade/adminV2.test.ts` e `npm run test:integracao`.
+- **Como reverter:** `git revert` do commit. Nenhum dado muda de formato.
+- **Limites conhecidos:** o aceite dos termos em `Usuarios/{uid}` (`src/plataforma/infra/usuario/repositorio.ts`) não passa pela trava do item 5, de propósito: ele só acrescenta o aceite, e a recusa impediria a pessoa de entrar.
+- **Pendências geradas:** nenhuma.

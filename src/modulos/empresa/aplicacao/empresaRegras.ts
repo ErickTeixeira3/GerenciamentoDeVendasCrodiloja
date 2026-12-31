@@ -5,7 +5,6 @@ import { resolverAssinatura, type Limites, type PlanoDef, type Recursos } from '
 import { chaveDaColecao, type DeclaracaoDeColecao } from '@plataforma/registros/colecoes';
 import {
   documentosIniciais,
-  type ContextoDeInicializacao,
   type DocumentoInicial,
   type EscopoDeInicializacao,
   type Inicializador,
@@ -16,7 +15,6 @@ export {
   chaveDaColecao,
   documentosIniciais,
   resolverPermissoes,
-  type ContextoDeInicializacao,
   type DeclaracaoDeColecao,
   type DocumentoInicial,
   type EscopoDeInicializacao,

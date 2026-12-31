@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { FORMATOS_DAS_COLECOES } from '@app/formatosDasColecoes';
 import { COLECOES_DECLARADAS } from '@app/modulos';
 import { criarRepositorioDoAdminV2 } from '@modulos/admin/publico/infra';
 import { PLANO_INTERNO } from '@plataforma/assinatura/assinatura';
@@ -7,6 +8,7 @@ import { criarArmazenamentoEmMemoria } from '@plataforma/infra/adaptadores';
 import { criarAutenticacaoEmMemoria } from '@plataforma/infra/auth/memoria';
 import { criarRepositorioDeErrosApp } from '@plataforma/infra/errosApp/repositorio';
 import { criarFonteEmMemoria } from '@plataforma/infra/fonteDeDados';
+import { conferirFonteDeDados, criarConferenciaDeLeitura } from '@plataforma/infra/leituraConferida';
 import { criarBancoEmMemoria } from '@plataforma/infra/unidadeDeTrabalho/memoria';
 import {
   COLECAO_DE_AUDITORIA,
@@ -162,5 +164,33 @@ describe('admin v2: planos, situação, AcessoDaPlataforma e ErrosApp (F8-T08, F
     expect(p2.ok && (await offline.alterarPlanoEmpresa('emp-1', p2.valor))).toEqual(falha(semRede));
     expect(banco.caminhos()).toHaveLength(docsAntes);
     expect(banco.ler('Planos/pro')?.['versao']).toBe(2);
+  });
+
+  it('o plano gravado por uma versão mais nova do app é só leitura (F15-T05.h; AF-78, plano §5.1)', async () => {
+    const banco = criarBancoEmMemoria();
+    const fonte = criarFonteEmMemoria(banco, criarRegistroDeColecoes(COLECOES_DECLARADAS));
+    const repo = criarRepositorioDoAdminV2({
+      fonteDeDados: conferirFonteDeDados(fonte, criarConferenciaDeLeitura(FORMATOS_DAS_COLECOES)),
+      errosApp: { listar: async () => falha(erroApp('acesso.negado')) },
+      geradorDeId: { novoId: () => 'id-1' },
+      relogio: { agora: () => new Date('2026-12-31T12:00:00Z') },
+      uid: () => 'u-admin',
+      appVersao: '0.0.0+test',
+      chaves: {
+        empresas: chaveDaColecao(COLECAO_DE_EMPRESAS),
+        planos: chaveDaColecao(COLECAO_DE_PLANOS),
+        auditoria: chaveDaColecao(COLECAO_DE_AUDITORIA),
+      },
+    });
+    const plano = { id: 'pro', nome: 'Pro', publico: true, limites: {}, recursos: {}, testeDias: 0, ordem: 1 };
+    expect((await repo.salvarPlano(plano)).ok).toBe(true);
+    const novo = { ...banco.ler('Planos/pro'), schemaVersao: 9, campoNovo: 'x' };
+    banco.semear('Planos/pro', novo);
+    expect(await repo.salvarPlano({ ...plano, nome: 'Por cima' })).toMatchObject({
+      ok: false,
+      erro: { codigo: 'documento.versaoNova', detalhes: { id: 'pro', schemaVersao: 9 } },
+    });
+    expect(banco.ler('Planos/pro')).toEqual(novo);
+    expect(banco.caminhos()).not.toContain('Planos/pro/Versoes/2');
   });
 });

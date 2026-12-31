@@ -1,35 +1,27 @@
-// Repositório v2 do painel da plataforma (F8-T08, F8-T12): planos versionados, empresas, situação/assinatura,
-// registro de `AcessoDaPlataforma` na auditoria da empresa (D-71) e leitura de `ErrosApp`. Desde a F14-T05 (AF-51), uma
-// leitura que falha volta com o motivo, e não como acesso negado ou "não existe": o plano não é gravado como novo.
-// Desde a F14-T07.d (AF-53), a empresa é lida pelo `empresaDoDocumento` da plataforma, e a troca de plano usa a regra
-// do teste da plataforma (`aplicarPlanoNaAssinatura`), no lugar das cópias que havia aqui.
+// Repositório v2 do painel da plataforma (F8-T08, F8-T12): lista os planos, as empresas e os `ErrosApp`, e liga as portas
+// dos casos de uso de `aplicacao/operacoesDoAdmin.ts` (F15-T05.h, AF-75): a gravação do plano com a versão dele e o
+// registro de `AcessoDaPlataforma` na auditoria da empresa (D-71). Desde a F14-T05 (AF-51), uma leitura que falha volta
+// com o motivo. Desde a F14-T07.d (AF-53), a empresa é lida pelo `empresaDoDocumento` da plataforma.
+import { gravarNoLote } from '@plataforma/aplicacao/documentosV2';
 import type { GeradorDeId, Relogio } from '@plataforma/aplicacao/portas';
 import type { LeitorDeErrosApp } from '@plataforma/aplicacao/registradorDeErros';
 import { horaDoServidor, type Dados } from '@plataforma/aplicacao/unidadeDeTrabalho';
 import { idDaAuditoria } from '@plataforma/dominio/auditoria';
-import {
-  comoErroApp,
-  erroApp,
-  exigirExistente,
-  falha,
-  resultadoDe,
-  sucesso,
-  type Result,
-} from '@plataforma/dominio/erros';
+import { comoErroApp, falha, resultadoDe, sucesso } from '@plataforma/dominio/erros';
+import { recusarVersaoNova } from '@plataforma/infra/documentoDeVersaoNova';
 import type { FonteDeDados } from '@plataforma/infra/fonteDeDados';
-import { empresaDoDocumento, type EmpresaGravada } from '@plataforma/infra/empresaGravada';
-import { criarEntidadesV2, gravarEConfirmar, SCHEMA_VERSAO_GRAVADA } from '@plataforma/infra/repositorioBaseV2';
+import { empresaDoDocumento } from '@plataforma/infra/empresaGravada';
+import { criarEntidadesV2, SCHEMA_VERSAO_GRAVADA } from '@plataforma/infra/repositorioBaseV2';
 
+import type { RepositorioDoAdmin } from '../aplicacao/admin';
 import {
-  montarDadosDoPlano,
-  PLANO_INTERNO,
-  aplicarPlanoNaAssinatura,
-  type EntradaDePlano,
-  type Limites,
-  type PlanoCadastrado,
-  type Recursos,
-} from '../aplicacao/planos';
-import { ehSituacaoValida, validarMotivoDeAcesso, type SituacaoValida } from '../dominio/acessoPlataforma';
+  alterarPlanoEmpresa,
+  alterarSituacaoEmpresa,
+  registrarAcessoDaPlataforma,
+  salvarPlano,
+  type DependenciasDoAdmin,
+} from '../aplicacao/operacoesDoAdmin';
+import { PLANO_INTERNO, type Limites, type PlanoCadastrado, type Recursos } from '../aplicacao/planos';
 
 export interface ChavesDoAdmin {
   readonly empresas: string;
@@ -37,15 +29,8 @@ export interface ChavesDoAdmin {
   readonly auditoria: string;
 }
 
-export interface OperacoesInfraDoAdmin {
-  listarEmpresas(): Promise<Result<readonly EmpresaGravada[]>>;
-  listarPlanos(): Promise<Result<readonly PlanoCadastrado[]>>;
-  salvarPlano(entrada: EntradaDePlano): Promise<Result<PlanoCadastrado>>;
-  alterarSituacaoEmpresa(empresaId: string, situacao: SituacaoValida): Promise<Result<void>>;
-  alterarPlanoEmpresa(empresaId: string, plano: PlanoCadastrado): Promise<Result<void>>;
-  registrarAcessoDaPlataforma(empresaId: string, motivo: string): Promise<Result<void>>;
-  listarErrosApp(limite?: number): ReturnType<LeitorDeErrosApp['listar']>;
-}
+/** O painel sem o criador de empresa, que é do módulo empresa. */
+export type OperacoesInfraDoAdmin = Omit<RepositorioDoAdmin, 'criadorDeEmpresa'>;
 
 function planoDeDoc(id: string, d: Dados): PlanoCadastrado {
   return {
@@ -73,21 +58,83 @@ export function criarRepositorioDoAdminV2(deps: {
   const leitorGlobal = deps.fonteDeDados.leitorGlobal();
   const uowGlobal = deps.fonteDeDados.unidadeGlobal();
 
-  // As operações do admin são da empresa: a sessão dela, sem loja (F14-T02, AF-48).
-  const abrirEmpresa = (empresaId: string) => {
-    const sessao = deps.fonteDeDados.abrirEmpresa(empresaId);
-    const ent = criarEntidadesV2(
-      chaves.empresas,
-      {
-        leitor: sessao.leitor,
-        geradorDeId: deps.geradorDeId,
-        uid: deps.uid,
-        appVersao: deps.appVersao,
-        auditoria: chaves.auditoria,
+  const operacoes: DependenciasDoAdmin = {
+    relogio: deps.relogio,
+    async lerEmpresa(empresaId) {
+      const lido = await resultadoDe(leitorGlobal.lerDocumento({ colecao: chaves.empresas, id: empresaId }));
+      if (!lido.ok) return lido;
+      return sucesso(lido.valor ? { documento: lido.valor, empresa: empresaDoDocumento(empresaId, lido.valor) } : null);
+    },
+    // As operações do admin são da empresa: a sessão dela, sem loja (F14-T02, AF-48).
+    abrirEmpresa(empresaId) {
+      const { leitor, unidadeDeTrabalho } = deps.fonteDeDados.abrirEmpresa(empresaId);
+      return {
+        unidadeDeTrabalho,
+        empresas: criarEntidadesV2(
+          chaves.empresas,
+          {
+            leitor,
+            geradorDeId: deps.geradorDeId,
+            uid: deps.uid,
+            appVersao: deps.appVersao,
+            auditoria: chaves.auditoria,
+          },
+          { entidade: 'Empresa', versionada: false, lojaId: null },
+        ),
+        registrarAcesso(escritas, motivo) {
+          const id = deps.geradorDeId.novoId();
+          escritas.criar(
+            { colecao: chaves.auditoria, id: idDaAuditoria('AcessoDaPlataforma', id, 1) },
+            {
+              uid: deps.uid(),
+              em: horaDoServidor(),
+              schemaVersao: SCHEMA_VERSAO_GRAVADA,
+              entidade: 'AcessoDaPlataforma',
+              entidadeId: id,
+              lojaId: null,
+              acao: 'acesso_plataforma',
+              evento: 'AcessoDaPlataforma',
+              versao: 1,
+              appVersao: deps.appVersao,
+              origem: 'app',
+              resumo: motivo,
+              alteracoes: null,
+              estoqueDelta: null,
+              dia: null,
+            },
+          );
+        },
+      };
+    },
+    planos: {
+      ler: (id) => resultadoDe(leitorGlobal.lerDocumento({ colecao: chaves.planos, id })),
+      // `Planos` não tem auditoria própria (não é de uma empresa): só os metadados e `Versoes/{versao}`.
+      async gravar(id, dados, anterior) {
+        const versao = anterior ? (Number(anterior['versao']) || 1) + 1 : 1;
+        const uid = deps.uid();
+        const atualizacao = { atualizadoEm: horaDoServidor(), atualizadoPorUid: uid, versao };
+        const criacao = {
+          criadoEm: horaDoServidor(),
+          criadoPorUid: uid,
+          schemaVersao: SCHEMA_VERSAO_GRAVADA,
+          excluido: false,
+          excluidoEm: null,
+          excluidoPorUid: null,
+        };
+        const alvo = { colecao: chaves.planos, id };
+        const gravado = await gravarNoLote(uowGlobal, (lote) => {
+          if (anterior) {
+            recusarVersaoNova(alvo, anterior);
+            lote.atualizarParcial(alvo, { ...dados, ...atualizacao });
+          } else lote.criar(alvo, { ...dados, ...criacao, ...atualizacao });
+          lote.criar(
+            { ...alvo, versao },
+            { ...(anterior ?? criacao), ...dados, ...atualizacao, vigenteDesde: horaDoServidor() },
+          );
+        });
+        return gravado.ok ? sucesso(versao) : gravado;
       },
-      { entidade: 'Empresa', versionada: false, lojaId: null },
-    );
-    return { sessao, ent };
+    },
   };
 
   return {
@@ -117,119 +164,10 @@ export function criarRepositorioDoAdminV2(deps: {
       }
     },
 
-    async salvarPlano(entrada: EntradaDePlano) {
-      const montado = montarDadosDoPlano(entrada);
-      if (!montado.ok) return falha(erroApp('dados.invalidos'));
-      const lido = await resultadoDe(leitorGlobal.lerDocumento({ colecao: chaves.planos, id: montado.id }));
-      if (!lido.ok) return lido;
-      const atual = lido.valor;
-      const versao = atual ? (Number(atual['versao']) || 1) + 1 : 1;
-      const uid = deps.uid();
-
-      const res = await gravarEConfirmar(uowGlobal, (lote) => {
-        if (atual) {
-          const metadados = { atualizadoEm: horaDoServidor(), atualizadoPorUid: uid, versao };
-          lote.atualizarParcial({ colecao: chaves.planos, id: montado.id }, { ...montado.dados, ...metadados });
-          lote.criar(
-            { colecao: chaves.planos, id: montado.id, versao },
-            { ...atual, ...montado.dados, ...metadados, vigenteDesde: horaDoServidor() },
-          );
-        } else {
-          const documento = {
-            ...montado.dados,
-            criadoEm: horaDoServidor(),
-            criadoPorUid: uid,
-            atualizadoEm: horaDoServidor(),
-            atualizadoPorUid: uid,
-            versao: 1,
-            schemaVersao: SCHEMA_VERSAO_GRAVADA,
-            excluido: false,
-            excluidoEm: null,
-            excluidoPorUid: null,
-          };
-          lote.criar({ colecao: chaves.planos, id: montado.id }, documento);
-          lote.criar(
-            { colecao: chaves.planos, id: montado.id, versao: 1 },
-            { ...documento, vigenteDesde: horaDoServidor() },
-          );
-        }
-      });
-      if (!res.ok) return res;
-      return sucesso({ id: montado.id, ...montado.dados, versao });
-    },
-
-    async alterarSituacaoEmpresa(empresaId: string, situacao: SituacaoValida) {
-      if (!ehSituacaoValida(situacao)) return falha(erroApp('dados.invalidos'));
-      const lido = exigirExistente(
-        await resultadoDe(leitorGlobal.lerDocumento({ colecao: chaves.empresas, id: empresaId })),
-      );
-      if (!lido.ok) return lido;
-      const { sessao, ent } = abrirEmpresa(empresaId);
-      return gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
-        ent.editar(
-          lote,
-          empresaId,
-          lido.valor,
-          { situacao },
-          {
-            acao: 'alterar_situacao',
-            evento: 'SituacaoDaEmpresaAlterada',
-            resumo: `Situação alterada para ${situacao}`,
-          },
-        );
-      });
-    },
-
-    async alterarPlanoEmpresa(empresaId: string, plano: PlanoCadastrado) {
-      const lido = exigirExistente(
-        await resultadoDe(leitorGlobal.lerDocumento({ colecao: chaves.empresas, id: empresaId })),
-      );
-      if (!lido.ok) return lido;
-      const atual = lido.valor;
-      const agora = deps.relogio.agora();
-      const testeAteAtual = empresaDoDocumento(empresaId, atual).assinatura.testeAte;
-      const novaAssinatura = aplicarPlanoNaAssinatura(plano.id, plano, plano.versao, agora, testeAteAtual);
-      const { sessao, ent } = abrirEmpresa(empresaId);
-      return gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
-        ent.editar(
-          lote,
-          empresaId,
-          atual,
-          { assinatura: novaAssinatura },
-          { acao: 'alterar_plano', evento: 'PlanoDaEmpresaAlterado', resumo: `Plano alterado para ${plano.nome}` },
-        );
-      });
-    },
-
-    async registrarAcessoDaPlataforma(empresaId: string, motivo: string) {
-      const validado = validarMotivoDeAcesso(motivo);
-      if (!validado.ok) return falha(erroApp('dados.invalidos'));
-      const sessao = deps.fonteDeDados.abrirEmpresa(empresaId);
-      const id = deps.geradorDeId.novoId();
-      const auditoriaId = idDaAuditoria('AcessoDaPlataforma', id, 1);
-      return gravarEConfirmar(sessao.unidadeDeTrabalho, (lote) => {
-        lote.criar(
-          { colecao: chaves.auditoria, id: auditoriaId },
-          {
-            uid: deps.uid(),
-            em: horaDoServidor(),
-            schemaVersao: SCHEMA_VERSAO_GRAVADA,
-            entidade: 'AcessoDaPlataforma',
-            entidadeId: id,
-            lojaId: null,
-            acao: 'acesso_plataforma',
-            evento: 'AcessoDaPlataforma',
-            versao: 1,
-            appVersao: deps.appVersao,
-            origem: 'app',
-            resumo: validado.motivo,
-            alteracoes: null,
-            estoqueDelta: null,
-            dia: null,
-          },
-        );
-      });
-    },
+    salvarPlano: (entrada) => salvarPlano(operacoes, entrada),
+    alterarSituacaoEmpresa: (empresaId, situacao) => alterarSituacaoEmpresa(operacoes, empresaId, situacao),
+    alterarPlanoEmpresa: (empresaId, plano) => alterarPlanoEmpresa(operacoes, empresaId, plano),
+    registrarAcessoDaPlataforma: (empresaId, motivo) => registrarAcessoDaPlataforma(operacoes, empresaId, motivo),
 
     listarErrosApp: (limite = 100) => deps.errosApp.listar(limite),
   };
